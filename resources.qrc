@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/style">
+        <file>assets/icon.png</file>
+        <file>assets/nervdark.qss</file>
+    </qresource>
+    <qresource prefix="/jsonResources">
+        <file>assets/emojis.json</file>
+    </qresource>
+    <qresource prefix="/emojiIcon">
+        <file>assets/emoji/people/smile.svg</file>
+    </qresource>
+</RCC>

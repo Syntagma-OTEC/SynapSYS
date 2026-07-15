@@ -1,0 +1,119 @@
+/**
+*  @file EditProfileDialog.h
+ * @brief Dialog for editing the current user's profile.
+ * @author SashexSRB
+ *
+ * This class provides a GUI dialog allowing users to update their profile information,
+ * including username, profile picture, email, and password. It communicates with
+ * the server via SocketManager to send updated information securely.
+ */
+
+
+#pragma once
+
+#include <QLabel>
+#include <QLineEdit>
+#include <QDialog>
+#include <QPixmap>
+
+#include "../network/SocketManager.h"
+#include "../model/User.h"
+
+using nerv::model::User;
+using nerv::network::SocketManager;
+
+namespace Ui {
+class EditProfileDialog;
+}
+
+/**
+ * @class EditProfileDialog
+ * @brief Handles profile editing for the logged-in user.
+ *
+ * Provides UI elements for:
+ * - Changing the username
+ * - Updating the profile picture
+ * - Updating the email
+ * - Changing the password
+ *
+ * The dialog validates inputs and uses SocketManager to submit updates to the server.
+ */
+class EditProfileDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    /**
+     * @brief Constructs the profile editing dialog.
+     * @param user Reference to the current User object.
+     * @param socketManager Reference to the SocketManager used for sending updates.
+     * @param parent Optional parent QWidget.
+     */
+    explicit EditProfileDialog(User& user, SocketManager& socketManager, QWidget *parent = nullptr);
+
+    /**
+     * @brief Destroys the dialog and cleans up UI resources.
+     */
+    ~EditProfileDialog();
+
+private slots:
+    /**
+     * @brief Opens a file dialog to select a new profile picture.
+     */
+    void onChangePictureButtonClicked();
+
+    /**
+     * @brief Sends updated username and profile picture to the server.
+     */
+    void onSaveProfileButtonClicked();
+
+    /**
+     * @brief Sends updated password to the server after validating current password and confirmation.
+     */
+    void onSavePasswordButtonClicked();
+
+private:
+    /** @brief Auto-generated UI pointer. */
+    Ui::EditProfileDialog *ui;
+
+    /** @brief Reference to the current user. */
+    User& currentUser;
+
+    /** @brief Reference to the socket manager for server communication. */
+    SocketManager& socketManager;
+
+    /** @brief Input for username. */
+    QLineEdit *usernameLineEdit;
+
+    /** @brief Label displaying profile picture. */
+    QLabel *profilePicLabel;
+
+    /** @brief Button to change profile picture. */
+    QPushButton *changePicButton;
+
+    /** @brief Button to save username/profile picture changes. */
+    QPushButton *saveProfileButton;
+
+    /** @brief Input for current password when changing password. */
+    QLineEdit *currentPasswordLineEdit;
+
+    /** @brief Input for new password. */
+    QLineEdit *newPasswordLineEdit;
+
+    /** @brief Input to confirm new password. */
+    QLineEdit *confirmPasswordLineEdit;
+
+    /** @brief Button to save password change.*/
+    QPushButton *savePasswordButton;
+
+    /** @brief Loaded profile picture preview. */
+    QPixmap profilePicture;
+
+    /** @brief Path to selected profile picture. */
+    QString profilePicturePath;
+
+    /**
+     * @brief Updates the profile picture preview label with the current selection.
+     */
+    void updateProfilePicturePreview();
+};

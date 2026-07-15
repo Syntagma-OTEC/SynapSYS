@@ -1,0 +1,345 @@
+#include "SocketManager.h"
+
+#include <QApplication>
+
+#include "../model/Message.h"
+#include "NCCrypt.h"
+#include "../utils/Bip39.h"
+#include "../utils/AuthUtils.h"
+#include <QDebug>
+
+using nerv::model::Message;
+using nerv::network::SocketManager;
+using namespace nerv::crypto;
+
+SocketManager::~SocketManager() {
+    disconnectFromServer();
+}
+
+void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QString& username, const QString& passwordHash) {
+    if (socket) disconnectFromServer();
+
+    if (secureLayer) {
+        delete secureLayer;
+        secureLayer = nullptr;
+    }
+    sessionReady = false;
+
+    try {
+        secureLayer = new SecureLayer();
+    } catch (const std::exception& e) {
+        qWarning() << "SecureLayer creation failed:" << e.what();
+        messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
+        return;
+    }
+
+    auto [serverIP, serverPort] = configController.readConnection(nullptr);
+    socket = new QTcpSocket(this);
+
+    handshakeCompleted  = false;
+    pendingAction       = action;
+    pendingUsername     = username;
+    pendingPasswordHash = passwordHash;
+
+    connect(socket, &QTcpSocket::connected, this, [this]() {
+        qDebug() << "Socket connected";
+        QJsonObject handshake;
+        handshake["type"]   = "HANDSHAKE";
+        handshake["pubkey"] = QString::fromLatin1(secureLayer->getPublicKey().toBase64());
+        QByteArray hsData = QJsonDocument(handshake).toJson(QJsonDocument::Compact);
+        socket->write(hsData);
+        socket->flush();
+        socket->waitForBytesWritten(500);
+    });
+
+    connect(socket, &QTcpSocket::readyRead, this, [this]() {
+        rxBuffer.append(socket->readAll());
+
+        if (!handshakeCompleted) {
+            QJsonDocument doc = QJsonDocument::fromJson(rxBuffer);
+            if (!doc.isNull() && doc.isObject()) {
+                auto obj = doc.object();
+                if (obj.value("type").toString() == "HANDSHAKE_OK" && obj.contains("pubkey")) {
+                    QByteArray serverPub = QByteArray::fromBase64(
+                        obj.value("pubkey").toString().toLatin1()
+                    );
+                    try {
+                        secureLayer->deriveSessionKey(serverPub);
+                        sessionReady = true;
+                    } catch (const std::exception& e) {
+                        qWarning() << "DH key derivation failed:" << e.what();
+                        disconnectFromServer();
+                        return;
+                    }
+
+                    handshakeCompleted = true;
+                    rxBuffer.clear();
+
+                    switch (pendingAction) {
+                    case PostHandshakeAction::Login:
+                        if (!pendingUsername.isEmpty() && !pendingPasswordHash.isEmpty())
+                            sendLogin(pendingUsername, pendingPasswordHash);
+                        break;
+
+                    case PostHandshakeAction::Register:
+                        if (!pendingUsername.isEmpty() && !pendingPasswordHash.isEmpty())
+                            sendRegister(pendingUsername, pendingPasswordHash);
+                        break;
+
+                    case PostHandshakeAction::BackupCodeRecovery: {
+                        QJsonObject obj;
+                        obj["accountId"]   = pendingBackupAccountId;
+                        obj["code"]        = pendingBackupCode;
+                        obj["newPassword"] = pendingBackupNewPassword;
+                        sendSecureRequest(MAGIC_BACKUP_RECOVERY,
+                            QJsonDocument(obj).toJson(QJsonDocument::Compact));
+                        pendingBackupAccountId.clear();
+                        pendingBackupCode.clear();
+                        pendingBackupNewPassword.clear();
+                        break;
+                    }
+
+                    case PostHandshakeAction::SeedPhraseRecovery: {
+                        QJsonObject obj;
+                        obj["accountId"] = pendingRecoveryAccountId;
+                        sendSecureRequest(MAGIC_RECOVERY_REQUEST,
+                            QJsonDocument(obj).toJson(QJsonDocument::Compact));
+                        break;
+                    }
+
+                    case PostHandshakeAction::None:
+                    default:
+                        qWarning() << "Handshake OK but no pending action.";
+                        break;
+                    }
+
+                    pendingAction = PostHandshakeAction::None;
+                    pendingUsername.clear();
+                    pendingPasswordHash.clear();
+                    pendingEmail.clear();
+                    return;
+                }
+            }
+            return;
+        }
+
+        if (handshakeCompleted && sessionReady) {
+            SecureRequest req;
+            while (SecureRequest::deserialize(rxBuffer, req)) {
+                QByteArray plain;
+                if (req.header.flags & LAYER_AEAD) {
+                    try {
+                        QString decrypted = secureLayer->decrypt(
+                            req.body,
+                            QByteArray(reinterpret_cast<const char*>(req.header.nonce), AEAD_NONCE_SIZE)
+                        );
+                        plain = decrypted.toUtf8();
+                    } catch (const std::exception& e) {
+                        qWarning() << "Decryption failed:" << e.what();
+                        continue;
+                    }
+                } else {
+                    plain = req.body;
+                }
+
+                // Challenge must be handled here — private key lives in SocketManager
+                if (req.header.magic == MAGIC_RECOVERY_CHALLENGE) {
+                    QJsonDocument doc = QJsonDocument::fromJson(plain);
+                    if (doc.isObject() && doc.object().contains("challenge")) {
+                        QByteArray challenge = QByteArray::fromHex(
+                            doc.object()["challenge"].toString().toLatin1()
+                        );
+                        QByteArray signature;
+                        try {
+                            signature = signChallenge(challenge, pendingRecoveryPrivKey);
+                        } catch (const std::exception& e) {
+                            qWarning() << "Challenge signing failed:" << e.what();
+                            sodium_memzero(pendingRecoveryPrivKey.data(), pendingRecoveryPrivKey.size());
+                            pendingRecoveryPrivKey.clear();
+                            // Route failure through messageController
+                            QJsonObject err;
+                            err["error"] = "Signing failed";
+                            messageController->processMessage(
+                                QJsonDocument(err).toJson(QJsonDocument::Compact),
+                                MAGIC_RECOVERY_RESPONSE
+                            );
+                            continue;
+                        }
+                        sodium_memzero(pendingRecoveryPrivKey.data(), pendingRecoveryPrivKey.size());
+                        pendingRecoveryPrivKey.clear();
+
+                        QJsonObject verify;
+                        verify["accountId"]   = pendingRecoveryAccountId;
+                        verify["signature"]   = QString::fromLatin1(signature.toHex());
+                        verify["newPassword"] = pendingRecoveryNewPassword;
+                        sendSecureRequest(MAGIC_RECOVERY_VERIFY,
+                            QJsonDocument(verify).toJson(QJsonDocument::Compact));
+                        pendingRecoveryAccountId.clear();
+                        pendingRecoveryNewPassword.clear();
+                    }
+                    continue;
+                }
+                // Everything else — including recovery responses — goes to messageController
+                messageController->processMessage(plain, req.header.magic);
+            }
+        }
+    });
+
+    connect(messageController, &MessageController::registerSuccessful, this,
+        [this](const User& user, const QString& accountId, const QStringList& backupCodes) {
+            emit registrationComplete(user, accountId, backupCodes, pendingMnemonic);
+            pendingMnemonic.clear();
+        }
+    );
+
+    connect(socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
+        emit serverUnreachable("Failed to connect. Server is unreachable.");
+        messageController->processMessage(
+            ("Failed to connect. Server unreachable: " + socket->errorString()).toUtf8(),
+            MAGIC_ERROR_UNREACHABLE
+        );
+    });
+
+    connect(socket, &QTcpSocket::disconnected, this, [this]() {
+        qDebug() << "Socket disconnected";
+        messageController->processMessage(
+            QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
+            MAGIC_LOGOUT
+        );
+    });
+
+    qDebug() << "Connecting to server...";
+    socket->connectToHost(serverIP, serverPort);
+}
+
+void SocketManager::disconnectFromServer() {
+    if (socket) {
+        socket->disconnectFromHost();
+        socket->close();
+        socket->deleteLater();
+        socket = nullptr;
+    }
+}
+
+void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 /*layerFlags*/) {
+    if (!ensureConnected()) return;
+    if (!sessionReady) {
+        qWarning() << "sendSecureRequest called before session key is ready";
+        return;
+    }
+    QJsonDocument doc = QJsonDocument::fromJson(plainBody);
+    if (!doc.isObject()) {
+        qWarning() << "Invalid JSON payload";
+        return;
+    }
+    secureLayer->sendSecure(static_cast<int>(socket->socketDescriptor()), magic, 0, doc.object());
+}
+
+void SocketManager::sendLogin(const QString& username, const QString& passwordHash) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["username"] = username;
+    obj["password"] = passwordHash;
+    sendSecureRequest(MAGIC_LOGIN, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendRegister(const QString& username, const QString& passwordHash) {
+    if (!ensureConnected()) return;
+
+    QStringList mnemonic;
+    QByteArray pubKey, privKey;
+    try {
+        mnemonic = generateMnemonic();
+        deriveKeypairFromMnemonic(mnemonic, username, pubKey, privKey);
+    } catch (const std::exception& e) {
+        qWarning() << "Keypair generation failed:" << e.what();
+        messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
+        return;
+    }
+
+    pendingMnemonic = mnemonic;
+    sodium_memzero(privKey.data(), privKey.size());
+
+    QJsonObject obj;
+    obj["username"]    = username;
+    obj["password"]    = passwordHash;
+    obj["recoveryKey"] = QString::fromLatin1(pubKey.toHex());
+    sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendMessage(const Message& msg) {
+    if (!isConnected() || msg.content().isEmpty()) return;
+    uint32_t key = messageController->getChannelKey(msg.channelId());
+    NCCrypt crypt(key);
+    Message wireMsg(
+        msg.username(),
+        QString::fromStdString(crypt.msgEncrypt(msg.content().toStdString())),
+        msg.channelId()
+    );
+    sendSecureRequest(MAGIC_CHAT_SEND, wireMsg.toJson());
+}
+
+void SocketManager::sendUpdateProfile(
+    const QString& userId, const QString& username,
+    const QString& currentHash, const QString& newHash,
+    const QString& email, const QString& base64Image)
+{
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["userId"]   = userId;
+    obj["username"] = username;
+    obj["current"]  = currentHash;
+    obj["new"]      = newHash;
+    obj["email"]    = email;
+    obj["avatar"]   = base64Image;
+    sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+bool SocketManager::isConnected() const {
+    return socket && socket->state() == QTcpSocket::ConnectedState;
+}
+
+bool SocketManager::ensureConnected() const {
+    if (!isConnected()) {
+        messageController->processMessage("ERROR: Not connected to the server", MAGIC_ERROR);
+        return false;
+    }
+    return true;
+}
+
+void SocketManager::sendBackupCodeRecovery(
+    const QString& accountId,
+    const QString& code,
+    const QString& newPasswordHash)
+{
+    pendingBackupAccountId   = accountId;
+    pendingBackupCode        = code;
+    pendingBackupNewPassword = newPasswordHash;
+    connectAndAuthenticate(PostHandshakeAction::BackupCodeRecovery);
+}
+
+void SocketManager::sendSeedPhraseRecoveryRequest(
+    const QString& accountId,
+    const QString& username,
+    const QStringList& phrase,
+    const QString& newPasswordHash)
+{
+    QByteArray pubKey, privKey;
+    try {
+        deriveKeypairFromMnemonic(phrase, username, pubKey, privKey);
+    } catch (const std::exception& e) {
+        qWarning() << "Keypair derivation failed:" << e.what();
+        QJsonObject err;
+        err["error"] = "Keypair derivation failed";
+        messageController->processMessage(
+            QJsonDocument(err).toJson(QJsonDocument::Compact),
+            MAGIC_RECOVERY_RESPONSE
+        );
+        return;
+    }
+
+    pendingRecoveryAccountId   = accountId;
+    pendingRecoveryNewPassword = newPasswordHash;
+    pendingRecoveryPrivKey     = privKey;
+    connectAndAuthenticate(PostHandshakeAction::SeedPhraseRecovery);
+}

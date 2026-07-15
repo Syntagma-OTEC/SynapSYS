@@ -1,0 +1,263 @@
+/**
+ * @file UiController.h
+ * @brief Declares the UiController class responsible for managing the application's UI logic.
+ * @author SashexSRB
+ *
+ * UiController acts as an intermediary between the graphical interface and the
+ * application logic. It initializes UI components, manages models used by
+ * Qt views, controls page switching between authentication and chat views,
+ * and emits signals for user-triggered actions.
+ */
+
+
+#pragma once
+
+#include "../ui/components/UiMessageModel.h"
+#include "../ui/components/DynQTextEdit.h"
+#include "../ui/ChannelManagerDialog.h"
+#include <QMainWindow>
+#include <QStackedWidget>
+#include <QStandardItemModel>
+#include "../model/User.h"
+
+using nerv::model::User;
+
+QT_BEGIN_NAMESPACE
+namespace Ui {
+class MainWindow;
+}
+QT_END_NAMESPACE
+
+class EmojiPicker;
+class MainWindow;
+
+namespace nerv::controller {
+    /**
+     * @class UiController
+     * @brief Manages UI initialization, state transitions, and UI-related models.
+     *
+     * The UiController is responsible for configuring widgets created by Qt Designer,
+     * managing data models used by views (messages, users, channels), handling
+     * UI state transitions, and emitting signals for user interactions such as
+     * login requests, disconnections, or channel updates.
+     */
+    class UiController : public QObject {
+        Q_OBJECT
+    public:
+        /**
+        * @brief Constructs the UI manager.
+        *
+        * Initializes all UI components, models, and internal state required
+        * for the graphical interface.
+        *
+        * @param ui Pointer to the generated Qt UI structure.
+        * @param mainWindow Pointer to the application's main window.
+        * @param parent Optional parent QObject.
+        */
+        explicit UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, QObject* parent = nullptr);
+
+        /**
+         * @brief Destroys the UI manager and releases allocated models.
+         */
+        ~UiController();
+
+        /**
+         * @brief Returns the main stacked widget controlling application pages.
+         *
+         * @return Pointer to the stacked widget.
+         */
+        QStackedWidget* getStackedWidget() const;
+
+        /**
+         * @brief Returns the login page widget.
+         *
+         * @return Pointer to the login page.
+         */
+        QWidget* getLoginPage() const;
+
+        /**
+         * @brief Returns the chat page widget.
+         *
+         * @return Pointer to the chat page.
+         */
+        QWidget* getChatPage() const;
+
+        /**
+         * @brief Returns the model used for displaying users.
+         *
+         * @return Pointer to the user model.
+         */
+        QStandardItemModel* getUserModel() const;
+
+        /**
+         * @brief Returns the item representing active users.
+         *
+         * @return Pointer to the active users root item.
+         */
+        QStandardItem* getActiveUsersItem() const;
+
+        /**
+         * @brief Returns the item representing offline users.
+         *
+         * @return Pointer to the offline users root item.
+         */
+        QStandardItem* getOfflineUsersItem() const;
+
+        /**
+         * @brief Returns the message model used by the message view.
+         *
+         * @return Pointer to the message model.
+         */
+        UiMessageModel* getMessageModel() const;
+
+        /**
+         * @brief Returns the channel tree model.
+         *
+         * @return Pointer to the channel model.
+         */
+        QStandardItemModel* getChannelModel() const;
+
+        void setCurrentUsername(const QString& u) { currentUsername_ = u; }
+        void setCurrentRole(const QString& r)     { currentRole_ = r; }
+
+        /**
+         * @brief Pointer to the currently active channel manager dialog.
+         *
+         * This dialog is created when administrators manage channel
+         * structures and destroyed when no longer needed.
+         */
+        ChannelManagerDialog* channelManagerDialog = nullptr;
+
+        /**
+         * @brief Updates the administration menu according to user privileges.
+         *
+         * Enables or disables administrative actions depending on the role
+         * of the currently authenticated user.
+         *
+         * @param user Authenticated user object.
+         */
+        void updateAdminMenu(const User& user);
+
+    public slots:
+        /**
+         * @brief Switches the interface to the chat UI.
+         *
+         * Enables chat-related controls and initializes the emoji picker
+         * if it does not already exist.
+         */
+        void showChatUI();
+
+        /**
+         * @brief Switches the interface to the authentication UI.
+         *
+         * Disables chat controls and hides administrative features.
+         */
+        void showAuthUI();
+
+    signals:
+        /**
+         * @brief Emitted when the login button is clicked.
+         */
+        void loginButtonClicked();
+
+        /**
+         * @brief Emitted when the register button is clicked.
+         */
+        void registerButtonClicked();
+
+        /**
+         * @brief Emitted when the disconnect action is triggered.
+         */
+        void disconnectActionTriggered();
+
+        /**
+         * @brief Emitted when the connection configuration action is triggered.
+         */
+        void editConnectionActionTriggered();
+
+        /**
+         * @brief Emitted when the profile editing action is triggered.
+         */
+        void editProfileActionTriggered();
+
+        /**
+         * @brief Emitted when an emoji is selected from the emoji picker.
+         *
+         * @param shortcode Emoji shortcode selected by the user.
+         */
+        void emojiSelected(const QString &shortcode);
+
+        /**
+         * @brief Emitted when a channel update request should be sent to the server.
+         *
+         * @param payload Serialized channel update payload.
+         */
+        void requestChannelUpdate(const QByteArray &payload);
+
+        void editMessageRequested(const QModelIndex& index);
+        void deleteMessageRequested(const QModelIndex& index);
+
+    private:
+        /**
+         * @brief Initializes UI widgets, models, and view configuration.
+         */
+        void setupUiComponents();
+
+        /** @brief Pointer to the Qt Designer generated UI structure. */
+        Ui::MainWindow* ui;
+
+        /** @brief Pointer to the main application window. */
+        QMainWindow* mainWindow;
+
+        /** @brief Main stacked widget controlling login/chat page switching. */
+        QStackedWidget* stackedWidget;
+
+        /** @brief Login page widget. */
+        QWidget* pgLogin;
+
+        /** @brief Chat page widget. */
+        QWidget* pgChat;
+
+        /** @brief Model representing active and offline users. */
+        QStandardItemModel* userModel;
+
+        /** @brief Root item containing active users. */
+        QStandardItem* activeUsersItem;
+
+        /** @brief Root item containing offline users. */
+        QStandardItem* offlineUsersItem;
+
+        /** @brief Model storing chat messages displayed in the message view. */
+        UiMessageModel* messageModel;
+
+        /** @brief Model representing the channel hierarchy. */
+        QStandardItemModel* channelModel = nullptr;
+
+        /** @brief Emoji picker popup widget. */
+        EmojiPicker* emojiPicker = nullptr;
+
+        /** @brief Text edit currently receiving inserted emojis. */
+        DynQTextEdit* currentEmojiTarget = nullptr;
+
+        QString currentUsername_;
+        QString currentRole_;
+
+    private slots:
+        /**
+         * @brief Displays the emoji picker anchored to the input widget.
+         *
+         * @param anchor Widget used to determine the popup position.
+         */
+        void handleEmojiButton(QWidget* anchor);
+
+        /**
+         * @brief Opens the channel manager dialog.
+         *
+         * Allows administrators to create, edit, or remove channels.
+         */
+        void setupChannelManager();
+
+        void onMessageContextMenu(const QPoint& pos);
+    };
+
+}

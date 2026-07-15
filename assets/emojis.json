@@ -1,0 +1,1100 @@
+[
+  {
+    "cName": "people",
+    "cSvgIconPath": "people/grinning",
+    "emojis": [
+      {
+        "shortcode": ":smile:",
+        "path": "people/smile.svg"
+      },
+      {
+        "shortcode": ":smiley:",
+        "path": "people/smiley.svg"
+      },
+      {
+        "shortcode": ":grinning:",
+        "path": "people/grinning.svg"
+      },
+      {
+        "shortcode": ":grin:",
+        "path": "people/grin.svg"
+      },
+      {
+        "shortcode": ":laughing:",
+        "path": "people/laughing.svg"
+      },
+      {
+        "shortcode": ":rofl:",
+        "path": "people/rofl.svg"
+      },
+      {
+        "shortcode": ":joy:",
+        "path": "people/joy.svg"
+      },
+      {
+        "shortcode": ":relaxed:",
+        "path": "people/relaxed.svg"
+      },
+      {
+        "shortcode": ":blush:",
+        "path": "people/blush.svg"
+      },
+      {
+        "shortcode": ":smirk:",
+        "path": "people/smirk.svg"
+      },
+      {
+        "shortcode": ":wink:",
+        "path": "people/wink.svg"
+      },
+      {
+        "shortcode": ":wink_tongue:",
+        "path": "people/wink_tongue.svg"
+      },
+      {
+        "shortcode": ":yum:",
+        "path": "people/yum.svg"
+      },
+      {
+        "shortcode": ":stuck_out_tongue:",
+        "path": "people/stuck_out_tongue.svg"
+      },
+      {
+        "shortcode": ":stuck_out_tongue_closed_eyes:",
+        "path": "people/stuck_out_tongue_closed_eyes.svg"
+      },
+      {
+        "shortcode": ":zany_face:",
+        "path": "people/zany_face.svg"
+      },
+      {
+        "shortcode": ":tongue:",
+        "path": "people/tongue.svg"
+      },
+      {
+        "shortcode": ":kissing_face:",
+        "path": "people/kissing_face.svg"
+      },
+      {
+        "shortcode": ":kissing_closed_eyes:",
+        "path": "people/kissing_closed_eyes.svg"
+      },
+      {
+        "shortcode": ":kissing_smiling_eyes:",
+        "path": "people/kissing_smiling_eyes.svg"
+      },
+      {
+        "shortcode": ":kissing_heart:",
+        "path": "people/kissing_heart.svg"
+      },
+      {
+        "shortcode": ":heart_eyes:",
+        "path": "people/heart_eyes.svg"
+      },
+      {
+        "shortcode": ":smiling_face_with_3_hearts:",
+        "path": "people/smiling_face_with_3_hearts.svg"
+      },
+      {
+        "shortcode": ":star_struck:",
+        "path": "people/star_struck.svg"
+      },
+      {
+        "shortcode": ":sunglasses:",
+        "path": "people/sunglasses.svg"
+      },
+      {
+        "shortcode": ":partying_face:",
+        "path": "people/partying_face.svg"
+      },
+      {
+        "shortcode": ":nerd:",
+        "path": "people/nerd.svg"
+      },
+      {
+        "shortcode": ":hugging:",
+        "path": "people/hugging.svg"
+      },
+      {
+        "shortcode": ":pray:",
+        "path": "people/pray.svg"
+      },
+      {
+        "shortcode": ":relieved:",
+        "path": "people/relieved.svg"
+      },
+      {
+        "shortcode": ":pensive:",
+        "path": "people/pensive.svg"
+      },
+      {
+        "shortcode": ":persevere:",
+        "path": "people/persevere.svg"
+      },
+      {
+        "shortcode": ":pleading_face:",
+        "path": "people/pleading_face.svg"
+      },
+      {
+        "shortcode": ":neutral_face:",
+        "path": "people/neutral_face.svg"
+      },
+      {
+        "shortcode": ":expressionless:",
+        "path": "people/expressionless.svg"
+      },
+      {
+        "shortcode": ":no_mouth:",
+        "path": "people/no_mouth.svg"
+      },
+      {
+        "shortcode": ":face_with_diagonal_mouth:",
+        "path": "people/face_with_diagonal_mouth.svg"
+      },
+      {
+        "shortcode": ":thinking:",
+        "path": "people/thinking.svg"
+      },
+      {
+        "shortcode": ":man_shrug:",
+        "path": "people/man_shrug.svg"
+      },
+      {
+        "shortcode": ":woman_shrug:",
+        "path": "people/woman_shrug.svg"
+      },
+      {
+        "shortcode": ":face_with_raised_eyebrow:",
+        "path": "people/face_with_raised_eyebrow.svg"
+      },
+      {
+        "shortcode": ":face_with_monocle:",
+        "path": "people/face_with_monocle.svg"
+      },
+      {
+        "shortcode": ":disguised_face:",
+        "path": "people/disguised_face.svg"
+      },
+      {
+        "shortcode": ":saluting_face:",
+        "path": "people/saluting_face.svg"
+      },
+      {
+        "shortcode": ":face_with_hand_over_mouth:",
+        "path": "people/face_with_hand_over_mouth.svg"
+      },
+      {
+        "shortcode": ":face_with_open_eyes_and_hand_over_mouth:",
+        "path": "people/face_with_open_eyes_and_hand_over_mouth.svg"
+      },
+      {
+        "shortcode": ":face_with_peeking_eye:",
+        "path": "people/face_with_peeking_eye.svg"
+      },
+      {
+        "shortcode": ":face_with_spiral_eyes:",
+        "path": "people/face_with_spiral_eyes.svg"
+      },
+      {
+        "shortcode": ":face_exhaling:",
+        "path": "people/face_exhaling.svg"
+      },
+      {
+        "shortcode": ":sweat_smile:",
+        "path": "people/sweat_smile.svg"
+      },
+      {
+        "shortcode": ":sweat:",
+        "path": "people/sweat.svg"
+      },
+      {
+        "shortcode": ":flushed:",
+        "path": "people/flushed.svg"
+      },
+      {
+        "shortcode": ":cold_sweat:",
+        "path": "people/cold_sweat.svg"
+      },
+      {
+        "shortcode": ":disappointed_relieved:",
+        "path": "people/disappointed_relieved.svg"
+      },
+      {
+        "shortcode": ":unamused:",
+        "path": "people/unamused.svg"
+      },
+      {
+        "shortcode": ":disappointed:",
+        "path": "people/disappointed.svg"
+      },
+      {
+        "shortcode": ":slight_smile:",
+        "path": "people/slight_smile.svg"
+      },
+      {
+        "shortcode": ":upside_down:",
+        "path": "people/upside_down.svg"
+      },
+      {
+        "shortcode": ":slight_frown:",
+        "path": "people/slight_frown.svg"
+      },
+      {
+        "shortcode": ":frowning2:",
+        "path": "people/frowning2.svg"
+      },
+      {
+        "shortcode": ":frowning_face_with_open_mouth:",
+        "path": "people/frowning_face_with_open_mouth.svg"
+      },
+      {
+        "shortcode": ":worried:",
+        "path": "people/worried.svg"
+      },
+      {
+        "shortcode": ":tired_face:",
+        "path": "people/tired_face.svg"
+      },
+      {
+        "shortcode": ":weary:",
+        "path": "people/weary.svg"
+      },
+      {
+        "shortcode": ":sleepy:",
+        "path": "people/sleepy.svg"
+      },
+      {
+        "shortcode": ":sleeping:",
+        "path": "people/sleeping.svg"
+      },
+      {
+        "shortcode": ":yawn:",
+        "path": "people/yawn.svg"
+      },
+      {
+        "shortcode": ":sob:",
+        "path": "people/sob.svg"
+      },
+      {
+        "shortcode": ":cry:",
+        "path": "people/cry.svg"
+      },
+      {
+        "shortcode": ":angry:",
+        "path": "people/angry.svg"
+      },
+      {
+        "shortcode": ":rage:",
+        "path": "people/rage.svg"
+      },
+      {
+        "shortcode": ":cussing:",
+        "path": "people/cussing.svg"
+      },
+      {
+        "shortcode": ":innocent:",
+        "path": "people/innocent.svg"
+      },
+      {
+        "shortcode": ":smiling_devil:",
+        "path": "people/smiling_devil.svg"
+      },
+      {
+        "shortcode": ":angry_devil:",
+        "path": "people/angry_devil.svg"
+      },
+      {
+        "shortcode": ":triumph:",
+        "path": "people/triumph.svg"
+      },
+      {
+        "shortcode": ":distorted:",
+        "path": "people/distorted.svg"
+      },
+      {
+        "shortcode": ":zipper_mouth_face:",
+        "path": "people/zipper_mouth_face.svg"
+      },
+      {
+        "shortcode": ":sick:",
+        "path": "people/sick.svg"
+      },
+      {
+        "shortcode": ":vomiting:",
+        "path": "people/vomiting.svg"
+      },
+      {
+        "shortcode": ":thermometer_face:",
+        "path": "people/thermometer_face.svg"
+      },
+      {
+        "shortcode": ":hot_face:",
+        "path": "people/hot_face.svg"
+      },
+      {
+        "shortcode": ":cold_face:",
+        "path": "people/cold_face.svg"
+      },
+      {
+        "shortcode": ":drooling:",
+        "path": "people/drooling.svg"
+      },
+      {
+        "shortcode": ":sneeze:",
+        "path": "people/sneeze.svg"
+      },
+      {
+        "shortcode": ":facemask:",
+        "path": "people/facemask.svg"
+      },
+      {
+        "shortcode": ":head_bandage:",
+        "path": "people/head_bandage.svg"
+      },
+      {
+        "shortcode": ":confused:",
+        "path": "people/confused.svg"
+      },
+      {
+        "shortcode": ":confounded:",
+        "path": "people/confounded.svg"
+      },
+      {
+        "shortcode": ":dizzy:",
+        "path": "people/dizzy.svg"
+      },
+      {
+        "shortcode": ":exploding_head:",
+        "path": "people/exploding_head.svg"
+      },
+      {
+        "shortcode": ":anguished:",
+        "path": "people/anguished.svg"
+      },
+      {
+        "shortcode": ":astonished_face:",
+        "path": "people/astonished_face.svg"
+      },
+      {
+        "shortcode": ":open_mouth:",
+        "path": "people/open_mouth.svg"
+      },
+      {
+        "shortcode": ":hushed_face:",
+        "path": "people/hushed_face.svg"
+      },
+      {
+        "shortcode": ":scream:",
+        "path": "people/scream.svg"
+      },
+      {
+        "shortcode": ":fearful:",
+        "path": "people/fearful.svg"
+      },
+      {
+        "shortcode": ":shaking_face:",
+        "path": "people/shaking_face.svg"
+      },
+      {
+        "shortcode": ":head_shaking_vertically:",
+        "path": "people/head_shaking_vertically.svg"
+      },
+      {
+        "shortcode": ":head_shaking_horizontally:",
+        "path": "people/head_shaking_horizontally.svg"
+      },
+      {
+        "shortcode": ":dotted_face:",
+        "path": "people/dotted_face.svg"
+      },
+      {
+        "shortcode": ":baggy_eyes:",
+        "path": "people/baggy_eyes.svg"
+      },
+      {
+        "shortcode": ":woozy:",
+        "path": "people/woozy.svg"
+      },
+      {
+        "shortcode": ":melting_face:",
+        "path": "people/melting_face.svg"
+      },
+      {
+        "shortcode": ":lying_face:",
+        "path": "people/lying_face.svg"
+      },
+      {
+        "shortcode": ":face_with_spiral_eyes:",
+        "path": "people/face_with_spiral_eyes.svg"
+      },
+      {
+        "shortcode": ":face_in_clouds:",
+        "path": "people/face_in_clouds.svg"
+      },
+      {
+        "shortcode": ":grimacing:",
+        "path": "people/grimacing.svg"
+      },
+      {
+        "shortcode": ":shushing_face:",
+        "path": "people/shushing_face.svg"
+      },
+      {
+        "shortcode": ":rolling_eyes:",
+        "path": "people/rolling_eyes.svg"
+      },
+      {
+        "shortcode": ":eyes:",
+        "path": "people/eyes.svg"
+      },
+      {
+        "shortcode": ":eye:",
+        "path": "people/eye.svg"
+      },
+      {
+        "shortcode": ":smiling_face_with_tear:",
+        "path": "people/smiling_face_with_tear.svg"
+      },
+      {
+        "shortcode": ":face_holding_back_tears:",
+        "path": "people/face_holding_back_tears.svg"
+      },
+      {
+        "shortcode": ":handshake:",
+        "path": "people/handshake.svg"
+      },
+      {
+        "shortcode": ":clapping_hands:",
+        "path": "people/clapping_hands.svg"
+      },
+      {
+        "shortcode": ":victory_hand:",
+        "path": "people/victory_hand.svg"
+      },
+      {
+        "shortcode": ":fist:",
+        "path": "people/fist.svg"
+      },
+      {
+        "shortcode": ":muscle:",
+        "path": "people/muscle.svg"
+      },
+      {
+        "shortcode": ":like:",
+        "path": "people/like.svg"
+      },
+      {
+        "shortcode": ":dislike:",
+        "path": "people/dislike.svg"
+      },
+      {
+        "shortcode": ":middle_finger:",
+        "path": "people/middle_finger.svg"
+      },
+      {
+        "shortcode": ":wave:",
+        "path": "people/wave.svg"
+      },
+      {
+        "shortcode": ":index_pointing_at_the_viewer:",
+        "path": "people/index_pointing_at_the_viewer.svg"
+      },
+      {
+        "shortcode": ":heart_hands:",
+        "path": "people/heart_hands.svg"
+      },
+      {
+        "shortcode": ":clown:",
+        "path": "people/clown.svg"
+      },
+      {
+        "shortcode": ":cowboy:",
+        "path": "people/cowboy.svg"
+      },
+      {
+        "shortcode": ":alien:",
+        "path": "people/alien.svg"
+      },
+      {
+        "shortcode": ":ghost:",
+        "path": "people/ghost.svg"
+      },
+      {
+        "shortcode": ":skull:",
+        "path": "people/skull.svg"
+      },
+      {
+        "shortcode": ":zombie:",
+        "path": "people/zombie.svg"
+      },
+      {
+        "shortcode": ":poop:",
+        "path": "people/poop.svg"
+      },
+      {
+        "shortcode": ":bone:",
+        "path": "people/bone.svg"
+      }
+    ]
+  },
+  {
+    "cName": "objects",
+    "cSvgIconPath": "objects/book",
+    "emojis": [
+      {
+        "shortcode": ":car:",
+        "path": "objects/car.svg"
+      },
+      {
+        "shortcode": ":racecar:",
+        "path": "objects/racecar.svg"
+      },
+      {
+        "shortcode": ":bus:",
+        "path": "objects/bus.svg"
+      },
+      {
+        "shortcode": ":taxi:",
+        "path": "objects/taxi.svg"
+      },
+      {
+        "shortcode": ":truck:",
+        "path": "objects/truck.svg"
+      },
+      {
+        "shortcode": ":ambulance:",
+        "path": "objects/ambulance.svg"
+      },
+      {
+        "shortcode": ":firetruck:",
+        "path": "objects/firetruck.svg"
+      },
+      {
+        "shortcode": ":police_car:",
+        "path": "objects/police_car.svg"
+      },
+      {
+        "shortcode": ":motorbike:",
+        "path": "objects/motorbike.svg"
+      },
+      {
+        "shortcode": ":bicycle:",
+        "path": "objects/bicycle.svg"
+      },
+      {
+        "shortcode": ":tractor:",
+        "path": "objects/tractor.svg"
+      },
+      {
+        "shortcode": ":light_rail:",
+        "path": "objects/light_rail.svg"
+      },
+      {
+        "shortcode": ":boat:",
+        "path": "objects/boat.svg"
+      },
+      {
+        "shortcode": ":motorboat:",
+        "path": "objects/motorboat.svg"
+      },
+      {
+        "shortcode": ":helicopter:",
+        "path": "objects/helicopter.svg"
+      },
+      {
+        "shortcode": ":airplane:",
+        "path": "objects/airplane.svg"
+      },
+      {
+        "shortcode": ":island:",
+        "path": "objects/island.svg"
+      },
+      {
+        "shortcode": ":mountain:",
+        "path": "objects/mountain.svg"
+      },
+      {
+        "shortcode": ":map:",
+        "path": "objects/map.svg"
+      },
+      {
+        "shortcode": ":castle:",
+        "path": "objects/castle.svg"
+      },
+      {
+        "shortcode": ":japanese_castle:",
+        "path": "objects/japanese_castle.svg"
+      },
+      {
+        "shortcode": ":house:",
+        "path": "objects/house.svg"
+      },
+      {
+        "shortcode": ":hotel:",
+        "path": "objects/hotel.svg"
+      },
+      {
+        "shortcode": ":school:",
+        "path": "objects/school.svg"
+      },
+      {
+        "shortcode": ":hospital:",
+        "path": "objects/hospital.svg"
+      },
+      {
+        "shortcode": ":church:",
+        "path": "objects/church.svg"
+      },
+      {
+        "shortcode": ":shinto_shrine:",
+        "path": "objects/shinto_shrine.svg"
+      },
+      {
+        "shortcode": ":moai:",
+        "path": "objects/moai.svg"
+      },
+      {
+        "shortcode": ":factory:",
+        "path": "objects/factory.svg"
+      },
+      {
+        "shortcode": ":stadium:",
+        "path": "objects/stadium.svg"
+      },
+      {
+        "shortcode": ":desktop:",
+        "path": "objects/desktop.svg"
+      },
+      {
+        "shortcode": ":laptop:",
+        "path": "objects/laptop.svg"
+      },
+      {
+        "shortcode": ":disk:",
+        "path": "objects/disk.svg"
+      },
+      {
+        "shortcode": ":key:",
+        "path": "objects/key.svg"
+      },
+      {
+        "shortcode": ":crown:",
+        "path": "objects/crown.svg"
+      },
+      {
+        "shortcode": ":shield:",
+        "path": "objects/shield.svg"
+      },
+      {
+        "shortcode": ":trophy:",
+        "path": "objects/trophy.svg"
+      },
+      {
+        "shortcode": ":masks:",
+        "path": "objects/masks.svg"
+      },
+      {
+        "shortcode": ":ticket:",
+        "path": "objects/ticket.svg"
+      },
+      {
+        "shortcode": ":money_bag:",
+        "path": "objects/money_bag.svg"
+      },
+      {
+        "shortcode": ":dollar:",
+        "path": "objects/dollar.svg"
+      },
+      {
+        "shortcode": ":euro:",
+        "path": "objects/euro.svg"
+      },
+      {
+        "shortcode": ":pound:",
+        "path": "objects/pound.svg"
+      },
+      {
+        "shortcode": ":yen:",
+        "path": "objects/yen.svg"
+      },
+      {
+        "shortcode": ":book:",
+        "path": "objects/book.svg"
+      },
+      {
+        "shortcode": ":paintbrush:",
+        "path": "objects/paintbrush.svg"
+      },
+      {
+        "shortcode": ":piano:",
+        "path": "objects/piano.svg"
+      },
+      {
+        "shortcode": ":hamburger:",
+        "path": "objects/hamburger.svg"
+      },
+      {
+        "shortcode": ":pizza:",
+        "path": "objects/pizza.svg"
+      },
+      {
+        "shortcode": ":popcorn:",
+        "path": "objects/popcorn.svg"
+      },
+      {
+        "shortcode": ":cookie:",
+        "path": "objects/cookie.svg"
+      },
+      {
+        "shortcode": ":birthday_cake:",
+        "path": "objects/birthday_cake.svg"
+      },
+      {
+        "shortcode": ":beer_mug:",
+        "path": "objects/beer_mug.svg"
+      },
+      {
+        "shortcode": ":clinking_beer_mugs:",
+        "path": "objects/clinking_beer_mugs.svg"
+      },
+      {
+        "shortcode": ":clinking_glasses:",
+        "path": "objects/clinking_glasses.svg"
+      },
+      {
+        "shortcode": ":wine_glass:",
+        "path": "objects/wine_glass.svg"
+      },
+      {
+        "shortcode": ":cocktail_glass:",
+        "path": "objects/cocktail_glass.svg"
+      },
+      {
+        "shortcode": ":hot_beverage:",
+        "path": "objects/hot_beverage.svg"
+      },
+      {
+        "shortcode": ":beverage_box:",
+        "path": "objects/beverage_box.svg"
+      },
+      {
+        "shortcode": ":bottle_with_popping_cork:",
+        "path": "objects/bottle_with_popping_cork.svg"
+      },
+      {
+        "shortcode": ":confetti:",
+        "path": "objects/confetti.svg"
+      },
+      {
+        "shortcode": ":confetti2:",
+        "path": "objects/confetti2.svg"
+      }
+    ]
+  },
+  {
+    "cName": "symbols",
+    "cSvgIconPath": "symbols/radioactive",
+    "emojis": [
+      {
+        "shortcode": ":heart:",
+        "path": "symbols/heart.svg"
+      },
+      {
+        "shortcode": ":heart_decoration:",
+        "path": "symbols/heart_decoration.svg"
+      },
+      {
+        "shortcode": ":heart_with_arrow:",
+        "path": "symbols/heart_with_arrow.svg"
+      },
+      {
+        "shortcode": ":heart_with_ribbon:",
+        "path": "symbols/heart_with_ribbon.svg"
+      },
+      {
+        "shortcode": ":heart_exclamation:",
+        "path": "symbols/heart_exclamation.svg"
+      },
+      {
+        "shortcode": ":beating_heart:",
+        "path": "symbols/beating_heart.svg"
+      },
+      {
+        "shortcode": ":two_hearts:",
+        "path": "symbols/two_hearts.svg"
+      },
+      {
+        "shortcode": ":revolving_hearts:",
+        "path": "symbols/revolving_hearts.svg"
+      },
+      {
+        "shortcode": ":sparkling_heart:",
+        "path": "symbols/sparkling_heart.svg"
+      },
+      {
+        "shortcode": ":heart_on_fire:",
+        "path": "symbols/heart_on_fire.svg"
+      },
+      {
+        "shortcode": ":mending_heart:",
+        "path": "symbols/mending_heart.svg"
+      },
+      {
+        "shortcode": ":broken_heart:",
+        "path": "symbols/broken_heart.svg"
+      },
+      {
+        "shortcode": ":black_heart:",
+        "path": "symbols/black_heart.svg"
+      },
+      {
+        "shortcode": ":blue_heart:",
+        "path": "symbols/blue_heart.svg"
+      },
+      {
+        "shortcode": ":brown_heart:",
+        "path": "symbols/brown_heart.svg"
+      },
+      {
+        "shortcode": ":green_heart:",
+        "path": "symbols/green_heart.svg"
+      },
+      {
+        "shortcode": ":grey_heart:",
+        "path": "symbols/grey_heart.svg"
+      },
+      {
+        "shortcode": ":light_blue_heart:",
+        "path": "symbols/light_blue_heart.svg"
+      },
+      {
+        "shortcode": ":orange_heart:",
+        "path": "symbols/orange_heart.svg"
+      },
+      {
+        "shortcode": ":pink_heart:",
+        "path": "symbols/pink_heart.svg"
+      },
+      {
+        "shortcode": ":purple_heart:",
+        "path": "symbols/purple_heart.svg"
+      },
+      {
+        "shortcode": ":white_heart:",
+        "path": "symbols/white_heart.svg"
+      },
+      {
+        "shortcode": ":yellow_heart:",
+        "path": "symbols/yellow_heart.svg"
+      },
+      {
+        "shortcode": ":peace:",
+        "path": "symbols/peace.svg"
+      },
+      {
+        "shortcode": ":sparkle:",
+        "path": "symbols/sparkle.svg"
+      },
+      {
+        "shortcode": ":sparkles:",
+        "path": "symbols/sparkles.svg"
+      },
+      {
+        "shortcode": ":glowing_star:",
+        "path": "symbols/glowing_star.svg"
+      },
+      {
+        "shortcode": ":star:",
+        "path": "symbols/star.svg"
+      },
+      {
+        "shortcode": ":eight_pointed_star:",
+        "path": "symbols/eight_pointed_star.svg"
+      },
+      {
+        "shortcode": ":crescent:",
+        "path": "symbols/crescent.svg"
+      },
+      {
+        "shortcode": ":moon:",
+        "path": "symbols/moon.svg"
+      },
+      {
+        "shortcode": ":globe:",
+        "path": "symbols/globe.svg"
+      },
+      {
+        "shortcode": ":globe_with_meridians:",
+        "path": "symbols/globe_with_meridians.svg"
+      },
+      {
+        "shortcode": ":cloud:",
+        "path": "symbols/cloud.svg"
+      },
+      {
+        "shortcode": ":droplet:",
+        "path": "symbols/droplet.svg"
+      },
+      {
+        "shortcode": ":bubbles:",
+        "path": "symbols/bubbles.svg"
+      },
+      {
+        "shortcode": ":speech_balloon:",
+        "path": "symbols/speech_balloon.svg"
+      },
+      {
+        "shortcode": ":speech_bubble:",
+        "path": "symbols/speech_bubble.svg"
+      },
+      {
+        "shortcode": ":thought_balloon:",
+        "path": "symbols/thought_balloon.svg"
+      },
+      {
+        "shortcode": ":check_mark_button:",
+        "path": "symbols/check_mark_button.svg"
+      },
+      {
+        "shortcode": ":cross_mark_button:",
+        "path": "symbols/cross_mark_button.svg"
+      },
+      {
+        "shortcode": ":cross_mark:",
+        "path": "symbols/cross_mark.svg"
+      },
+      {
+        "shortcode": ":heavy_check_mark:",
+        "path": "symbols/heavy_check_mark.svg"
+      },
+      {
+        "shortcode": ":bright_button:",
+        "path": "symbols/bright_button.svg"
+      },
+      {
+        "shortcode": ":dim_button:",
+        "path": "symbols/dim_button.svg"
+      },
+      {
+        "shortcode": ":warning:",
+        "path": "symbols/warning.svg"
+      },
+      {
+        "shortcode": ":prohibited:",
+        "path": "symbols/prohibited.svg"
+      },
+      {
+        "shortcode": ":no_entry:",
+        "path": "symbols/no_entry.svg"
+      },
+      {
+        "shortcode": ":biohazard:",
+        "path": "symbols/biohazard.svg"
+      },
+      {
+        "shortcode": ":radioactive:",
+        "path": "symbols/radioactive.svg"
+      },
+      {
+        "shortcode": ":high_voltage:",
+        "path": "symbols/high_voltage.svg"
+      },
+      {
+        "shortcode": ":black_flag:",
+        "path": "symbols/black_flag.svg"
+      },
+      {
+        "shortcode": ":white_flag:",
+        "path": "symbols/white_flag.svg"
+      },
+      {
+        "shortcode": ":pirate_flag:",
+        "path": "symbols/pirate_flag.svg"
+      },
+      {
+        "shortcode": ":crossed_flags:",
+        "path": "symbols/crossed_flags.svg"
+      },
+      {
+        "shortcode": ":chequered_flag:",
+        "path": "symbols/chequered_flag.svg"
+      },
+      {
+        "shortcode": ":triangular_flag:",
+        "path": "symbols/triangular_flag.svg"
+      },
+      {
+        "shortcode": ":recycle:",
+        "path": "symbols/recycle.svg"
+      },
+      {
+        "shortcode": ":collision:",
+        "path": "symbols/collision.svg"
+      },
+      {
+        "shortcode": ":interrobang:",
+        "path": "symbols/interrobang.svg"
+      },
+      {
+        "shortcode": ":clock:",
+        "path": "symbols/clock.svg"
+      },
+      {
+        "shortcode": ":dizzy:",
+        "path": "symbols/dizzy.svg"
+      },
+      {
+        "shortcode": ":cyclone:",
+        "path": "symbols/cyclone.svg"
+      },
+      {
+        "shortcode": ":snowflake:",
+        "path": "symbols/snowflake.svg"
+      },
+      {
+        "shortcode": ":cross:",
+        "path": "symbols/cross.svg"
+      },
+      {
+        "shortcode": ":orthodox_cross:",
+        "path": "symbols/orthodox_cross.svg"
+      },
+      {
+        "shortcode": ":menorah:",
+        "path": "symbols/menorah.svg"
+      },
+      {
+        "shortcode": ":islam:",
+        "path": "symbols/islam.svg"
+      },
+      {
+        "shortcode": ":khanda:",
+        "path": "symbols/khanda.svg"
+      },
+      {
+        "shortcode": ":david:",
+        "path": "symbols/david.svg"
+      },
+      {
+        "shortcode": ":remphan:",
+        "path": "symbols/remphan.svg"
+      },
+      {
+        "shortcode": ":fleur_de_lis:",
+        "path": "symbols/fleur_de_lis.svg"
+      },
+      {
+        "shortcode": ":customs:",
+        "path": "symbols/customs.svg"
+      },
+      {
+        "shortcode": ":eight_sporked_asterisk:",
+        "path": "symbols/eight_sporked_asterisk.svg"
+      },
+      {
+        "shortcode": ":zzz:",
+        "path": "symbols/zzz.svg"
+      }
+    ]
+  }
+]

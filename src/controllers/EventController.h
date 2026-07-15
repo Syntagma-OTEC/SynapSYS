@@ -1,0 +1,106 @@
+/**
+ * @file EventController.h
+ * @brief Handles all incoming server event responses and updates the UI accordingly.
+ * @author SashexSRB
+ *
+ * EventController is the single point of responsibility for reacting to server events.
+ * It connects to MessageController and SocketManager signals, and drives UI state changes
+ * through UiController and direct widget access.
+ */
+
+#pragma once
+
+#include <QObject>
+#include <QMainWindow>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QStandardItem>
+
+#include "AppController.h"
+#include "MessageController.h"
+#include "UiController.h"
+#include "../model/User.h"
+#include "../model/Message.h"
+#include "../network/SocketManager.h"
+#include "../ui/RegistrationSuccessDialog.h"
+
+using nerv::model::User;
+using nerv::model::Message;
+using nerv::controller::UiController;
+using nerv::controller::MessageController;
+using nerv::network::SocketManager;
+
+QT_BEGIN_NAMESPACE
+namespace Ui { class MainWindow; }
+QT_END_NAMESPACE
+
+namespace nerv::controller {
+    /**
+     * @class EventController
+     * @brief Reacts to all server-pushed events and drives UI state transitions.
+     *
+     * Owns reference to all UI and controller dependencies needed to respond
+     * to server events. MainWindow delegates all on* slots here, keeping
+     * itself focused purely on user-initiated actions.
+     */
+    class EventController : public QObject {
+        Q_OBJECT
+    public:
+        /**
+         * @brief Constructs the EventHandler.
+         *
+         * @param ui            Qt Designer UI pointer for direct widget access.
+         * @param uiController  Manages page switching and UI models.
+         * @param messageController  Owns channel keys and message model.
+         * @param socketManager  Network layer — needed for disconnect on logout/recovery.
+         * @param appController App controller. Owns user information.
+         * @param mainWindow    Parent window — used as dialog parent.
+         * @param parent        Optional QObject parent.
+         */
+        explicit EventController(
+            Ui::MainWindow* ui,
+            UiController* uiController,
+            MessageController* messageController,
+            SocketManager* socketManager,
+            AppController* appController,
+            QMainWindow* mainWindow,
+            QObject* parent = nullptr
+        );
+
+        /**
+         * @brief Connects all MessageController and SocketManager signals to this handle.
+         * Call once after construction.
+         */
+        void connectSignals();
+
+    public slots:
+        void onLoginSuccessful(const User& user);
+        void onLoginFailed(const QString& error);
+        void onRegisterSuccessful(const User& user, const QString& accountId, const QStringList& backupCodes, const QStringList& mnemonic);
+        void onRegisterFailed(const QString& error);
+        void onUpdateSuccessful(const User& user);
+        void onUpdateFailed(const QString& error);
+        void onRecoverySuccessful();
+        void onRecoveryFailed(const QString& error);
+        void onLogoutReceived(const QString& message);
+        void onChatMessageReceived(const Message& msg);
+        void onChannelHistoryReceived(const QString& channelId, const QVector<Message>& messages);
+        void onUserListUpdated(const QJsonObject& obj);
+        void onSystemMessageReceived(const QString& message);
+        void onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings);
+        void onChannelsLoaded(const QJsonArray& channelsArray);
+        void onMessageEdited(const QString& messageId, const QString& newContent, const QString& channelId);
+        void onMessageDeleted(const QString& messageId, const QString& channelId, bool hard);
+        void onOlderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
+        void onServerUnreachable(const QString& message);
+
+
+    private:
+        Ui::MainWindow* ui;
+        UiController* uiController;
+        MessageController* messageController;
+        SocketManager* socketManager;
+        AppController* appController;
+        QMainWindow* mainWindow;
+    };
+}

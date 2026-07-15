@@ -1,0 +1,250 @@
+/**
+ * @file MessageController.h
+ * @brief Declares the MessageController class responsible for processing server messages.
+ * @author SashexSRB
+ *
+ * MessageController parses incoming network payloads, interprets protocol
+ * responses based on magic identifiers, and emits Qt signals so other
+ * components (such as the UI or networking controller) can react
+ * appropriately.
+ *
+ * It also maintains a cache of user profile pictures for use in the
+ * message display model.
+ */
+
+#pragma once
+
+#include "../model/User.h"
+#include "../model/Message.h"
+#include "../network/SecureProtocol.h"
+#include <QObject>
+#include <QJsonObject>
+#include <QMap>
+
+using nerv::model::User;
+using nerv::model::Message;
+
+class UiMessageModel;
+class QListView;
+class QStandardItem;
+
+namespace nerv::controller {
+    /**
+     * @class MessageController
+     * @brief Processes incoming server messages and dispatches application events.
+     *
+     * This class receives decoded network payloads from the networking layer
+     * and interprets them according to the secure protocol message types.
+     * Depending on the message type, it emits signals describing authentication
+     * results, chat messages, user updates, or system events.
+     *
+     * The handler also maintains a cache mapping usernames to profile pictures
+     * so message views can render avatars efficiently.
+     */
+    class MessageController : public QObject {
+        Q_OBJECT
+    public:
+        /**
+         * @brief Constructs a MessageController instance.
+         *
+         * Initializes the handler with references to UI models used to
+         * display messages and users.
+         *
+         * @param messageModel Model responsible for storing chat messages.
+         * @param listMessages List view displaying chat messages.
+         * @param activeUsers Root item representing active users.
+         * @param offlineUsers Root item representing offline users.
+         * @param parent Optional QObject parent.
+         */
+        explicit MessageController(
+            UiMessageModel* messageModel,
+            QListView* listMessages,
+            QStandardItem* activeUsers,
+            QStandardItem* offlineUsers,
+            QObject* parent = nullptr
+        );
+
+        /**
+         * @brief Retrieves the cached profile picture for a user.
+         *
+         * @param username Username to look up.
+         * @return Profile picture identifier or an empty string if none exists.
+         */
+        QString getProfilePicture(const QString& username) const;
+
+        /**
+         * @brief Sets the currently active channel identifier.
+         *
+         * Used to filter incoming messages so only relevant messages are
+         * forwarded to the UI.
+         *
+         * @param id Channel identifier as a string.
+         */
+        void setCurrentChannelId(const QString& id) { currentChannelId = id; }
+
+        uint32_t getChannelKey(const QString& channelId) const {
+            return channelKeys.value(channelId, 0);
+        }
+
+    public slots:
+        /**
+         * @brief Processes an incoming network message.
+         *
+         * Parses the raw payload as JSON and dispatches logic depending on
+         * the protocol magic value. Signals are emitted for the relevant
+         * application events.
+         *
+         * @param rawData Raw JSON payload received from the server.
+         * @param magic Protocol message identifier describing the payload type.
+         */
+        void processMessage(const QByteArray& rawData, quint32 magic);
+
+    signals:
+        /**
+         * @brief Emitted when authentication succeeds.
+         *
+         * @param user Authenticated user object.
+         */
+        void loginSuccessful(const User& user);
+
+        /**
+         * @brief Emitted when authentication fails.
+         *
+         * @param error Error message describing the failure.
+         */
+        void loginFailed(const QString& error);
+
+        /**
+         * @brief Emitted when registration succeeds.
+         *
+         * @param user Newly registered user.
+         */
+        void registerSuccessful(const User& user, const QString& accountId, const QStringList& backupCodes);
+
+        /**
+         * @brief Emitted when registration fails.
+         *
+         * @param error Error message describing the failure.
+         */
+        void registerFailed(const QString& error);
+
+        /**
+         * @brief Emitted when a user profile update succeeds.
+         *
+         * @param user Updated user object.
+         */
+        void updateSuccessful(const User& user);
+
+        /**
+         * @brief Emitted when a user profile update fails.
+         *
+         * @param error Error message describing the failure.
+         */
+        void updateFailed(const QString& error);
+
+        /**
+         * @brief Emitted when a logout or forced disconnect occurs.
+         *
+         * @param message Logout reason or informational message.
+         */
+        void logoutReceived(const QString& message);
+
+        /**
+         * @brief Emitted when server is unreachable.
+         *
+         * @param message Informational message.
+         */
+        void serverUnreachable(const QString& message);
+
+        /**
+         * @brief Emitted when a new chat message is received.
+         *
+         * @param message Chat message object.
+         */
+        void chatMessageReceived(const Message& message);
+
+        /**
+         * @brief Emitted when a channel history response is received.
+         *
+         * @param channelId Identifier of the channel whose history was returned.
+         * @param messages Vector containing the historical messages.
+         */
+        void channelHistoryReceived(const QString &channelId, const QVector<Message> &messages);
+
+        /**
+         * @brief Emitted when the user list changes.
+         *
+         * @param users JSON object containing updated user status information.
+         */
+        void userListUpdated(const QJsonObject& users);
+
+        /**
+         * @brief Emitted when a system message is received.
+         *
+         * @param message System notification text.
+         */
+        void systemMessageReceived(const QString& message);
+
+        /**
+         * @brief Emitted when the server returns channel ID mappings.
+         *
+         * Temporary client IDs are mapped to persistent server IDs.
+         *
+         * @param mappings Map of temporary channel IDs to real channel IDs.
+         */
+        void channelMappingsReceived(const QHash<QString, uint64_t>& mappings);
+
+        /**
+         * @brief Emitted when the initial channel structure is loaded.
+         *
+         * @param channelsArray JSON array describing categories and channels.
+         */
+        void channelsLoaded(const QJsonArray &channelsArray);
+
+        /**
+         * @brief Updates the internal profile picture cache.
+         *
+         * @param user User whose profile picture should be cached.
+         */
+        inline void updateProfilePictureCache(const User& user);
+
+        /**
+         * @brief Converts server error codes to human-readable messages.
+         *
+         * @param codeOrMsg Server error code or message.
+         * @return Human-readable error message.
+         */
+        inline QString getErrorMessage(const QString& codeOrMsg);
+
+        void recoverySuccessful();
+        void recoveryFailed(const QString& error);
+
+        void messageEdited(const QString& messageId, const QString& newContent, const QString& channelId);
+        void messageDeleted(const QString& messageId, const QString& channelId, bool hard);
+
+        void olderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
+
+    private:
+        /** @brief Model storing chat messages displayed in the UI. */
+        UiMessageModel* messageModel;
+
+        /** @brief View displaying the message model. */
+        QListView* listMessages;
+
+        /** @brief Root item representing active users in the user tree. */
+        QStandardItem* activeUsersItem;
+
+        /** @brief Root item representing offline users in the user tree. */
+        QStandardItem* offlineUsersItem;
+
+        /** @brief Cache mapping usernames to profile picture identifiers. */
+        QMap<QString, QString> profilePictureCache;
+
+        /** @brief Identifier of the currnetly active channel. */
+        QString currentChannelId;
+
+        /** @brief Per-channel NCCrypt keys received at login. channelId → key */
+        QHash<QString, uint32_t> channelKeys;
+    };
+
+}
