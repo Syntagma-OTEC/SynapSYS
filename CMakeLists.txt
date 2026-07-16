@@ -50,6 +50,7 @@ set(HEADERS
         src/utils/CoreUtils.h
         src/utils/dotenv.h
         src/utils/ImageUtils.h
+        src/utils/NCCrypt.h
         src/network/SecureLayer.h
         src/network/SecureProtocol.h
         src/ui/components/UiMessageModel.h
@@ -136,7 +137,6 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Widgets
         Qt6::Svg
         sodium
-        nccrypt
 )
 
 # Copy assets

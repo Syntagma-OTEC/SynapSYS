@@ -3,7 +3,8 @@
 #include <QApplication>
 
 #include "../model/Message.h"
-#include "NCCrypt.h"
+#include "../utils/NCCrypt.h"
+
 #include "../utils/Bip39.h"
 #include "../utils/AuthUtils.h"
 #include <QDebug>

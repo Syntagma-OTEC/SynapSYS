@@ -1,5 +1,5 @@
 #include "NetworkUtils.h"
-#include "NCCrypt.h"
+#include "../utils/NCCrypt.h"
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QStandardItem>

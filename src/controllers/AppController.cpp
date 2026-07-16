@@ -13,7 +13,8 @@
 #include <QScrollBar>
 
 #include "UiMessageDelegate.h"
-#include "NCCrypt.h"
+#include "../utils/NCCrypt.h"
+
 
 using nerv::controller::AppController;
 

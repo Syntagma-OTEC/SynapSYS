@@ -5,26 +5,24 @@
  *
  * All operations are reversible and support full Unicode text, expressed as UTF-8
  * encoded std::string. Rotor seeds, positions, steps, and Caesar shift are all derived
- * from a shared key. The per-message nonce is generated using libsodium's CSPRNG.
+ * from a shared key AND the per-message nonce (see v6 notes below). The per-message
+ * nonce is generated using libsodium's CSPRNG.
  *
- * v5 (std::string port): the original QString implementation operated on UTF-16 code
- * units and reassembled surrogate pairs into code points by hand before every
- * transform. Since std::string here is UTF-8, that surrogate-pair handling is gone
- * entirely -- input is decoded straight to a vector<char32_t> of code points once, all
- * three layers operate on code points, and the result is re-encoded to UTF-8 once at
- * the end. This is a strictly simpler and equally-reversible replacement; it does NOT
- * change wire compatibility with the QString version as long as both sides agree on the
- * same key, since the underlying rotor/caesar math (still keyed the same way, still
- * done in 64-bit -- see v4 hotfix notes below) is applied to the same sequence of code
- * points either way.
- *
- * v4 hotfix (carried over): enigmaProcess's subtract-chain and caesarShift both did
- * their arithmetic in 32-bit `uint`. That was safe back when offset/shift were capped
- * small, but once they were widened to span nearly the full Unicode range (v3/v4), the
- * true intermediate value could go negative by more than a single UNICODE_MAX, so the
- * `+ UNICODE_MAX` correction wasn't enough and the computation silently wrapped around
- * 2^32 instead of around UNICODE_MAX, corrupting roughly half of all round trips
- * depending on key/nonce. Both functions now do the arithmetic in 64-bit.
+ * v7 (masked header): previously the 32-bit nonce was written as 8 literal ASCII
+ * hex characters ("689556D8...") at the front of every ciphertext -- trivially
+ * recognizable as a fixed-width nonce field on sight, independent of whether the rest
+ * of the algorithm was known. The nonce is now masked with a key-only keystream
+ * (DeterministicRng seeded `rotorKey ^ HEADER_DOMAIN`, split into two 16-bit halves,
+ * each added mod 0x10000 with its mask) and emitted as two ordinary code points at
+ * the front of the SAME utf8Encode() call that produces the rest of the ciphertext --
+ * there's no separate ASCII field left at all, and the whole message is decoded as one
+ * vector<char32_t> on the receiving side. Necessarily key-only (the nonce isn't known
+ * yet when this mask is derived, so there's nothing else to key it on) -- this hides
+ * the nonce from casual/structural inspection but, like any key-only derivation, a
+ * full reverse-engineer of the algorithm plus the key still recovers it. It is not a
+ * substitute for the nonce being allowed to be public in the first place; it just
+ * stops it from looking like one. NOT wire-compatible with v6 or earlier (no more
+ * fixed-width 8-char header).
  *
  * IMPORTANT: this is still an obfuscation layer, not authenticated encryption. It has
  * no MAC of its own and relies on being wrapped by the AEAD + X25519 layers elsewhere
@@ -82,17 +80,17 @@ private:
  * @class NCCrypt
  * @brief Handles multi-layer obfuscation and de-obfuscation of UTF-8 std::string messages.
  *
- * NCCrypt applies three layers of transformation, all keyed from a shared 32-bit key:
- * 1. Simple reversible scrambling
- * 2. Enigma-like rotor transform with per-message nonce header
- * 3. Caesar cipher Unicode shift derived from key
+ * NCCrypt applies three layers of transformation, keyed from a shared 32-bit key AND
+ * a fresh per-message nonce:
+ * 1. Simple reversible scrambling (key-independent)
+ * 2. Enigma-like rotor transform, rotor start positions derived from key ^ nonce
+ * 3. Caesar cipher Unicode shift, ALSO derived from key ^ nonce (v6)
  *
  * The key must be shared between sender and receiver out-of-band (e.g. server-issued
  * channel key, never transmitted alongside the ciphertext).
  *
- * Wire-compatible with the QString version given the same 32-bit key -- both use the
- * same DeterministicRng, the same rotor math over the same sequence of Unicode code
- * points, and the same 8-hex-char nonce header format.
+ * NOT wire-compatible with the v5/QString version -- the Caesar shift is now nonce
+ * dependent instead of being a fixed function of the key alone.
  */
 class NCCrypt {
 public:
@@ -108,32 +106,116 @@ public:
     /**
      * @brief Encrypts a message using all three layers.
      * @param msg Plaintext message (UTF-8).
-     * @return Encrypted ciphertext as UTF-8 std::string.
+     * @return Encrypted ciphertext as UTF-8 std::string. The nonce is masked and
+     *         carried as the first two code points, not a separate ASCII field.
      */
     std::string msgEncrypt(const std::string& msg) {
-        int shift = caesarShiftFromKey();
-        std::vector<char32_t> out = utf8Decode(msg);
-        out = scramble(out);
-        std::string enigma = enigmaEncrypt(out);
-        // enigmaEncrypt returns header (ASCII hex) + UTF-8 body already; shift only the body.
-        return applyCaesarToHeaderedString(enigma, shift);
+        uint32_t nonce;
+        randombytes_buf(&nonce, sizeof(nonce));
+        MsgParams mp = deriveParams(nonce);
+        HeaderMask hm = deriveHeaderMask();
+
+        uint32_t hi = (nonce >> 16) & 0xFFFFu;
+        uint32_t lo = nonce & 0xFFFFu;
+        uint32_t encHi = (hi + hm.maskHi) % 0x10000u;
+        uint32_t encLo = (lo + hm.maskLo) % 0x10000u;
+
+        std::vector<char32_t> cps;
+        cps.push_back(static_cast<char32_t>(encHi));
+        cps.push_back(static_cast<char32_t>(encLo));
+
+        std::vector<char32_t> body = utf8Decode(msg);
+        body = scramble(body);
+        body = enigmaProcess(body, mp.p1, mp.p2, mp.p3);
+        body = caesarShift(body, mp.shift);
+        cps.insert(cps.end(), body.begin(), body.end());
+
+        return utf8Encode(cps);
     }
 
     /**
      * @brief Decrypts a message using all three layers in reverse.
-     * @param msg Ciphertext message (UTF-8).
+     * @param msg Ciphertext message (UTF-8), masked nonce as first two code points.
      * @return Decrypted plaintext as UTF-8 std::string.
      */
     std::string msgDecrypt(const std::string& msg) {
-        int shift = caesarShiftFromKey();
-        std::string unshifted = applyCaesarToHeaderedString(msg, -shift);
-        std::vector<char32_t> out = enigmaDecrypt(unshifted);
-        out = unscramble(out);
-        return utf8Encode(out);
+        std::vector<char32_t> all = utf8Decode(msg);
+        if (all.size() < 2)
+            throw std::runtime_error("Invalid ciphertext");
+
+        HeaderMask hm = deriveHeaderMask();
+        uint32_t encHi = static_cast<uint32_t>(all[0]);
+        uint32_t encLo = static_cast<uint32_t>(all[1]);
+        uint32_t hi = (encHi + 0x10000u - hm.maskHi) % 0x10000u;
+        uint32_t lo = (encLo + 0x10000u - hm.maskLo) % 0x10000u;
+        uint32_t nonce = (hi << 16) | lo;
+
+        MsgParams mp = deriveParams(nonce);
+
+        std::vector<char32_t> body(all.begin() + 2, all.end());
+        body = caesarShift(body, -mp.shift);
+        body = enigmaProcess(body, mp.p1, mp.p2, mp.p3);
+        body = unscramble(body);
+        return utf8Encode(body);
     }
 
 private:
     uint32_t rotorKey;
+
+    /** @brief Per-message parameters, all derived from a single rotorKey^nonce seed. */
+    struct MsgParams {
+        uint32_t p1, p2, p3; // rotor start positions
+        int shift;           // Caesar shift
+    };
+
+    /**
+     * @brief Fixed domain-separation constant for the header mask stream, so it can
+     *        never collide with the rotor-seed streams (which are keyed 1/2/3) or the
+     *        per-message stream (keyed rotorKey ^ nonce).
+     */
+    static const uint32_t HEADER_DOMAIN = 0xA53C9F17u;
+
+    /** @brief Two 16-bit masks used to hide the nonce itself in the ciphertext header. */
+    struct HeaderMask {
+        uint32_t maskHi, maskLo;
+    };
+
+    /**
+     * @brief Derives the header mask from the channel key ALONE (rotorKey ^
+     *        HEADER_DOMAIN) -- necessarily key-only, since the nonce isn't known yet
+     *        when the receiver needs to unmask it. This hides the nonce from casual
+     *        inspection (it no longer looks like an 8-char ASCII hex field) but does
+     *        not add per-message unpredictability to the mask itself; that's an
+     *        unavoidable property of masking the one value everything else is keyed
+     *        on.
+     */
+    HeaderMask deriveHeaderMask() const {
+        DeterministicRng hdrRng(rotorKey ^ HEADER_DOMAIN);
+        HeaderMask hm;
+        hm.maskHi = hdrRng.bounded(0x10000u);
+        hm.maskLo = hdrRng.bounded(0x10000u);
+        return hm;
+    }
+
+    /**
+     * @brief Derives every per-message parameter (rotor positions + Caesar shift) from
+     *        one DeterministicRng stream seeded with rotorKey ^ nonce. Drawing the
+     *        shift from the SAME stream (right after p1/p2/p3) means there's no extra
+     *        static, key-only computation left anywhere in the pipeline for an
+     *        attacker to precompute once and reuse.
+     */
+    MsgParams deriveParams(uint32_t nonce) const {
+        DeterministicRng posRng(rotorKey ^ nonce);
+        MsgParams mp;
+        mp.p1 = posRng.bounded(UNICODE_MAX);
+        mp.p2 = posRng.bounded(UNICODE_MAX);
+        mp.p3 = posRng.bounded(UNICODE_MAX);
+
+        uint32_t shiftSeed = posRng.bounded(UNICODE_MAX);
+        uint32_t s = (shiftSeed ^ 0x9E3779B9u) % UNICODE_MAX;
+        mp.shift = (s == 0) ? 1 : static_cast<int>(s);
+        return mp;
+    }
 
     // -------------------------------------------------------------------------
     // UTF-8 <-> code point helpers
@@ -247,6 +329,10 @@ private:
         return static_cast<uint64_t>(UNICODE_MAX) - 1 - v;
     }
 
+    /**
+     * @brief Self-inverse rotor transform (Enigma-style reflector), given the same
+     *        p1/p2/p3 start positions it will decrypt whatever it encrypted.
+     */
     std::vector<char32_t> enigmaProcess(const std::vector<char32_t> &input, uint32_t p1, uint32_t p2, uint32_t p3) const {
         Rotor r1 = makeRotor(1, p1);
         Rotor r2 = makeRotor(2, p2);
@@ -278,49 +364,7 @@ private:
         return out;
     }
 
-    /** @return 8-hex-char nonce header followed by the UTF-8 encoded enigma body. */
-    std::string enigmaEncrypt(const std::vector<char32_t>& plainText) const {
-        uint32_t nonce;
-        randombytes_buf(&nonce, sizeof(nonce));
-
-        DeterministicRng posRng(rotorKey ^ nonce);
-        uint32_t p1 = posRng.bounded(UNICODE_MAX);
-        uint32_t p2 = posRng.bounded(UNICODE_MAX);
-        uint32_t p3 = posRng.bounded(UNICODE_MAX);
-
-        char headerBuf[9];
-        std::snprintf(headerBuf, sizeof(headerBuf), "%08X", nonce);
-
-        std::vector<char32_t> body = enigmaProcess(plainText, p1, p2, p3);
-        return std::string(headerBuf) + utf8Encode(body);
-    }
-
-    /** @param ciphertext Full ciphertext including the 8-char hex nonce header. */
-    std::vector<char32_t> enigmaDecrypt(const std::string& ciphertext) const {
-        if (ciphertext.size() < 8)
-            throw std::runtime_error("Invalid ciphertext");
-
-        std::string headerStr = ciphertext.substr(0, 8);
-        char *endPtr = nullptr;
-        unsigned long parsed = std::strtoul(headerStr.c_str(), &endPtr, 16);
-        if (endPtr != headerStr.c_str() + headerStr.size())
-            throw std::runtime_error("Invalid header");
-        uint32_t nonce = static_cast<uint32_t>(parsed);
-
-        DeterministicRng posRng(rotorKey ^ nonce);
-        uint32_t p1 = posRng.bounded(UNICODE_MAX);
-        uint32_t p2 = posRng.bounded(UNICODE_MAX);
-        uint32_t p3 = posRng.bounded(UNICODE_MAX);
-
-        std::vector<char32_t> body = utf8Decode(ciphertext.substr(8));
-        return enigmaProcess(body, p1, p2, p3);
-    }
-
     // --- Layer 3: Caesar cipher shift ---
-    int caesarShiftFromKey() const {
-        uint32_t shift = (rotorKey ^ 0x9E3779B9u) % UNICODE_MAX;
-        return (shift == 0) ? 1 : static_cast<int>(shift);
-    }
 
     std::vector<char32_t> caesarShift(const std::vector<char32_t> &input, int shift) const {
         std::vector<char32_t> out;
@@ -336,20 +380,5 @@ private:
         }
 
         return out;
-    }
-
-    /**
-     * @brief Applies the Caesar layer to the body of an already-headered (8 hex char
-     *        nonce prefix) string, leaving the header untouched, and returns the
-     *        result re-headered the same way. Used because Caesar is layered outside
-     *        the enigma header in both msgEncrypt/msgDecrypt.
-     */
-    std::string applyCaesarToHeaderedString(const std::string &headered, int shift) const {
-        if (headered.size() < 8)
-            throw std::runtime_error("Invalid ciphertext");
-        std::string header = headered.substr(0, 8);
-        std::vector<char32_t> body = utf8Decode(headered.substr(8));
-        body = caesarShift(body, shift);
-        return header + utf8Encode(body);
     }
 };
