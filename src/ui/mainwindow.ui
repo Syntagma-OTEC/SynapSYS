@@ -343,7 +343,7 @@
      <x>0</x>
      <y>0</y>
      <width>1381</width>
-     <height>20</height>
+     <height>22</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuOptions">
@@ -417,6 +417,18 @@
    <header location="global">ChannelTreeView.h</header>
   </customwidget>
  </customwidgets>
+ <tabstops>
+  <tabstop>inputUname</tabstop>
+  <tabstop>inputPass</tabstop>
+  <tabstop>btnLogin</tabstop>
+  <tabstop>btnRegister</tabstop>
+  <tabstop>btnRecover</tabstop>
+  <tabstop>channelTree</tabstop>
+  <tabstop>listMessages</tabstop>
+  <tabstop>inputMessage</tabstop>
+  <tabstop>usrTreeView</tabstop>
+  <tabstop>txtSysMsg</tabstop>
+ </tabstops>
  <resources/>
  <connections/>
 </ui>

@@ -128,14 +128,6 @@
             <translation>Recovery Failed</translation>
         </message>
         <message>
-            <source>label.editMessageTitle</source>
-            <translation>Edit Message</translation>
-        </message>
-        <message>
-            <source>label.editContentLabel</source>
-            <translation>Edit:</translation>
-        </message>
-        <message>
             <source>label.deleteMessageTitle</source>
             <translation>Delete Message</translation>
         </message>
@@ -147,14 +139,6 @@
 
     <context>
         <name>AppController</name>
-        <message>
-            <source>label.editMessageTitle</source>
-            <translation>Edit Message</translation>
-        </message>
-        <message>
-            <source>label.editContentLabel</source>
-            <translation>Edit:</translation>
-        </message>
         <message>
             <source>label.deleteMessageTitle</source>
             <translation>Delete Message</translation>
