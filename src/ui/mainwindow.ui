@@ -56,6 +56,9 @@
           <property name="orientation">
            <enum>Qt::Orientation::Horizontal</enum>
           </property>
+          <property name="sizeType">
+           <enum>QSizePolicy::Policy::Expanding</enum>
+          </property>
           <property name="sizeHint" stdset="0">
            <size>
             <width>40</width>
@@ -63,36 +66,6 @@
            </size>
           </property>
          </spacer>
-        </item>
-        <item row="11" column="1" rowspan="2">
-         <layout class="QHBoxLayout" name="horizontalLayout">
-          <item>
-           <widget class="QLabel" name="label">
-            <property name="text">
-             <string>label.noAccount</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnRegister">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="minimumSize">
-             <size>
-              <width>100</width>
-              <height>0</height>
-             </size>
-            </property>
-            <property name="text">
-             <string>label.registerButton</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
         </item>
         <item row="3" column="6">
          <spacer name="horizontalSpacer">
@@ -202,12 +175,47 @@
           </property>
          </spacer>
         </item>
-        <item row="13" column="1">
-         <widget class="QPushButton" name="btnRecover">
-          <property name="text">
-           <string>label.recoverButton</string>
-          </property>
-         </widget>
+        <item row="11" column="1" rowspan="2">
+         <layout class="QHBoxLayout" name="horizontalLayout">
+          <item>
+           <widget class="QPushButton" name="btnRegister">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="minimumSize">
+             <size>
+              <width>120</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>label.registerButton</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnRecover">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="minimumSize">
+             <size>
+              <width>120</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>label.recoverButton</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
         </item>
        </layout>
        <zorder>inputPass</zorder>
@@ -216,7 +224,6 @@
        <zorder>lblUname</zorder>
        <zorder>btnLogin</zorder>
        <zorder>inputUname</zorder>
-       <zorder>btnRecover</zorder>
       </widget>
       <widget class="QWidget" name="pgChat">
        <layout class="QHBoxLayout" name="chatLayout">
@@ -422,7 +429,6 @@
   <tabstop>inputPass</tabstop>
   <tabstop>btnLogin</tabstop>
   <tabstop>btnRegister</tabstop>
-  <tabstop>btnRecover</tabstop>
   <tabstop>channelTree</tabstop>
   <tabstop>listMessages</tabstop>
   <tabstop>inputMessage</tabstop>

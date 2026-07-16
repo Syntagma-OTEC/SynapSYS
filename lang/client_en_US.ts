@@ -5,7 +5,7 @@
         <name>MainWindow</name>
         <message>
             <source>windowTitle</source>
-            <translation>NERV SynapSYS</translation>
+            <translation>SynapSYS</translation>
         </message>
         <message>
             <source>label.welcomeString</source>
@@ -24,12 +24,8 @@
             <translation>Login</translation>
         </message>
         <message>
-            <source>label.noAccount</source>
-            <translation>Don't have an account?</translation>
-        </message>
-        <message>
             <source>label.registerButton</source>
-            <translation>Register</translation>
+            <translation>Create Account</translation>
         </message>
         <message>
             <source>label.recoverButton</source>
@@ -153,7 +149,7 @@
         <name>RegisterDialog</name>
         <message>
             <source>label.dialogTitle</source>
-            <translation>Register</translation>
+            <translation>Create Account</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
@@ -165,11 +161,11 @@
         </message>
         <message>
             <source>label.registerButton</source>
-            <translation>Register</translation>
+            <translation>Submit</translation>
         </message>
         <message>
             <source>label.invalidInputTitle</source>
-            <translation>Registration Error</translation>
+            <translation>Account Creation Error</translation>
         </message>
         <message>
             <source>label.invalidInputBody</source>
@@ -281,7 +277,7 @@
         <name>RegistrationSuccessDialog</name>
         <message>
             <source>label.dialogTitle</source>
-            <translation>Registration Successful</translation>
+            <translation>Account Created</translation>
         </message>
         <message>
             <source>label.warningBanner</source>
