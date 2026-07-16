@@ -1,12 +1,17 @@
 #include "DynQTextEdit.h"
+#include "floatingElements/EmojiPicker/EmojiFont.h"
+#include "floatingElements/EmojiPicker/EmojiShortcodeMap.h"
 
 #include <QTextCursor>
+#include <QTextCharFormat>
+#include <QRegularExpression>
 #include <QApplication>
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QResizeEvent>
 #include <QKeyEvent>
 #include <QDebug>
+#include <QTextBlock>
 
 DynQTextEdit::DynQTextEdit(QWidget* parent)
     : QTextEdit(parent), emojiButton(new QPushButton(this)) {
@@ -61,6 +66,8 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
         updateGeometry();
         emit geometryAdjusted();
     });
+
+    connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::checkForShortcodeCompletion);
 }
 
 QSize DynQTextEdit::sizeHint() const {
@@ -86,4 +93,63 @@ void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
         return;
     }
     QTextEdit::keyPressEvent(e);
+}
+
+void DynQTextEdit::insertEmojiAt(QTextCursor cursor, const QString &glyph) {
+    // Capture the format in effect at the insertion point *before* inserting
+    // the emoji, so it can be restored afterward for subsequently typed text.
+    const QTextCharFormat previousFormat = cursor.charFormat();
+
+    QTextCharFormat emojiFormat = previousFormat;
+    emojiFormat.setFontFamilies({EmojiFont::familyName()});
+    emojiFormat.setFontPointSize(EmojiFont::scaledPointSize(font(), EmojiFont::defaultScale()));
+
+    cursor.insertText(glyph, emojiFormat);
+
+    // QTextCursor::setCharFormat() with no active selection is a no-op and
+    // does NOT affect formatting of text typed afterward. The correct way to
+    // reset the format used for subsequent input is QTextEdit::setCurrentCharFormat().
+    setTextCursor(cursor);
+    setCurrentCharFormat(previousFormat);
+}
+
+void DynQTextEdit::insertEmoji(const QString &glyph) {
+    suppressShortcodeCheck = true;
+    insertEmojiAt(textCursor(), glyph);
+    suppressShortcodeCheck = false;
+}
+
+void DynQTextEdit::checkForShortcodeCompletion() {
+    if (suppressShortcodeCheck)
+        return;
+
+    QTextCursor cursor = textCursor();
+    const QString blockText = cursor.block().text();
+    const int posInBlock = cursor.positionInBlock();
+    const QString prefix = blockText.left(posInBlock);
+
+    static const QRegularExpression shortcodePattern(":([a-zA-Z0-9_+\\-]{2,64}):$");
+    const QRegularExpressionMatch match = shortcodePattern.match(prefix);
+    if (!match.hasMatch())
+        return;
+
+    QString slug = match.captured(1).toLower();
+    slug.replace(' ', '_');
+
+    const QHash<QString, QString> &map = EmojiShortcodeMap::instance();
+    const auto it = map.constFind(slug);
+    if (it == map.constEnd())
+        return;
+
+    const int matchStart = cursor.block().position() + match.capturedStart(0);
+    const int matchEnd = matchStart + match.capturedLength(0);
+
+    QTextCursor replaceCursor(document());
+    replaceCursor.setPosition(matchStart);
+    replaceCursor.setPosition(matchEnd, QTextCursor::KeepAnchor);
+
+    suppressShortcodeCheck = true;
+    replaceCursor.removeSelectedText();
+    insertEmojiAt(replaceCursor, it.value());
+    suppressShortcodeCheck = false;
 }

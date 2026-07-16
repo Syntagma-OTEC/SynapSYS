@@ -6,6 +6,8 @@
 #include <QEvent>
 #include <QMouseEvent>
 #include <algorithm>
+#include "floatingElements/EmojiPicker/EmojiTextUtils.h"
+#include <QTextLayout>
 
 static const int BTN_SIZE    = 20;
 static const int BTN_MARGIN  = 4;
@@ -80,10 +82,10 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     int availableWidth = rect.width() - textX - padding
                          - (BTN_SIZE * 2 + BTN_SPACING + BTN_MARGIN * 2 + 8);
 
-    QRect contentBounds = contentMetrics.boundingRect(
-        QRect(0, 0, availableWidth, INT_MAX), Qt::TextWordWrap, content);
+    QTextLayout contentLayout;
+    QSize contentSize = EmojiTextUtils::layoutText(contentLayout, content, contentFont, availableWidth);
 
-    int textHeight    = boldMetrics.height() + spacing + contentBounds.height();
+    int textHeight    = boldMetrics.height() + spacing + contentSize.height();
     int messageHeight = std::max(avatarSize, textHeight) + 2 * padding;
 
     int avatarX = rect.left() + padding;
@@ -124,16 +126,12 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     // Content
     y += boldMetrics.height() + spacing;
-    QRect contentDrawRect(textX, y, availableWidth, contentBounds.height());
-    painter->setFont(contentFont);
+    QRect contentDrawRect(textX, y, availableWidth, contentSize.height());
     painter->setPen(isDeleted
         ? QColor(114, 118, 125)
         : option.palette.text().color());
 
-    QTextOption to;
-    to.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    to.setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    painter->drawText(contentDrawRect, content, to);
+    contentLayout.draw(painter, contentDrawRect.topLeft());
 
     // Hover buttons — show only when this index is hovered
     if (index == hoveredIndex_) {
@@ -174,16 +172,15 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
     QFontMetrics boldMetrics(boldFont);
 
     QFont contentFont = option.font;
-    QFontMetrics contentMetrics(contentFont);
 
     int available = option.rect.width() > 0
         ? option.rect.width() - (padding + avatarSize + avatarSpacing) - padding - 56
         : 300;
 
-    QRect contentRect = contentMetrics.boundingRect(
-        QRect(0, 0, available, INT_MAX), Qt::TextWordWrap, content);
+    QTextLayout contentLayout;
+    QSize contentSize = EmojiTextUtils::layoutText(contentLayout, content, contentFont, available);
 
-    int textHeight    = boldMetrics.height() + spacing + contentRect.height();
+    int textHeight    = boldMetrics.height() + spacing + contentSize.height();
     int messageHeight = std::max(avatarSize, textHeight) + 2 * padding;
 
     return QSize(option.rect.width(), messageHeight - 4);

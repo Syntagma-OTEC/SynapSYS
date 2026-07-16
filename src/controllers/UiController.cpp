@@ -1,7 +1,7 @@
 #include "UiController.h"
 #include "../ui/components/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
-#include "../ui/components/floatingElements/EmojiPicker.h"
+#include "../ui/components/floatingElements/EmojiPicker/EmojiPicker.h"
 #include <QClipboard>
 #include <QDebug>
 

@@ -12,7 +12,7 @@
 #pragma once
 
 #include <QWidget>
-#include <QTabBar>
+#include "../../CenteredIconTabBar.h"
 #include <QListView>
 #include <QLineEdit>
 #include <QVBoxLayout>

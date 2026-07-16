@@ -53,9 +53,9 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::requestChannelUpdate,
             this, &AppController::handleChannelsUpdate);
     connect(uiController, &UiController::emojiSelected,
-            this, [this](const QString& glyph) {
-                ui->inputMessage->insertPlainText(glyph);
-            });
+        this, [this](const QString& glyph) {
+            ui->inputMessage->insertEmoji(glyph);
+        });
 
     connect(ui->btnRecover, &QPushButton::clicked,
             this, &AppController::openRecoveryDialog);
@@ -204,7 +204,7 @@ void AppController::sendMessage() {
         return;
     }
 
-    const QString content = ui->inputMessage->toMarkdown().trimmed();
+    const QString content = ui->inputMessage->toPlainText().trimmed();
     if (content.isEmpty()) return;
 
     socketManager->sendMessage(

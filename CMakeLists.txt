@@ -31,14 +31,17 @@ set(SOURCES
         src/ui/components/UiMessageDelegate.cpp
         src/ui/components/dialogs/RegisterDialog.cpp
         src/controllers/UiController.cpp
-        src/ui/components/floatingElements/EmojiPicker.cpp
+        src/ui/components/floatingElements/EmojiPicker/EmojiPicker.cpp
         src/App.cpp
         src/ui/components/dialogs/RecoveryDialog.cpp
         src/controllers/EventController.cpp
         src/controllers/AppController.cpp
-        src/ui/components/floatingElements/EmojiModel.cpp
-        src/ui/components/floatingElements/EmojiFilterProxy.cpp
-        src/ui/components/floatingElements/EmojiDelegate.cpp
+        src/ui/components/floatingElements/EmojiPicker/EmojiModel.cpp
+        src/ui/components/floatingElements/EmojiPicker/EmojiFilterProxy.cpp
+        src/ui/components/floatingElements/EmojiPicker/EmojiDelegate.cpp
+        src/ui/components/CenteredIconTabBar.cpp
+        src/ui/components/floatingElements/EmojiPicker/EmojiShortcodeMap.cpp
+        src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.cpp
 )
 
 set(HEADERS
@@ -66,16 +69,19 @@ set(HEADERS
         src/ui/components/UiMessageView.h
         src/ui/components/UiMessageDelegate.h
         src/ui/components/dialogs/RegisterDialog.h
-        src/ui/components/floatingElements/EmojiPicker.h
+        src/ui/components/floatingElements/EmojiPicker/EmojiPicker.h
         src/App.h
         src/utils/Bip39.h
         src/ui/components/dialogs/RecoveryDialog.h
         src/controllers/EventController.h
         src/controllers/AppController.h
-        src/ui/components/floatingElements/EmojiModel.h
-        src/ui/components/floatingElements/EmojiFont.h
-        src/ui/components/floatingElements/EmojiFilterProxy.h
-        src/ui/components/floatingElements/EmojiDelegate.h
+        src/ui/components/floatingElements/EmojiPicker/EmojiModel.h
+        src/ui/components/floatingElements/EmojiPicker/EmojiFont.h
+        src/ui/components/floatingElements/EmojiPicker/EmojiFilterProxy.h
+        src/ui/components/floatingElements/EmojiPicker/EmojiDelegate.h
+        src/ui/components/floatingElements/EmojiPicker/EmojiShortcodeMap.h
+        src/ui/components/CenteredIconTabBar.h
+        src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.h
 )
 
 

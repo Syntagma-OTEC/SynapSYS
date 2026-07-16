@@ -1,81 +1,51 @@
-/**
- * @file DynQTextEdit.h
- * @brief Custom QTextEdit with dynamic sizing and integrated emoji button.
- * @author SashexSRB
- *
- * DynQTextEdit extends QTextEdit to provide:
- * - Automatic vertical resizing based on content.
- * - An embedded emoji button that triggers an emoji picker.
- * - Enter key detection (without Shift) to emit a custom signal.
- */
-
 #pragma once
 
 #include <QTextEdit>
 #include <QKeyEvent>
 #include <QResizeEvent>
 #include <QPushButton>
+#include <QTextCursor>
 
 class EmojiPicker;
 
-/**
- * @class DynQTextEdit
- * @brief QTextEdit subclass with dynamic resizing and emoji support.
- *
- * This widget automatically adjusts its height to fit the content within a defined range,
- * provides a clickable emoji button to trigger an EmojiPicker, and emits signals when
- * the Enter key is pressed (for sending messages) or when geometry changes.
- */
 class DynQTextEdit : public QTextEdit {
     Q_OBJECT
 
 public:
-    /**
-     * @brief Constructs a DynQTextEdit.
-     * @param parent Optional parent widget.
-     */
     explicit DynQTextEdit(QWidget* parent = nullptr);
 
-signals:
     /**
-     * @brief Emitted when Enter is pressed without Shift (e.g., to send a message).
+     * @brief Inserts an emoji glyph at the current cursor position, enlarged
+     * relative to surrounding text, then restores normal formatting for
+     * subsequently typed characters.
+     * @param glyph The Unicode emoji character(s) to insert.
      */
-    void enterPressed();
+    void insertEmoji(const QString &glyph);
 
-    /**
-     * @brief Emitted when the widget's geometry changes due to content updates.
-     */
+    signals:
+        void enterPressed();
     void geometryAdjusted();
-
-    /**
-     * @brief Emitted when the embedded emoji button is clicked.
-     * @param anchor The widget (this DynQTextEdit) to which the emoji picker should attach.
-     */
     void emojiButtonClicked(QWidget* anchor);
 
 protected:
-    /**
-     * @brief Handles key press events to intercept Enter key for message sending.
-     * @param e Pointer to the QKeyEvent.
-     */
     void keyPressEvent(QKeyEvent* e) override;
-
-    /**
-     * @brief Handles resize events to reposition the emoji button.
-     * @param e Pointer to the QResizeEvent.
-     */
     void resizeEvent(QResizeEvent* e) override;
-
-    /**
-     * @brief Provides a dynamic size hint based on document content.
-     * @return Suggested size of the widget.
-     */
     QSize sizeHint() const override;
 
-private:
-    /** @brief Button to trigger emoji picker. */
-    QPushButton* emojiButton = nullptr;
+private slots:
+    /**
+     * @brief Checks whether the text immediately before the cursor ends in a
+     * completed :shortcode: pattern, and if so, replaces it with the matching
+     * emoji glyph.
+     */
+    void checkForShortcodeCompletion();
 
-    /** @brief Optional pointer to emoji picker (managed externally). */
+private:
+    void insertEmojiAt(QTextCursor cursor, const QString &glyph);
+
+    QPushButton* emojiButton = nullptr;
     EmojiPicker* emojiPicker = nullptr;
+
+    /** @brief Guards against re-entrant textChanged firing during our own edits. */
+    bool suppressShortcodeCheck = false;
 };
