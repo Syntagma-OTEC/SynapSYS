@@ -42,6 +42,7 @@ set(SOURCES
         src/ui/components/CenteredIconTabBar.cpp
         src/ui/components/floatingElements/EmojiPicker/EmojiShortcodeMap.cpp
         src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.cpp
+        src/ui/components/dialogs/ImageCropDialog.cpp
 )
 
 set(HEADERS
@@ -82,6 +83,7 @@ set(HEADERS
         src/ui/components/floatingElements/EmojiPicker/EmojiShortcodeMap.h
         src/ui/components/CenteredIconTabBar.h
         src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.h
+        src/ui/components/dialogs/ImageCropDialog.h
 )
 
 

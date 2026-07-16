@@ -131,6 +131,22 @@
             <source>errorMsg.deleteConfirm</source>
             <translation>Are you sure you want to delete this message?</translation>
         </message>
+        <message>
+            <source>label.messageUpdateSuccessTitle</source>
+            <translation>Profile Update</translation>
+        </message>
+        <message>
+            <source>label.messageUpdateSuccessTitle</source>
+            <translation>Profile Update</translation>
+        </message>
+        <message>
+            <source>label.messageUpdateSuccessBody</source>
+            <translation>Your profile has been successfully updated. Relogin to properly see changes.</translation>
+        </message>
+        <message>
+            <source>label.messageUpdateFailTitle</source>
+            <translation>Profile Update Error</translation>
+        </message>
     </context>
 
     <context>
@@ -554,6 +570,22 @@
         <message>
             <source>label.editingIndicatorText</source>
             <translation>Editing message — press Esc to cancel</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>ImageCropDialog</name>
+        <message>
+            <source>label.cropImageDialogTitle</source>
+            <translation>Edit Image</translation>
+        </message>
+        <message>
+            <source>label.cropImageHint</source>
+            <translation>Drag to reposition · scroll or use the slider to zoom.</translation>
+        </message>
+        <message>
+            <source>label.zoomLabel</source>
+            <translation>Zoom:</translation>
         </message>
     </context>
 </TS>

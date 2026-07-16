@@ -58,7 +58,9 @@ public:
 
 private slots:
     /**
-     * @brief Opens a file dialog to select a new profile picture.
+     * @brief Opens a file dialog to select a new profile picture, then opens
+     *        ImageCropDialog so the user can pan/zoom/crop it before it
+     *        replaces the preview.
      */
     void onChangePictureButtonClicked();
 
@@ -106,14 +108,20 @@ private:
     /** @brief Button to save password change.*/
     QPushButton *savePasswordButton;
 
-    /** @brief Loaded profile picture preview. */
+    /** @brief Loaded, already-cropped profile picture preview/payload. */
     QPixmap profilePicture;
 
-    /** @brief Path to selected profile picture. */
+    /** @brief Path to the originally selected profile picture (kept for reference only; the cropped QPixmap is what's actually sent). */
     QString profilePicturePath;
 
     /**
      * @brief Updates the profile picture preview label with the current selection.
      */
     void updateProfilePicturePreview();
+
+    /**
+     * @brief Encodes an in-memory pixmap (e.g. the cropped profile picture)
+     *        to base64-encoded PNG data, ready to send over the socket.
+     */
+    QString pixmapToBase64(const QPixmap& pixmap) const;
 };

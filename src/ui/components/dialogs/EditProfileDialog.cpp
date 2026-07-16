@@ -1,11 +1,13 @@
 #include "EditProfileDialog.h"
 #include "ui_editProfileDialog.h"
+#include "ImageCropDialog.h"
 #include "../../../utils/ImageUtils.h"
 #include "../../../utils/AuthUtils.h"
 
 #include <QDebug>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QBuffer>
 
 EditProfileDialog::EditProfileDialog(User& user, SocketManager& socketManager, QWidget *parent)
     : QDialog(parent)
@@ -17,6 +19,8 @@ EditProfileDialog::EditProfileDialog(User& user, SocketManager& socketManager, Q
     resize(800,525);
 
     profilePicturePath = currentUser.profilePicture();
+    profilePicture.load(profilePicturePath);
+    updateProfilePicturePreview();
 
     connect(ui->changePicButton, &QPushButton::clicked,
             this, &EditProfileDialog::onChangePictureButtonClicked);
@@ -39,11 +43,24 @@ void EditProfileDialog::onChangePictureButtonClicked() {
         QString(),
         tr("label.imagesFilter")
     );
-    if (!filePath.isEmpty()) {
-        profilePicture.load(filePath);
-        profilePicturePath = filePath;
-        updateProfilePicturePreview();
+    if (filePath.isEmpty()) {
+        return;
     }
+
+    QPixmap selected(filePath);
+    if (selected.isNull()) {
+        QMessageBox::warning(this, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        return;
+    }
+
+    ImageCropDialog cropDialog(selected, this);
+    if (cropDialog.exec() != QDialog::Accepted) {
+        return; // user cancelled the crop — keep whatever picture was previously set
+    }
+
+    profilePicture = cropDialog.croppedPixmap();
+    profilePicturePath = filePath; // kept for reference; not used to build the payload anymore
+    updateProfilePicturePreview();
 }
 
 void EditProfileDialog::updateProfilePicturePreview() {
@@ -53,6 +70,17 @@ void EditProfileDialog::updateProfilePicturePreview() {
     }
 }
 
+QString EditProfileDialog::pixmapToBase64(const QPixmap& pixmap) const {
+    if (pixmap.isNull()) {
+        return QString();
+    }
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    pixmap.save(&buffer, "PNG");
+    return QString::fromLatin1(bytes.toBase64());
+}
+
 void EditProfileDialog::onSaveProfileButtonClicked() {
     QString username = ui->usernameLineEdit->text();
     if (username.isEmpty()) {
@@ -60,7 +88,9 @@ void EditProfileDialog::onSaveProfileButtonClicked() {
     }
 
     QString userId = QString::number(currentUser.userId());
-    QString base64Image = QString(imageFileToBase64(profilePicturePath));
+    // Send the cropped, in-memory pixmap rather than re-reading the original
+    // file — the original on disk is uncropped and may not even be square.
+    QString base64Image = pixmapToBase64(profilePicture);
 
     socketManager.sendUpdateProfile(
         userId,
@@ -92,4 +122,3 @@ void EditProfileDialog::onSavePasswordButtonClicked() {
         "", currentHash, newHash, "", ""
     );
 }
-
