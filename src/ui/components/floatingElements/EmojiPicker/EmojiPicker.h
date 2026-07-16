@@ -51,7 +51,7 @@ private:
     QIcon renderTabIcon(const QString &glyph) const;
 
     QLineEdit *searchEdit = nullptr;
-    QTabBar *tabBar = nullptr;
+    CenteredIconTabBar *tabBar = nullptr;
     QListView *view = nullptr;
 
     EmojiModel *model = nullptr;

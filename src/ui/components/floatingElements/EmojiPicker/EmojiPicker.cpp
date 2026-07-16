@@ -21,7 +21,7 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     searchEdit->setPlaceholderText(tr("placeholder.searchEmojis"));
     layout->addWidget(searchEdit);
 
-    tabBar = new QTabBar(this);
+    tabBar = new CenteredIconTabBar(this);
     tabBar->setObjectName("emojiCategoryTabBar");
     tabBar->setExpanding(false);
     tabBar->setDrawBase(false);
