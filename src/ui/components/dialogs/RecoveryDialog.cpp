@@ -15,6 +15,7 @@ RecoveryDialog::RecoveryDialog(QWidget* parent)
 {
     setWindowTitle(tr("label.dialogTitle"));
     setMinimumWidth(460);
+    setMinimumHeight(420);
     setModal(true);
 
     QVBoxLayout* mainLayout = new QVBoxLayout(this);
