@@ -11,6 +11,7 @@
 #include <QDebug>
 #include <QInputDialog>
 #include <QScrollBar>
+#include <QTextCursor>
 
 #include "UiMessageDelegate.h"
 #include "../utils/NCCrypt.h"
@@ -66,6 +67,11 @@ void AppController::connectSignals() {
                 ui->listMessages->doItemsLayout();
                 ui->listMessages->scrollToBottom();
             });
+    if (auto* dyn = qobject_cast<DynQTextEdit*>(ui->inputMessage)) {
+        connect(dyn, &DynQTextEdit::escapePressed,
+                this, &AppController::cancelMessageEdit);
+    }
+
     connect(ui->channelTree->selectionModel(),
             &QItemSelectionModel::currentChanged,
             this, &AppController::onChannelSelected);
@@ -80,28 +86,7 @@ void AppController::connectSignals() {
     auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
 
     connect(delegate, &UiMessageDelegate::editRequested,
-    this, [this](const QModelIndex& index) {
-        // Show inline edit dialog
-        QString currentContent = index.data(UiMessageModel::ContentRole).toString();
-        QString messageId      = index.data(UiMessageModel::MessageIdRole).toString();
-        QString channelId      = QString::number(this->currentChannelId());
-
-        QInputDialog dialog(mainWindow);
-        dialog.setWindowTitle(QCoreApplication::translate("AppController", "label.editMessageTitle"));
-        dialog.setLabelText(QCoreApplication::translate("AppController", "label.editContentLabel"));
-        dialog.setTextValue(currentContent);
-        dialog.setOption(QInputDialog::UsePlainTextEditForTextInput, true);
-
-        dialog.setMinimumWidth(400);
-        dialog.setMinimumHeight(160);
-
-        if (dialog.exec() == QDialog::Accepted) {
-            QString newContent = dialog.textValue().trimmed();
-            if (!newContent.isEmpty()) {
-                this->sendMessageEdit(messageId, channelId, newContent);
-            }
-        }
-    });
+        this, &AppController::beginMessageEdit);
 
     connect(delegate, &UiMessageDelegate::deleteRequested,
     this, [this](const QModelIndex& index) {
@@ -117,20 +102,7 @@ void AppController::connectSignals() {
     });
 
     connect(uiController, &UiController::editMessageRequested,
-    this, [this](const QModelIndex& index) {
-        QString currentContent = index.data(UiMessageModel::ContentRole).toString();
-        QString messageId      = index.data(UiMessageModel::MessageIdRole).toString();
-        QString channelId      = QString::number(this->currentChannelId());
-        bool ok = false;
-        QString newContent = QInputDialog::getMultiLineText(
-            mainWindow,
-            QCoreApplication::translate("AppController", "label.editMessageTitle"),
-            QCoreApplication::translate("AppController", "label.editContentLabel"),
-            currentContent, &ok
-        );
-        if (ok && !newContent.trimmed().isEmpty())
-            this->sendMessageEdit(messageId, channelId, newContent.trimmed());
-    });
+        this, &AppController::beginMessageEdit);
 
     connect(uiController, &UiController::deleteMessageRequested,
     this, [this](const QModelIndex& index) {
@@ -198,14 +170,21 @@ void AppController::sendMessage() {
             "label.connectionMessageBody");
         return;
     }
+
+    const QString content = ui->inputMessage->toPlainText().trimmed();
+    if (content.isEmpty()) return;
+
+    if (isEditingMessage_) {
+        sendMessageEdit(editingMessageId_, editingChannelId_, content);
+        cancelMessageEdit();
+        return;
+    }
+
     if (currentChannelId_ == 0) {
         QMessageBox::information(mainWindow,
             "No channel", "Please select a channel first.");
         return;
     }
-
-    const QString content = ui->inputMessage->toPlainText().trimmed();
-    if (content.isEmpty()) return;
 
     socketManager->sendMessage(
         Message(currentUser_.username(), content, QString::number(currentChannelId_))
@@ -218,6 +197,7 @@ void AppController::sendMessage() {
 // -----------------------------------------------------------------------------
 
 void AppController::disconnectFromServer() {
+    cancelMessageEdit();
     socketManager->disconnectFromServer();
     uiController->getMessageModel()->clear();
     currentUser_      = User();
@@ -262,6 +242,7 @@ void AppController::onChannelSelected(
     Q_UNUSED(previous)
 
     if (!current.isValid() || !current.parent().isValid()) {
+        cancelMessageEdit();
         resetToNoChannelState();
         return;
     }
@@ -291,6 +272,7 @@ void AppController::onChannelSelected(
     ui->inputMessage->setPlaceholderText(QCoreApplication::translate("MainWindow", "label.typeMessagePlaceholder"));
     messageController->setCurrentChannelId(QString::number(currentChannelId_));
     uiController->getMessageModel()->clear();
+    cancelMessageEdit();
     loadMessagesForChannel(newId);
 }
 
@@ -399,9 +381,41 @@ void AppController::loadMessagesForChannel(uint64_t channelId) {
 }
 
 void AppController::resetToNoChannelState() {
+    cancelMessageEdit();
     currentChannelId_ = 0;
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
     ui->inputMessage->setEnabled(false);
     ui->inputMessage->setPlaceholderText(QCoreApplication::translate("MainWindow", "label.chatInputPlaceholder"));
+}
+
+void AppController::beginMessageEdit(const QModelIndex& index) {
+    if (!index.isValid()) return;
+    if (index.data(UiMessageModel::DeletedRole).toBool()) return;
+
+    editingMessageId_ = index.data(UiMessageModel::MessageIdRole).toString();
+    editingChannelId_ = QString::number(currentChannelId_);
+    isEditingMessage_ = true;
+
+    auto* dyn = qobject_cast<DynQTextEdit*>(ui->inputMessage);
+    if (dyn)
+        dyn->setEditingIndicatorVisible(true);   // moved up: banner state set before content loads
+
+    ui->inputMessage->setPlainText(index.data(UiMessageModel::ContentRole).toString());
+
+    QTextCursor cursor = ui->inputMessage->textCursor();
+    cursor.movePosition(QTextCursor::End);
+    ui->inputMessage->setTextCursor(cursor);
+    ui->inputMessage->setFocus();
+}
+
+void AppController::cancelMessageEdit() {
+    if (!isEditingMessage_) return;
+    isEditingMessage_ = false;
+    editingMessageId_.clear();
+    editingChannelId_.clear();
+    ui->inputMessage->clear();
+
+    if (auto* dyn = qobject_cast<DynQTextEdit*>(ui->inputMessage))
+        dyn->setEditingIndicatorVisible(false);
 }

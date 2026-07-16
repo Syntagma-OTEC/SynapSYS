@@ -3,6 +3,7 @@
 #include <QTextEdit>
 #include <QKeyEvent>
 #include <QResizeEvent>
+#include <QLabel>
 #include <QPushButton>
 #include <QTextCursor>
 
@@ -22,15 +23,23 @@ public:
      */
     void insertEmoji(const QString &glyph);
 
-    signals:
-        void enterPressed();
+    /**
+     * @brief Shows or hides the "editing a message" banner at the top of
+     * the input box, and reserves space for it via viewport margins.
+     */
+    void setEditingIndicatorVisible(bool visible);
+
+signals:
+    void enterPressed();
     void geometryAdjusted();
     void emojiButtonClicked(QWidget* anchor);
+    void escapePressed();
 
 protected:
     void keyPressEvent(QKeyEvent* e) override;
     void resizeEvent(QResizeEvent* e) override;
     QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
 
 private slots:
     /**
@@ -45,6 +54,9 @@ private:
 
     QPushButton* emojiButton = nullptr;
     EmojiPicker* emojiPicker = nullptr;
+    QLabel* editBanner = nullptr;
+
+    static constexpr int kEditBannerHeight = 22;
 
     /** @brief Guards against re-entrant textChanged firing during our own edits. */
     bool suppressShortcodeCheck = false;

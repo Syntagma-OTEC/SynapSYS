@@ -87,6 +87,8 @@ public slots:
     void sendMessageEdit(const QString& messageId, const QString& channelId, const QString& newContent);
     void sendMessageDelete(const QString& messageId, const QString& channelId);
     void requestMoreMessages();
+    void beginMessageEdit(const QModelIndex& index);
+    void cancelMessageEdit();
 
 private:
     Ui::MainWindow*    ui;
@@ -107,6 +109,9 @@ private:
 
     void loadMessagesForChannel(uint64_t channelId);
     void resetToNoChannelState();
+    QString editingMessageId_;
+    QString editingChannelId_;
+    bool    isEditingMessage_ = false;
 };
 
 } // namespace nerv::controller

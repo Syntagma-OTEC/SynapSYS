@@ -62,6 +62,12 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
         emit emojiButtonClicked(this);
     });
 
+    editBanner = new QLabel(this);
+    editBanner->setText(tr("label.editingIndicatorText"));
+    editBanner->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+    editBanner->setObjectName("editBanner");
+    editBanner->hide();
+
     connect(this, &QTextEdit::textChanged, this, [this] {
         updateGeometry();
         emit geometryAdjusted();
@@ -72,23 +78,33 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
 
 QSize DynQTextEdit::sizeHint() const {
     int h = document()->size().height() + 12;
-    return QSize(width(), qBound(48, h, 300));
+    if (editBanner->isVisible())
+        h += kEditBannerHeight;
+    return QSize(width(), qBound(48, h, 300 + (editBanner->isVisible() ? kEditBannerHeight : 0)));
 }
-
 void DynQTextEdit::resizeEvent(QResizeEvent* e) {
     QTextEdit::resizeEvent(e);
 
     constexpr int offsetFromEdge = 0;
 
     int x = viewport()->geometry().right() - emojiButton->width() - offsetFromEdge;
-    int y = (height() - emojiButton->height()) / 2;
+    int y = editBanner->isVisible()
+        ? kEditBannerHeight + (height() - kEditBannerHeight - emojiButton->height()) / 2
+        : (height() - emojiButton->height()) / 2;
 
     emojiButton->move(x, y);
-}
 
+    if (editBanner->isVisible())
+        editBanner->setGeometry(1, 1, width() - 2, kEditBannerHeight - 1);
+}
 void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_Return && !(e->modifiers() & Qt::ShiftModifier)) {
         emit enterPressed();
+        e->accept();
+        return;
+    }
+    if (e->key() == Qt::Key_Escape) {
+        emit escapePressed();
         e->accept();
         return;
     }
@@ -152,4 +168,21 @@ void DynQTextEdit::checkForShortcodeCompletion() {
     replaceCursor.removeSelectedText();
     insertEmojiAt(replaceCursor, it.value());
     suppressShortcodeCheck = false;
+}
+
+void DynQTextEdit::setEditingIndicatorVisible(bool visible) {
+    if (visible) {
+        setViewportMargins(0, kEditBannerHeight, 0, 0);
+        editBanner->setGeometry(1, 1, width() - 2, kEditBannerHeight - 1);
+        editBanner->show();
+    } else {
+        setViewportMargins(0, 0, 0, 0);
+        editBanner->hide();
+    }
+    updateGeometry();
+    emit geometryAdjusted();
+}
+
+QSize DynQTextEdit::minimumSizeHint() const {
+    return sizeHint();
 }

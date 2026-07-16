@@ -349,3 +349,16 @@ QListView#emojiListView {
     background-color: transparent;
     border: none;
 }
+
+/* =====================
+   Message Edit Banner
+   ===================== */
+QLabel#editBanner {
+    background-color: #8c1418;
+    color: #ffffff;
+    padding-left: 8px;
+    font-size: 11px;
+    font-weight: 500;
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+}

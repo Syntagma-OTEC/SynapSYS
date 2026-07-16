@@ -568,4 +568,12 @@
             <translation>(edited)</translation>
         </message>
     </context>
+
+    <context>
+        <name>DynQTextEdit</name>
+        <message>
+            <source>label.editingIndicatorText</source>
+            <translation>Editing message — press Esc to cancel</translation>
+        </message>
+    </context>
 </TS>
