@@ -305,3 +305,47 @@ QGroupBox::title {
     padding: 0 6px;
     font-weight: 600;
 }
+
+/* =====================
+   Emoji Picker
+   ===================== */
+QWidget#emojiPicker {
+    background-color: #16191f;
+    border: 1px solid #2a2e36;
+    border-radius: 10px;
+}
+
+QLineEdit#emojiSearchEdit {
+    background-color: #1c2027;
+    border: 1px solid #2a2e36;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+
+QLineEdit#emojiSearchEdit:focus {
+    border: 2px solid #8c1418;
+    background-color: #1c2027;
+}
+
+QTabBar#emojiCategoryTabBar::tab {
+    width: 32px;
+    height: 30px;
+    padding: 0px;
+    margin: 2px;
+    border-radius: 6px;
+    background: transparent;
+}
+
+QTabBar#emojiCategoryTabBar::tab:hover {
+    background-color: #242830;
+}
+
+QTabBar#emojiCategoryTabBar::tab:selected {
+    background-color: #8c1418;
+    border-radius: 6px;
+}
+
+QListView#emojiListView {
+    background-color: transparent;
+    border: none;
+}

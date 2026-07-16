@@ -10,25 +10,22 @@
 EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     : QWidget(parent) {
 
+    setObjectName("emojiPicker");
+
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(6, 6, 6, 6);
     layout->setSpacing(4);
 
     searchEdit = new QLineEdit(this);
+    searchEdit->setObjectName("emojiSearchEdit");
     searchEdit->setPlaceholderText(tr("placeholder.searchEmojis"));
     layout->addWidget(searchEdit);
 
     tabBar = new QTabBar(this);
+    tabBar->setObjectName("emojiCategoryTabBar");
     tabBar->setExpanding(false);
     tabBar->setDrawBase(false);
     tabBar->setIconSize(QSize(24, 24));
-    tabBar->setStyleSheet(
-        "QTabBar::tab {"
-        "    width: 35px; height: 32px;"
-        "    padding: 0px; margin: 0px;"
-        "}"
-        "QTabBar::tab:selected { background: rgba(0, 0, 0, 8%); border-radius: 4px; }"
-    );
     layout->addWidget(tabBar);
 
     model = new EmojiModel(this);
@@ -41,6 +38,7 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     proxy->setSourceModel(model);
 
     view = new QListView(this);
+    view->setObjectName("emojiListView");
     view->setModel(proxy);
     view->setItemDelegate(new EmojiDelegate(view));
     view->setViewMode(QListView::IconMode);
@@ -54,8 +52,7 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     view->setFrameShape(QFrame::NoFrame);
     view->setMouseTracking(true); // needed for hover highlight in the delegate
     view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    view->setStyleSheet("QListView { background: transparent; }");
-    view->setMaximumHeight(440);
+    view->setFixedHeight(360);
     view->setMinimumWidth(320);
 
     layout->addWidget(view);
