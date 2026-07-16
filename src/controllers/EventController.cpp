@@ -1,7 +1,7 @@
 #include "EventController.h"
 #include "ui_mainwindow.h"
 #include "../network/NetworkUtils.h"
-#include "../ui/RegistrationSuccessDialog.h"
+#include "../ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "../ui/components/UiMessageModel.h"
 #include <QMessageBox>
 #include <QDebug>

@@ -20,7 +20,7 @@
 #include "../controllers/MessageController.h"
 #include "../network/SocketManager.h"
 #include "../controllers/ConfigController.h"
-#include "../ui/EditProfileDialog.h"
+#include "../ui/components/dialogs/EditProfileDialog.h"
 
 using nerv::model::User;
 using nerv::model::Message;

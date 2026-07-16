@@ -19,24 +19,26 @@ set(SOURCES
         src/main.cpp
         src/ui/MainWindow.cpp
         src/controllers/ConfigController.cpp
-        src/ui/EditProfileDialog.cpp
-        src/ui/RegistrationSuccessDialog.cpp
+        src/ui/components/dialogs/EditProfileDialog.cpp
+        src/ui/components/dialogs/RegistrationSuccessDialog.cpp
         src/network/NetworkUtils.cpp
         src/ui/components/UiMessageModel.cpp
         src/controllers/MessageController.cpp
         src/network/SocketManager.cpp
-        src/ui/ChannelManagerDialog.cpp
+        src/ui/components/dialogs/ChannelManagerDialog.cpp
         src/ui/components/DynQTextEdit.cpp
         src/ui/components/UiMessageView.cpp
         src/ui/components/UiMessageDelegate.cpp
-        src/ui/RegisterDialog.cpp
+        src/ui/components/dialogs/RegisterDialog.cpp
         src/controllers/UiController.cpp
-        src/ui/EmojiPicker.cpp
+        src/ui/components/floatingElements/EmojiPicker.cpp
         src/App.cpp
-        src/ui/RecoveryDialog.cpp
+        src/ui/components/dialogs/RecoveryDialog.cpp
         src/controllers/EventController.cpp
         src/controllers/AppController.cpp
-
+        src/ui/components/floatingElements/EmojiModel.cpp
+        src/ui/components/floatingElements/EmojiFilterProxy.cpp
+        src/ui/components/floatingElements/EmojiDelegate.cpp
 )
 
 set(HEADERS
@@ -44,8 +46,8 @@ set(HEADERS
         src/model/User.h
         src/model/Message.h
         src/controllers/ConfigController.h
-        src/ui/EditProfileDialog.h
-        src/ui/RegistrationSuccessDialog.h
+        src/ui/components/dialogs/EditProfileDialog.h
+        src/ui/components/dialogs/RegistrationSuccessDialog.h
         src/utils/AuthUtils.h
         src/utils/CoreUtils.h
         src/utils/dotenv.h
@@ -57,26 +59,30 @@ set(HEADERS
         src/network/SocketManager.h
         src/network/NetworkUtils.h
         src/controllers/MessageController.h
-        src/ui/ChannelManagerDialog.h
+        src/ui/components/dialogs/ChannelManagerDialog.h
         src/ui/components/ChannelTreeView.h
         src/controllers/UiController.h
         src/ui/components/DynQTextEdit.h
         src/ui/components/UiMessageView.h
         src/ui/components/UiMessageDelegate.h
-        src/ui/RegisterDialog.h
-        src/ui/EmojiPicker.h
+        src/ui/components/dialogs/RegisterDialog.h
+        src/ui/components/floatingElements/EmojiPicker.h
         src/App.h
         src/utils/Bip39.h
-        src/ui/RecoveryDialog.h
+        src/ui/components/dialogs/RecoveryDialog.h
         src/controllers/EventController.h
         src/controllers/AppController.h
+        src/ui/components/floatingElements/EmojiModel.h
+        src/ui/components/floatingElements/EmojiFont.h
+        src/ui/components/floatingElements/EmojiFilterProxy.h
+        src/ui/components/floatingElements/EmojiDelegate.h
 )
 
 
 set(FORMS
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/mainwindow.ui
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/editProfileDialog.ui
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/channelManagerDialog.ui
+        src/ui/components/dialogs/editProfileDialog.ui
+        src/ui/components/dialogs/channelManagerDialog.ui
 )
 
 set(RESOURCES

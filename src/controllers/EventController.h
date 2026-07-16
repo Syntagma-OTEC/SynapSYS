@@ -22,7 +22,7 @@
 #include "../model/User.h"
 #include "../model/Message.h"
 #include "../network/SocketManager.h"
-#include "../ui/RegistrationSuccessDialog.h"
+#include "../ui/components/dialogs/RegistrationSuccessDialog.h"
 
 using nerv::model::User;
 using nerv::model::Message;

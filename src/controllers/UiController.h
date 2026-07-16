@@ -14,7 +14,7 @@
 
 #include "../ui/components/UiMessageModel.h"
 #include "../ui/components/DynQTextEdit.h"
-#include "../ui/ChannelManagerDialog.h"
+#include "../ui/components/dialogs/ChannelManagerDialog.h"
 #include <QMainWindow>
 #include <QStackedWidget>
 #include <QStandardItemModel>

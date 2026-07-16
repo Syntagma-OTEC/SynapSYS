@@ -1,7 +1,7 @@
 #include "UiController.h"
 #include "../ui/components/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
-#include "../ui/EmojiPicker.h"
+#include "../ui/components/floatingElements/EmojiPicker.h"
 #include <QClipboard>
 #include <QDebug>
 
@@ -189,7 +189,7 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
     QModelIndex index = ui->listMessages->indexAt(pos);
     if (!index.isValid()) return;
 
-    auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+    // auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
     bool isOwn    = index.data(UiMessageModel::UsernameRole).toString()
                     == currentUsername_;  // set via setter
     bool isAdmin  = currentRole_ == "administrator";

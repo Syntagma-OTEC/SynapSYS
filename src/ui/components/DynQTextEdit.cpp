@@ -42,7 +42,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     QPixmap pixmap(iconSize, iconSize);
     pixmap.fill(Qt::transparent);
 
-    QSvgRenderer renderer(QLatin1String(":/emojiIcon/assets/emoji/people/smile.svg"));
+    QSvgRenderer renderer(QLatin1String(":/emojiIcon/assets/smile.svg"));
     if (renderer.isValid()) {
         QPainter painter(&pixmap);
         renderer.render(&painter, pixmap.rect());

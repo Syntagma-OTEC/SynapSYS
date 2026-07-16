@@ -1,10 +1,10 @@
 #include "AppController.h"
 #include "ui_mainwindow.h"
 #include "../utils/AuthUtils.h"
-#include "../ui/RegisterDialog.h"
-#include "../ui/RecoveryDialog.h"
+#include "../ui/components/dialogs/RegisterDialog.h"
+#include "../ui/components/dialogs/RecoveryDialog.h"
 #include "../ui/components/UiMessageModel.h"
-#include "../ui/ChannelManagerDialog.h"
+#include "../ui/components/dialogs/ChannelManagerDialog.h"
 #include <QMessageBox>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -53,8 +53,8 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::requestChannelUpdate,
             this, &AppController::handleChannelsUpdate);
     connect(uiController, &UiController::emojiSelected,
-            this, [this](const QString& shortcode) {
-                ui->inputMessage->insertPlainText(shortcode);
+            this, [this](const QString& glyph) {
+                ui->inputMessage->insertPlainText(glyph);
             });
 
     connect(ui->btnRecover, &QPushButton::clicked,
