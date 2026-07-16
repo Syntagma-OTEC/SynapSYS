@@ -11,6 +11,10 @@
 
 #include <QTreeView>
 
+class QPainter;
+class QStyleOptionViewItem;
+class QModelIndex;
+
 /**
  * @class ChannelTreeView
  * @brief QTreeView subclass with custom row indentation for categories and channels.
@@ -24,11 +28,7 @@ public:
      * @brief Constructs the tree view.
      * @param parent Optional parent widget.
      */
-    ChannelTreeView(QWidget* parent = nullptr): QTreeView(parent) {
-        setRootIsDecorated(false);
-        setHeaderHidden(true);
-        setUniformRowHeights(true);
-    }
+    explicit ChannelTreeView(QWidget* parent = nullptr);
 
 protected:
     /**
@@ -37,13 +37,7 @@ protected:
      * @param options Style options for the row.
      * @param index Model index of the row being drawn.
      */
-    void drawRow(QPainter* painter, const QStyleOptionViewItem& options, const QModelIndex& index) const override {
-        QStyleOptionViewItem opt = options;
-
-        if (index.parent().isValid() && !index.parent().parent().isValid()) {
-            opt.rect.adjust(10, 0, 0, 0);
-        }
-
-        QTreeView::drawRow(painter,opt,index);
-    }
+    void drawRow(QPainter* painter,
+                 const QStyleOptionViewItem& options,
+                 const QModelIndex& index) const override;
 };

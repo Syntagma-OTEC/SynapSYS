@@ -43,6 +43,7 @@ set(SOURCES
         src/ui/components/floatingElements/EmojiPicker/EmojiShortcodeMap.cpp
         src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.cpp
         src/ui/components/dialogs/ImageCropDialog.cpp
+        src/ui/components/ChannelTreeView.cpp
 )
 
 set(HEADERS
