@@ -5,6 +5,8 @@
 #include <QClipboard>
 #include <QDebug>
 
+#include "src/model/Role.h"
+
 using nerv::controller::UiController;
 
 UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, QObject* parent)
@@ -98,10 +100,18 @@ void UiController::setupUiComponents() {
 }
 
 void UiController::updateAdminMenu(const User& user) {
-    bool isAdmin = user.role() == "administrator";
-    ui->menuAdministration->menuAction()->setVisible(isAdmin);
+    using namespace nerv::model;
+    Role role = roleFromString(user.role());
+    bool isAdmin      = (role == Role::Administrator);
+    bool isModOrAbove = roleAtLeast(role, Role::Moderator);
+
+    ui->menuAdministration->menuAction()->setVisible(isModOrAbove);
+
+    ui->actionManageChannels->setVisible(isAdmin);
     ui->actionManageChannels->setEnabled(isAdmin);
-    ui->actionManageUsers->setEnabled(isAdmin);
+
+    ui->actionManageUsers->setVisible(isModOrAbove);
+    ui->actionManageUsers->setEnabled(isModOrAbove);
 }
 
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
@@ -225,7 +235,7 @@ void UiController::openManageUsersDialog() {
         return;
     }
 
-    manageUsersDialog = new ManageUsersDialog(adminUserModel, currentUserId_, mainWindow);
+    manageUsersDialog = new ManageUsersDialog(adminUserModel, currentUserId_, currentRole_, mainWindow);
     manageUsersDialog->setAttribute(Qt::WA_DeleteOnClose);
 
     connect(manageUsersDialog, &ManageUsersDialog::requestUserAction, this, &UiController::requestUserManagementAction);

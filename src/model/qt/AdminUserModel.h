@@ -5,12 +5,17 @@
 #include <QJsonArray>
 #include <QDateTime>
 #include <QVector>
+#include "../../model/Role.h"
+
+using nerv::model::Role;
+using nerv::model::roleFromString;
+using nerv::model::roleToString;
 
 struct AdminUserEntry {
     qint64      userId = 0;
     QString     accountId;
     QString     username;
-    QString     role;
+    Role        role = Role::Member;
     QDateTime   createdAt;
     bool        online = false;
     bool        banned = false; // !isActive
@@ -19,7 +24,7 @@ struct AdminUserEntry {
 class AdminUserModel : public QAbstractTableModel {
     Q_OBJECT
 public:
-    enum Roles {
+    enum ExtraRoles {
         UserIdRole = Qt::UserRole + 1,
         AccountIdRole,
         RoleFieldRole,

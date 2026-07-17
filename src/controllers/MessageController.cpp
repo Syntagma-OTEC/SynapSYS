@@ -273,11 +273,10 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     }
 
 
-    case MAGIC_USER_MGMT_ACTION_RESPONSE: {\
+    case MAGIC_USER_MGMT_ACTION_RESPONSE: {
         QString status = obj["status"].toString().toLower();
-        QString action = obj["action"].toString();
-        QString userId = obj["userId"].toString();
-
+        QString action  = obj["action"].toString();
+        QString userId  = obj["userId"].toString();
         if (status == "success") {
             emit userManagementActionResult(true, action, userId, QString());
         } else {

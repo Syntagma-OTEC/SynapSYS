@@ -12,13 +12,13 @@
 
 #pragma once
 
-#include "../model/qt/UiMessageModel.h"
-#include "../ui/components/DynQTextEdit.h"
-#include "../ui/components/dialogs/ChannelManagerDialog.h"
+#include "src/model/qt/UiMessageModel.h"
+#include "src/ui/components/DynQTextEdit.h"
+#include "dialogs/ChannelManagerDialog.h"
 #include <QMainWindow>
 #include <QStackedWidget>
 #include <QStandardItemModel>
-#include "../model/User.h"
+#include "src/model/User.h"
 #include "dialogs/ManageUsersDialog.h"
 #include "src/model/qt/AdminUserModel.h"
 

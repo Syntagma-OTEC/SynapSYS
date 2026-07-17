@@ -298,8 +298,9 @@ void EventController::onMessageDeleted(
     uiController->getMessageModel()->deleteMessage(messageId, hard);
 }
 
-void EventController::onUserManagementActionResult(bool success, const QString& userId, const QString& error) {
+void EventController::onUserManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error) {
     Q_UNUSED(userId)
+    Q_UNUSED(action)
     if (!success) {
         QMessageBox::warning(mainWindow,
             QCoreApplication::translate("MainWindow", "label.userMgmtFailedTitle"), error);

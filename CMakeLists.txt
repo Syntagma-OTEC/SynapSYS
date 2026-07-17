@@ -89,6 +89,7 @@ set(HEADERS
         src/ui/components/dialogs/ImageCropDialog.h
         src/model/qt/AdminUserModel.h
         src/ui/components/dialogs/ManageUsersDialog.h
+        src/model/Role.h
 )
 
 

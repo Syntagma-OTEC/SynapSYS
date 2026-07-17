@@ -18,17 +18,16 @@ QVariant AdminUserModel::data(const QModelIndex &index, int role) const {
     if (role == Qt::DisplayRole) {
         switch (index.column()) {
             case 0: return e.username;
-            case 1: return e.role;
+            case 1: return roleToString(e.role);
             case 2: return e.banned ? tr("Banned") : (e.online ? tr("Online") : tr("Offline"));
-            case 3: return e.accountId;
+            case 3: return e.accountId.isEmpty() ? QStringLiteral("—") : e.accountId;
         }
     }
-
-    if (role == UserIdRole) return e.userId;
+    if (role == UserIdRole)    return e.userId;
     if (role == AccountIdRole) return e.accountId;
-    if (role == RoleFieldRole) return e.role;
-    if (role == OnlineRole) return e.online;
-    if (role == BannedRole) return e.banned;
+    if (role == RoleFieldRole) return roleToString(e.role);
+    if (role == OnlineRole)    return e.online;
+    if (role == BannedRole)    return e.banned;
     return {};
 }
 
@@ -45,13 +44,13 @@ void AdminUserModel::updateFromJson(const QJsonObject& obj) {
             if (!v.isObject()) continue;
             QJsonObject u = v.toObject();
             AdminUserEntry e;
-            e.userId = u["userId"].toString().toLongLong();
-            e.accountId = u["accountId"].toString();
-            e.username = u["username"].toString();
-            e.role = u["role"].toString();
+            e.userId    = u["userId"].toString().toLongLong();
+            e.accountId = u["accountId"].toString(); // absent (redacted) → empty
+            e.username  = u["username"].toString();
+            e.role      = roleFromString(u["role"].toString());
             e.createdAt = QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate);
-            e.online = online;
-            e.banned = !u["isActive"].toBool(true);
+            e.online    = online;
+            e.banned    = !u["isActive"].toBool(true);
             entries_.push_back(e);
         }
     };

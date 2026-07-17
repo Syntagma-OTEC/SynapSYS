@@ -362,3 +362,54 @@ QLabel#editBanner {
     border-top-left-radius: 7px;
     border-top-right-radius: 7px;
 }
+
+/* =====================
+   Manage Users Dialog
+   ===================== */
+QDialog#manageUsersDialog {
+    background-color: #0f1115;
+}
+
+QTableView#userManagementTable {
+    background-color: #16191f;
+    alternate-background-color: #1c2027;
+    border: 1px solid #2a2e36;
+    border-radius: 8px;
+    gridline-color: #2a2e36;
+    outline: none;
+}
+
+QTableView#userManagementTable::item {
+    padding: 6px 10px;
+}
+
+QTableView#userManagementTable::item:selected {
+    background-color: #8c1418;
+    color: #ffffff;
+}
+
+QTableView#userManagementTable::item:hover {
+    background-color: #242830;
+}
+
+QHeaderView::section {
+    background-color: #22262e;
+    color: #a0a4ac;
+    padding: 8px 10px;
+    border: none;
+    border-bottom: 1px solid #2a2e36;
+    font-weight: 600;
+}
+
+QHeaderView::section:first {
+    border-top-left-radius: 8px;
+}
+
+QHeaderView::section:last {
+    border-top-right-radius: 8px;
+}
+
+QTableCornerButton::section {
+    background-color: #22262e;
+    border: none;
+}

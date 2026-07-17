@@ -3,15 +3,16 @@
 #include <QDialog>
 #include <QTableView>
 #include <QPushButton>
-#include "../../model/qt/AdminUserModel.h"
+#include "src/model/qt/AdminUserModel.h"
 
 class ManageUsersDialog : public QDialog {
     Q_OBJECT
 public:
-    explicit ManageUsersDialog(AdminUserModel* model, qint64 currentUserId, QWidget* parent = nullptr);
+    explicit ManageUsersDialog(AdminUserModel* model, qint64 currentUserId, const QString& currentUserRole, QWidget* parent = nullptr);
 
-signals:
-    void requestUserAction(const QString& action, const QString& userId);
+    signals:
+        void requestUserAction(const QString& action, const QString& userId);
+
 private slots:
     void updateButtonStates();
     void onPromote();
@@ -24,10 +25,12 @@ private slots:
 private:
     AdminUserModel* model_;
     qint64 currentUserId_;
+    QString currentUserRole_;
     QTableView* table_;
     QPushButton *btnPromote_, *btnDemote_, *btnKick_, *btnBan_, *btnUnban_, *btnDelete_;
 
     QString selectedUserId() const;
     bool selectedIsSelf() const;
     bool selectedIsBanned() const;
+    bool selectedOutranksActor() const;
 };
