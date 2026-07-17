@@ -2,7 +2,7 @@
 #include "ui_mainwindow.h"
 #include "../network/NetworkUtils.h"
 #include "../ui/components/dialogs/RegistrationSuccessDialog.h"
-#include "../ui/components/UiMessageModel.h"
+#include "../model/qt/UiMessageModel.h"
 #include <QMessageBox>
 #include <QDebug>
 #include <QStandardItem>
@@ -70,6 +70,10 @@ void EventController::connectSignals() {
             this, &EventController::onMessageDeleted);
     connect(messageController, &MessageController::olderMessagesReceived,
             this, &EventController::onOlderMessagesReceived);
+    connect(messageController, &MessageController::userManagementActionResult,
+            this, &EventController::onUserManagementActionResult);
+    connect(messageController, &MessageController::forcedDisconnectReceived,
+            this, &EventController::onForcedDisconnectReceived);
 }
 
 // ---------------------------------------------------------------------------------
@@ -85,6 +89,7 @@ void EventController::onLoginSuccessful(const User& user) {
     delegate->setCurrentRole(user.role());
     uiController->setCurrentUsername(user.username());
     uiController->setCurrentRole(user.role());
+    uiController->setCurrentUserId(user.userId());
 
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
@@ -181,6 +186,7 @@ void EventController::onUserListUpdated(const QJsonObject& obj) {
         obj
     );
     ui->usrTreeView->expandAll();
+    uiController->getAdminUserModel()->updateFromJson(obj);
 }
 
 void EventController::onSystemMessageReceived(const QString& msg) {
@@ -290,4 +296,29 @@ void EventController::onMessageDeleted(
 {
     Q_UNUSED(channelId)
     uiController->getMessageModel()->deleteMessage(messageId, hard);
+}
+
+void EventController::onUserManagementActionResult(bool success, const QString& userId, const QString& error) {
+    Q_UNUSED(userId)
+    if (!success) {
+        QMessageBox::warning(mainWindow,
+            QCoreApplication::translate("MainWindow", "label.userMgmtFailedTitle"), error);
+        return;
+    }
+}
+
+void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
+    QString text;
+    if (reasonCode == "KICKED_BY_ADMIN")
+        text = QCoreApplication::translate("MainWindow", "label.kickedMessage");
+    else if (reasonCode == "BANNED_BY_ADMIN")
+        text = QCoreApplication::translate("MainWindow", "label.bannedMessage");
+    else if (reasonCode == "ACCOUNT_DELETED")
+        text = QCoreApplication::translate("MainWindow", "label.accountDeletedMessage");
+    else
+        text = reasonCode;
+
+    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.disconnectedTitle"), text);
+    // No showAuthUI() here — the socket's disconnected() handler fires
+    // MAGIC_LOGOUT right after this and drives the UI transition on its own.
 }

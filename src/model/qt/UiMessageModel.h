@@ -9,7 +9,7 @@
 #include <QAbstractListModel>
 #include <QFile>
 #include <QDir>
-#include "../../model/Message.h"
+#include "../Message.h"
 
 using nerv::model::Message;
 

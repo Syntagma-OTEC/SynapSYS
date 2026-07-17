@@ -93,6 +93,8 @@ namespace nerv::controller {
         void onMessageDeleted(const QString& messageId, const QString& channelId, bool hard);
         void onOlderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
         void onServerUnreachable(const QString& message);
+        void onUserManagementActionResult(bool success, const QString& userId, const QString& error);
+        void onForcedDisconnectReceived(const QString& reasonCode);
 
 
     private:

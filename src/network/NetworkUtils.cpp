@@ -4,7 +4,7 @@
 #include <QJsonArray>
 #include <QStandardItem>
 #include <QListView>
-#include "../ui/components/UiMessageModel.h"
+#include "../model/qt/UiMessageModel.h"
 #include "../model/User.h"
 #include "../model/Message.h"
 #include "../controllers/MessageController.h"

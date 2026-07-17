@@ -1,0 +1,63 @@
+#include "AdminUserModel.h"
+
+QVariant AdminUserModel::headerData(int section, Qt::Orientation orientation, int role) const {
+    if (orientation != Qt::Horizontal || role != Qt::DisplayRole) return {};
+    switch (section) {
+        case 0: return tr("Username");
+        case 1: return tr("Role");
+        case 2: return tr("Status");
+        case 3: return tr("Account ID");
+    }
+    return {};
+}
+
+QVariant AdminUserModel::data(const QModelIndex &index, int role) const {
+    if (!index.isValid() || index.row() >= entries_.size()) return {};
+    const AdminUserEntry& e = entries_.at(index.row());
+
+    if (role == Qt::DisplayRole) {
+        switch (index.column()) {
+            case 0: return e.username;
+            case 1: return e.role;
+            case 2: return e.banned ? tr("Banned") : (e.online ? tr("Online") : tr("Offline"));
+            case 3: return e.accountId;
+        }
+    }
+
+    if (role == UserIdRole) return e.userId;
+    if (role == AccountIdRole) return e.accountId;
+    if (role == RoleFieldRole) return e.role;
+    if (role == OnlineRole) return e.online;
+    if (role == BannedRole) return e.banned;
+    return {};
+}
+
+const AdminUserEntry* AdminUserModel::entryAt(int row) const {
+    return (row >= 0 && row < entries_.size()) ? &entries_.at(row) : nullptr;
+}
+
+void AdminUserModel::updateFromJson(const QJsonObject& obj) {
+    beginResetModel();
+    entries_.clear();
+
+    auto parseArray = [&](const QJsonArray& arr, bool online) {
+        for (const auto& v : arr) {
+            if (!v.isObject()) continue;
+            QJsonObject u = v.toObject();
+            AdminUserEntry e;
+            e.userId = u["userId"].toString().toLongLong();
+            e.accountId = u["accountId"].toString();
+            e.username = u["username"].toString();
+            e.role = u["role"].toString();
+            e.createdAt = QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate);
+            e.online = online;
+            e.banned = !u["isActive"].toBool(true);
+            entries_.push_back(e);
+        }
+    };
+
+    parseArray(obj["activeUsers"].toArray(), true);
+    parseArray(obj["inactiveUsers"].toArray(), false);
+
+    endResetModel();
+}

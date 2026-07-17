@@ -22,7 +22,7 @@ set(SOURCES
         src/ui/components/dialogs/EditProfileDialog.cpp
         src/ui/components/dialogs/RegistrationSuccessDialog.cpp
         src/network/NetworkUtils.cpp
-        src/ui/components/UiMessageModel.cpp
+        src/model/qt/UiMessageModel.cpp
         src/controllers/MessageController.cpp
         src/network/SocketManager.cpp
         src/ui/components/dialogs/ChannelManagerDialog.cpp
@@ -36,7 +36,7 @@ set(SOURCES
         src/ui/components/dialogs/RecoveryDialog.cpp
         src/controllers/EventController.cpp
         src/controllers/AppController.cpp
-        src/ui/components/floatingElements/EmojiPicker/EmojiModel.cpp
+        src/model/qt/EmojiModel.cpp
         src/ui/components/floatingElements/EmojiPicker/EmojiFilterProxy.cpp
         src/ui/components/floatingElements/EmojiPicker/EmojiDelegate.cpp
         src/ui/components/CenteredIconTabBar.cpp
@@ -44,6 +44,8 @@ set(SOURCES
         src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.cpp
         src/ui/components/dialogs/ImageCropDialog.cpp
         src/ui/components/ChannelTreeView.cpp
+        src/model/qt/AdminUserModel.cpp
+        src/ui/components/dialogs/ManageUsersDialog.cpp
 )
 
 set(HEADERS
@@ -60,7 +62,7 @@ set(HEADERS
         src/utils/NCCrypt.h
         src/network/SecureLayer.h
         src/network/SecureProtocol.h
-        src/ui/components/UiMessageModel.h
+        src/model/qt/UiMessageModel.h
         src/network/SocketManager.h
         src/network/NetworkUtils.h
         src/controllers/MessageController.h
@@ -77,7 +79,7 @@ set(HEADERS
         src/ui/components/dialogs/RecoveryDialog.h
         src/controllers/EventController.h
         src/controllers/AppController.h
-        src/ui/components/floatingElements/EmojiPicker/EmojiModel.h
+        src/model/qt/EmojiModel.h
         src/ui/components/floatingElements/EmojiPicker/EmojiFont.h
         src/ui/components/floatingElements/EmojiPicker/EmojiFilterProxy.h
         src/ui/components/floatingElements/EmojiPicker/EmojiDelegate.h
@@ -85,6 +87,8 @@ set(HEADERS
         src/ui/components/CenteredIconTabBar.h
         src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.h
         src/ui/components/dialogs/ImageCropDialog.h
+        src/model/qt/AdminUserModel.h
+        src/ui/components/dialogs/ManageUsersDialog.h
 )
 
 

@@ -89,6 +89,7 @@ public slots:
     void requestMoreMessages();
     void beginMessageEdit(const QModelIndex& index);
     void cancelMessageEdit();
+    void sendUserManagementAction(const QString& action, const QString& userId);
 
 private:
     Ui::MainWindow*    ui;

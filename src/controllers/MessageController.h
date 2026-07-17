@@ -224,6 +224,9 @@ namespace nerv::controller {
 
         void olderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
 
+        void userManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
+        void forcedDisconnectReceived(const QString& reasonCode);
+
     private:
         /** @brief Model storing chat messages displayed in the UI. */
         UiMessageModel* messageModel;

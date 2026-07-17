@@ -3,7 +3,7 @@
 #include "../utils/AuthUtils.h"
 #include "../ui/components/dialogs/RegisterDialog.h"
 #include "../ui/components/dialogs/RecoveryDialog.h"
-#include "../ui/components/UiMessageModel.h"
+#include "../model/qt/UiMessageModel.h"
 #include "../ui/components/dialogs/ChannelManagerDialog.h"
 #include <QMessageBox>
 #include <QJsonDocument>
@@ -54,9 +54,11 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::requestChannelUpdate,
             this, &AppController::handleChannelsUpdate);
     connect(uiController, &UiController::emojiSelected,
-        this, [this](const QString& glyph) {
+            this, [this](const QString& glyph) {
             ui->inputMessage->insertEmoji(glyph);
-        });
+    });
+    connect(uiController, &UiController::requestUserManagementAction,
+            this, &AppController::sendUserManagementAction);
 
     connect(ui->btnRecover, &QPushButton::clicked,
             this, &AppController::openRecoveryDialog);
@@ -418,4 +420,8 @@ void AppController::cancelMessageEdit() {
 
     if (auto* dyn = qobject_cast<DynQTextEdit*>(ui->inputMessage))
         dyn->setEditingIndicatorVisible(false);
+}
+
+void AppController::sendUserManagementAction(const QString &action, const QString &userId) {
+    socketManager->sendUserManagementAction(action, userId);
 }

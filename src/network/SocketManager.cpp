@@ -344,3 +344,11 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
     pendingRecoveryPrivKey     = privKey;
     connectAndAuthenticate(PostHandshakeAction::SeedPhraseRecovery);
 }
+
+void SocketManager::sendUserManagementAction(const QString& action, const QString& userId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["action"] = action;
+    obj["userId"] = userId;
+    sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}

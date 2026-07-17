@@ -1,5 +1,5 @@
 #include "UiMessageDelegate.h"
-#include "UiMessageModel.h"
+#include "../../model/qt/UiMessageModel.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QTextOption>

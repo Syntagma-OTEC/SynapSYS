@@ -2,7 +2,7 @@
 
 #include <QApplication>
 
-#include "../ui/components/UiMessageModel.h"
+#include "../model/qt/UiMessageModel.h"
 #include "qjsonarray.h"
 #include <QJsonDocument>
 
@@ -272,6 +272,21 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     }
 
+
+    case MAGIC_USER_MGMT_ACTION_RESPONSE: {\
+        QString status = obj["status"].toString().toLower();
+        QString action = obj["action"].toString();
+        QString userId = obj["userId"].toString();
+
+        if (status == "success") {
+            emit userManagementActionResult(true, action, userId, QString());
+        } else {
+            QString err = obj["error"].toString("Action failed");
+            emit userManagementActionResult(false, action, userId, getErrorMessage(err));
+        }
+        break;
+    }
+
     case MAGIC_SYSTEM_MESSAGE: {
         QString msg = obj["message"].toString();
         if (!msg.isEmpty()) {
@@ -291,6 +306,12 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         QString reason = QString::fromUtf8(rawData);
         emit serverUnreachable(reason);
         qDebug() << reason;
+        break;
+    }
+
+    case MAGIC_ERROR: {
+        QString code = obj["error"].toString();
+        emit forcedDisconnectReceived(code);
         break;
     }
 

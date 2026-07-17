@@ -63,6 +63,9 @@ void UiController::setupUiComponents() {
     ui->usrTreeView->setIndentation(10);
     ui->usrTreeView->expandAll();
 
+    adminUserModel = new AdminUserModel(this);
+    connect(ui->actionManageUsers, &QAction::triggered, this, &UiController::openManageUsersDialog);
+
     mainWindow->setMinimumSize(1280, 720);
     mainWindow->resize(1280, 720);
 
@@ -213,4 +216,22 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
 
     if (!menu.isEmpty())
         menu.exec(ui->listMessages->viewport()->mapToGlobal(pos));
+}
+
+void UiController::openManageUsersDialog() {
+    if (manageUsersDialog) {
+        manageUsersDialog->raise();
+        manageUsersDialog->activateWindow();
+        return;
+    }
+
+    manageUsersDialog = new ManageUsersDialog(adminUserModel, currentUserId_, mainWindow);
+    manageUsersDialog->setAttribute(Qt::WA_DeleteOnClose);
+
+    connect(manageUsersDialog, &ManageUsersDialog::requestUserAction, this, &UiController::requestUserManagementAction);
+    connect(manageUsersDialog, &QObject::destroyed, this, [this]() {
+        manageUsersDialog = nullptr;
+    });
+
+    manageUsersDialog->show();
 }

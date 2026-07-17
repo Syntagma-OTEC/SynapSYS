@@ -73,6 +73,8 @@ namespace nerv::network {
             const QString& newPasswordHash
         );
 
+        void sendUserManagementAction(const QString& action, const QString& userId);
+
     signals:
         void registrationComplete(
             const User& user,

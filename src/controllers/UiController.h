@@ -12,13 +12,15 @@
 
 #pragma once
 
-#include "../ui/components/UiMessageModel.h"
+#include "../model/qt/UiMessageModel.h"
 #include "../ui/components/DynQTextEdit.h"
 #include "../ui/components/dialogs/ChannelManagerDialog.h"
 #include <QMainWindow>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include "../model/User.h"
+#include "dialogs/ManageUsersDialog.h"
+#include "src/model/qt/AdminUserModel.h"
 
 using nerv::model::User;
 
@@ -117,6 +119,9 @@ namespace nerv::controller {
          */
         QStandardItemModel* getChannelModel() const;
 
+        AdminUserModel* getAdminUserModel() const { return adminUserModel; }
+        void setCurrentUserId(qint64 id) { currentUserId_ = id; }
+
         void setCurrentUsername(const QString& u) { currentUsername_ = u; }
         void setCurrentRole(const QString& r)     { currentRole_ = r; }
 
@@ -197,6 +202,8 @@ namespace nerv::controller {
         void editMessageRequested(const QModelIndex& index);
         void deleteMessageRequested(const QModelIndex& index);
 
+        void requestUserManagementAction(const QString& action, const QString& userId);
+
     private:
         /**
          * @brief Initializes UI widgets, models, and view configuration.
@@ -242,6 +249,10 @@ namespace nerv::controller {
         QString currentUsername_;
         QString currentRole_;
 
+        AdminUserModel* adminUserModel = nullptr;
+        qint64 currentUserId_ = 0;
+        ManageUsersDialog* manageUsersDialog = nullptr;
+
     private slots:
         /**
          * @brief Displays the emoji picker anchored to the input widget.
@@ -258,6 +269,8 @@ namespace nerv::controller {
         void setupChannelManager();
 
         void onMessageContextMenu(const QPoint& pos);
+
+        void openManageUsersDialog();
     };
 
 }
