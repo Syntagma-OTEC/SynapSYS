@@ -90,6 +90,7 @@ set(HEADERS
         src/model/qt/AdminUserModel.h
         src/ui/components/dialogs/ManageUsersDialog.h
         src/model/Role.h
+        src/network/PinnedIdentity.h
 )
 
 
