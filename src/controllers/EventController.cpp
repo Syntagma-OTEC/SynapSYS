@@ -180,12 +180,7 @@ void EventController::onChannelHistoryReceived(
 }
 
 void EventController::onUserListUpdated(const QJsonObject& obj) {
-    NetworkUtils::updateUserLists(
-        uiController->getActiveUsersItem(),
-        uiController->getOfflineUsersItem(),
-        obj
-    );
-    ui->usrTreeView->expandAll();
+    uiController->getUsersTreeModel()->updateFromJson(obj);
     uiController->getAdminUserModel()->updateFromJson(obj);
 }
 

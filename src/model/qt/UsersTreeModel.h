@@ -1,0 +1,43 @@
+#pragma once
+
+#include <QStandardItemModel>
+#include <QJsonObject>
+#include <QJsonArray>
+#include "../../model/Role.h"
+
+using nerv::model::Role;
+using nerv::model::roleFromString;
+
+class UsersTreeModel : public QStandardItemModel {
+    Q_OBJECT
+public:
+    enum UserDataRoles {
+        UsernameRole = Qt::UserRole + 1,
+        AvatarBase64Role,
+        StatusRole,
+        UserIdRole
+    };
+
+    enum class UserStatus {
+        Online = 0,
+        Offline = 1,
+        Banned = 2
+    };
+
+    explicit UsersTreeModel(QObject *parent = nullptr);
+
+    void updateFromJson(const QJsonObject& userObj);
+
+signals:
+    void treeRebuilt();
+
+private:
+    QStandardItem* adminCategory_ = nullptr;
+    QStandardItem* modCategory_ = nullptr;
+    QStandardItem* memberCategory_ = nullptr;
+
+    QStandardItem* makeCategory(const QString& label);
+    QStandardItem* categoryFor(Role role) const;
+    void addUserRow(const QJsonObject& userObj, UserStatus status);
+    void sortCategoryChildren(QStandardItem* category);
+};

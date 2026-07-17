@@ -101,6 +101,12 @@ set(FORMS
 
 set(RESOURCES
         resources.qrc
+        src/model/qt/UsersTreeModel.cpp
+        src/model/qt/UsersTreeModel.h
+        src/ui/components/UsersItemDelegate.cpp
+        src/ui/components/UsersItemDelegate.h
+        src/ui/components/UsersTreeView.cpp
+        src/ui/components/UsersTreeView.h
 )
 
 set(TRANSLATIONS

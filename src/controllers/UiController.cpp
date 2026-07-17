@@ -5,20 +5,19 @@
 #include <QClipboard>
 #include <QDebug>
 
+#include "UsersTreeView.h"
 #include "src/model/Role.h"
 
 using nerv::controller::UiController;
 
 UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, QObject* parent)
     : QObject(parent), ui(ui), mainWindow(mainWindow), stackedWidget(nullptr),
-      pgLogin(nullptr), pgChat(nullptr), userModel(nullptr),
-      activeUsersItem(nullptr), offlineUsersItem(nullptr), messageModel(nullptr) {
+      pgLogin(nullptr), pgChat(nullptr), messageModel(nullptr) {
     setupUiComponents();
 }
 
 UiController::~UiController() {
     delete messageModel;
-    delete userModel;
 }
 
 void UiController::setupUiComponents() {
@@ -43,15 +42,8 @@ void UiController::setupUiComponents() {
         ui->listMessages->viewport()->update();
     });
 
-    userModel = new QStandardItemModel(this);
-    activeUsersItem = new QStandardItem("Active");
-    offlineUsersItem = new QStandardItem("Offline");
-    userModel->appendRow(activeUsersItem);
-    userModel->appendRow(offlineUsersItem);
-
     channelModel = new QStandardItemModel(this);
     ui->channelTree->setModel(channelModel);
-    ui->channelTree->setIndentation(10);
     ui->channelTree->setHeaderHidden(true);
     ui->channelTree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->channelTree->setContextMenuPolicy(Qt::ActionsContextMenu);
@@ -61,9 +53,8 @@ void UiController::setupUiComponents() {
     ui->channelTree->setDropIndicatorShown(false);
     ui->channelTree->setDragDropMode(QAbstractItemView::NoDragDrop);
 
-    ui->usrTreeView->setModel(userModel);
-    ui->usrTreeView->setIndentation(10);
-    ui->usrTreeView->expandAll();
+    usersTreeModel = new UsersTreeModel(this);
+    static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
 
     adminUserModel = new AdminUserModel(this);
     connect(ui->actionManageUsers, &QAction::triggered, this, &UiController::openManageUsersDialog);
@@ -117,9 +108,6 @@ void UiController::updateAdminMenu(const User& user) {
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
 QWidget* UiController::getLoginPage() const { return pgLogin; }
 QWidget* UiController::getChatPage() const { return pgChat; }
-QStandardItemModel* UiController::getUserModel() const { return userModel; }
-QStandardItem* UiController::getActiveUsersItem() const { return activeUsersItem; }
-QStandardItem* UiController::getOfflineUsersItem() const { return offlineUsersItem; }
 UiMessageModel* UiController::getMessageModel() const { return messageModel; }
 QStandardItemModel* UiController::getChannelModel() const { return channelModel; }
 

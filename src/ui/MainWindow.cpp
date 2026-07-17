@@ -23,8 +23,8 @@ MainWindow::MainWindow(QWidget* parent)
     , messageController(new MessageController(
           uiController->getMessageModel(),
           ui->listMessages,
-          uiController->getActiveUsersItem(),
-          uiController->getOfflineUsersItem(),
+          nullptr,
+          nullptr,
           this))
     , socketManager(new SocketManager(configControl, messageController, this))
     , appController(new AppController(

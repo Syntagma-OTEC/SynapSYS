@@ -156,6 +156,7 @@ QTreeView::branch {
     background: transparent;
     border: none;
     image: none;
+    width: 0px;
 }
 /* =====================
    LIST VIEWS

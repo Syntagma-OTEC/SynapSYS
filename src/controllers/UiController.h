@@ -21,6 +21,7 @@
 #include "src/model/User.h"
 #include "dialogs/ManageUsersDialog.h"
 #include "src/model/qt/AdminUserModel.h"
+#include "src/model/qt/UsersTreeModel.h"
 
 using nerv::model::User;
 
@@ -84,26 +85,7 @@ namespace nerv::controller {
          */
         QWidget* getChatPage() const;
 
-        /**
-         * @brief Returns the model used for displaying users.
-         *
-         * @return Pointer to the user model.
-         */
-        QStandardItemModel* getUserModel() const;
-
-        /**
-         * @brief Returns the item representing active users.
-         *
-         * @return Pointer to the active users root item.
-         */
-        QStandardItem* getActiveUsersItem() const;
-
-        /**
-         * @brief Returns the item representing offline users.
-         *
-         * @return Pointer to the offline users root item.
-         */
-        QStandardItem* getOfflineUsersItem() const;
+        UsersTreeModel* getUsersTreeModel() const { return usersTreeModel; }
 
         /**
          * @brief Returns the message model used by the message view.
@@ -225,14 +207,7 @@ namespace nerv::controller {
         /** @brief Chat page widget. */
         QWidget* pgChat;
 
-        /** @brief Model representing active and offline users. */
-        QStandardItemModel* userModel;
-
-        /** @brief Root item containing active users. */
-        QStandardItem* activeUsersItem;
-
-        /** @brief Root item containing offline users. */
-        QStandardItem* offlineUsersItem;
+        UsersTreeModel* usersTreeModel = nullptr;
 
         /** @brief Model storing chat messages displayed in the message view. */
         UiMessageModel* messageModel;
