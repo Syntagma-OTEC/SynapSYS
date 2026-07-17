@@ -36,8 +36,13 @@ private:
     QStandardItem* modCategory_ = nullptr;
     QStandardItem* memberCategory_ = nullptr;
 
+    QString adminLabel_;
+    QString modLabel_;
+    QString memberLabel_;
+
     QStandardItem* makeCategory(const QString& label);
     QStandardItem* categoryFor(Role role) const;
+    void updateCategoryLabel(QStandardItem* category, const QString& baseLabel);
     void addUserRow(const QJsonObject& userObj, UserStatus status);
     void sortCategoryChildren(QStandardItem* category);
 };

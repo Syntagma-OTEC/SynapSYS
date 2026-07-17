@@ -18,7 +18,7 @@
     <item>
      <widget class="QStackedWidget" name="stackedWidget">
       <property name="currentIndex">
-       <number>0</number>
+       <number>1</number>
       </property>
       <widget class="QWidget" name="pgLogin">
        <layout class="QGridLayout" name="loginLayout">
@@ -362,7 +362,6 @@
    <addaction name="menuAccount"/>
    <addaction name="menuAdministration"/>
   </widget>
-  <widget class="QStatusBar" name="statusbar"/>
   <action name="actionDisconnect">
    <property name="text">
     <string>label.actionDisconnect</string>

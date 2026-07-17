@@ -22,7 +22,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     const int avatarDiameter = rect.height() - 12;
     const int avatarY = rect.top() + (rect.height() - avatarDiameter) / 2;
-    QRect avatarRect(rect.left() + 6, avatarY, avatarDiameter, avatarDiameter);
+    QRect avatarRect(rect.left() + 10, avatarY, avatarDiameter, avatarDiameter);
 
     QPixmap avatar = avatarFor(index, avatarDiameter);
     painter->save();

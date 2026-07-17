@@ -10,6 +10,12 @@ ChannelTreeView::ChannelTreeView(QWidget* parent)
     setHeaderHidden(true);
     setUniformRowHeights(true);
     setIndentation(0);
+    setExpandsOnDoubleClick(false);
+
+    connect(this, &QTreeView::clicked, this, [this](const QModelIndex& index) {
+        if (!index.parent().isValid()) // category row
+            setExpanded(index, !isExpanded(index));
+    });
 }
 
 void ChannelTreeView::drawRow(QPainter* painter,

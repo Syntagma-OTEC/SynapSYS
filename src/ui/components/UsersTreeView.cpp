@@ -9,6 +9,7 @@ UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
     setSelectionMode(QAbstractItemView::NoSelection);
     setMouseTracking(true);
     setItemDelegate(new UsersItemDelegate(this));
+    setExpandsOnDoubleClick(false);
 }
 
 void UsersTreeView::setUsersModel(UsersTreeModel* model) {

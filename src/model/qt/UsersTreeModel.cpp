@@ -4,9 +4,13 @@
 UsersTreeModel::UsersTreeModel(QObject* parent) : QStandardItemModel(parent) {
     setColumnCount(1);
 
-    adminCategory_ = makeCategory(tr("Administrator"));
-    modCategory_ = makeCategory(tr("Moderator"));
-    memberCategory_ = makeCategory(tr("Member"));
+    adminLabel_ = tr("Administrator");
+    modLabel_ = tr("Moderator");
+    memberLabel_ = tr("Member");
+
+    adminCategory_ = makeCategory(adminLabel_);
+    modCategory_ = makeCategory(modLabel_);
+    memberCategory_ = makeCategory(memberLabel_);
 
     appendRow(adminCategory_);
     appendRow(modCategory_);
@@ -27,6 +31,13 @@ QStandardItem* UsersTreeModel::categoryFor(Role role) const {
         case Role::Member: return memberCategory_;
     }
     return memberCategory_;
+}
+
+void UsersTreeModel::updateCategoryLabel(QStandardItem* category, const QString& baseLabel) {
+    const int count = category->rowCount();
+    category->setText(count > 0
+        ? QStringLiteral("%1 - %2").arg(baseLabel).arg(count)
+        : baseLabel);
 }
 
 void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
@@ -80,6 +91,10 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (auto* cat : {adminCategory_, modCategory_, memberCategory_})
         sortCategoryChildren(cat);
+
+    updateCategoryLabel(adminCategory_, adminLabel_);
+    updateCategoryLabel(modCategory_, modLabel_);
+    updateCategoryLabel(memberCategory_, memberLabel_);
 
     emit treeRebuilt();
 }

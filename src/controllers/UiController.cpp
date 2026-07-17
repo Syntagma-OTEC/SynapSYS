@@ -5,6 +5,9 @@
 #include <QClipboard>
 #include <QDebug>
 
+
+#include <QTimer>
+
 #include "UsersTreeView.h"
 #include "src/model/Role.h"
 
@@ -70,6 +73,7 @@ void UiController::setupUiComponents() {
 
     stackedWidget->addWidget(pgLogin);
     stackedWidget->addWidget(pgChat);
+
     stackedWidget->setCurrentWidget(pgLogin);
     ui->actionDisconnect->setEnabled(false);
     ui->actionChangeProfile->setEnabled(false);
@@ -123,6 +127,18 @@ void UiController::showChatUI() {
 
         connect(emojiPicker, &EmojiPicker::emojiSelected, this, &UiController::emojiSelected);
     }
+
+    QTimer::singleShot(0, mainWindow, [this]() {
+        qDebug() << "mainWindow size:" << mainWindow->size();
+        qDebug() << "stackedWidget geometry:" << stackedWidget->geometry();
+        qDebug() << "pgChat geometry:" << pgChat->geometry();
+        qDebug() << "channelTree geometry:" << ui->channelTree->geometry();
+        qDebug() << "listMessages geometry:" << ui->listMessages->geometry();
+        qDebug() << "inputMessage geometry:" << ui->inputMessage->geometry();
+        qDebug() << "usrTreeView geometry:" << ui->usrTreeView->geometry();
+        qDebug() << "txtSysMsg geometry:" << ui->txtSysMsg->geometry();
+        qDebug() << "chatLayout margins:" << ui->chatLayout->contentsMargins();
+    });
 }
 
 void UiController::showAuthUI() {
