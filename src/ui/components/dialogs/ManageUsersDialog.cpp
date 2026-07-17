@@ -26,7 +26,7 @@ ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, qint64 currentUserId
     table_->setAlternatingRowColors(true);
     if (!isAdmin) table_->hideColumn(3);
 
-    btnPromote_ = new QPushButton(tr("Promote to Admin"), this);
+    btnPromote_ = new QPushButton(tr("Promote to Moderator"), this);
     btnDemote_  = new QPushButton(tr("Demote to Member"), this);
     btnKick_    = new QPushButton(tr("Kick"), this);
     btnBan_     = new QPushButton(tr("Ban"), this);
