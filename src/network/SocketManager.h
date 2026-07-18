@@ -8,14 +8,12 @@
 
 #include <QTcpSocket>
 #include <QObject>
-#include "../controllers/ConfigController.h"
 #include "../controllers/MessageController.h"
 #include "SecureLayer.h"
 #include "SecureProtocol.h"
 #include "ServerTrustStore.h"
 
 using nerv::controller::MessageController;
-using nerv::controller::ConfigController;
 using nerv::network::SecureLayer;
 using nerv::network::ServerTrustStore;
 using nerv::model::Message;
@@ -33,8 +31,8 @@ namespace nerv::network {
     class SocketManager : public QObject {
         Q_OBJECT
     public:
-        explicit SocketManager(ConfigController& config, MessageController* messageController, QObject* parent)
-            : QObject(parent), socket(nullptr), configController(config), messageController(messageController)
+        explicit SocketManager(MessageController* messageController, QObject* parent)
+            : QObject(parent), socket(nullptr), messageController(messageController)
         {}
 
         ~SocketManager();
@@ -47,8 +45,10 @@ namespace nerv::network {
          * @param serverId Stable identifier for the saved-server entry (e.g. "host:port"),
          *                 used as the key into the local trust store.
          */
-        void connectAndAuthenticate(const QString& serverId, PostHandshakeAction action,
-                                     const QString& username = {}, const QString& passwordHash = {});
+        void connectAndAuthenticate(const QString& serverId, const QString& host, quint16 port,
+                             PostHandshakeAction action,
+                             const QString& username = {}, const QString& passwordHash = {},
+                             const QString& inviteCode = {});
 
         void disconnectFromServer();
         void sendMessage(const Message& msg);
@@ -95,7 +95,7 @@ namespace nerv::network {
         void serverUnreachable(const QString &message);
 
         /** First-ever connection to this saved server. Show the fingerprint and ask the user to confirm. */
-        void newServerIdentityDiscovered(const QString& serverId, const QString& fingerprint);
+        void newServerIdentityDiscovered(const QString& serverId, const QString& serverName, const QString& fingerprint);
 
         /** A previously trusted server presented a different identity key. Connection is already aborted. */
         void serverIdentityChanged(const QString& serverId, const QString& oldFingerprint, const QString& newFingerprint);
@@ -120,6 +120,11 @@ namespace nerv::network {
         QString pendingPasswordHash;
         QString pendingEmail;
 
+        QString pendingInviteCode;
+
+        QString currentHost;
+        quint16 currentPort = 0;
+
         SecureLayer* secureLayer = nullptr;
         bool sessionReady = false;
 
@@ -131,9 +136,9 @@ namespace nerv::network {
         QByteArray clientNonce;
         QByteArray pendingServerEphemeralPub;
         QByteArray pendingServerIdentityKey;
+        QString pendingServerName;
 
         QTcpSocket* socket;
-        ConfigController& configController;
         MessageController* messageController;
     };
 }

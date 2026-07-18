@@ -28,6 +28,10 @@
             <translation>Create Account</translation>
         </message>
         <message>
+            <source>label.addServerButton</source>
+            <translation>Add Server</translation>
+        </message>
+        <message>
             <source>label.recoverButton</source>
             <translation>Account Recovery</translation>
         </message>

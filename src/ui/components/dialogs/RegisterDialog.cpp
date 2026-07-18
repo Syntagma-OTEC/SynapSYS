@@ -7,6 +7,7 @@ RegisterDialog::RegisterDialog(QWidget* parent)
     : QDialog(parent),
       usernameLineEdit(new QLineEdit(this)),
       passwordLineEdit(new QLineEdit(this)),
+      inviteCodeLineEdit(new QLineEdit(this)),
       registerButton(new QPushButton(tr("label.registerButton"), this))
 {
     passwordLineEdit->setEchoMode(QLineEdit::Password);
@@ -14,6 +15,7 @@ RegisterDialog::RegisterDialog(QWidget* parent)
     QFormLayout* formLayout = new QFormLayout();
     formLayout->addRow(tr("label.usernameInput"), usernameLineEdit);
     formLayout->addRow(tr("label.passwordInput"), passwordLineEdit);
+    formLayout->addRow(tr("label.inviteCodeInput"), inviteCodeLineEdit);
 
     QVBoxLayout* mainLayout = new QVBoxLayout(this);
     mainLayout->addLayout(formLayout);
@@ -24,7 +26,7 @@ RegisterDialog::RegisterDialog(QWidget* parent)
     setMinimumSize(300, 150);
 
     connect(registerButton, &QPushButton::clicked, this, [this]() {
-        if (usernameLineEdit->text().isEmpty() || passwordLineEdit->text().isEmpty()) {
+        if (usernameLineEdit->text().isEmpty() || passwordLineEdit->text().isEmpty() || inviteCodeLineEdit->text().isEmpty()) {
             QMessageBox::warning(this, tr("label.invalidInputTitle"), tr("label.invalidInputBody"));
             return;
         }
@@ -36,4 +38,8 @@ QString RegisterDialog::getUsername() const { return usernameLineEdit->text(); }
 
 QString RegisterDialog::getPassword() const {
     return QString::fromStdString(hashPassword(passwordLineEdit->text().toStdString()));
+}
+
+QString RegisterDialog::getInviteCode() const {
+    return inviteCodeLineEdit->text();
 }

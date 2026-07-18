@@ -26,13 +26,12 @@ MainWindow::MainWindow(QWidget* parent)
           nullptr,
           nullptr,
           this))
-    , socketManager(new SocketManager(configControl, messageController, this))
+    , socketManager(new SocketManager(messageController, this))
     , appController(new AppController(
           ui,
           uiController,
           messageController,
           socketManager,
-          configControl,
           this,
           this))
     , eventController(new EventController(
@@ -44,7 +43,6 @@ MainWindow::MainWindow(QWidget* parent)
           this,
           this))
 {
-    configControl.initializeConfigFile(this);
     eventController->connectSignals();
     appController->connectSignals();
 }

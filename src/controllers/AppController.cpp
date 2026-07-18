@@ -24,7 +24,6 @@ AppController::AppController(
     UiController*      uiController,
     MessageController* messageController,
     SocketManager*     socketManager,
-    ConfigController&  configControl,
     QMainWindow*       mainWindow,
     QObject*           parent
 )
@@ -33,7 +32,6 @@ AppController::AppController(
       uiController(uiController),
       messageController(messageController),
       socketManager(socketManager),
-      configControl(configControl),
       mainWindow(mainWindow)
 {}
 
@@ -47,8 +45,6 @@ void AppController::connectSignals() {
             this, &AppController::openRegisterDialog);
     connect(uiController, &UiController::disconnectActionTriggered,
             this, &AppController::disconnectFromServer);
-    connect(uiController, &UiController::editConnectionActionTriggered,
-            this, &AppController::onEditConnectionTriggered);
     connect(uiController, &UiController::editProfileActionTriggered,
             this, &AppController::onChangeProfileTriggered);
     connect(uiController, &UiController::requestChannelUpdate,
@@ -119,13 +115,55 @@ void AppController::connectSignals() {
             this->sendMessageDelete(messageId, channelId);
     });
 
+    connect(ui->btnAddServer, &QPushButton::clicked, this, [this]() {
+        nerv::ui::AddServerDialog dialog(mainWindow);
+        if (dialog.exec() != QDialog::Accepted) return;
+        if (dialog.host().isEmpty()) return;
+
+        for (const auto& s : serverManager.servers()) {
+            if (s.host == dialog.host() && s.port == dialog.port()) {
+                QMessageBox::information(mainWindow, "Already added",
+                    QString("\"%1\" (%2:%3) is already in your server list.")
+                        .arg(s.name, s.host).arg(s.port));
+                return;
+            }
+        }
+
+        pendingAddServerId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        pendingAddHost_     = dialog.host();
+        pendingAddPort_     = dialog.port();
+
+
+        // Probe-only connection: handshake and trust check, no login/register.
+        socketManager->connectAndAuthenticate(
+            pendingAddServerId_, pendingAddHost_, pendingAddPort_,
+            nerv::network::PostHandshakeAction::None
+        );
+    });
+
     connect(socketManager, &SocketManager::newServerIdentityDiscovered,
-    this, [this](const QString& serverId, const QString& fingerprint) {
+    this, [this](const QString& serverId, const QString& serverName, const QString& fingerprint) {
         auto reply = QMessageBox::question(mainWindow,
             "New server identity",
-            QString("First time connecting to %1.\nFingerprint: %2\n\nTrust this server?")
-                .arg(serverId, fingerprint));
-        socketManager->confirmNewServerIdentity(reply == QMessageBox::Yes);
+            QString("Connecting to \"%1\" for the first time.\nFingerprint: %2\n\nTrust this server?")
+                .arg(serverName, fingerprint));
+
+        bool trusted = (reply == QMessageBox::Yes);
+        socketManager->confirmNewServerIdentity(trusted);
+
+        // Only persist a new list entry if this came from the Add Server flow,
+        // not from an ordinary login hitting an unrecognized server.
+        if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
+            serverManager.addWithId(serverId, serverName, pendingAddHost_, pendingAddPort_);
+            populateServerList();
+            int idx = ui->comboServers->findData(serverId);
+            if (idx >= 0) ui->comboServers->setCurrentIndex(idx);
+            socketManager->disconnectFromServer(); // was just a probe, not a real session
+        }
+
+        pendingAddServerId_.clear();
+        pendingAddHost_.clear();
+        pendingAddPort_ = 0;
     });
 
     connect(socketManager, &SocketManager::serverIdentityChanged,
@@ -136,6 +174,8 @@ void AppController::connectSignals() {
                         "This could mean the server was reinstalled, or that someone is intercepting "
                         "your connection. The connection has been refused.").arg(serverId, oldFp, newFp));
         });
+
+    populateServerList();
 }
 
 // -----------------------------------------------------------------------------
@@ -155,29 +195,48 @@ void AppController::handleLogin() {
         return;
     }
 
+    const QString serverId = ui->comboServers->currentData().toString();
+    nerv::model::SavedServer server;
+    if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
+        QMessageBox::warning(mainWindow, "No server selected",
+            "Please add or select a server first.");
+        return;
+    }
+
     socketManager->connectAndAuthenticate(
-        "default", // TODO: replace with the selected saved-server id
+        server.id, server.host, server.port,
         nerv::network::PostHandshakeAction::Login,
         username,
         QString::fromStdString(hashPassword(password.toStdString()))
     );
 }
 
-void AppController::handleRegister(const QString& username, const QString& password) {
-    if (username.isEmpty() || password.isEmpty()) {
+void AppController::handleRegister(const QString& username, const QString& password, const QString& inviteCode) {
+    if (username.isEmpty() || password.isEmpty() || inviteCode.isEmpty()) {
         QMessageBox::warning(mainWindow, "Register",
-            "Please enter username and password.");
+            "Please enter username, password, and your invite code.");
         return;
     }
+
+    const QString serverId = ui->comboServers->currentData().toString();
+    nerv::model::SavedServer server;
+    if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
+        QMessageBox::warning(mainWindow, "No server selected",
+            "Please add or select a server first.");
+        return;
+    }
+
     socketManager->connectAndAuthenticate(
-        "default", // TODO: same
-        nerv::network::PostHandshakeAction::Register, username, password
+        server.id, server.host, server.port,
+        nerv::network::PostHandshakeAction::Register,
+        username, password, inviteCode
     );
 }
+
 void AppController::openRegisterDialog() {
     RegisterDialog dialog(mainWindow);
     if (dialog.exec() == QDialog::Accepted)
-        handleRegister(dialog.getUsername(), dialog.getPassword());
+        handleRegister(dialog.getUsername(), dialog.getPassword(), dialog.getInviteCode());
 }
 
 // -----------------------------------------------------------------------------
@@ -325,10 +384,6 @@ void AppController::onChangeProfileTriggered() {
     editProfileDialog->activateWindow();
 }
 
-void AppController::onEditConnectionTriggered() {
-    configControl.editConnection(mainWindow);
-}
-
 void AppController::sendMessageEdit(
     const QString& messageId,
     const QString& channelId,
@@ -443,4 +498,10 @@ void AppController::cancelMessageEdit() {
 
 void AppController::sendUserManagementAction(const QString &action, const QString &userId) {
     socketManager->sendUserManagementAction(action, userId);
+}
+
+void AppController::populateServerList() {
+    ui->comboServers->clear();
+    for (const auto& s : serverManager.servers())
+        ui->comboServers->addItem(s.name, s.id);
 }

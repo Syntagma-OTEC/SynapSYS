@@ -38,7 +38,34 @@
           </property>
          </widget>
         </item>
-        <item row="6" column="1">
+        <item row="2" column="1">
+         <layout class="QHBoxLayout" name="serverSelectLayout">
+          <item>
+           <widget class="QComboBox" name="comboServers">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnAddServer">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="text">
+             <string>label.addServerButton</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item row="7" column="1">
          <widget class="QLineEdit" name="inputPass">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
@@ -51,7 +78,7 @@
           </property>
          </widget>
         </item>
-        <item row="3" column="0">
+        <item row="4" column="0">
          <spacer name="horizontalSpacer_2">
           <property name="orientation">
            <enum>Qt::Orientation::Horizontal</enum>
@@ -67,7 +94,7 @@
           </property>
          </spacer>
         </item>
-        <item row="3" column="6">
+        <item row="4" column="6">
          <spacer name="horizontalSpacer">
           <property name="orientation">
            <enum>Qt::Orientation::Horizontal</enum>
@@ -80,7 +107,7 @@
           </property>
          </spacer>
         </item>
-        <item row="8" column="1">
+        <item row="9" column="1">
          <spacer name="verticalSpacer_4">
           <property name="orientation">
            <enum>Qt::Orientation::Vertical</enum>
@@ -109,14 +136,14 @@
           </property>
          </spacer>
         </item>
-        <item row="3" column="1">
+        <item row="4" column="1">
          <widget class="QLabel" name="lblUname">
           <property name="text">
            <string>label.usernameInput</string>
           </property>
          </widget>
         </item>
-        <item row="2" column="1">
+        <item row="3" column="1">
          <spacer name="verticalSpacer_3">
           <property name="orientation">
            <enum>Qt::Orientation::Vertical</enum>
@@ -132,7 +159,7 @@
           </property>
          </spacer>
         </item>
-        <item row="9" column="1">
+        <item row="10" column="1">
          <widget class="QPushButton" name="btnLogin">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
@@ -145,7 +172,7 @@
           </property>
          </widget>
         </item>
-        <item row="4" column="1">
+        <item row="5" column="1">
          <widget class="QLineEdit" name="inputUname">
           <property name="sizePolicy">
            <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
@@ -155,14 +182,14 @@
           </property>
          </widget>
         </item>
-        <item row="5" column="1">
+        <item row="6" column="1">
          <widget class="QLabel" name="lblPass">
           <property name="text">
            <string>label.passwordInput</string>
           </property>
          </widget>
         </item>
-        <item row="14" column="1">
+        <item row="15" column="1">
          <spacer name="verticalSpacer">
           <property name="orientation">
            <enum>Qt::Orientation::Vertical</enum>
@@ -175,7 +202,7 @@
           </property>
          </spacer>
         </item>
-        <item row="11" column="1" rowspan="2">
+        <item row="12" column="1" rowspan="2">
          <layout class="QHBoxLayout" name="horizontalLayout">
           <item>
            <widget class="QPushButton" name="btnRegister">
@@ -224,6 +251,8 @@
        <zorder>lblUname</zorder>
        <zorder>btnLogin</zorder>
        <zorder>inputUname</zorder>
+       <zorder>comboServers</zorder>
+       <zorder>btnAddServer</zorder>
       </widget>
       <widget class="QWidget" name="pgChat">
        <layout class="QHBoxLayout" name="chatLayout">
@@ -411,6 +440,8 @@
   </customwidget>
  </customwidgets>
  <tabstops>
+  <tabstop>comboServers</tabstop>
+  <tabstop>btnAddServer</tabstop>
   <tabstop>inputUname</tabstop>
   <tabstop>inputPass</tabstop>
   <tabstop>btnLogin</tabstop>

@@ -18,7 +18,6 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg)
 set(SOURCES
         src/main.cpp
         src/ui/MainWindow.cpp
-        src/controllers/ConfigController.cpp
         src/ui/components/dialogs/EditProfileDialog.cpp
         src/ui/components/dialogs/RegistrationSuccessDialog.cpp
         src/network/NetworkUtils.cpp
@@ -52,7 +51,6 @@ set(HEADERS
         src/ui/MainWindow.h
         src/model/User.h
         src/model/Message.h
-        src/controllers/ConfigController.h
         src/ui/components/dialogs/EditProfileDialog.h
         src/ui/components/dialogs/RegistrationSuccessDialog.h
         src/utils/AuthUtils.h
@@ -93,6 +91,9 @@ set(HEADERS
         src/network/PinnedIdentity.h
         src/network/ServerTrustStore.h
         src/network/IdentityFingerprint.h
+        src/model/SavedServer.h
+        src/network/ServerManager.h
+        src/ui/components/dialogs/AddServerDialog.h
 )
 
 

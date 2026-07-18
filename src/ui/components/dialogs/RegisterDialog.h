@@ -38,12 +38,16 @@ public:
      */
     QString getPassword() const;
 
+    QString getInviteCode() const;
+
 private:
     /** @brief Input for username. */
     QLineEdit *usernameLineEdit;
 
     /** @brief Input for password. */
     QLineEdit *passwordLineEdit;
+
+    QLineEdit *inviteCodeLineEdit;
 
     /** @brief Button to confirm registration. */
     QPushButton *registerButton;

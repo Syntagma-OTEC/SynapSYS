@@ -85,7 +85,6 @@ void UiController::setupUiComponents() {
     connect(ui->btnLogin, &QPushButton::clicked, this, &UiController::loginButtonClicked);
     connect(ui->btnRegister, &QPushButton::clicked, this, &UiController::registerButtonClicked);
     connect(ui->actionDisconnect, &QAction::triggered, this, &UiController::disconnectActionTriggered);
-    connect(ui->actionEditConnection, &QAction::triggered, this, &UiController::editConnectionActionTriggered);
     connect(ui->actionChangeProfile, &QAction::triggered, this, &UiController::editProfileActionTriggered);
     auto* edit = qobject_cast<DynQTextEdit*>(ui->inputMessage);
     Q_ASSERT(edit);

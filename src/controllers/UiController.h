@@ -158,11 +158,6 @@ namespace nerv::controller {
         void disconnectActionTriggered();
 
         /**
-         * @brief Emitted when the connection configuration action is triggered.
-         */
-        void editConnectionActionTriggered();
-
-        /**
          * @brief Emitted when the profile editing action is triggered.
          */
         void editProfileActionTriggered();

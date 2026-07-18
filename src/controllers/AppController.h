@@ -19,15 +19,16 @@
 #include "../controllers/UiController.h"
 #include "../controllers/MessageController.h"
 #include "../network/SocketManager.h"
-#include "../controllers/ConfigController.h"
+#include "../network/ServerManager.h"
 #include "../ui/components/dialogs/EditProfileDialog.h"
+#include "../ui/components/dialogs/AddServerDialog.h"
 
 using nerv::model::User;
 using nerv::model::Message;
 using nerv::controller::UiController;
 using nerv::controller::MessageController;
-using nerv::controller::ConfigController;
 using nerv::network::SocketManager;
+using nerv::network::ServerManager;
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -45,7 +46,6 @@ public:
      * @param uiController    Manages page switching and UI models.
      * @param messageController Owns channel keys and current channel ID.
      * @param socketManager   Network layer.
-     * @param configControl   Connection configuration.
      * @param mainWindow      Parent window for dialogs.
      * @param parent          Optional QObject parent.
      */
@@ -54,7 +54,6 @@ public:
         UiController*      uiController,
         MessageController* messageController,
         SocketManager*     socketManager,
-        ConfigController&  configControl,
         QMainWindow*       mainWindow,
         QObject*           parent = nullptr
     );
@@ -75,13 +74,12 @@ public:
 
 public slots:
     void handleLogin();
-    void handleRegister(const QString& username, const QString& password);
+    void handleRegister(const QString& username, const QString& password, const QString& inviteCode);
     void openRegisterDialog();
     void sendMessage();
     void disconnectFromServer();
     void openRecoveryDialog();
     void onChannelSelected(const QModelIndex& current, const QModelIndex& previous);
-    void onEditConnectionTriggered();
     void onChangeProfileTriggered();
     void handleChannelsUpdate(const QByteArray& payload);
     void sendMessageEdit(const QString& messageId, const QString& channelId, const QString& newContent);
@@ -96,8 +94,8 @@ private:
     UiController*      uiController;
     MessageController* messageController;
     SocketManager*     socketManager;
-    ConfigController&  configControl;
     QMainWindow*       mainWindow;
+    ServerManager      serverManager;
 
     /** @brief Currently authenticated user. */
     User     currentUser_;
@@ -113,6 +111,14 @@ private:
     QString editingMessageId_;
     QString editingChannelId_;
     bool    isEditingMessage_ = false;
+
+    void populateServerList();
+
+    // Tracks an in-progress "Add Server" probe so the newServerIdentityDiscovered
+    // handler knows whether to persist a new SavedServer entry afterward.
+    QString pendingAddServerId_;
+    QString pendingAddHost_;
+    quint16 pendingAddPort_ = 0;
 };
 
 } // namespace nerv::controller

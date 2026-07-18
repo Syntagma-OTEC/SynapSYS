@@ -18,8 +18,10 @@ SocketManager::~SocketManager() {
     disconnectFromServer();
 }
 
-void SocketManager::connectAndAuthenticate(const QString& serverId, PostHandshakeAction action,
-                                            const QString& username, const QString& passwordHash) {
+void SocketManager::connectAndAuthenticate(const QString& serverId, const QString& host, quint16 port,
+                                            PostHandshakeAction action,
+                                            const QString& username, const QString& passwordHash,
+                                            const QString& inviteCode) {
     if (socket) disconnectFromServer();
 
     if (secureLayer) {
@@ -27,12 +29,16 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, PostHandshak
         secureLayer = nullptr;
     }
     sessionReady = false;
-    currentServerId = serverId;
+    handshakeCompleted = false;
     rxBuffer.clear();
     clientNonce.clear();
     currentServerId = serverId;
+    currentHost = host;
+    currentPort = port;
     pendingServerEphemeralPub.clear();
     pendingServerIdentityKey.clear();
+    pendingServerName.clear();
+    pendingInviteCode = inviteCode;
 
     try {
         secureLayer = new SecureLayer();
@@ -42,7 +48,6 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, PostHandshak
         return;
     }
 
-    auto [serverIP, serverPort] = configController.readConnection(nullptr);
     socket = new QTcpSocket(this);
 
     handshakeCompleted  = false;
@@ -75,13 +80,15 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, PostHandshak
                 auto obj = doc.object();
 
                 if (obj.value("type").toString() == "HANDSHAKE_OK"
-                    && obj.contains("pubkey") && obj.contains("identityKey") && obj.contains("signature")) {
+                    && obj.contains("pubkey") && obj.contains("identityKey")
+                    && obj.contains("serverName") && obj.contains("signature")) {
 
                     QByteArray serverPub   = QByteArray::fromBase64(obj.value("pubkey").toString().toLatin1());
                     QByteArray identityKey = QByteArray::fromBase64(obj.value("identityKey").toString().toLatin1());
                     QByteArray signature   = QByteArray::fromBase64(obj.value("signature").toString().toLatin1());
+                    QString    serverName  = obj.value("serverName").toString();
 
-                    QByteArray signedMessage = clientNonce + serverPub;
+                    QByteArray signedMessage = clientNonce + serverPub + serverName.toUtf8();
                     bool sigValid = identityKey.size() == crypto_sign_PUBLICKEYBYTES
                         && signature.size() == crypto_sign_BYTES
                         && crypto_sign_verify_detached(
@@ -100,7 +107,8 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, PostHandshak
                     if (!trustStore.hasPinnedKey(currentServerId)) {
                         pendingServerEphemeralPub = serverPub;
                         pendingServerIdentityKey  = identityKey;
-                        emit newServerIdentityDiscovered(currentServerId, ServerTrustStore::fingerprint(identityKey));
+                        pendingServerName         = serverName;
+                        emit newServerIdentityDiscovered(currentServerId, serverName, ServerTrustStore::fingerprint(identityKey));
                         return;
                     }
 
@@ -204,7 +212,7 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, PostHandshak
     });
 
     qDebug() << "Connecting to server...";
-    socket->connectToHost(serverIP, serverPort);
+    socket->connectToHost(host, port);
 }
 
 void SocketManager::finishHandshake(const QByteArray& serverEphemeralPub) {
@@ -332,6 +340,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
     obj["username"]    = username;
     obj["password"]    = passwordHash;
     obj["recoveryKey"] = QString::fromLatin1(pubKey.toHex());
+    obj["inviteCode"]  = pendingInviteCode;
     sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -383,8 +392,7 @@ void SocketManager::sendBackupCodeRecovery(
     pendingBackupAccountId   = accountId;
     pendingBackupCode        = code;
     pendingBackupNewPassword = newPasswordHash;
-    connectAndAuthenticate(currentServerId, PostHandshakeAction::BackupCodeRecovery);
-}
+    connectAndAuthenticate(currentServerId, currentHost, currentPort, PostHandshakeAction::BackupCodeRecovery);}
 
 void SocketManager::sendSeedPhraseRecoveryRequest(
     const QString& accountId,
@@ -409,8 +417,7 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
     pendingRecoveryAccountId   = accountId;
     pendingRecoveryNewPassword = newPasswordHash;
     pendingRecoveryPrivKey     = privKey;
-    connectAndAuthenticate(currentServerId, PostHandshakeAction::SeedPhraseRecovery);
-}
+    connectAndAuthenticate(currentServerId, currentHost, currentPort, PostHandshakeAction::SeedPhraseRecovery);}
 
 void SocketManager::sendUserManagementAction(const QString& action, const QString& userId) {
     if (!ensureConnected()) return;
