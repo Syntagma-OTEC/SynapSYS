@@ -12,10 +12,12 @@
 #include "../controllers/MessageController.h"
 #include "SecureLayer.h"
 #include "SecureProtocol.h"
+#include "ServerTrustStore.h"
 
 using nerv::controller::MessageController;
 using nerv::controller::ConfigController;
 using nerv::network::SecureLayer;
+using nerv::network::ServerTrustStore;
 using nerv::model::Message;
 
 namespace nerv::network {
@@ -40,7 +42,14 @@ namespace nerv::network {
         void sendLogin(const QString& username, const QString& passwordHash);
         void sendRegister(const QString& username, const QString& passwordHash);
         void sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 layerFlags = LAYER_AEAD);
-        void connectAndAuthenticate(PostHandshakeAction action, const QString& username = {}, const QString& passwordHash = {});
+
+        /**
+         * @param serverId Stable identifier for the saved-server entry (e.g. "host:port"),
+         *                 used as the key into the local trust store.
+         */
+        void connectAndAuthenticate(const QString& serverId, PostHandshakeAction action,
+                                     const QString& username = {}, const QString& passwordHash = {});
+
         void disconnectFromServer();
         void sendMessage(const Message& msg);
         void sendUpdateProfile(
@@ -54,18 +63,12 @@ namespace nerv::network {
         bool isConnected() const;
         bool ensureConnected() const;
 
-        /**
-         * @brief Initiates backup code recovery after handshake.
-         */
         void sendBackupCodeRecovery(
             const QString& accountId,
             const QString& code,
             const QString& newPasswordHash
         );
 
-        /**
-         * @brief Initiates seed phrase recovery after handshake.
-         */
         void sendSeedPhraseRecoveryRequest(
             const QString& accountId,
             const QString& username,
@@ -74,6 +77,12 @@ namespace nerv::network {
         );
 
         void sendUserManagementAction(const QString& action, const QString& userId);
+
+        /**
+         * Call after the user has seen the fingerprint shown by
+         * newServerIdentityDiscovered and decided whether to trust it.
+         */
+        void confirmNewServerIdentity(bool trust);
 
     signals:
         void registrationComplete(
@@ -85,18 +94,23 @@ namespace nerv::network {
 
         void serverUnreachable(const QString &message);
 
+        /** First-ever connection to this saved server. Show the fingerprint and ask the user to confirm. */
+        void newServerIdentityDiscovered(const QString& serverId, const QString& fingerprint);
+
+        /** A previously trusted server presented a different identity key. Connection is already aborted. */
+        void serverIdentityChanged(const QString& serverId, const QString& oldFingerprint, const QString& newFingerprint);
+
     private:
-        // Backup code recovery pending state
+        void finishHandshake(const QByteArray& serverEphemeralPub);
+
         QString pendingBackupAccountId;
         QString pendingBackupCode;
         QString pendingBackupNewPassword;
 
-        // Seed phrase recovery pending state
         QString    pendingRecoveryAccountId;
         QString    pendingRecoveryNewPassword;
         QByteArray pendingRecoveryPrivKey;
 
-        // Registration pending state
         QStringList pendingMnemonic;
 
         PostHandshakeAction pendingAction = PostHandshakeAction::None;
@@ -111,6 +125,12 @@ namespace nerv::network {
 
         QByteArray buffer;
         QByteArray rxBuffer;
+
+        ServerTrustStore trustStore;
+        QString currentServerId;
+        QByteArray clientNonce;
+        QByteArray pendingServerEphemeralPub;
+        QByteArray pendingServerIdentityKey;
 
         QTcpSocket* socket;
         ConfigController& configController;

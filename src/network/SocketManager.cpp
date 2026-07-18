@@ -8,6 +8,7 @@
 #include "../utils/Bip39.h"
 #include "../utils/AuthUtils.h"
 #include <QDebug>
+#include <sodium.h>
 
 using nerv::model::Message;
 using nerv::network::SocketManager;
@@ -17,7 +18,8 @@ SocketManager::~SocketManager() {
     disconnectFromServer();
 }
 
-void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QString& username, const QString& passwordHash) {
+void SocketManager::connectAndAuthenticate(const QString& serverId, PostHandshakeAction action,
+                                            const QString& username, const QString& passwordHash) {
     if (socket) disconnectFromServer();
 
     if (secureLayer) {
@@ -25,6 +27,12 @@ void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QSt
         secureLayer = nullptr;
     }
     sessionReady = false;
+    currentServerId = serverId;
+    rxBuffer.clear();
+    clientNonce.clear();
+    currentServerId = serverId;
+    pendingServerEphemeralPub.clear();
+    pendingServerIdentityKey.clear();
 
     try {
         secureLayer = new SecureLayer();
@@ -44,9 +52,14 @@ void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QSt
 
     connect(socket, &QTcpSocket::connected, this, [this]() {
         qDebug() << "Socket connected";
+
+        clientNonce.resize(32);
+        randombytes_buf(clientNonce.data(), clientNonce.size());
+
         QJsonObject handshake;
         handshake["type"]   = "HANDSHAKE";
         handshake["pubkey"] = QString::fromLatin1(secureLayer->getPublicKey().toBase64());
+        handshake["nonce"]  = QString::fromLatin1(clientNonce.toBase64());
         QByteArray hsData = QJsonDocument(handshake).toJson(QJsonDocument::Compact);
         socket->write(hsData);
         socket->flush();
@@ -60,64 +73,48 @@ void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QSt
             QJsonDocument doc = QJsonDocument::fromJson(rxBuffer);
             if (!doc.isNull() && doc.isObject()) {
                 auto obj = doc.object();
-                if (obj.value("type").toString() == "HANDSHAKE_OK" && obj.contains("pubkey")) {
-                    QByteArray serverPub = QByteArray::fromBase64(
-                        obj.value("pubkey").toString().toLatin1()
-                    );
-                    try {
-                        secureLayer->deriveSessionKey(serverPub);
-                        sessionReady = true;
-                    } catch (const std::exception& e) {
-                        qWarning() << "DH key derivation failed:" << e.what();
+
+                if (obj.value("type").toString() == "HANDSHAKE_OK"
+                    && obj.contains("pubkey") && obj.contains("identityKey") && obj.contains("signature")) {
+
+                    QByteArray serverPub   = QByteArray::fromBase64(obj.value("pubkey").toString().toLatin1());
+                    QByteArray identityKey = QByteArray::fromBase64(obj.value("identityKey").toString().toLatin1());
+                    QByteArray signature   = QByteArray::fromBase64(obj.value("signature").toString().toLatin1());
+
+                    QByteArray signedMessage = clientNonce + serverPub;
+                    bool sigValid = identityKey.size() == crypto_sign_PUBLICKEYBYTES
+                        && signature.size() == crypto_sign_BYTES
+                        && crypto_sign_verify_detached(
+                               reinterpret_cast<const unsigned char*>(signature.constData()),
+                               reinterpret_cast<const unsigned char*>(signedMessage.constData()), signedMessage.size(),
+                               reinterpret_cast<const unsigned char*>(identityKey.constData())
+                           ) == 0;
+
+                    if (!sigValid) {
+                        qWarning() << "Server handshake signature invalid. Aborting.";
+                        emit serverUnreachable("Server sent an invalid identity signature. Refusing to connect.");
                         disconnectFromServer();
                         return;
                     }
 
-                    handshakeCompleted = true;
-                    rxBuffer.clear();
-
-                    switch (pendingAction) {
-                    case PostHandshakeAction::Login:
-                        if (!pendingUsername.isEmpty() && !pendingPasswordHash.isEmpty())
-                            sendLogin(pendingUsername, pendingPasswordHash);
-                        break;
-
-                    case PostHandshakeAction::Register:
-                        if (!pendingUsername.isEmpty() && !pendingPasswordHash.isEmpty())
-                            sendRegister(pendingUsername, pendingPasswordHash);
-                        break;
-
-                    case PostHandshakeAction::BackupCodeRecovery: {
-                        QJsonObject obj;
-                        obj["accountId"]   = pendingBackupAccountId;
-                        obj["code"]        = pendingBackupCode;
-                        obj["newPassword"] = pendingBackupNewPassword;
-                        sendSecureRequest(MAGIC_BACKUP_RECOVERY,
-                            QJsonDocument(obj).toJson(QJsonDocument::Compact));
-                        pendingBackupAccountId.clear();
-                        pendingBackupCode.clear();
-                        pendingBackupNewPassword.clear();
-                        break;
+                    if (!trustStore.hasPinnedKey(currentServerId)) {
+                        pendingServerEphemeralPub = serverPub;
+                        pendingServerIdentityKey  = identityKey;
+                        emit newServerIdentityDiscovered(currentServerId, ServerTrustStore::fingerprint(identityKey));
+                        return;
                     }
 
-                    case PostHandshakeAction::SeedPhraseRecovery: {
-                        QJsonObject obj;
-                        obj["accountId"] = pendingRecoveryAccountId;
-                        sendSecureRequest(MAGIC_RECOVERY_REQUEST,
-                            QJsonDocument(obj).toJson(QJsonDocument::Compact));
-                        break;
+                    QByteArray pinned = trustStore.pinnedKey(currentServerId);
+                    if (pinned != identityKey) {
+                        qWarning() << "Server identity key CHANGED for" << currentServerId;
+                        emit serverIdentityChanged(currentServerId,
+                            ServerTrustStore::fingerprint(pinned),
+                            ServerTrustStore::fingerprint(identityKey));
+                        disconnectFromServer();
+                        return;
                     }
 
-                    case PostHandshakeAction::None:
-                    default:
-                        qWarning() << "Handshake OK but no pending action.";
-                        break;
-                    }
-
-                    pendingAction = PostHandshakeAction::None;
-                    pendingUsername.clear();
-                    pendingPasswordHash.clear();
-                    pendingEmail.clear();
+                    finishHandshake(serverPub);
                     return;
                 }
             }
@@ -143,7 +140,6 @@ void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QSt
                     plain = req.body;
                 }
 
-                // Challenge must be handled here — private key lives in SocketManager
                 if (req.header.magic == MAGIC_RECOVERY_CHALLENGE) {
                     QJsonDocument doc = QJsonDocument::fromJson(plain);
                     if (doc.isObject() && doc.object().contains("challenge")) {
@@ -157,7 +153,6 @@ void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QSt
                             qWarning() << "Challenge signing failed:" << e.what();
                             sodium_memzero(pendingRecoveryPrivKey.data(), pendingRecoveryPrivKey.size());
                             pendingRecoveryPrivKey.clear();
-                            // Route failure through messageController
                             QJsonObject err;
                             err["error"] = "Signing failed";
                             messageController->processMessage(
@@ -180,7 +175,6 @@ void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QSt
                     }
                     continue;
                 }
-                // Everything else — including recovery responses — goes to messageController
                 messageController->processMessage(plain, req.header.magic);
             }
         }
@@ -213,6 +207,78 @@ void SocketManager::connectAndAuthenticate(PostHandshakeAction action, const QSt
     socket->connectToHost(serverIP, serverPort);
 }
 
+void SocketManager::finishHandshake(const QByteArray& serverEphemeralPub) {
+    try {
+        secureLayer->deriveSessionKey(serverEphemeralPub);
+        sessionReady = true;
+    } catch (const std::exception& e) {
+        qWarning() << "DH key derivation failed:" << e.what();
+        disconnectFromServer();
+        return;
+    }
+
+    handshakeCompleted = true;
+    rxBuffer.clear();
+
+    switch (pendingAction) {
+        case PostHandshakeAction::Login:
+            if (!pendingUsername.isEmpty() && !pendingPasswordHash.isEmpty())
+                sendLogin(pendingUsername, pendingPasswordHash);
+            break;
+
+        case PostHandshakeAction::Register:
+            if (!pendingUsername.isEmpty() && !pendingPasswordHash.isEmpty())
+                sendRegister(pendingUsername, pendingPasswordHash);
+            break;
+
+        case PostHandshakeAction::BackupCodeRecovery: {
+            QJsonObject obj;
+            obj["accountId"]   = pendingBackupAccountId;
+            obj["code"]        = pendingBackupCode;
+            obj["newPassword"] = pendingBackupNewPassword;
+            sendSecureRequest(MAGIC_BACKUP_RECOVERY,
+                QJsonDocument(obj).toJson(QJsonDocument::Compact));
+            pendingBackupAccountId.clear();
+            pendingBackupCode.clear();
+            pendingBackupNewPassword.clear();
+            break;
+        }
+
+        case PostHandshakeAction::SeedPhraseRecovery: {
+            QJsonObject obj;
+            obj["accountId"] = pendingRecoveryAccountId;
+            sendSecureRequest(MAGIC_RECOVERY_REQUEST,
+                QJsonDocument(obj).toJson(QJsonDocument::Compact));
+            break;
+        }
+
+        case PostHandshakeAction::None:
+        default:
+            qWarning() << "Handshake OK but no pending action.";
+            break;
+    }
+
+    pendingAction = PostHandshakeAction::None;
+    pendingUsername.clear();
+    pendingPasswordHash.clear();
+    pendingEmail.clear();
+}
+
+void SocketManager::confirmNewServerIdentity(bool trust) {
+    if (!trust || pendingServerIdentityKey.isEmpty()) {
+        disconnectFromServer();
+        pendingServerEphemeralPub.clear();
+        pendingServerIdentityKey.clear();
+        return;
+    }
+
+    trustStore.trust(currentServerId, pendingServerIdentityKey);
+    QByteArray serverPub = pendingServerEphemeralPub;
+    pendingServerEphemeralPub.clear();
+    pendingServerIdentityKey.clear();
+    finishHandshake(serverPub);
+}
+
 void SocketManager::disconnectFromServer() {
     if (socket) {
         socket->disconnectFromHost();
@@ -220,6 +286,7 @@ void SocketManager::disconnectFromServer() {
         socket->deleteLater();
         socket = nullptr;
     }
+    rxBuffer.clear();
 }
 
 void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 /*layerFlags*/) {
@@ -316,7 +383,7 @@ void SocketManager::sendBackupCodeRecovery(
     pendingBackupAccountId   = accountId;
     pendingBackupCode        = code;
     pendingBackupNewPassword = newPasswordHash;
-    connectAndAuthenticate(PostHandshakeAction::BackupCodeRecovery);
+    connectAndAuthenticate(currentServerId, PostHandshakeAction::BackupCodeRecovery);
 }
 
 void SocketManager::sendSeedPhraseRecoveryRequest(
@@ -342,7 +409,7 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
     pendingRecoveryAccountId   = accountId;
     pendingRecoveryNewPassword = newPasswordHash;
     pendingRecoveryPrivKey     = privKey;
-    connectAndAuthenticate(PostHandshakeAction::SeedPhraseRecovery);
+    connectAndAuthenticate(currentServerId, PostHandshakeAction::SeedPhraseRecovery);
 }
 
 void SocketManager::sendUserManagementAction(const QString& action, const QString& userId) {

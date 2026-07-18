@@ -118,6 +118,24 @@ void AppController::connectSignals() {
         if (reply == QMessageBox::Yes)
             this->sendMessageDelete(messageId, channelId);
     });
+
+    connect(socketManager, &SocketManager::newServerIdentityDiscovered,
+    this, [this](const QString& serverId, const QString& fingerprint) {
+        auto reply = QMessageBox::question(mainWindow,
+            "New server identity",
+            QString("First time connecting to %1.\nFingerprint: %2\n\nTrust this server?")
+                .arg(serverId, fingerprint));
+        socketManager->confirmNewServerIdentity(reply == QMessageBox::Yes);
+    });
+
+    connect(socketManager, &SocketManager::serverIdentityChanged,
+        this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
+            QMessageBox::critical(mainWindow,
+                "Server identity changed",
+                QString("WARNING: %1's identity key has changed.\nOld: %2\nNew: %3\n\n"
+                        "This could mean the server was reinstalled, or that someone is intercepting "
+                        "your connection. The connection has been refused.").arg(serverId, oldFp, newFp));
+        });
 }
 
 // -----------------------------------------------------------------------------
@@ -138,6 +156,7 @@ void AppController::handleLogin() {
     }
 
     socketManager->connectAndAuthenticate(
+        "default", // TODO: replace with the selected saved-server id
         nerv::network::PostHandshakeAction::Login,
         username,
         QString::fromStdString(hashPassword(password.toStdString()))
@@ -151,10 +170,10 @@ void AppController::handleRegister(const QString& username, const QString& passw
         return;
     }
     socketManager->connectAndAuthenticate(
+        "default", // TODO: same
         nerv::network::PostHandshakeAction::Register, username, password
     );
 }
-
 void AppController::openRegisterDialog() {
     RegisterDialog dialog(mainWindow);
     if (dialog.exec() == QDialog::Accepted)

@@ -91,6 +91,8 @@ set(HEADERS
         src/ui/components/dialogs/ManageUsersDialog.h
         src/model/Role.h
         src/network/PinnedIdentity.h
+        src/network/ServerTrustStore.h
+        src/network/IdentityFingerprint.h
 )
 
 
