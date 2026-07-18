@@ -18,7 +18,7 @@
     <item>
      <widget class="QStackedWidget" name="stackedWidget">
       <property name="currentIndex">
-       <number>1</number>
+       <number>0</number>
       </property>
       <widget class="QWidget" name="pgLogin">
        <layout class="QGridLayout" name="loginLayout">
@@ -43,7 +43,7 @@
           <item>
            <widget class="QComboBox" name="comboServers">
             <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+             <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
               <horstretch>0</horstretch>
               <verstretch>0</verstretch>
              </sizepolicy>
@@ -251,8 +251,6 @@
        <zorder>lblUname</zorder>
        <zorder>btnLogin</zorder>
        <zorder>inputUname</zorder>
-       <zorder>comboServers</zorder>
-       <zorder>btnAddServer</zorder>
       </widget>
       <widget class="QWidget" name="pgChat">
        <layout class="QHBoxLayout" name="chatLayout">
@@ -361,7 +359,7 @@
      <x>0</x>
      <y>0</y>
      <width>1381</width>
-     <height>22</height>
+     <height>20</height>
     </rect>
    </property>
    <widget class="QMenu" name="menuOptions">

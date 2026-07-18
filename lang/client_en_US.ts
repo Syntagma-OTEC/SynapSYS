@@ -92,6 +92,22 @@
             <translation>Invalid Server Response.</translation>
         </message>
         <message>
+            <source>errorMsg.userExists</source>
+            <translation>Username already taken.</translation>
+        </message>
+        <message>
+            <source>errorMsg.inviteExpired</source>
+            <translation>This invite key has expired.</translation>
+        </message>
+        <message>
+            <source>errorMsg.inviteAlreadyUsed</source>
+            <translation>This invite key has been used already.</translation>
+        </message>
+        <message>
+            <source>errorMsg.inviteInvalid</source>
+            <translation>This invite key is invalid.</translation>
+        </message>
+        <message>
             <source>label.messageServerUnreachable</source>
             <translation>Connection Error</translation>
         </message>

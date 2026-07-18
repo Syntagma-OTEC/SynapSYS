@@ -32,6 +32,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
     if (codeOrMsg == "USER_NOT_FOUND") return QApplication::translate("MainWindow", "errorMsg.userNotFound");
     if (codeOrMsg == "MISSING_FIELDS") return QApplication::translate("MainWindow", "errorMsg.missingFields");
     if (codeOrMsg == "INVALID_JSON" || codeOrMsg == "INVALID_FORMAT") return QApplication::translate("MainWindow", "errorMsg.invalidJSON");
+    if (codeOrMsg == "USER_EXISTS") return QApplication::translate("MainWindow", "errorMsg.userExists");
+    if (codeOrMsg == "INVITE_EXPIRED") return QApplication::translate("MainWindow", "errorMsg.inviteExpired");
+    if (codeOrMsg == "INVITE_ALREADY_USED") return QApplication::translate("MainWindow", "errorMsg.inviteAlreadyUsed");
+    if (codeOrMsg == "INVITE_INVALID") return QApplication::translate("MainWindow", "errorMsg.inviteInvalid");
     return codeOrMsg;
 }
 
@@ -112,6 +116,9 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
             }
             return;
         }
+
+        QString errorMsg = obj["error"].toString("Registration failed");
+        emit registerFailed(getErrorMessage(errorMsg));
         break;
     }
 

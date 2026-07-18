@@ -23,7 +23,7 @@ RegisterDialog::RegisterDialog(QWidget* parent)
     setLayout(mainLayout);
 
     setWindowTitle(tr("label.dialogTitle"));
-    setMinimumSize(300, 150);
+    setMinimumSize(360, 180);
 
     connect(registerButton, &QPushButton::clicked, this, [this]() {
         if (usernameLineEdit->text().isEmpty() || passwordLineEdit->text().isEmpty() || inviteCodeLineEdit->text().isEmpty()) {
