@@ -8,6 +8,9 @@
 #include <algorithm>
 #include "floatingElements/EmojiPicker/EmojiTextUtils.h"
 #include <QTextLayout>
+#include "../../model/Role.h"
+
+using namespace nerv::model;
 
 static const int BTN_SIZE    = 20;
 static const int BTN_MARGIN  = 4;
@@ -24,8 +27,12 @@ bool UiMessageDelegate::canEdit(const QModelIndex& index) const {
 
 bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
     if (index.data(UiMessageModel::DeletedRole).toBool()) return false;
-    if (currentRole_ == "administrator") return true;
-    return index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
+
+    const QString authorUsername = index.data(UiMessageModel::UsernameRole).toString();
+    if (authorUsername == currentUsername_) return true;
+
+    const QString authorRoleStr = index.data(UiMessageModel::AuthorRoleRole).toString();
+    return roleCanTarget(roleFromString(currentRole_), roleFromString(authorRoleStr));
 }
 
 QRect UiMessageDelegate::editButtonRect(const QRect& r) const {

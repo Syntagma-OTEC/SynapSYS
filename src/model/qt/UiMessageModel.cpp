@@ -45,6 +45,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
     case DeletedRole:    return msg.deleted();
+    case AuthorRoleRole: return msg.authorRole();
     default: return QVariant();
     }
 }

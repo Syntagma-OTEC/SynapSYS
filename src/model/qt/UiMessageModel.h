@@ -41,7 +41,8 @@ public:
         ProfilePictureRole,                 ///< Base64 or path of sender's profile picture
         MessageIdRole,                      ///< Snowflake ID of the message
         EditedRole,                         ///< bool whether message was edited
-        DeletedRole                         ///< bool whether message was soft-deleted
+        DeletedRole,                        ///< bool whether message was soft-deleted
+        AuthorRoleRole                      ///< role string
     };
 
     /**
