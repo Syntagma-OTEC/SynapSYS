@@ -39,13 +39,12 @@ namespace nerv::network {
         }
 
         /** Persists an entry with a pre-generated id (used when the id was created before the server's name was known). */
-        nerv::model::SavedServer addWithId(const QString& id, const QString& name, const QString& host, quint16 port, const QString& iconBase64 = "") {
+        nerv::model::SavedServer addWithId(const QString& id, const QString& name, const QString& host, quint16 port) {
             nerv::model::SavedServer s;
             s.id = id;
             s.name = name;
             s.host = host;
             s.port = port;
-            s.iconBase64 = iconBase64;
             servers_.push_back(s);
             save();
             return s;
