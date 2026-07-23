@@ -39,12 +39,13 @@ namespace nerv::network {
         }
 
         /** Persists an entry with a pre-generated id (used when the id was created before the server's name was known). */
-        nerv::model::SavedServer addWithId(const QString& id, const QString& name, const QString& host, quint16 port) {
+        nerv::model::SavedServer addWithId(const QString& id, const QString& name, const QString& host, quint16 port, const QString& iconBase64 = "") {
             nerv::model::SavedServer s;
             s.id = id;
             s.name = name;
             s.host = host;
             s.port = port;
+            s.iconBase64 = iconBase64;
             servers_.push_back(s);
             save();
             return s;
@@ -60,6 +61,16 @@ namespace nerv::network {
                 if (s.id == id) { out = s; return true;}
             }
             return false;
+        }
+
+        void setIcon(const QString& id, const QString& iconBase64) {
+            for (auto& s : servers_) {
+                if (s.id == id) {
+                    s.iconBase64 = iconBase64;
+                    save();
+                    return;
+                }
+            }
         }
 
     private:
@@ -83,6 +94,7 @@ namespace nerv::network {
                 s.name = o["name"].toString();
                 s.host = o["host"].toString();
                 s.port = static_cast<quint16>(o["port"].toInt());
+                s.iconBase64 = o["icon"].toString();
                 servers_.push_back(s);
             }
         }
@@ -95,6 +107,7 @@ namespace nerv::network {
                 o["name"] = s.name;
                 o["host"] = s.host;
                 o["port"] = s.port;
+                o["icon"] = s.iconBase64;
                 arr.append(o);
             }
             QFile f(path);

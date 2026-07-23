@@ -175,7 +175,10 @@ void AppController::connectSignals() {
                         "your connection. The connection has been refused.").arg(serverId, oldFp, newFp));
         });
 
-    populateServerList();
+    connect(socketManager, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
+        serverManager.setIcon(serverId, iconBase64);
+        populateServerList(); // refresh so the UI picks up the new/updated icon
+    });
 }
 
 // -----------------------------------------------------------------------------

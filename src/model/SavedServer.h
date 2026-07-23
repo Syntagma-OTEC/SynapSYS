@@ -14,5 +14,6 @@ namespace nerv::model {
         QString name;
         QString host;
         quint16 port = 0;
+        QString iconBase64;
     };
 }

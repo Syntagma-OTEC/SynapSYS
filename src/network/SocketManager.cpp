@@ -87,8 +87,20 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, const QStrin
                     QByteArray identityKey = QByteArray::fromBase64(obj.value("identityKey").toString().toLatin1());
                     QByteArray signature   = QByteArray::fromBase64(obj.value("signature").toString().toLatin1());
                     QString    serverName  = obj.value("serverName").toString();
+                    QString    iconB64     = obj.value("icon").toString();
+                    QByteArray iconBytes   = iconB64.isEmpty() ? QByteArray() :  QByteArray::fromBase64(iconB64.toLatin1());
 
-                    QByteArray signedMessage = clientNonce + serverPub + serverName.toUtf8();
+                    QByteArray iconHash;
+                    if (!iconBytes.isEmpty()) {
+                        iconHash.resize(crypto_generichash_BYTES);
+                        crypto_generichash(
+                            reinterpret_cast<unsigned char*>(iconHash.data()), iconHash.size(),
+                            reinterpret_cast<const unsigned char*>(iconBytes.constData()), iconBytes.size(),
+                            nullptr, 0
+                        );
+                    }
+
+                    QByteArray signedMessage = clientNonce + serverPub + serverName.toUtf8() + iconHash;
                     bool sigValid = identityKey.size() == crypto_sign_PUBLICKEYBYTES
                         && signature.size() == crypto_sign_BYTES
                         && crypto_sign_verify_detached(
@@ -103,6 +115,8 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, const QStrin
                         disconnectFromServer();
                         return;
                     }
+
+                    pendingIconBytes = iconBytes;
 
                     if (!trustStore.hasPinnedKey(currentServerId)) {
                         pendingServerEphemeralPub = serverPub;
@@ -224,6 +238,10 @@ void SocketManager::finishHandshake(const QByteArray& serverEphemeralPub) {
         disconnectFromServer();
         return;
     }
+
+    if (!pendingIconBytes.isEmpty())
+        emit serverIconUpdated(currentServerId, QString::fromLatin1(pendingIconBytes.toBase64()));
+    pendingIconBytes.clear();
 
     handshakeCompleted = true;
     rxBuffer.clear();

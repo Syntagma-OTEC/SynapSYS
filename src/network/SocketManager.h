@@ -100,6 +100,8 @@ namespace nerv::network {
         /** A previously trusted server presented a different identity key. Connection is already aborted. */
         void serverIdentityChanged(const QString& serverId, const QString& oldFingerprint, const QString& newFingerprint);
 
+        void serverIconUpdated(const QString& serverId, const QString& iconBase64);
+
     private:
         void finishHandshake(const QByteArray& serverEphemeralPub);
 
@@ -137,6 +139,7 @@ namespace nerv::network {
         QByteArray pendingServerEphemeralPub;
         QByteArray pendingServerIdentityKey;
         QString pendingServerName;
+        QByteArray pendingIconBytes;
 
         QTcpSocket* socket;
         MessageController* messageController;
