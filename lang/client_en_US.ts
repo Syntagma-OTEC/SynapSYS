@@ -108,6 +108,10 @@
             <translation>This invite key is invalid.</translation>
         </message>
         <message>
+            <source>errorMsg.tooManyAttempts</source>
+            <translation>You have been rate-limited. Too many attempts.</translation>
+        </message>
+        <message>
             <source>label.messageServerUnreachable</source>
             <translation>Connection Error</translation>
         </message>
@@ -150,10 +154,6 @@
         <message>
             <source>errorMsg.deleteConfirm</source>
             <translation>Are you sure you want to delete this message?</translation>
-        </message>
-        <message>
-            <source>label.messageUpdateSuccessTitle</source>
-            <translation>Profile Update</translation>
         </message>
         <message>
             <source>label.messageUpdateSuccessTitle</source>
@@ -366,10 +366,6 @@
         <message>
             <source>label.savedBody</source>
             <translation>Credentials saved successfully.</translation>
-        </message>
-        <message>
-            <source>label.closeButton</source>
-            <translation>I have saved everything — Close</translation>
         </message>
         <message>
             <source>errorMsg.fileWriteFailed</source>

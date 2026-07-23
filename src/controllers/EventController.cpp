@@ -102,7 +102,7 @@ void EventController::onLoginSuccessful(const User& user) {
 }
 
 void EventController::onLoginFailed(const QString& error) {
-    QMessageBox::warning(mainWindow, QObject::tr("label.messageLoginFailTitle"), error);
+    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.messageLoginFailTitle"), error);
 }
 
 void EventController::onRegisterSuccessful(

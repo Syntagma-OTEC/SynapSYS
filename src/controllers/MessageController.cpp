@@ -36,6 +36,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
     if (codeOrMsg == "INVITE_EXPIRED") return QApplication::translate("MainWindow", "errorMsg.inviteExpired");
     if (codeOrMsg == "INVITE_ALREADY_USED") return QApplication::translate("MainWindow", "errorMsg.inviteAlreadyUsed");
     if (codeOrMsg == "INVITE_INVALID") return QApplication::translate("MainWindow", "errorMsg.inviteInvalid");
+    if (codeOrMsg == "TOO_MANY_ATTEMPTS") return QApplication::translate("MainWindow", "errorMsg.tooManyAttempts");
     return codeOrMsg;
 }
 
@@ -92,7 +93,14 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
             return;
         } else {
             QString errorMsg = obj["error"].toString(obj["message"].toString("Login failed"));
-            emit loginFailed(getErrorMessage(errorMsg));
+            QString displayMsg = getErrorMessage(errorMsg);
+
+            if (errorMsg == "TOO_MANY_ATTEMPTS" && obj.contains("retryAfterSeconds")) {
+                int wait = obj["retryAfterSeconds"].toInt();
+                displayMsg += QString(" (%1s)").arg(wait);
+            }
+
+            emit loginFailed(displayMsg);
         }
         break;
     }
@@ -118,7 +126,15 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         }
 
         QString errorMsg = obj["error"].toString("Registration failed");
-        emit registerFailed(getErrorMessage(errorMsg));
+        QString displayMsg = getErrorMessage(errorMsg);
+
+        if (errorMsg == "TOO_MANY_ATTEMPTS" && obj.contains("retryAfterSeconds")) {
+            int wait = obj["retryAfterSeconds"].toInt();
+            displayMsg += QString(" (%1s)").arg(wait);
+        }
+
+        emit registerFailed(displayMsg);
+
         break;
     }
 
