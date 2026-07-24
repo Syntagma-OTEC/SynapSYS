@@ -84,6 +84,8 @@ namespace nerv::network {
          */
         void confirmNewServerIdentity(bool trust);
 
+        void forgetServerIdentity(const QString& serverId);
+
     signals:
         void registrationComplete(
             const User& user,

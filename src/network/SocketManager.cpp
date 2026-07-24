@@ -444,3 +444,7 @@ void SocketManager::sendUserManagementAction(const QString& action, const QStrin
     obj["userId"] = userId;
     sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
+
+void SocketManager::forgetServerIdentity(const QString &serverId) {
+    trustStore.forget(serverId);
+}

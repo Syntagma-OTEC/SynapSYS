@@ -22,6 +22,9 @@
 #include "../network/ServerManager.h"
 #include "../ui/components/dialogs/EditProfileDialog.h"
 #include "../ui/components/dialogs/AddServerDialog.h"
+#include "../model/qt/ServerListModel.h"
+
+using nerv::ui::ServerListModel;
 
 using nerv::model::User;
 using nerv::model::Message;
@@ -88,6 +91,7 @@ public slots:
     void beginMessageEdit(const QModelIndex& index);
     void cancelMessageEdit();
     void sendUserManagementAction(const QString& action, const QString& userId);
+    void onServerContextMenuRequested(const QPoint& pos);
 
 private:
     Ui::MainWindow*    ui;
@@ -119,6 +123,9 @@ private:
     QString pendingAddServerId_;
     QString pendingAddHost_;
     quint16 pendingAddPort_ = 0;
+
+    ServerListModel* serverListModel = nullptr;
+    QString selectedServerId() const;
 };
 
 } // namespace nerv::controller

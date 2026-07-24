@@ -45,6 +45,10 @@ set(SOURCES
         src/ui/components/ChannelTreeView.cpp
         src/model/qt/AdminUserModel.cpp
         src/ui/components/dialogs/ManageUsersDialog.cpp
+        src/ui/components/ServerCardDelegate.cpp
+        src/model/qt/UsersTreeModel.cpp
+        src/ui/components/UsersItemDelegate.cpp
+        src/ui/components/UsersTreeView.cpp
 )
 
 set(HEADERS
@@ -94,6 +98,11 @@ set(HEADERS
         src/model/SavedServer.h
         src/network/ServerManager.h
         src/ui/components/dialogs/AddServerDialog.h
+        src/model/qt/ServerListModel.h
+        src/ui/components/ServerCardDelegate.h
+        src/ui/components/UsersTreeView.h
+        src/ui/components/UsersItemDelegate.h
+        src/model/qt/UsersTreeModel.h
 )
 
 
@@ -105,12 +114,6 @@ set(FORMS
 
 set(RESOURCES
         resources.qrc
-        src/model/qt/UsersTreeModel.cpp
-        src/model/qt/UsersTreeModel.h
-        src/ui/components/UsersItemDelegate.cpp
-        src/ui/components/UsersItemDelegate.h
-        src/ui/components/UsersTreeView.cpp
-        src/ui/components/UsersTreeView.h
 )
 
 set(TRANSLATIONS

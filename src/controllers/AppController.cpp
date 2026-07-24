@@ -1,4 +1,7 @@
 #include "AppController.h"
+
+#include <memory>
+
 #include "ui_mainwindow.h"
 #include "../utils/AuthUtils.h"
 #include "../ui/components/dialogs/RegisterDialog.h"
@@ -13,6 +16,7 @@
 #include <QScrollBar>
 #include <QTextCursor>
 
+#include "ServerCardDelegate.h"
 #include "UiMessageDelegate.h"
 #include "../utils/NCCrypt.h"
 
@@ -33,7 +37,9 @@ AppController::AppController(
       messageController(messageController),
       socketManager(socketManager),
       mainWindow(mainWindow)
-{}
+{
+    serverListModel = new ServerListModel(serverManager, this);
+}
 
 // -----------------------------------------------------------------------------
 // Signals
@@ -80,6 +86,12 @@ void AppController::connectSignals() {
             this->requestMoreMessages();
         }
     });
+
+    ui->serverListView->setModel(serverListModel);
+    ui->serverListView->setItemDelegate(new ServerCardDelegate(ui->serverListView));
+
+    connect(ui->serverListView, &QListView::customContextMenuRequested,
+        this, &AppController::onServerContextMenuRequested);
 
     auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
 
@@ -149,16 +161,18 @@ void AppController::connectSignals() {
                 .arg(serverName, fingerprint));
 
         bool trusted = (reply == QMessageBox::Yes);
-        socketManager->confirmNewServerIdentity(trusted);
 
-        // Only persist a new list entry if this came from the Add Server flow,
-        // not from an ordinary login hitting an unrecognized server.
         if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
             serverManager.addWithId(serverId, serverName, pendingAddHost_, pendingAddPort_);
+        }
+
+        socketManager->confirmNewServerIdentity(trusted);
+
+        if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
             populateServerList();
-            int idx = ui->comboServers->findData(serverId);
-            if (idx >= 0) ui->comboServers->setCurrentIndex(idx);
-            socketManager->disconnectFromServer(); // was just a probe, not a real session
+            int row = serverListModel->rowForId(serverId);
+            if (row >= 0) ui->serverListView->setCurrentIndex(serverListModel->index(row));
+            socketManager->disconnectFromServer();
         }
 
         pendingAddServerId_.clear();
@@ -179,6 +193,8 @@ void AppController::connectSignals() {
         serverManager.setIcon(serverId, iconBase64);
         populateServerList(); // refresh so the UI picks up the new/updated icon
     });
+
+    populateServerList();
 }
 
 // -----------------------------------------------------------------------------
@@ -198,7 +214,7 @@ void AppController::handleLogin() {
         return;
     }
 
-    const QString serverId = ui->comboServers->currentData().toString();
+    const QString serverId = selectedServerId();
     nerv::model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
         QMessageBox::warning(mainWindow, "No server selected",
@@ -221,7 +237,7 @@ void AppController::handleRegister(const QString& username, const QString& passw
         return;
     }
 
-    const QString serverId = ui->comboServers->currentData().toString();
+    const QString serverId = selectedServerId();
     nerv::model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
         QMessageBox::warning(mainWindow, "No server selected",
@@ -504,7 +520,44 @@ void AppController::sendUserManagementAction(const QString &action, const QStrin
 }
 
 void AppController::populateServerList() {
-    ui->comboServers->clear();
-    for (const auto& s : serverManager.servers())
-        ui->comboServers->addItem(s.name, s.id);
+    serverListModel->refresh();
+}
+
+QString AppController::selectedServerId() const {
+    QModelIndex idx = ui->serverListView->currentIndex();
+    return idx.isValid() ? idx.data(ServerListModel::IdRole).toString() : QString();
+}
+
+void AppController::onServerContextMenuRequested(const QPoint& pos) {
+    QModelIndex idx = ui->serverListView->indexAt(pos);
+    if (!idx.isValid()) return;
+
+    const QString serverId   = idx.data(ServerListModel::IdRole).toString();
+    const QString serverName = idx.data(ServerListModel::NameRole).toString();
+
+    QMenu menu(mainWindow);
+    QAction* retrustAction = menu.addAction("Re-trust server");
+    QAction* removeAction  = menu.addAction("Remove server");
+
+    QAction* chosen = menu.exec(ui->serverListView->viewport()->mapToGlobal(pos));
+
+    if (chosen == removeAction) {
+        auto reply = QMessageBox::question(mainWindow, "Remove server",
+            QString("Remove \"%1\" from your server list? This does not affect the server itself, "
+                    "and you can add it again later.").arg(serverName));
+        if (reply == QMessageBox::Yes) {
+            serverManager.remove(serverId);
+            socketManager->forgetServerIdentity(serverId);
+            populateServerList();
+        }
+    } else if (chosen == retrustAction) {
+        auto reply = QMessageBox::question(mainWindow, "Re-trust server",
+            QString("This clears the saved identity for \"%1\". You'll be asked to verify its "
+                    "fingerprint again the next time you connect. Continue?").arg(serverName));
+        if (reply == QMessageBox::Yes) {
+            socketManager->forgetServerIdentity(serverId);
+            QMessageBox::information(mainWindow, "Trust cleared",
+                QString("Trust for \"%1\" has been cleared.").arg(serverName));
+        }
+    }
 }
