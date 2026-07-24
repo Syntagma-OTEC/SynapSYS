@@ -157,6 +157,77 @@ Continue?
             <source>placeholder.messageInputNoChannel.text</source>
             <translation>Select a channel to start chatting...</translation>
         </message>
+
+        <message>
+            <source>messageBox.loginFailed.title</source>
+            <translation>Login failed</translation>
+        </message>
+
+        <message>
+            <source>messageBox.registerFailed.title</source>
+            <translation>Account creation failed</translation>
+        </message>
+
+        <message>
+            <source>messageBox.userProfileUpdateSuccess.title</source>
+            <translation>Profile updated</translation>
+        </message>
+        <message>
+            <source>messageBox.userProfileUpdateSuccess.body</source>
+            <translation>Your profile has been successfully updated. Relogin to properly see changes.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.userProfileUpdateFailed.title</source>
+            <translation>Profile update failed</translation>
+        </message>
+
+        <message>
+            <source>messageBox.serverUnreachable.title</source>
+            <translation>Connection Error</translation>
+        </message>
+
+        <message>
+            <source>messageBox.error.title</source>
+            <translation>Error</translation>
+        </message>
+
+        <message>
+            <source>messageBox.recoverySuccess.title</source>
+            <translation>Recovery Successful</translation>
+        </message>
+        <message>
+            <source>messageBox.recoverySuccess.body</source>
+            <translation>Your password has been reset. You can now log in with your new password.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.recoveryFail.title</source>
+            <translation>Recovery Failed</translation>
+        </message>
+
+        <message>
+            <source>messageBox.userManagementFail.title</source>
+            <translation>Management error</translation>
+        </message>
+
+        <message>
+            <source>messageBox.kickedMessage.text</source>
+            <translation>You've been kicked.</translation>
+        </message>
+        <message>
+            <source>messageBox.bannedMessage.text</source>
+            <translation>You've been banned.</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDisabled.text</source>
+            <translation>Your account has been deleted.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.disconnected.title</source>
+            <translation>Disconnected</translation>
+        </message>
     </context>
 
     <context>
@@ -230,10 +301,6 @@ Continue?
             <translation>Disconnected</translation>
         </message>
         <message>
-            <source>label.messageLoginFailTitle</source>
-            <translation>Login Failed</translation>
-        </message>
-        <message>
             <source>errorMsg.invalidCredentials</source>
             <translation>Invalid credentials.</translation>
         </message>
@@ -270,10 +337,6 @@ Continue?
             <translation>You have been rate-limited. Too many attempts.</translation>
         </message>
         <message>
-            <source>label.messageServerUnreachable</source>
-            <translation>Connection Error</translation>
-        </message>
-        <message>
             <source>label.messageRegisterSuccessTitle</source>
             <translation>Registered</translation>
         </message>
@@ -281,35 +344,8 @@ Continue?
             <source>label.messageRegisterSuccessWho</source>
             <translation>Registered successfully as: </translation>
         </message>
-        <message>
-            <source>label.errorTitle</source>
-            <translation>Error</translation>
-        </message>
-        <message>
-            <source>label.recoverySuccessfulTitle</source>
-            <translation>Recovery Successful</translation>
-        </message>
-        <message>
-            <source>label.recoverySuccessfulBody</source>
-            <translation>Your password has been reset. You can now log in with your new password.</translation>
-        </message>
-        <message>
-            <source>label.recoveryFailedTitle</source>
-            <translation>Recovery Failed</translation>
-        </message>
-        <message>
-            <source>label.messageUpdateSuccessTitle</source>
-            <translation>Profile Update</translation>
-        </message>
-        <message>
-            <source>label.messageUpdateSuccessBody</source>
-            <translation>Your profile has been successfully updated. Relogin to properly see changes.</translation>
-        </message>
-        <message>
-            <source>label.messageUpdateFailTitle</source>
-            <translation>Profile Update Error</translation>
-        </message>
     </context>
+
     <context>
         <name>RegisterDialog</name>
         <message>

@@ -104,7 +104,11 @@ void EventController::onLoginSuccessful(const User& user) {
 }
 
 void EventController::onLoginFailed(const QString& error) {
-    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.messageLoginFailTitle"), error);
+    QMessageBox::warning(
+        mainWindow,
+        QCoreApplication::translate("EventController", "messageBox.loginFailed.title"),
+        error
+    );
 }
 
 void EventController::onRegisterSuccessful(
@@ -120,35 +124,40 @@ void EventController::onRegisterSuccessful(
 }
 
 void EventController::onRegisterFailed(const QString& error) {
-    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.messageRegisterFailTitle"), error);
+    QMessageBox::warning(
+        mainWindow,
+        QCoreApplication::translate("EventController", "messageBox.registerFailed.title"),
+        error
+    );
 }
 
 void EventController::onUpdateSuccessful(const User& user) {
     Q_UNUSED(user)
     QMessageBox::information(mainWindow,
-        QCoreApplication::translate("MainWindow", "label.messageUpdateSuccessTitle"),
-        QCoreApplication::translate("MainWindow", "label.messageUpdateSuccessBody"));
+        QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.title"),
+        QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.body")
+    );
 }
 
 void EventController::onUpdateFailed(const QString& error) {
-    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.messageUpdateFailTitle"), error);
+    QMessageBox::warning(
+        mainWindow,
+        QCoreApplication::translate("EventController", "messageBox.userProfileUpdateFailed.title"),
+        error
+    );
 }
 
 void EventController::onLogoutReceived(const QString& message) {
     ui->txtSysMsg->append(message);
     uiController->showAuthUI();
-    /*
-    QMessageBox msgBox(mainWindow);
-    msgBox.setWindowTitle(QCoreApplication::translate("MainWindow", "label.logoutReceivedTitle"));
-    msgBox.setText(message);
-    msgBox.setIcon(QMessageBox::Information);
-    msgBox.setStandardButtons(QMessageBox::Ok);
-    msgBox.exec();
-    */
 }
 
 void EventController::onServerUnreachable(const QString &message) {
-    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.messageServerUnreachable"), message);
+    QMessageBox::warning(
+        mainWindow,
+        QCoreApplication::translate("EventController", "messageBox.serverUnreachable.title"),
+        message
+    );
 }
 
 void EventController::onChatMessageReceived(const Message& msg) {
@@ -190,7 +199,11 @@ void EventController::onSystemMessageReceived(const QString& msg) {
     if (msg == "DISCONNECTED") {
         uiController->showAuthUI();
     } else if (msg.startsWith("ERROR ")) {
-        QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.errorTitle"), msg.mid(6));
+        QMessageBox::warning(
+            mainWindow,
+            QCoreApplication::translate("EventController", "messageBox.error.title"),
+            msg.mid(6)
+        );
     } else {
         ui->txtSysMsg->append(msg);
     }
@@ -241,14 +254,20 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
 void EventController::onRecoverySuccessful() {
     socketManager->disconnectFromServer();
-    QMessageBox::information(mainWindow,
-        QCoreApplication::translate("MainWindow", "label.recoverySuccessfulTitle"),
-        QCoreApplication::translate("MainWindow", "label.recoverySuccessfulBody"));
+    QMessageBox::information(
+        mainWindow,
+        QCoreApplication::translate("EventController", "messageBox.recoverySuccess.title"),
+        QCoreApplication::translate("EventController", "messageBox.recoverySuccess.body")
+    );
 }
 
 void EventController::onRecoveryFailed(const QString& error) {
     socketManager->disconnectFromServer();
-    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.recoveryFailedTitle"), error);
+    QMessageBox::warning(
+        mainWindow,
+        QCoreApplication::translate("EventController", "messageBox.recoveryFail.title"),
+        error
+    );
 }
 
 void EventController::onOlderMessagesReceived(
@@ -299,24 +318,28 @@ void EventController::onUserManagementActionResult(bool success, const QString& 
     Q_UNUSED(userId)
     Q_UNUSED(action)
     if (!success) {
-        QMessageBox::warning(mainWindow,
-            QCoreApplication::translate("MainWindow", "label.userMgmtFailedTitle"), error);
-        return;
+        QMessageBox::warning(
+            mainWindow,
+            QCoreApplication::translate("EventController", "messageBox.userManagementFail.title"),
+            error
+        );
     }
 }
 
 void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
     QString text;
     if (reasonCode == "KICKED_BY_ADMIN")
-        text = QCoreApplication::translate("MainWindow", "label.kickedMessage");
+        text = QCoreApplication::translate("EventController", "messageBox.kickedMessage.text");
     else if (reasonCode == "BANNED_BY_ADMIN")
-        text = QCoreApplication::translate("MainWindow", "label.bannedMessage");
+        text = QCoreApplication::translate("EventController", "messageBox.bannedMessage.text");
     else if (reasonCode == "ACCOUNT_DELETED")
-        text = QCoreApplication::translate("MainWindow", "label.accountDeletedMessage");
+        text = QCoreApplication::translate("EventController", "messageBox.accountDisabled.text");
     else
         text = reasonCode;
 
-    QMessageBox::warning(mainWindow, QCoreApplication::translate("MainWindow", "label.disconnectedTitle"), text);
-    // No showAuthUI() here — the socket's disconnected() handler fires
-    // MAGIC_LOGOUT right after this and drives the UI transition on its own.
+    QMessageBox::warning(
+        mainWindow,
+        QCoreApplication::translate("EventController", "messageBox.disconnected.title"),
+        text
+    );
 }
