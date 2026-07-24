@@ -202,17 +202,24 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
     QMenu menu;
 
     if (!deleted && isOwn)
-        menu.addAction("Edit Message", [=]{ emit editMessageRequested(index); });
+        menu.addAction(
+            QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
+            [=]{ emit editMessageRequested(index); }
+        );
 
     if (!deleted && (isOwn || isAdmin))
-        menu.addAction("Delete Message", [=]{ emit deleteMessageRequested(index); });
+        menu.addAction(
+        QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
+            [=]{ emit deleteMessageRequested(index); }
+        );
 
     if (isAdmin) {
         menu.addSeparator();
         QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
-        menu.addAction("Copy Message ID", [msgId]{
-            QApplication::clipboard()->setText(msgId);
-        });
+        menu.addAction(
+        QCoreApplication::translate("UiController", "contextAction.copyMessageId.text"),
+            [msgId]{ QApplication::clipboard()->setText(msgId); }
+        );
     }
 
     if (!menu.isEmpty())

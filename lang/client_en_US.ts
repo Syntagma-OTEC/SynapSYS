@@ -731,6 +731,22 @@ Continue?
     </context>
 
     <context>
+        <name>UiController</name>
+        <message>
+            <source>contextAction.editMessage.text</source>
+            <translation>Edit Message</translation>
+        </message>
+        <message>
+            <source>contextAction.deleteMessage.text</source>
+            <translation>Delete Message</translation>
+        </message>
+        <message>
+            <source>contextAction.copyMessageId.text</source>
+            <translation>Copy Message ID</translation>
+        </message>
+    </context>
+
+    <context>
         <name>UiMessageDelegate</name>
         <message>
             <source>label.messageDeleted</source>
