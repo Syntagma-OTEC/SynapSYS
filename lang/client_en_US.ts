@@ -2,6 +2,164 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
     <context>
+        <name>AppController</name>
+        <message>
+            <source>messageBox.deleteMessage.title</source>
+            <translation>Delete Message</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteMessage.body</source>
+            <translation>Are you sure you want to delete this message?</translation>
+        </message>
+
+        <message>
+            <source>messageBox.serverAlreadyAdded.title</source>
+            <translation>Already added</translation>
+        </message>
+        <message>
+            <source>messageBox.serverAlreadyAdded.body</source>
+            <translation>"%1" (%2:%3) is already in your server list.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.newServerIdentity.title</source>
+            <translation>New server identity</translation>
+        </message>
+        <message>
+            <source>messageBox.newServerIdentity.body</source>
+            <translation>Connecting to "%1" for the first time.
+
+Fingerprint: %2
+
+Trust this server?
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.serverIdentityChanged.title</source>
+            <translation>Server identity changed</translation>
+        </message>
+        <message>
+            <source>messageBox.serverIdentityChanged.body</source>
+            <translation>WARNING: %1's identity key has changed.
+
+This could mean that the server was reinstalled, or that someone is intercepting your connection.
+
+The connection has been refused for your safety.
+
+Old Identity: %2
+New Identity: %3
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.missingLoginFields.title</source>
+            <translation>Missing fields</translation>
+        </message>
+        <message>
+            <source>messageBox.missingLoginFields.body</source>
+            <translation>All fields are required.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.noServerSelected.title</source>
+            <translation>No server selected</translation>
+        </message>
+        <message>
+            <source>messageBox.noServerSelected.body</source>
+            <translation>Please add or select a server first.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.missingRegisterFields.title</source>
+            <translation>No server selected</translation>
+        </message>
+        <message>
+            <source>messageBox.missingRegisterFields.body</source>
+            <translation>Please add or select a server first.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.messageSendErrorNotConnected.title</source>
+            <translation>Not connected</translation>
+        </message>
+        <message>
+            <source>messageBox.messageSendErrorNotConnected.body</source>
+            <translation>Connect to send a message first.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.channelNotSelected.title</source>
+            <translation>No channel</translation>
+        </message>
+        <message>
+            <source>messageBox.channelNotSelected.body</source>
+            <translation>Please select a channel first.</translation>
+        </message>
+
+        <message>
+            <source>placeholder.messageInput.text</source>
+            <translation>Type your message...</translation>
+        </message>
+
+        <message>
+            <source>placeholder.messageInputNoChannel.text</source>
+            <translation>Select a channel to start chatting...</translation>
+        </message>
+
+        <message>
+            <source>contextAction.clearTrust.text</source>
+            <translation>Clear trust</translation>
+        </message>
+
+        <message>
+            <source>contextAction.removeServer.text</source>
+            <translation>Remove</translation>
+        </message>
+
+        <message>
+            <source>messageBox.removeServer.title</source>
+            <translation>Remove server</translation>
+        </message>
+        <message>
+            <source>messageBox.removeServer.body</source>
+            <translation>Remove "%1" from your server list?
+This does not affect the server itself, and you can add it again later.
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.retrustServer.title</source>
+            <translation>Re-trust server</translation>
+        </message>
+        <message>
+            <source>messageBox.retrustServer.body</source>
+            <translation>This clears the saved identity for "%1".
+You'll be asked to verify its fingerprint again the next time you connect.
+
+Continue?
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.trustCleared.title</source>
+            <translation>Trust cleared</translation>
+        </message>
+        <message>
+            <source>messageBox.trustCleared.body</source>
+            <translation>Trust for "%1" has been cleared.</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>EventController</name>
+        <message>
+            <source>placeholder.messageInputNoChannel.text</source>
+            <translation>Select a channel to start chatting...</translation>
+        </message>
+    </context>
+
+    <context>
         <name>MainWindow</name>
         <message>
             <source>windowTitle</source>
@@ -124,14 +282,6 @@
             <translation>Registered successfully as: </translation>
         </message>
         <message>
-            <source>label.chatInputPlaceholder</source>
-            <translation>Select a channel to start chatting...</translation>
-        </message>
-        <message>
-            <source>label.typeMessagePlaceholder</source>
-            <translation>Type your message...</translation>
-        </message>
-        <message>
             <source>label.errorTitle</source>
             <translation>Error</translation>
         </message>
@@ -148,14 +298,6 @@
             <translation>Recovery Failed</translation>
         </message>
         <message>
-            <source>label.deleteMessageTitle</source>
-            <translation>Delete Message</translation>
-        </message>
-        <message>
-            <source>errorMsg.deleteConfirm</source>
-            <translation>Are you sure you want to delete this message?</translation>
-        </message>
-        <message>
             <source>label.messageUpdateSuccessTitle</source>
             <translation>Profile Update</translation>
         </message>
@@ -168,19 +310,6 @@
             <translation>Profile Update Error</translation>
         </message>
     </context>
-
-    <context>
-        <name>AppController</name>
-        <message>
-            <source>label.deleteMessageTitle</source>
-            <translation>Delete Message</translation>
-        </message>
-        <message>
-            <source>errorMsg.deleteConfirm</source>
-            <translation>Are you sure you want to delete this message?</translation>
-        </message>
-    </context>
-
     <context>
         <name>RegisterDialog</name>
         <message>

@@ -104,8 +104,8 @@ void AppController::connectSignals() {
         QString channelId = QString::number(this->currentChannelId());
         auto reply = QMessageBox::question(
             mainWindow,
-            QCoreApplication::translate("AppController", "label.deleteMessageTitle"),
-            QCoreApplication::translate("AppController", "errorMsg.deleteConfirm")
+            QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
+            QCoreApplication::translate("AppController", "messageBox.deleteMessage.body")
         );
         if (reply == QMessageBox::Yes)
             this->sendMessageDelete(messageId, channelId);
@@ -120,8 +120,8 @@ void AppController::connectSignals() {
         QString channelId = QString::number(this->currentChannelId());
         auto reply = QMessageBox::question(
             mainWindow,
-            QCoreApplication::translate("AppController", "label.deleteMessageTitle"),
-            QCoreApplication::translate("AppController", "errorMsg.deleteConfirm")
+            QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
+            QCoreApplication::translate("AppController", "messageBox.deleteMessage.body")
         );
         if (reply == QMessageBox::Yes)
             this->sendMessageDelete(messageId, channelId);
@@ -134,9 +134,12 @@ void AppController::connectSignals() {
 
         for (const auto& s : serverManager.servers()) {
             if (s.host == dialog.host() && s.port == dialog.port()) {
-                QMessageBox::information(mainWindow, "Already added",
-                    QString("\"%1\" (%2:%3) is already in your server list.")
-                        .arg(s.name, s.host).arg(s.port));
+                QMessageBox::information(
+                    mainWindow,
+                    QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
+                    QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
+                        .arg(s.name).arg(s.host).arg(s.port)
+                );
                 return;
             }
         }
@@ -155,10 +158,12 @@ void AppController::connectSignals() {
 
     connect(socketManager, &SocketManager::newServerIdentityDiscovered,
     this, [this](const QString& serverId, const QString& serverName, const QString& fingerprint) {
-        auto reply = QMessageBox::question(mainWindow,
-            "New server identity",
-            QString("Connecting to \"%1\" for the first time.\nFingerprint: %2\n\nTrust this server?")
-                .arg(serverName, fingerprint));
+        auto reply = QMessageBox::question(
+            mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.newServerIdentity.title"),
+            QCoreApplication::translate("AppController", "messageBox.newServerIdentity.body")
+                .arg(serverName).arg(fingerprint)
+        );
 
         bool trusted = (reply == QMessageBox::Yes);
 
@@ -182,11 +187,12 @@ void AppController::connectSignals() {
 
     connect(socketManager, &SocketManager::serverIdentityChanged,
         this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
-            QMessageBox::critical(mainWindow,
-                "Server identity changed",
-                QString("WARNING: %1's identity key has changed.\nOld: %2\nNew: %3\n\n"
-                        "This could mean the server was reinstalled, or that someone is intercepting "
-                        "your connection. The connection has been refused.").arg(serverId, oldFp, newFp));
+            QMessageBox::critical(
+                mainWindow,
+                QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.title"),
+                QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.body")
+                    .arg(serverId).arg(oldFp).arg(newFp)
+            );
         });
 
     connect(socketManager, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
@@ -208,17 +214,22 @@ void AppController::handleLogin() {
     const QString password = ui->inputPass->text();
 
     if (username.isEmpty() || password.isEmpty()) {
-        QMessageBox::warning(mainWindow,
-            QObject::tr("label.messageLoginTitle"),
-            QObject::tr("label.messageLoginBody"));
+        QMessageBox::warning(
+            mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.missingLoginFields.title"),
+            QCoreApplication::translate("AppController", "messageBox.missingLoginFields.body")
+        );
         return;
     }
 
     const QString serverId = selectedServerId();
     nerv::model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
-        QMessageBox::warning(mainWindow, "No server selected",
-            "Please add or select a server first.");
+        QMessageBox::warning(
+            mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.noServerSelected.title"),
+            QCoreApplication::translate("AppController", "messageBox.noServerSelected.body")
+        );
         return;
     }
 
@@ -232,16 +243,21 @@ void AppController::handleLogin() {
 
 void AppController::handleRegister(const QString& username, const QString& password, const QString& inviteCode) {
     if (username.isEmpty() || password.isEmpty() || inviteCode.isEmpty()) {
-        QMessageBox::warning(mainWindow, "Register",
-            "Please enter username, password, and your invite code.");
+        QMessageBox::warning(
+            mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.missingRegisterFields.title"),
+            QCoreApplication::translate("AppController", "messageBox.missingRegisterFields.body")
+        );
         return;
     }
 
     const QString serverId = selectedServerId();
     nerv::model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
-        QMessageBox::warning(mainWindow, "No server selected",
-            "Please add or select a server first.");
+        QMessageBox::warning(mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.noServerSelected.title"),
+            QCoreApplication::translate("AppController", "messageBox.noServerSelected.body")
+        );
         return;
     }
 
@@ -264,9 +280,11 @@ void AppController::openRegisterDialog() {
 
 void AppController::sendMessage() {
     if (!socketManager->isConnected()) {
-        QMessageBox::warning(mainWindow,
-            QObject::tr("label.connectionMessageTitle"),
-            "label.connectionMessageBody");
+        QMessageBox::warning(
+            mainWindow,
+                QCoreApplication::translate("AppController", "messageBox.messageSendErrorNotConnected.title"),
+                QCoreApplication::translate("AppController", "messageBox.messageSendErrorNotConnected.body")
+            );
         return;
     }
 
@@ -280,8 +298,11 @@ void AppController::sendMessage() {
     }
 
     if (currentChannelId_ == 0) {
-        QMessageBox::information(mainWindow,
-            "No channel", "Please select a channel first.");
+        QMessageBox::information(
+            mainWindow,
+            "No channel",
+            "Please select a channel first."
+        );
         return;
     }
 
@@ -368,7 +389,9 @@ void AppController::onChannelSelected(
 
     currentChannelId_ = newId;
     ui->inputMessage->setEnabled(true);
-    ui->inputMessage->setPlaceholderText(QCoreApplication::translate("MainWindow", "label.typeMessagePlaceholder"));
+    ui->inputMessage->setPlaceholderText(
+        QCoreApplication::translate("AppController", "placeholder.messageInput.text")
+    );
     messageController->setCurrentChannelId(QString::number(currentChannelId_));
     uiController->getMessageModel()->clear();
     cancelMessageEdit();
@@ -481,7 +504,9 @@ void AppController::resetToNoChannelState() {
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
     ui->inputMessage->setEnabled(false);
-    ui->inputMessage->setPlaceholderText(QCoreApplication::translate("MainWindow", "label.chatInputPlaceholder"));
+    ui->inputMessage->setPlaceholderText(
+        QCoreApplication::translate("AppController", "placeholder.messageInputNoChannel.text")
+    );
 }
 
 void AppController::beginMessageEdit(const QModelIndex& index) {
@@ -536,28 +561,42 @@ void AppController::onServerContextMenuRequested(const QPoint& pos) {
     const QString serverName = idx.data(ServerListModel::NameRole).toString();
 
     QMenu menu(mainWindow);
-    QAction* retrustAction = menu.addAction("Re-trust server");
-    QAction* removeAction  = menu.addAction("Remove server");
+    QAction* retrustAction = menu.addAction(
+        QCoreApplication::translate("AppController", "contextAction.clearTrust.text")
+    );
+    QAction* removeAction  = menu.addAction(
+        QCoreApplication::translate("AppController", "contextAction.removeServer.text")
+    );
 
     QAction* chosen = menu.exec(ui->serverListView->viewport()->mapToGlobal(pos));
 
     if (chosen == removeAction) {
-        auto reply = QMessageBox::question(mainWindow, "Remove server",
-            QString("Remove \"%1\" from your server list? This does not affect the server itself, "
-                    "and you can add it again later.").arg(serverName));
+        auto reply = QMessageBox::question(
+            mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.removeServer.title"),
+            QCoreApplication::translate("AppController", "messageBox.removeServer.body")
+                .arg(serverName)
+        );
         if (reply == QMessageBox::Yes) {
             serverManager.remove(serverId);
             socketManager->forgetServerIdentity(serverId);
             populateServerList();
         }
     } else if (chosen == retrustAction) {
-        auto reply = QMessageBox::question(mainWindow, "Re-trust server",
-            QString("This clears the saved identity for \"%1\". You'll be asked to verify its "
-                    "fingerprint again the next time you connect. Continue?").arg(serverName));
+        auto reply = QMessageBox::question(
+            mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.retrustServer.title"),
+            QCoreApplication::translate("AppController", "messageBox.retrustServer.body")
+                    .arg(serverName)
+        );
         if (reply == QMessageBox::Yes) {
             socketManager->forgetServerIdentity(serverId);
-            QMessageBox::information(mainWindow, "Trust cleared",
-                QString("Trust for \"%1\" has been cleared.").arg(serverName));
+            QMessageBox::information(
+                mainWindow,
+                QCoreApplication::translate("AppController", "messageBox.trustCleared.title"),
+                QCoreApplication::translate("AppController", "messageBox.trustCleared.body")
+                    .arg(serverName)
+            );
         }
     }
 }

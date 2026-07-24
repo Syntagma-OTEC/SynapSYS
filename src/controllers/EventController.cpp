@@ -94,7 +94,9 @@ void EventController::onLoginSuccessful(const User& user) {
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
     ui->inputMessage->setEnabled(false);
-    ui->inputMessage->setPlaceholderText(QCoreApplication::translate("MainWindow", "label.chatInputPlaceholder"));
+    ui->inputMessage->setPlaceholderText(
+        QCoreApplication::translate("EventController", "placeholder.messageInputNoChannel.text")
+    );
     uiController->showChatUI();
     uiController->updateAdminMenu(user);
 
