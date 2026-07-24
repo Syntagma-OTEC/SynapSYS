@@ -301,42 +301,6 @@ Continue?
             <translation>Disconnected</translation>
         </message>
         <message>
-            <source>errorMsg.invalidCredentials</source>
-            <translation>Invalid credentials.</translation>
-        </message>
-        <message>
-            <source>errorMsg.userNotFound</source>
-            <translation>This user does not exist.</translation>
-        </message>
-        <message>
-            <source>errorMsg.missingFields</source>
-            <translation>All fields are required.</translation>
-        </message>
-        <message>
-            <source>errorMsg.invalidJSON</source>
-            <translation>Invalid Server Response.</translation>
-        </message>
-        <message>
-            <source>errorMsg.userExists</source>
-            <translation>Username already taken.</translation>
-        </message>
-        <message>
-            <source>errorMsg.inviteExpired</source>
-            <translation>This invite key has expired.</translation>
-        </message>
-        <message>
-            <source>errorMsg.inviteAlreadyUsed</source>
-            <translation>This invite key has been used already.</translation>
-        </message>
-        <message>
-            <source>errorMsg.inviteInvalid</source>
-            <translation>This invite key is invalid.</translation>
-        </message>
-        <message>
-            <source>errorMsg.tooManyAttempts</source>
-            <translation>You have been rate-limited. Too many attempts.</translation>
-        </message>
-        <message>
             <source>label.messageRegisterSuccessTitle</source>
             <translation>Registered</translation>
         </message>
@@ -377,8 +341,40 @@ Continue?
     <context>
         <name>MessageController</name>
         <message>
-            <source>label.logoutMessage</source>
-            <translation>You have disconnected.</translation>
+            <source>messageBox.invalidCredentials.error</source>
+            <translation>Invalid credentials.</translation>
+        </message>
+        <message>
+            <source>messageBox.userNotFound.error</source>
+            <translation>This user does not exist.</translation>
+        </message>
+        <message>
+            <source>messageBox.missingFields.error</source>
+            <translation>All fields are required.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidJSON.error</source>
+            <translation>Invalid Server Response.</translation>
+        </message>
+        <message>
+            <source>messageBox.userExists.error</source>
+            <translation>Username already taken.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteExpired.error</source>
+            <translation>This invite key has expired.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteAlreadyUsed.error</source>
+            <translation>This invite key has been used already.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteInvalid.error</source>
+            <translation>This invite key is invalid.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyAttempts.error</source>
+            <translation>You have been rate-limited. Too many attempts.</translation>
         </message>
     </context>
 

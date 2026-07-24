@@ -28,15 +28,24 @@ void MessageController::updateProfilePictureCache(const User& user) {
 }
 
 QString MessageController::getErrorMessage(const QString& codeOrMsg) {
-    if (codeOrMsg == "CREDENTIALS") return QApplication::translate("MainWindow", "errorMsg.invalidCredentials");
-    if (codeOrMsg == "USER_NOT_FOUND") return QApplication::translate("MainWindow", "errorMsg.userNotFound");
-    if (codeOrMsg == "MISSING_FIELDS") return QApplication::translate("MainWindow", "errorMsg.missingFields");
-    if (codeOrMsg == "INVALID_JSON" || codeOrMsg == "INVALID_FORMAT") return QApplication::translate("MainWindow", "errorMsg.invalidJSON");
-    if (codeOrMsg == "USER_EXISTS") return QApplication::translate("MainWindow", "errorMsg.userExists");
-    if (codeOrMsg == "INVITE_EXPIRED") return QApplication::translate("MainWindow", "errorMsg.inviteExpired");
-    if (codeOrMsg == "INVITE_ALREADY_USED") return QApplication::translate("MainWindow", "errorMsg.inviteAlreadyUsed");
-    if (codeOrMsg == "INVITE_INVALID") return QApplication::translate("MainWindow", "errorMsg.inviteInvalid");
-    if (codeOrMsg == "TOO_MANY_ATTEMPTS") return QApplication::translate("MainWindow", "errorMsg.tooManyAttempts");
+    if (codeOrMsg == "CREDENTIALS")
+        return QApplication::translate("MessageController", "messageBox.invalidCredentials.error");
+    if (codeOrMsg == "USER_NOT_FOUND")
+        return QApplication::translate("MessageController", "messageBox.userNotFound.error");
+    if (codeOrMsg == "MISSING_FIELDS")
+        return QApplication::translate("MessageController", "messageBox.missingFields.error");
+    if (codeOrMsg == "INVALID_JSON" || codeOrMsg == "INVALID_FORMAT")
+        return QApplication::translate("MessageController", "messageBox.invalidJSON.error");
+    if (codeOrMsg == "USER_EXISTS")
+        return QApplication::translate("MessageController", "messageBox.userExists.error");
+    if (codeOrMsg == "INVITE_EXPIRED")
+        return QApplication::translate("MessageController", "messageBox.inviteExpired.error");
+    if (codeOrMsg == "INVITE_ALREADY_USED")
+        return QApplication::translate("MessageController", "messageBox.inviteAlreadyUsed.error");
+    if (codeOrMsg == "INVITE_INVALID")
+        return QApplication::translate("MessageController", "messageBox.inviteInvalid.error");
+    if (codeOrMsg == "TOO_MANY_ATTEMPTS")
+        return QApplication::translate("MessageController", "messageBox.tooManyAttempts.error");
     return codeOrMsg;
 }
 
