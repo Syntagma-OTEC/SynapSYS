@@ -227,6 +227,8 @@ namespace nerv::controller {
         void userManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
         void forcedDisconnectReceived(const QString& reasonCode);
 
+        void typingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
+
     private:
         /** @brief Model storing chat messages displayed in the UI. */
         UiMessageModel* messageModel;

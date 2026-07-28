@@ -23,6 +23,8 @@
 #include "../ui/components/dialogs/EditProfileDialog.h"
 #include "../ui/components/dialogs/AddServerDialog.h"
 #include "../model/qt/ServerListModel.h"
+#include <QTimer>
+#include <QMap>
 
 using nerv::ui::ServerListModel;
 
@@ -92,6 +94,8 @@ public slots:
     void cancelMessageEdit();
     void sendUserManagementAction(const QString& action, const QString& userId);
     void onServerContextMenuRequested(const QPoint& pos);
+    void onInputTextChanged();
+    void onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
 
 private:
     Ui::MainWindow*    ui;
@@ -126,6 +130,13 @@ private:
 
     ServerListModel* serverListModel = nullptr;
     QString selectedServerId() const;
+
+    bool amTyping_ = false;
+    QTimer* typingIdleTimer_ = nullptr;
+    QMap<QString, QTimer*> remoteTypingTimers_; // username -> auto-expire timer
+
+    void updateTypingIndicatorLabel();
+    void clearTypingIndicators();
 };
 
 } // namespace nerv::controller

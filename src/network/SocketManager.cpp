@@ -448,3 +448,10 @@ void SocketManager::sendUserManagementAction(const QString& action, const QStrin
 void SocketManager::forgetServerIdentity(const QString &serverId) {
     trustStore.forget(serverId);
 }
+
+void SocketManager::sendTypingStatus(const QString& channelId, bool isTyping) {
+    if (!ensureConnected() || !sessionReady) return;
+    QJsonObject obj;
+    obj["channelId"] = channelId;
+    sendSecureRequest(isTyping ? MAGIC_TYPING_START : MAGIC_TYPING_STOP, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}

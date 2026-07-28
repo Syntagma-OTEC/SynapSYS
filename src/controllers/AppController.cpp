@@ -93,6 +93,9 @@ void AppController::connectSignals() {
     connect(ui->serverListView, &QListView::customContextMenuRequested,
         this, &AppController::onServerContextMenuRequested);
 
+    connect(ui->inputMessage, &QTextEdit::textChanged, this, &AppController::onInputTextChanged);
+    connect(messageController, &MessageController::typingStatusChanged, this, &AppController::onTypingStatusChanged);
+
     auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
 
     connect(delegate, &UiMessageDelegate::editRequested,
@@ -309,6 +312,13 @@ void AppController::sendMessage() {
     socketManager->sendMessage(
         Message(currentUser_.username(), content, QString::number(currentChannelId_))
     );
+
+    if (amTyping_) {
+        amTyping_ = false;
+        socketManager->sendTypingStatus(QString::number(currentChannelId_), false);
+        if (typingIdleTimer_) typingIdleTimer_->stop();
+    }
+
     ui->inputMessage->clear();
 }
 
@@ -318,6 +328,9 @@ void AppController::sendMessage() {
 
 void AppController::disconnectFromServer() {
     cancelMessageEdit();
+    clearTypingIndicators();
+    amTyping_ = false;
+    if (typingIdleTimer_) typingIdleTimer_->stop();
     socketManager->disconnectFromServer();
     uiController->getMessageModel()->clear();
     currentUser_      = User();
@@ -388,6 +401,7 @@ void AppController::onChannelSelected(
     if (newId == 0 || newId == currentChannelId_) return;
 
     currentChannelId_ = newId;
+    clearTypingIndicators();
     ui->inputMessage->setEnabled(true);
     ui->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInput.text")
@@ -500,6 +514,7 @@ void AppController::loadMessagesForChannel(uint64_t channelId) {
 
 void AppController::resetToNoChannelState() {
     cancelMessageEdit();
+    clearTypingIndicators();
     currentChannelId_ = 0;
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
@@ -599,4 +614,90 @@ void AppController::onServerContextMenuRequested(const QPoint& pos) {
             );
         }
     }
+}
+
+void AppController::onInputTextChanged() {
+    if (currentChannelId_ == 0) return;
+    const QString channelIdStr = QString::number(currentChannelId_);
+    const bool empty = ui->inputMessage->toPlainText().trimmed().isEmpty();
+
+    if (empty) {
+        if (amTyping_) {
+            amTyping_ = false;
+            socketManager->sendTypingStatus(channelIdStr, false);
+        }
+        if (typingIdleTimer_) typingIdleTimer_->stop();
+        return;
+    }
+
+    if (!amTyping_) {
+        amTyping_ =  true;
+        socketManager->sendTypingStatus(channelIdStr, true);
+    }
+
+    if (!typingIdleTimer_) {
+        typingIdleTimer_ = new QTimer(this);
+        typingIdleTimer_->setSingleShot(true);
+        connect(typingIdleTimer_, &QTimer::timeout, this, [this]() {
+            if (amTyping_ && currentChannelId_ != 0) {
+                amTyping_ = false;
+                socketManager->sendTypingStatus(QString::number(currentChannelId_), false);
+            }
+        });
+    }
+    typingIdleTimer_->start(3000); // stop broadcasting "typing" after 3s of no keystrokes
+}
+
+void AppController::onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping) {
+    if (channelId.toULongLong() != currentChannelId_) return; // only care about the active channel
+    if (username == currentUser_.username()) return; // ignore self, defensive
+
+    if (isTyping) {
+        if (!remoteTypingTimers_.contains(username)) {
+            auto* t = new QTimer(this);
+            t->setSingleShot(true);
+            connect(t, &QTimer::timeout, this, [this, username]() {
+                if (auto* timer = remoteTypingTimers_.take(username))
+                    timer->deleteLater();
+                updateTypingIndicatorLabel();
+            });
+            remoteTypingTimers_.insert(username, t);
+        }
+        // Auto-expires if STOP is never received (e.g. the other client crashed).
+        remoteTypingTimers_[username]->start(6000);
+    } else {
+        if (auto* timer = remoteTypingTimers_.take(username)) {
+            timer->stop();
+            timer->deleteLater();
+        }
+    }
+    updateTypingIndicatorLabel();
+}
+
+void AppController::updateTypingIndicatorLabel() {
+    QStringList names = remoteTypingTimers_.keys();
+    names.sort();
+
+    QString text;
+    if (names.isEmpty()) {
+        // leave empty
+    } else if (names.size() == 1) {
+        text = QString("%1 is typing...").arg(names[0]);
+    } else if (names.size() == 2) {
+        text = QString("%1 and %2 are typing...").arg(names[0], names[1]);
+    } else {
+        text = QString("Several people are typing...");
+    }
+
+    ui->lblTypingIndicator->setText(text);
+    ui->lblTypingIndicator->setVisible(!text.isEmpty());
+}
+
+void AppController::clearTypingIndicators() {
+    for (auto* timer : std::as_const(remoteTypingTimers_)) {
+        timer->stop();
+        timer->deleteLater();
+    }
+    remoteTypingTimers_.clear();
+    updateTypingIndicatorLabel();
 }

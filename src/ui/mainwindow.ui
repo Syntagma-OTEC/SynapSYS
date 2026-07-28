@@ -303,6 +303,19 @@
            <widget class="UiMessageView" name="listMessages"/>
           </item>
           <item>
+           <widget class="QLabel" name="lblTypingIndicator">
+            <property name="visible">
+             <bool>false</bool>
+            </property>
+            <property name="styleSheet">
+             <string notr="true">color: #8a8a8a; font-style: italic;</string>
+            </property>
+            <property name="text">
+             <string/>
+            </property>
+           </widget>
+          </item>
+          <item>
            <widget class="DynQTextEdit" name="inputMessage">
             <property name="sizePolicy">
              <sizepolicy hsizetype="Expanding" vsizetype="Preferred">

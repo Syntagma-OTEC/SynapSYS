@@ -86,6 +86,8 @@ namespace nerv::network {
 
         void forgetServerIdentity(const QString& serverId);
 
+        void sendTypingStatus(const QString& channelId, bool isTyping);
+
     signals:
         void registrationComplete(
             const User& user,

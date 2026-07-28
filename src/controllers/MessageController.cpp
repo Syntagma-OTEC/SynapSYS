@@ -304,7 +304,6 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     }
 
-
     case MAGIC_USER_MGMT_ACTION_RESPONSE: {
         QString status = obj["status"].toString().toLower();
         QString action  = obj["action"].toString();
@@ -315,6 +314,15 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
             QString err = obj["error"].toString("Action failed");
             emit userManagementActionResult(false, action, userId, getErrorMessage(err));
         }
+        break;
+    }
+
+    case MAGIC_TYPING_INDICATOR: {
+        QString channelId = obj["channelId"].toString();
+        QString username  = obj["username"].toString();
+        bool isTyping     = obj["isTyping"].toBool();
+        if (!channelId.isEmpty() && !username.isEmpty())
+            emit typingStatusChanged(channelId, username, isTyping);
         break;
     }
 
