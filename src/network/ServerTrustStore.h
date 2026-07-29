@@ -77,5 +77,4 @@ namespace synapsys::network {
                 f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
         }
     };
-
 }
