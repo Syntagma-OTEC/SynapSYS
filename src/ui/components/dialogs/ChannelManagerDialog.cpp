@@ -18,7 +18,7 @@ ChannelManagerDialog::ChannelManagerDialog(QStandardItemModel *sourceModelPtr, Q
 
     ui->tree->setModel(workingModel);
     ui->tree->setHeaderHidden(true);
-    ui->tree->setIndentation(10);
+    ui->tree->setIndentation(0);
     ui->tree->expandAll();
     ui->tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->tree->setDragDropMode(QAbstractItemView::NoDragDrop);
