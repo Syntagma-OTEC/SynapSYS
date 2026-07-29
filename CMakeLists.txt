@@ -59,8 +59,6 @@ set(HEADERS
         src/ui/components/dialogs/RegistrationSuccessDialog.h
         src/utils/AuthUtils.h
         src/utils/CoreUtils.h
-        src/utils/dotenv.h
-        src/utils/ImageUtils.h
         src/utils/NCCrypt.h
         src/network/SecureLayer.h
         src/network/SecureProtocol.h

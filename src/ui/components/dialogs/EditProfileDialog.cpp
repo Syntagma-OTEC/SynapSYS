@@ -1,7 +1,6 @@
 #include "EditProfileDialog.h"
 #include "ui_editProfileDialog.h"
 #include "ImageCropDialog.h"
-#include "../../../utils/ImageUtils.h"
 #include "../../../utils/AuthUtils.h"
 
 #include <QDebug>
