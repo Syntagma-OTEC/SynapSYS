@@ -309,9 +309,16 @@ void AppController::sendMessage() {
         return;
     }
 
-    socketManager->sendMessage(
-        Message(currentUser_.username(), content, QString::number(currentChannelId_))
-    );
+    Message outgoing(currentUser_.username(), content, QString::number(currentChannelId_));
+    outgoing.setAuthorRole(currentUser_.role());
+
+    socketManager->sendMessage(outgoing);
+
+    // The server broadcasts chat messages to every OTHER client in the channel
+    // but not back to the sender, so show it locally instead of waiting on a
+    // round trip that never arrives.
+    uiController->getMessageModel()->addMessage(outgoing);
+    ui->listMessages->scrollToBottom();
 
     if (amTyping_) {
         amTyping_ = false;

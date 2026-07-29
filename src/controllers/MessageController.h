@@ -86,6 +86,24 @@ namespace nerv::controller {
             return channelKeys.value(channelId, 0);
         }
 
+        /** @brief Decrypts and displays a chat message, scrolling the view to it. */
+        void displayChatMessage(const Message& msg);
+
+        /**
+         * @brief Updates the internal profile picture cache.
+         *
+         * @param user User whose profile picture should be cached.
+         */
+        void updateProfilePictureCache(const User& user);
+
+        /**
+         * @brief Converts server error codes to human-readable messages.
+         *
+         * @param codeOrMsg Server error code or message.
+         * @return Human-readable error message.
+         */
+        QString getErrorMessage(const QString& codeOrMsg);
+
     public slots:
         /**
          * @brief Processes an incoming network message.
@@ -200,21 +218,6 @@ namespace nerv::controller {
          * @param channelsArray JSON array describing categories and channels.
          */
         void channelsLoaded(const QJsonArray &channelsArray);
-
-        /**
-         * @brief Updates the internal profile picture cache.
-         *
-         * @param user User whose profile picture should be cached.
-         */
-        inline void updateProfilePictureCache(const User& user);
-
-        /**
-         * @brief Converts server error codes to human-readable messages.
-         *
-         * @param codeOrMsg Server error code or message.
-         * @return Human-readable error message.
-         */
-        inline QString getErrorMessage(const QString& codeOrMsg);
 
         void recoverySuccessful();
         void recoveryFailed(const QString& error);

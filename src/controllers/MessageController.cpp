@@ -2,9 +2,11 @@
 
 #include <QApplication>
 
+#include "../utils/NCCrypt.h"
 #include "../model/qt/UiMessageModel.h"
 #include "qjsonarray.h"
 #include <QJsonDocument>
+#include <QListView>
 
 using nerv::controller::MessageController;
 
@@ -25,6 +27,21 @@ void MessageController::updateProfilePictureCache(const User& user) {
         profilePictureCache[username] = profilePic;
         messageModel->setProfilePictureCache(profilePictureCache);
     }
+}
+
+void MessageController::displayChatMessage(const Message& msg) {
+    if (msg.content().isEmpty() && !msg.deleted()) return;
+
+    Message displayMsg = msg;
+    if (!displayMsg.deleted()) {
+        uint32_t key = getChannelKey(displayMsg.channelId());
+        NCCrypt crypt(key);
+        displayMsg.setContent(QString::fromStdString(crypt.msgDecrypt(displayMsg.content().toStdString())));
+    }
+
+    messageModel->addMessage(displayMsg);
+    QModelIndex lastIndex = messageModel->index(messageModel->rowCount() - 1, 0);
+    listMessages->scrollTo(lastIndex);
 }
 
 QString MessageController::getErrorMessage(const QString& codeOrMsg) {

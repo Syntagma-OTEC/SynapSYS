@@ -1,6 +1,5 @@
 #include "EventController.h"
 #include "ui_mainwindow.h"
-#include "../network/NetworkUtils.h"
 #include "../ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "../model/qt/UiMessageModel.h"
 #include <QMessageBox>
@@ -161,12 +160,7 @@ void EventController::onServerUnreachable(const QString &message) {
 }
 
 void EventController::onChatMessageReceived(const Message& msg) {
-    NetworkUtils::processChatMessage(
-        msg.toJson(),
-        uiController->getMessageModel(),
-        ui->listMessages,
-        messageController
-    );
+    messageController->displayChatMessage(msg);
 }
 
 void EventController::onChannelHistoryReceived(
@@ -180,12 +174,7 @@ void EventController::onChannelHistoryReceived(
 
     uiController->getMessageModel()->clear();
     for (const auto& msg : messages) {
-        NetworkUtils::processChatMessage(
-            msg.toJson(),
-            uiController->getMessageModel(),
-            ui->listMessages,
-            messageController
-        );
+        messageController->displayChatMessage(msg);
     }
     ui->listMessages->scrollToBottom();
 }

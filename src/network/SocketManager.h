@@ -124,7 +124,6 @@ namespace nerv::network {
 
         QString pendingUsername;
         QString pendingPasswordHash;
-        QString pendingEmail;
 
         QString pendingInviteCode;
 
@@ -134,7 +133,6 @@ namespace nerv::network {
         SecureLayer* secureLayer = nullptr;
         bool sessionReady = false;
 
-        QByteArray buffer;
         QByteArray rxBuffer;
 
         ServerTrustStore trustStore;

@@ -287,7 +287,6 @@ void SocketManager::finishHandshake(const QByteArray& serverEphemeralPub) {
     pendingAction = PostHandshakeAction::None;
     pendingUsername.clear();
     pendingPasswordHash.clear();
-    pendingEmail.clear();
 }
 
 void SocketManager::confirmNewServerIdentity(bool trust) {
