@@ -20,7 +20,6 @@ set(SOURCES
         src/ui/MainWindow.cpp
         src/ui/components/dialogs/EditProfileDialog.cpp
         src/ui/components/dialogs/RegistrationSuccessDialog.cpp
-        src/network/NetworkUtils.cpp
         src/model/qt/UiMessageModel.cpp
         src/controllers/MessageController.cpp
         src/network/SocketManager.cpp
@@ -64,7 +63,6 @@ set(HEADERS
         src/network/SecureProtocol.h
         src/model/qt/UiMessageModel.h
         src/network/SocketManager.h
-        src/network/NetworkUtils.h
         src/controllers/MessageController.h
         src/ui/components/dialogs/ChannelManagerDialog.h
         src/ui/components/ChannelTreeView.h
@@ -90,7 +88,6 @@ set(HEADERS
         src/model/qt/AdminUserModel.h
         src/ui/components/dialogs/ManageUsersDialog.h
         src/model/Role.h
-        src/network/PinnedIdentity.h
         src/network/ServerTrustStore.h
         src/network/IdentityFingerprint.h
         src/model/SavedServer.h
