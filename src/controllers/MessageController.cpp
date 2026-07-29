@@ -81,7 +81,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         if (status == "success") {
             if (obj.contains("user") && obj["user"].isObject()) {
                 QJsonObject userObj = obj["user"].toObject();
-                User user = User::fromJson(QJsonDocument(userObj).toJson(QJsonDocument::Compact));
+                User user = User::fromJsonObject(userObj);
 
                 if (!user.username().isEmpty()) {
                     updateProfilePictureCache(user);
@@ -135,9 +135,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         QString status = obj["status"].toString().toLower();
         if (status == "success" || status == "register_ok") {
             if (obj.contains("user") && obj["user"].isObject()) {
-                User user = User::fromJson(
-                    QJsonDocument(obj["user"].toObject()).toJson(QJsonDocument::Compact)
-                );
+                User user = User::fromJsonObject(obj["user"].toObject());
                 if (!user.username().isEmpty()) {
                     QString accountId = obj["accountId"].toString();
                     QStringList backupCodes;
@@ -168,9 +166,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         QString status = obj["status"].toString().toLower();
         if (status == "success" || status == "update_ok") {
             if (obj.contains("user")) {
-                User user = User::fromJson(
-                            QJsonDocument(obj["user"].toObject()).toJson(QJsonDocument::Compact)
-                            );
+                User user = User::fromJsonObject(obj["user"].toObject());
                 if (!user.username().isEmpty()) {
                     updateProfilePictureCache(user);
                     emit updateSuccessful(user);
@@ -201,7 +197,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHAT_HISTORY: {
         if (obj.contains("message") && obj["message"].isObject()) {
             QJsonObject msgObj = obj["message"].toObject();
-            Message msg = Message::fromJson(QJsonDocument(msgObj).toJson(QJsonDocument::Compact));
+            Message msg = Message::fromJsonObject(msgObj);
 
             if (msg.channelId() == currentChannelId || msg.channelId().isEmpty()) {
                 emit chatMessageReceived(msg);
@@ -245,8 +241,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         messages.reserve(msgsArray.size());
         for (const auto& val : msgsArray) {
             if (!val.isObject()) continue;
-            messages.append(Message::fromJson(
-                QJsonDocument(val.toObject()).toJson(QJsonDocument::Compact)));
+            messages.append(Message::fromJsonObject(val.toObject()));
         }
 
         if (isPagination)
@@ -375,7 +370,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         qWarning() << "Unhandled magic value:" << Qt::hex << magic << "payload:" << obj;
         // Optional: last-ditch attempt to salvage old messages
         if (obj.contains("message") && obj["message"].isObject()) {
-            Message msg = Message::fromJson(QJsonDocument(obj["message"].toObject()).toJson(QJsonDocument::Compact));
+            Message msg = Message::fromJsonObject(obj["message"].toObject());
             emit chatMessageReceived(msg);
             qDebug() << "Fallback: treated as chat message";
         } else if (obj.contains("activeUsers") || obj.contains("inactiveUsers")) {

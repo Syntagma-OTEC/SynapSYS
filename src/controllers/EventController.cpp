@@ -269,7 +269,7 @@ void EventController::onOlderMessagesReceived(
 
     QList<Message> decrypted;
     for (const auto& msg: messages) {
-        Message m = Message::fromJson(msg.toJson());
+        Message m = msg;
         if (!m.deleted()) {
             uint32_t key = messageController->getChannelKey(m.channelId());
             NCCrypt crypt(key);
