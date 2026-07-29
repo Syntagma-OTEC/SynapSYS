@@ -40,6 +40,12 @@ private:
     QString modLabel_;
     QString memberLabel_;
 
+    // Signature of the last-applied roster payload. MAGIC_USER_LIST_UPDATE can
+    // arrive frequently with unchanged content (e.g. periodic heartbeats); we
+    // skip the full removeRows/rebuild/sort/relayout cycle when nothing
+    // actually changed.
+    size_t lastSignature_ = 0;
+
     QStandardItem* makeCategory(const QString& label);
     QStandardItem* categoryFor(Role role) const;
     void updateCategoryLabel(QStandardItem* category, const QString& baseLabel);

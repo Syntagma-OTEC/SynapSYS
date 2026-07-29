@@ -1,5 +1,6 @@
 #include "UsersTreeModel.h"
 #include <algorithm>
+#include <QJsonDocument>
 
 UsersTreeModel::UsersTreeModel(QObject* parent) : QStandardItemModel(parent) {
     setColumnCount(1);
@@ -74,6 +75,11 @@ void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
 }
 
 void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
+    const QByteArray raw = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    const size_t signature = qHash(raw);
+    if (signature == lastSignature_) return; // roster unchanged since last update
+    lastSignature_ = signature;
+
     for (auto* cat : {adminCategory_, modCategory_, memberCategory_})
         cat->removeRows(0, cat->rowCount());
 

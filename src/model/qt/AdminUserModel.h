@@ -46,4 +46,7 @@ public:
     void updateFromJson(const QJsonObject& obj);
 private:
     QVector<AdminUserEntry> entries_;
+
+    // See UsersTreeModel::lastSignature_. Same purpose here.
+    size_t lastSignature_ = 0;
 };

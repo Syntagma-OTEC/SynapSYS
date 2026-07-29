@@ -1,4 +1,5 @@
 #include "AdminUserModel.h"
+#include <QJsonDocument>
 
 QVariant AdminUserModel::headerData(int section, Qt::Orientation orientation, int role) const {
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole) return {};
@@ -36,6 +37,11 @@ const AdminUserEntry* AdminUserModel::entryAt(int row) const {
 }
 
 void AdminUserModel::updateFromJson(const QJsonObject& obj) {
+    const QByteArray raw = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    const size_t signature = qHash(raw);
+    if (signature == lastSignature_) return; // roster unchanged since last update
+    lastSignature_ = signature;
+
     beginResetModel();
     entries_.clear();
 
