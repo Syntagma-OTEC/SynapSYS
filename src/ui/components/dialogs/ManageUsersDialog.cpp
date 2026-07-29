@@ -108,7 +108,7 @@ void ManageUsersDialog::onDelete() {
 }
 
 bool ManageUsersDialog::selectedOutranksActor() const {
-    using namespace nerv::model;
+    using namespace synapsys::model;
     auto rows = table_->selectionModel()->selectedRows();
     if (rows.isEmpty()) return false;
 

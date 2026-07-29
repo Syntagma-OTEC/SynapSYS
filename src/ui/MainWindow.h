@@ -14,12 +14,12 @@
 #include "../model/User.h"
 #include <QMainWindow>
 
-using nerv::model::User;
-using nerv::controller::AppController;
-using nerv::controller::EventController;
-using nerv::controller::MessageController;
-using nerv::controller::UiController;
-using nerv::network::SocketManager;
+using synapsys::model::User;
+using synapsys::controller::AppController;
+using synapsys::controller::EventController;
+using synapsys::controller::MessageController;
+using synapsys::controller::UiController;
+using synapsys::network::SocketManager;
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }

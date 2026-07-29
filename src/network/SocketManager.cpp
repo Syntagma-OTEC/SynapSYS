@@ -10,9 +10,9 @@
 #include <QDebug>
 #include <sodium.h>
 
-using nerv::model::Message;
-using nerv::network::SocketManager;
-using namespace nerv::crypto;
+using synapsys::model::Message;
+using synapsys::network::SocketManager;
+using namespace synapsys::crypto;
 
 SocketManager::~SocketManager() {
     disconnectFromServer();

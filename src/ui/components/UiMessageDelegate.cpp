@@ -10,7 +10,7 @@
 #include <QTextLayout>
 #include "../../model/Role.h"
 
-using namespace nerv::model;
+using namespace synapsys::model;
 
 static const int BTN_SIZE    = 20;
 static const int BTN_MARGIN  = 4;

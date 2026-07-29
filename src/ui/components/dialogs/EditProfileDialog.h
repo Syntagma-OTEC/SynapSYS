@@ -19,8 +19,8 @@
 #include "../../../network/SocketManager.h"
 #include "../../../model/User.h"
 
-using nerv::model::User;
-using nerv::network::SocketManager;
+using synapsys::model::User;
+using synapsys::network::SocketManager;
 
 namespace Ui {
 class EditProfileDialog;

@@ -13,7 +13,7 @@
 #include <QFormLayout>
 #include <QDialogButtonBox>
 
-namespace nerv::ui {
+namespace synapsys::ui {
     class AddServerDialog : public QDialog {
         Q_OBJECT
     public:

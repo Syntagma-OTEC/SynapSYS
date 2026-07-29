@@ -8,7 +8,7 @@
 #include <QLabel>
 #include <QRegularExpression>
 
-using namespace nerv::crypto;
+using namespace synapsys::crypto;
 
 RecoveryDialog::RecoveryDialog(QWidget* parent)
     : QDialog(parent)

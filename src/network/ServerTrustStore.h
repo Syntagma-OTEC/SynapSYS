@@ -18,7 +18,7 @@
 #include <QStandardPaths>
 #include <QDir>
 
-namespace nerv::network {
+namespace synapsys::network {
 
     class ServerTrustStore {
     public:

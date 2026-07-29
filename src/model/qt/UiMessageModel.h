@@ -11,7 +11,7 @@
 #include <QDir>
 #include "../Message.h"
 
-using nerv::model::Message;
+using synapsys::model::Message;
 
 /**
  * @class UiMessageModel

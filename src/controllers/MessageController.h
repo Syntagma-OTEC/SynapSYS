@@ -21,14 +21,14 @@
 #include <QJsonObject>
 #include <QMap>
 
-using nerv::model::User;
-using nerv::model::Message;
+using synapsys::model::User;
+using synapsys::model::Message;
 
 class UiMessageModel;
 class QListView;
 class QStandardItem;
 
-namespace nerv::controller {
+namespace synapsys::controller {
     /**
      * @class MessageController
      * @brief Processes incoming server messages and dispatches application events.

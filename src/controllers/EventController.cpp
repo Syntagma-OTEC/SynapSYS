@@ -10,7 +10,7 @@
 #include "../utils/NCCrypt.h"
 
 
-using nerv::controller::EventController;
+using synapsys::controller::EventController;
 
 EventController::EventController(
     Ui::MainWindow* ui,

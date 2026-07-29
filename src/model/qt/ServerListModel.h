@@ -8,7 +8,7 @@
 #include <QAbstractListModel>
 #include "../../network/ServerManager.h"
 
-namespace nerv::ui {
+namespace synapsys::ui {
     class ServerListModel : public QAbstractListModel {
         Q_OBJECT
     public:
@@ -20,7 +20,7 @@ namespace nerv::ui {
             PortRole,
         };
 
-        explicit ServerListModel(nerv::network::ServerManager& manager, QObject* parent = nullptr)
+        explicit ServerListModel(network::ServerManager& manager, QObject* parent = nullptr)
             : QAbstractListModel(parent), manager_(manager) {
         }
 
@@ -48,8 +48,8 @@ namespace nerv::ui {
             endResetModel();
         }
 
-        nerv::model::SavedServer at(int row) const {
-            return row >= 0 && row < servers_.size() ? servers_.at(row) : nerv::model::SavedServer();
+        model::SavedServer at(int row) const {
+            return row >= 0 && row < servers_.size() ? servers_.at(row) : model::SavedServer();
         }
 
         int rowForId(const QString& id) const {
@@ -59,7 +59,7 @@ namespace nerv::ui {
             return -1;
         }
     private:
-        nerv::network::ServerManager& manager_;
-        QVector<nerv::model::SavedServer> servers_;
+        network::ServerManager& manager_;
+        QVector<model::SavedServer> servers_;
     };
 }

@@ -23,7 +23,7 @@
 #include "src/model/qt/AdminUserModel.h"
 #include "src/model/qt/UsersTreeModel.h"
 
-using nerv::model::User;
+using synapsys::model::User;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -34,7 +34,7 @@ QT_END_NAMESPACE
 class EmojiPicker;
 class MainWindow;
 
-namespace nerv::controller {
+namespace synapsys::controller {
     /**
      * @class UiController
      * @brief Manages UI initialization, state transitions, and UI-related models.

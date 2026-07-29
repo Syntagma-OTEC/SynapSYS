@@ -8,7 +8,7 @@
 
 #include <QString>
 
-namespace nerv::model {
+namespace synapsys::model {
     struct SavedServer {
         QString id;
         QString name;

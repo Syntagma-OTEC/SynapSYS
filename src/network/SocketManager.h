@@ -13,12 +13,12 @@
 #include "SecureProtocol.h"
 #include "ServerTrustStore.h"
 
-using nerv::controller::MessageController;
-using nerv::network::SecureLayer;
-using nerv::network::ServerTrustStore;
-using nerv::model::Message;
+using synapsys::controller::MessageController;
+using synapsys::network::SecureLayer;
+using synapsys::network::ServerTrustStore;
+using synapsys::model::Message;
 
-namespace nerv::network {
+namespace synapsys::network {
 
     enum class PostHandshakeAction {
         None,

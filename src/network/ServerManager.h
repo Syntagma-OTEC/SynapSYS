@@ -18,17 +18,17 @@
 #include <QUuid>
 #include <algorithm>
 
-namespace nerv::network {
+namespace synapsys::network {
     class ServerManager {
     public:
         explicit ServerManager(const QString& filePath = defaultPath()) : path(filePath) {
             load();
         }
 
-        QVector<nerv::model::SavedServer> servers() const { return servers_; }
+        QVector<model::SavedServer> servers() const { return servers_; }
 
-        nerv::model::SavedServer add(const QString& name, const QString& host, quint16 port) {
-            nerv::model::SavedServer s;
+        model::SavedServer add(const QString& name, const QString& host, quint16 port) {
+            model::SavedServer s;
             s.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
             s.name = name;
             s.host = host;
@@ -39,8 +39,8 @@ namespace nerv::network {
         }
 
         /** Persists an entry with a pre-generated id (used when the id was created before the server's name was known). */
-        nerv::model::SavedServer addWithId(const QString& id, const QString& name, const QString& host, quint16 port) {
-            nerv::model::SavedServer s;
+        model::SavedServer addWithId(const QString& id, const QString& name, const QString& host, quint16 port) {
+            model::SavedServer s;
             s.id = id;
             s.name = name;
             s.host = host;
@@ -55,7 +55,7 @@ namespace nerv::network {
             save();
         }
 
-        bool find(const QString& id, nerv::model::SavedServer& out) const {
+        bool find(const QString& id, model::SavedServer& out) const {
             for (const auto& s : servers_) {
                 if (s.id == id) { out = s; return true;}
             }
@@ -74,7 +74,7 @@ namespace nerv::network {
 
     private:
         QString path;
-        QVector<nerv::model::SavedServer> servers_;
+        QVector<model::SavedServer> servers_;
 
         static QString defaultPath() {
             QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -88,7 +88,7 @@ namespace nerv::network {
             QJsonArray arr = QJsonDocument::fromJson(f.readAll()).array();
             for (const auto& v : arr) {
                 QJsonObject o = v.toObject();
-                nerv::model::SavedServer s;
+                model::SavedServer s;
                 s.id = o["id"].toString();
                 s.name = o["name"].toString();
                 s.host = o["host"].toString();

@@ -88,7 +88,7 @@ enum LayerFlags : quint8 {
     LAYER_PGP =  0x02
 };
 
-namespace nerv::network {
+namespace synapsys::network {
     /**
      * @struct RequestHeader
      * @brief Represents the header of a secure request.

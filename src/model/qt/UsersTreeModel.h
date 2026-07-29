@@ -5,8 +5,8 @@
 #include <QJsonArray>
 #include "../../model/Role.h"
 
-using nerv::model::Role;
-using nerv::model::roleFromString;
+using synapsys::model::Role;
+using synapsys::model::roleFromString;
 
 class UsersTreeModel : public QStandardItemModel {
     Q_OBJECT

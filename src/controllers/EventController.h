@@ -24,17 +24,17 @@
 #include "../network/SocketManager.h"
 #include "../ui/components/dialogs/RegistrationSuccessDialog.h"
 
-using nerv::model::User;
-using nerv::model::Message;
-using nerv::controller::UiController;
-using nerv::controller::MessageController;
-using nerv::network::SocketManager;
+using synapsys::model::User;
+using synapsys::model::Message;
+using synapsys::controller::UiController;
+using synapsys::controller::MessageController;
+using synapsys::network::SocketManager;
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
 
-namespace nerv::controller {
+namespace synapsys::controller {
     /**
      * @class EventController
      * @brief Reacts to all server-pushed events and drives UI state transitions.

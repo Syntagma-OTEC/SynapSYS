@@ -4,7 +4,7 @@
 #include <QPainterPath>
 #include <QCryptographicHash>
 
-using nerv::ui::ServerListModel;
+using synapsys::ui::ServerListModel;
 
 namespace {
     // Deterministic, pleasant background color for a generated avatar.

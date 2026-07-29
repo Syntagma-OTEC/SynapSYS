@@ -21,7 +21,7 @@
 #include "../utils/NCCrypt.h"
 
 
-using nerv::controller::AppController;
+using synapsys::controller::AppController;
 
 AppController::AppController(
     Ui::MainWindow*    ui,
@@ -131,7 +131,7 @@ void AppController::connectSignals() {
     });
 
     connect(ui->btnAddServer, &QPushButton::clicked, this, [this]() {
-        nerv::ui::AddServerDialog dialog(mainWindow);
+        ui::AddServerDialog dialog(mainWindow);
         if (dialog.exec() != QDialog::Accepted) return;
         if (dialog.host().isEmpty()) return;
 
@@ -155,7 +155,7 @@ void AppController::connectSignals() {
         // Probe-only connection: handshake and trust check, no login/register.
         socketManager->connectAndAuthenticate(
             pendingAddServerId_, pendingAddHost_, pendingAddPort_,
-            nerv::network::PostHandshakeAction::None
+            network::PostHandshakeAction::None
         );
     });
 
@@ -226,7 +226,7 @@ void AppController::handleLogin() {
     }
 
     const QString serverId = selectedServerId();
-    nerv::model::SavedServer server;
+    model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
         QMessageBox::warning(
             mainWindow,
@@ -238,7 +238,7 @@ void AppController::handleLogin() {
 
     socketManager->connectAndAuthenticate(
         server.id, server.host, server.port,
-        nerv::network::PostHandshakeAction::Login,
+        network::PostHandshakeAction::Login,
         username,
         QString::fromStdString(hashPassword(password.toStdString()))
     );
@@ -255,7 +255,7 @@ void AppController::handleRegister(const QString& username, const QString& passw
     }
 
     const QString serverId = selectedServerId();
-    nerv::model::SavedServer server;
+    model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
         QMessageBox::warning(mainWindow,
             QCoreApplication::translate("AppController", "messageBox.noServerSelected.title"),
@@ -266,7 +266,7 @@ void AppController::handleRegister(const QString& username, const QString& passw
 
     socketManager->connectAndAuthenticate(
         server.id, server.host, server.port,
-        nerv::network::PostHandshakeAction::Register,
+        network::PostHandshakeAction::Register,
         username, password, inviteCode
     );
 }

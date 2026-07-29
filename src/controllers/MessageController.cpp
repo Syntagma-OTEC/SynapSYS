@@ -8,7 +8,7 @@
 #include <QJsonDocument>
 #include <QListView>
 
-using nerv::controller::MessageController;
+using synapsys::controller::MessageController;
 
 MessageController::MessageController(UiMessageModel* messageModel, QListView* listMessages,
                                QStandardItem* activeUsers, QStandardItem* offlineUsers,

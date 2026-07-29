@@ -23,7 +23,7 @@
 #include <array>
 #include <stdexcept>
 
-namespace nerv::crypto {
+namespace synapsys::crypto {
 
 // -------------------------------------------------------------------------
 // BIP39 English wordlist — 2048 words, compile-time constant

@@ -7,9 +7,9 @@
 #include <QVector>
 #include "../../model/Role.h"
 
-using nerv::model::Role;
-using nerv::model::roleFromString;
-using nerv::model::roleToString;
+using synapsys::model::Role;
+using synapsys::model::roleFromString;
+using synapsys::model::roleToString;
 
 struct AdminUserEntry {
     qint64      userId = 0;

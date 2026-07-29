@@ -11,7 +11,7 @@
 #include "UsersTreeView.h"
 #include "src/model/Role.h"
 
-using nerv::controller::UiController;
+using synapsys::controller::UiController;
 
 UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, QObject* parent)
     : QObject(parent), ui(ui), mainWindow(mainWindow), stackedWidget(nullptr),
@@ -94,7 +94,7 @@ void UiController::setupUiComponents() {
 }
 
 void UiController::updateAdminMenu(const User& user) {
-    using namespace nerv::model;
+    using namespace model;
     Role role = roleFromString(user.role());
     bool isAdmin      = (role == Role::Administrator);
     bool isModOrAbove = roleAtLeast(role, Role::Moderator);
