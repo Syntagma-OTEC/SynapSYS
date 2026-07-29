@@ -9,6 +9,7 @@
 #include <QAbstractListModel>
 #include <QFile>
 #include <QDir>
+#include <QTimer>
 #include "../Message.h"
 
 using synapsys::model::Message;
@@ -29,6 +30,7 @@ public:
      * @param parent Optional parent QObject.
      */
     explicit UiMessageModel(QObject *parent = nullptr);
+    ~UiMessageModel() override;
 
     /**
      * @enum Roles
@@ -115,6 +117,10 @@ private:
     /** @brief List of chat messages. */
     QList<Message> m_messages;
 
-    /** @brief Cache for username -> profile picture. */
-    QMap<QString, QString> profilePictureCache;
+    /** @brief Cache for username -> profile picture. QHash: lookup order never matters here. */
+    QHash<QString, QString> profilePictureCache;
+
+    /** @brief Debounces disk writes so a burst of user-list updates results in one write, not N. */
+    QTimer* m_saveTimer;
+    void scheduleProfilePictureCacheSave();
 };

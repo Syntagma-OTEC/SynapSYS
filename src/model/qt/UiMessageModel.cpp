@@ -4,6 +4,17 @@ UiMessageModel::UiMessageModel(QObject *parent)
     : QAbstractListModel(parent)
 {
     loadProfilePictureCache();
+
+    m_saveTimer = new QTimer(this);
+    m_saveTimer->setSingleShot(true);
+    connect(m_saveTimer, &QTimer::timeout, this, &UiMessageModel::saveProfilePictureCache);
+}
+
+UiMessageModel::~UiMessageModel() {
+    if (m_saveTimer && m_saveTimer->isActive()) {
+        m_saveTimer->stop();
+        saveProfilePictureCache();
+    }
 }
 
 int UiMessageModel::rowCount(const QModelIndex &parent) const {
@@ -12,7 +23,10 @@ int UiMessageModel::rowCount(const QModelIndex &parent) const {
 }
 
 QMap<QString, QString> UiMessageModel::profilePictureCacheMap() const {
-    return profilePictureCache;
+    QMap<QString, QString> result;
+    for (auto it = profilePictureCache.constBegin(); it != profilePictureCache.constEnd(); ++it)
+        result.insert(it.key(), it.value());
+    return result;
 }
 
 void UiMessageModel::refreshProfilePictures() {
@@ -20,14 +34,20 @@ void UiMessageModel::refreshProfilePictures() {
 }
 
 void UiMessageModel::setProfilePictureCache(const QMap<QString, QString>& cache) {
-    // Update existing cache instead of overwriting
+    bool changed = false;
     for (auto it = cache.constBegin(); it != cache.constEnd(); ++it) {
-        if (!it.key().isEmpty() && !it.value().isEmpty()) {
+        if (it.key().isEmpty() || it.value().isEmpty()) continue;
+
+        auto existing = profilePictureCache.constFind(it.key());
+        if (existing == profilePictureCache.constEnd() || existing.value() != it.value()) {
             profilePictureCache[it.key()] = it.value();
+            changed = true;
         }
     }
-    saveProfilePictureCache(); // Save updated cache to file
-    // Emit dataChanged to refresh views that depend on ProfilePictureRole
+
+    if (!changed) return; // avoid a disk write + full-model dataChanged for a no-op update
+
+    scheduleProfilePictureCacheSave();
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
 }
 
@@ -104,8 +124,7 @@ void UiMessageModel::saveProfilePictureCache() {
 void UiMessageModel::prependMessages(const QList<Message>& messages) {
     if (messages.isEmpty()) return;
     beginInsertRows(QModelIndex(), 0, messages.size() - 1);
-    for (int i = messages.size() - 1; i >= 0; --i)
-        m_messages.prepend(messages[i]);
+    m_messages = messages + m_messages;
     endInsertRows();
 }
 
@@ -142,4 +161,8 @@ void UiMessageModel::deleteMessage(const QString& messageId, bool hard) {
 
 QString UiMessageModel::oldestMessageId() const {
     return m_messages.isEmpty() ? QString() : m_messages.first().id();
+}
+
+void UiMessageModel::scheduleProfilePictureCacheSave() {
+    m_saveTimer->start(1000); // restarts the countdown on every call — write happens ~1s after the last update in a burst
 }
