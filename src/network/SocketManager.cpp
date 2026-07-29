@@ -18,10 +18,13 @@ SocketManager::~SocketManager() {
     disconnectFromServer();
 }
 
-void SocketManager::connectAndAuthenticate(const QString& serverId, const QString& host, quint16 port,
-                                            PostHandshakeAction action,
-                                            const QString& username, const QString& passwordHash,
-                                            const QString& inviteCode) {
+void SocketManager::connectAndAuthenticate(
+    const QString& serverId, const QString& host, quint16 port,
+    PostHandshakeAction action,
+    const QString& username,
+    const QString& passwordHash,
+    const QString& inviteCode
+) {
     if (socket) disconnectFromServer();
 
     if (secureLayer) {
@@ -67,8 +70,6 @@ void SocketManager::connectAndAuthenticate(const QString& serverId, const QStrin
         handshake["nonce"]  = QString::fromLatin1(clientNonce.toBase64());
         QByteArray hsData = QJsonDocument(handshake).toJson(QJsonDocument::Compact);
         socket->write(hsData);
-        socket->flush();
-        socket->waitForBytesWritten(500);
     });
 
     connect(socket, &QTcpSocket::readyRead, this, [this]() {
