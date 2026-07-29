@@ -96,6 +96,7 @@ public slots:
     void onServerContextMenuRequested(const QPoint& pos);
     void onInputTextChanged();
     void onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
+    void confirmAndDeleteMessage(const QModelIndex& index);
 
 private:
     Ui::MainWindow*    ui;

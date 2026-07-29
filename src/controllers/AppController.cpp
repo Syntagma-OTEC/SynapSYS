@@ -102,33 +102,13 @@ void AppController::connectSignals() {
         this, &AppController::beginMessageEdit);
 
     connect(delegate, &UiMessageDelegate::deleteRequested,
-    this, [this](const QModelIndex& index) {
-        QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-        QString channelId = QString::number(this->currentChannelId());
-        auto reply = QMessageBox::question(
-            mainWindow,
-            QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
-            QCoreApplication::translate("AppController", "messageBox.deleteMessage.body")
-        );
-        if (reply == QMessageBox::Yes)
-            this->sendMessageDelete(messageId, channelId);
-    });
+        this, &AppController::confirmAndDeleteMessage);
 
     connect(uiController, &UiController::editMessageRequested,
         this, &AppController::beginMessageEdit);
 
     connect(uiController, &UiController::deleteMessageRequested,
-    this, [this](const QModelIndex& index) {
-        QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-        QString channelId = QString::number(this->currentChannelId());
-        auto reply = QMessageBox::question(
-            mainWindow,
-            QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
-            QCoreApplication::translate("AppController", "messageBox.deleteMessage.body")
-        );
-        if (reply == QMessageBox::Yes)
-            this->sendMessageDelete(messageId, channelId);
-    });
+    this, &AppController::confirmAndDeleteMessage);
 
     connect(ui->btnAddServer, &QPushButton::clicked, this, [this]() {
         ui::AddServerDialog dialog(mainWindow);
@@ -700,4 +680,16 @@ void AppController::clearTypingIndicators() {
     }
     remoteTypingTimers_.clear();
     updateTypingIndicatorLabel();
+}
+
+void AppController::confirmAndDeleteMessage(const QModelIndex& index) {
+    QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+    QString channelId = QString::number(currentChannelId());
+    auto reply = QMessageBox::question(
+        mainWindow,
+        QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
+        QCoreApplication::translate("AppController", "messageBox.deleteMessage.body")
+    );
+    if (reply == QMessageBox::Yes)
+            sendMessageDelete(messageId, channelId);
 }
