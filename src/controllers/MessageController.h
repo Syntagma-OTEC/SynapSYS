@@ -233,6 +233,42 @@ namespace synapsys::controller {
         void typingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
 
     private:
+        /**
+         * @brief Inserts a username/profile-picture pair into the cache if both are valid.
+         *
+         * Shared by updateProfilePictureCache() and the bulk user-list update
+         * handler so there is a single place that owns cache-write logic.
+         *
+         * @param username Username to cache.
+         * @param profilePicture Profile picture identifier to associate with the user.
+         */
+        void cacheProfilePicture(const QString& username, const QString& profilePicture);
+
+        // --- Per-message-type handlers, dispatched from processMessage(). ---
+        // Each corresponds to one (or a shared pair of) magic value(s) from
+        // the original switch statement; splitting them out keeps
+        // processMessage() a short dispatcher and makes each protocol
+        // response independently readable/testable.
+
+        void handleLoginResponse(const QJsonObject& obj);
+        void handleRegisterResponse(const QJsonObject& obj);
+        void handleUpdateResponse(const QJsonObject& obj);
+        void handleRecoveryResponse(const QJsonObject& obj);
+        void handleChatMessage(const QJsonObject& obj);
+        void handleMessageEditBroadcast(const QJsonObject& obj);
+        void handleMessageDeleteBroadcast(const QJsonObject& obj);
+        void handleChannelHistory(const QJsonObject& obj);
+        void handleUserStatusUpdate(const QJsonObject& obj);
+        void handleUserListUpdate(const QJsonObject& obj);
+        void handleChannelResponse(const QJsonObject& obj);
+        void handleUserManagementActionResponse(const QJsonObject& obj);
+        void handleTypingIndicator(const QJsonObject& obj);
+        void handleSystemMessage(const QJsonObject& obj);
+        void handleLogout(const QByteArray& rawData);
+        void handleServerUnreachable(const QByteArray& rawData);
+        void handleForcedDisconnect(const QJsonObject& obj);
+        void handleUnhandledMagic(quint32 magic, const QJsonObject& obj);
+
         /** @brief Model storing chat messages displayed in the UI. */
         UiMessageModel* messageModel;
 
@@ -248,7 +284,7 @@ namespace synapsys::controller {
         /** @brief Cache mapping usernames to profile picture identifiers. */
         QMap<QString, QString> profilePictureCache;
 
-        /** @brief Identifier of the currnetly active channel. */
+        /** @brief Identifier of the currently active channel. */
         QString currentChannelId;
 
         /** @brief Per-channel NCCrypt keys received at login. channelId → key */
