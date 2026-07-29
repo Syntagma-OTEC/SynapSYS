@@ -146,7 +146,11 @@ void SocketManager::connectAndAuthenticate(
 
         if (handshakeCompleted && sessionReady) {
             SecureRequest req;
-            while (SecureRequest::deserialize(rxBuffer, req)) {
+            int offset = 0;
+            int consumed = 0;
+            while (SecureRequest::deserializeAt(rxBuffer, offset, req, consumed)) {
+                offset += consumed;
+
                 QByteArray plain;
                 if (req.header.flags & LAYER_AEAD) {
                     try {
@@ -200,6 +204,8 @@ void SocketManager::connectAndAuthenticate(
                 }
                 messageController->processMessage(plain, req.header.magic);
             }
+
+            if (offset > 0) rxBuffer.remove(0, offset);
         }
     });
 
