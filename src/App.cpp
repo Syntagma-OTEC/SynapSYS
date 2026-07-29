@@ -4,7 +4,7 @@
 App::App(int &argc, char **argv) : QApplication(argc, argv) {}
 
 int App::run() {
-    QFile file(":/style/assets/nervdark.qss");
+    QFile file(":/style/assets/dark.qss");
     if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QString style = file.readAll();
         setStyleSheet(style);

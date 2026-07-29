@@ -1,7 +1,7 @@
 <RCC>
     <qresource prefix="/style">
         <file>assets/icon.png</file>
-        <file>assets/nervdark.qss</file>
+        <file>assets/dark.qss</file>
     </qresource>
     <qresource prefix="/jsonResources">
         <file>assets/emojis.json</file>
