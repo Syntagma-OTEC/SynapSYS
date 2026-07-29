@@ -1,5 +1,6 @@
 #include "ServerCardDelegate.h"
 #include "../../model/qt/ServerListModel.h"
+#include "../../utils/AvatarCache.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QCryptographicHash>
@@ -58,12 +59,11 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     int iconY = r.top() + (r.height() - iconSize) / 2;
     QRect iconRect(iconX, iconY, iconSize, iconSize);
 
-    QPixmap pix;
-    if (!icon.isEmpty())
-        pix.loadFromData(QByteArray::fromBase64(icon.toUtf8()));
+    QPixmap pix = icon.isEmpty()
+        ? QPixmap()
+        : AvatarCache::instance().get(serverId, icon, iconSize);
 
     if (!pix.isNull()) {
-        pix = pix.scaled(iconSize, iconSize, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
         QPainterPath path;
         path.addEllipse(iconRect);
         painter->setClipPath(path);

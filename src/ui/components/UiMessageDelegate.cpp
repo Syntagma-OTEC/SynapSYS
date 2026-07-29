@@ -1,4 +1,5 @@
 #include "UiMessageDelegate.h"
+#include "../../utils/AvatarCache.h"
 #include "../../model/qt/UiMessageModel.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -47,6 +48,38 @@ QRect UiMessageDelegate::deleteButtonRect(const QRect& r) const {
     return QRect(eb.left() - BTN_SPACING - BTN_SIZE, eb.top(), BTN_SIZE, BTN_SIZE);
 }
 
+int UiMessageDelegate::availableContentWidth(const QRect& rect) const {
+    constexpr int padding       = 8;
+    constexpr int avatarSize    = 40;
+    constexpr int avatarSpacing = 12;
+
+    int textX = rect.left() + padding + avatarSize + avatarSpacing;
+    return rect.width() - textX - padding
+           - (BTN_SIZE * 2 + BTN_SPACING + BTN_MARGIN * 2 + 8);
+}
+
+QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const {
+    QFont f = option.font;
+    if (isDeleted) f.setItalic(true);
+    return f;
+}
+
+void UiMessageDelegate::ensureContentLayout(const QModelIndex& index, const QString& content,
+                                             const QFont& font, int availableWidth) const
+{
+    if (m_cachedIndex == index && m_cachedWidth == availableWidth &&
+        m_cachedContent == content && m_cachedFont == font) {
+        return; // already valid — sizeHint() just primed this for paint(), or vice versa
+        }
+
+    m_cachedTextLayout = std::make_unique<QTextLayout>();
+    m_cachedContentSize = EmojiTextUtils::layoutText(*m_cachedTextLayout, content, font, availableWidth);
+    m_cachedIndex   = index;
+    m_cachedWidth   = availableWidth;
+    m_cachedContent = content;
+    m_cachedFont    = font;
+}
+
 // ---------------------------------------------------------------------------
 // Paint
 // ---------------------------------------------------------------------------
@@ -77,34 +110,26 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     QFont boldFont = option.font; boldFont.setBold(true);
     QFontMetrics boldMetrics(boldFont);
 
-    QFont contentFont = option.font;
-    if (isDeleted) { contentFont.setItalic(true); }
+    QFont contentFont = contentFontFor(option, isDeleted);
     QFontMetrics contentMetrics(contentFont);
 
     QFont smallFont = option.font;
-    smallFont.setPointSize(11);
+    smallFont.setPointSize(9);
     QFontMetrics smallMetrics(smallFont);
 
     int textX          = rect.left() + padding + avatarSize + avatarSpacing;
-    int availableWidth = rect.width() - textX - padding
-                         - (BTN_SIZE * 2 + BTN_SPACING + BTN_MARGIN * 2 + 8);
+    int availableWidth = availableContentWidth(rect);
 
-    QTextLayout contentLayout;
-    QSize contentSize = EmojiTextUtils::layoutText(contentLayout, content, contentFont, availableWidth);
-
-    int textHeight    = boldMetrics.height() + spacing + contentSize.height();
-    int messageHeight = std::max(avatarSize, textHeight) + 2 * padding;
+    ensureContentLayout(index, content, contentFont, availableWidth);
+    const QSize& contentSize = m_cachedContentSize;
 
     int avatarX = rect.left() + padding;
-    int avatarY = rect.top() + (messageHeight - avatarSize) / 2;
+    int avatarY = rect.top() + padding;
 
     // Avatar
     if (!profileB64.isEmpty()) {
-        QPixmap avatar;
-        avatar.loadFromData(QByteArray::fromBase64(profileB64.toUtf8()));
+        QPixmap avatar = AvatarCache::instance().get(username, profileB64, avatarSize);
         if (!avatar.isNull()) {
-            avatar = avatar.scaled(avatarSize, avatarSize,
-                Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
             QRect ar(avatarX, avatarY, avatarSize, avatarSize);
             QPainterPath path; path.addEllipse(ar);
             painter->setClipPath(path);
@@ -115,30 +140,31 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     // Username
     int y = rect.top() + padding;
+    int headerBaselineY = y + boldMetrics.capHeight();   // aligns glyph *tops* with the avatar top, not ascent box top
     painter->setFont(boldFont);
     painter->setPen(option.palette.text().color());
-    painter->drawText(textX, y + boldMetrics.ascent(), username);
+    painter->drawText(textX, headerBaselineY, username);
 
     // Timestamp
     int tsX = textX + boldMetrics.horizontalAdvance(username) + usernameTimestampGap;
     painter->setFont(smallFont);
     painter->setPen(QColor(114, 118, 125));
-    painter->drawText(tsX, y + boldMetrics.ascent(), timestamp);
+    painter->drawText(tsX, headerBaselineY, timestamp);
 
     // Edited indicator
     if (isEdited && !isDeleted) {
         int editedX = tsX + smallMetrics.horizontalAdvance(timestamp) + usernameTimestampGap;
-        painter->drawText(editedX, y + boldMetrics.ascent(), tr("label.editedIndicator"));
+        painter->drawText(editedX, headerBaselineY, tr("label.editedIndicator"));
     }
 
     // Content
-    y += boldMetrics.height() + spacing;
+    y += boldMetrics.height();
     QRect contentDrawRect(textX, y, availableWidth, contentSize.height());
     painter->setPen(isDeleted
         ? QColor(114, 118, 125)
         : option.palette.text().color());
 
-    contentLayout.draw(painter, contentDrawRect.topLeft());
+    m_cachedTextLayout->draw(painter, contentDrawRect.topLeft());
 
     // Hover buttons — show only when this index is hovered
     if (index == hoveredIndex_) {
@@ -173,19 +199,19 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
     constexpr int padding     = 8;
     constexpr int spacing     = 6;
     constexpr int avatarSize  = 40;
-    constexpr int avatarSpacing = 12;
 
     QFont boldFont = option.font; boldFont.setBold(true);
     QFontMetrics boldMetrics(boldFont);
 
-    QFont contentFont = option.font;
+    const bool isDeleted = index.data(UiMessageModel::DeletedRole).toBool();
+    QFont contentFont = contentFontFor(option, isDeleted);
 
     int available = option.rect.width() > 0
-        ? option.rect.width() - (padding + avatarSize + avatarSpacing) - padding - 56
+        ? availableContentWidth(option.rect)
         : 300;
 
-    QTextLayout contentLayout;
-    QSize contentSize = EmojiTextUtils::layoutText(contentLayout, content, contentFont, available);
+    ensureContentLayout(index, content, contentFont, available);
+    const QSize& contentSize = m_cachedContentSize;
 
     int textHeight    = boldMetrics.height() + spacing + contentSize.height();
     int messageHeight = std::max(avatarSize, textHeight) + 2 * padding;

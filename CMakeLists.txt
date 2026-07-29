@@ -98,6 +98,7 @@ set(HEADERS
         src/ui/components/UsersTreeView.h
         src/ui/components/UsersItemDelegate.h
         src/model/qt/UsersTreeModel.h
+        src/utils/AvatarCache.h
 )
 
 

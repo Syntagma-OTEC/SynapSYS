@@ -750,7 +750,7 @@ Continue?
         <name>UiMessageDelegate</name>
         <message>
             <source>label.messageDeleted</source>
-            <translation>🚫 Message deleted</translation>
+            <translation>Message deleted</translation>
         </message>
         <message>
             <source>label.editedIndicator</source>
