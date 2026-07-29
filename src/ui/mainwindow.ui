@@ -255,8 +255,6 @@
          </layout>
         </item>
        </layout>
-       <zorder>loginFormWidget</zorder>
-       <zorder>serverRailWidget</zorder>
       </widget>
       <widget class="QWidget" name="pgChat">
        <layout class="QHBoxLayout" name="chatLayout">
