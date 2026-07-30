@@ -90,6 +90,15 @@ namespace synapsys::controller {
         void displayChatMessage(const Message& msg);
 
         /**
+         * @brief Decrypts and displays a full page of channel history in one go.
+         *
+         * Unlike calling displayChatMessage() per message, this decrypts each
+         * message first and then replaces the model contents in a single
+         * update, avoiding one model-insert + one view-scroll per message.
+         */
+        void displayChatHistory(const QVector<Message>& messages);
+
+        /**
          * @brief Updates the internal profile picture cache.
          *
          * @param user User whose profile picture should be cached.
@@ -268,6 +277,9 @@ namespace synapsys::controller {
         void handleServerUnreachable(const QByteArray& rawData);
         void handleForcedDisconnect(const QJsonObject& obj);
         void handleUnhandledMagic(quint32 magic, const QJsonObject& obj);
+
+        /** @brief Shared decrypt step used by both displayChatMessage() and displayChatHistory(). */
+        Message decryptForDisplay(const Message& msg) const;
 
         /** @brief Model storing chat messages displayed in the UI. */
         UiMessageModel* messageModel;

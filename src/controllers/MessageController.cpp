@@ -72,19 +72,34 @@ void MessageController::updateProfilePictureCache(const User& user) {
     }
 }
 
-void MessageController::displayChatMessage(const Message& msg) {
-    if (msg.content().isEmpty() && !msg.deleted()) return;
-
+Message MessageController::decryptForDisplay(const Message& msg) const {
     Message displayMsg = msg;
     if (!displayMsg.deleted()) {
         uint32_t key = getChannelKey(displayMsg.channelId());
         NCCrypt crypt(key);
         displayMsg.setContent(QString::fromStdString(crypt.msgDecrypt(displayMsg.content().toStdString())));
     }
+    return displayMsg;
+}
 
+void MessageController::displayChatMessage(const Message& msg) {
+    if (msg.content().isEmpty() && !msg.deleted()) return;
+
+    Message displayMsg = decryptForDisplay(msg);
     messageModel->addMessage(displayMsg);
     QModelIndex lastIndex = messageModel->index(messageModel->rowCount() - 1, 0);
     listMessages->scrollTo(lastIndex);
+}
+
+void MessageController::displayChatHistory(const QVector<Message>& messages) {
+    QList<Message> decrypted;
+    decrypted.reserve(messages.size());
+    for (const auto& msg : messages) {
+        if (msg.content().isEmpty() && !msg.deleted()) continue;
+        decrypted.append(decryptForDisplay(msg));
+    }
+    messageModel->setMessages(decrypted);
+    listMessages->scrollToBottom();
 }
 
 QString MessageController::getErrorMessage(const QString& codeOrMsg) {

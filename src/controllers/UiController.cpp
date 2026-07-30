@@ -40,9 +40,14 @@ void UiController::setupUiComponents() {
 
     connect(ui->listMessages, &QListView::entered,
     this, [this](const QModelIndex& index) {
-        static_cast<UiMessageDelegate*>(
-            ui->listMessages->itemDelegate())->setHoveredIndex(index);
-        ui->listMessages->viewport()->update();
+        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+        const QModelIndex previous = delegate->hoveredIndex();
+        delegate->setHoveredIndex(index);
+
+        if (previous.isValid())
+            ui->listMessages->viewport()->update(ui->listMessages->visualRect(previous));
+        if (index.isValid())
+            ui->listMessages->viewport()->update(ui->listMessages->visualRect(index));
     });
 
     channelModel = new QStandardItemModel(this);

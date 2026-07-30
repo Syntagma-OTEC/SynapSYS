@@ -172,11 +172,7 @@ void EventController::onChannelHistoryReceived(
         return;
     }
 
-    uiController->getMessageModel()->clear();
-    for (const auto& msg : messages) {
-        messageController->displayChatMessage(msg);
-    }
-    ui->listMessages->scrollToBottom();
+    messageController->displayChatHistory(messages);
 }
 
 void EventController::onUserListUpdated(const QJsonObject& obj) {

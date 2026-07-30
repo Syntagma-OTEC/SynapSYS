@@ -64,20 +64,23 @@ QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool
     return f;
 }
 
-void UiMessageDelegate::ensureContentLayout(const QModelIndex& index, const QString& content,
+UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QModelIndex& index, const QString& content,
                                              const QFont& font, int availableWidth) const
 {
-    if (m_cachedIndex == index && m_cachedWidth == availableWidth &&
-        m_cachedContent == content && m_cachedFont == font) {
-        return; // already valid — sizeHint() just primed this for paint(), or vice versa
-        }
+    const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+    const QString key = messageId + QLatin1Char('|') + QString::number(availableWidth);
 
-    m_cachedTextLayout = std::make_unique<QTextLayout>();
-    m_cachedContentSize = EmojiTextUtils::layoutText(*m_cachedTextLayout, content, font, availableWidth);
-    m_cachedIndex   = index;
-    m_cachedWidth   = availableWidth;
-    m_cachedContent = content;
-    m_cachedFont    = font;
+    if (CachedLayout* cached = m_layoutCache.object(key)) {
+        if (cached->content == content && cached->font == font)
+            return cached;
+    }
+
+    auto* entry = new CachedLayout;
+    entry->content = content;
+    entry->font = font;
+    entry->size = EmojiTextUtils::layoutText(entry->layout, content, font, availableWidth);
+    m_layoutCache.insert(key, entry);
+    return entry;
 }
 
 // ---------------------------------------------------------------------------
@@ -119,8 +122,8 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     int textX          = rect.left() + padding + avatarSize + avatarSpacing;
     int availableWidth = availableContentWidth(rect);
 
-    ensureContentLayout(index, content, contentFont, availableWidth);
-    const QSize& contentSize = m_cachedContentSize;
+    CachedLayout* layout = ensureContentLayout(index, content, contentFont, availableWidth);
+    const QSize& contentSize = layout->size;
 
     int avatarX = rect.left() + padding;
     int avatarY = rect.top() + padding;
@@ -163,7 +166,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         ? QColor(114, 118, 125)
         : option.palette.text().color());
 
-    m_cachedTextLayout->draw(painter, contentDrawRect.topLeft());
+    layout->layout.draw(painter, contentDrawRect.topLeft());
 
     // Hover buttons — show only when this index is hovered
     if (index == hoveredIndex_) {
@@ -209,8 +212,8 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
         ? availableContentWidth(option.rect)
         : 300;
 
-    ensureContentLayout(index, content, contentFont, available);
-    const QSize& contentSize = m_cachedContentSize;
+    CachedLayout* layout = ensureContentLayout(index, content, contentFont, available);
+    const QSize& contentSize = layout->size;
 
     int textHeight    = boldMetrics.height() + spacing + contentSize.height();
     int messageHeight = std::max(avatarSize, textHeight) + 2 * padding;

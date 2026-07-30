@@ -76,6 +76,12 @@ void UiMessageModel::addMessage(const Message &msg) {
     endInsertRows();
 }
 
+void UiMessageModel::setMessages(const QList<Message> &messages) {
+    beginResetModel();
+    m_messages = messages;
+    endResetModel();
+}
+
 void UiMessageModel::clear() {
     beginResetModel();
     m_messages.clear();

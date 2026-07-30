@@ -10,6 +10,8 @@
 #include <QPersistentModelIndex>
 #include <QTextLayout>
 #include <QPoint>
+#include <QCache>
+#include <QFont>
 #include <memory>
 
 /**
@@ -61,6 +63,9 @@ public:
      */
     void setHoveredIndex(const QModelIndex& index) { hoveredIndex_ = index; }
 
+    /** @brief Currently hovered index, so callers can repaint just the old + new rows */
+    QModelIndex hoveredIndex() const {return hoveredIndex_;}
+
     signals:
     void editRequested(const QModelIndex& index);
     void deleteRequested(const QModelIndex& index);
@@ -78,19 +83,27 @@ private:
     // shared layout/width computation so sizeHint() and paint() agree exactly
     int availableContentWidth(const QRect& rect) const;
     QFont contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const;
-    void ensureContentLayout(const QModelIndex& index, const QString& content, const QFont& font, int availableWidth) const;
 
-    // single-slot cache: valid only for the most recently laid-out row.
-    // sizeHint() and paint() are called back-to-back for the same row by
-    // the view, so this covers the common case without needing a full
-    // QCache/eviction policy. Invalidated implicitly whenever any key
-    // (index/width/content/font) differs from what's cached.
-    mutable QPersistentModelIndex m_cachedIndex;
-    mutable int                   m_cachedWidth = -1;
-    mutable QString               m_cachedContent;
-    mutable QFont                 m_cachedFont;
-    mutable std::unique_ptr<QTextLayout> m_cachedTextLayout;
-    mutable QSize                 m_cachedContentSize;
+    /**
+     * @brief One entry per distinct (message, width) layout.
+     *
+     * A single-slot cache isn't enough here: one viewport repaint paints
+     * every visible row in sequence, so a "most recently laid out" slot
+     * gets overwritten by the next row before it's ever reused — every row
+     * in the viewport ends up a guaranteed cache miss on every repaint.
+     * Keying by message ID (stable across row-index shifts from prepend/
+     * insert) and width lets every visible row's layout actually survive
+     * across repeated repaints — the common case while scrolling or hovering,
+     * where the same rows get repainted many times with nothing changed.
+     */
+    struct CachedLayout {
+        QString content;
+        QFont font;
+        QSize size;
+        QTextLayout layout;
+    };
+    CachedLayout* ensureContentLayout(const QModelIndex& index, const QString& content, const QFont& font, int availableWidth) const;
+    mutable QCache<QString, CachedLayout> m_layoutCache{300};
 
     // Returns the rect for the edit button
     QRect editButtonRect(const QRect& itemRect) const;

@@ -81,6 +81,15 @@ public:
     void addMessage(const Message &msg);
 
     /**
+     * @brief Replaces the whole message list in one operation.
+     *
+     * Used for bulk history loads instead of clear() + addMessage() in a
+     * loop, which does one beginInsertRows/endInsertRows per message and
+     * gets very slow for a channel with real history depth.
+     */
+    void setMessages(const QList<Message>& messages);
+
+    /**
      * @brief Clears all messages from the model.
      */
     void clear();
