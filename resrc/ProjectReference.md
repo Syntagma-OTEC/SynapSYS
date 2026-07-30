@@ -120,6 +120,7 @@ Login page has `comboServers` (saved server dropdown) + `btnAddServer`
 next to the username/password fields.
 
 ## Project Tree
+Client
 ├── assets
 │   ├── dark.qss
 │   ├── emojis.json
@@ -223,3 +224,55 @@ next to the username/password fields.
         ├── Bip39.h
         ├── CoreUtils.h
         └── NCCrypt.h
+
+Server
+├── assets
+│   ├── server_icon.png
+│   └── user.png
+├── CMakeLists.txt
+├── example-dotenv.txt
+├── ProjectTree.md
+├── src
+│    ├── controller
+│    │    ├── ClientController.cpp
+│    │    ├── ClientController.h
+│    │    ├── CommandController.cpp
+│    │    ├── CommandController.h
+│    │    ├── ConsoleController.cpp
+│    │    ├── ConsoleController.h
+│    │    ├── MessageController.cpp
+│    │    ├── MessageController.h
+│    │    ├── PresenceController.cpp
+│    │    └── PresenceController.h
+│    ├── main.cpp
+│    ├── model
+│    │    ├── Message.h
+│    │    ├── Role.h
+│    │    ├── ServerServices.h
+│    │    ├── ServerState.h
+│    │    └── User.h
+│    ├── network
+│    │    ├── ClientTask.h
+│    │    ├── IdentityFingerprint.h
+│    │    ├── SecureLayer.h
+│    │    ├── SecureProtocol.h
+│    │    ├── Server.cpp
+│    │    ├── Server.h
+│    │    ├── ServerIcon.h
+│    │    └── ServerIdentity.h
+│    ├── services
+│    │    ├── InviteCodeService.h
+│    │    ├── MessageDatabase.cpp
+│    │    ├── MessageDatabase.h
+│    │    ├── RateLimiter.h
+│    │    ├── UserDatabase.cpp
+│    │    └── UserDatabase.h
+│    └── utils
+│        ├── AuthUtils.h
+│        ├── CoreUtils.h
+│        ├── dotenv.h
+│        ├── ImageUtils.h
+│        ├── LogStreamBuf.h
+│        └── SocketUtils.h
+└── tools
+    └── idKeygen.cpp
