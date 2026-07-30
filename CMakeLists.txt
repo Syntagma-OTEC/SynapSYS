@@ -103,6 +103,18 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Sodium::sodium
 )
 
+include(GNUInstallDirs)
+
+# Bakes the *installed* translations directory into the binary so App.cpp
+# can find client_*.qm even though, per Linux packaging convention, it
+# doesn't live next to the executable (see install() rules below). No-op
+# on Windows, where translations are installed alongside the .exe anyway.
+if(NOT WIN32)
+    target_compile_definitions(SynapSYS_Client PRIVATE
+            APP_TRANSLATIONS_DIR="${CMAKE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}/translations"
+    )
+endif()
+
 # ---------------------------------------------------------------------------
 # Translations
 # ---------------------------------------------------------------------------
@@ -154,8 +166,6 @@ add_custom_command(TARGET SynapSYS_Client POST_BUILD
 # ---------------------------------------------------------------------------
 # Install
 # ---------------------------------------------------------------------------
-include(GNUInstallDirs)
-
 if(WIN32)
     install(TARGETS SynapSYS_Client RUNTIME DESTINATION .)
     install(FILES ${QM_FILES} DESTINATION .)
