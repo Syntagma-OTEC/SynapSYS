@@ -64,11 +64,7 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
         : AvatarCache::instance().get(serverId, icon, iconSize);
 
     if (!pix.isNull()) {
-        QPainterPath path;
-        path.addEllipse(iconRect);
-        painter->setClipPath(path);
         painter->drawPixmap(iconRect, pix);
-        painter->setClipping(false);
     } else {
         // Generated fallback: colored circle + initial letter.
         painter->setPen(Qt::NoPen);

@@ -13,7 +13,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 add_compile_options(-O2 -Wall -Wextra -Wpedantic -fstack-protector-strong -D_FORTIFY_SOURCE=2)
 add_link_options(-Wl,-z,relro,-z,now)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent)
 
 set(SOURCES
         src/main.cpp
@@ -165,6 +165,7 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Network
         Qt6::Widgets
         Qt6::Svg
+        Qt6::Concurrent
         sodium
 )
 

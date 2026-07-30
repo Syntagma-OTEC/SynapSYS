@@ -132,11 +132,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     if (!profileB64.isEmpty()) {
         QPixmap avatar = AvatarCache::instance().get(username, profileB64, avatarSize);
         if (!avatar.isNull()) {
-            QRect ar(avatarX, avatarY, avatarSize, avatarSize);
-            QPainterPath path; path.addEllipse(ar);
-            painter->setClipPath(path);
-            painter->drawPixmap(ar, avatar);
-            painter->setClipping(false);
+            painter->drawPixmap(QRect(avatarX, avatarY, avatarSize, avatarSize), avatar);
         }
     }
 
