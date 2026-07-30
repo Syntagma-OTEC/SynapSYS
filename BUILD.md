@@ -36,6 +36,17 @@ cmake --build --preset linux-release -j$(nproc)
 cpack --preset linux-release        # -> .deb and .tar.gz in build/linux-release/
 ```
 
+### Install:
+#### CMake Install:
+```bash
+sudo cmake --install build/linux-release
+```
+
+#### .deb Install:
+```bash
+sudo dpkg -i build/linux-release/SynapSYS_Client-x.x.x-Linux.deb
+```
+
 The `.deb` auto-detects its runtime dependencies (Qt6, libsodium) via `dpkg-shlibdeps`,
 and installs a desktop entry + icon so the app shows up in application menus.
 
