@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SynapSYS
+Comment=SynapSYS Client
+Exec=SynapSYS_Client
+Icon=synapsys
+Terminal=false
+Categories=Network;InstantMessaging;

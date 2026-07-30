@@ -1,55 +1,75 @@
-cmake_minimum_required(VERSION 3.16)
-project(SynapSYS_Client LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.21)
+project(SynapSYS_Client
+        VERSION 0.1.0
+        LANGUAGES CXX
+)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+# ---------------------------------------------------------------------------
+# Build type
+# ---------------------------------------------------------------------------
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "RelWithDebInfo")
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
-
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-add_compile_options(-O2 -Wall -Wextra -Wpedantic -fstack-protector-strong -D_FORTIFY_SOURCE=2)
-add_link_options(-Wl,-z,relro,-z,now)
+option(ENABLE_LTO "Enable interprocedural/link-time optimization in Release builds" ON)
+option(ENABLE_PACKAGING "Include CPack packaging rules" ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent)
+# ---------------------------------------------------------------------------
+# Compiler warnings & hardening
+#
+# Warnings apply to every config. The hardening flags (stack protector,
+# fortify, RELRO/BIND_NOW) are only meaningful in optimized builds and only
+# on GNU-like toolchains targeting ELF; RELRO/BIND_NOW are linker features
+# that don't exist for PE (Windows) targets, so they're skipped there.
+# ---------------------------------------------------------------------------
+add_compile_options(-Wall -Wextra -Wpedantic)
 
-file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
-)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options($<$<CONFIG:Release,RelWithDebInfo>:-fstack-protector-strong>)
+    add_compile_definitions($<$<CONFIG:Release,RelWithDebInfo>:_FORTIFY_SOURCE=2>)
 
-file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
-)
+    if(NOT WIN32)
+        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-Wl,-z,relro,-z,now>)
+    endif()
+endif()
 
-file(GLOB_RECURSE FORMS CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui"
-)
+if(ENABLE_LTO AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT _ipo_supported OUTPUT _ipo_error)
+    if(_ipo_supported)
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+    else()
+        message(STATUS "LTO requested but not supported: ${_ipo_error}")
+    endif()
+endif()
 
-file(GLOB_RECURSE RESOURCES CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/*.qrc"
-)
+# ---------------------------------------------------------------------------
+# Dependencies
+# ---------------------------------------------------------------------------
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent LinguistTools)
+find_package(Sodium REQUIRED)
 
-set(TRANSLATIONS
-        lang/client_en_US.ts
-)
+qt_standard_project_setup()
 
-set(QM_FILES "")
-foreach(TS_FILE ${TRANSLATIONS})
-    get_filename_component(TS_NAME ${TS_FILE} NAME_WE)
-    set(QM_FILE "${CMAKE_CURRENT_BINARY_DIR}/${TS_NAME}.qm")
-    list(APPEND QM_FILES ${QM_FILE})
-
-    add_custom_command(
-            OUTPUT ${QM_FILE}
-            COMMAND lrelease ${CMAKE_SOURCE_DIR}/${TS_FILE} -qm ${QM_FILE}
-            DEPENDS ${CMAKE_SOURCE_DIR}/${TS_FILE}
-            COMMENT "Compiling translation ${TS_FILE}"
-    )
-endforeach()
-
-add_custom_target(Translations ALL DEPENDS ${QM_FILES})
+# ---------------------------------------------------------------------------
+# Sources
+# ---------------------------------------------------------------------------
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
+file(GLOB_RECURSE FORMS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui")
+file(GLOB_RECURSE RESOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.qrc")
 
 set(CMAKE_AUTOUIC_SEARCH_PATHS
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
@@ -63,14 +83,9 @@ qt_add_executable(SynapSYS_Client
         ${RESOURCES}
 )
 
-add_dependencies(SynapSYS_Client Translations)
-
-foreach(QM_FILE ${QM_FILES})
-    add_custom_command(TARGET SynapSYS_Client POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy ${QM_FILE} $<TARGET_FILE_DIR:SynapSYS_Client>
-            COMMENT "Copying ${QM_FILE} to output directory"
-    )
-endforeach()
+# Suppresses the console window on Windows; the WIN32_EXECUTABLE target
+# property is simply ignored on other platforms, so this is safe everywhere.
+set_target_properties(SynapSYS_Client PROPERTIES WIN32_EXECUTABLE TRUE)
 
 target_include_directories(SynapSYS_Client PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -85,20 +100,110 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Widgets
         Qt6::Svg
         Qt6::Concurrent
-        sodium
+        Sodium::sodium
 )
 
-# Copy assets
+# ---------------------------------------------------------------------------
+# Translations
+# ---------------------------------------------------------------------------
+set(TRANSLATIONS lang/client_en_US.ts)
+
+# Qt6::lrelease is an imported executable target provided by the
+# LinguistTools component - resolves correctly for both native and
+# cross (mingw) Qt kits, unlike guessing a path with find_program().
+set(QM_FILES "")
+foreach(TS_FILE ${TRANSLATIONS})
+    get_filename_component(TS_NAME ${TS_FILE} NAME_WE)
+    set(QM_FILE "${CMAKE_CURRENT_BINARY_DIR}/${TS_NAME}.qm")
+    list(APPEND QM_FILES ${QM_FILE})
+
+    add_custom_command(
+            OUTPUT ${QM_FILE}
+            COMMAND Qt6::lrelease ${CMAKE_SOURCE_DIR}/${TS_FILE} -qm ${QM_FILE}
+            DEPENDS ${CMAKE_SOURCE_DIR}/${TS_FILE}
+            COMMENT "Compiling translation ${TS_FILE}"
+    )
+endforeach()
+
+add_custom_target(Translations ALL DEPENDS ${QM_FILES})
+add_dependencies(SynapSYS_Client Translations)
+
+foreach(QM_FILE ${QM_FILES})
+    add_custom_command(TARGET SynapSYS_Client POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy ${QM_FILE} $<TARGET_FILE_DIR:SynapSYS_Client>
+            COMMENT "Copying ${QM_FILE} to output directory"
+    )
+endforeach()
+
+# ---------------------------------------------------------------------------
+# Assets
+#
+# Note: dark.qss / icon.png / emojis.json / smile.svg are all embedded via
+# resources.qrc and loaded at runtime from Qt's virtual ":/" filesystem, so
+# this copy is not required for the app to run - it's kept for convenience
+# (e.g. external tools/scripts that expect a plain assets/ dir next to the
+# binary) and is safe to remove if you don't need it.
+# ---------------------------------------------------------------------------
+add_custom_command(TARGET SynapSYS_Client POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:SynapSYS_Client>/assets
+        COMMENT "Copying assets"
+)
+
+# ---------------------------------------------------------------------------
+# Install
+# ---------------------------------------------------------------------------
+include(GNUInstallDirs)
+
 if(WIN32)
-    add_custom_command(TARGET SynapSYS_Client POST_BUILD
-            COMMAND xcopy /E /I /Y "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:SynapSYS_Client>/assets" > nul
-            COMMENT "Copying assets (Windows)"
-    )
+    install(TARGETS SynapSYS_Client RUNTIME DESTINATION .)
+    install(FILES ${QM_FILES} DESTINATION .)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/assets/ DESTINATION assets)
 else()
-    add_custom_command(TARGET SynapSYS_Client POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            ${CMAKE_SOURCE_DIR}/assets
-            $<TARGET_FILE_DIR:SynapSYS_Client>/assets
-            COMMENT "Copying assets"
+    install(TARGETS SynapSYS_Client RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES ${QM_FILES} DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/translations)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/assets/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/assets)
+    if(EXISTS ${CMAKE_SOURCE_DIR}/packaging/linux/synapsys.desktop)
+        install(FILES packaging/linux/synapsys.desktop
+                DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+        install(FILES assets/icon.png
+                DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
+                RENAME synapsys.png)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Windows DLL deployment (windeployqt)
+#
+# Only meaningful for a native Windows build (run inside your VM), or when
+# `windeployqt` is reachable via Wine on Linux. Wire this up as its own
+# build target rather than a POST_BUILD step so a plain `cmake --build`
+# doesn't require windeployqt to be present.
+# ---------------------------------------------------------------------------
+if(WIN32)
+    find_program(WINDEPLOYQT_EXECUTABLE
+            NAMES windeployqt windeployqt6
+            HINTS "${Qt6_DIR}/../../../bin"
     )
+    if(WINDEPLOYQT_EXECUTABLE)
+        add_custom_target(windeployqt
+                COMMAND ${WINDEPLOYQT_EXECUTABLE}
+                --release
+                --no-translations
+                $<TARGET_FILE:SynapSYS_Client>
+                DEPENDS SynapSYS_Client
+                COMMENT "Running windeployqt to bundle Qt runtime DLLs"
+        )
+    else()
+        message(STATUS "windeployqt not found - 'windeployqt' target unavailable. "
+                "Run it manually from the Qt kit's bin/ dir after building.")
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Packaging (CPack)
+# ---------------------------------------------------------------------------
+if(ENABLE_PACKAGING)
+    include(Packaging)
 endif()
