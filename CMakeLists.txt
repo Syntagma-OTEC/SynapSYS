@@ -15,101 +15,20 @@ add_link_options(-Wl,-z,relro,-z,now)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent)
 
-set(SOURCES
-        src/main.cpp
-        src/ui/MainWindow.cpp
-        src/ui/components/dialogs/EditProfileDialog.cpp
-        src/ui/components/dialogs/RegistrationSuccessDialog.cpp
-        src/model/qt/UiMessageModel.cpp
-        src/controllers/MessageController.cpp
-        src/network/SocketManager.cpp
-        src/ui/components/dialogs/ChannelManagerDialog.cpp
-        src/ui/components/DynQTextEdit.cpp
-        src/ui/components/UiMessageView.cpp
-        src/ui/components/UiMessageDelegate.cpp
-        src/ui/components/dialogs/RegisterDialog.cpp
-        src/controllers/UiController.cpp
-        src/ui/components/floatingElements/EmojiPicker/EmojiPicker.cpp
-        src/App.cpp
-        src/ui/components/dialogs/RecoveryDialog.cpp
-        src/controllers/EventController.cpp
-        src/controllers/AppController.cpp
-        src/model/qt/EmojiModel.cpp
-        src/ui/components/floatingElements/EmojiPicker/EmojiFilterProxy.cpp
-        src/ui/components/floatingElements/EmojiPicker/EmojiDelegate.cpp
-        src/ui/components/CenteredIconTabBar.cpp
-        src/ui/components/floatingElements/EmojiPicker/EmojiShortcodeMap.cpp
-        src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.cpp
-        src/ui/components/dialogs/ImageCropDialog.cpp
-        src/ui/components/ChannelTreeView.cpp
-        src/model/qt/AdminUserModel.cpp
-        src/ui/components/dialogs/ManageUsersDialog.cpp
-        src/ui/components/ServerCardDelegate.cpp
-        src/model/qt/UsersTreeModel.cpp
-        src/ui/components/UsersItemDelegate.cpp
-        src/ui/components/UsersTreeView.cpp
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
-set(HEADERS
-        src/ui/MainWindow.h
-        src/model/User.h
-        src/model/Message.h
-        src/ui/components/dialogs/EditProfileDialog.h
-        src/ui/components/dialogs/RegistrationSuccessDialog.h
-        src/utils/AuthUtils.h
-        src/utils/CoreUtils.h
-        src/utils/NCCrypt.h
-        src/network/SecureLayer.h
-        src/network/SecureProtocol.h
-        src/model/qt/UiMessageModel.h
-        src/network/SocketManager.h
-        src/controllers/MessageController.h
-        src/ui/components/dialogs/ChannelManagerDialog.h
-        src/ui/components/ChannelTreeView.h
-        src/controllers/UiController.h
-        src/ui/components/DynQTextEdit.h
-        src/ui/components/UiMessageView.h
-        src/ui/components/UiMessageDelegate.h
-        src/ui/components/dialogs/RegisterDialog.h
-        src/ui/components/floatingElements/EmojiPicker/EmojiPicker.h
-        src/App.h
-        src/utils/Bip39.h
-        src/ui/components/dialogs/RecoveryDialog.h
-        src/controllers/EventController.h
-        src/controllers/AppController.h
-        src/model/qt/EmojiModel.h
-        src/ui/components/floatingElements/EmojiPicker/EmojiFont.h
-        src/ui/components/floatingElements/EmojiPicker/EmojiFilterProxy.h
-        src/ui/components/floatingElements/EmojiPicker/EmojiDelegate.h
-        src/ui/components/floatingElements/EmojiPicker/EmojiShortcodeMap.h
-        src/ui/components/CenteredIconTabBar.h
-        src/ui/components/floatingElements/EmojiPicker/EmojiTextUtils.h
-        src/ui/components/dialogs/ImageCropDialog.h
-        src/model/qt/AdminUserModel.h
-        src/ui/components/dialogs/ManageUsersDialog.h
-        src/model/Role.h
-        src/network/ServerTrustStore.h
-        src/network/IdentityFingerprint.h
-        src/model/SavedServer.h
-        src/network/ServerManager.h
-        src/ui/components/dialogs/AddServerDialog.h
-        src/model/qt/ServerListModel.h
-        src/ui/components/ServerCardDelegate.h
-        src/ui/components/UsersTreeView.h
-        src/ui/components/UsersItemDelegate.h
-        src/model/qt/UsersTreeModel.h
-        src/utils/AvatarCache.h
+file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
 )
 
-
-set(FORMS
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/mainwindow.ui
-        src/ui/components/dialogs/editProfileDialog.ui
-        src/ui/components/dialogs/channelManagerDialog.ui
+file(GLOB_RECURSE FORMS CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui"
 )
 
-set(RESOURCES
-        resources.qrc
+file(GLOB_RECURSE RESOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/*.qrc"
 )
 
 set(TRANSLATIONS
