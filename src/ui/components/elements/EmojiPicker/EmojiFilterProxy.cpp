@@ -1,4 +1,4 @@
-#include "src/ui/components/elements/EmojiPicker/EmojiFilterProxy.h"
+#include "EmojiFilterProxy.h"
 #include "src/ui/components/models/EmojiModel.h"
 
 EmojiFilterProxy::EmojiFilterProxy(QObject *parent)

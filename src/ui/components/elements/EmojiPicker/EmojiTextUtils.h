@@ -11,9 +11,6 @@
 
 #pragma once
 
-#include <QString>
-#include <QSize>
-#include <QFont>
 #include <QTextLayout>
 
 namespace EmojiTextUtils {

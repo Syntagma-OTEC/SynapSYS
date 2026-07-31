@@ -1,8 +1,8 @@
-#include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
+#include "EmojiPicker.h"
+#include "EmojiFilterProxy.h"
+#include "EmojiDelegate.h"
+#include "EmojiFont.h"
 #include "src/ui/components/models/EmojiModel.h"
-#include "src/ui/components/elements/EmojiPicker/EmojiFilterProxy.h"
-#include "src/ui/components/delegates/EmojiDelegate.h"
-#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 
 #include <QPainter>
 #include <QScrollBar>
