@@ -26,6 +26,8 @@ UiController::~UiController() {
 void UiController::setupUiComponents() {
     ui->setupUi(mainWindow);
 
+    ui->menubar->hide();
+
     messageModel = new UiMessageModel(this);
     ui->listMessages->setModel(messageModel);
     ui->listMessages->setItemDelegate(new UiMessageDelegate(this));
@@ -124,6 +126,7 @@ void UiController::showChatUI() {
     ui->actionDisconnect->setEnabled(true);
     ui->actionEditConnection->setEnabled(false);
     ui->actionChangeProfile->setEnabled(true);
+    ui->menubar->show();
 
     if(!emojiPicker) {
         emojiPicker = new EmojiPicker(mainWindow);
@@ -142,6 +145,8 @@ void UiController::showAuthUI() {
     ui->actionDisconnect->setEnabled(false);
     ui->actionEditConnection->setEnabled(true);
     ui->actionChangeProfile->setEnabled(false);
+
+    ui->menubar->hide();
 
     if (emojiPicker) {
         emojiPicker->hide();

@@ -268,8 +268,11 @@ void MessageController::handleChannelHistory(const QJsonObject& obj) {
 }
 
 void MessageController::handleUserStatusUpdate(const QJsonObject& obj) {
-    QString msg = obj["message"].toString();
-    if (!msg.isEmpty()) {
+    QString event = obj["event"].toString();
+    QString username = obj["username"].toString();
+
+    if (event == "login") {
+        QString msg = QApplication::translate("MessageController", "label.loginMessage").arg(username);
         emit systemMessageReceived(msg);
     }
 }

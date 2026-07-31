@@ -147,7 +147,8 @@ void EventController::onUpdateFailed(const QString& error) {
 }
 
 void EventController::onLogoutReceived(const QString& message) {
-    ui->txtSysMsg->append(message);
+    QString formatted = message.arg(appController->currentUser().username());
+    ui->txtSysMsg->append(formatted);
     uiController->showAuthUI();
 }
 

@@ -376,6 +376,16 @@ Continue?
             <source>messageBox.tooManyAttempts.error</source>
             <translation>You have been rate-limited. Too many attempts.</translation>
         </message>
+
+        <message>
+            <source>label.logoutMessage</source>
+            <translation>%1 has disconnected</translation>
+        </message>
+
+        <message>
+            <source>label.loginMessage</source>
+            <translation>%1 has connected</translation>
+        </message>
     </context>
 
     <context>
