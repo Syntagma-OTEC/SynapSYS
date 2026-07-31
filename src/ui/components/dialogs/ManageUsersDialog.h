@@ -28,6 +28,7 @@ private:
     QString currentUserRole_;
     QTableView* table_;
     QPushButton *btnPromote_, *btnDemote_, *btnKick_, *btnBan_, *btnUnban_, *btnDelete_;
+    bool isAdmin_ = false;
 
     QString selectedUserId() const;
     bool selectedIsSelf() const;

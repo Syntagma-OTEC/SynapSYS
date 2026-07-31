@@ -149,6 +149,15 @@ Continue?
             <source>messageBox.trustCleared.body</source>
             <translation>Trust for "%1" has been cleared.</translation>
         </message>
+
+        <message>
+            <source>messageBox.languageLoadFailed.title</source>
+            <translation>Language Error</translation>
+        </message>
+        <message>
+            <source>messageBox.languageLoadFailed.body</source>
+            <translation>Failed to set selected language.</translation>
+        </message>
     </context>
 
     <context>
@@ -383,6 +392,10 @@ Continue?
         <message>
             <source>messageBox.tooManyAttempts.error</source>
             <translation>You have been rate-limited. Too many attempts.</translation>
+        </message>
+        <message>
+            <source>messageBox.actionFailed.error</source>
+            <translation>Invalid action.</translation>
         </message>
 
         <message>
@@ -817,6 +830,47 @@ Continue?
         <message>
             <source>label.zoomLabel</source>
             <translation>Zoom:</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>ManageUsersDialog</name>
+        <message>
+            <source>dialog.manageUsers.title</source>
+            <translation>User Management</translation>
+        </message>
+        <message>
+            <source>dialog.manageUsers.promote.button</source>
+            <translation>Promote to Moderator</translation>
+        </message>
+        <message>
+            <source>dialog.manageUsers.demote.button</source>
+            <translation>Demote</translation>
+        </message>
+        <message>
+            <source>dialog.manageUsers.kick.button</source>
+            <translation>Kick</translation>
+        </message>
+        <message>
+            <source>dialog.manageUsers.ban.button</source>
+            <translation>Ban</translation>
+        </message>
+        <message>
+            <source>dialog.manageUsers.unban.button</source>
+            <translation>Unban</translation>
+        </message>
+        <message>
+            <source>dialog.manageUsers.deleteAccount.button</source>
+            <translation>Delete Account</translation>
+        </message>
+
+        <message>
+            <source>messageBox.accountDelete.title</source>
+            <translation>Account Deletion Confirmation</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDelete.body</source>
+            <translation>Are you sure you want to delete this account? This action is not reversible.</translation>
         </message>
     </context>
 </TS>

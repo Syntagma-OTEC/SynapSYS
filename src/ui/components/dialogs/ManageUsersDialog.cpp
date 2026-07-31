@@ -9,11 +9,11 @@ ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, qint64 currentUserId
     : QDialog(parent), model_(model), currentUserId_(currentUserId), currentUserRole_(currentUserRole)
 {
     setObjectName("manageUsersDialog");
-    setWindowTitle(tr("Manage Users"));
+    setWindowTitle(tr("dialog.manageUsers.title"));
     setMinimumSize(720, 480);
     resize(760, 520);
 
-    bool isAdmin = (currentUserRole_ == "administrator");
+    isAdmin_ = (currentUserRole_ == "administrator");
 
     table_ = new QTableView(this);
     table_->setObjectName("userManagementTable");
@@ -24,18 +24,18 @@ ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, qint64 currentUserId
     table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     table_->verticalHeader()->setVisible(false);
     table_->setAlternatingRowColors(true);
-    if (!isAdmin) table_->hideColumn(3);
+    if (!isAdmin_) table_->hideColumn(3);
 
-    btnPromote_ = new QPushButton(tr("Promote to Moderator"), this);
-    btnDemote_  = new QPushButton(tr("Demote to Member"), this);
-    btnKick_    = new QPushButton(tr("Kick"), this);
-    btnBan_     = new QPushButton(tr("Ban"), this);
-    btnUnban_   = new QPushButton(tr("Unban"), this);
-    btnDelete_  = new QPushButton(tr("Delete Account"), this);
+    btnPromote_ = new QPushButton(tr("dialog.manageUsers.promote.button"), this);
+    btnDemote_  = new QPushButton(tr("dialog.manageUsers.demote.button"), this);
+    btnKick_    = new QPushButton(tr("dialog.manageUsers.kick.button"), this);
+    btnBan_     = new QPushButton(tr("dialog.manageUsers.ban.button"), this);
+    btnUnban_   = new QPushButton(tr("dialog.manageUsers.unban.button"), this);
+    btnDelete_  = new QPushButton(tr("dialog.manageUsers.deleteAccount.button"), this);
 
-    btnPromote_->setVisible(isAdmin);
-    btnDemote_->setVisible(isAdmin);
-    btnDelete_->setVisible(isAdmin);
+    btnPromote_->setVisible(isAdmin_);
+    btnDemote_->setVisible(isAdmin_);
+    btnDelete_->setVisible(isAdmin_);
 
     auto* btnLayout = new QHBoxLayout();
     for (auto* b : {btnPromote_, btnDemote_, btnKick_, btnBan_, btnUnban_, btnDelete_}) {
@@ -81,16 +81,35 @@ bool ManageUsersDialog::selectedIsBanned() const {
 }
 
 void ManageUsersDialog::updateButtonStates() {
-    bool hasSelection = !table_->selectionModel()->selectedRows().isEmpty();
+    auto rows = table_->selectionModel()->selectedRows();
+    bool hasSelection = !rows.isEmpty();
     bool self = selectedIsSelf();
     bool banned = selectedIsBanned();
     bool outranked = selectedOutranksActor();
 
-    btnPromote_->setEnabled(hasSelection && !self && !outranked);
-    btnDemote_->setEnabled(hasSelection && !self && !outranked);
+    const QString targetRole = hasSelection
+        ? model_->data(rows.first(), AdminUserModel::RoleFieldRole).toString()
+        : QString();
+
+    const bool isModerator = (targetRole == "moderator");
+    const bool isMember    = (targetRole == "member");
+    // Administrators (or any other role outside the two-tier toggle) show neither.
+
+    // Promote/Demote: only one is ever shown, matching the target's current role.
+    btnPromote_->setVisible(isAdmin_ && (!hasSelection || isMember));
+    btnDemote_->setVisible(isAdmin_ && hasSelection && isModerator);
+
+    btnPromote_->setEnabled(hasSelection && !self && !outranked && isMember);
+    btnDemote_->setEnabled(hasSelection && !self && !outranked && isModerator);
+
+    // Ban/Unban: only one is ever shown, matching the target's banned state.
+    btnBan_->setVisible(!hasSelection || !banned);
+    btnUnban_->setVisible(hasSelection && banned);
+
+    btnBan_->setEnabled(hasSelection && !self && !outranked && !banned);
+    btnUnban_->setEnabled(hasSelection && !outranked && banned);
+
     btnKick_->setEnabled(hasSelection && !self && !outranked);
-    btnBan_->setEnabled(hasSelection && !self && !banned && !outranked);
-    btnUnban_->setEnabled(hasSelection && banned && !outranked);
     btnDelete_->setEnabled(hasSelection && !self && !outranked);
 }
 
@@ -101,8 +120,8 @@ void ManageUsersDialog::onBan()     { emit requestUserAction("ban", selectedUser
 void ManageUsersDialog::onUnban()   { emit requestUserAction("unban", selectedUserId()); }
 
 void ManageUsersDialog::onDelete() {
-    if (QMessageBox::question(this, tr("Delete Account"),
-            tr("This permanently deletes the account. Continue?")) == QMessageBox::Yes) {
+    if (QMessageBox::question(this, tr("messageBox.accountDelete.title"),
+            tr("messageBox.accountDelete.body")) == QMessageBox::Yes) {
         emit requestUserAction("delete", selectedUserId());
     }
 }

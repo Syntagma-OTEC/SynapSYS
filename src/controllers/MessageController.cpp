@@ -114,6 +114,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"INVITE_ALREADY_USED","messageBox.inviteAlreadyUsed.error"},
         {"INVITE_INVALID",     "messageBox.inviteInvalid.error"},
         {"TOO_MANY_ATTEMPTS",  "messageBox.tooManyAttempts.error"},
+        {"ACTION_FAILED",      "messageBox.actionFailed.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;

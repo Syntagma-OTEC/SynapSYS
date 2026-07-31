@@ -149,6 +149,15 @@
             <source>messageBox.trustCleared.body</source>
             <translation>Das Vertrauen für „%1" wurde zurückgesetzt.</translation>
         </message>
+
+        <message>
+            <source>messageBox.languageLoadFailed.title</source>
+            <translation>Spracheinstellungsfehler</translation>
+        </message>
+        <message>
+            <source>messageBox.languageLoadFailed.body</source>
+            <translation>Ein Fehler ist beim laden der ausgewählten Sprache aufgetreten.</translation>
+        </message>
     </context>
 
     <context>
@@ -383,6 +392,10 @@
         <message>
             <source>messageBox.tooManyAttempts.error</source>
             <translation>Du wurdest ratenbegrenzt. Zu viele Versuche.</translation>
+        </message>
+        <message>
+            <source>messageBox.actionFailed.error</source>
+            <translation>Ungültige Aktion</translation>
         </message>
 
         <message>
@@ -817,6 +830,55 @@
         <message>
             <source>label.zoomLabel</source>
             <translation>Zoom:</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>ManageUsersDialog</name>
+
+        <message>
+            <source>dialog.manageUsers.title</source>
+            <translation>Benutzerverwaltung</translation>
+        </message>
+
+        <message>
+            <source>dialog.manageUsers.promote.button</source>
+            <translation>Zum Moderator befördern</translation>
+        </message>
+
+        <message>
+            <source>dialog.manageUsers.demote.button</source>
+            <translation>Zurückstufen</translation>
+        </message>
+
+        <message>
+            <source>dialog.manageUsers.kick.button</source>
+            <translation>Kicken</translation>
+        </message>
+
+        <message>
+            <source>dialog.manageUsers.ban.button</source>
+            <translation>Sperren</translation>
+        </message>
+
+        <message>
+            <source>dialog.manageUsers.unban.button</source>
+            <translation>Entsperren</translation>
+        </message>
+
+        <message>
+            <source>dialog.manageUsers.deleteAccount.button</source>
+            <translation>Konto löschen</translation>
+        </message>
+
+        <message>
+            <source>messageBox.accountDelete.title</source>
+            <translation>Bestätigung der Kontolöschung</translation>
+        </message>
+
+        <message>
+            <source>messageBox.accountDelete.body</source>
+            <translation>Bist du sicher, dass du dieses Konto löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.</translation>
         </message>
     </context>
 </TS>

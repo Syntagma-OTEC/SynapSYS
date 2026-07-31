@@ -116,6 +116,8 @@ void UiController::updateAdminMenu(const User& user) {
 
     ui->actionManageUsers->setVisible(isModOrAbove);
     ui->actionManageUsers->setEnabled(isModOrAbove);
+
+    ui->txtSysMsg->setVisible(isModOrAbove);
 }
 
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
