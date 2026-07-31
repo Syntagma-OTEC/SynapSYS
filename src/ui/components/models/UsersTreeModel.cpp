@@ -1,4 +1,4 @@
-#include "src/ui/components/models/UsersTreeModel.h"
+#include "UsersTreeModel.h"
 #include <algorithm>
 #include <QJsonDocument>
 

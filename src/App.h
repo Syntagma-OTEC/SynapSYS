@@ -3,11 +3,7 @@
 #include "src/ui/MainWindow.h"
 
 #include <QApplication>
-#include <QLocale>
-#include <QTranslator>
-#include <QFile>
 #include <QFontDatabase>
-#include <QIcon>
 
 #include "src/i18n/TranslationManager.h"
 

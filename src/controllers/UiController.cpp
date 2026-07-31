@@ -1,4 +1,4 @@
-#include "src/controllers/UiController.h"
+#include "UiController.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"

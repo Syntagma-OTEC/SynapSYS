@@ -1,4 +1,4 @@
-#include "src/ui/components/delegates/ServerCardDelegate.h"
+#include "ServerCardDelegate.h"
 #include "src/ui/components/models/ServerListModel.h"
 #include "src/utils/AvatarCache.h"
 #include <QPainter>

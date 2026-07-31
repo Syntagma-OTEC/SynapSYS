@@ -1,4 +1,4 @@
-#include "src/controllers/EventController.h"
+#include "EventController.h"
 #include "ui_mainwindow.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"

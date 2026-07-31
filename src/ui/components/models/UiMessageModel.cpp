@@ -1,4 +1,4 @@
-#include "src/ui/components/models/UiMessageModel.h"
+#include "UiMessageModel.h"
 
 UiMessageModel::UiMessageModel(QObject *parent)
     : QAbstractListModel(parent)

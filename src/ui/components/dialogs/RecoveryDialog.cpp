@@ -1,12 +1,12 @@
-#include "src/ui/components/dialogs/RecoveryDialog.h"
+#include "RecoveryDialog.h"
 #include "src/utils/AuthUtils.h"
 #include "src/utils/Bip39.h"
-#include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
 #include <QMessageBox>
 #include <QLabel>
 #include <QRegularExpression>
+#include <QPushButton>
 
 using namespace synapsys::crypto;
 

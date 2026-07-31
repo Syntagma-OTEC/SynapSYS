@@ -1,9 +1,7 @@
-#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "UiMessageDelegate.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QPainter>
-#include <QPainterPath>
-#include <QTextOption>
 #include <QEvent>
 #include <QMouseEvent>
 #include <algorithm>

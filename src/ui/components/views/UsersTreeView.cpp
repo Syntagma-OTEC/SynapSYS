@@ -1,4 +1,4 @@
-#include "src/ui/components/views/UsersTreeView.h"
+#include "UsersTreeView.h"
 #include "src/ui/components/delegates/UsersItemDelegate.h"
 
 UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {

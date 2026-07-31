@@ -1,4 +1,4 @@
-#include "src/ui/components/dialogs/LanguageDialog.h"
+#include "LanguageDialog.h"
 #include "src/i18n/TranslationManager.h"
 
 #include <QVBoxLayout>

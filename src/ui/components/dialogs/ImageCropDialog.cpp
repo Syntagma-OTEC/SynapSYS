@@ -1,10 +1,8 @@
-#include "src/ui/components/dialogs/ImageCropDialog.h"
+#include "ImageCropDialog.h"
 
 #include <QPainter>
 #include <QPainterPath>
-#include <QWheelEvent>
 #include <QMouseEvent>
-#include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QSlider>
 #include <QLabel>

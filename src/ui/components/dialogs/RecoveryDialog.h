@@ -9,10 +9,8 @@
 #include <QDialog>
 #include <QLineEdit>
 #include <QTabWidget>
-#include <QPushButton>
 #include <QTextEdit>
 #include <QLabel>
-#include <QStackedWidget>
 
 /**
  * @class RecoveryDialog

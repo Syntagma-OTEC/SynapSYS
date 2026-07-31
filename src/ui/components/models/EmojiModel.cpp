@@ -1,4 +1,4 @@
-#include "src/ui/components/models/EmojiModel.h"
+#include "EmojiModel.h"
 
 #include <QFile>
 #include <QJsonArray>

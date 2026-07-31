@@ -16,8 +16,8 @@
 
 #include "src/model/User.h"
 #include "src/model/Message.h"
-#include "src/controllers/UiController.h"
-#include "src/controllers/MessageController.h"
+#include "UiController.h"
+#include "MessageController.h"
 #include "src/network/SocketManager.h"
 #include "src/network/ServerManager.h"
 #include "src/ui/components/dialogs/EditProfileDialog.h"

@@ -9,8 +9,6 @@
 
 #include <QDialog>
 #include <QLineEdit>
-#include <QPushButton>
-#include <QFormLayout>
 
 /**
  * @class RegisterDialog

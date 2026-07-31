@@ -16,9 +16,9 @@
 #include <QJsonObject>
 #include <QStandardItem>
 
-#include "src/controllers/AppController.h"
-#include "src/controllers/MessageController.h"
-#include "src/controllers/UiController.h"
+#include "AppController.h"
+#include "MessageController.h"
+#include "UiController.h"
 #include "src/model/User.h"
 #include "src/model/Message.h"
 #include "src/network/SocketManager.h"

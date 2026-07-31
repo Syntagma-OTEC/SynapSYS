@@ -1,4 +1,4 @@
-#include "src/i18n/TranslationManager.h"
+#include "TranslationManager.h"
 
 #include <QApplication>
 #include <QSettings>

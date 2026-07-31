@@ -11,10 +11,10 @@
 
 #pragma once
 
-#include <QLabel>
 #include <QLineEdit>
 #include <QDialog>
 #include <QPixmap>
+#include <QLabel>
 
 #include "src/network/SocketManager.h"
 #include "src/model/User.h"

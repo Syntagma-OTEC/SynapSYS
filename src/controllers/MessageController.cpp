@@ -1,4 +1,4 @@
-#include "src/controllers/MessageController.h"
+#include "MessageController.h"
 
 #include <QApplication>
 

@@ -1,4 +1,4 @@
-#include "src/network/SocketManager.h"
+#include "SocketManager.h"
 
 #include <QApplication>
 

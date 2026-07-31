@@ -1,7 +1,9 @@
-#include "src/ui/components/dialogs/RegisterDialog.h"
+#include "RegisterDialog.h"
 #include "src/utils/AuthUtils.h"
 #include <QVBoxLayout>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QFormLayout>
 
 RegisterDialog::RegisterDialog(QWidget* parent)
     : QDialog(parent),

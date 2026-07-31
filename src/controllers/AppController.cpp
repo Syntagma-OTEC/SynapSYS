@@ -1,4 +1,4 @@
-#include "src/controllers/AppController.h"
+#include "AppController.h"
 
 #include <memory>
 

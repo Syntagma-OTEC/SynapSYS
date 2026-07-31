@@ -5,7 +5,7 @@
  * @author SashexSRB
  */
 
-#include "src/ui/MainWindow.h"
+#include "MainWindow.h"
 
 #include <QInputDialog>
 
