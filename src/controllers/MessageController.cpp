@@ -1,10 +1,10 @@
-#include "MessageController.h"
+#include "src/controllers/MessageController.h"
 
 #include <QApplication>
 
-#include "../utils/NCCrypt.h"
-#include "../ui/components/models/UiMessageModel.h"
-#include "qjsonarray.h"
+#include "src/utils/NCCrypt.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QListView>
 

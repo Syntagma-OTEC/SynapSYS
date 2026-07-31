@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/MainWindow.h"
+#include "src/ui/MainWindow.h"
 
 #include <QApplication>
 #include <QLocale>
@@ -9,7 +9,7 @@
 #include <QFontDatabase>
 #include <QIcon>
 
-#include "i18n/TranslationManager.h"
+#include "src/i18n/TranslationManager.h"
 
 class App : public QApplication {
     Q_OBJECT

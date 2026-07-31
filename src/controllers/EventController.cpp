@@ -1,13 +1,13 @@
-#include "EventController.h"
+#include "src/controllers/EventController.h"
 #include "ui_mainwindow.h"
-#include "../ui/components/dialogs/RegistrationSuccessDialog.h"
-#include "../ui/components/models/UiMessageModel.h"
+#include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
+#include "src/ui/components/models/UiMessageModel.h"
 #include <QMessageBox>
 #include <QDebug>
 #include <QStandardItem>
 
-#include "../ui/components/delegates/UiMessageDelegate.h"
-#include "../utils/NCCrypt.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/utils/NCCrypt.h"
 
 
 using synapsys::controller::EventController;

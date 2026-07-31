@@ -16,13 +16,13 @@
 #include <QJsonObject>
 #include <QStandardItem>
 
-#include "AppController.h"
-#include "MessageController.h"
-#include "UiController.h"
-#include "../model/User.h"
-#include "../model/Message.h"
-#include "../network/SocketManager.h"
-#include "../ui/components/dialogs/RegistrationSuccessDialog.h"
+#include "src/controllers/AppController.h"
+#include "src/controllers/MessageController.h"
+#include "src/controllers/UiController.h"
+#include "src/model/User.h"
+#include "src/model/Message.h"
+#include "src/network/SocketManager.h"
+#include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 
 using synapsys::model::User;
 using synapsys::model::Message;

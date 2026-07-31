@@ -1,4 +1,4 @@
-#include "UsersItemDelegate.h"
+#include "src/ui/components/delegates/UsersItemDelegate.h"
 #include <QPainter>
 #include <QPainterPath>
 

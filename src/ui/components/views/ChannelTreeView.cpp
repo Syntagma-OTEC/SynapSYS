@@ -1,4 +1,4 @@
-#include "ChannelTreeView.h"
+#include "src/ui/components/views/ChannelTreeView.h"
 
 #include <QPainter>
 #include <QStyleOptionViewItem>

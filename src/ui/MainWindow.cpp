@@ -5,16 +5,16 @@
  * @author SashexSRB
  */
 
-#include "MainWindow.h"
+#include "src/ui/MainWindow.h"
 
 #include <QInputDialog>
 
 #include "ui_mainwindow.h"
-#include "../ui/components/DynQTextEdit.h"
+#include "src/ui/components/DynQTextEdit.h"
 #include <QPushButton>
-#include "../i18n/TranslationManager.h"
+#include "src/i18n/TranslationManager.h"
 
-#include "components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
 #include <QScrollBar>
 
 MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, QWidget* parent)

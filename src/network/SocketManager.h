@@ -8,10 +8,10 @@
 
 #include <QTcpSocket>
 #include <QObject>
-#include "../controllers/MessageController.h"
-#include "SecureLayer.h"
-#include "SecureProtocol.h"
-#include "ServerTrustStore.h"
+#include "src/controllers/MessageController.h"
+#include "src/network/SecureLayer.h"
+#include "src/network/SecureProtocol.h"
+#include "src/network/ServerTrustStore.h"
 
 using synapsys::controller::MessageController;
 using synapsys::network::SecureLayer;

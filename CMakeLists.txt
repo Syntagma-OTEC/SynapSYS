@@ -89,7 +89,6 @@ set_target_properties(SynapSYS_Client PROPERTIES WIN32_EXECUTABLE TRUE)
 
 target_include_directories(SynapSYS_Client PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/components
         ${CMAKE_CURRENT_BINARY_DIR}
 )
 

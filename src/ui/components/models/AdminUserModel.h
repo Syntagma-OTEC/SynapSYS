@@ -5,7 +5,7 @@
 #include <QJsonArray>
 #include <QDateTime>
 #include <QVector>
-#include "../../model/Role.h"
+#include "src/model/Role.h"
 
 using synapsys::model::Role;
 using synapsys::model::roleFromString;

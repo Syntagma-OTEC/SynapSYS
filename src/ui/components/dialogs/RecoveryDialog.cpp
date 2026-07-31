@@ -1,6 +1,6 @@
-#include "RecoveryDialog.h"
-#include "../../../utils/AuthUtils.h"
-#include "../../../utils/Bip39.h"
+#include "src/ui/components/dialogs/RecoveryDialog.h"
+#include "src/utils/AuthUtils.h"
+#include "src/utils/Bip39.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>

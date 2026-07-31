@@ -16,8 +16,8 @@
 #include <QDialog>
 #include <QPixmap>
 
-#include "../../../network/SocketManager.h"
-#include "../../../model/User.h"
+#include "src/network/SocketManager.h"
+#include "src/model/User.h"
 
 using synapsys::model::User;
 using synapsys::network::SocketManager;

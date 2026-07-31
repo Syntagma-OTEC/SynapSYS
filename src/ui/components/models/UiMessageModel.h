@@ -10,7 +10,7 @@
 #include <QFile>
 #include <QDir>
 #include <QTimer>
-#include "../../model/Message.h"
+#include "src/model/Message.h"
 
 using synapsys::model::Message;
 

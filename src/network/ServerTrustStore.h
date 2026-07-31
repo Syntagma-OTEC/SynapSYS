@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "IdentityFingerprint.h"
+#include "src/network/IdentityFingerprint.h"
 
 #include <sodium.h>
 #include <QByteArray>

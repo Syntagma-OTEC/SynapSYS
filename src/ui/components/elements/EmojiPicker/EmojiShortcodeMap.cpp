@@ -1,4 +1,4 @@
-#include "EmojiShortcodeMap.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
 
 #include <QFile>
 #include <QJsonArray>

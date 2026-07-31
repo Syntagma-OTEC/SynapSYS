@@ -3,7 +3,7 @@
 #include <QStyledItemDelegate>
 #include <QHash>
 #include <QPixmap>
-#include "../models/UsersTreeModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
 
 class UsersItemDelegate : public QStyledItemDelegate {
     Q_OBJECT

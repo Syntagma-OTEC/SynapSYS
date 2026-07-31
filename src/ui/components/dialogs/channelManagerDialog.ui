@@ -95,7 +95,7 @@
   <customwidget>
    <class>ChannelTreeView</class>
    <extends>QTreeView</extends>
-   <header location="global">ChannelTreeView.h</header>
+   <header>src/ui/components/views/ChannelTreeView.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

@@ -14,16 +14,16 @@
 #include <QMainWindow>
 #include <QModelIndex>
 
-#include "../model/User.h"
-#include "../model/Message.h"
-#include "../controllers/UiController.h"
-#include "../controllers/MessageController.h"
-#include "../network/SocketManager.h"
-#include "../network/ServerManager.h"
-#include "../ui/components/dialogs/EditProfileDialog.h"
-#include "../ui/components/dialogs/AddServerDialog.h"
-#include "../ui/components/models/ServerListModel.h"
-#include "../i18n/TranslationManager.h"
+#include "src/model/User.h"
+#include "src/model/Message.h"
+#include "src/controllers/UiController.h"
+#include "src/controllers/MessageController.h"
+#include "src/network/SocketManager.h"
+#include "src/network/ServerManager.h"
+#include "src/ui/components/dialogs/EditProfileDialog.h"
+#include "src/ui/components/dialogs/AddServerDialog.h"
+#include "src/ui/components/models/ServerListModel.h"
+#include "src/i18n/TranslationManager.h"
 #include <QTimer>
 #include <QMap>
 #include <QSettings>

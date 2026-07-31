@@ -1,15 +1,15 @@
-#include "UiMessageDelegate.h"
-#include "../../../utils/AvatarCache.h"
-#include "../models/UiMessageModel.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/utils/AvatarCache.h"
+#include "src/ui/components/models/UiMessageModel.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QTextOption>
 #include <QEvent>
 #include <QMouseEvent>
 #include <algorithm>
-#include "../elements/EmojiPicker/EmojiTextUtils.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiTextUtils.h"
 #include <QTextLayout>
-#include "../../../model/Role.h"
+#include "src/model/Role.h"
 
 using namespace synapsys::model;
 

@@ -1,4 +1,4 @@
-#include "AdminUserModel.h"
+#include "src/ui/components/models/AdminUserModel.h"
 #include <QJsonDocument>
 
 QVariant AdminUserModel::headerData(int section, Qt::Orientation orientation, int role) const {

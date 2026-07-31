@@ -1,4 +1,4 @@
-#include "App.h"
+#include "src/App.h"
 #include <QMessageBox>
 
 App::App(int &argc, char **argv) : QApplication(argc, argv), translationManager_(this) {}

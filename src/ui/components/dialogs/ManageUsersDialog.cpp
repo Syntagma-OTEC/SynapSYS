@@ -1,4 +1,4 @@
-#include "ManageUsersDialog.h"
+#include "src/ui/components/dialogs/ManageUsersDialog.h"
 #include "src/model/Role.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>

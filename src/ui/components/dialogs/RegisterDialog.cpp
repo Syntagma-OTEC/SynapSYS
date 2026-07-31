@@ -1,5 +1,5 @@
-#include "RegisterDialog.h"
-#include "../../../utils/AuthUtils.h"
+#include "src/ui/components/dialogs/RegisterDialog.h"
+#include "src/utils/AuthUtils.h"
 #include <QVBoxLayout>
 #include <QMessageBox>
 

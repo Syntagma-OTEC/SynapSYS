@@ -1,4 +1,4 @@
-#include "RegistrationSuccessDialog.h"
+#include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>

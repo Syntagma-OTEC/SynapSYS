@@ -1,13 +1,13 @@
-#include "AppController.h"
+#include "src/controllers/AppController.h"
 
 #include <memory>
 
 #include "ui_mainwindow.h"
-#include "../utils/AuthUtils.h"
-#include "../ui/components/dialogs/RegisterDialog.h"
-#include "../ui/components/dialogs/RecoveryDialog.h"
-#include "../ui/components/models/UiMessageModel.h"
-#include "../ui/components/dialogs/ChannelManagerDialog.h"
+#include "src/utils/AuthUtils.h"
+#include "src/ui/components/dialogs/RegisterDialog.h"
+#include "src/ui/components/dialogs/RecoveryDialog.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/dialogs/ChannelManagerDialog.h"
 #include <QMessageBox>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -16,10 +16,10 @@
 #include <QScrollBar>
 #include <QTextCursor>
 
-#include "../ui/components/delegates/ServerCardDelegate.h"
-#include "../ui/components/delegates/UiMessageDelegate.h"
-#include "../utils/NCCrypt.h"
-#include "dialogs/LanguageDialog.h"
+#include "src/ui/components/delegates/ServerCardDelegate.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/utils/NCCrypt.h"
+#include "src/ui/components/dialogs/LanguageDialog.h"
 
 
 using synapsys::controller::AppController;

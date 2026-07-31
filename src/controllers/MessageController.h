@@ -14,9 +14,9 @@
 
 #pragma once
 
-#include "../model/User.h"
-#include "../model/Message.h"
-#include "../network/SecureProtocol.h"
+#include "src/model/User.h"
+#include "src/model/Message.h"
+#include "src/network/SecureProtocol.h"
 #include <QObject>
 #include <QJsonObject>
 #include <QMap>

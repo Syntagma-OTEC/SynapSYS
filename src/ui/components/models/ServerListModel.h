@@ -6,7 +6,7 @@
 #pragma once
 
 #include <QAbstractListModel>
-#include "../../network/ServerManager.h"
+#include "src/network/ServerManager.h"
 
 namespace synapsys::ui {
     class ServerListModel : public QAbstractListModel {

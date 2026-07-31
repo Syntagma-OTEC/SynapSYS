@@ -6,13 +6,13 @@
 
 #pragma once
 
-#include "../controllers/AppController.h"
-#include "../controllers/EventController.h"
-#include "../controllers/UiController.h"
-#include "../controllers/MessageController.h"
-#include "../network/SocketManager.h"
-#include "../model/User.h"
-#include "../i18n/TranslationManager.h"
+#include "src/controllers/AppController.h"
+#include "src/controllers/EventController.h"
+#include "src/controllers/UiController.h"
+#include "src/controllers/MessageController.h"
+#include "src/network/SocketManager.h"
+#include "src/model/User.h"
+#include "src/i18n/TranslationManager.h"
 #include <QMainWindow>
 
 using synapsys::model::User;

@@ -1,4 +1,4 @@
-#include "ChannelManagerDialog.h"
+#include "src/ui/components/dialogs/ChannelManagerDialog.h"
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QJsonDocument>

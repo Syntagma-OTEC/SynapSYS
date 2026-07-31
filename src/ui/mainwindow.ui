@@ -454,22 +454,22 @@
   <customwidget>
    <class>UiMessageView</class>
    <extends>QListView</extends>
-   <header>UiMessageView.h</header>
+   <header>src/ui/components/views/UiMessageView.h</header>
   </customwidget>
   <customwidget>
    <class>DynQTextEdit</class>
    <extends>QTextEdit</extends>
-   <header>DynQTextEdit.h</header>
+   <header>src/ui/components/DynQTextEdit.h</header>
   </customwidget>
   <customwidget>
    <class>ChannelTreeView</class>
    <extends>QTreeView</extends>
-   <header location="global">ChannelTreeView.h</header>
+   <header>src/ui/components/views/ChannelTreeView.h</header>
   </customwidget>
   <customwidget>
    <class>UsersTreeView</class>
    <extends>QTreeView</extends>
-   <header location="global">UsersTreeView.h</header>
+   <header>src/ui/components/views/UsersTreeView.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

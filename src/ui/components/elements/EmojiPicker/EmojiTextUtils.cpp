@@ -1,5 +1,5 @@
-#include "EmojiTextUtils.h"
-#include "EmojiFont.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiTextUtils.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 
 #include <QTextCharFormat>
 #include <QTextOption>

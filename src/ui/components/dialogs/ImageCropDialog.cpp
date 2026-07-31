@@ -1,4 +1,4 @@
-#include "ImageCropDialog.h"
+#include "src/ui/components/dialogs/ImageCropDialog.h"
 
 #include <QPainter>
 #include <QPainterPath>

@@ -1,6 +1,6 @@
-#include "EmojiDelegate.h"
-#include "../components/models/EmojiModel.h"
-#include "../elements/EmojiPicker/EmojiFont.h"
+#include "src/ui/components/delegates/EmojiDelegate.h"
+#include "src/ui/components/models/EmojiModel.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 
 #include <QPainter>
 

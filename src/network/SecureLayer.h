@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <QJsonDocument>
 #include <sys/socket.h>
-#include "SecureProtocol.h"
+#include "src/network/SecureProtocol.h"
 
 using synapsys::network::SecureRequest;
 

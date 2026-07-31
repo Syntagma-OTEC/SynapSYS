@@ -3,7 +3,7 @@
 #include <QDialog>
 #include <QTableView>
 #include <QPushButton>
-#include "../components/models/AdminUserModel.h"
+#include "src/ui/components/models/AdminUserModel.h"
 
 class ManageUsersDialog : public QDialog {
     Q_OBJECT

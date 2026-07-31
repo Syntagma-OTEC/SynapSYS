@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "../model/SavedServer.h"
+#include "src/model/SavedServer.h"
 #include <QVector>
 #include <QString>
 #include <QJsonDocument>

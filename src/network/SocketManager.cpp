@@ -1,12 +1,12 @@
-#include "SocketManager.h"
+#include "src/network/SocketManager.h"
 
 #include <QApplication>
 
-#include "../model/Message.h"
-#include "../utils/NCCrypt.h"
+#include "src/model/Message.h"
+#include "src/utils/NCCrypt.h"
 
-#include "../utils/Bip39.h"
-#include "../utils/AuthUtils.h"
+#include "src/utils/Bip39.h"
+#include "src/utils/AuthUtils.h"
 #include <QDebug>
 #include <sodium.h>
 

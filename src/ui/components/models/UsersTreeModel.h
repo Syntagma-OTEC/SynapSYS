@@ -3,7 +3,7 @@
 #include <QStandardItemModel>
 #include <QJsonObject>
 #include <QJsonArray>
-#include "../../model/Role.h"
+#include "src/model/Role.h"
 
 using synapsys::model::Role;
 using synapsys::model::roleFromString;

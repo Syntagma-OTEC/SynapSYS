@@ -1,4 +1,4 @@
-#include "CenteredIconTabBar.h"
+#include "src/ui/components/CenteredIconTabBar.h"
 
 #include <QStylePainter>
 #include <QStyleOptionTab>

@@ -8,7 +8,7 @@
 
 #include <string>
 #include <QCryptographicHash>
-#include "CoreUtils.h"
+#include "src/utils/CoreUtils.h"
 
 /**
  * @brief Hashes a password using SHA-256

@@ -1,6 +1,6 @@
-#include "DynQTextEdit.h"
-#include "elements/EmojiPicker/EmojiFont.h"
-#include "elements/EmojiPicker/EmojiShortcodeMap.h"
+#include "src/ui/components/DynQTextEdit.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
 
 #include <QTextCursor>
 #include <QTextCharFormat>
