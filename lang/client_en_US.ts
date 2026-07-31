@@ -753,6 +753,14 @@ Continue?
     </context>
 
     <context>
+        <name>AddServerDialog</name>
+        <message>
+            <source>dialog.addServer.title</source>
+            <translation>Add Server</translation>
+        </message>
+    </context>
+
+    <context>
         <name>EmojiPicker</name>
         <message>
             <source>placeholder.searchEmojis</source>

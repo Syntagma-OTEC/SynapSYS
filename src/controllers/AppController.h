@@ -26,6 +26,7 @@
 #include "TranslationManager.h"
 #include <QTimer>
 #include <QMap>
+#include <QSettings>
 
 using synapsys::ui::ServerListModel;
 
@@ -101,6 +102,7 @@ public slots:
     void onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
     void confirmAndDeleteMessage(const QModelIndex& index);
     void onChangeLanguageTriggered();
+    void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
 
 private:
     Ui::MainWindow*    ui;
@@ -136,6 +138,11 @@ private:
 
     ServerListModel* serverListModel = nullptr;
     QString selectedServerId() const;
+
+    QString lastSelectedServerId_;
+    static constexpr auto kLastServerSettingsKey = "ui/lastSelectedServer";
+
+    void restoreServerSelection();
 
     bool amTyping_ = false;
     QTimer* typingIdleTimer_ = nullptr;

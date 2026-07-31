@@ -95,6 +95,9 @@ void AppController::connectSignals() {
     ui->serverListView->setModel(serverListModel);
     ui->serverListView->setItemDelegate(new ServerCardDelegate(ui->serverListView));
 
+    connect(ui->serverListView->selectionModel(), &QItemSelectionModel::currentChanged,
+        this, &AppController::onServerSelectionChanged);
+
     connect(ui->serverListView, &QListView::customContextMenuRequested,
         this, &AppController::onServerContextMenuRequested);
 
@@ -546,6 +549,7 @@ void AppController::sendUserManagementAction(const QString &action, const QStrin
 
 void AppController::populateServerList() {
     serverListModel->refresh();
+    restoreServerSelection();
 }
 
 QString AppController::selectedServerId() const {
@@ -714,5 +718,40 @@ void AppController::onChangeLanguageTriggered() {
             QCoreApplication::translate("AppController", "messageBox.languageLoadFailed.title"),
             QCoreApplication::translate("AppController", "messageBox.languageLoadFailed.body")
         );
+    }
+}
+
+void AppController::onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous) {
+    Q_UNUSED(previous)
+
+    if (!current.isValid()) {
+        // Something invalidated the selection (model refresh, failed login, etc).
+        // Put it back instead of leaving the user with nothing selected.
+        if (!lastSelectedServerId_.isEmpty()) {
+            restoreServerSelection();
+        }
+        return;
+    }
+
+    lastSelectedServerId_ = current.data(ServerListModel::IdRole).toString();
+
+    QSettings settings;
+    settings.setValue(kLastServerSettingsKey, lastSelectedServerId_);
+}
+
+void AppController::restoreServerSelection() {
+    QString idToRestore = lastSelectedServerId_;
+
+    if (idToRestore.isEmpty()) {
+        QSettings settings;
+        idToRestore = settings.value(kLastServerSettingsKey).toString();
+    }
+
+    if (idToRestore.isEmpty()) return;
+
+    int row = serverListModel->rowForId(idToRestore);
+    if (row >= 0) {
+        ui->serverListView->setCurrentIndex(serverListModel->index(row));
+        lastSelectedServerId_ = idToRestore;
     }
 }

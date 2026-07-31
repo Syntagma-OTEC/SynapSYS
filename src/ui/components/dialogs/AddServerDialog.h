@@ -18,7 +18,8 @@ namespace synapsys::ui {
         Q_OBJECT
     public:
         explicit AddServerDialog(QWidget* parent = nullptr) : QDialog(parent) {
-            setWindowTitle(tr(" Add Server"));
+            setWindowTitle(QCoreApplication::translate("AddServerDialog", "dialog.addServer.title"));
+            setMinimumWidth(300);
 
             hostEdit = new QLineEdit(this);
             portSpin = new QSpinBox(this);
