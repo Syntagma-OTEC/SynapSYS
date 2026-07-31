@@ -21,8 +21,6 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, Q
     , messageController(new MessageController(
           uiController->getMessageModel(),
           ui->listMessages,
-          nullptr,
-          nullptr,
           this))
     , socketManager(new SocketManager(messageController, this))
     , appController(new AppController(

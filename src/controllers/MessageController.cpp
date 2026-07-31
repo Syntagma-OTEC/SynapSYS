@@ -42,15 +42,11 @@ namespace {
 MessageController::MessageController(
     UiMessageModel* messageModel,
     QListView* listMessages,
-    QStandardItem* activeUsers,
-    QStandardItem* offlineUsers,
     QObject* parent
 ) :
     QObject(parent),
     messageModel(messageModel),
-    listMessages(listMessages),
-    activeUsersItem(activeUsers),
-    offlineUsersItem(offlineUsers)
+    listMessages(listMessages)
 {}
 
 QString MessageController::getProfilePicture(const QString& username) const {

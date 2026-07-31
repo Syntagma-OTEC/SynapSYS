@@ -52,15 +52,11 @@ namespace synapsys::controller {
          *
          * @param messageModel Model responsible for storing chat messages.
          * @param listMessages List view displaying chat messages.
-         * @param activeUsers Root item representing active users.
-         * @param offlineUsers Root item representing offline users.
          * @param parent Optional QObject parent.
          */
         explicit MessageController(
             UiMessageModel* messageModel,
             QListView* listMessages,
-            QStandardItem* activeUsers,
-            QStandardItem* offlineUsers,
             QObject* parent = nullptr
         );
 
@@ -286,12 +282,6 @@ namespace synapsys::controller {
 
         /** @brief View displaying the message model. */
         QListView* listMessages;
-
-        /** @brief Root item representing active users in the user tree. */
-        QStandardItem* activeUsersItem;
-
-        /** @brief Root item representing offline users in the user tree. */
-        QStandardItem* offlineUsersItem;
 
         /** @brief Cache mapping usernames to profile picture identifiers. */
         QMap<QString, QString> profilePictureCache;
