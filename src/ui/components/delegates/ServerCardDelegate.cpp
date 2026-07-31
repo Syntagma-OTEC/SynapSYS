@@ -1,6 +1,6 @@
 #include "ServerCardDelegate.h"
-#include "../../model/qt/ServerListModel.h"
-#include "../../utils/AvatarCache.h"
+#include "../models/ServerListModel.h"
+#include "../../../utils/AvatarCache.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QCryptographicHash>

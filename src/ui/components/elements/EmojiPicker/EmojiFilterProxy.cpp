@@ -1,5 +1,5 @@
 #include "EmojiFilterProxy.h"
-#include "../../../../model/qt/EmojiModel.h"
+#include "../components/models/EmojiModel.h"
 
 EmojiFilterProxy::EmojiFilterProxy(QObject *parent)
     : QSortFilterProxyModel(parent) {

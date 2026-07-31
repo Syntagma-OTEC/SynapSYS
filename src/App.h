@@ -9,7 +9,7 @@
 #include <QFontDatabase>
 #include <QIcon>
 
-#include "controllers/TranslationManager.h"
+#include "i18n/TranslationManager.h"
 
 class App : public QApplication {
     Q_OBJECT

@@ -1,7 +1,7 @@
 #include "EmojiPicker.h"
-#include "../../../../model/qt/EmojiModel.h"
+#include "../components/models/EmojiModel.h"
 #include "EmojiFilterProxy.h"
-#include "EmojiDelegate.h"
+#include "../../delegates/EmojiDelegate.h"
 #include "EmojiFont.h"
 
 #include <QPainter>

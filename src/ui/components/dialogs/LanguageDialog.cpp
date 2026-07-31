@@ -1,5 +1,5 @@
 #include "LanguageDialog.h"
-#include "../../../controllers/TranslationManager.h"
+#include "../../i18n/TranslationManager.h"
 
 #include <QVBoxLayout>
 #include <QListWidget>

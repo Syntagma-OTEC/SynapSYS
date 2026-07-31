@@ -12,7 +12,7 @@
 #include "../controllers/MessageController.h"
 #include "../network/SocketManager.h"
 #include "../model/User.h"
-#include "../controllers/TranslationManager.h"
+#include "../i18n/TranslationManager.h"
 #include <QMainWindow>
 
 using synapsys::model::User;

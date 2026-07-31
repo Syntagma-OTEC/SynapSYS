@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QTreeView>
-#include "../../model/qt/UsersTreeModel.h"
+#include "../models/UsersTreeModel.h"
 
 class UsersTreeView : public QTreeView {
     Q_OBJECT

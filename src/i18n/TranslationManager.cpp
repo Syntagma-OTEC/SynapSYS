@@ -1,4 +1,4 @@
-#include "../controllers/TranslationManager.h"
+#include "TranslationManager.h"
 
 #include <QApplication>
 #include <QSettings>

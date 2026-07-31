@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include "src/model/qt/UiMessageModel.h"
+#include "../ui/components/models/UiMessageModel.h"
 #include "src/ui/components/DynQTextEdit.h"
 #include "dialogs/ChannelManagerDialog.h"
 #include <QMainWindow>
@@ -20,8 +20,8 @@
 #include <QStandardItemModel>
 #include "src/model/User.h"
 #include "dialogs/ManageUsersDialog.h"
-#include "src/model/qt/AdminUserModel.h"
-#include "src/model/qt/UsersTreeModel.h"
+#include "../ui/components/models/AdminUserModel.h"
+#include "../ui/components/models/UsersTreeModel.h"
 
 using synapsys::model::User;
 

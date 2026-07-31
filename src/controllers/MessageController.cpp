@@ -3,7 +3,7 @@
 #include <QApplication>
 
 #include "../utils/NCCrypt.h"
-#include "../model/qt/UiMessageModel.h"
+#include "../ui/components/models/UiMessageModel.h"
 #include "qjsonarray.h"
 #include <QJsonDocument>
 #include <QListView>

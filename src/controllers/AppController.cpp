@@ -6,7 +6,7 @@
 #include "../utils/AuthUtils.h"
 #include "../ui/components/dialogs/RegisterDialog.h"
 #include "../ui/components/dialogs/RecoveryDialog.h"
-#include "../model/qt/UiMessageModel.h"
+#include "../ui/components/models/UiMessageModel.h"
 #include "../ui/components/dialogs/ChannelManagerDialog.h"
 #include <QMessageBox>
 #include <QJsonDocument>
@@ -16,8 +16,8 @@
 #include <QScrollBar>
 #include <QTextCursor>
 
-#include "ServerCardDelegate.h"
-#include "UiMessageDelegate.h"
+#include "../ui/components/delegates/ServerCardDelegate.h"
+#include "../ui/components/delegates/UiMessageDelegate.h"
 #include "../utils/NCCrypt.h"
 #include "dialogs/LanguageDialog.h"
 

@@ -1,14 +1,14 @@
 #include "UiController.h"
-#include "../ui/components/UiMessageDelegate.h"
+#include "../ui/components/delegates/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
-#include "../ui/components/floatingElements/EmojiPicker/EmojiPicker.h"
+#include "../ui/components/elements/EmojiPicker/EmojiPicker.h"
 #include <QClipboard>
 #include <QDebug>
 
 
 #include <QTimer>
 
-#include "UsersTreeView.h"
+#include "../ui/components/views/UsersTreeView.h"
 #include "src/model/Role.h"
 
 using synapsys::controller::UiController;

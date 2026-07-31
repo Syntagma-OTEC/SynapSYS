@@ -1,12 +1,12 @@
 #include "EventController.h"
 #include "ui_mainwindow.h"
 #include "../ui/components/dialogs/RegistrationSuccessDialog.h"
-#include "../model/qt/UiMessageModel.h"
+#include "../ui/components/models/UiMessageModel.h"
 #include <QMessageBox>
 #include <QDebug>
 #include <QStandardItem>
 
-#include "UiMessageDelegate.h"
+#include "../ui/components/delegates/UiMessageDelegate.h"
 #include "../utils/NCCrypt.h"
 
 

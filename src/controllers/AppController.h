@@ -22,8 +22,8 @@
 #include "../network/ServerManager.h"
 #include "../ui/components/dialogs/EditProfileDialog.h"
 #include "../ui/components/dialogs/AddServerDialog.h"
-#include "../model/qt/ServerListModel.h"
-#include "TranslationManager.h"
+#include "../ui/components/models/ServerListModel.h"
+#include "../i18n/TranslationManager.h"
 #include <QTimer>
 #include <QMap>
 #include <QSettings>

@@ -1,5 +1,5 @@
 #include "UsersTreeView.h"
-#include "UsersItemDelegate.h"
+#include "../delegates/UsersItemDelegate.h"
 
 UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
     setRootIsDecorated(false);
