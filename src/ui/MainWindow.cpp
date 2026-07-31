@@ -10,12 +10,9 @@
 #include <QInputDialog>
 
 #include "ui_mainwindow.h"
-#include "src/ui/components/DynQTextEdit.h"
-#include <QPushButton>
 #include "src/i18n/TranslationManager.h"
 
 #include "src/ui/components/delegates/UiMessageDelegate.h"
-#include <QScrollBar>
 
 MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, QWidget* parent)
     : QMainWindow(parent), translationManager(translationManager)

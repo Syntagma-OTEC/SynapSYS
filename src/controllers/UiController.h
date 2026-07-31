@@ -13,7 +13,7 @@
 #pragma once
 
 #include "src/ui/components/models/UiMessageModel.h"
-#include "src/ui/components/DynQTextEdit.h"
+#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/dialogs/ChannelManagerDialog.h"
 #include <QMainWindow>
 #include <QStackedWidget>

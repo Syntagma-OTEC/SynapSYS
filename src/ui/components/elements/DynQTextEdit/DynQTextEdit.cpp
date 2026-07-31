@@ -1,4 +1,4 @@
-#include "src/ui/components/DynQTextEdit.h"
+#include "DynQTextEdit.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
 
