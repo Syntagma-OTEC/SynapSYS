@@ -125,105 +125,129 @@ Client
 │   ├── dark.qss
 │   ├── emojis.json
 │   ├── icon.png
+│   ├── icon.png~
 │   └── smile.svg
+├── BUILD.md
+├── cmake
+│   ├── FindSodium.cmake
+│   ├── Packaging.cmake
+│   └── toolchain-mingw-w64.cmake
 ├── CMakeLists.txt
+├── CMakePresets.json
+├── dev_uninstall.sh
 ├── lang
+│   ├── client_de_DE.ts
 │   └── client_en_US.ts
+├── packaging
+│   └── linux
+│       └── synapsys.desktop
 ├── resources.qrc
+├── resrc
+│   ├── ProjectPlan.md
+│   └── ProjectReference.md
 └── src
-    ├── App.cpp
-    ├── App.h
-    ├── controllers
-    │   ├── AppController.cpp
-    │   ├── AppController.h
-    │   ├── EventController.cpp
-    │   ├── EventController.h
-    │   ├── MessageController.cpp
-    │   ├── MessageController.h
-    │   ├── UiController.cpp
-    │   └── UiController.h
-    ├── main.cpp
-    ├── model
-    │   ├── Message.h
-    │   ├── qt
-    │   │   ├── AdminUserModel.cpp
-    │   │   ├── AdminUserModel.h
-    │   │   ├── EmojiModel.cpp
-    │   │   ├── EmojiModel.h
-    │   │   ├── ServerListModel.h
-    │   │   ├── UiMessageModel.cpp
-    │   │   ├── UiMessageModel.h
-    │   │   ├── UsersTreeModel.cpp
-    │   │   └── UsersTreeModel.h
-    │   ├── Role.h
-    │   ├── SavedServer.h
-    │   └── User.h
-    ├── network
-    │   ├── IdentityFingerprint.h
-    │   ├── SecureLayer.h
-    │   ├── SecureProtocol.h
-    │   ├── ServerManager.h
-    │   ├── ServerTrustStore.h
-    │   ├── SocketManager.cpp
-    │   └── SocketManager.h
-    ├── ui
-    │   ├── components
-    │   │   ├── CenteredIconTabBar.cpp
-    │   │   ├── CenteredIconTabBar.h
-    │   │   ├── ChannelTreeView.cpp
-    │   │   ├── ChannelTreeView.h
-    │   │   ├── dialogs
-    │   │   │   ├── AddServerDialog.h
-    │   │   │   ├── ChannelManagerDialog.cpp
-    │   │   │   ├── ChannelManagerDialog.h
-    │   │   │   ├── channelManagerDialog.ui
-    │   │   │   ├── EditProfileDialog.cpp
-    │   │   │   ├── EditProfileDialog.h
-    │   │   │   ├── editProfileDialog.ui
-    │   │   │   ├── ImageCropDialog.cpp
-    │   │   │   ├── ImageCropDialog.h
-    │   │   │   ├── ManageUsersDialog.cpp
-    │   │   │   ├── ManageUsersDialog.h
-    │   │   │   ├── RecoveryDialog.cpp
-    │   │   │   ├── RecoveryDialog.h
-    │   │   │   ├── RegisterDialog.cpp
-    │   │   │   ├── RegisterDialog.h
-    │   │   │   ├── RegistrationSuccessDialog.cpp
-    │   │   │   └── RegistrationSuccessDialog.h
-    │   │   ├── DynQTextEdit.cpp
-    │   │   ├── DynQTextEdit.h
-    │   │   ├── floatingElements
-    │   │   │   └── EmojiPicker
-    │   │   │       ├── EmojiDelegate.cpp
-    │   │   │       ├── EmojiDelegate.h
-    │   │   │       ├── EmojiFilterProxy.cpp
-    │   │   │       ├── EmojiFilterProxy.h
-    │   │   │       ├── EmojiFont.h
-    │   │   │       ├── EmojiPicker.cpp
-    │   │   │       ├── EmojiPicker.h
-    │   │   │       ├── EmojiShortcodeMap.cpp
-    │   │   │       ├── EmojiShortcodeMap.h
-    │   │   │       ├── EmojiTextUtils.cpp
-    │   │   │       └── EmojiTextUtils.h
-    │   │   ├── ServerCardDelegate.cpp
-    │   │   ├── ServerCardDelegate.h
-    │   │   ├── UiMessageDelegate.cpp
-    │   │   ├── UiMessageDelegate.h
-    │   │   ├── UiMessageView.cpp
-    │   │   ├── UiMessageView.h
-    │   │   ├── UsersItemDelegate.cpp
-    │   │   ├── UsersItemDelegate.h
-    │   │   ├── UsersTreeView.cpp
-    │   │   └── UsersTreeView.h
-    │   ├── MainWindow.cpp
-    │   ├── MainWindow.h
-    │   └── mainwindow.ui
-    └── utils
-        ├── AuthUtils.h
-        ├── AvatarCache.h
-        ├── Bip39.h
-        ├── CoreUtils.h
-        └── NCCrypt.h
+├── App.cpp
+├── App.h
+├── controllers
+│   ├── AppController.cpp
+│   ├── AppController.h
+│   ├── EventController.cpp
+│   ├── EventController.h
+│   ├── MessageController.cpp
+│   ├── MessageController.h
+│   ├── UiController.cpp
+│   └── UiController.h
+├── i18n
+│   ├── TranslationManager.cpp
+│   └── TranslationManager.h
+├── main.cpp
+├── model
+│   ├── Message.h
+│   ├── Role.h
+│   ├── SavedServer.h
+│   └── User.h
+├── network
+│   ├── IdentityFingerprint.h
+│   ├── SecureLayer.h
+│   ├── SecureProtocol.h
+│   ├── ServerManager.h
+│   ├── ServerTrustStore.h
+│   ├── SocketManager.cpp
+│   └── SocketManager.h
+├── ui
+│   ├── components
+│   │   ├── delegates
+│   │   │   ├── ServerCardDelegate.cpp
+│   │   │   ├── ServerCardDelegate.h
+│   │   │   ├── UiMessageDelegate.cpp
+│   │   │   ├── UiMessageDelegate.h
+│   │   │   ├── UsersItemDelegate.cpp
+│   │   │   └── UsersItemDelegate.h
+│   │   ├── dialogs
+│   │   │   ├── AddServerDialog.h
+│   │   │   ├── ChannelManagerDialog.cpp
+│   │   │   ├── ChannelManagerDialog.h
+│   │   │   ├── channelManagerDialog.ui
+│   │   │   ├── EditProfileDialog.cpp
+│   │   │   ├── EditProfileDialog.h
+│   │   │   ├── editProfileDialog.ui
+│   │   │   ├── ImageCropDialog.cpp
+│   │   │   ├── ImageCropDialog.h
+│   │   │   ├── LanguageDialog.cpp
+│   │   │   ├── LanguageDialog.h
+│   │   │   ├── ManageUsersDialog.cpp
+│   │   │   ├── ManageUsersDialog.h
+│   │   │   ├── RecoveryDialog.cpp
+│   │   │   ├── RecoveryDialog.h
+│   │   │   ├── RegisterDialog.cpp
+│   │   │   ├── RegisterDialog.h
+│   │   │   ├── RegistrationSuccessDialog.cpp
+│   │   │   └── RegistrationSuccessDialog.h
+│   │   ├── elements
+│   │   │   ├── CenteredIconTabBar
+│   │   │   │   ├── CenteredIconTabBar.cpp
+│   │   │   │   └── CenteredIconTabBar.h
+│   │   │   ├── DynQTextEdit
+│   │   │   │   ├── DynQTextEdit.cpp
+│   │   │   │   └── DynQTextEdit.h
+│   │   │   └── EmojiPicker
+│   │   │       ├── EmojiDelegate.cpp
+│   │   │       ├── EmojiDelegate.h
+│   │   │       ├── EmojiFilterProxy.cpp
+│   │   │       ├── EmojiFilterProxy.h
+│   │   │       ├── EmojiFont.h
+│   │   │       ├── EmojiPicker.cpp
+│   │   │       ├── EmojiPicker.h
+│   │   │       ├── EmojiShortcodeMap.cpp
+│   │   │       ├── EmojiShortcodeMap.h
+│   │   │       ├── EmojiTextUtils.cpp
+│   │   │       └── EmojiTextUtils.h
+│   │   ├── models
+│   │   │   ├── AdminUserModel.cpp
+│   │   │   ├── AdminUserModel.h
+│   │   │   ├── EmojiModel.cpp
+│   │   │   ├── EmojiModel.h
+│   │   │   ├── ServerListModel.h
+│   │   │   ├── UiMessageModel.cpp
+│   │   │   ├── UiMessageModel.h
+│   │   │   ├── UsersTreeModel.cpp
+│   │   │   └── UsersTreeModel.h
+│   │   └── views
+│   │       ├── ChannelTreeView.cpp
+│   │       ├── ChannelTreeView.h
+│   │       ├── UiMessageView.cpp
+│   │       ├── UiMessageView.h
+│   │       ├── UsersTreeView.cpp
+│   │       └── UsersTreeView.h
+│   ├── MainWindow.cpp
+│   ├── MainWindow.h
+│   └── mainwindow.ui
+└── utils
+    ├── AuthUtils.h
+    ├── AvatarCache.h
+    ├── Bip39.h
+    ├── CoreUtils.h
+    └── NCCrypt.h
 
 Server
 ├── assets
@@ -233,46 +257,46 @@ Server
 ├── example-dotenv.txt
 ├── ProjectTree.md
 ├── src
-│    ├── controller
-│    │    ├── ClientController.cpp
-│    │    ├── ClientController.h
-│    │    ├── CommandController.cpp
-│    │    ├── CommandController.h
-│    │    ├── ConsoleController.cpp
-│    │    ├── ConsoleController.h
-│    │    ├── MessageController.cpp
-│    │    ├── MessageController.h
-│    │    ├── PresenceController.cpp
-│    │    └── PresenceController.h
-│    ├── main.cpp
-│    ├── model
-│    │    ├── Message.h
-│    │    ├── Role.h
-│    │    ├── ServerServices.h
-│    │    ├── ServerState.h
-│    │    └── User.h
-│    ├── network
-│    │    ├── ClientTask.h
-│    │    ├── IdentityFingerprint.h
-│    │    ├── SecureLayer.h
-│    │    ├── SecureProtocol.h
-│    │    ├── Server.cpp
-│    │    ├── Server.h
-│    │    ├── ServerIcon.h
-│    │    └── ServerIdentity.h
-│    ├── services
-│    │    ├── InviteCodeService.h
-│    │    ├── MessageDatabase.cpp
-│    │    ├── MessageDatabase.h
-│    │    ├── RateLimiter.h
-│    │    ├── UserDatabase.cpp
-│    │    └── UserDatabase.h
-│    └── utils
-│        ├── AuthUtils.h
-│        ├── CoreUtils.h
-│        ├── dotenv.h
-│        ├── ImageUtils.h
-│        ├── LogStreamBuf.h
-│        └── SocketUtils.h
+│   ├── controller
+│   │   ├── ClientController.cpp
+│   │   ├── ClientController.h
+│   │   ├── CommandController.cpp
+│   │   ├── CommandController.h
+│   │   ├── ConsoleController.cpp
+│   │   ├── ConsoleController.h
+│   │   ├── MessageController.cpp
+│   │   ├── MessageController.h
+│   │   ├── PresenceController.cpp
+│   │   └── PresenceController.h
+│   ├── main.cpp
+│   ├── model
+│   │   ├── Message.h
+│   │   ├── Role.h
+│   │   ├── ServerServices.h
+│   │   ├── ServerState.h
+│   │   └── User.h
+│   ├── network
+│   │   ├── ClientTask.h
+│   │   ├── IdentityFingerprint.h
+│   │   ├── SecureLayer.h
+│   │   ├── SecureProtocol.h
+│   │   ├── Server.cpp
+│   │   ├── Server.h
+│   │   ├── ServerIcon.h
+│   │   └── ServerIdentity.h
+│   ├── services
+│   │   ├── InviteCodeService.h
+│   │   ├── MessageDatabase.cpp
+│   │   ├── MessageDatabase.h
+│   │   ├── RateLimiter.h
+│   │   ├── UserDatabase.cpp
+│   │   └── UserDatabase.h
+│   └── utils
+│      ├── AuthUtils.h
+│      ├── CoreUtils.h
+│      ├── dotenv.h
+│      ├── ImageUtils.h
+│      ├── LogStreamBuf.h
+│      └── SocketUtils.h
 └── tools
-    └── idKeygen.cpp
+   └── idKeygen.cpp
