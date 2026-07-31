@@ -181,6 +181,8 @@ namespace synapsys::controller {
 
         void requestUserManagementAction(const QString& action, const QString& userId);
 
+        void changeLanguageActionTriggered();
+
     private:
         /**
          * @brief Initializes UI widgets, models, and view configuration.

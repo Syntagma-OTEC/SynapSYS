@@ -9,11 +9,17 @@
 #include <QFontDatabase>
 #include <QIcon>
 
+#include "controllers/TranslationManager.h"
+
 class App : public QApplication {
+    Q_OBJECT
 public:
     App(int &argc, char **argv);
 
     int run();
+
+    synapsys::i18n::TranslationManager& translationManager() { return translationManager_; }
 private:
-    QTranslator translator;
+    synapsys::i18n::TranslationManager translationManager_;
+    MainWindow* mainWindow_ = nullptr;
 };

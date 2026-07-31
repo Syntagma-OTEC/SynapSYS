@@ -401,9 +401,16 @@
     <addaction name="actionManageChannels"/>
     <addaction name="actionManageUsers"/>
    </widget>
+   <widget class="QMenu" name="menuSettings">
+    <property name="title">
+     <string>label.settingsDropMenu</string>
+    </property>
+    <addaction name="actionSetLanguage"/>
+   </widget>
    <addaction name="menuOptions"/>
    <addaction name="menuAccount"/>
    <addaction name="menuAdministration"/>
+   <addaction name="menuSettings"/>
   </widget>
   <action name="actionDisconnect">
    <property name="text">
@@ -428,6 +435,11 @@
   <action name="actionManageUsers">
    <property name="text">
     <string>label.actionManageUsers</string>
+   </property>
+  </action>
+  <action name="actionSetLanguage">
+   <property name="text">
+    <string>label.actionSetLanguage</string>
    </property>
   </action>
  </widget>

@@ -98,6 +98,9 @@ void UiController::setupUiComponents() {
 
     connect(edit, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
     connect(ui->actionManageChannels, &QAction::triggered, this, &UiController::setupChannelManager);
+
+    connect(ui->actionSetLanguage, &QAction::triggered,
+        this, &UiController::changeLanguageActionTriggered);
 }
 
 void UiController::updateAdminMenu(const User& user) {

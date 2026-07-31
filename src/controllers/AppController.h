@@ -23,6 +23,7 @@
 #include "../ui/components/dialogs/EditProfileDialog.h"
 #include "../ui/components/dialogs/AddServerDialog.h"
 #include "../model/qt/ServerListModel.h"
+#include "TranslationManager.h"
 #include <QTimer>
 #include <QMap>
 
@@ -49,6 +50,7 @@ public:
      *
      * @param ui              Qt Designer UI — for reading input fields.
      * @param uiController    Manages page switching and UI models.
+     * @param translationManager Manages i18n
      * @param messageController Owns channel keys and current channel ID.
      * @param socketManager   Network layer.
      * @param mainWindow      Parent window for dialogs.
@@ -57,6 +59,7 @@ public:
     explicit AppController(
         Ui::MainWindow*    ui,
         UiController*      uiController,
+        i18n::TranslationManager* translationManager,
         MessageController* messageController,
         SocketManager*     socketManager,
         QMainWindow*       mainWindow,
@@ -97,10 +100,12 @@ public slots:
     void onInputTextChanged();
     void onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
     void confirmAndDeleteMessage(const QModelIndex& index);
+    void onChangeLanguageTriggered();
 
 private:
     Ui::MainWindow*    ui;
     UiController*      uiController;
+    i18n::TranslationManager* translationManager = nullptr;
     MessageController* messageController;
     SocketManager*     socketManager;
     QMainWindow*       mainWindow;

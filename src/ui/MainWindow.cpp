@@ -12,12 +12,13 @@
 #include "ui_mainwindow.h"
 #include "../ui/components/DynQTextEdit.h"
 #include <QPushButton>
+#include "../controllers/TranslationManager.h"
 
 #include "UiMessageDelegate.h"
 #include <QScrollBar>
 
-MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent)
+MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, QWidget* parent)
+    : QMainWindow(parent), translationManager(translationManager)
     , ui(new Ui::MainWindow)
     , uiController(new UiController(ui, this, this))
     , messageController(new MessageController(
@@ -30,6 +31,7 @@ MainWindow::MainWindow(QWidget* parent)
     , appController(new AppController(
           ui,
           uiController,
+          translationManager,
           messageController,
           socketManager,
           this,
@@ -45,6 +47,11 @@ MainWindow::MainWindow(QWidget* parent)
 {
     eventController->connectSignals();
     appController->connectSignals();
+
+    connect(translationManager, &synapsys::i18n::TranslationManager::languageChanged,
+            this, [this](const QString&) {
+                ui->retranslateUi(this);
+    });
 }
 
 MainWindow::~MainWindow() {

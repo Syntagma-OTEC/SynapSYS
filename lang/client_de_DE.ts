@@ -1,0 +1,814 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="de_DE">
+    <context>
+        <name>AppController</name>
+        <message>
+            <source>messageBox.deleteMessage.title</source>
+            <translation>Nachricht löschen</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteMessage.body</source>
+            <translation>Möchtest du diese Nachricht wirklich löschen?</translation>
+        </message>
+
+        <message>
+            <source>messageBox.serverAlreadyAdded.title</source>
+            <translation>Bereits hinzugefügt</translation>
+        </message>
+        <message>
+            <source>messageBox.serverAlreadyAdded.body</source>
+            <translation>„%1" (%2:%3) befindet sich bereits in deiner Serverliste.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.newServerIdentity.title</source>
+            <translation>Neue Serveridentität</translation>
+        </message>
+        <message>
+            <source>messageBox.newServerIdentity.body</source>
+            <translation>Erstmalige Verbindung zu „%1".
+
+                Fingerabdruck: %2
+
+                Diesem Server vertrauen?
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.serverIdentityChanged.title</source>
+            <translation>Serveridentität geändert</translation>
+        </message>
+        <message>
+            <source>messageBox.serverIdentityChanged.body</source>
+            <translation>WARNUNG: Der Identitätsschlüssel von %1 hat sich geändert.
+
+                Dies könnte bedeuten, dass der Server neu installiert wurde, oder dass jemand deine Verbindung abfängt.
+
+                Die Verbindung wurde zu deiner Sicherheit verweigert.
+
+                Alte Identität: %2
+                Neue Identität: %3
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.missingLoginFields.title</source>
+            <translation>Fehlende Angaben</translation>
+        </message>
+        <message>
+            <source>messageBox.missingLoginFields.body</source>
+            <translation>Alle Felder sind erforderlich.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.noServerSelected.title</source>
+            <translation>Kein Server ausgewählt</translation>
+        </message>
+        <message>
+            <source>messageBox.noServerSelected.body</source>
+            <translation>Bitte füge zuerst einen Server hinzu oder wähle einen aus.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.missingRegisterFields.title</source>
+            <translation>Kein Server ausgewählt</translation>
+        </message>
+        <message>
+            <source>messageBox.missingRegisterFields.body</source>
+            <translation>Bitte füge zuerst einen Server hinzu oder wähle einen aus.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.messageSendErrorNotConnected.title</source>
+            <translation>Nicht verbunden</translation>
+        </message>
+        <message>
+            <source>messageBox.messageSendErrorNotConnected.body</source>
+            <translation>Verbinde dich, um eine Nachricht zu senden.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.channelNotSelected.title</source>
+            <translation>Kein Kanal</translation>
+        </message>
+        <message>
+            <source>messageBox.channelNotSelected.body</source>
+            <translation>Bitte wähle zuerst einen Kanal aus.</translation>
+        </message>
+
+        <message>
+            <source>placeholder.messageInput.text</source>
+            <translation>Nachricht eingeben...</translation>
+        </message>
+
+        <message>
+            <source>placeholder.messageInputNoChannel.text</source>
+            <translation>Wähle einen Kanal aus, um zu chatten...</translation>
+        </message>
+
+        <message>
+            <source>contextAction.clearTrust.text</source>
+            <translation>Vertrauen zurücksetzen</translation>
+        </message>
+
+        <message>
+            <source>contextAction.removeServer.text</source>
+            <translation>Entfernen</translation>
+        </message>
+
+        <message>
+            <source>messageBox.removeServer.title</source>
+            <translation>Server entfernen</translation>
+        </message>
+        <message>
+            <source>messageBox.removeServer.body</source>
+            <translation>„%1" aus deiner Serverliste entfernen?
+                Dies betrifft nicht den Server selbst, du kannst ihn später erneut hinzufügen.
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.retrustServer.title</source>
+            <translation>Server erneut vertrauen</translation>
+        </message>
+        <message>
+            <source>messageBox.retrustServer.body</source>
+            <translation>Dies löscht die gespeicherte Identität für „%1".
+                Du wirst bei der nächsten Verbindung erneut gebeten, den Fingerabdruck zu bestätigen.
+
+                Fortfahren?
+            </translation>
+        </message>
+
+        <message>
+            <source>messageBox.trustCleared.title</source>
+            <translation>Vertrauen zurückgesetzt</translation>
+        </message>
+        <message>
+            <source>messageBox.trustCleared.body</source>
+            <translation>Das Vertrauen für „%1" wurde zurückgesetzt.</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>EventController</name>
+        <message>
+            <source>placeholder.messageInputNoChannel.text</source>
+            <translation>Wähle einen Kanal aus, um zu chatten...</translation>
+        </message>
+
+        <message>
+            <source>messageBox.loginFailed.title</source>
+            <translation>Anmeldung fehlgeschlagen</translation>
+        </message>
+
+        <message>
+            <source>messageBox.registerFailed.title</source>
+            <translation>Kontoerstellung fehlgeschlagen</translation>
+        </message>
+
+        <message>
+            <source>messageBox.userProfileUpdateSuccess.title</source>
+            <translation>Profil aktualisiert</translation>
+        </message>
+        <message>
+            <source>messageBox.userProfileUpdateSuccess.body</source>
+            <translation>Dein Profil wurde erfolgreich aktualisiert. Melde dich erneut an, um die Änderungen korrekt zu sehen.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.userProfileUpdateFailed.title</source>
+            <translation>Profilaktualisierung fehlgeschlagen</translation>
+        </message>
+
+        <message>
+            <source>messageBox.serverUnreachable.title</source>
+            <translation>Verbindungsfehler</translation>
+        </message>
+
+        <message>
+            <source>messageBox.error.title</source>
+            <translation>Fehler</translation>
+        </message>
+
+        <message>
+            <source>messageBox.recoverySuccess.title</source>
+            <translation>Wiederherstellung erfolgreich</translation>
+        </message>
+        <message>
+            <source>messageBox.recoverySuccess.body</source>
+            <translation>Dein Passwort wurde zurückgesetzt. Du kannst dich jetzt mit deinem neuen Passwort anmelden.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.recoveryFail.title</source>
+            <translation>Wiederherstellung fehlgeschlagen</translation>
+        </message>
+
+        <message>
+            <source>messageBox.userManagementFail.title</source>
+            <translation>Verwaltungsfehler</translation>
+        </message>
+
+        <message>
+            <source>messageBox.kickedMessage.text</source>
+            <translation>Du wurdest gekickt.</translation>
+        </message>
+        <message>
+            <source>messageBox.bannedMessage.text</source>
+            <translation>Du wurdest gebannt.</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDisabled.text</source>
+            <translation>Dein Konto wurde gelöscht.</translation>
+        </message>
+
+        <message>
+            <source>messageBox.disconnected.title</source>
+            <translation>Verbindung getrennt</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>MainWindow</name>
+        <message>
+            <source>windowTitle</source>
+            <translation>SynapSYS</translation>
+        </message>
+        <message>
+            <source>label.welcomeString</source>
+            <translation>Willkommen bei SynapSYS</translation>
+        </message>
+        <message>
+            <source>label.usernameInput</source>
+            <translation>Benutzername:</translation>
+        </message>
+        <message>
+            <source>label.passwordInput</source>
+            <translation>Passwort:</translation>
+        </message>
+        <message>
+            <source>label.loginButton</source>
+            <translation>Anmelden</translation>
+        </message>
+        <message>
+            <source>label.registerButton</source>
+            <translation>Konto erstellen</translation>
+        </message>
+        <message>
+            <source>label.addServerButton</source>
+            <translation>Server hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.recoverButton</source>
+            <translation>Kontowiederherstellung</translation>
+        </message>
+        <message>
+            <source>label.connectionDropMenu</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.accountDropMenu</source>
+            <translation>Konto</translation>
+        </message>
+        <message>
+            <source>label.adminDropMenu</source>
+            <translation>Admin</translation>
+        </message>
+        <message>
+            <source>label.settingsDropMenu</source>
+            <translation>Einstellungen</translation>
+        </message>
+        <message>
+            <source>label.actionDisconnect</source>
+            <translation>Trennen</translation>
+        </message>
+        <message>
+            <source>label.actionChangeProfile</source>
+            <translation>Profil bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.actionManageChannels</source>
+            <translation>Kanäle verwalten</translation>
+        </message>
+        <message>
+            <source>label.actionManageUsers</source>
+            <translation>Benutzer verwalten</translation>
+        </message>
+        <message>
+            <source>label.actionSetLanguage</source>
+            <translation>Sprache</translation>
+        </message>
+        <message>
+            <source>label.logoutReceivedTitle</source>
+            <translation>Verbindung getrennt</translation>
+        </message>
+        <message>
+            <source>label.messageRegisterSuccessTitle</source>
+            <translation>Registriert</translation>
+        </message>
+        <message>
+            <source>label.messageRegisterSuccessWho</source>
+            <translation>Erfolgreich registriert als: </translation>
+        </message>
+    </context>
+
+    <context>
+        <name>RegisterDialog</name>
+        <message>
+            <source>label.dialogTitle</source>
+            <translation>Konto erstellen</translation>
+        </message>
+        <message>
+            <source>label.usernameInput</source>
+            <translation>Benutzername:</translation>
+        </message>
+        <message>
+            <source>label.passwordInput</source>
+            <translation>Passwort:</translation>
+        </message>
+        <message>
+            <source>label.inviteCodeInput</source>
+            <translation>Einladungscode:</translation>
+        </message>
+        <message>
+            <source>label.registerButton</source>
+            <translation>Absenden</translation>
+        </message>
+        <message>
+            <source>label.invalidInputTitle</source>
+            <translation>Fehler bei der Kontoerstellung</translation>
+        </message>
+        <message>
+            <source>label.invalidInputBody</source>
+            <translation>Alle Felder sind erforderlich.</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>MessageController</name>
+        <message>
+            <source>messageBox.invalidCredentials.error</source>
+            <translation>Ungültige Anmeldedaten.</translation>
+        </message>
+        <message>
+            <source>messageBox.userNotFound.error</source>
+            <translation>Dieser Benutzer existiert nicht.</translation>
+        </message>
+        <message>
+            <source>messageBox.missingFields.error</source>
+            <translation>Alle Felder sind erforderlich.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidJSON.error</source>
+            <translation>Ungültige Serverantwort.</translation>
+        </message>
+        <message>
+            <source>messageBox.userExists.error</source>
+            <translation>Benutzername bereits vergeben.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteExpired.error</source>
+            <translation>Dieser Einladungscode ist abgelaufen.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteAlreadyUsed.error</source>
+            <translation>Dieser Einladungscode wurde bereits verwendet.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteInvalid.error</source>
+            <translation>Dieser Einladungscode ist ungültig.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyAttempts.error</source>
+            <translation>Du wurdest ratenbegrenzt. Zu viele Versuche.</translation>
+        </message>
+
+        <message>
+            <source>label.logoutMessage</source>
+            <translation>%1 hat die Verbindung getrennt</translation>
+        </message>
+
+        <message>
+            <source>label.loginMessage</source>
+            <translation>%1 hat sich verbunden</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>RecoveryDialog</name>
+        <message>
+            <source>label.dialogTitle</source>
+            <translation>Konto wiederherstellen</translation>
+        </message>
+        <message>
+            <source>label.infoText</source>
+            <translation>Gib deine Konto-ID ein und verwende eine der folgenden Wiederherstellungsmethoden.</translation>
+        </message>
+        <message>
+            <source>placeholder.accountId</source>
+            <translation>32-stellige Konto-ID</translation>
+        </message>
+        <message>
+            <source>placeholder.backupCode</source>
+            <translation>XXXXX-XXXXX</translation>
+        </message>
+        <message>
+            <source>placeholder.username</source>
+            <translation>Dein Benutzername</translation>
+        </message>
+        <message>
+            <source>placeholder.seedPhrase</source>
+            <translation>Gib deine 10 Wiederherstellungswörter durch Leerzeichen getrennt ein</translation>
+        </message>
+        <message>
+            <source>label.accountIdInput</source>
+            <translation>Konto-ID:</translation>
+        </message>
+        <message>
+            <source>label.backupCodeInput</source>
+            <translation>Backup-Code:</translation>
+        </message>
+        <message>
+            <source>label.newPasswordInput</source>
+            <translation>Neues Passwort:</translation>
+        </message>
+        <message>
+            <source>label.confirmPasswordInput</source>
+            <translation>Passwort bestätigen:</translation>
+        </message>
+        <message>
+            <source>label.usernameInput</source>
+            <translation>Benutzername:</translation>
+        </message>
+        <message>
+            <source>label.seedPhraseInput</source>
+            <translation>Seed-Phrase:</translation>
+        </message>
+        <message>
+            <source>label.tabBackupCode</source>
+            <translation>Backup-Code</translation>
+        </message>
+        <message>
+            <source>label.tabSeedPhrase</source>
+            <translation>Seed-Phrase ☢</translation>
+        </message>
+        <message>
+            <source>label.recoverButton</source>
+            <translation>Konto wiederherstellen</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>label.missingFieldsTitle</source>
+            <translation>Fehlende Angaben</translation>
+        </message>
+        <message>
+            <source>errorMsg.missingFields</source>
+            <translation>Bitte fülle alle Felder aus.</translation>
+        </message>
+        <message>
+            <source>label.passwordMismatchTitle</source>
+            <translation>Passwörter stimmen nicht überein</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordMismatch</source>
+            <translation>Die Passwörter stimmen nicht überein.</translation>
+        </message>
+        <message>
+            <source>label.invalidPhraseTitle</source>
+            <translation>Ungültige Phrase</translation>
+        </message>
+        <message>
+            <source>errorMsg.invalidPhrase</source>
+            <translation>Die Seed-Phrase ist ungültig. Bitte überprüfe alle 10 Wörter.</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>RegistrationSuccessDialog</name>
+        <message>
+            <source>label.dialogTitle</source>
+            <translation>Konto erstellt</translation>
+        </message>
+        <message>
+            <source>label.warningBanner</source>
+            <translation>&lt;b&gt;⚠ Speichere diese Anmeldedaten jetzt. Sie werden NIE wieder angezeigt.&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <source>label.accountIdHeader</source>
+            <translation>&lt;b&gt;Deine Konto-ID:&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <source>label.backupCodesInfo</source>
+            <translation>8 einmalige Backup-Codes für die alltägliche Kontowiederherstellung. Jeder Code kann nur einmal verwendet werden. Bewahre sie sicher auf.</translation>
+        </message>
+        <message>
+            <source>label.tabBackupCodes</source>
+            <translation>Backup-Codes</translation>
+        </message>
+        <message>
+            <source>label.seedPhraseInfo</source>
+            <translation>Deine 10-Wort-Wiederherstellungsphrase — die nukleare Option. Verwende sie, wenn du alle Backup-Codes verloren hast. Schreibe sie auf und bewahre sie offline auf. Teile sie niemals mit jemandem.</translation>
+        </message>
+        <message>
+            <source>label.tabSeedPhrase</source>
+            <translation>Seed-Phrase ☢</translation>
+        </message>
+        <message>
+            <source>label.saveAsTxtButton</source>
+            <translation>Alles als .txt speichern</translation>
+        </message>
+        <message>
+            <source>label.closeButton</source>
+            <translation>Ich habe alles gespeichert — Schließen</translation>
+        </message>
+        <message>
+            <source>label.saveCredentialsDialogTitle</source>
+            <translation>Anmeldedaten speichern</translation>
+        </message>
+        <message>
+            <source>label.textFilesFilter</source>
+            <translation>Textdateien (*.txt)</translation>
+        </message>
+        <message>
+            <source>label.errorTitle</source>
+            <translation>Fehler</translation>
+        </message>
+        <message>
+            <source>label.savedTitle</source>
+            <translation>Information</translation>
+        </message>
+        <message>
+            <source>label.savedBody</source>
+            <translation>Anmeldedaten erfolgreich gespeichert.</translation>
+        </message>
+        <message>
+            <source>errorMsg.fileWriteFailed</source>
+            <translation>Die Datei konnte nicht zum Schreiben geöffnet werden.</translation>
+        </message>
+        <message>
+            <source>fileExport.header</source>
+            <translation>SynapSYS Konto-Anmeldedaten</translation>
+        </message>
+        <message>
+            <source>fileExport.generated</source>
+            <translation>Erstellt:</translation>
+        </message>
+        <message>
+            <source>fileExport.accountIdLabel</source>
+            <translation>Konto-ID:</translation>
+        </message>
+        <message>
+            <source>fileExport.backupCodesLabel</source>
+            <translation>Backup-Codes (einmalig verwendbar):</translation>
+        </message>
+        <message>
+            <source>fileExport.seedPhraseLabel</source>
+            <translation>Seed-Phrase (nukleare Wiederherstellungsoption):</translation>
+        </message>
+        <message>
+            <source>fileExport.securityWarning1</source>
+            <translation>BEWAHRE DIESE DATEI SICHER AUF. TEILE SIE NIEMALS.</translation>
+        </message>
+        <message>
+            <source>fileExport.securityWarning2</source>
+            <translation>Jeder mit dieser Datei kann dein Konto übernehmen.</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>EditProfileDialog</name>
+        <message>
+            <source>label.selectProfilePictureTitle</source>
+            <translation>Profilbild auswählen</translation>
+        </message>
+        <message>
+            <source>label.imagesFilter</source>
+            <translation>Bilder (*.png *.jpg *.jpeg)</translation>
+        </message>
+        <message>
+            <source>label.missingInfoTitle</source>
+            <translation>Fehlende Angaben</translation>
+        </message>
+        <message>
+            <source>errorMsg.missingPasswordFields</source>
+            <translation>Bitte fülle alle Passwortfelder aus.</translation>
+        </message>
+        <message>
+            <source>label.validationFailedTitle</source>
+            <translation>Überprüfung fehlgeschlagen</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordMismatch</source>
+            <translation>Die Passwörter stimmen nicht überein.</translation>
+        </message>
+        <message>
+            <source>label.dialogTitle</source>
+            <translation>Profil bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.tabProfile</source>
+            <translation>Profil</translation>
+        </message>
+        <message>
+            <source>label.usernameInput</source>
+            <translation>Benutzername:</translation>
+        </message>
+        <message>
+            <source>label.profilePictureLabel</source>
+            <translation>Profilbild:</translation>
+        </message>
+        <message>
+            <source>label.previewPlaceholder</source>
+            <translation>Vorschau</translation>
+        </message>
+        <message>
+            <source>label.uploadImageButton</source>
+            <translation>Bild hochladen...</translation>
+        </message>
+        <message>
+            <source>label.supportedFormats</source>
+            <translation>Unterstützte Formate: PNG, JPG, WEBP</translation>
+        </message>
+        <message>
+            <source>label.maxSizeInfo</source>
+            <translation>Maximale Größe: 64KB</translation>
+        </message>
+        <message>
+            <source>label.saveProfileButton</source>
+            <translation>Profil speichern</translation>
+        </message>
+        <message>
+            <source>label.tabSecurity</source>
+            <translation>Sicherheit</translation>
+        </message>
+        <message>
+            <source>label.currentPasswordInput</source>
+            <translation>Aktuelles Passwort:</translation>
+        </message>
+        <message>
+            <source>label.newPasswordInput</source>
+            <translation>Neues Passwort:</translation>
+        </message>
+        <message>
+            <source>label.confirmPasswordInput</source>
+            <translation>Neues Passwort bestätigen:</translation>
+        </message>
+        <message>
+            <source>label.changePasswordButton</source>
+            <translation>Passwort ändern</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>ChannelManagerDialog</name>
+        <message>
+            <source>label.dialogTitle</source>
+            <translation>Dialog</translation>
+        </message>
+        <message>
+            <source>label.addCategoryButton</source>
+            <translation>Kategorie hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.addChannelButton</source>
+            <translation>Kanal hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.editButton</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.deleteButton</source>
+            <translation>Löschen</translation>
+        </message>
+        <message>
+            <source>label.newCategoryTitle</source>
+            <translation>Neue Kategorie</translation>
+        </message>
+        <message>
+            <source>label.categoryNameLabel</source>
+            <translation>Kategoriename:</translation>
+        </message>
+        <message>
+            <source>label.actionRequiredTitle</source>
+            <translation>Aktion erforderlich</translation>
+        </message>
+        <message>
+            <source>errorMsg.selectCategoryFirst</source>
+            <translation>Bitte wähle zuerst eine Kategorie aus.</translation>
+        </message>
+        <message>
+            <source>label.newChannelTitle</source>
+            <translation>Neuer Kanal</translation>
+        </message>
+        <message>
+            <source>label.channelNameLabel</source>
+            <translation>Kanalname:</translation>
+        </message>
+        <message>
+            <source>label.renameTitle</source>
+            <translation>Umbenennen</translation>
+        </message>
+        <message>
+            <source>label.newNameLabel</source>
+            <translation>Neuer Name:</translation>
+        </message>
+        <message>
+            <source>label.deleteConfirmMsg</source>
+            <translation>„%1" löschen?</translation>
+        </message>
+        <message>
+            <source>label.confirmTitle</source>
+            <translation>Bestätigen</translation>
+        </message>
+        <message>
+            <source>label.invalidTitle</source>
+            <translation>Ungültig</translation>
+        </message>
+        <message>
+            <source>errorMsg.selectChannelFirst</source>
+            <translation>Wähle zuerst einen Kanal aus</translation>
+        </message>
+        <message>
+            <source>errorMsg.cannotSetTempDefault</source>
+            <translation>Ein temporärer Kanal kann nicht als Standard festgelegt werden</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>LanguageDialog</name>
+        <message>
+            <source>dialog.language.title</source>
+            <translation>Spracheinstellungen</translation>
+        </message>
+        <message>
+            <source>dialog.language.prompt</source>
+            <translation>Wähle eine Sprache aus der Liste:</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>EmojiPicker</name>
+        <message>
+            <source>placeholder.searchEmojis</source>
+            <translation>Emojis suchen...</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>UiController</name>
+        <message>
+            <source>contextAction.editMessage.text</source>
+            <translation>Nachricht bearbeiten</translation>
+        </message>
+        <message>
+            <source>contextAction.deleteMessage.text</source>
+            <translation>Nachricht löschen</translation>
+        </message>
+        <message>
+            <source>contextAction.copyMessageId.text</source>
+            <translation>Nachrichten-ID kopieren</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>UiMessageDelegate</name>
+        <message>
+            <source>label.messageDeleted</source>
+            <translation>Nachricht gelöscht</translation>
+        </message>
+        <message>
+            <source>label.editedIndicator</source>
+            <translation>(bearbeitet)</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>DynQTextEdit</name>
+        <message>
+            <source>label.editingIndicatorText</source>
+            <translation>Nachricht wird bearbeitet — Esc zum Abbrechen</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>ImageCropDialog</name>
+        <message>
+            <source>label.cropImageDialogTitle</source>
+            <translation>Bild bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.cropImageHint</source>
+            <translation>Ziehen zum Verschieben · Scrollen oder Regler zum Zoomen verwenden.</translation>
+        </message>
+        <message>
+            <source>label.zoomLabel</source>
+            <translation>Zoom:</translation>
+        </message>
+    </context>
+</TS>

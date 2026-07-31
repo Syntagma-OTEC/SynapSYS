@@ -19,6 +19,7 @@
 #include "ServerCardDelegate.h"
 #include "UiMessageDelegate.h"
 #include "../utils/NCCrypt.h"
+#include "dialogs/LanguageDialog.h"
 
 
 using synapsys::controller::AppController;
@@ -26,6 +27,7 @@ using synapsys::controller::AppController;
 AppController::AppController(
     Ui::MainWindow*    ui,
     UiController*      uiController,
+    i18n::TranslationManager* translationManager,
     MessageController* messageController,
     SocketManager*     socketManager,
     QMainWindow*       mainWindow,
@@ -34,6 +36,7 @@ AppController::AppController(
     : QObject(parent),
       ui(ui),
       uiController(uiController),
+      translationManager(translationManager),
       messageController(messageController),
       socketManager(socketManager),
       mainWindow(mainWindow)
@@ -45,6 +48,8 @@ AppController::AppController(
 // Signals
 // -----------------------------------------------------------------------------
 void AppController::connectSignals() {
+    connect(uiController, &UiController::changeLanguageActionTriggered,
+        this, &AppController::onChangeLanguageTriggered);
     connect(uiController, &UiController::loginButtonClicked,
             this, &AppController::handleLogin);
     connect(uiController, &UiController::registerButtonClicked,
@@ -692,4 +697,22 @@ void AppController::confirmAndDeleteMessage(const QModelIndex& index) {
     );
     if (reply == QMessageBox::Yes)
             sendMessageDelete(messageId, channelId);
+}
+
+void AppController::onChangeLanguageTriggered() {
+    if (!translationManager) return;
+
+    ::ui::LanguageDialog dialog(translationManager, mainWindow);
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    const QString code = dialog.selectedLanguageCode();
+    if (code.isEmpty() || code == translationManager->currentLanguage()) return;
+
+    if (!translationManager->setLanguage(code)) {
+        QMessageBox::warning(
+            mainWindow,
+            QCoreApplication::translate("AppController", "messageBox.languageLoadFailed.title"),
+            QCoreApplication::translate("AppController", "messageBox.languageLoadFailed.body")
+        );
+    }
 }

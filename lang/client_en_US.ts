@@ -266,27 +266,27 @@ Continue?
         </message>
         <message>
             <source>label.connectionDropMenu</source>
-            <translation>Connection</translation>
-        </message>
-        <message>
-            <source>label.actionEditConnection</source>
-            <translation>Edit Connection</translation>
-        </message>
-        <message>
-            <source>label.actionDisconnect</source>
-            <translation>Disconnect</translation>
+            <translation>Server</translation>
         </message>
         <message>
             <source>label.accountDropMenu</source>
             <translation>Account</translation>
         </message>
         <message>
-            <source>label.actionChangeProfile</source>
-            <translation>Edit Profile</translation>
+            <source>label.adminDropMenu</source>
+            <translation>Admin</translation>
         </message>
         <message>
-            <source>label.adminDropMenu</source>
-            <translation>Administration</translation>
+            <source>label.settingsDropMenu</source>
+            <translation>Settings</translation>
+        </message>
+        <message>
+            <source>label.actionDisconnect</source>
+            <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>label.actionChangeProfile</source>
+            <translation>Edit Profile</translation>
         </message>
         <message>
             <source>label.actionManageChannels</source>
@@ -295,6 +295,10 @@ Continue?
         <message>
             <source>label.actionManageUsers</source>
             <translation>Manage Users</translation>
+        </message>
+        <message>
+            <source>label.actionSetLanguage</source>
+            <translation>Language</translation>
         </message>
         <message>
             <source>label.logoutReceivedTitle</source>
@@ -323,6 +327,10 @@ Continue?
         <message>
             <source>label.passwordInput</source>
             <translation>Password:</translation>
+        </message>
+        <message>
+            <source>label.inviteCodeInput</source>
+            <translation>Invite Code:</translation>
         </message>
         <message>
             <source>label.registerButton</source>
@@ -729,6 +737,18 @@ Continue?
         <message>
             <source>errorMsg.cannotSetTempDefault</source>
             <translation>Cannot set temporary channel as default</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>LanguageDialog</name>
+        <message>
+            <source>dialog.language.title</source>
+            <translation>Language Settings</translation>
+        </message>
+        <message>
+            <source>dialog.language.prompt</source>
+            <translation>Select a language from the list:</translation>
         </message>
     </context>
 

@@ -118,7 +118,10 @@ endif()
 # ---------------------------------------------------------------------------
 # Translations
 # ---------------------------------------------------------------------------
-set(TRANSLATIONS lang/client_en_US.ts)
+set(TRANSLATIONS
+        lang/client_en_US.ts
+        lang/client_de_DE.ts
+)
 
 # Qt6::lrelease is an imported executable target provided by the
 # LinguistTools component - resolves correctly for both native and
