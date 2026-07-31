@@ -459,7 +459,7 @@
   <customwidget>
    <class>DynQTextEdit</class>
    <extends>QTextEdit</extends>
-   <header>src/ui/components/DynQTextEdit.h</header>
+   <header>src/ui/components/elements/DynQTextEdit/DynQTextEdit.h</header>
   </customwidget>
   <customwidget>
    <class>ChannelTreeView</class>

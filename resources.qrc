@@ -6,6 +6,8 @@
         <file>assets/themes/Blurple.qss</file>
         <file>assets/themes/Teleblue.qss</file>
         <file>assets/themes/Evergreen.qss</file>
+        <file>assets/fonts/IBMPlexSans-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSans-Regular.ttf</file>
     </qresource>
     <qresource prefix="/jsonResources">
         <file>assets/emojis.json</file>

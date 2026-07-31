@@ -32,8 +32,6 @@ QDialog,
 QWidget {
     background-color: #1e1f22;
     color: #dbdee1;
-    font-family: "Segoe UI Variable", "Segoe UI", system-ui, "Noto Sans", Arial, sans-serif;
-    font-size: 14px;
     selection-background-color: #5865f2;
     selection-color: #ffffff;
 }
