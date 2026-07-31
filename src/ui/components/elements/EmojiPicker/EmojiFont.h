@@ -37,7 +37,7 @@ namespace EmojiFont {
     /**
      * @brief Ratio by which emoji glyphs should be scaled relative to surrounding body text.
      */
-    inline constexpr qreal defaultScale() { return 1.5; }
+    inline constexpr qreal defaultScale() { return 1.35; }
 
     /**
      * @brief Returns baseFont's point size scaled by `scale`, safely handling

@@ -23,7 +23,7 @@ namespace EmojiTextUtils {
      */
     QVector<QTextLayout::FormatRange> emojiFormatRanges(const QString &text,
                                                          const QFont &baseFont,
-                                                         qreal scale);
+                                                         qreal scale, qreal overridePointSize = -1.0);
 
     /**
      * @brief Lays out text into `layout`, word-wrapped to `width`, with emoji runs enlarged.
@@ -39,6 +39,6 @@ namespace EmojiTextUtils {
      * @return The total bounding size (width, summed line heights).
      */
     QSize layoutText(QTextLayout &layout, const QString &text, const QFont &baseFont,
-                      int width, qreal scale = 1.5);
+                      int width, qreal scale = 1.5, qreal overridePointSize = -1.0);
 
 } // namespace EmojiTextUtils

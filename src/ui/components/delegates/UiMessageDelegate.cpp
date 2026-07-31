@@ -76,7 +76,11 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     auto* entry = new CachedLayout;
     entry->content = content;
     entry->font = font;
-    entry->size = EmojiTextUtils::layoutText(entry->layout, content, font, availableWidth);
+    entry->size = EmojiTextUtils::layoutText(
+        entry->layout, content, font, availableWidth,
+        1.35,   // scale, same default as DynQTextEdit
+        16.0    // overridePointSize, fixed regardless of content font size
+    );
     m_layoutCache.insert(key, entry);
     return entry;
 }
@@ -114,7 +118,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     QFontMetrics contentMetrics(contentFont);
 
     QFont smallFont = option.font;
-    smallFont.setPointSize(9);
+    smallFont.setPointSize(10);
     QFontMetrics smallMetrics(smallFont);
 
     int textX          = rect.left() + padding + avatarSize + avatarSpacing;

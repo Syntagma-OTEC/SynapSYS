@@ -18,12 +18,15 @@ bool isEmojiCodepoint(uint cp) {
 } // namespace
 
 QVector<QTextLayout::FormatRange> EmojiTextUtils::emojiFormatRanges(
-    const QString &text, const QFont &baseFont, qreal scale) {
+    const QString &text, const QFont &baseFont, qreal scale, qreal overridePointSize) {
 
     QVector<QTextLayout::FormatRange> ranges;
 
     QFont emojiFont(EmojiFont::familyName());
-    emojiFont.setPointSizeF(EmojiFont::scaledPointSize(baseFont, scale));
+    const qreal pointSize = (overridePointSize > 0)
+       ? overridePointSize
+       : EmojiFont::scaledPointSize(baseFont, scale);
+    emojiFont.setPointSizeF(pointSize);
 
     QTextCharFormat emojiFormat;
     emojiFormat.setFont(emojiFont);
@@ -67,10 +70,10 @@ QVector<QTextLayout::FormatRange> EmojiTextUtils::emojiFormatRanges(
 }
 
 QSize EmojiTextUtils::layoutText(QTextLayout &layout, const QString &text,
-                                  const QFont &baseFont, int width, qreal scale) {
+                                  const QFont &baseFont, int width, qreal scale, qreal overridePointSize) {
     layout.setText(text);
     layout.setFont(baseFont);
-    layout.setFormats(emojiFormatRanges(text, baseFont, scale));
+    layout.setFormats(emojiFormatRanges(text, baseFont, scale, overridePointSize));
 
     QTextOption opt;
     opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
