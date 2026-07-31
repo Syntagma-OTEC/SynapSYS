@@ -200,11 +200,11 @@ void AppController::connectSignals() {
         this, [this](const QString&) {
             if (pendingRememberFlag_) {
                 clearRememberedCredentials();
-                pendingRememberFlag_ = false;
-                pendingRememberUsername_.clear();
-                pendingRememberPasswordHash_.clear();
-                pendingRememberServerId_.clear();
             }
+            pendingRememberFlag_ = false;
+            pendingRememberUsername_.clear();
+            pendingRememberPasswordHash_.clear();
+            pendingRememberServerId_.clear();
         });
 
     populateServerList();
