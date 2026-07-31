@@ -191,7 +191,24 @@ void AppController::connectSignals() {
         populateServerList(); // refresh so the UI picks up the new/updated icon
     });
 
+    connect(messageController, &MessageController::loginSuccessful,
+        this, [this](const User&) {
+            confirmRememberedLogin();
+        });
+
+    connect(messageController, &MessageController::loginFailed,
+        this, [this](const QString&) {
+            if (pendingRememberFlag_) {
+                clearRememberedCredentials();
+                pendingRememberFlag_ = false;
+                pendingRememberUsername_.clear();
+                pendingRememberPasswordHash_.clear();
+                pendingRememberServerId_.clear();
+            }
+        });
+
     populateServerList();
+    tryAutoLogin();
 }
 
 // -----------------------------------------------------------------------------
@@ -224,11 +241,20 @@ void AppController::handleLogin() {
         return;
     }
 
+    const QString passwordHash = QString::fromStdString(hashPassword(password.toStdString()));
+
+    // stash intent, written to qsettings once login is confirmed
+    // successful via confirmRememberedLogin(), so a wrong password is never persisted,
+    pendingRememberFlag_         = ui->chkAutoLogin->isChecked();
+    pendingRememberUsername_     = username;
+    pendingRememberPasswordHash_ = passwordHash;
+    pendingRememberServerId_     = serverId;
+
     socketManager->connectAndAuthenticate(
         server.id, server.host, server.port,
         network::PostHandshakeAction::Login,
         username,
-        QString::fromStdString(hashPassword(password.toStdString()))
+        passwordHash
     );
 }
 
@@ -754,4 +780,67 @@ void AppController::restoreServerSelection() {
         ui->serverListView->setCurrentIndex(serverListModel->index(row));
         lastSelectedServerId_ = idToRestore;
     }
+}
+
+void AppController::confirmRememberedLogin() {
+    if (pendingRememberFlag_) {
+        persistRememberedCredentials(
+            pendingRememberServerId_, pendingRememberUsername_, pendingRememberPasswordHash_
+        );
+    } else {
+        clearRememberedCredentials();
+    }
+    pendingRememberUsername_.clear();
+    pendingRememberPasswordHash_.clear();
+    pendingRememberServerId_.clear();
+}
+
+void AppController::persistRememberedCredentials(
+    const QString& serverId, const QString& username, const QString& passwordHash)
+{
+    QSettings settings;
+    settings.setValue("auth/autoLoginEnabled", true);
+    settings.setValue("auth/rememberedServerId", serverId);
+    settings.setValue("auth/rememberedUsername", username);
+    settings.setValue("auth/rememberedPasswordHash", passwordHash);
+}
+
+void AppController::clearRememberedCredentials() {
+    QSettings settings;
+    settings.remove("auth/autoLoginEnabled");
+    settings.remove("auth/rememberedServerId");
+    settings.remove("auth/rememberedUsername");
+    settings.remove("auth/rememberedPasswordHash");
+}
+
+void AppController::tryAutoLogin() {
+    if (autoLoginAttempted_) return;
+    autoLoginAttempted_ = true;
+
+    QSettings settings;
+    if (!settings.value("auth/autoLoginEnabled", false).toBool()) return;
+
+    const QString serverId     = settings.value("auth/rememberedServerId").toString();
+    const QString username     = settings.value("auth/rememberedUsername").toString();
+    const QString passwordHash = settings.value("auth/rememberedPasswordHash").toString();
+
+    if (serverId.isEmpty() || username.isEmpty() || passwordHash.isEmpty()) return;
+
+    model::SavedServer server;
+    if (!serverManager.find(serverId, server)) return; // server was removed since, can't auto-login
+
+    ui->chkAutoLogin->setChecked(true);
+    ui->inputUname->setText(username); // cosmetic, so the field isn't blank if this silently fails
+
+    pendingRememberFlag_         = true;
+    pendingRememberUsername_     = username;
+    pendingRememberPasswordHash_ = passwordHash;
+    pendingRememberServerId_     = serverId;
+
+    socketManager->connectAndAuthenticate(
+        server.id, server.host, server.port,
+        network::PostHandshakeAction::Login,
+        username,
+        passwordHash
+    );
 }

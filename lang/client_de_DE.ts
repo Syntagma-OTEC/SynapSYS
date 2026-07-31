@@ -258,6 +258,10 @@
             <translation>Passwort:</translation>
         </message>
         <message>
+            <source>label.autoLoginChk</source>
+            <translation>Angemeldet bleiben?</translation>
+        </message>
+        <message>
             <source>label.loginButton</source>
             <translation>Anmelden</translation>
         </message>

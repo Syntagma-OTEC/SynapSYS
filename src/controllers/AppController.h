@@ -103,6 +103,7 @@ public slots:
     void confirmAndDeleteMessage(const QModelIndex& index);
     void onChangeLanguageTriggered();
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
+    void confirmRememberedLogin();
 
 private:
     Ui::MainWindow*    ui;
@@ -150,6 +151,16 @@ private:
 
     void updateTypingIndicatorLabel();
     void clearTypingIndicators();
+
+    void tryAutoLogin();
+    void persistRememberedCredentials(const QString& serverId, const QString& username, const QString& passwordHash);
+    void clearRememberedCredentials();
+
+    bool autoLoginAttempted_ = false;
+    bool pendingRememberFlag_ = false;
+    QString pendingRememberUsername_;
+    QString pendingRememberPasswordHash_;
+    QString pendingRememberServerId_;
 };
 
 } // namespace nerv::controller

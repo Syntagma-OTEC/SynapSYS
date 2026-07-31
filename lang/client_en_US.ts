@@ -258,6 +258,10 @@ Continue?
             <translation>Password:</translation>
         </message>
         <message>
+            <source>label.autoLoginChk</source>
+            <translation>Stay logged in?</translation>
+        </message>
+        <message>
             <source>label.loginButton</source>
             <translation>Login</translation>
         </message>
