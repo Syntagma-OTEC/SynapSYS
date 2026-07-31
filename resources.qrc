@@ -1,7 +1,11 @@
 <RCC>
     <qresource prefix="/style">
         <file>assets/icon.png</file>
-        <file>assets/dark.qss</file>
+        <file>assets/themes/SynapSYS-Dark.qss</file>
+        <file>assets/themes/SynapSYS-Light.qss</file>
+        <file>assets/themes/Blurple.qss</file>
+        <file>assets/themes/Teleblue.qss</file>
+        <file>assets/themes/Evergreen.qss</file>
     </qresource>
     <qresource prefix="/jsonResources">
         <file>assets/emojis.json</file>

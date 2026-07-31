@@ -3,7 +3,7 @@
 App::App(int &argc, char **argv) : QApplication(argc, argv), translationManager_(this) {}
 
 int App::run() {
-    QFile file(":/style/assets/dark.qss");
+    QFile file(":/style/assets/themes/SynapSYS-Dark.qss");
     if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QString style = file.readAll();
         setStyleSheet(style);
