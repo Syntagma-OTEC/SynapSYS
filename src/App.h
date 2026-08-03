@@ -7,6 +7,8 @@
 
 #include "src/i18n/TranslationManager.h"
 
+using synapsys::i18n::TranslationManager;
+
 class App : public QApplication {
     Q_OBJECT
 public:
@@ -14,8 +16,11 @@ public:
 
     int run();
 
-    synapsys::i18n::TranslationManager& translationManager() { return translationManager_; }
+    TranslationManager& translationManager() { return translationManager_; }
 private:
-    synapsys::i18n::TranslationManager translationManager_;
+    TranslationManager translationManager_;
     MainWindow* mainWindow_ = nullptr;
+
+    void initializeUiFont(const QString& fontPath);
+    void initializeStyleSheet(const QString& filePath);
 };

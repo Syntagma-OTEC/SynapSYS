@@ -3,25 +3,9 @@
 App::App(int &argc, char **argv) : QApplication(argc, argv), translationManager_(this) {}
 
 int App::run() {
-    QFile file(":/style/assets/themes/SynapSYS-Dark.qss");
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QString style = file.readAll();
-        setStyleSheet(style);
-    }
-
+    initializeStyleSheet(":/style/assets/themes/SynapSYS-Dark.qss");
     setWindowIcon(QIcon(":/style/assets/icon.png"));
-
-    int fontId = QFontDatabase::addApplicationFont(":/style/assets/fonts/IBMPlexSans-Regular.ttf");
-    if (fontId == -1) {
-        qWarning() << "Failed to load custom font";
-    } else {
-        QStringList families = QFontDatabase::applicationFontFamilies(fontId);
-        if (!families.isEmpty()) {
-            QFont appFont(families.at(0));
-            appFont.setPointSize(12); // pick whatever base size you want
-            setFont(appFont);
-        }
-    }
+    initializeUiFont(":/style/assets/fonts/IBMPlexSans-Regular.ttf");
 
     translationManager_.initialize();
 
@@ -30,4 +14,26 @@ int App::run() {
     w.show();
 
     return exec();
+}
+
+void App::initializeUiFont(const QString& fontPath) {
+    int fontId = QFontDatabase::addApplicationFont(fontPath);
+    if (fontId == -1) {
+        qWarning() << "Failed to load custom font";
+    } else {
+        QStringList families = QFontDatabase::applicationFontFamilies(fontId);
+        if (!families.isEmpty()) {
+            QFont appFont(families.at(0));
+            appFont.setPointSize(12);
+            setFont(appFont);
+        }
+    }
+}
+
+void App::initializeStyleSheet(const QString &filePath) {
+    QFile file(filePath);
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QString style = file.readAll();
+        setStyleSheet(style);
+    }
 }
