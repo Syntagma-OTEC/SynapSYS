@@ -1,0 +1,12 @@
+# Included by cpack once per generator in CPACK_GENERATOR, with
+# CPACK_GENERATOR temporarily holding a single value: the generator
+# currently being processed. That's what lets this stay TGZ-only.
+#
+# The .deb installs/removes itself through dpkg, so it doesn't need
+# install.sh / uninstall.sh. The .tar.gz is just a raw tree, so those two
+# scripts get dropped at the archive root, next to bin/ and share/.
+if(CPACK_GENERATOR STREQUAL "TGZ")
+    set(CPACK_INSTALLED_DIRECTORIES
+            "@CMAKE_SOURCE_DIR@/packaging/linux/archive;."
+    )
+endif()

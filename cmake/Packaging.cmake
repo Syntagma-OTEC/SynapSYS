@@ -41,6 +41,13 @@ else()
     # Auto-detect runtime deps (Qt6, libsodium, ...) from the linked binary
     # instead of hardcoding versions that will drift.
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+
+    configure_file(
+            "${CMAKE_SOURCE_DIR}/cmake/CPackProjectConfig.cmake.in"
+            "${CMAKE_BINARY_DIR}/CPackProjectConfig.cmake"
+            @ONLY
+    )
+    set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_BINARY_DIR}/CPackProjectConfig.cmake")
 endif()
 
 include(CPack)
