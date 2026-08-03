@@ -37,7 +37,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
         "}"
     );
 
-    const int iconSize = 32;
+    const int iconSize = 26;
     const int buttonSize = iconSize + 4;
 
     emojiButton->setFixedSize(buttonSize, buttonSize);

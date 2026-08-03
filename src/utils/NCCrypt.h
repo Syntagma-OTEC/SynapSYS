@@ -44,6 +44,37 @@
 static const uint32_t UNICODE_MAX = 0x110000;
 
 /**
+ * @brief U+D800-U+DFFF (the UTF-16 surrogate block) are not valid standalone
+ *        Unicode scalar values and cannot legally appear in UTF-8 or a
+ *        QString. NCCrypt's own utf8Encode/Decode are permissive and will
+ *        round-trip them bit-for-bit, but ciphertext also passes through
+ *        Qt's strict UTF-8 decoder (QString::fromStdString, JSON encoding)
+ *        elsewhere in the pipeline, which silently replaces any such
+ *        sequence with U+FFFD -- corrupting the ciphertext before it's even
+ *        sent. All cipher arithmetic below therefore operates on a "dense"
+ *        index space with this hole removed, via toDenseIndex/fromDenseIndex,
+ *        so no operation can ever emit a lone surrogate.
+ */
+static const uint32_t SURROGATE_LO = 0xD800u;
+static const uint32_t SURROGATE_SPAN = 0x800u; // D800..DFFF inclusive = 2048 values
+
+/** @brief Valid (non-surrogate) code points across the full Unicode range. */
+static const uint32_t VALID_RANGE = UNICODE_MAX - SURROGATE_SPAN;
+
+/** @brief Valid (non-surrogate) code points within the 16-bit BMP, used for the header mask. */
+static const uint32_t BMP_VALID_RANGE = 0x10000u - SURROGATE_SPAN;
+
+/** @brief Maps a valid Unicode scalar value to a dense index with the surrogate hole removed. */
+static inline uint32_t toDenseIndex(uint32_t cp) {
+    return (cp < SURROGATE_LO) ? cp : (cp - SURROGATE_SPAN);
+}
+
+/** @brief Inverse of toDenseIndex: maps a dense index back to a valid Unicode scalar value. */
+static inline uint32_t fromDenseIndex(uint32_t idx) {
+    return (idx < SURROGATE_LO) ? idx : (idx + SURROGATE_SPAN);
+}
+
+/**
  * @class DeterministicRng
  * @brief SplitMix64 PRNG. Fully specified so it can be reimplemented identically outside Qt.
  *        NOT cryptographically secure -- only used to derive obfuscation parameters, never
@@ -115,14 +146,19 @@ public:
         MsgParams mp = deriveParams(nonce);
         HeaderMask hm = deriveHeaderMask();
 
-        uint32_t hi = (nonce >> 16) & 0xFFFFu;
-        uint32_t lo = nonce & 0xFFFFu;
-        uint32_t encHi = (hi + hm.maskHi) % 0x10000u;
-        uint32_t encLo = (lo + hm.maskLo) % 0x10000u;
+        // Split the 32-bit nonce into two halves sized for VALID_RANGE (not
+        // 0x10000/16-bit halves as before) - VALID_RANGE has enough capacity
+        // per code point (~20.1 bits) that two of them still losslessly cover
+        // the full 32-bit nonce space, while guaranteeing every code point we
+        // emit stays outside the surrogate hole.
+        uint32_t hiRaw = nonce / VALID_RANGE;
+        uint32_t loRaw = nonce % VALID_RANGE;
+        uint32_t encHi = (hiRaw + hm.maskHi) % VALID_RANGE;
+        uint32_t encLo = (loRaw + hm.maskLo) % VALID_RANGE;
 
         std::vector<char32_t> cps;
-        cps.push_back(static_cast<char32_t>(encHi));
-        cps.push_back(static_cast<char32_t>(encLo));
+        cps.push_back(static_cast<char32_t>(fromDenseIndex(encHi)));
+        cps.push_back(static_cast<char32_t>(fromDenseIndex(encLo)));
 
         std::vector<char32_t> body = utf8Decode(msg);
         body = scramble(body);
@@ -144,11 +180,13 @@ public:
             throw std::runtime_error("Invalid ciphertext");
 
         HeaderMask hm = deriveHeaderMask();
-        uint32_t encHi = static_cast<uint32_t>(all[0]);
-        uint32_t encLo = static_cast<uint32_t>(all[1]);
-        uint32_t hi = (encHi + 0x10000u - hm.maskHi) % 0x10000u;
-        uint32_t lo = (encLo + 0x10000u - hm.maskLo) % 0x10000u;
-        uint32_t nonce = (hi << 16) | lo;
+        uint32_t encHi = toDenseIndex(static_cast<uint32_t>(all[0]));
+        uint32_t encLo = toDenseIndex(static_cast<uint32_t>(all[1]));
+        uint32_t hiRaw = (encHi + VALID_RANGE - hm.maskHi) % VALID_RANGE;
+        uint32_t loRaw = (encLo + VALID_RANGE - hm.maskLo) % VALID_RANGE;
+        uint32_t nonce = static_cast<uint32_t>(
+            static_cast<uint64_t>(hiRaw) * VALID_RANGE + loRaw
+        );
 
         MsgParams mp = deriveParams(nonce);
 
@@ -192,8 +230,8 @@ private:
     HeaderMask deriveHeaderMask() const {
         DeterministicRng hdrRng(rotorKey ^ HEADER_DOMAIN);
         HeaderMask hm;
-        hm.maskHi = hdrRng.bounded(0x10000u);
-        hm.maskLo = hdrRng.bounded(0x10000u);
+        hm.maskHi = hdrRng.bounded(VALID_RANGE);
+        hm.maskLo = hdrRng.bounded(VALID_RANGE);
         return hm;
     }
 
@@ -203,16 +241,20 @@ private:
      *        shift from the SAME stream (right after p1/p2/p3) means there's no extra
      *        static, key-only computation left anywhere in the pipeline for an
      *        attacker to precompute once and reuse.
+     *
+     *        Drawn from VALID_RANGE, not UNICODE_MAX, to match the dense
+     *        (surrogate-hole-removed) domain that enigmaProcess/caesarShift
+     *        now operate in - see toDenseIndex/fromDenseIndex.
      */
     MsgParams deriveParams(uint32_t nonce) const {
         DeterministicRng posRng(rotorKey ^ nonce);
         MsgParams mp;
-        mp.p1 = posRng.bounded(UNICODE_MAX);
-        mp.p2 = posRng.bounded(UNICODE_MAX);
-        mp.p3 = posRng.bounded(UNICODE_MAX);
+        mp.p1 = posRng.bounded(VALID_RANGE);
+        mp.p2 = posRng.bounded(VALID_RANGE);
+        mp.p3 = posRng.bounded(VALID_RANGE);
 
-        uint32_t shiftSeed = posRng.bounded(UNICODE_MAX);
-        uint32_t s = (shiftSeed ^ 0x9E3779B9u) % UNICODE_MAX;
+        uint32_t shiftSeed = posRng.bounded(VALID_RANGE);
+        uint32_t s = (shiftSeed ^ 0x9E3779B9u) % VALID_RANGE;
         mp.shift = (s == 0) ? 1 : static_cast<int>(s);
         return mp;
     }
@@ -310,28 +352,34 @@ private:
     Rotor makeRotor(int seed, uint32_t position) const {
         DeterministicRng rng(static_cast<uint32_t>(seed) ^ rotorKey);
         Rotor r;
-        r.offset = rng.bounded(1, static_cast<int>(UNICODE_MAX));
+        r.offset = rng.bounded(1, static_cast<int>(VALID_RANGE));
         r.notch  = rng.bounded(500, 3000);
-        r.step   = rng.bounded(1, static_cast<int>(UNICODE_MAX));
+        r.step   = rng.bounded(1, static_cast<int>(VALID_RANGE));
         r.position = position;
         return r;
     }
 
     void stepRotors(Rotor &r1, Rotor &r2, Rotor &r3) const {
-        r3.position = (r3.position + static_cast<uint32_t>(r3.step)) % UNICODE_MAX;
+        r3.position = (r3.position + static_cast<uint32_t>(r3.step)) % VALID_RANGE;
         if (r3.position % static_cast<uint32_t>(r3.notch) == 0)
-            r2.position = (r2.position + static_cast<uint32_t>(r2.step)) % UNICODE_MAX;
+            r2.position = (r2.position + static_cast<uint32_t>(r2.step)) % VALID_RANGE;
         if (r2.position % static_cast<uint32_t>(r2.notch) == 0)
-            r1.position = (r1.position + static_cast<uint32_t>(r1.step)) % UNICODE_MAX;
+            r1.position = (r1.position + static_cast<uint32_t>(r1.step)) % VALID_RANGE;
     }
 
     inline uint64_t reflect(uint64_t v) const {
-        return static_cast<uint64_t>(UNICODE_MAX) - 1 - v;
+        return static_cast<uint64_t>(VALID_RANGE) - 1 - v;
     }
 
     /**
      * @brief Self-inverse rotor transform (Enigma-style reflector), given the same
      *        p1/p2/p3 start positions it will decrypt whatever it encrypted.
+     *
+     *        Operates in the dense (surrogate-hole-removed) index space: every
+     *        input code point is mapped via toDenseIndex before the modular
+     *        arithmetic (mod VALID_RANGE, not UNICODE_MAX) and mapped back via
+     *        fromDenseIndex before being returned, so the output can never be
+     *        a lone surrogate.
      */
     std::vector<char32_t> enigmaProcess(const std::vector<char32_t> &input, uint32_t p1, uint32_t p2, uint32_t p3) const {
         Rotor r1 = makeRotor(1, p1);
@@ -344,39 +392,38 @@ private:
         for (char32_t code32 : input) {
             stepRotors(r1, r2, r3);
 
-            // NOTE: uses uint64_t throughout, not uint32_t. Now that offset/position can
-            // be as large as UNICODE_MAX-1, doing this in 32-bit arithmetic can wrap
-            // around 2^32 before the final "% UNICODE_MAX" is applied, which silently
-            // corrupts the result (this was a real bug -- see file header notes).
-            uint64_t c = code32;
-            c = (c + static_cast<uint64_t>(r3.offset) + r3.position) % UNICODE_MAX;
-            c = (c + static_cast<uint64_t>(r2.offset) + r2.position) % UNICODE_MAX;
-            c = (c + static_cast<uint64_t>(r1.offset) + r1.position) % UNICODE_MAX;
+            uint64_t c = toDenseIndex(static_cast<uint32_t>(code32));
+            c = (c + static_cast<uint64_t>(r3.offset) + r3.position) % VALID_RANGE;
+            c = (c + static_cast<uint64_t>(r2.offset) + r2.position) % VALID_RANGE;
+            c = (c + static_cast<uint64_t>(r1.offset) + r1.position) % VALID_RANGE;
 
             c = reflect(c);
 
-            c = (c + UNICODE_MAX - (static_cast<uint64_t>(r1.offset) + r1.position) % UNICODE_MAX) % UNICODE_MAX;
-            c = (c + UNICODE_MAX - (static_cast<uint64_t>(r2.offset) + r2.position) % UNICODE_MAX) % UNICODE_MAX;
-            c = (c + UNICODE_MAX - (static_cast<uint64_t>(r3.offset) + r3.position) % UNICODE_MAX) % UNICODE_MAX;
+            c = (c + VALID_RANGE - (static_cast<uint64_t>(r1.offset) + r1.position) % VALID_RANGE) % VALID_RANGE;
+            c = (c + VALID_RANGE - (static_cast<uint64_t>(r2.offset) + r2.position) % VALID_RANGE) % VALID_RANGE;
+            c = (c + VALID_RANGE - (static_cast<uint64_t>(r3.offset) + r3.position) % VALID_RANGE) % VALID_RANGE;
 
-            out.push_back(static_cast<char32_t>(c));
+            out.push_back(static_cast<char32_t>(fromDenseIndex(static_cast<uint32_t>(c))));
         }
         return out;
     }
 
     // --- Layer 3: Caesar cipher shift ---
 
+    /**
+     * @brief Same dense-index mapping as enigmaProcess (see above) - shifts within
+     *        VALID_RANGE and maps back through fromDenseIndex, so the output can
+     *        never land in the surrogate hole either.
+     */
     std::vector<char32_t> caesarShift(const std::vector<char32_t> &input, int shift) const {
         std::vector<char32_t> out;
         out.reserve(input.size());
 
         for (char32_t code32 : input) {
-            // NOTE: int64_t, not int/uint32_t -- shift can now be up to UNICODE_MAX-1 in
-            // magnitude (either sign), which overflowed 32-bit arithmetic here (see file
-            // header notes).
-            int64_t c = (static_cast<int64_t>(code32) + shift) % static_cast<int64_t>(UNICODE_MAX);
-            if (c < 0) c += UNICODE_MAX;
-            out.push_back(static_cast<char32_t>(c));
+            int64_t dense = static_cast<int64_t>(toDenseIndex(static_cast<uint32_t>(code32)));
+            int64_t c = (dense + shift) % static_cast<int64_t>(VALID_RANGE);
+            if (c < 0) c += VALID_RANGE;
+            out.push_back(static_cast<char32_t>(fromDenseIndex(static_cast<uint32_t>(c))));
         }
 
         return out;
