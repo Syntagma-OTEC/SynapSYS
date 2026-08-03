@@ -52,6 +52,8 @@ private slots:
 private:
     void insertEmojiAt(QTextCursor cursor, const QString &glyph);
 
+    QTextCharFormat normalCharFormat() const;
+
     QPushButton* emojiButton = nullptr;
     EmojiPicker* emojiPicker = nullptr;
     QLabel* editBanner = nullptr;

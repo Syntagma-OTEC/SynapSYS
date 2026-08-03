@@ -108,12 +108,28 @@ void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
         e->accept();
         return;
     }
+
+    // Qt continuously re-derives the cursor's "current" char format from
+    // whatever character is adjacent to it any time the cursor moves, not
+    // just once after an insertion. That means the cursor can end up
+    // sitting next to an emoji glyph (and inherit its font/size) through
+    // paths other than "just inserted an emoji" — e.g. type a space, delete
+    // it, type a space again: the delete leaves the cursor immediately
+    // after the emoji, and the next keystroke silently inherits its
+    // format. Checking once after insertEmojiAt() doesn't cover this, so
+    // instead check right before every character-producing keystroke.
+    if (!e->text().isEmpty()) {
+        const QTextCharFormat cur = textCursor().charFormat();
+        const QStringList families = cur.fontFamilies().toStringList();
+        if (families.contains(EmojiFont::familyName())) {
+            setCurrentCharFormat(normalCharFormat());
+        }
+    }
+
     QTextEdit::keyPressEvent(e);
 }
 
 void DynQTextEdit::insertEmojiAt(QTextCursor cursor, const QString &glyph) {
-    // Capture the format in effect at the insertion point *before* inserting
-    // the emoji, so it can be restored afterward for subsequently typed text.
     const QTextCharFormat previousFormat = cursor.charFormat();
 
     QTextCharFormat emojiFormat = previousFormat;
@@ -121,11 +137,8 @@ void DynQTextEdit::insertEmojiAt(QTextCursor cursor, const QString &glyph) {
     emojiFormat.setFontPointSize(EmojiFont::scaledPointSize(font(), EmojiFont::defaultScale()));
 
     cursor.insertText(glyph, emojiFormat);
-
-    // QTextCursor::setCharFormat() with no active selection is a no-op and
-    // does NOT affect formatting of text typed afterward. The correct way to
-    // reset the format used for subsequent input is QTextEdit::setCurrentCharFormat().
     setTextCursor(cursor);
+
     setCurrentCharFormat(previousFormat);
 }
 
@@ -185,4 +198,10 @@ void DynQTextEdit::setEditingIndicatorVisible(bool visible) {
 
 QSize DynQTextEdit::minimumSizeHint() const {
     return sizeHint();
+}
+
+QTextCharFormat DynQTextEdit::normalCharFormat() const {
+    QTextCharFormat fmt;
+    fmt.setFont(font());
+    return fmt;
 }
