@@ -13,7 +13,11 @@ void EmojiFilterProxy::setCategory(const QString &category) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     beginFilterChange();
     activeCategory = category;
+#ifdef _WIN32
+    invalidateFilter();
+#else
     endFilterChange();
+#endif
 #else
     activeCategory = category;
     invalidateFilter();
@@ -28,7 +32,11 @@ void EmojiFilterProxy::setSearchText(const QString &text) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     beginFilterChange();
     activeSearch = normalized;
+#ifdef _WIN32
+    invalidateFilter();
+#else
     endFilterChange();
+#endif
 #else
     activeSearch = normalized;
     invalidateFilter();
