@@ -332,7 +332,7 @@ void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody
         qWarning() << "Invalid JSON payload";
         return;
     }
-    secureLayer->sendSecure(static_cast<int>(socket->socketDescriptor()), magic, 0, doc.object());
+    secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), magic, 0, doc.object());
 }
 
 void SocketManager::sendLogin(const QString& username, const QString& passwordHash) {
