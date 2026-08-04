@@ -45,6 +45,15 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     endif()
 endif()
 
+if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    # Statically link the MinGW compiler runtime so libgcc_s_seh-1.dll and
+    # libstdc++-6.dll never need to be distributed alongside the exe -
+    # applies regardless of whether this is a cross-compiled build (Linux
+    # host, toolchain-mingw-w64.cmake) or a native one (MSYS2 UCRT64/MINGW64),
+    # since neither windeployqt nor CPack know to bundle those on their own.
+    add_link_options(-static-libgcc -static-libstdc++)
+endif()
+
 if(ENABLE_LTO AND CMAKE_BUILD_TYPE STREQUAL "Release")
     include(CheckIPOSupported)
     check_ipo_supported(RESULT _ipo_supported OUTPUT _ipo_error)
@@ -89,6 +98,7 @@ set_target_properties(SynapSYS_Client PROPERTIES WIN32_EXECUTABLE TRUE)
 
 target_include_directories(SynapSYS_Client PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/components
         ${CMAKE_CURRENT_BINARY_DIR}
 )
 
@@ -117,10 +127,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Translations
 # ---------------------------------------------------------------------------
-set(TRANSLATIONS
-        lang/client_en_US.ts
-        lang/client_de_DE.ts
-)
+set(TRANSLATIONS lang/client_en_US.ts)
 
 # Qt6::lrelease is an imported executable target provided by the
 # LinguistTools component - resolves correctly for both native and
@@ -165,6 +172,17 @@ add_custom_command(TARGET SynapSYS_Client POST_BUILD
         COMMENT "Copying assets"
 )
 
+# libsodium's runtime DLL isn't a Qt library, so windeployqt won't bundle
+# it - copy it next to the exe explicitly (see FindSodium.cmake).
+if(WIN32 AND Sodium_RUNTIME_LIBRARY)
+    add_custom_command(TARGET SynapSYS_Client POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${Sodium_RUNTIME_LIBRARY}"
+            $<TARGET_FILE_DIR:SynapSYS_Client>
+            COMMENT "Copying libsodium runtime DLL"
+    )
+endif()
+
 # ---------------------------------------------------------------------------
 # Install
 # ---------------------------------------------------------------------------
@@ -172,16 +190,19 @@ if(WIN32)
     install(TARGETS SynapSYS_Client RUNTIME DESTINATION .)
     install(FILES ${QM_FILES} DESTINATION .)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/assets/ DESTINATION assets)
+    if(Sodium_RUNTIME_LIBRARY)
+        install(FILES "${Sodium_RUNTIME_LIBRARY}" DESTINATION .)
+    endif()
 else()
     install(TARGETS SynapSYS_Client RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(FILES ${QM_FILES} DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/translations)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/assets/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/assets)
-    if(EXISTS ${CMAKE_SOURCE_DIR}/packaging/linux/synapsys.desktop)
-        install(FILES packaging/linux/synapsys.desktop
+    if(EXISTS ${CMAKE_SOURCE_DIR}/packaging/linux/synapsys-client.desktop)
+        install(FILES packaging/linux/synapsys-client.desktop
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
         install(FILES assets/icon.png
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
-                RENAME synapsys.png)
+                RENAME synapsys-client.png)
     endif()
 endif()
 
@@ -207,6 +228,28 @@ if(WIN32)
                 DEPENDS SynapSYS_Client
                 COMMENT "Running windeployqt to bundle Qt runtime DLLs"
         )
+
+        # windeployqt only resolves Qt's own DLLs/plugins - on MSYS2 it
+        # misses transitive non-Qt deps (harfbuzz, pcre2, zstd, libsodium's
+        # own runtime chain, etc.). ntldd fills that gap for native
+        # MSYS2/MINGW builds; not applicable when cross-compiling from Linux.
+        if(DEFINED ENV{MSYSTEM})
+            find_program(NTLDD_EXECUTABLE NAMES ntldd)
+            find_program(BASH_EXECUTABLE NAMES bash)
+            if(NTLDD_EXECUTABLE AND BASH_EXECUTABLE)
+                add_custom_target(ntldd-deploy
+                        COMMAND ${BASH_EXECUTABLE} "${CMAKE_SOURCE_DIR}/cmake/collect-runtime-deps.sh"
+                        $<TARGET_FILE:SynapSYS_Client>
+                        $<TARGET_FILE_DIR:SynapSYS_Client>
+                        DEPENDS windeployqt
+                        COMMENT "Copying transitive runtime DLLs via ntldd"
+                )
+            else()
+                message(STATUS
+                        "ntldd not found - install with: pacman -S \${MINGW_PACKAGE_PREFIX}-ntldd. "
+                        "Needed to catch transitive DLLs windeployqt misses on MSYS2.")
+            endif()
+        endif()
     else()
         message(STATUS "windeployqt not found - 'windeployqt' target unavailable. "
                 "Run it manually from the Qt kit's bin/ dir after building.")
