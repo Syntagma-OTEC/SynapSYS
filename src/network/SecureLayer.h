@@ -9,13 +9,23 @@
 #include <QByteArray>
 #include <stdexcept>
 #include <QJsonDocument>
-#include <sys/socket.h>
 #include "src/network/SecureProtocol.h"
+
+#ifdef _WIN32
+#include <winsock2.h>
+#else
+#include <sys/socket.h>
+#endif
 
 using synapsys::network::SecureRequest;
 
 namespace synapsys::network {
+
+#ifdef _WIN32
+    using SocketType = SOCKET;
+#else
     using SocketType = int;
+#endif
 
     class SecureLayer {
     public:
@@ -137,7 +147,12 @@ namespace synapsys::network {
 
             size_t totalSent = 0;
             while (totalSent < static_cast<size_t>(packet.size())) {
-                int sent = send(sock, packet.constData() + totalSent, packet.size() - totalSent, 0);
+                const size_t remaining = static_cast<size_t>(packet.size()) - totalSent;
+#ifdef _WIN32
+                int sent = send(sock, packet.constData() + totalSent, static_cast<int>(remaining), 0);
+#else
+                int sent = send(sock, packet.constData() + totalSent, remaining, 0);
+#endif
                 if (sent <= 0) {
                     qWarning() << "Secure send failed after " << totalSent << " bytes.";
                     return false;
