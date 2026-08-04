@@ -16,6 +16,7 @@
 #include <QScrollBar>
 #include <QTextCursor>
 
+#include "src/network/DmIdentityService.h"
 #include "src/ui/components/delegates/ServerCardDelegate.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/NCCrypt.h"
@@ -23,6 +24,7 @@
 
 
 using synapsys::controller::AppController;
+using synapsys::network::DmIdentityService;
 
 AppController::AppController(
     Ui::MainWindow*    ui,
@@ -192,8 +194,14 @@ void AppController::connectSignals() {
     });
 
     connect(messageController, &MessageController::loginSuccessful,
-        this, [this](const User&) {
+        this, [this](const User& user) {
             confirmRememberedLogin();
+            ensureDmIdentity(user);
+        });
+
+    connect(messageController, &MessageController::registerSuccessful,
+        this, [this](const User& user) {
+            ensureDmIdentity(user);
         });
 
     connect(messageController, &MessageController::loginFailed,
@@ -205,6 +213,8 @@ void AppController::connectSignals() {
             pendingRememberUsername_.clear();
             pendingRememberPasswordHash_.clear();
             pendingRememberServerId_.clear();
+            pendingPlaintextPassword_.fill(QChar(u'0'));
+            pendingPlaintextPassword_.clear();
         });
 
     populateServerList();
@@ -250,6 +260,8 @@ void AppController::handleLogin() {
     pendingRememberPasswordHash_ = passwordHash;
     pendingRememberServerId_     = serverId;
 
+    pendingPlaintextPassword_ = password;
+
     socketManager->connectAndAuthenticate(
         server.id, server.host, server.port,
         network::PostHandshakeAction::Login,
@@ -277,6 +289,8 @@ void AppController::handleRegister(const QString& username, const QString& passw
         );
         return;
     }
+
+    pendingPlaintextPassword_ = password;
 
     socketManager->connectAndAuthenticate(
         server.id, server.host, server.port,
@@ -345,6 +359,13 @@ void AppController::disconnectFromServer() {
     clearTypingIndicators();
     amTyping_ = false;
     if (typingIdleTimer_) typingIdleTimer_->stop();
+
+    if (!dmPrivateKey_.isEmpty()) {
+        sodium_memzero(dmPrivateKey_.data(), dmPrivateKey_.size());
+    }
+    dmPrivateKey_.clear();
+    dmPublicKey_.clear();
+
     socketManager->disconnectFromServer();
     uiController->getMessageModel()->clear();
     currentUser_      = User();
@@ -843,4 +864,27 @@ void AppController::tryAutoLogin() {
         username,
         passwordHash
     );
+}
+
+void AppController::ensureDmIdentity(const User& user) {
+    const QString accountId = user.accountId();
+    const QString password = pendingPlaintextPassword_;
+
+    pendingPlaintextPassword_.fill(QChar(u'0'));
+    pendingPlaintextPassword_.clear();
+
+    if (accountId.isEmpty() || password.isEmpty()) return;
+
+    try {
+        DmIdentityService::Identity identity = DmIdentityService::exists(accountId)
+            ? DmIdentityService::load(accountId, password)
+            : DmIdentityService::generateAndStore(accountId, password);
+
+        dmPublicKey_ = identity.publicKey;
+        dmPrivateKey_ = identity.privateKey;
+
+        socketManager->uploadDmPublicKey(QString::fromLatin1(dmPublicKey_.toHex()));
+    } catch (const std::exception& e) {
+        qWarning() << "DM identity setup failed: " << e.what();
+    }
 }

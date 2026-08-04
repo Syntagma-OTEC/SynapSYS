@@ -104,6 +104,7 @@ public slots:
     void onChangeLanguageTriggered();
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
     void confirmRememberedLogin();
+    void ensureDmIdentity(const User& user);
 
 private:
     Ui::MainWindow*    ui;
@@ -161,6 +162,10 @@ private:
     QString pendingRememberUsername_;
     QString pendingRememberPasswordHash_;
     QString pendingRememberServerId_;
+
+    QString pendingPlaintextPassword_;
+    QByteArray dmPublicKey_;
+    QByteArray dmPrivateKey_;
 };
 
 } // namespace nerv::controller

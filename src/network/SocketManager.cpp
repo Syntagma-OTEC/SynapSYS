@@ -461,3 +461,10 @@ void SocketManager::sendTypingStatus(const QString& channelId, bool isTyping) {
     obj["channelId"] = channelId;
     sendSecureRequest(isTyping ? MAGIC_TYPING_START : MAGIC_TYPING_STOP, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
+
+void SocketManager::uploadDmPublicKey(const QString& publicKeyHex) {
+    if (!isConnected() || !sessionReady) return;
+    QJsonObject obj;
+    obj["publicKey"] = publicKeyHex;
+    sendSecureRequest(MAGIC_DM_KEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}

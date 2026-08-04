@@ -88,6 +88,7 @@ namespace synapsys::network {
 
         void sendTypingStatus(const QString& channelId, bool isTyping);
 
+        void uploadDmPublicKey(const QString& publicKeyHex);
     signals:
         void registrationComplete(
             const User& user,
