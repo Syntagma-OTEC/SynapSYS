@@ -108,20 +108,22 @@ should. MINGW64 (older CRT) works the same way if you'd rather use that.
 
 ```bash
 pacman -S --needed \
-  mingw-w64-ucrt-x86_64-toolchain \
-  mingw-w64-ucrt-x86_64-cmake \
-  mingw-w64-ucrt-x86_64-ninja \
-  mingw-w64-ucrt-x86_64-qt6-base \
-  mingw-w64-ucrt-x86_64-qt6-svg \
-  mingw-w64-ucrt-x86_64-qt6-tools \
-  mingw-w64-ucrt-x86_64-libsodium
+  mingw-w64-x86_64-toolchain \
+  mingw-w64-x86_64-cmake \
+  mingw-w64-x86_64-ninja \
+  mingw-w64-x86_64-qt6-base \
+  mingw-w64-x86_64-qt6-svg \
+  mingw-w64-x86_64-qt6-tools \
+  mingw-w64-x86_64-libsodium \
+  mingw-w64-x86_64-nsis \
+  mingw-w64-x86_64-ntlld
 ```
 
 Then, from that same shell, in the project directory:
 
 ```bash
 cmake --preset msys2-release
-cmake --build --preset msys2-release
+cmake --build --preset msys2-release 
 ```
 
 No toolchain file involved - `msys2-release` is a plain native-build
@@ -132,7 +134,7 @@ which MSYS2 sets up correctly out of the box) just resolve directly.
 Deploy Qt DLLs and package it, same as any Windows build:
 
 ```bash
-cmake --build --preset msys2-release --target windeployqt
+cmake --build --preset msys2-release --target ntlld-deploy
 cpack --preset msys2-release   # NSIS installer + zip; pacman -S mingw-w64-ucrt-x86_64-nsis if makensis is missing
 ```
 
