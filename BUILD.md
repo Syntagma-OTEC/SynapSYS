@@ -1,50 +1,29 @@
 # Building & Packaging
 
-Three supported configurations, selected via CMake presets:
+Three supported configurations, selected via CMake presets.
 
 | Preset                    | What it does                                              | Where you run it |
 |----------------------------|------------------------------------------------------------|-------------------|
 | `linux-release`            | Native Linux build (system Qt6 + libsodium via apt)        | Linux host        |
 | `linux-debug`               | Same, unoptimized, for debugging                            | Linux host        |
 | `windows-cross-release`    | Cross-compiled Windows build using MinGW-w64                | Linux host        |
-| `windows-native-release`   | Native Windows build using vcpkg                             | Windows VM        |
+| `msys2-release`             | Native Windows build via MSYS2's MinGW toolchain             | Windows VM        |
 
 List them any time with `cmake --list-presets`.
 
 ## 1. Linux (native)
 
-### Install packages:
-
-#### Arch:
 ```bash
-sudo pacman -S cmake ninja qt6-base qt6-svg qt6-tools libsodium
-```
-
-#### Debian:
-```bash
-sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-l10n-tools libsodium-dev
-```
-
-### Build:
-```bash
+sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev qt6-tools-dev \
+                  qt6-l10n-tools libsodium-dev
 cmake --preset linux-release
 cmake --build --preset linux-release -j$(nproc)
 ```
 
-### Package:
+Package it:
+
 ```bash
 cpack --preset linux-release        # -> .deb and .tar.gz in build/linux-release/
-```
-
-### Install:
-#### CMake Install:
-```bash
-sudo cmake --install build/linux-release
-```
-
-#### .deb Install:
-```bash
-sudo dpkg -i build/linux-release/SynapSYS_Client-x.x.x-Linux.deb
 ```
 
 The `.deb` auto-detects its runtime dependencies (Qt6, libsodium) via `dpkg-shlibdeps`,
@@ -112,28 +91,53 @@ Package it (NSIS installer + zip):
 cpack --preset windows-cross-release   # needs makensis available (mingw-w64-tools or `sudo apt install nsis`)
 ```
 
-## 3. Windows (native, inside your VM)
+## 3. Windows, native build via MSYS2 (recommended over #2 if you have it)
 
-Given you already have GPU-passthrough VM access, this path avoids all the
-ABI-matching above and is generally the path of least resistance for local
-dev/testing on Windows:
+This isn't cross-compiling - it runs on the Windows VM itself, using
+MSYS2's own MinGW toolchain. It's the easier of the two Windows paths:
+`pacman` ships Qt6, libsodium, and the compiler all built together, so
+there's no ABI-matching, no separate host-Qt-for-moc/uic setup, and no
+manually cross-building sodium.
 
-1. Install Qt 6.7.x via the [Qt online installer](https://www.qt.io/download-qt-installer) (MSVC or MinGW kit + CMake + Ninja).
-2. Install [vcpkg](https://github.com/microsoft/vcpkg), then `vcpkg install libsodium:x64-windows`.
-3. Set `VCPKG_ROOT` to your vcpkg checkout.
+**Open the "MSYS2 UCRT64" shell specifically** (Start menu shortcut, or
+`ucrt64.exe` in the MSYS2 install dir) - not the plain "MSYS2" shell. The
+base MSYS shell provides a Cygwin-style POSIX layer (where `sys/socket.h`
+would actually exist), which is exactly what `SecureLayer.h` no longer
+depends on; UCRT64/MINGW64 target native Win32 like a normal Windows build
+should. MINGW64 (older CRT) works the same way if you'd rather use that.
 
-```powershell
-cmake --preset windows-native-release
-cmake --build --preset windows-native-release
-windeployqt build\windows-native-release\SynapSYS_Client.exe
-cpack --preset windows-native-release
+```bash
+pacman -S --needed \
+  mingw-w64-ucrt-x86_64-toolchain \
+  mingw-w64-ucrt-x86_64-cmake \
+  mingw-w64-ucrt-x86_64-ninja \
+  mingw-w64-ucrt-x86_64-qt6-base \
+  mingw-w64-ucrt-x86_64-qt6-svg \
+  mingw-w64-ucrt-x86_64-qt6-tools \
+  mingw-w64-ucrt-x86_64-libsodium
+```
+
+Then, from that same shell, in the project directory:
+
+```bash
+cmake --preset msys2-release
+cmake --build --preset msys2-release
+```
+
+No toolchain file involved - `msys2-release` is a plain native-build
+preset (see `CMakePresets.json`); host and target are the same compiler,
+so `find_package(Qt6 ...)` and `find_package(Sodium)` (via pkg-config,
+which MSYS2 sets up correctly out of the box) just resolve directly.
+
+Deploy Qt DLLs and package it, same as any Windows build:
+
+```bash
+cmake --build --preset msys2-release --target windeployqt
+cpack --preset msys2-release   # NSIS installer + zip; pacman -S mingw-w64-ucrt-x86_64-nsis if makensis is missing
 ```
 
 ## Notes
 
-- `sodium` is now located via `cmake/FindSodium.cmake`, which tries (in
-  order) vcpkg's config package, pkg-config, then a manual search hinted by
-  `SODIUM_ROOT_DIR`. No more relying on the linker finding a bare `-lsodium`.
 - Hardening flags (`-fstack-protector-strong`, `_FORTIFY_SOURCE`,
   `-Wl,-z,relro,-z,now`) now only apply to Release/RelWithDebInfo builds, and
   the RELRO/BIND_NOW linker flags are skipped on Windows since they're an
