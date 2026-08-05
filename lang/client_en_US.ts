@@ -294,6 +294,14 @@ Continue?
             <translation>Settings</translation>
         </message>
         <message>
+            <source>label.themeDropMenu</source>
+            <translation>Theme</translation>
+        </message>
+        <message>
+            <source>label.languageDropMenu</source>
+            <translation>Language</translation>
+        </message>
+        <message>
             <source>label.actionDisconnect</source>
             <translation>Disconnect</translation>
         </message>
@@ -308,10 +316,6 @@ Continue?
         <message>
             <source>label.actionManageUsers</source>
             <translation>Manage Users</translation>
-        </message>
-        <message>
-            <source>label.actionSetLanguage</source>
-            <translation>Language</translation>
         </message>
         <message>
             <source>label.logoutReceivedTitle</source>
@@ -754,18 +758,6 @@ Continue?
         <message>
             <source>errorMsg.cannotSetTempDefault</source>
             <translation>Cannot set temporary channel as default</translation>
-        </message>
-    </context>
-
-    <context>
-        <name>LanguageDialog</name>
-        <message>
-            <source>dialog.language.title</source>
-            <translation>Language Settings</translation>
-        </message>
-        <message>
-            <source>dialog.language.prompt</source>
-            <translation>Select a language from the list:</translation>
         </message>
     </context>
 

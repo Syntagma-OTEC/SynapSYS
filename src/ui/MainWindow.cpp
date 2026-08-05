@@ -17,7 +17,7 @@
 MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, synapsys::theme::ThemeManager* themeManager, QWidget* parent)
     : QMainWindow(parent), translationManager(translationManager), themeManager(themeManager)
     , ui(new Ui::MainWindow)
-    , uiController(new UiController(ui, this, themeManager, this))
+    , uiController(new UiController(ui, this, themeManager, translationManager, this))
     , messageController(new MessageController(
           uiController->getMessageModel(),
           ui->listMessages,

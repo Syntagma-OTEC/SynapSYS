@@ -13,9 +13,11 @@
 #include "src/model/Role.h"
 
 using synapsys::controller::UiController;
+using synapsys::theme::ThemeInfo;
+using synapsys::i18n::LanguageInfo;
 
-UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, QObject* parent)
-    : QObject(parent), ui(ui), mainWindow(mainWindow), themeManager(themeManager), stackedWidget(nullptr),
+UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent)
+    : QObject(parent), ui(ui), mainWindow(mainWindow), themeManager(themeManager), translationManager(translationManager), stackedWidget(nullptr),
       pgLogin(nullptr), pgChat(nullptr), messageModel(nullptr) {
     setupUiComponents();
 }
@@ -100,13 +102,8 @@ void UiController::setupUiComponents() {
     connect(edit, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
     connect(ui->actionManageChannels, &QAction::triggered, this, &UiController::setupChannelManager);
 
-    connect(ui->actionSetLanguage, &QAction::triggered,
-        this, &UiController::changeLanguageActionTriggered);
-
-    connect(ui->actionSetLanguage, &QAction::triggered,
-        this, &UiController::changeLanguageActionTriggered);
-
     setupThemeMenu();
+    setupLanguageMenu();
 }
 
 void UiController::updateAdminMenu(const User& user) {
@@ -303,5 +300,41 @@ void UiController::onActiveThemeChanged(const QString& id) {
     // somewhere other than this menu (e.g. restored at startup).
     for (QAction* action : ui->menuTheme->actions()) {
         action->setChecked(action->data().toString() == id);
+    }
+}
+
+void UiController::setupLanguageMenu() {
+    if (!translationManager) return;
+
+    ui->menuLanguage->clear();
+
+    auto* group = new QActionGroup(ui->menuLanguage);
+    group->setExclusive(true);
+
+    const QString activeCode = translationManager->currentLanguage();
+
+    for (const LanguageInfo& lang : translationManager->availableLanguages()) {
+        // Language names are shown in their own language ("Deutsch", not
+        // "German") and aren't translated.
+        QAction* action = ui->menuLanguage->addAction(lang.displayName);
+        action->setCheckable(true);
+        action->setChecked(lang.code == activeCode);
+        action->setData(lang.code);
+        group->addAction(action);
+
+        connect(action, &QAction::triggered, this, [this, code = lang.code]() {
+            if (!translationManager->setLanguage(code)) {
+                qWarning() << "Failed to apply language:" << code;
+            }
+        });
+    }
+
+    connect(translationManager, &TranslationManager::languageChanged,
+            this, &UiController::onActiveLanguageChanged, Qt::UniqueConnection);
+}
+
+void UiController::onActiveLanguageChanged(const QString& code) {
+    for (QAction* action : ui->menuLanguage->actions()) {
+        action->setChecked(action->data().toString() == code);
     }
 }

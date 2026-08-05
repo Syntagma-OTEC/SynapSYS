@@ -20,7 +20,6 @@
 #include "src/ui/components/delegates/ServerCardDelegate.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/NCCrypt.h"
-#include "src/ui/components/dialogs/LanguageDialog.h"
 
 
 using synapsys::controller::AppController;
@@ -50,8 +49,6 @@ AppController::AppController(
 // Signals
 // -----------------------------------------------------------------------------
 void AppController::connectSignals() {
-    connect(uiController, &UiController::changeLanguageActionTriggered,
-        this, &AppController::onChangeLanguageTriggered);
     connect(uiController, &UiController::loginButtonClicked,
             this, &AppController::handleLogin);
     connect(uiController, &UiController::registerButtonClicked,
@@ -201,6 +198,7 @@ void AppController::connectSignals() {
 
     connect(messageController, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
+            Q_UNUSED(user);
             ensureDmIdentity(accountId);
         });
 
@@ -748,24 +746,6 @@ void AppController::confirmAndDeleteMessage(const QModelIndex& index) {
     );
     if (reply == QMessageBox::Yes)
             sendMessageDelete(messageId, channelId);
-}
-
-void AppController::onChangeLanguageTriggered() {
-    if (!translationManager) return;
-
-    ::ui::LanguageDialog dialog(translationManager, mainWindow);
-    if (dialog.exec() != QDialog::Accepted) return;
-
-    const QString code = dialog.selectedLanguageCode();
-    if (code.isEmpty() || code == translationManager->currentLanguage()) return;
-
-    if (!translationManager->setLanguage(code)) {
-        QMessageBox::warning(
-            mainWindow,
-            QCoreApplication::translate("AppController", "messageBox.languageLoadFailed.title"),
-            QCoreApplication::translate("AppController", "messageBox.languageLoadFailed.body")
-        );
-    }
 }
 
 void AppController::onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous) {

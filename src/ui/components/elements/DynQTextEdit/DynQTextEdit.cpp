@@ -165,7 +165,7 @@ void DynQTextEdit::checkForShortcodeCompletion() {
     QString slug = match.captured(1).toLower();
     slug.replace(' ', '_');
 
-    const QHash<QString, QString> &map = EmojiShortcodeMap::instance();
+    const QHash<QString, QString> map = EmojiShortcodeMap::instance();
     const auto it = map.constFind(slug);
     if (it == map.constEnd())
         return;

@@ -101,7 +101,6 @@ public slots:
     void onInputTextChanged();
     void onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
     void confirmAndDeleteMessage(const QModelIndex& index);
-    void onChangeLanguageTriggered();
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
     void confirmRememberedLogin();
     void ensureDmIdentity(const QString& accountId, bool isNewAccount = true);

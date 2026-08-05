@@ -23,9 +23,11 @@
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/theme/ThemeManager.h"
+#include "src/i18n/TranslationManager.h"
 
 using synapsys::model::User;
 using synapsys::theme::ThemeManager;
+using synapsys::i18n::TranslationManager;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -58,9 +60,10 @@ namespace synapsys::controller {
         * @param ui Pointer to the generated Qt UI structure.
         * @param mainWindow Pointer to the application's main window.
         * @param themeManager Owns theme discovery/application.
+        * @param translationManager Owns language discovery/application.
         * @param parent Optional parent QObject.
         */
-        explicit UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, QObject* parent = nullptr);
+        explicit UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent = nullptr);
 
         /**
          * @brief Destroys the UI manager and releases allocated models.
@@ -184,8 +187,6 @@ namespace synapsys::controller {
 
         void requestUserManagementAction(const QString& action, const QString& userId);
 
-        void changeLanguageActionTriggered();
-
     private:
         /**
          * @brief Initializes UI widgets, models, and view configuration.
@@ -199,6 +200,8 @@ namespace synapsys::controller {
         QMainWindow* mainWindow;
 
         ThemeManager* themeManager = nullptr;
+
+        TranslationManager* translationManager = nullptr;
 
         /** @brief Main stacked widget controlling login/chat page switching. */
         QStackedWidget* stackedWidget;
@@ -232,6 +235,7 @@ namespace synapsys::controller {
 
         void setupThemeMenu();
 
+        void setupLanguageMenu();
     private slots:
         /**
          * @brief Displays the emoji picker anchored to the input widget.
@@ -252,6 +256,8 @@ namespace synapsys::controller {
         void openManageUsersDialog();
 
         void onActiveThemeChanged(const QString& id);
+
+        void onActiveLanguageChanged(const QString& code);
     };
 
 }

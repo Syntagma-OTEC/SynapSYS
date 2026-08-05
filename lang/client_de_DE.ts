@@ -294,6 +294,14 @@
             <translation>Einstellungen</translation>
         </message>
         <message>
+            <source>label.themeDropMenu</source>
+            <translation>Design</translation>
+        </message>
+        <message>
+            <source>label.languageDropMenu</source>
+            <translation>Sprache</translation>
+        </message>
+        <message>
             <source>label.actionDisconnect</source>
             <translation>Trennen</translation>
         </message>
@@ -308,10 +316,6 @@
         <message>
             <source>label.actionManageUsers</source>
             <translation>Benutzer verwalten</translation>
-        </message>
-        <message>
-            <source>label.actionSetLanguage</source>
-            <translation>Sprache</translation>
         </message>
         <message>
             <source>label.logoutReceivedTitle</source>
@@ -754,18 +758,6 @@
         <message>
             <source>errorMsg.cannotSetTempDefault</source>
             <translation>Ein temporärer Kanal kann nicht als Standard festgelegt werden</translation>
-        </message>
-    </context>
-
-    <context>
-        <name>LanguageDialog</name>
-        <message>
-            <source>dialog.language.title</source>
-            <translation>Spracheinstellungen</translation>
-        </message>
-        <message>
-            <source>dialog.language.prompt</source>
-            <translation>Wähle eine Sprache aus der Liste:</translation>
         </message>
     </context>
 

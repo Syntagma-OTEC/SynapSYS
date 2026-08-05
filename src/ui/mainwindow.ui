@@ -417,7 +417,12 @@
       <string>label.themeDropMenu</string>
      </property>
     </widget>
-    <addaction name="actionSetLanguage"/>
+    <widget class="QMenu" name="menuLanguage">
+     <property name="title">
+      <string>label.languageDropMenu</string>
+     </property>
+    </widget>
+    <addaction name="menuLanguage"/>
     <addaction name="menuTheme"/>
    </widget>
    <addaction name="menuOptions"/>
@@ -448,11 +453,6 @@
   <action name="actionManageUsers">
    <property name="text">
     <string>label.actionManageUsers</string>
-   </property>
-  </action>
-  <action name="actionSetLanguage">
-   <property name="text">
-    <string>label.actionSetLanguage</string>
    </property>
   </action>
  </widget>
