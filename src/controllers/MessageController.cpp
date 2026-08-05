@@ -351,6 +351,13 @@ void MessageController::handleSystemMessage(const QJsonObject& obj) {
     }
 }
 
+void MessageController::handleServerBroadcast(const QJsonObject& obj) {
+    QString msg = obj["message"].toString();
+    if (!msg.isEmpty()) {
+        emit serverBroadcastReceived(msg);
+    }
+}
+
 void MessageController::handleLogout(const QByteArray& rawData) {
     QString reason = QString::fromUtf8(rawData);
     emit logoutReceived(reason.isEmpty() ? "Disconnected from server" : reason);
@@ -410,6 +417,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_USER_MGMT_ACTION_RESPONSE:   handleUserManagementActionResponse(obj); break;
     case MAGIC_TYPING_INDICATOR:            handleTypingIndicator(obj); break;
     case MAGIC_SYSTEM_MESSAGE:              handleSystemMessage(obj); break;
+    case MAGIC_SERVER_BROADCAST:            handleServerBroadcast(obj); break;
     case MAGIC_LOGOUT:                      handleLogout(rawData); break;
     case MAGIC_ERROR_UNREACHABLE:           handleServerUnreachable(rawData); break;
     case MAGIC_ERROR:                       handleForcedDisconnect(obj); break;

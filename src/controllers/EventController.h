@@ -87,6 +87,7 @@ namespace synapsys::controller {
         void onChannelHistoryReceived(const QString& channelId, const QVector<Message>& messages);
         void onUserListUpdated(const QJsonObject& obj);
         void onSystemMessageReceived(const QString& message);
+        void onServerBroadcastReceived(const QString& message);
         void onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings);
         void onChannelsLoaded(const QJsonArray& channelsArray);
         void onMessageEdited(const QString& messageId, const QString& newContent, const QString& channelId);

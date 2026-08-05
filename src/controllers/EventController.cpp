@@ -51,6 +51,8 @@ void EventController::connectSignals() {
             this, &EventController::onUserListUpdated);
     connect(messageController, &MessageController::systemMessageReceived,
             this, &EventController::onSystemMessageReceived);
+    connect(messageController, &MessageController::serverBroadcastReceived,
+            this, &EventController::onServerBroadcastReceived);
     connect(messageController, &MessageController::channelMappingsReceived,
             this, &EventController::onChannelMappingsReceived);
     connect(messageController, &MessageController::channelsLoaded,
@@ -193,6 +195,10 @@ void EventController::onSystemMessageReceived(const QString& msg) {
     } else {
         ui->txtSysMsg->append(msg);
     }
+}
+
+void EventController::onServerBroadcastReceived(const QString& msg) {
+    ui->txtSrvBc->append(msg);
 }
 
 void EventController::onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings) {

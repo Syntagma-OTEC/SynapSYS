@@ -208,6 +208,8 @@ namespace synapsys::controller {
          */
         void systemMessageReceived(const QString& message);
 
+        void serverBroadcastReceived(const QString& message);
+
         /**
          * @brief Emitted when the server returns channel ID mappings.
          *
@@ -269,6 +271,7 @@ namespace synapsys::controller {
         void handleUserManagementActionResponse(const QJsonObject& obj);
         void handleTypingIndicator(const QJsonObject& obj);
         void handleSystemMessage(const QJsonObject& obj);
+        void handleServerBroadcast(const QJsonObject& obj);
         void handleLogout(const QByteArray& rawData);
         void handleServerUnreachable(const QByteArray& rawData);
         void handleForcedDisconnect(const QJsonObject& obj);
