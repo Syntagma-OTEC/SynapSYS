@@ -3,9 +3,6 @@
         <file>assets/icon.png</file>
         <file>assets/themes/SynapSYS-Dark.qss</file>
         <file>assets/themes/SynapSYS-Light.qss</file>
-        <file>assets/themes/Blurple.qss</file>
-        <file>assets/themes/Teleblue.qss</file>
-        <file>assets/themes/Evergreen.qss</file>
         <file>assets/fonts/IBMPlexSans-Bold.ttf</file>
         <file>assets/fonts/IBMPlexSans-Regular.ttf</file>
     </qresource>
