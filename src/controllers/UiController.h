@@ -22,8 +22,10 @@
 #include "src/ui/components/dialogs/ManageUsersDialog.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
+#include "src/theme/ThemeManager.h"
 
 using synapsys::model::User;
+using synapsys::theme::ThemeManager;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -55,9 +57,10 @@ namespace synapsys::controller {
         *
         * @param ui Pointer to the generated Qt UI structure.
         * @param mainWindow Pointer to the application's main window.
+        * @param themeManager Owns theme discovery/application.
         * @param parent Optional parent QObject.
         */
-        explicit UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, QObject* parent = nullptr);
+        explicit UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, QObject* parent = nullptr);
 
         /**
          * @brief Destroys the UI manager and releases allocated models.
@@ -195,6 +198,8 @@ namespace synapsys::controller {
         /** @brief Pointer to the main application window. */
         QMainWindow* mainWindow;
 
+        ThemeManager* themeManager = nullptr;
+
         /** @brief Main stacked widget controlling login/chat page switching. */
         QStackedWidget* stackedWidget;
 
@@ -225,6 +230,8 @@ namespace synapsys::controller {
         qint64 currentUserId_ = 0;
         ManageUsersDialog* manageUsersDialog = nullptr;
 
+        void setupThemeMenu();
+
     private slots:
         /**
          * @brief Displays the emoji picker anchored to the input widget.
@@ -243,6 +250,8 @@ namespace synapsys::controller {
         void onMessageContextMenu(const QPoint& pos);
 
         void openManageUsersDialog();
+
+        void onActiveThemeChanged(const QString& id);
     };
 
 }

@@ -1,15 +1,20 @@
 #include "App.h"
 
-App::App(int &argc, char **argv) : QApplication(argc, argv), translationManager_(this) {}
+App::App(int &argc, char **argv)
+    : QApplication(argc, argv),
+    translationManager_(this),
+    themeManager_(this)
+{}
 
 int App::run() {
-    initializeStyleSheet(":/style/assets/themes/SynapSYS-Dark.qss");
+    themeManager_.initialize();
+
     setWindowIcon(QIcon(":/style/assets/icon.png"));
     initializeUiFont(":/style/assets/fonts/IBMPlexSans-Regular.ttf");
 
     translationManager_.initialize();
 
-    MainWindow w(&translationManager_);
+    MainWindow w(&translationManager_, &themeManager_);
     mainWindow_ = &w;
     w.show();
 
@@ -27,13 +32,5 @@ void App::initializeUiFont(const QString& fontPath) {
             appFont.setPointSize(12);
             setFont(appFont);
         }
-    }
-}
-
-void App::initializeStyleSheet(const QString &filePath) {
-    QFile file(filePath);
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QString style = file.readAll();
-        setStyleSheet(style);
     }
 }

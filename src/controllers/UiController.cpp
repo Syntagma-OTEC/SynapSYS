@@ -4,6 +4,7 @@
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
 #include <QClipboard>
 #include <QDebug>
+#include <QActionGroup>
 
 
 #include <QTimer>
@@ -13,8 +14,8 @@
 
 using synapsys::controller::UiController;
 
-UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, QObject* parent)
-    : QObject(parent), ui(ui), mainWindow(mainWindow), stackedWidget(nullptr),
+UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, QObject* parent)
+    : QObject(parent), ui(ui), mainWindow(mainWindow), themeManager(themeManager), stackedWidget(nullptr),
       pgLogin(nullptr), pgChat(nullptr), messageModel(nullptr) {
     setupUiComponents();
 }
@@ -101,6 +102,11 @@ void UiController::setupUiComponents() {
 
     connect(ui->actionSetLanguage, &QAction::triggered,
         this, &UiController::changeLanguageActionTriggered);
+
+    connect(ui->actionSetLanguage, &QAction::triggered,
+        this, &UiController::changeLanguageActionTriggered);
+
+    setupThemeMenu();
 }
 
 void UiController::updateAdminMenu(const User& user) {
@@ -257,4 +263,45 @@ void UiController::openManageUsersDialog() {
     });
 
     manageUsersDialog->show();
+}
+
+
+void UiController::setupThemeMenu() {
+    if (!themeManager) return;
+
+    ui->menuTheme->clear();
+
+    // Exclusive checkable actions — one theme active at a time, radio-button style.
+    auto* group = new QActionGroup(ui->menuTheme);
+    group->setExclusive(true);
+
+    const QString activeId = themeManager->currentThemeId();
+
+
+    for (const theme::ThemeInfo& theme : themeManager->availableThemes()) {
+        // Theme names (built-in and user-defined alike) are shown as-is —
+        // themes aren't translated.
+        QAction* action = ui->menuTheme->addAction(theme.displayName);
+        action->setCheckable(true);
+        action->setChecked(theme.id == activeId);
+        action->setData(theme.id);
+        group->addAction(action);
+
+        connect(action, &QAction::triggered, this, [this, id = theme.id]() {
+            if (!themeManager->applyTheme(id)) {
+                qWarning() << "Failed to apply theme:" << id;
+            }
+        });
+    }
+
+    connect(themeManager, &ThemeManager::themeChanged,
+            this, &UiController::onActiveThemeChanged, Qt::UniqueConnection);
+}
+
+void UiController::onActiveThemeChanged(const QString& id) {
+    // Keeps the checkmark correct even if the theme was applied from
+    // somewhere other than this menu (e.g. restored at startup).
+    for (QAction* action : ui->menuTheme->actions()) {
+        action->setChecked(action->data().toString() == id);
+    }
 }

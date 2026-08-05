@@ -412,7 +412,13 @@
     <property name="title">
      <string>label.settingsDropMenu</string>
     </property>
+    <widget class="QMenu" name="menuTheme">
+     <property name="title">
+      <string>label.themeDropMenu</string>
+     </property>
+    </widget>
     <addaction name="actionSetLanguage"/>
+    <addaction name="menuTheme"/>
    </widget>
    <addaction name="menuOptions"/>
    <addaction name="menuAccount"/>

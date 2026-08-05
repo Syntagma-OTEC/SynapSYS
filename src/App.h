@@ -6,8 +6,10 @@
 #include <QFontDatabase>
 
 #include "src/i18n/TranslationManager.h"
+#include "src/theme/ThemeManager.h"
 
 using synapsys::i18n::TranslationManager;
+using synapsys::theme::ThemeManager;
 
 class App : public QApplication {
     Q_OBJECT
@@ -17,10 +19,11 @@ public:
     int run();
 
     TranslationManager& translationManager() { return translationManager_; }
+    ThemeManager& themeManager() { return themeManager_; }
 private:
     TranslationManager translationManager_;
+    ThemeManager themeManager_;
     MainWindow* mainWindow_ = nullptr;
 
     void initializeUiFont(const QString& fontPath);
-    void initializeStyleSheet(const QString& filePath);
 };

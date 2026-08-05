@@ -14,10 +14,10 @@
 
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 
-MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, QWidget* parent)
-    : QMainWindow(parent), translationManager(translationManager)
+MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, synapsys::theme::ThemeManager* themeManager, QWidget* parent)
+    : QMainWindow(parent), translationManager(translationManager), themeManager(themeManager)
     , ui(new Ui::MainWindow)
-    , uiController(new UiController(ui, this, this))
+    , uiController(new UiController(ui, this, themeManager, this))
     , messageController(new MessageController(
           uiController->getMessageModel(),
           ui->listMessages,
