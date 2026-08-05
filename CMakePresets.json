@@ -39,26 +39,8 @@
       }
     },
     {
-      "name": "windows-cross-release",
-      "displayName": "Windows x64 (Release, cross-compiled from Linux via MinGW)",
-      "inherits": "base",
-      "toolchainFile": "${sourceDir}/cmake/toolchain-mingw-w64.cmake",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "MINGW_TOOLCHAIN_PREFIX": "$env{MINGW_TOOLCHAIN_PREFIX}",
-        "QT_HOST_PATH": "$env{QT_HOST_PATH}",
-        "CMAKE_PREFIX_PATH": "$env{QT_MINGW_PATH}",
-        "SODIUM_ROOT_DIR": "$env{SODIUM_ROOT_DIR}"
-      },
-      "condition": {
-        "type": "equals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Linux"
-      }
-    },
-    {
       "name": "msys2-release",
-      "displayName": "Windows x64 (Release, native build inside MSYS2 UCRT64/MINGW64)",
+      "displayName": "Windows x64 (Release, native build inside MSYS2 MINGW64)",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
@@ -80,10 +62,6 @@
       "configurePreset": "linux-release"
     },
     {
-      "name": "windows-cross-release",
-      "configurePreset": "windows-cross-release"
-    },
-    {
       "name": "msys2-release",
       "configurePreset": "msys2-release"
     }
@@ -92,10 +70,6 @@
     {
       "name": "linux-release",
       "configurePreset": "linux-release"
-    },
-    {
-      "name": "windows-cross-release",
-      "configurePreset": "windows-cross-release"
     },
     {
       "name": "msys2-release",

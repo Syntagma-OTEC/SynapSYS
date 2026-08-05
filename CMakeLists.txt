@@ -45,15 +45,6 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     endif()
 endif()
 
-if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    # Statically link the MinGW compiler runtime so libgcc_s_seh-1.dll and
-    # libstdc++-6.dll never need to be distributed alongside the exe -
-    # applies regardless of whether this is a cross-compiled build (Linux
-    # host, toolchain-mingw-w64.cmake) or a native one (MSYS2 UCRT64/MINGW64),
-    # since neither windeployqt nor CPack know to bundle those on their own.
-    add_link_options(-static-libgcc -static-libstdc++)
-endif()
-
 if(ENABLE_LTO AND CMAKE_BUILD_TYPE STREQUAL "Release")
     include(CheckIPOSupported)
     check_ipo_supported(RESULT _ipo_supported OUTPUT _ipo_error)
@@ -231,8 +222,7 @@ if(WIN32)
 
         # windeployqt only resolves Qt's own DLLs/plugins - on MSYS2 it
         # misses transitive non-Qt deps (harfbuzz, pcre2, zstd, libsodium's
-        # own runtime chain, etc.). ntldd fills that gap for native
-        # MSYS2/MINGW builds; not applicable when cross-compiling from Linux.
+        # own runtime chain, etc.). ntldd fills that gap.
         if(DEFINED ENV{MSYSTEM})
             find_program(NTLDD_EXECUTABLE NAMES ntldd)
             find_program(BASH_EXECUTABLE NAMES bash)

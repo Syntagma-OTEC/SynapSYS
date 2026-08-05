@@ -4,12 +4,10 @@ FindSodium.cmake
 Locates libsodium and exposes it as the imported target `Sodium::sodium`.
 
 Resolution order:
-  1. vcpkg's `unofficial-sodium` config package (native Windows / vcpkg builds)
-  2. pkg-config (native Linux, and MXE-style mingw sysroots that ship a
-     cross pkg-config wrapper)
-  3. Manual search using SODIUM_ROOT_DIR (cache var or env var) - for
-     hand-built cross toolchains, e.g. a libsodium built via
-     `./configure --host=x86_64-w64-mingw32 --prefix=$SODIUM_ROOT_DIR`
+  1. pkg-config (native Linux, and MSYS2's MinGW environments, which set up
+     pkg-config correctly out of the box)
+  2. Manual search using SODIUM_ROOT_DIR (cache var or env var) - for
+     hand-built toolchains where pkg-config isn't available.
 
 Result variables:
   Sodium_FOUND
@@ -20,23 +18,13 @@ Imported target:
   Sodium::sodium
 #]=======================================================================]
 
-# --- 1. vcpkg -----------------------------------------------------------
-find_package(unofficial-sodium CONFIG QUIET)
-if(unofficial-sodium_FOUND)
-    if(NOT TARGET Sodium::sodium)
-        add_library(Sodium::sodium ALIAS unofficial-sodium::sodium)
-    endif()
-    set(Sodium_FOUND TRUE)
-    return()
-endif()
-
-# --- 2. pkg-config --------------------------------------------------------
+# --- 1. pkg-config --------------------------------------------------------
 find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(PC_SODIUM QUIET libsodium)
 endif()
 
-# --- 3. Manual search -------------------------------------------------
+# --- 2. Manual search -------------------------------------------------
 set(_sodium_hints
         ${SODIUM_ROOT_DIR}
         $ENV{SODIUM_ROOT_DIR}
