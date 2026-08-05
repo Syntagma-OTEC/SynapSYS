@@ -105,8 +105,3 @@ there's no need to statically link the compiler runtime.
   ELF-only concept that MinGW's linker doesn't support.
 - LTO is enabled by default for Release builds where supported
   (`-DENABLE_LTO=OFF` to disable).
-- `assets/` is still copied next to the binary post-build for convenience,
-  but note everything the app actually loads at runtime (`dark.qss`,
-  `icon.png`, `emojis.json`, `smile.svg`) is embedded via `resources.qrc`
-  and read from Qt's `:/` virtual filesystem — so that copy step isn't
-  load-bearing and can be dropped if you don't need it for something else.

@@ -147,22 +147,6 @@ foreach(QM_FILE ${QM_FILES})
     )
 endforeach()
 
-# ---------------------------------------------------------------------------
-# Assets
-#
-# Note: dark.qss / icon.png / emojis.json / smile.svg are all embedded via
-# resources.qrc and loaded at runtime from Qt's virtual ":/" filesystem, so
-# this copy is not required for the app to run - it's kept for convenience
-# (e.g. external tools/scripts that expect a plain assets/ dir next to the
-# binary) and is safe to remove if you don't need it.
-# ---------------------------------------------------------------------------
-add_custom_command(TARGET SynapSYS_Client POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/assets
-        $<TARGET_FILE_DIR:SynapSYS_Client>/assets
-        COMMENT "Copying assets"
-)
-
 # libsodium's runtime DLL isn't a Qt library, so windeployqt won't bundle
 # it - copy it next to the exe explicitly (see FindSodium.cmake).
 if(WIN32 AND Sodium_RUNTIME_LIBRARY)
