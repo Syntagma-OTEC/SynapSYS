@@ -198,7 +198,7 @@ void EventController::onSystemMessageReceived(const QString& msg) {
 }
 
 void EventController::onServerBroadcastReceived(const QString& msg) {
-    ui->txtSrvBc->append(msg);
+    ui->txtSrvBc->setText(msg);
 }
 
 void EventController::onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings) {

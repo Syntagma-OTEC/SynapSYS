@@ -253,6 +253,20 @@ QTextEdit#txtSysMsg:focus {
     padding: 8px;
 }
 
+QLineEdit#txtSrvBc {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+QLineEdit#txtSrvBc:focus {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 8px;
+}
+
 /* =====================
    Combo Boxes
    ===================== */
