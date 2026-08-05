@@ -104,7 +104,7 @@ public slots:
     void onChangeLanguageTriggered();
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
     void confirmRememberedLogin();
-    void ensureDmIdentity(const User& user);
+    void ensureDmIdentity(const QString& accountId, bool isNewAccount = true);
 
 private:
     Ui::MainWindow*    ui;

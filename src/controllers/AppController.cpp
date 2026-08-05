@@ -196,12 +196,12 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful,
         this, [this](const User& user) {
             confirmRememberedLogin();
-            ensureDmIdentity(user);
+            ensureDmIdentity(user.accountId(), false);
         });
 
     connect(messageController, &MessageController::registerSuccessful,
-        this, [this](const User& user) {
-            ensureDmIdentity(user);
+        this, [this](const User& user, const QString& accountId) {
+            ensureDmIdentity(accountId);
         });
 
     connect(messageController, &MessageController::loginFailed,
@@ -866,25 +866,27 @@ void AppController::tryAutoLogin() {
     );
 }
 
-void AppController::ensureDmIdentity(const User& user) {
-    const QString accountId = user.accountId();
-    const QString password = pendingPlaintextPassword_;
-
+void AppController::ensureDmIdentity(const QString& accountId, bool isNewAccount) {
+    QString password = pendingPlaintextPassword_;
     pendingPlaintextPassword_.fill(QChar(u'0'));
     pendingPlaintextPassword_.clear();
 
     if (accountId.isEmpty() || password.isEmpty()) return;
+
+    if (!isNewAccount) {
+        std::string passwordHash = hashPassword(password.toStdString());
+        password = QString::fromStdString(passwordHash);
+    }
 
     try {
         DmIdentityService::Identity identity = DmIdentityService::exists(accountId)
             ? DmIdentityService::load(accountId, password)
             : DmIdentityService::generateAndStore(accountId, password);
 
-        dmPublicKey_ = identity.publicKey;
+        dmPublicKey_  = identity.publicKey;
         dmPrivateKey_ = identity.privateKey;
-
         socketManager->uploadDmPublicKey(QString::fromLatin1(dmPublicKey_.toHex()));
     } catch (const std::exception& e) {
-        qWarning() << "DM identity setup failed: " << e.what();
+        qWarning() << "DM identity setup failed:" << e.what();
     }
 }
