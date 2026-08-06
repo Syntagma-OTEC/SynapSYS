@@ -15,12 +15,12 @@ namespace synapsys::network {
 
     class DmSessionStore {
     public:
-        static bool exists(const QString& ownAccountId, const QString& peerAccountId) {
-            return QFile::exists(pathFor(ownAccountId, peerAccountId));
+        static bool exists(const QString& ownAccountId, const QString& peerUserId) {
+            return QFile::exists(pathFor(ownAccountId, peerUserId));
         }
 
-        static QByteArray load(const QString& ownAccountId, const QString& peerAccountId, const QString& password) {
-            QFile f(pathFor(ownAccountId, peerAccountId));
+        static QByteArray load(const QString& ownAccountId, const QString& peerUserId, const QString& password) {
+            QFile f(pathFor(ownAccountId, peerUserId));
             if (!f.exists() || !f.open(QIODevice::ReadOnly))
                 throw std::runtime_error("No DM session found for this peer");
 
@@ -47,7 +47,7 @@ namespace synapsys::network {
             return plain;   // the raw 32-byte session key
         }
 
-        static void store(const QString& ownAccountId, const QString& peerAccountId,
+        static void store(const QString& ownAccountId, const QString& peerUserId,
                            const QString& password, const QByteArray& sessionKey) {
             QByteArray salt(crypto_pwhash_SALTBYTES, 0);
             randombytes_buf(salt.data(), salt.size());
@@ -70,7 +70,7 @@ namespace synapsys::network {
             obj["nonce"]  = QString::fromLatin1(nonce.toBase64());
             obj["cipher"] = QString::fromLatin1(cipher.toBase64());
 
-            QString path = pathFor(ownAccountId, peerAccountId);
+            QString path = pathFor(ownAccountId, peerUserId);
             QDir().mkpath(QFileInfo(path).absolutePath());
             QFile f(path);
             if (!f.open(QIODevice::WriteOnly))
@@ -80,9 +80,9 @@ namespace synapsys::network {
         }
 
     private:
-        static QString pathFor(const QString& ownAccountId, const QString& peerAccountId) {
+        static QString pathFor(const QString& ownAccountId, const QString& peerUserId) {
             QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-            return dir + "/dm_session_" + ownAccountId + "_" + peerAccountId + ".json";
+            return dir + "/dm_session_" + ownAccountId + "_" + peerUserId + ".json";
         }
 
         static QByteArray deriveKey(const QString& password, const QByteArray& salt) {

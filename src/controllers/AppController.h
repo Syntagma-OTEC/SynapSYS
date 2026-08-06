@@ -184,14 +184,14 @@ private:
     QByteArray dmSignPublicKey_;
     QByteArray dmSignPrivateKey_;
 
-    void onPrekeyBundleReceived(const QString& accountId, const QByteArray& dhPublicKey,
+    void onPrekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
                                  const QByteArray& spkSignature, qint64 spkKeyId,
                                  bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
                                  qint64 timestampMs, const QByteArray& serverSignature);
-    void onHandshakeInitReceived(const QString& fromAccountId, const QByteArray& ephemeralPublicKey,
+    void onHandshakeInitReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
                                   qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
-    void onDmIdentityReceived(const QString& accountId, const QByteArray& dhPublicKey,
+    void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, qint64 timestampMs,
                                const QByteArray& serverSignature);
     void onPrekeyCountReceived(int count);

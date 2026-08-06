@@ -987,38 +987,38 @@ void AppController::onPrekeyBundleReceived(
 }
 
 void AppController::onHandshakeInitReceived(
-    const QString& fromAccountId, const QByteArray& ephemeralPublicKey,
+    const QString& fromUserId, const QByteArray& ephemeralPublicKey,
     qint64 spkKeyId, bool hasOpk, qint64 opkKeyId)
 {
-    pendingIncomingHandshakes_[fromAccountId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId };
-    socketManager->requestDmIdentity(fromAccountId);
+    pendingIncomingHandshakes_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId };
+    socketManager->requestDmIdentity(fromUserId);
 }
 
 void AppController::onDmIdentityReceived(
-    const QString& accountId, const QByteArray& dhPublicKey,
+    const QString& userId, const QByteArray& dhPublicKey,
     const QByteArray& signPublicKey, qint64 timestampMs, const QByteArray& serverSignature)
 {
-    if (!pendingIncomingHandshakes_.contains(accountId)) return;
+    if (!pendingIncomingHandshakes_.contains(userId)) return;
 
     QByteArray serverKey = socketManager->currentServerIdentityKey();
     if (serverKey.isEmpty()) {
-        qWarning() << "No pinned server key, refusing identity response for" << accountId;
-        pendingIncomingHandshakes_.remove(accountId);
+        qWarning() << "No pinned server key, refusing identity response for" << userId;
+        pendingIncomingHandshakes_.remove(userId);
         return;
     }
 
-    QByteArray payload = accountId.toUtf8() + dhPublicKey + signPublicKey + QByteArray::number(timestampMs);
+    QByteArray payload = userId.toUtf8() + dhPublicKey + signPublicKey + QByteArray::number(timestampMs);
     if (crypto_sign_verify_detached(
             reinterpret_cast<const unsigned char*>(serverSignature.constData()),
             reinterpret_cast<const unsigned char*>(payload.constData()), payload.size(),
             reinterpret_cast<const unsigned char*>(serverKey.constData())
         ) != 0) {
-        qWarning() << "Server signature invalid on identity response for" << accountId;
-        pendingIncomingHandshakes_.remove(accountId);
+        qWarning() << "Server signature invalid on identity response for" << userId;
+        pendingIncomingHandshakes_.remove(userId);
         return;
     }
 
-    PendingHandshake p = pendingIncomingHandshakes_.take(accountId);
+    PendingHandshake p = pendingIncomingHandshakes_.take(userId);
 
     QByteArray spkPriv;
     if (dmPrekeyBundle_.currentSpk.keyId == p.spkKeyId) {
@@ -1026,7 +1026,7 @@ void AppController::onDmIdentityReceived(
     } else if (dmPrekeyBundle_.previousSpk.keyId == p.spkKeyId) {
         spkPriv = dmPrekeyBundle_.previousSpk.privateKey;
     } else {
-        qWarning() << "Handshake from" << accountId << "references unknown SPK id" << p.spkKeyId;
+        qWarning() << "Handshake from" << userId << "references unknown SPK id" << p.spkKeyId;
         return;
     }
 
@@ -1036,7 +1036,7 @@ void AppController::onDmIdentityReceived(
             if (opk.keyId == p.opkKeyId) { opkPriv = opk.privateKey; break; }
         }
         if (opkPriv.isEmpty()) {
-            qWarning() << "Handshake from" << accountId << "references unknown/consumed OPK id" << p.opkKeyId;
+            qWarning() << "Handshake from" << userId << "references unknown/consumed OPK id" << p.opkKeyId;
             return;
         }
     }
@@ -1046,16 +1046,16 @@ void AppController::onDmIdentityReceived(
             dmDhPrivateKey_, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
         );
 
-        DmSessionStore::store(dmAccountId_, accountId, dmStoragePassword_, sessionKey);
+        DmSessionStore::store(dmAccountId_, userId, dmStoragePassword_, sessionKey);
 
         if (p.hasOpk) {
             PrekeyService::consumeOneTimePrekey(dmPrekeyBundle_, p.opkKeyId);
             PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
         }
 
-        qInfo() << "DM session established (responder) with" << accountId;
+        qInfo() << "DM session established (responder) with" << userId;
     } catch (const std::exception& e) {
-        qWarning() << "Failed to complete handshake from" << accountId << ":" << e.what();
+        qWarning() << "Failed to complete handshake from" << userId << ":" << e.what();
     }
 }
 
