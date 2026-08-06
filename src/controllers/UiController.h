@@ -187,6 +187,8 @@ namespace synapsys::controller {
 
         void requestUserManagementAction(const QString& action, const QString& userId);
 
+        void requestStartDm(const QString& userId, const QString& username);
+
     private:
         /**
          * @brief Initializes UI widgets, models, and view configuration.

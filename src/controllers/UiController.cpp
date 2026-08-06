@@ -69,6 +69,10 @@ void UiController::setupUiComponents() {
     usersTreeModel = new UsersTreeModel(this);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
 
+    static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
+    connect(static_cast<UsersTreeView*>(ui->usrTreeView), &UsersTreeView::startDmRequested,
+            this, &UiController::requestStartDm);
+
     adminUserModel = new AdminUserModel(this);
     connect(ui->actionManageUsers, &QAction::triggered, this, &UiController::openManageUsersDialog);
 

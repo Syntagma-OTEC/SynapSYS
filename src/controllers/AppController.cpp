@@ -17,6 +17,10 @@
 #include <QTextCursor>
 
 #include "src/network/DmIdentityService.h"
+#include "src/network/PrekeyService.h"
+#include "src/network/DmHandshakeService.h"
+#include "src/network/DmSessionStore.h"
+
 #include "src/ui/components/delegates/ServerCardDelegate.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/NCCrypt.h"
@@ -24,6 +28,9 @@
 
 using synapsys::controller::AppController;
 using synapsys::network::DmIdentityService;
+using synapsys::network::PrekeyService;
+using synapsys::network::DmHandshakeService;
+using synapsys::network::DmSessionStore;
 
 AppController::AppController(
     Ui::MainWindow*    ui,
@@ -215,6 +222,31 @@ void AppController::connectSignals() {
             pendingPlaintextPassword_.clear();
         });
 
+    connect(messageController, &MessageController::prekeyBundleReceived,
+    this, &AppController::onPrekeyBundleReceived);
+    connect(messageController, &MessageController::prekeyBundleFailed,
+        this, [](const QString& accountId, const QString& error) {
+            qWarning() << "Prekey bundle fetch failed for" << accountId << ":" << error;
+        });
+
+    connect(messageController, &MessageController::dmIdentityReceived,
+        this, &AppController::onDmIdentityReceived);
+    connect(messageController, &MessageController::dmIdentityFailed,
+        this, [](const QString& accountId, const QString& error) {
+            qWarning() << "DM identity fetch failed for" << accountId << ":" << error;
+        });
+
+    connect(messageController, &MessageController::handshakeInitReceived,
+        this, &AppController::onHandshakeInitReceived);
+
+    connect(messageController, &MessageController::prekeyCountReceived,
+        this, &AppController::onPrekeyCountReceived);
+
+    connect(uiController, &UiController::requestStartDm,
+    this, [this](const QString& userId, const QString& /*username*/) {
+        startDmHandshake(userId);
+    });
+
     populateServerList();
     tryAutoLogin();
 }
@@ -358,11 +390,25 @@ void AppController::disconnectFromServer() {
     amTyping_ = false;
     if (typingIdleTimer_) typingIdleTimer_->stop();
 
-    if (!dmPrivateKey_.isEmpty()) {
-        sodium_memzero(dmPrivateKey_.data(), dmPrivateKey_.size());
-    }
-    dmPrivateKey_.clear();
-    dmPublicKey_.clear();
+    if (!dmDhPrivateKey_.isEmpty())   sodium_memzero(dmDhPrivateKey_.data(), dmDhPrivateKey_.size());
+    if (!dmSignPrivateKey_.isEmpty()) sodium_memzero(dmSignPrivateKey_.data(), dmSignPrivateKey_.size());
+    if (!dmStoragePassword_.isEmpty()) dmStoragePassword_.fill(QChar(u'0'));
+
+    for (auto& opk : dmPrekeyBundle_.oneTimePrekeys)
+        if (!opk.privateKey.isEmpty()) sodium_memzero(opk.privateKey.data(), opk.privateKey.size());
+    if (!dmPrekeyBundle_.currentSpk.privateKey.isEmpty())
+        sodium_memzero(dmPrekeyBundle_.currentSpk.privateKey.data(), dmPrekeyBundle_.currentSpk.privateKey.size());
+    if (!dmPrekeyBundle_.previousSpk.privateKey.isEmpty())
+        sodium_memzero(dmPrekeyBundle_.previousSpk.privateKey.data(), dmPrekeyBundle_.previousSpk.privateKey.size());
+
+    dmDhPrivateKey_.clear();
+    dmDhPublicKey_.clear();
+    dmSignPrivateKey_.clear();
+    dmSignPublicKey_.clear();
+    dmStoragePassword_.clear();
+    dmAccountId_.clear();
+    dmPrekeyBundle_ = PrekeyService::PrekeyBundle();
+    pendingIncomingHandshakes_.clear();
 
     socketManager->disconnectFromServer();
     uiController->getMessageModel()->clear();
@@ -859,14 +905,166 @@ void AppController::ensureDmIdentity(const QString& accountId, bool isNewAccount
     }
 
     try {
-        DmIdentityService::Identity identity = DmIdentityService::exists(accountId)
-            ? DmIdentityService::load(accountId, password)
-            : DmIdentityService::generateAndStore(accountId, password);
+        bool isFirstTimeIdentity = !DmIdentityService::exists(accountId);
 
-        dmPublicKey_  = identity.publicKey;
-        dmPrivateKey_ = identity.privateKey;
-        socketManager->uploadDmPublicKey(QString::fromLatin1(dmPublicKey_.toHex()));
+        DmIdentityService::Identity identity = isFirstTimeIdentity
+            ? DmIdentityService::generateAndStore(accountId, password)
+            : DmIdentityService::load(accountId, password);
+
+        dmDhPublicKey_    = identity.dhPublicKey;
+        dmDhPrivateKey_   = identity.dhPrivateKey;
+        dmSignPublicKey_  = identity.signPublicKey;
+        dmSignPrivateKey_ = identity.signPrivateKey;
+        dmAccountId_        = accountId;
+        dmStoragePassword_  = password;
+
+        socketManager->uploadDmIdentityKeys(
+            QString::fromLatin1(dmDhPublicKey_.toHex()), dmSignPublicKey_
+        );
+
+        ensurePrekeys(accountId, password, isFirstTimeIdentity);
     } catch (const std::exception& e) {
         qWarning() << "DM identity setup failed:" << e.what();
     }
+}
+
+void AppController::ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity) {
+    try {
+        if (isFirstTimeIdentity || !PrekeyService::exists(accountId)) {
+            dmPrekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(dmSignPrivateKey_);
+            dmPrekeyBundle_.oneTimePrekeys = PrekeyService::generateOneTimePrekeys();
+        } else {
+            dmPrekeyBundle_ = PrekeyService::load(accountId, password);
+            if (PrekeyService::needsRotation(dmPrekeyBundle_.currentSpk)) {
+                dmPrekeyBundle_.previousSpk = dmPrekeyBundle_.currentSpk;
+                dmPrekeyBundle_.currentSpk  = PrekeyService::generateSignedPrekey(dmSignPrivateKey_);
+            }
+        }
+
+        PrekeyService::store(accountId, password, dmPrekeyBundle_);
+        socketManager->uploadPrekeys(dmPrekeyBundle_.currentSpk, dmPrekeyBundle_.oneTimePrekeys);
+    } catch (const std::exception& e) {
+        qWarning() << "Prekey setup failed:" << e.what();
+    }
+}
+
+void AppController::startDmHandshake(const QString& targetUserId) {   // was targetAccountId
+    if (targetUserId.isEmpty()) return;
+    socketManager->requestPrekeyBundle(targetUserId);
+}
+
+void AppController::onPrekeyBundleReceived(
+    const QString& userId, const QByteArray& dhPublicKey,
+    const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
+    const QByteArray& spkSignature, qint64 spkKeyId,
+    bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
+    qint64 timestampMs, const QByteArray& serverSignature)
+{
+    QByteArray serverKey = socketManager->currentServerIdentityKey();
+    if (serverKey.isEmpty()) {
+        qWarning() << "No pinned server key, refusing prekey bundle for" << userId;
+        return;
+    }
+
+    try {
+        DmHandshakeService::verifyBundle(
+            serverKey, userId.toUtf8(),
+            dhPublicKey, signPublicKey, spkPublicKey, spkSignature, spkKeyId,
+            hasOpk, opkPublicKey, opkKeyId, timestampMs, serverSignature
+        );
+
+        DmHandshakeService::HandshakeResult result = DmHandshakeService::initiateHandshake(
+            dmDhPrivateKey_, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey
+        );
+
+        DmSessionStore::store(dmAccountId_, userId, dmStoragePassword_, result.sessionKey);
+        socketManager->sendHandshakeInit(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId);
+
+        qInfo() << "DM session established (initiator) with" << userId;
+    } catch (const std::exception& e) {
+        qWarning() << "Handshake with" << userId << "failed:" << e.what();
+    }
+}
+
+void AppController::onHandshakeInitReceived(
+    const QString& fromAccountId, const QByteArray& ephemeralPublicKey,
+    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId)
+{
+    pendingIncomingHandshakes_[fromAccountId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId };
+    socketManager->requestDmIdentity(fromAccountId);
+}
+
+void AppController::onDmIdentityReceived(
+    const QString& accountId, const QByteArray& dhPublicKey,
+    const QByteArray& signPublicKey, qint64 timestampMs, const QByteArray& serverSignature)
+{
+    if (!pendingIncomingHandshakes_.contains(accountId)) return;
+
+    QByteArray serverKey = socketManager->currentServerIdentityKey();
+    if (serverKey.isEmpty()) {
+        qWarning() << "No pinned server key, refusing identity response for" << accountId;
+        pendingIncomingHandshakes_.remove(accountId);
+        return;
+    }
+
+    QByteArray payload = accountId.toUtf8() + dhPublicKey + signPublicKey + QByteArray::number(timestampMs);
+    if (crypto_sign_verify_detached(
+            reinterpret_cast<const unsigned char*>(serverSignature.constData()),
+            reinterpret_cast<const unsigned char*>(payload.constData()), payload.size(),
+            reinterpret_cast<const unsigned char*>(serverKey.constData())
+        ) != 0) {
+        qWarning() << "Server signature invalid on identity response for" << accountId;
+        pendingIncomingHandshakes_.remove(accountId);
+        return;
+    }
+
+    PendingHandshake p = pendingIncomingHandshakes_.take(accountId);
+
+    QByteArray spkPriv;
+    if (dmPrekeyBundle_.currentSpk.keyId == p.spkKeyId) {
+        spkPriv = dmPrekeyBundle_.currentSpk.privateKey;
+    } else if (dmPrekeyBundle_.previousSpk.keyId == p.spkKeyId) {
+        spkPriv = dmPrekeyBundle_.previousSpk.privateKey;
+    } else {
+        qWarning() << "Handshake from" << accountId << "references unknown SPK id" << p.spkKeyId;
+        return;
+    }
+
+    QByteArray opkPriv;
+    if (p.hasOpk) {
+        for (const auto& opk : dmPrekeyBundle_.oneTimePrekeys) {
+            if (opk.keyId == p.opkKeyId) { opkPriv = opk.privateKey; break; }
+        }
+        if (opkPriv.isEmpty()) {
+            qWarning() << "Handshake from" << accountId << "references unknown/consumed OPK id" << p.opkKeyId;
+            return;
+        }
+    }
+
+    try {
+        QByteArray sessionKey = DmHandshakeService::completeAsResponder(
+            dmDhPrivateKey_, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
+        );
+
+        DmSessionStore::store(dmAccountId_, accountId, dmStoragePassword_, sessionKey);
+
+        if (p.hasOpk) {
+            PrekeyService::consumeOneTimePrekey(dmPrekeyBundle_, p.opkKeyId);
+            PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
+        }
+
+        qInfo() << "DM session established (responder) with" << accountId;
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to complete handshake from" << accountId << ":" << e.what();
+    }
+}
+
+void AppController::onPrekeyCountReceived(int count) {
+    static constexpr int kReplenishThreshold = 20;
+    if (count >= kReplenishThreshold || dmAccountId_.isEmpty() || dmStoragePassword_.isEmpty()) return;
+
+    auto fresh = PrekeyService::generateOneTimePrekeys(PrekeyService::kOpkBatchSize - count);
+    dmPrekeyBundle_.oneTimePrekeys += fresh;
+    PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
+    socketManager->uploadPrekeys(dmPrekeyBundle_.currentSpk, fresh);
 }

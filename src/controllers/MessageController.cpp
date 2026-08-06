@@ -388,6 +388,98 @@ void MessageController::handleUnhandledMagic(quint32 magic, const QJsonObject& o
     }
 }
 
+void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
+    if (!isSuccessStatus(obj)) {
+        QString errorMsg = obj["error"].toString("Failed to fetch prekey bundle");
+        emit prekeyBundleFailed(obj["userId"].toString(), getErrorMessage(errorMsg));
+        return;
+    }
+
+    QString userId = obj["userId"].toString();
+    if (userId.isEmpty()) {
+        emit prekeyBundleFailed(userId, "Bundle response missing userId");
+        return;
+    }
+
+    QByteArray dhPublicKey   = QByteArray::fromBase64(obj["dhPublicKey"].toString().toLatin1());
+    QByteArray signPublicKey = QByteArray::fromBase64(obj["signPublicKey"].toString().toLatin1());
+
+    if (!obj.contains("spk") || !obj["spk"].isObject()) {
+        emit prekeyBundleFailed(userId, "Bundle response missing signed prekey");
+        return;
+    }
+    QJsonObject spkObj = obj["spk"].toObject();
+    QByteArray spkPublicKey = QByteArray::fromBase64(spkObj["publicKey"].toString().toLatin1());
+    QByteArray spkSignature = QByteArray::fromBase64(spkObj["signature"].toString().toLatin1());
+    qint64 spkKeyId = spkObj["keyId"].toString().toLongLong();
+
+    bool hasOpk = obj.contains("opk") && obj["opk"].isObject();
+    QByteArray opkPublicKey;
+    qint64 opkKeyId = 0;
+    if (hasOpk) {
+        QJsonObject opkObj = obj["opk"].toObject();
+        opkPublicKey = QByteArray::fromBase64(opkObj["publicKey"].toString().toLatin1());
+        opkKeyId     = opkObj["keyId"].toString().toLongLong();
+    }
+
+    qint64 timestampMs = obj["timestamp"].toString().toLongLong();
+    QByteArray serverSignature = QByteArray::fromBase64(obj["serverSignature"].toString().toLatin1());
+
+    if (dhPublicKey.isEmpty() || signPublicKey.isEmpty() || spkPublicKey.isEmpty() ||
+        spkSignature.isEmpty() || serverSignature.isEmpty()) {
+        emit prekeyBundleFailed(userId, "Bundle response had malformed key material");
+        return;
+    }
+
+    emit prekeyBundleReceived(
+        userId, dhPublicKey, signPublicKey,
+        spkPublicKey, spkSignature, spkKeyId,
+        hasOpk, opkPublicKey, opkKeyId,
+        timestampMs, serverSignature
+    );
+}
+
+void MessageController::handleDmIdentityResponse(const QJsonObject& obj) {
+    if (!isSuccessStatus(obj)) {
+        QString errorMsg = obj["error"].toString("Failed to fetch identity keys");
+        emit dmIdentityFailed(obj["userId"].toString(), getErrorMessage(errorMsg));
+        return;
+    }
+
+    QString userId = obj["userId"].toString();
+    QByteArray dhPublicKey      = QByteArray::fromBase64(obj["dhPublicKey"].toString().toLatin1());
+    QByteArray signPublicKey    = QByteArray::fromBase64(obj["signPublicKey"].toString().toLatin1());
+    qint64 timestampMs          = obj["timestamp"].toString().toLongLong();
+    QByteArray serverSignature  = QByteArray::fromBase64(obj["serverSignature"].toString().toLatin1());
+
+    if (userId.isEmpty() || dhPublicKey.isEmpty() || signPublicKey.isEmpty() || serverSignature.isEmpty()) {
+        emit dmIdentityFailed(userId, "Identity response had malformed key material");
+        return;
+    }
+
+    emit dmIdentityReceived(userId, dhPublicKey, signPublicKey, timestampMs, serverSignature);
+}
+
+void MessageController::handleHandshakeInit(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    QByteArray ephemeralPublicKey = QByteArray::fromBase64(obj["ephemeralPublicKey"].toString().toLatin1());
+    qint64 spkKeyId = obj["spkKeyId"].toString().toLongLong();
+
+    bool hasOpk = obj.contains("opkKeyId");
+    qint64 opkKeyId = hasOpk ? obj["opkKeyId"].toString().toLongLong() : 0;
+
+    if (fromUserId.isEmpty() || ephemeralPublicKey.isEmpty()) {
+        qWarning() << "Malformed handshake init received, ignoring";
+        return;
+    }
+
+    emit handshakeInitReceived(fromUserId, ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId);
+}
+
+void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {
+    emit prekeyCountReceived(obj["count"].toInt());
+}
+
 void MessageController::processMessage(const QByteArray& rawData, quint32 magic) {
     if (rawData.isEmpty()) {
         qDebug() << "Empty message received";
@@ -421,6 +513,10 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_LOGOUT:                      handleLogout(rawData); break;
     case MAGIC_ERROR_UNREACHABLE:           handleServerUnreachable(rawData); break;
     case MAGIC_ERROR:                       handleForcedDisconnect(obj); break;
+    case MAGIC_PREKEY_BUNDLE_RESPONSE:      handlePrekeyBundleResponse(obj); break;
+    case MAGIC_DM_IDENTITY_RESPONSE:        handleDmIdentityResponse(obj); break;
+    case MAGIC_DM_HANDSHAKE_INIT:           handleHandshakeInit(obj); break;
+    case MAGIC_PREKEY_COUNT:                handlePrekeyCountResponse(obj); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
 }

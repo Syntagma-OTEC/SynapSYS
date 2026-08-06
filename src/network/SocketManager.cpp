@@ -468,3 +468,64 @@ void SocketManager::uploadDmPublicKey(const QString& publicKeyHex) {
     obj["publicKey"] = publicKeyHex;
     sendSecureRequest(MAGIC_DM_KEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
+
+void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey) {
+    if (!isConnected() || !sessionReady) return;
+    QJsonObject obj;
+    obj["publicKey"] = dhPublicKeyHex;
+    obj["signPublicKey"] = QString::fromLatin1(signPublicKey.toBase64());
+    sendSecureRequest(MAGIC_DM_KEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
+                                   const QVector<PrekeyService::OneTimePrekey>& opks) {
+    if (!isConnected() || !sessionReady) return;
+
+    QJsonObject spkObj;
+    spkObj["keyId"]     = QString::number(spk.keyId);
+    spkObj["publicKey"] = QString::fromLatin1(spk.publicKey.toBase64());
+    spkObj["signature"] = QString::fromLatin1(spk.signature.toBase64());
+
+    QJsonArray opkArr;
+    for (const auto& opk : opks) {
+        QJsonObject o;
+        o["keyId"]     = QString::number(opk.keyId);
+        o["publicKey"] = QString::fromLatin1(opk.publicKey.toBase64());
+        opkArr.push_back(o);
+    }
+
+    QJsonObject obj;
+    obj["spk"]  = spkObj;
+    obj["opks"] = opkArr;
+    sendSecureRequest(MAGIC_PREKEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::requestPrekeyBundle(const QString& userId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["userId"] = userId;
+    sendSecureRequest(MAGIC_PREKEY_BUNDLE_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+// SocketManager.cpp
+void SocketManager::requestDmIdentity(const QString& userId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["userId"] = userId;
+    sendSecureRequest(MAGIC_DM_IDENTITY_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendHandshakeInit(const QString& userId, const QByteArray& ephemeralPublicKey,
+                                       qint64 spkKeyId, bool hasOpk, qint64 opkKeyId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["toUserId"]          = userId;
+    obj["ephemeralPublicKey"]   = QString::fromLatin1(ephemeralPublicKey.toBase64());
+    obj["spkKeyId"]             = QString::number(spkKeyId);
+    if (hasOpk) obj["opkKeyId"] = QString::number(opkKeyId);
+    sendSecureRequest(MAGIC_DM_HANDSHAKE_INIT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+QByteArray SocketManager::currentServerIdentityKey() const {
+    return trustStore.pinnedKey(currentServerId);
+}

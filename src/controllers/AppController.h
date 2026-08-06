@@ -20,6 +20,7 @@
 #include "MessageController.h"
 #include "src/network/SocketManager.h"
 #include "src/network/ServerManager.h"
+#include "src/network/PrekeyService.h"
 #include "src/ui/components/dialogs/EditProfileDialog.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"
 #include "src/ui/components/models/ServerListModel.h"
@@ -36,6 +37,7 @@ using synapsys::controller::UiController;
 using synapsys::controller::MessageController;
 using synapsys::network::SocketManager;
 using synapsys::network::ServerManager;
+using synapsys::network::PrekeyService;
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -66,6 +68,18 @@ public:
         QMainWindow*       mainWindow,
         QObject*           parent = nullptr
     );
+
+    struct PendingHandshake {
+        QByteArray ephemeralPublicKey;
+        qint64 spkKeyId = 0;
+        bool hasOpk = false;
+        qint64 opkKeyId = 0;
+    };
+
+    QString dmAccountId_;
+    QString dmStoragePassword_;   // kept resident for the session, same as the private keys are
+    PrekeyService::PrekeyBundle dmPrekeyBundle_;
+    QHash<QString, PendingHandshake> pendingIncomingHandshakes_;
 
     void connectSignals();
 
@@ -104,6 +118,8 @@ public slots:
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
     void confirmRememberedLogin();
     void ensureDmIdentity(const QString& accountId, bool isNewAccount = true);
+    void ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity);
+    void startDmHandshake(const QString& targetUserId);
 
 private:
     Ui::MainWindow*    ui;
@@ -163,8 +179,23 @@ private:
     QString pendingRememberServerId_;
 
     QString pendingPlaintextPassword_;
-    QByteArray dmPublicKey_;
-    QByteArray dmPrivateKey_;
+    QByteArray dmDhPublicKey_;
+    QByteArray dmDhPrivateKey_;
+    QByteArray dmSignPublicKey_;
+    QByteArray dmSignPrivateKey_;
+
+    void onPrekeyBundleReceived(const QString& accountId, const QByteArray& dhPublicKey,
+                                 const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
+                                 const QByteArray& spkSignature, qint64 spkKeyId,
+                                 bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
+                                 qint64 timestampMs, const QByteArray& serverSignature);
+    void onHandshakeInitReceived(const QString& fromAccountId, const QByteArray& ephemeralPublicKey,
+                                  qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
+    void onDmIdentityReceived(const QString& accountId, const QByteArray& dhPublicKey,
+                               const QByteArray& signPublicKey, qint64 timestampMs,
+                               const QByteArray& serverSignature);
+    void onPrekeyCountReceived(int count);
+
 };
 
 } // namespace nerv::controller

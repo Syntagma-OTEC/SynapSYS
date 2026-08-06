@@ -239,6 +239,23 @@ namespace synapsys::controller {
 
         void typingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
 
+        void prekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
+                               const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
+                               const QByteArray& spkSignature, qint64 spkKeyId,
+                               bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
+                               qint64 timestampMs, const QByteArray& serverSignature);
+        void prekeyBundleFailed(const QString& userId, const QString& error);
+
+        void dmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
+                                 const QByteArray& signPublicKey, qint64 timestampMs,
+                                 const QByteArray& serverSignature);
+        void dmIdentityFailed(const QString& userId, const QString& error);
+
+        void handshakeInitReceived(const QString& userId, const QByteArray& ephemeralPublicKey,
+                                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
+
+        void prekeyCountReceived(int count);
+
     private:
         /**
          * @brief Inserts a username/profile-picture pair into the cache if both are valid.
@@ -276,6 +293,10 @@ namespace synapsys::controller {
         void handleServerUnreachable(const QByteArray& rawData);
         void handleForcedDisconnect(const QJsonObject& obj);
         void handleUnhandledMagic(quint32 magic, const QJsonObject& obj);
+        void handlePrekeyBundleResponse(const QJsonObject& obj);
+        void handleDmIdentityResponse(const QJsonObject& obj);
+        void handleHandshakeInit(const QJsonObject& obj);
+        void handlePrekeyCountResponse(const QJsonObject& obj);
 
         /** @brief Shared decrypt step used by both displayChatMessage() and displayChatHistory(). */
         Message decryptForDisplay(const Message& msg) const;

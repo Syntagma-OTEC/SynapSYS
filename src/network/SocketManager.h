@@ -8,6 +8,8 @@
 
 #include <QTcpSocket>
 #include <QObject>
+
+#include "PrekeyService.h"
 #include "src/controllers/MessageController.h"
 #include "src/network/SecureLayer.h"
 #include "src/network/SecureProtocol.h"
@@ -89,6 +91,15 @@ namespace synapsys::network {
         void sendTypingStatus(const QString& channelId, bool isTyping);
 
         void uploadDmPublicKey(const QString& publicKeyHex);
+
+        void uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey);
+        void uploadPrekeys(const PrekeyService::SignedPrekey& spk, const QVector<PrekeyService::OneTimePrekey>& opks);
+        void requestPrekeyBundle(const QString& userId);
+        void requestDmIdentity(const QString& userId);
+        void sendHandshakeInit(const QString& toUserId, const QByteArray& ephemeralPublicKey,
+                                qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
+
+        QByteArray currentServerIdentityKey() const;
     signals:
         void registrationComplete(
             const User& user,
@@ -106,6 +117,8 @@ namespace synapsys::network {
         void serverIdentityChanged(const QString& serverId, const QString& oldFingerprint, const QString& newFingerprint);
 
         void serverIconUpdated(const QString& serverId, const QString& iconBase64);
+
+        void prekeyCountReceived(int count);
 
     private:
         void finishHandshake(const QByteArray& serverEphemeralPub);

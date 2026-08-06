@@ -10,8 +10,12 @@ public:
 
     void setUsersModel(UsersTreeModel* model);
 
+signals:
+    void startDmRequested(const QString& userId, const QString& username);
+
 private slots:
     void refreshCategoryVisibility();
+    void onContextMenuRequested(const QPoint& pos);
 
 private:
     UsersTreeModel* model_ = nullptr;

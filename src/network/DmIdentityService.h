@@ -1,12 +1,3 @@
-/**
- * @file DmIdentityService.h
- * @brief Generates and manages each account's long-term X25519 DM identity
- *        keypair. The private key is encrypted at rest with a key derived
- *        from the account's login password via Argon2id, and never leaves
- *        the client. Only the public key is ever uploaded to the server.
- * @author SashexSRB
- */
-
 #pragma once
 
 #include <sodium.h>
@@ -25,8 +16,10 @@ namespace synapsys::network {
     class DmIdentityService {
     public:
         struct Identity {
-            QByteArray publicKey;
-            QByteArray privateKey;
+            QByteArray dhPublicKey;
+            QByteArray dhPrivateKey;
+            QByteArray signPublicKey;
+            QByteArray signPrivateKey;
         };
 
         static Identity load(const QString& accountId, const QString& password) {
@@ -37,22 +30,27 @@ namespace synapsys::network {
             QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
             f.close();
 
-            QByteArray salt      = QByteArray::fromBase64(obj["salt"].toString().toLatin1());
-            QByteArray nonce     = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
-            QByteArray cipher    = QByteArray::fromBase64(obj["cipher"].toString().toLatin1());
-            QByteArray publicKey = QByteArray::fromBase64(obj["publicKey"].toString().toLatin1());
+            QByteArray salt   = QByteArray::fromBase64(obj["salt"].toString().toLatin1());
+            QByteArray nonce  = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
+            QByteArray cipher = QByteArray::fromBase64(obj["cipher"].toString().toLatin1());
+
+            QByteArray dhPublicKey   = QByteArray::fromBase64(obj["dhPublicKey"].toString().toLatin1());
+            QByteArray signPublicKey = QByteArray::fromBase64(obj["signPublicKey"].toString().toLatin1());
 
             if (salt.size() != crypto_pwhash_SALTBYTES)
                 throw std::runtime_error("Corrupted DM identity file (bad salt)");
 
             QByteArray derivedKey = deriveKey(password, salt);
 
-            QByteArray privateKey(crypto_box_SECRETKEYBYTES, 0);
-            if (cipher.size() != crypto_box_SECRETKEYBYTES + crypto_secretbox_MACBYTES)
+            // Plaintext layout inside the sealed blob: dhPrivateKey || signPrivateKey
+            const int plainLen = crypto_box_SECRETKEYBYTES + crypto_sign_SECRETKEYBYTES;
+            QByteArray plain(plainLen, 0);
+
+            if (cipher.size() != plainLen + crypto_secretbox_MACBYTES)
                 throw std::runtime_error("Corrupted DM identity file (bad ciphertext size)");
 
             if (crypto_secretbox_open_easy(
-                    reinterpret_cast<unsigned char*>(privateKey.data()),
+                    reinterpret_cast<unsigned char*>(plain.data()),
                     reinterpret_cast<const unsigned char*>(cipher.constData()), cipher.size(),
                     reinterpret_cast<const unsigned char*>(nonce.constData()),
                     reinterpret_cast<const unsigned char*>(derivedKey.constData())
@@ -60,9 +58,13 @@ namespace synapsys::network {
                 sodium_memzero(derivedKey.data(), derivedKey.size());
                 throw std::runtime_error("Failed to decrypt DM identity — wrong password or corrupted file");
             }
-
             sodium_memzero(derivedKey.data(), derivedKey.size());
-            return Identity{publicKey, privateKey};
+
+            QByteArray dhPrivateKey   = plain.left(crypto_box_SECRETKEYBYTES);
+            QByteArray signPrivateKey = plain.mid(crypto_box_SECRETKEYBYTES);
+            sodium_memzero(plain.data(), plain.size());
+
+            return Identity{dhPublicKey, dhPrivateKey, signPublicKey, signPrivateKey};
         }
 
         static bool exists(const QString& accountId) {
@@ -70,35 +72,44 @@ namespace synapsys::network {
         }
 
         static Identity generateAndStore(const QString& accountId, const QString& password) {
-            QByteArray publicKey(crypto_box_PUBLICKEYBYTES, 0);
-            QByteArray privateKey(crypto_box_SECRETKEYBYTES, 0);
+            QByteArray dhPublicKey(crypto_box_PUBLICKEYBYTES, 0);
+            QByteArray dhPrivateKey(crypto_box_SECRETKEYBYTES, 0);
             crypto_box_keypair(
-                reinterpret_cast<unsigned char*>(publicKey.data()),
-                reinterpret_cast<unsigned char*>(privateKey.data())
+                reinterpret_cast<unsigned char*>(dhPublicKey.data()),
+                reinterpret_cast<unsigned char*>(dhPrivateKey.data())
+            );
+
+            QByteArray signPublicKey(crypto_sign_PUBLICKEYBYTES, 0);
+            QByteArray signPrivateKey(crypto_sign_SECRETKEYBYTES, 0);
+            crypto_sign_keypair(
+                reinterpret_cast<unsigned char*>(signPublicKey.data()),
+                reinterpret_cast<unsigned char*>(signPrivateKey.data())
             );
 
             QByteArray salt(crypto_pwhash_SALTBYTES, 0);
             randombytes_buf(salt.data(), salt.size());
-
             QByteArray derivedKey = deriveKey(password, salt);
 
             QByteArray nonce(crypto_secretbox_NONCEBYTES, 0);
             randombytes_buf(nonce.data(), nonce.size());
 
-            QByteArray cipher(crypto_box_SECRETKEYBYTES + crypto_secretbox_MACBYTES, 0);
+            QByteArray plain = dhPrivateKey + signPrivateKey;
+            QByteArray cipher(plain.size() + crypto_secretbox_MACBYTES, 0);
             crypto_secretbox_easy(
                 reinterpret_cast<unsigned char*>(cipher.data()),
-                reinterpret_cast<const unsigned char*>(privateKey.constData()), privateKey.size(),
+                reinterpret_cast<const unsigned char*>(plain.constData()), plain.size(),
                 reinterpret_cast<const unsigned char*>(nonce.constData()),
                 reinterpret_cast<const unsigned char*>(derivedKey.constData())
             );
             sodium_memzero(derivedKey.data(), derivedKey.size());
+            sodium_memzero(plain.data(), plain.size());
 
             QJsonObject obj;
-            obj["salt"]      = QString::fromLatin1(salt.toBase64());
-            obj["nonce"]     = QString::fromLatin1(nonce.toBase64());
-            obj["cipher"]    = QString::fromLatin1(cipher.toBase64());
-            obj["publicKey"] = QString::fromLatin1(publicKey.toBase64());
+            obj["salt"]          = QString::fromLatin1(salt.toBase64());
+            obj["nonce"]         = QString::fromLatin1(nonce.toBase64());
+            obj["cipher"]        = QString::fromLatin1(cipher.toBase64());
+            obj["dhPublicKey"]   = QString::fromLatin1(dhPublicKey.toBase64());
+            obj["signPublicKey"] = QString::fromLatin1(signPublicKey.toBase64());
 
             QDir().mkpath(QFileInfo(pathFor(accountId)).absolutePath());
             QFile f(pathFor(accountId));
@@ -107,7 +118,7 @@ namespace synapsys::network {
             f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
             f.close();
 
-            return Identity{publicKey, privateKey};
+            return Identity{dhPublicKey, dhPrivateKey, signPublicKey, signPrivateKey};
         }
 
     private:
