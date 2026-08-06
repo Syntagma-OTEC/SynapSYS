@@ -401,7 +401,7 @@ void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
         return;
     }
 
-    QByteArray dhPublicKey   = QByteArray::fromBase64(obj["dhPublicKey"].toString().toLatin1());
+    QByteArray dhPublicKey   = QByteArray::fromHex(obj["dhPublicKey"].toString().toLatin1());
     QByteArray signPublicKey = QByteArray::fromBase64(obj["signPublicKey"].toString().toLatin1());
 
     if (!obj.contains("spk") || !obj["spk"].isObject()) {
@@ -447,7 +447,7 @@ void MessageController::handleDmIdentityResponse(const QJsonObject& obj) {
     }
 
     QString userId = obj["userId"].toString();
-    QByteArray dhPublicKey      = QByteArray::fromBase64(obj["dhPublicKey"].toString().toLatin1());
+    QByteArray dhPublicKey      = QByteArray::fromHex(obj["dhPublicKey"].toString().toLatin1());
     QByteArray signPublicKey    = QByteArray::fromBase64(obj["signPublicKey"].toString().toLatin1());
     qint64 timestampMs          = obj["timestamp"].toString().toLongLong();
     QByteArray serverSignature  = QByteArray::fromBase64(obj["serverSignature"].toString().toLatin1());
