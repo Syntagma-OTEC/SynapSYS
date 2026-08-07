@@ -122,6 +122,8 @@ public slots:
     void ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity);
     void startDmHandshake(const QString& targetUserId);
     void sendDmMessage(const QString& toUserId, const QString& plaintext);
+
+signals:
     void dmHistoryPreferenceSuggested(const QString& peerUserId, bool theirPreference);
 
 private:
