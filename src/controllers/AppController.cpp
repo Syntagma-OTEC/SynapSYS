@@ -24,6 +24,7 @@
 #include "src/ui/components/delegates/ServerCardDelegate.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/NCCrypt.h"
+#include "src/utils/DmMessageCrypto.h"
 
 
 using synapsys::controller::AppController;
@@ -31,6 +32,7 @@ using synapsys::network::DmIdentityService;
 using synapsys::network::PrekeyService;
 using synapsys::network::DmHandshakeService;
 using synapsys::network::DmSessionStore;
+using synapsys::crypto::DmMessageCrypto;
 
 AppController::AppController(
     Ui::MainWindow*    ui,
@@ -246,6 +248,15 @@ void AppController::connectSignals() {
     this, [this](const QString& userId, const QString& /*username*/) {
         startDmHandshake(userId);
     });
+
+    connect(messageController, &MessageController::dmMessageReceived,
+    this, &AppController::onDmMessageReceived);
+    connect(messageController, &MessageController::dmMessageRejected,
+        this, [](const QString& toUserId, const QString& reason) {
+            qWarning() << "DM to" << toUserId << "rejected:" << reason;
+            // TODO: surface as a UI toast once a DM view exists, e.g.
+            // "This user isn't accepting messages while offline."
+        });
 
     populateServerList();
     tryAutoLogin();
@@ -1067,4 +1078,46 @@ void AppController::onPrekeyCountReceived(int count) {
     dmPrekeyBundle_.oneTimePrekeys += fresh;
     PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
     socketManager->uploadPrekeys(dmPrekeyBundle_.currentSpk, fresh);
+}
+
+void AppController::sendDmMessage(const QString& toUserId, const QString& plaintext) {
+    if (toUserId.isEmpty() || plaintext.isEmpty() || dmAccountId_.isEmpty()) return;
+
+    QString ownUserId = QString::number(currentUser_.userId());
+
+    try {
+        QByteArray sessionKey = DmSessionStore::load(dmAccountId_, toUserId, dmStoragePassword_);
+        qint64 timestampMs = QDateTime::currentMSecsSinceEpoch();
+
+        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
+            sessionKey, plaintext, ownUserId, toUserId, timestampMs
+        );
+        sodium_memzero(sessionKey.data(), sessionKey.size());
+
+        socketManager->sendDmMessage(toUserId, enc.ciphertext, enc.nonce, timestampMs);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
+        // No session yet — caller should have run startDmHandshake() first.
+    }
+}
+
+void AppController::onDmMessageReceived(
+    const QString& fromUserId, const QByteArray& ciphertext,
+    const QByteArray& nonce, qint64 timestampMs)
+{
+    if (dmAccountId_.isEmpty()) return;
+
+    try {
+        QByteArray sessionKey = DmSessionStore::load(dmAccountId_, fromUserId, dmStoragePassword_);
+        QString plaintext = DmMessageCrypto::decrypt(
+            sessionKey, ciphertext, nonce,
+            fromUserId, QString::number(currentUser_.userId()), timestampMs
+        );
+        sodium_memzero(sessionKey.data(), sessionKey.size());
+
+        qInfo() << "DM from" << fromUserId << ":" << plaintext;
+        // TODO: hand off to a DM conversation UI once one exists.
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to decrypt DM from" << fromUserId << ":" << e.what();
+    }
 }

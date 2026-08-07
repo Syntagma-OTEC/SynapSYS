@@ -120,6 +120,7 @@ public slots:
     void ensureDmIdentity(const QString& accountId, bool isNewAccount = true);
     void ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity);
     void startDmHandshake(const QString& targetUserId);
+    void sendDmMessage(const QString& toUserId, const QString& plaintext);
 
 private:
     Ui::MainWindow*    ui;
@@ -195,6 +196,8 @@ private:
                                const QByteArray& signPublicKey, qint64 timestampMs,
                                const QByteArray& serverSignature);
     void onPrekeyCountReceived(int count);
+    void onDmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
+                              const QByteArray& nonce, qint64 timestampMs);
 
 };
 

@@ -480,6 +480,25 @@ void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {
     emit prekeyCountReceived(obj["count"].toInt());
 }
 
+void MessageController::handleDmMessageReceive(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    QByteArray ciphertext = QByteArray::fromBase64(obj["ciphertext"].toString().toLatin1());
+    QByteArray nonce      = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
+    qint64 timestampMs    = obj["timestamp"].toString().toLongLong();
+
+    if (fromUserId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty()) {
+        qWarning() << "Malformed DM message received, ignoring";
+        return;
+    }
+
+    emit dmMessageReceived(fromUserId, ciphertext, nonce, timestampMs);
+}
+
+void MessageController::handleDmMessageSendResponse(const QJsonObject& obj) {
+    if (isSuccessStatus(obj)) return;   // fire-and-forget on success, nothing to surface
+    emit dmMessageRejected(obj["toUserId"].toString(), obj["error"].toString("Message could not be delivered"));
+}
+
 void MessageController::processMessage(const QByteArray& rawData, quint32 magic) {
     if (rawData.isEmpty()) {
         qDebug() << "Empty message received";
@@ -517,6 +536,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DM_IDENTITY_RESPONSE:        handleDmIdentityResponse(obj); break;
     case MAGIC_DM_HANDSHAKE_INIT:           handleHandshakeInit(obj); break;
     case MAGIC_PREKEY_COUNT:                handlePrekeyCountResponse(obj); break;
+    case MAGIC_DM_MESSAGE_RECEIVE:          handleDmMessageReceive(obj); break;
+    case MAGIC_DM_MESSAGE_SEND_RESPONSE:    handleDmMessageSendResponse(obj); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
 }

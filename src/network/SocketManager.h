@@ -99,6 +99,9 @@ namespace synapsys::network {
         void sendHandshakeInit(const QString& toUserId, const QByteArray& ephemeralPublicKey,
                                 qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
 
+        void sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+        void sendDmMailboxPreference(bool enabled);
+
         QByteArray currentServerIdentityKey() const;
     signals:
         void registrationComplete(

@@ -28,6 +28,9 @@ EditProfileDialog::EditProfileDialog(User& user, SocketManager& socketManager, Q
 
     connect(ui->savePasswordButton, &QPushButton::clicked,
             this, &EditProfileDialog::onSavePasswordButtonClicked);
+
+    ui->dmMailboxCheckBox->setChecked(currentUser.dmMailboxEnabled());
+    connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, this, &EditProfileDialog::onDmMailboxToggled);
 }
 
 EditProfileDialog::~EditProfileDialog() {
@@ -119,4 +122,8 @@ void EditProfileDialog::onSavePasswordButtonClicked() {
         userId,
         "", currentHash, newHash, "", ""
     );
+}
+
+void EditProfileDialog::onDmMailboxToggled(bool checked) {
+    socketManager.sendDmMailboxPreference(checked);
 }

@@ -530,3 +530,20 @@ void SocketManager::sendHandshakeInit(const QString& userId, const QByteArray& e
 QByteArray SocketManager::currentServerIdentityKey() const {
     return trustStore.pinnedKey(currentServerId);
 }
+
+void SocketManager::sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
+    if (!ensureConnected() || !sessionReady) return;
+    QJsonObject obj;
+    obj["toUserId"]   = toUserId;
+    obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
+    obj["nonce"]      = QString::fromLatin1(nonce.toBase64());
+    obj["timestamp"]  = QString::number(timestampMs);
+    sendSecureRequest(MAGIC_DM_MESSAGE_SEND, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendDmMailboxPreference(bool enabled) {
+    if (!ensureConnected() || !sessionReady) return;
+    QJsonObject obj;
+    obj["enabled"] = enabled;
+    sendSecureRequest(MAGIC_DM_MAILBOX_PREF_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}

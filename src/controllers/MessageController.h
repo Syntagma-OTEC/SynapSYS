@@ -256,6 +256,10 @@ namespace synapsys::controller {
 
         void prekeyCountReceived(int count);
 
+        void dmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
+                            const QByteArray& nonce, qint64 timestampMs);
+        void dmMessageRejected(const QString& toUserId, const QString& reason);
+
     private:
         /**
          * @brief Inserts a username/profile-picture pair into the cache if both are valid.
@@ -297,6 +301,8 @@ namespace synapsys::controller {
         void handleDmIdentityResponse(const QJsonObject& obj);
         void handleHandshakeInit(const QJsonObject& obj);
         void handlePrekeyCountResponse(const QJsonObject& obj);
+        void handleDmMessageReceive(const QJsonObject& obj);
+        void handleDmMessageSendResponse(const QJsonObject& obj);
 
         /** @brief Shared decrypt step used by both displayChatMessage() and displayChatHistory(). */
         Message decryptForDisplay(const Message& msg) const;

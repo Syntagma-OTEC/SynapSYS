@@ -74,6 +74,8 @@ private slots:
      */
     void onSavePasswordButtonClicked();
 
+    void onDmMailboxToggled(bool checked);
+
 private:
     /** @brief Auto-generated UI pointer. */
     Ui::EditProfileDialog *ui;
