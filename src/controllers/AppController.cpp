@@ -949,7 +949,7 @@ void AppController::ensurePrekeys(const QString& accountId, const QString& passw
 }
 
 void AppController::startDmHandshake(const QString& targetUserId) {   // was targetAccountId
-    if (targetUserId.isEmpty()) return;
+    if (targetUserId.isEmpty() || targetUserId == QString::number(currentUser_.userId())) return;
     socketManager->requestPrekeyBundle(targetUserId);
 }
 

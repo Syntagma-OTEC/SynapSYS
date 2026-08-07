@@ -485,6 +485,7 @@ void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
     spkObj["keyId"]     = QString::number(spk.keyId);
     spkObj["publicKey"] = QString::fromLatin1(spk.publicKey.toBase64());
     spkObj["signature"] = QString::fromLatin1(spk.signature.toBase64());
+    spkObj["createdAtMs"] = QString::number(spk.createdAtMs);
 
     QJsonArray opkArr;
     for (const auto& opk : opks) {
