@@ -467,13 +467,14 @@ void MessageController::handleHandshakeInit(const QJsonObject& obj) {
 
     bool hasOpk = obj.contains("opkKeyId");
     qint64 opkKeyId = hasOpk ? obj["opkKeyId"].toString().toLongLong() : 0;
+    bool historyHint = obj["historyHint"].toBool(true);
 
     if (fromUserId.isEmpty() || ephemeralPublicKey.isEmpty()) {
         qWarning() << "Malformed handshake init received, ignoring";
         return;
     }
 
-    emit handshakeInitReceived(fromUserId, ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId);
+    emit handshakeInitReceived(fromUserId, ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, historyHint);
 }
 
 void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {

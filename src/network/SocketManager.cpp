@@ -517,13 +517,14 @@ void SocketManager::requestDmIdentity(const QString& userId) {
 }
 
 void SocketManager::sendHandshakeInit(const QString& userId, const QByteArray& ephemeralPublicKey,
-                                       qint64 spkKeyId, bool hasOpk, qint64 opkKeyId) {
+                                       qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool historyHint) {
     if (!ensureConnected()) return;
     QJsonObject obj;
     obj["toUserId"]          = userId;
     obj["ephemeralPublicKey"]   = QString::fromLatin1(ephemeralPublicKey.toBase64());
     obj["spkKeyId"]             = QString::number(spkKeyId);
     if (hasOpk) obj["opkKeyId"] = QString::number(opkKeyId);
+    obj["historyHint"]          = historyHint;
     sendSecureRequest(MAGIC_DM_HANDSHAKE_INIT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

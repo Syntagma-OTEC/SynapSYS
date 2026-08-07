@@ -20,6 +20,7 @@
 #include "src/network/PrekeyService.h"
 #include "src/network/DmHandshakeService.h"
 #include "src/network/DmSessionStore.h"
+#include "src/network/DmHistoryStore.h"
 
 #include "src/ui/components/delegates/ServerCardDelegate.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -32,6 +33,7 @@ using synapsys::network::DmIdentityService;
 using synapsys::network::PrekeyService;
 using synapsys::network::DmHandshakeService;
 using synapsys::network::DmSessionStore;
+using synapsys::network::DmHistoryStore;
 using synapsys::crypto::DmMessageCrypto;
 
 AppController::AppController(
@@ -989,7 +991,9 @@ void AppController::onPrekeyBundleReceived(
         );
 
         DmSessionStore::store(dmAccountId_, userId, dmStoragePassword_, result.sessionKey);
-        socketManager->sendHandshakeInit(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId);
+
+        bool ownHistoryPref = DmHistoryStore::historyEnabled(dmAccountId_, userId);
+        socketManager->sendHandshakeInit(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ownHistoryPref);
 
         qInfo() << "DM session established (initiator) with" << userId;
     } catch (const std::exception& e) {
@@ -999,9 +1003,9 @@ void AppController::onPrekeyBundleReceived(
 
 void AppController::onHandshakeInitReceived(
     const QString& fromUserId, const QByteArray& ephemeralPublicKey,
-    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId)
+    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool historyHint)
 {
-    pendingIncomingHandshakes_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId };
+    pendingIncomingHandshakes_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, historyHint };
     socketManager->requestDmIdentity(fromUserId);
 }
 
@@ -1052,6 +1056,12 @@ void AppController::onDmIdentityReceived(
         }
     }
 
+    bool ownHistoryPref = DmHistoryStore::historyEnabled(dmAccountId_, userId);
+    if (ownHistoryPref != p.historyHint) {
+        emit dmHistoryPreferenceSuggested(userId, p.historyHint);
+    }
+
+
     try {
         QByteArray sessionKey = DmHandshakeService::completeAsResponder(
             dmDhPrivateKey_, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
@@ -1095,6 +1105,9 @@ void AppController::sendDmMessage(const QString& toUserId, const QString& plaint
         sodium_memzero(sessionKey.data(), sessionKey.size());
 
         socketManager->sendDmMessage(toUserId, enc.ciphertext, enc.nonce, timestampMs);
+
+        DmHistoryStore::appendMessage(dmAccountId_, toUserId, dmStoragePassword_,
+            { ownUserId, toUserId, plaintext, timestampMs });
     } catch (const std::exception& e) {
         qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
         // No session yet — caller should have run startDmHandshake() first.
@@ -1114,6 +1127,9 @@ void AppController::onDmMessageReceived(
             fromUserId, QString::number(currentUser_.userId()), timestampMs
         );
         sodium_memzero(sessionKey.data(), sessionKey.size());
+
+        DmHistoryStore::appendMessage(dmAccountId_, fromUserId, dmStoragePassword_,
+    { fromUserId, QString::number(currentUser_.userId()), plaintext, timestampMs });
 
         qInfo() << "DM from" << fromUserId << ":" << plaintext;
         // TODO: hand off to a DM conversation UI once one exists.
