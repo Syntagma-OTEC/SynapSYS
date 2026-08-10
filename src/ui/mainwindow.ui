@@ -304,6 +304,22 @@
             </attribute>
            </widget>
           </item>
+          <item>
+           <widget class="DmConversationsView" name="dmConversationsView">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Fixed" vsizetype="Expanding">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>225</width>
+              <height>16777215</height>
+             </size>
+            </property>
+           </widget>
+          </item>
          </layout>
         </item>
         <item>
@@ -493,6 +509,11 @@
    <class>UsersTreeView</class>
    <extends>QTreeView</extends>
    <header>src/ui/components/views/UsersTreeView.h</header>
+  </customwidget>
+  <customwidget>
+   <class>DmConversationsView</class>
+   <extends>QTreeView</extends>
+   <header>src/ui/components/views/DmConversationsView.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

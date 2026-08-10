@@ -54,6 +54,7 @@ AppController::AppController(
       mainWindow(mainWindow)
 {
     serverListModel = new ServerListModel(serverManager, this);
+    dmConversationsModel = new DmConversationsModel(this);
 }
 
 // -----------------------------------------------------------------------------
@@ -104,6 +105,11 @@ void AppController::connectSignals() {
 
     ui->serverListView->setModel(serverListModel);
     ui->serverListView->setItemDelegate(new ServerCardDelegate(ui->serverListView));
+
+    ui->dmConversationsView->setConversationsModel(dmConversationsModel);
+
+    connect(ui->dmConversationsView, &DmConversationsView::conversationSelected,
+        this, &AppController::switchToDmConversation);
 
     connect(ui->serverListView->selectionModel(), &QItemSelectionModel::currentChanged,
         this, &AppController::onServerSelectionChanged);
@@ -256,8 +262,30 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::dmMessageRejected,
         this, [](const QString& toUserId, const QString& reason) {
             qWarning() << "DM to" << toUserId << "rejected:" << reason;
-            // TODO: surface as a UI toast once a DM view exists, e.g.
-            // "This user isn't accepting messages while offline."
+        });
+
+    connect(this, &AppController::dmHistoryPreferenceSuggested,
+        this, [this](const QString& peerUserId, bool theirPreference) {
+            QString peerName = usernameForUserId(peerUserId);
+            QString theirModeText = theirPreference
+                ? QCoreApplication::translate("AppController", "dmHistory.mode.keep")
+                : QCoreApplication::translate("AppController", "dmHistory.mode.ephemeral");
+
+            auto reply = QMessageBox::question(
+                mainWindow,
+                QCoreApplication::translate("AppController", "dmHistory.suggestion.title"),
+                QCoreApplication::translate("AppController", "dmHistory.suggestion.body")
+                    .arg(peerName, theirModeText),
+                QMessageBox::Yes | QMessageBox::No
+            );
+
+            if (reply == QMessageBox::Yes) {
+                try {
+                    DmHistoryStore::setHistoryEnabled(dmAccountId_, peerUserId, dmStoragePassword_, theirPreference);
+                } catch (const std::exception& e) {
+                    qWarning() << "Failed to update history preference for" << peerUserId << ":" << e.what();
+                }
+            }
         });
 
     populateServerList();
@@ -371,6 +399,12 @@ void AppController::sendMessage() {
         return;
     }
 
+    if (!currentDmPeerId_.isEmpty()) {
+        sendDmMessage(currentDmPeerId_, content);
+        ui->inputMessage->clear();
+        return;
+    }
+
     if (currentChannelId_ == 0) {
         QMessageBox::information(
             mainWindow,
@@ -465,6 +499,9 @@ void AppController::onChannelSelected(
     const QModelIndex& previous)
 {
     Q_UNUSED(previous)
+
+    currentDmPeerId_.clear();
+    ui->dmConversationsView->clearSelection();
 
     if (!current.isValid() || !current.parent().isValid()) {
         cancelMessageEdit();
@@ -963,6 +1000,11 @@ void AppController::ensurePrekeys(const QString& accountId, const QString& passw
 
 void AppController::startDmHandshake(const QString& targetUserId) {   // was targetAccountId
     if (targetUserId.isEmpty() || targetUserId == QString::number(currentUser_.userId())) return;
+
+    QString displayName = usernameForUserId(targetUserId);
+    dmConversationsModel->upsertConversation(targetUserId, displayName);
+    switchToDmConversation(targetUserId);
+
     socketManager->requestPrekeyBundle(targetUserId);
 }
 
@@ -994,6 +1036,9 @@ void AppController::onPrekeyBundleReceived(
 
         bool ownHistoryPref = DmHistoryStore::historyEnabled(dmAccountId_, userId);
         socketManager->sendHandshakeInit(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ownHistoryPref);
+
+        QString displayName = usernameForUserId(userId);
+        dmConversationsModel->upsertConversation(userId, displayName);
 
         qInfo() << "DM session established (initiator) with" << userId;
     } catch (const std::exception& e) {
@@ -1056,12 +1101,6 @@ void AppController::onDmIdentityReceived(
         }
     }
 
-    bool ownHistoryPref = DmHistoryStore::historyEnabled(dmAccountId_, userId);
-    if (ownHistoryPref != p.historyHint) {
-        emit dmHistoryPreferenceSuggested(userId, p.historyHint);
-    }
-
-
     try {
         QByteArray sessionKey = DmHandshakeService::completeAsResponder(
             dmDhPrivateKey_, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
@@ -1073,6 +1112,14 @@ void AppController::onDmIdentityReceived(
             PrekeyService::consumeOneTimePrekey(dmPrekeyBundle_, p.opkKeyId);
             PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
         }
+
+        bool ownHistoryPref = DmHistoryStore::historyEnabled(dmAccountId_, userId);
+        if (ownHistoryPref != p.historyHint) {
+            emit dmHistoryPreferenceSuggested(userId, p.historyHint);
+        }
+
+        QString displayName = usernameForUserId(userId);
+        dmConversationsModel->upsertConversation(userId, displayName);
 
         qInfo() << "DM session established (responder) with" << userId;
     } catch (const std::exception& e) {
@@ -1108,9 +1155,17 @@ void AppController::sendDmMessage(const QString& toUserId, const QString& plaint
 
         DmHistoryStore::appendMessage(dmAccountId_, toUserId, dmStoragePassword_,
             { ownUserId, toUserId, plaintext, timestampMs });
+
+        dmConversationsModel->setLastMessagePreview(toUserId, plaintext.left(60), false);
+
+        if (toUserId == currentDmPeerId_) {
+            Message msg(currentUser_.username(), plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
+            msg.setId(QString::number(timestampMs));
+            msg.setUserId(currentUser_.userId());
+            uiController->getMessageModel()->addMessage(msg);
+        }
     } catch (const std::exception& e) {
         qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
-        // No session yet — caller should have run startDmHandshake() first.
     }
 }
 
@@ -1129,11 +1184,73 @@ void AppController::onDmMessageReceived(
         sodium_memzero(sessionKey.data(), sessionKey.size());
 
         DmHistoryStore::appendMessage(dmAccountId_, fromUserId, dmStoragePassword_,
-    { fromUserId, QString::number(currentUser_.userId()), plaintext, timestampMs });
+            { fromUserId, QString::number(currentUser_.userId()), plaintext, timestampMs });
 
-        qInfo() << "DM from" << fromUserId << ":" << plaintext;
-        // TODO: hand off to a DM conversation UI once one exists.
+        QString displayName = usernameForUserId(fromUserId);
+        dmConversationsModel->upsertConversation(fromUserId, displayName);
+
+        bool isActive = (fromUserId == currentDmPeerId_);
+        dmConversationsModel->setLastMessagePreview(fromUserId, plaintext.left(60), !isActive);
+
+        if (isActive) {
+            Message msg(displayName, plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
+            msg.setId(QString::number(timestampMs));
+            msg.setUserId(fromUserId.toULongLong());
+            uiController->getMessageModel()->addMessage(msg);
+        }
     } catch (const std::exception& e) {
         qWarning() << "Failed to decrypt DM from" << fromUserId << ":" << e.what();
     }
+}
+
+void AppController::switchToDmConversation(const QString& peerUserId) {
+    if (peerUserId.isEmpty() || peerUserId == currentDmPeerId_) return;
+
+    cancelMessageEdit();
+    clearTypingIndicators();
+    ui->channelTree->clearSelection();
+
+    currentChannelId_ = 0;
+    currentDmPeerId_  = peerUserId;
+    messageController->setCurrentChannelId(QString());
+
+    ui->inputMessage->setEnabled(true);
+    ui->inputMessage->setPlaceholderText(
+        QCoreApplication::translate("AppController", "placeholder.messageInput.text")
+    );
+
+    dmConversationsModel->clearUnread(peerUserId);
+    uiController->getMessageModel()->clear();
+
+    try {
+        auto history = DmHistoryStore::load(dmAccountId_, peerUserId, dmStoragePassword_);
+        QString ownUserId = QString::number(currentUser_.userId());
+
+        QList<Message> messages;
+        for (const auto& m : history) {
+            bool outgoing = (m.fromUserId == ownUserId);
+            QString displayName = outgoing ? currentUser_.username() : usernameForUserId(peerUserId);
+
+            Message msg(displayName, m.plaintext, QDateTime::fromMSecsSinceEpoch(m.timestampMs));
+            msg.setId(QString::number(m.timestampMs));
+            msg.setUserId(outgoing ? currentUser_.userId() : peerUserId.toULongLong());
+            messages.push_back(msg);
+        }
+        uiController->getMessageModel()->setMessages(messages);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
+    }
+}
+
+QString AppController::usernameForUserId(const QString& userId) {
+    auto* model = uiController->getUsersTreeModel();
+    for (int cat = 0; cat < model->rowCount(); ++cat) {
+        QStandardItem* category = model->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* userItem = category->child(row);
+            if (userItem->data(UsersTreeModel::UserIdRole).toString() == userId)
+                return userItem->data(UsersTreeModel::UsernameRole).toString();
+        }
+    }
+    return userId;
 }

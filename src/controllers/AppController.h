@@ -24,6 +24,7 @@
 #include "src/ui/components/dialogs/EditProfileDialog.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"
 #include "src/ui/components/models/ServerListModel.h"
+#include "src/ui/components/models/DmConversationsModel.h"
 #include "src/i18n/TranslationManager.h"
 #include <QTimer>
 #include <QMap>
@@ -82,6 +83,9 @@ public:
     PrekeyService::PrekeyBundle dmPrekeyBundle_;
     QHash<QString, PendingHandshake> pendingIncomingHandshakes_;
 
+    QString currentDmPeerId_;
+    DmConversationsModel* dmConversationsModel = nullptr;
+
     void connectSignals();
 
     /**
@@ -121,6 +125,7 @@ public slots:
     void ensureDmIdentity(const QString& accountId, bool isNewAccount = true);
     void ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity);
     void startDmHandshake(const QString& targetUserId);
+    void switchToDmConversation(const QString& peerUserId);
     void sendDmMessage(const QString& toUserId, const QString& plaintext);
 
 signals:
@@ -202,7 +207,7 @@ private:
     void onPrekeyCountReceived(int count);
     void onDmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
                               const QByteArray& nonce, qint64 timestampMs);
-
+    QString usernameForUserId(const QString& userId);
 };
 
 } // namespace nerv::controller
