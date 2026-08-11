@@ -15,11 +15,16 @@ namespace synapsys::network {
 
     class DmSessionStore {
     public:
+        struct Session {
+            QByteArray sessionKey;
+            bool ephemeral = false;
+        };
+
         static bool exists(const QString& ownAccountId, const QString& peerUserId) {
             return QFile::exists(pathFor(ownAccountId, peerUserId));
         }
 
-        static QByteArray load(const QString& ownAccountId, const QString& peerUserId, const QString& password) {
+        static Session load(const QString& ownAccountId, const QString& peerUserId, const QString& password) {
             QFile f(pathFor(ownAccountId, peerUserId));
             if (!f.exists() || !f.open(QIODevice::ReadOnly))
                 throw std::runtime_error("No DM session found for this peer");
@@ -34,7 +39,7 @@ namespace synapsys::network {
             QByteArray derivedKey = deriveKey(password, salt);
             QByteArray plain(cipher.size() - crypto_secretbox_MACBYTES, 0);
 
-            if (crypto_secretbox_open_easy(
+            if (plain.size() <= 0 || crypto_secretbox_open_easy(
                     reinterpret_cast<unsigned char*>(plain.data()),
                     reinterpret_cast<const unsigned char*>(cipher.constData()), cipher.size(),
                     reinterpret_cast<const unsigned char*>(nonce.constData()),
@@ -44,11 +49,23 @@ namespace synapsys::network {
                 throw std::runtime_error("Failed to decrypt DM session — wrong password or corrupted file");
             }
             sodium_memzero(derivedKey.data(), derivedKey.size());
-            return plain;   // the raw 32-byte session key
+
+            QJsonObject plainObj = QJsonDocument::fromJson(plain).object();
+            sodium_memzero(plain.data(), plain.size());
+
+            Session s;
+            s.sessionKey = QByteArray::fromBase64(plainObj["sessionKey"].toString().toLatin1());
+            s.ephemeral  = plainObj["ephemeral"].toBool(false);
+            return s;
         }
 
         static void store(const QString& ownAccountId, const QString& peerUserId,
-                           const QString& password, const QByteArray& sessionKey) {
+                           const QString& password, const QByteArray& sessionKey, bool ephemeral) {
+            QJsonObject plainObj;
+            plainObj["sessionKey"] = QString::fromLatin1(sessionKey.toBase64());
+            plainObj["ephemeral"]  = ephemeral;
+            QByteArray plain = QJsonDocument(plainObj).toJson(QJsonDocument::Compact);
+
             QByteArray salt(crypto_pwhash_SALTBYTES, 0);
             randombytes_buf(salt.data(), salt.size());
             QByteArray derivedKey = deriveKey(password, salt);
@@ -56,14 +73,15 @@ namespace synapsys::network {
             QByteArray nonce(crypto_secretbox_NONCEBYTES, 0);
             randombytes_buf(nonce.data(), nonce.size());
 
-            QByteArray cipher(sessionKey.size() + crypto_secretbox_MACBYTES, 0);
+            QByteArray cipher(plain.size() + crypto_secretbox_MACBYTES, 0);
             crypto_secretbox_easy(
                 reinterpret_cast<unsigned char*>(cipher.data()),
-                reinterpret_cast<const unsigned char*>(sessionKey.constData()), sessionKey.size(),
+                reinterpret_cast<const unsigned char*>(plain.constData()), plain.size(),
                 reinterpret_cast<const unsigned char*>(nonce.constData()),
                 reinterpret_cast<const unsigned char*>(derivedKey.constData())
             );
             sodium_memzero(derivedKey.data(), derivedKey.size());
+            sodium_memzero(plain.data(), plain.size());
 
             QJsonObject obj;
             obj["salt"]   = QString::fromLatin1(salt.toBase64());
@@ -77,6 +95,10 @@ namespace synapsys::network {
                 throw std::runtime_error("Failed to write DM session store");
             f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
             f.close();
+        }
+
+        static void remove(const QString& ownAccountId, const QString& peerUserId) {
+            QFile::remove(pathFor(ownAccountId, peerUserId));
         }
 
     private:

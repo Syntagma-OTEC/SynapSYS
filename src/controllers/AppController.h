@@ -70,17 +70,24 @@ public:
         QObject*           parent = nullptr
     );
 
-    struct PendingHandshake {
+    struct PendingIncomingDmRequest {
         QByteArray ephemeralPublicKey;
         qint64 spkKeyId = 0;
         bool hasOpk = false;
         qint64 opkKeyId = 0;
+        bool ephemeral = false;
+    };
+
+    struct PendingOutgoingDmRequest {
+        QByteArray sessionKey;   // already computed via initiateHandshake, held until accept confirms
+        bool ephemeral = false;
     };
 
     QString dmAccountId_;
     QString dmStoragePassword_;   // kept resident for the session, same as the private keys are
     PrekeyService::PrekeyBundle dmPrekeyBundle_;
-    QHash<QString, PendingHandshake> pendingIncomingHandshakes_;
+    QHash<QString, PendingIncomingDmRequest> pendingIncomingDmRequests_;
+    QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
 
     QString currentDmPeerId_;
     DmConversationsModel* dmConversationsModel = nullptr;
@@ -123,9 +130,11 @@ public slots:
     void confirmRememberedLogin();
     void ensureDmIdentity(const QString& accountId, bool isNewAccount = true);
     void ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity);
-    void startDmHandshake(const QString& targetUserId);
-    void switchToDmConversation(const QString& peerUserId);
+    void startDmRequest(const QString& targetUserId, bool ephemeral);
     void sendDmMessage(const QString& toUserId, const QString& plaintext);
+    void switchToDmConversation(const QString& peerUserId);
+    void endDmSession(const QString& peerUserId);
+
 
 private:
     Ui::MainWindow*    ui;
@@ -190,13 +199,18 @@ private:
     QByteArray dmSignPublicKey_;
     QByteArray dmSignPrivateKey_;
 
+    bool pendingOutgoingRequestEphemeral_ = false;
+
     void onPrekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
                                  const QByteArray& spkSignature, qint64 spkKeyId,
                                  bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
                                  qint64 timestampMs, const QByteArray& serverSignature);
-    void onHandshakeInitReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
-                                  qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
+    void onDmRequestReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
+                              qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
+    void onDmRequestAccepted(const QString& fromUserId);
+    void onDmRequestRejected(const QString& fromUserId);
+    void onDmSessionEndedByPeer(const QString& fromUserId);
     void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, qint64 timestampMs,
                                const QByteArray& serverSignature);

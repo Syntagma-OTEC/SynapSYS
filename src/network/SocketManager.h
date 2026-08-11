@@ -96,11 +96,15 @@ namespace synapsys::network {
         void uploadPrekeys(const PrekeyService::SignedPrekey& spk, const QVector<PrekeyService::OneTimePrekey>& opks);
         void requestPrekeyBundle(const QString& userId);
         void requestDmIdentity(const QString& userId);
-        void sendHandshakeInit(const QString& toUserId, const QByteArray& ephemeralPublicKey,
-                                qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
 
         void sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
         void sendDmMailboxPreference(bool enabled);
+
+        void sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
+                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
+        void sendDmRequestAccept(const QString& toUserId);
+        void sendDmRequestReject(const QString& toUserId);
+        void sendDmSessionEnd(const QString& toUserId);
 
         QByteArray currentServerIdentityKey() const;
     signals:

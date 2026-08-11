@@ -31,9 +31,6 @@ namespace synapsys::network {
 
             QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
             f.close();
-
-            // No messages ever stored (e.g. conversation has always been ephemeral) —
-            // salt/nonce/cipher fields simply won't be present.
             if (!obj.contains("cipher")) return result;
 
             QByteArray salt   = QByteArray::fromBase64(obj["salt"].toString().toLatin1());
@@ -67,57 +64,54 @@ namespace synapsys::network {
             return result;
         }
 
-        // No-op if history is currently disabled for this peer.
+        // Caller decides whether to call this at all — for ephemeral sessions,
+        // AppController simply never calls appendMessage in the first place.
         static void appendMessage(const QString& ownAccountId, const QString& peerUserId,
                                    const QString& password, const MessageRecord& msg) {
-
             QVector<MessageRecord> existing = load(ownAccountId, peerUserId, password);
             existing.push_back(msg);
-            save(ownAccountId, peerUserId, password, existing, true);
+            save(ownAccountId, peerUserId, password, existing);
+        }
+
+        static void remove(const QString& ownAccountId, const QString& peerUserId) {
+            QFile::remove(pathFor(ownAccountId, peerUserId));
         }
 
     private:
-        static void save(const QString& ownAccountId, const QString& peerUserId, const QString& password,
-                          const QVector<MessageRecord>& messages, bool enabled) {
-            QJsonObject obj;
-            obj["historyEnabled"] = enabled;
-
-            // Only bother writing an encrypted blob if there's actually something
-            // to store — an ephemeral conversation that's never had history on
-            // stays as just the flag, no salt/nonce/cipher fields at all.
-            if (!messages.isEmpty()) {
-                QJsonArray arr;
-                for (const auto& m : messages) {
-                    QJsonObject o;
-                    o["from"] = m.fromUserId;
-                    o["to"]   = m.toUserId;
-                    o["text"] = m.plaintext;
-                    o["ts"]   = QString::number(m.timestampMs);
-                    arr.push_back(o);
-                }
-                QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);
-
-                QByteArray salt(crypto_pwhash_SALTBYTES, 0);
-                randombytes_buf(salt.data(), salt.size());
-                QByteArray derivedKey = deriveKey(password, salt);
-
-                QByteArray nonce(crypto_secretbox_NONCEBYTES, 0);
-                randombytes_buf(nonce.data(), nonce.size());
-
-                QByteArray cipher(plain.size() + crypto_secretbox_MACBYTES, 0);
-                crypto_secretbox_easy(
-                    reinterpret_cast<unsigned char*>(cipher.data()),
-                    reinterpret_cast<const unsigned char*>(plain.constData()), plain.size(),
-                    reinterpret_cast<const unsigned char*>(nonce.constData()),
-                    reinterpret_cast<const unsigned char*>(derivedKey.constData())
-                );
-                sodium_memzero(derivedKey.data(), derivedKey.size());
-                sodium_memzero(plain.data(), plain.size());
-
-                obj["salt"]   = QString::fromLatin1(salt.toBase64());
-                obj["nonce"]  = QString::fromLatin1(nonce.toBase64());
-                obj["cipher"] = QString::fromLatin1(cipher.toBase64());
+        static void save(const QString& ownAccountId, const QString& peerUserId,
+                          const QString& password, const QVector<MessageRecord>& messages) {
+            QJsonArray arr;
+            for (const auto& m : messages) {
+                QJsonObject o;
+                o["from"] = m.fromUserId;
+                o["to"]   = m.toUserId;
+                o["text"] = m.plaintext;
+                o["ts"]   = QString::number(m.timestampMs);
+                arr.push_back(o);
             }
+            QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);
+
+            QByteArray salt(crypto_pwhash_SALTBYTES, 0);
+            randombytes_buf(salt.data(), salt.size());
+            QByteArray derivedKey = deriveKey(password, salt);
+
+            QByteArray nonce(crypto_secretbox_NONCEBYTES, 0);
+            randombytes_buf(nonce.data(), nonce.size());
+
+            QByteArray cipher(plain.size() + crypto_secretbox_MACBYTES, 0);
+            crypto_secretbox_easy(
+                reinterpret_cast<unsigned char*>(cipher.data()),
+                reinterpret_cast<const unsigned char*>(plain.constData()), plain.size(),
+                reinterpret_cast<const unsigned char*>(nonce.constData()),
+                reinterpret_cast<const unsigned char*>(derivedKey.constData())
+            );
+            sodium_memzero(derivedKey.data(), derivedKey.size());
+            sodium_memzero(plain.data(), plain.size());
+
+            QJsonObject obj;
+            obj["salt"]   = QString::fromLatin1(salt.toBase64());
+            obj["nonce"]  = QString::fromLatin1(nonce.toBase64());
+            obj["cipher"] = QString::fromLatin1(cipher.toBase64());
 
             QString path = pathFor(ownAccountId, peerUserId);
             QDir().mkpath(QFileInfo(path).absolutePath());

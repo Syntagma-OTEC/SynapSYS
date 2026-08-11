@@ -460,22 +460,6 @@ void MessageController::handleDmIdentityResponse(const QJsonObject& obj) {
     emit dmIdentityReceived(userId, dhPublicKey, signPublicKey, timestampMs, serverSignature);
 }
 
-void MessageController::handleHandshakeInit(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
-    QByteArray ephemeralPublicKey = QByteArray::fromBase64(obj["ephemeralPublicKey"].toString().toLatin1());
-    qint64 spkKeyId = obj["spkKeyId"].toString().toLongLong();
-
-    bool hasOpk = obj.contains("opkKeyId");
-    qint64 opkKeyId = hasOpk ? obj["opkKeyId"].toString().toLongLong() : 0;
-
-    if (fromUserId.isEmpty() || ephemeralPublicKey.isEmpty()) {
-        qWarning() << "Malformed handshake init received, ignoring";
-        return;
-    }
-
-    emit handshakeInitReceived(fromUserId, ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId);
-}
-
 void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {
     emit prekeyCountReceived(obj["count"].toInt());
 }
@@ -498,6 +482,41 @@ void MessageController::handleDmMessageSendResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj)) return;   // fire-and-forget on success, nothing to surface
     emit dmMessageRejected(obj["toUserId"].toString(), obj["error"].toString("Message could not be delivered"));
 }
+
+void MessageController::handleDmRequest(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    QByteArray ephemeralPublicKey = QByteArray::fromBase64(obj["ephemeralPublicKey"].toString().toLatin1());
+    qint64 spkKeyId = obj["spkKeyId"].toString().toLongLong();
+    bool hasOpk = obj.contains("opkKeyId");
+    qint64 opkKeyId = hasOpk ? obj["opkKeyId"].toString().toLongLong() : 0;
+    bool ephemeral = obj["ephemeral"].toBool(false);
+
+    if (fromUserId.isEmpty() || ephemeralPublicKey.isEmpty()) {
+        qWarning() << "Malformed DM request received, ignoring";
+        return;
+    }
+
+    emit dmRequestReceived(fromUserId, ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral);
+}
+
+void MessageController::handleDmRequestAccept(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    if (fromUserId.isEmpty()) return;
+    emit dmRequestAccepted(fromUserId);
+}
+
+void MessageController::handleDmRequestReject(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    if (fromUserId.isEmpty()) return;
+    emit dmRequestRejected(fromUserId);
+}
+
+void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    if (fromUserId.isEmpty()) return;
+    emit dmSessionEnded(fromUserId);
+}
+
 
 void MessageController::processMessage(const QByteArray& rawData, quint32 magic) {
     if (rawData.isEmpty()) {
@@ -534,10 +553,13 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_ERROR:                       handleForcedDisconnect(obj); break;
     case MAGIC_PREKEY_BUNDLE_RESPONSE:      handlePrekeyBundleResponse(obj); break;
     case MAGIC_DM_IDENTITY_RESPONSE:        handleDmIdentityResponse(obj); break;
-    case MAGIC_DM_HANDSHAKE_INIT:           handleHandshakeInit(obj); break;
     case MAGIC_PREKEY_COUNT:                handlePrekeyCountResponse(obj); break;
     case MAGIC_DM_MESSAGE_RECEIVE:          handleDmMessageReceive(obj); break;
     case MAGIC_DM_MESSAGE_SEND_RESPONSE:    handleDmMessageSendResponse(obj); break;
+    case MAGIC_DM_REQUEST:                  handleDmRequest(obj); break;
+    case MAGIC_DM_REQUEST_ACCEPT:           handleDmRequestAccept(obj); break;
+    case MAGIC_DM_REQUEST_REJECT:           handleDmRequestReject(obj); break;
+    case MAGIC_DM_SESSION_END:              handleDmSessionEnd(obj); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
 }

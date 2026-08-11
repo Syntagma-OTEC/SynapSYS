@@ -516,17 +516,6 @@ void SocketManager::requestDmIdentity(const QString& userId) {
     sendSecureRequest(MAGIC_DM_IDENTITY_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendHandshakeInit(const QString& userId, const QByteArray& ephemeralPublicKey,
-                                       qint64 spkKeyId, bool hasOpk, qint64 opkKeyId) {
-    if (!ensureConnected()) return;
-    QJsonObject obj;
-    obj["toUserId"]          = userId;
-    obj["ephemeralPublicKey"]   = QString::fromLatin1(ephemeralPublicKey.toBase64());
-    obj["spkKeyId"]             = QString::number(spkKeyId);
-    if (hasOpk) obj["opkKeyId"] = QString::number(opkKeyId);
-    sendSecureRequest(MAGIC_DM_HANDSHAKE_INIT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
 QByteArray SocketManager::currentServerIdentityKey() const {
     return trustStore.pinnedKey(currentServerId);
 }
@@ -546,4 +535,37 @@ void SocketManager::sendDmMailboxPreference(bool enabled) {
     QJsonObject obj;
     obj["enabled"] = enabled;
     sendSecureRequest(MAGIC_DM_MAILBOX_PREF_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
+                                   qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["toUserId"]           = toUserId;
+    obj["ephemeralPublicKey"] = QString::fromLatin1(ephemeralPublicKey.toBase64());
+    obj["spkKeyId"]           = QString::number(spkKeyId);
+    if (hasOpk) obj["opkKeyId"] = QString::number(opkKeyId);
+    obj["ephemeral"]          = ephemeral;
+    sendSecureRequest(MAGIC_DM_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendDmRequestAccept(const QString& toUserId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["toUserId"] = toUserId;
+    sendSecureRequest(MAGIC_DM_REQUEST_ACCEPT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendDmRequestReject(const QString& toUserId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["toUserId"] = toUserId;
+    sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendDmSessionEnd(const QString& toUserId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["toUserId"] = toUserId;
+    sendSecureRequest(MAGIC_DM_SESSION_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }

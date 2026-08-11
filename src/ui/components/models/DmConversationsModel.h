@@ -10,11 +10,17 @@ public:
         PeerUsernameRole,
         LastMessagePreviewRole,
         UnreadRole,
+        SessionStateRole,
+        EphemeralRole
     };
+
+    enum class SessionState { Pending = 0, Active = 1 };
 
     explicit DmConversationsModel(QObject *parent = nullptr);
 
-    void upsertConversation(const QString& peerUserId, const QString& peerUsername);
+    void upsertConversation(const QString& peerUserId, const QString& peerUsername, SessionState state, bool ephemeral);
+    void setSessionState(const QString& peerUserId, SessionState state);
     void setLastMessagePreview(const QString& peerUserId, const QString& preview, bool markUnread);
     void clearUnread(const QString& peerUserId);
+    void removeConversation(const QString& peerUserId);
 };

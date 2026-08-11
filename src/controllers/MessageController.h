@@ -251,14 +251,17 @@ namespace synapsys::controller {
                                  const QByteArray& serverSignature);
         void dmIdentityFailed(const QString& userId, const QString& error);
 
-        void handshakeInitReceived(const QString& userId, const QByteArray& ephemeralPublicKey,
-                                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
-
         void prekeyCountReceived(int count);
 
         void dmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
                             const QByteArray& nonce, qint64 timestampMs);
         void dmMessageRejected(const QString& toUserId, const QString& reason);
+
+        void dmRequestReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
+                        qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
+        void dmRequestAccepted(const QString& fromUserId);
+        void dmRequestRejected(const QString& fromUserId);
+        void dmSessionEnded(const QString& fromUserId);
 
     private:
         /**
@@ -303,6 +306,10 @@ namespace synapsys::controller {
         void handlePrekeyCountResponse(const QJsonObject& obj);
         void handleDmMessageReceive(const QJsonObject& obj);
         void handleDmMessageSendResponse(const QJsonObject& obj);
+        void handleDmRequest(const QJsonObject& obj);
+        void handleDmRequestAccept(const QJsonObject& obj);
+        void handleDmRequestReject(const QJsonObject& obj);
+        void handleDmSessionEnd(const QJsonObject& obj);
 
         /** @brief Shared decrypt step used by both displayChatMessage() and displayChatHistory(). */
         Message decryptForDisplay(const Message& msg) const;
