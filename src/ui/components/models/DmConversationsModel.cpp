@@ -15,7 +15,6 @@ void DmConversationsModel::upsertConversation(const QString &peerUserId, const Q
     row->setData(peerUsername, PeerUsernameRole);
     row->setData(QString(), LastMessagePreviewRole);
     row->setData(false, UnreadRole);
-    row->setData(true, HistoryEnabledRole);
     appendRow(row);
 }
 

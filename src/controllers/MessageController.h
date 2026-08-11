@@ -252,7 +252,7 @@ namespace synapsys::controller {
         void dmIdentityFailed(const QString& userId, const QString& error);
 
         void handshakeInitReceived(const QString& userId, const QByteArray& ephemeralPublicKey,
-                                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool historyHint);
+                                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
 
         void prekeyCountReceived(int count);
 

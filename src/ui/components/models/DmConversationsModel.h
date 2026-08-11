@@ -10,7 +10,6 @@ public:
         PeerUsernameRole,
         LastMessagePreviewRole,
         UnreadRole,
-        HistoryEnabledRole,
     };
 
     explicit DmConversationsModel(QObject *parent = nullptr);

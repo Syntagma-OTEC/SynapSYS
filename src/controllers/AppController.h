@@ -75,7 +75,6 @@ public:
         qint64 spkKeyId = 0;
         bool hasOpk = false;
         qint64 opkKeyId = 0;
-        bool historyHint = true;
     };
 
     QString dmAccountId_;
@@ -127,9 +126,6 @@ public slots:
     void startDmHandshake(const QString& targetUserId);
     void switchToDmConversation(const QString& peerUserId);
     void sendDmMessage(const QString& toUserId, const QString& plaintext);
-
-signals:
-    void dmHistoryPreferenceSuggested(const QString& peerUserId, bool theirPreference);
 
 private:
     Ui::MainWindow*    ui;
@@ -200,7 +196,7 @@ private:
                                  bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
                                  qint64 timestampMs, const QByteArray& serverSignature);
     void onHandshakeInitReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
-                                  qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool historyHint);
+                                  qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
     void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, qint64 timestampMs,
                                const QByteArray& serverSignature);

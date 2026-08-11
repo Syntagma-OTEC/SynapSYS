@@ -97,7 +97,7 @@ namespace synapsys::network {
         void requestPrekeyBundle(const QString& userId);
         void requestDmIdentity(const QString& userId);
         void sendHandshakeInit(const QString& toUserId, const QByteArray& ephemeralPublicKey,
-                                qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool historyHint);
+                                qint64 spkKeyId, bool hasOpk, qint64 opkKeyId);
 
         void sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
         void sendDmMailboxPreference(bool enabled);

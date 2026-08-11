@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDebug>
+#include <QFileDialog>
 #include <QInputDialog>
 #include <QScrollBar>
 #include <QTextCursor>
@@ -262,30 +263,6 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::dmMessageRejected,
         this, [](const QString& toUserId, const QString& reason) {
             qWarning() << "DM to" << toUserId << "rejected:" << reason;
-        });
-
-    connect(this, &AppController::dmHistoryPreferenceSuggested,
-        this, [this](const QString& peerUserId, bool theirPreference) {
-            QString peerName = usernameForUserId(peerUserId);
-            QString theirModeText = theirPreference
-                ? QCoreApplication::translate("AppController", "dmHistory.mode.keep")
-                : QCoreApplication::translate("AppController", "dmHistory.mode.ephemeral");
-
-            auto reply = QMessageBox::question(
-                mainWindow,
-                QCoreApplication::translate("AppController", "dmHistory.suggestion.title"),
-                QCoreApplication::translate("AppController", "dmHistory.suggestion.body")
-                    .arg(peerName, theirModeText),
-                QMessageBox::Yes | QMessageBox::No
-            );
-
-            if (reply == QMessageBox::Yes) {
-                try {
-                    DmHistoryStore::setHistoryEnabled(dmAccountId_, peerUserId, dmStoragePassword_, theirPreference);
-                } catch (const std::exception& e) {
-                    qWarning() << "Failed to update history preference for" << peerUserId << ":" << e.what();
-                }
-            }
         });
 
     populateServerList();
@@ -1034,8 +1011,7 @@ void AppController::onPrekeyBundleReceived(
 
         DmSessionStore::store(dmAccountId_, userId, dmStoragePassword_, result.sessionKey);
 
-        bool ownHistoryPref = DmHistoryStore::historyEnabled(dmAccountId_, userId);
-        socketManager->sendHandshakeInit(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ownHistoryPref);
+        socketManager->sendHandshakeInit(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId);
 
         QString displayName = usernameForUserId(userId);
         dmConversationsModel->upsertConversation(userId, displayName);
@@ -1048,9 +1024,9 @@ void AppController::onPrekeyBundleReceived(
 
 void AppController::onHandshakeInitReceived(
     const QString& fromUserId, const QByteArray& ephemeralPublicKey,
-    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool historyHint)
+    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId)
 {
-    pendingIncomingHandshakes_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, historyHint };
+    pendingIncomingHandshakes_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId};
     socketManager->requestDmIdentity(fromUserId);
 }
 
@@ -1111,11 +1087,6 @@ void AppController::onDmIdentityReceived(
         if (p.hasOpk) {
             PrekeyService::consumeOneTimePrekey(dmPrekeyBundle_, p.opkKeyId);
             PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
-        }
-
-        bool ownHistoryPref = DmHistoryStore::historyEnabled(dmAccountId_, userId);
-        if (ownHistoryPref != p.historyHint) {
-            emit dmHistoryPreferenceSuggested(userId, p.historyHint);
         }
 
         QString displayName = usernameForUserId(userId);
