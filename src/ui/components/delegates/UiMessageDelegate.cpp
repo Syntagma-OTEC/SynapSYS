@@ -94,6 +94,21 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 {
     painter->save();
 
+    const QString messageId   = index.data(UiMessageModel::MessageIdRole).toString();
+    if (messageId.startsWith(QStringLiteral("divider-"))) {
+        const QString label = index.data(UiMessageModel::ContentRole).toString();
+
+        QFont dividerFont = option.font;
+        dividerFont.setItalic(true);
+        dividerFont.setPointSize(dividerFont.pointSize() - 1);
+        painter->setFont(dividerFont);
+        painter->setPen(QColor(150, 150, 150));
+
+        painter->drawText(option.rect, Qt::AlignCenter, label);
+        painter->restore();
+        return;
+    }
+
     const QString username    = index.data(UiMessageModel::UsernameRole).toString();
     const QString timestamp   = index.data(UiMessageModel::TimestampRole).toString();
     const bool    isDeleted   = index.data(UiMessageModel::DeletedRole).toBool();
@@ -192,6 +207,11 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
                                    const QModelIndex& index) const
 {
+    const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+    if (messageId.startsWith(QStringLiteral("divider-"))) {
+        return QSize(option.rect.width(), 28);
+    }
+
     const QString content = index.data(UiMessageModel::DeletedRole).toBool()
         ? tr("label.messageDeleted")
         : index.data(UiMessageModel::ContentRole).toString();

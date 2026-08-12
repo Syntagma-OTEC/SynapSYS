@@ -10,9 +10,10 @@ public:
 
     void setConversationsModel(DmConversationsModel* model);
 
-    signals:
-        void conversationSelected(const QString& peerUserId);
+signals:
+    void conversationSelected(const QString& peerUserId);
     void endSessionRequested(const QString& peerUserId);
+    void deleteHistoryRequested(const QString& peerUserId);
 
 private slots:
     void onContextMenuRequested(const QPoint& pos);

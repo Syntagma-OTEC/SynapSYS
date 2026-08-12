@@ -33,10 +33,13 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     if (peerUserId.isEmpty()) return;
 
     QMenu menu(this);
+    QAction* deleteHistoryAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteHistory.text"));
     QAction* endAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.endSession.text"));
 
     QAction* chosen = menu.exec(viewport()->mapToGlobal(pos));
-    if (chosen == endAction) {
+    if (chosen == deleteHistoryAction) {
+        emit deleteHistoryRequested(peerUserId);
+    } else if (chosen == endAction) {
         emit endSessionRequested(peerUserId);
     }
 }

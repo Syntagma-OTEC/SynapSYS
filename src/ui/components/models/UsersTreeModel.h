@@ -15,7 +15,8 @@ public:
         UsernameRole = Qt::UserRole + 1,
         AvatarBase64Role,
         StatusRole,
-        UserIdRole
+        UserIdRole,
+        MailboxEnabledRole,
     };
 
     enum class UserStatus {

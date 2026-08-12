@@ -83,6 +83,12 @@ public:
         bool ephemeral = false;
     };
 
+    struct PeerPresence {
+        bool found = false;
+        bool online = false;
+        bool mailboxEnabled = true;
+    };
+
     QString dmAccountId_;
     QString dmStoragePassword_;   // kept resident for the session, same as the private keys are
     PrekeyService::PrekeyBundle dmPrekeyBundle_;
@@ -134,6 +140,7 @@ public slots:
     void sendDmMessage(const QString& toUserId, const QString& plaintext);
     void switchToDmConversation(const QString& peerUserId);
     void endDmSession(const QString& peerUserId);
+    void onDmDeleteHistoryRequested(const QString& peerUserId);
 
 
 private:
@@ -199,7 +206,10 @@ private:
     QByteArray dmSignPublicKey_;
     QByteArray dmSignPrivateKey_;
 
-    bool pendingOutgoingRequestEphemeral_ = false;
+    QHash<QString, bool> pendingOutgoingRequestEphemeral_;
+
+    QHash<QString, QList<Message>> ephemeralMessageCache_;
+    QSet<QString> ephemeralDividerShown_;   // tracks whether we've shown the "started" divider yet, per peer
 
     void onPrekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
@@ -217,7 +227,13 @@ private:
     void onPrekeyCountReceived(int count);
     void onDmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
                               const QByteArray& nonce, qint64 timestampMs);
+    void onDmMessageRejected(const QString& toUserId, const QString& reason);
+    void insertDmDivider(const QString& text);
     QString usernameForUserId(const QString& userId);
+    void switchToFirstAvailableChannel();
+    PeerPresence presenceForUserId(const QString& userId);
+    void refreshDmComposerState();
+    void onUsersRosterChanged();
 };
 
 } // namespace nerv::controller

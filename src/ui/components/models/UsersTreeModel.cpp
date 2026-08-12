@@ -54,6 +54,7 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     item->setData(u["profilePicture"].toString(), AvatarBase64Role);
     item->setData(static_cast<int>(status), StatusRole);
     item->setData(u["userId"].toString().toLongLong(), UserIdRole);
+    item->setData(u["dmMailboxOn"].toBool(true), MailboxEnabledRole);
 
     categoryFor(role)->appendRow(item);
 }
