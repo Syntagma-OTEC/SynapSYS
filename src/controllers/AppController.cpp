@@ -470,8 +470,18 @@ void AppController::disconnectFromServer() {
     dmAccountId_.clear();
     dmPrekeyBundle_ = PrekeyService::PrekeyBundle();
 
+    // --- DM negotiation / session state: none of this survives a logout ---
+    for (auto& pending : pendingOutgoingDmRequests_)
+        if (!pending.sessionKey.isEmpty())
+            sodium_memzero(pending.sessionKey.data(), pending.sessionKey.size());
+
+    pendingOutgoingDmRequests_.clear();
+    pendingIncomingDmRequests_.clear();
+    pendingOutgoingRequestEphemeral_.clear();
     ephemeralMessageCache_.clear();
     ephemeralDividerShown_.clear();
+    currentDmPeerId_.clear();
+    dmConversationsModel->removeRows(0, dmConversationsModel->rowCount());
 
     socketManager->disconnectFromServer();
     uiController->getMessageModel()->clear();
@@ -1026,9 +1036,10 @@ void AppController::startDmRequest(const QString& targetUserId, bool ephemeral) 
     dmConversationsModel->upsertConversation(
         targetUserId, displayName, DmConversationsModel::SessionState::Pending, ephemeral
     );
+
+    pendingOutgoingRequestEphemeral_[targetUserId] = ephemeral;   // moved before the switch
     switchToDmConversation(targetUserId);
 
-    pendingOutgoingRequestEphemeral_[targetUserId] = ephemeral;
     socketManager->requestPrekeyBundle(targetUserId);
 }
 
@@ -1157,7 +1168,7 @@ void AppController::onDmIdentityReceived(
             userId, displayName, DmConversationsModel::SessionState::Active, p.ephemeral
         );
 
-        if (p.ephemeral && userId == currentDmPeerId_) {
+        if (p.ephemeral && userId == currentDmPeerId_ && !ephemeralDividerShown_.contains(userId)) {
             insertDmDivider("── Ephemeral session — nothing here is saved ──");
             ephemeralDividerShown_.insert(userId);
         }
@@ -1271,7 +1282,7 @@ void AppController::onDmRequestAccepted(const QString& fromUserId) {
         DmSessionStore::store(dmAccountId_, fromUserId, dmStoragePassword_, p.sessionKey, p.ephemeral);
         dmConversationsModel->setSessionState(fromUserId, DmConversationsModel::SessionState::Active);
 
-        if (p.ephemeral && fromUserId == currentDmPeerId_) {
+        if (p.ephemeral && fromUserId == currentDmPeerId_ && !ephemeralDividerShown_.contains(fromUserId)) {
             insertDmDivider("── Ephemeral session — nothing here is saved ──");
             ephemeralDividerShown_.insert(fromUserId);
         }
@@ -1292,6 +1303,7 @@ void AppController::onDmRequestAccepted(const QString& fromUserId) {
 void AppController::onDmRequestRejected(const QString& fromUserId) {
     pendingOutgoingDmRequests_.remove(fromUserId);
     dmConversationsModel->removeConversation(fromUserId);
+    ephemeralDividerShown_.remove(fromUserId);
 
     if (fromUserId == currentDmPeerId_) {
         currentDmPeerId_.clear();
@@ -1356,42 +1368,45 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
 
     refreshDmComposerState();
 
+    // Persisted history survives independently of session state/mode —
+    // always try to load it, for both requester and recipient.
+    try {
+        auto history = DmHistoryStore::load(dmAccountId_, peerUserId, dmStoragePassword_);
+        QString ownUserId = QString::number(currentUser_.userId());
+        QList<Message> messages;
+        for (const auto& m : history) {
+            bool outgoing = (m.fromUserId == ownUserId);
+            QString displayName = outgoing ? currentUser_.username() : usernameForUserId(peerUserId);
+            Message msg(displayName, m.plaintext, QDateTime::fromMSecsSinceEpoch(m.timestampMs));
+            msg.setId(QString::number(m.timestampMs));
+            msg.setUserId(outgoing ? currentUser_.userId() : peerUserId.toULongLong());
+            messages.push_back(msg);
+        }
+        uiController->getMessageModel()->setMessages(messages);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
+    }
+
+    // Determine the *current/new* session's mode. Prefer the live session;
+    // fall back to the pending outgoing request's intended mode if the
+    // session hasn't been established yet (requester, pre-accept).
     bool sessionExists = DmSessionStore::exists(dmAccountId_, peerUserId);
     bool ephemeral = false;
     if (sessionExists) {
         try {
             ephemeral = DmSessionStore::load(dmAccountId_, peerUserId, dmStoragePassword_).ephemeral;
-        } catch (const std::exception&) {
-        }
+        } catch (const std::exception&) {}
+    } else if (pendingOutgoingRequestEphemeral_.contains(peerUserId)) {
+        ephemeral = pendingOutgoingRequestEphemeral_.value(peerUserId);
     }
 
     if (ephemeral) {
-        if (ephemeralMessageCache_.contains(peerUserId)) {
-            uiController->getMessageModel()->setMessages(ephemeralMessageCache_[peerUserId]);
-        }
         if (!ephemeralDividerShown_.contains(peerUserId)) {
             insertDmDivider(tr("── Ephemeral session — nothing here is saved ──"));
             ephemeralDividerShown_.insert(peerUserId);
         }
-    } else {
-        try {
-            auto history = DmHistoryStore::load(dmAccountId_, peerUserId, dmStoragePassword_);
-            QString ownUserId = QString::number(currentUser_.userId());
-
-            QList<Message> messages;
-            for (const auto& m : history) {
-                bool outgoing = (m.fromUserId == ownUserId);
-                QString displayName = outgoing ? currentUser_.username() : usernameForUserId(peerUserId);
-
-                Message msg(displayName, m.plaintext, QDateTime::fromMSecsSinceEpoch(m.timestampMs));
-                msg.setId(QString::number(m.timestampMs));
-                msg.setUserId(outgoing ? currentUser_.userId() : peerUserId.toULongLong());
-                messages.push_back(msg);
-            }
-            uiController->getMessageModel()->setMessages(messages);
-        } catch (const std::exception& e) {
-            qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
-        }
+        for (const auto& m : ephemeralMessageCache_.value(peerUserId))
+            uiController->getMessageModel()->addMessage(m);
     }
 }
 
