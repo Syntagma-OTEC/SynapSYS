@@ -470,6 +470,9 @@ void AppController::disconnectFromServer() {
     dmAccountId_.clear();
     dmPrekeyBundle_ = PrekeyService::PrekeyBundle();
 
+    ephemeralMessageCache_.clear();
+    ephemeralDividerShown_.clear();
+
     socketManager->disconnectFromServer();
     uiController->getMessageModel()->clear();
     currentUser_      = User();
@@ -1306,6 +1309,8 @@ void AppController::onDmSessionEndedByPeer(const QString& fromUserId) {
 
     DmSessionStore::remove(dmAccountId_, fromUserId);
     dmConversationsModel->removeConversation(fromUserId);
+    ephemeralMessageCache_.remove(fromUserId);
+    ephemeralDividerShown_.remove(fromUserId);
 
     QString displayName = usernameForUserId(fromUserId);
     QMessageBox::information(
