@@ -132,6 +132,5 @@ tradeoffs welcome as always.*
 
 Backlog:
 - Mentions & Replies (Notifications)
-- Bulk-move messages to other channels
-- Bulk-delete messages
+- Bulk-move messages to other channels (Encryption/Decryption bug)
 - Embeds
