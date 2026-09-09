@@ -129,3 +129,9 @@ something that's being rushed into. Feedback and yelling about crypto
 tradeoffs welcome as always.*
 
 ---
+
+Backlog:
+- Mentions & Replies (Notifications)
+- Bulk-move messages to other channels
+- Bulk-delete messages
+- Embeds
