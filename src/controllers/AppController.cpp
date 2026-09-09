@@ -148,10 +148,12 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::bulkMoveMessagesRequested,
         this, &AppController::handleBulkMoveMessages);
     connect(messageController, &MessageController::bulkMessagesChanged,
-        this, [this](const QString& channelId) {
-            if (!channelId.isEmpty() && channelId.toULongLong() == currentChannelId_)
-                loadMessagesForChannel(currentChannelId_);
-        });
+    this, [this](const QString& channelId) {
+        if (!channelId.isEmpty() && channelId.toULongLong() == currentChannelId_) {
+            uiController->getMessageModel()->clear();
+            loadMessagesForChannel(currentChannelId_);
+        }
+    });
 
     // --- Server list & connectivity --------------------------------------------
     ui->serverListView->setModel(serverListModel);
