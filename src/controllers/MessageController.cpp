@@ -517,6 +517,32 @@ void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
     emit dmSessionEnded(fromUserId);
 }
 
+void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    QString messageId = obj["messageId"].toString();
+    QByteArray ciphertext = QByteArray::fromBase64(obj["ciphertext"].toString().toLatin1());
+    QByteArray nonce = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
+    qint64 timestampMs = obj["timestamp"].toString().toLongLong();
+
+    if (fromUserId.isEmpty() || messageId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty()) {
+        qWarning() << "Malformed DM edit received, ignoring";
+        return;
+    }
+    emit dmMessageEditReceived(fromUserId, messageId, ciphertext, nonce, timestampMs);
+}
+
+void MessageController::handleDmMessageDeleteReceive(const QJsonObject& obj) {
+    QString fromUserId = obj["fromUserId"].toString();
+    QString messageId = obj["messageId"].toString();
+    if (fromUserId.isEmpty() || messageId.isEmpty()) return;
+    emit dmMessageDeleteReceived(fromUserId, messageId);
+}
+
+void MessageController::handleBulkMessagesBroadcast(const QJsonObject& obj) {
+    if (obj.contains("channelId"))       emit bulkMessagesChanged(obj["channelId"].toString());
+    if (obj.contains("sourceChannelId")) emit bulkMessagesChanged(obj["sourceChannelId"].toString());
+    if (obj.contains("targetChannelId")) emit bulkMessagesChanged(obj["targetChannelId"].toString());
+}
 
 void MessageController::processMessage(const QByteArray& rawData, quint32 magic) {
     if (rawData.isEmpty()) {
@@ -560,6 +586,10 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DM_REQUEST_ACCEPT:           handleDmRequestAccept(obj); break;
     case MAGIC_DM_REQUEST_REJECT:           handleDmRequestReject(obj); break;
     case MAGIC_DM_SESSION_END:              handleDmSessionEnd(obj); break;
+    case MAGIC_DM_MESSAGE_EDIT_RECEIVE:     handleDmMessageEditReceive(obj);   break;
+    case MAGIC_DM_MESSAGE_DELETE_RECEIVE:   handleDmMessageDeleteReceive(obj); break;
+    case MAGIC_MSG_BULK_DELETE_BROADCAST:
+    case MAGIC_MSG_BULK_MOVE_BROADCAST:     handleBulkMessagesBroadcast(obj);  break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
 }

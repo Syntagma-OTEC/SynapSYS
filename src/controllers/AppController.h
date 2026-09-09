@@ -141,7 +141,12 @@ public slots:
     void switchToDmConversation(const QString& peerUserId);
     void endDmSession(const QString& peerUserId);
     void onDmDeleteHistoryRequested(const QString& peerUserId);
-
+    void sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QString& newPlaintext);
+    void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
+    void onDmMessageEditReceived(const QString& fromUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+    void onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
+    void handleBulkDeleteMessages(const QStringList& messageIds);
+    void handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId);
 
 private:
     Ui::MainWindow*    ui;

@@ -105,6 +105,8 @@ namespace synapsys::network {
         void sendDmRequestAccept(const QString& toUserId);
         void sendDmRequestReject(const QString& toUserId);
         void sendDmSessionEnd(const QString& toUserId);
+        void sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+        void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
 
         QByteArray currentServerIdentityKey() const;
     signals:

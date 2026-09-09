@@ -12,6 +12,7 @@
 #include <QPoint>
 #include <QCache>
 #include <QFont>
+#include <QSet>
 #include <memory>
 
 /**
@@ -63,12 +64,18 @@ public:
      */
     void setHoveredIndex(const QModelIndex& index) { hoveredIndex_ = index; }
 
+    void setDmContext(bool isDm) { isDmContext_ = isDm; }
+
+    void setBulkModeActive(bool active) { bulkModeActive_ = active; }
+    void setCheckedIds(const QSet<QString>* checkedIds) { checkedIds_ = checkedIds; }
+
     /** @brief Currently hovered index, so callers can repaint just the old + new rows */
     QModelIndex hoveredIndex() const {return hoveredIndex_;}
 
     signals:
     void editRequested(const QModelIndex& index);
     void deleteRequested(const QModelIndex& index);
+    void checkToggled(const QModelIndex& index);
 
 protected:
     bool editorEvent(QEvent* event, QAbstractItemModel* model,
@@ -112,4 +119,10 @@ private:
 
     bool canEdit(const QModelIndex& index) const;
     bool canDelete(const QModelIndex& index) const;
+    bool isDmContext_ = false;
+
+    bool bulkModeActive_ = false;
+    const QSet<QString>* checkedIds_ = nullptr;
+    int leftOffset() const { return bulkModeActive_ ? 28 : 0; }
+    QRect checkboxRect(const QRect& itemRect) const;
 };

@@ -569,3 +569,22 @@ void SocketManager::sendDmSessionEnd(const QString& toUserId) {
     obj["toUserId"] = toUserId;
     sendSecureRequest(MAGIC_DM_SESSION_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
+
+void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
+    if (!ensureConnected() || !sessionReady) return;
+    QJsonObject obj;
+    obj["toUserId"] = toUserId;
+    obj["messageId"]  = messageId;
+    obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
+    obj["nonce"] = QString::fromLatin1(nonce.toBase64());
+    obj["timestamp"] = QString::number(timestampMs);
+    sendSecureRequest(MAGIC_DM_MESSAGE_EDIT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
+    if (!ensureConnected()) return;
+    QJsonObject obj;
+    obj["toUserId"] = toUserId;
+    obj["messageId"]  = messageId;
+    sendSecureRequest(MAGIC_DM_MESSAGE_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}

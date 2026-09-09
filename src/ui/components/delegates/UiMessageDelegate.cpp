@@ -14,6 +14,7 @@ using namespace synapsys::model;
 static const int BTN_SIZE    = 20;
 static const int BTN_MARGIN  = 4;
 static const int BTN_SPACING = 4;
+static const int CB_SIZE     = 18;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -30,12 +31,13 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
     const QString authorUsername = index.data(UiMessageModel::UsernameRole).toString();
     if (authorUsername == currentUsername_) return true;
 
+    if (isDmContext_) return false;   // E2E DMs: only the sender can ever remove their own message
+
     const QString authorRoleStr = index.data(UiMessageModel::AuthorRoleRole).toString();
     return roleCanTarget(roleFromString(currentRole_), roleFromString(authorRoleStr));
 }
 
 QRect UiMessageDelegate::editButtonRect(const QRect& r) const {
-    // Edit button: top-right, then delete to its left
     int x = r.right() - BTN_MARGIN - BTN_SIZE;
     int y = r.top()   + BTN_MARGIN;
     return QRect(x, y, BTN_SIZE, BTN_SIZE);
@@ -46,12 +48,16 @@ QRect UiMessageDelegate::deleteButtonRect(const QRect& r) const {
     return QRect(eb.left() - BTN_SPACING - BTN_SIZE, eb.top(), BTN_SIZE, BTN_SIZE);
 }
 
+QRect UiMessageDelegate::checkboxRect(const QRect& r) const {
+    return QRect(r.left() + 6, r.top() + 6, CB_SIZE, CB_SIZE);
+}
+
 int UiMessageDelegate::availableContentWidth(const QRect& rect) const {
     constexpr int padding       = 8;
     constexpr int avatarSize    = 40;
     constexpr int avatarSpacing = 12;
 
-    int textX = rect.left() + padding + avatarSize + avatarSpacing;
+    int textX = rect.left() + leftOffset() + padding + avatarSize + avatarSpacing;
     return rect.width() - textX - padding
            - (BTN_SIZE * 2 + BTN_SPACING + BTN_MARGIN * 2 + 8);
 }
@@ -78,8 +84,8 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     entry->font = font;
     entry->size = EmojiTextUtils::layoutText(
         entry->layout, content, font, availableWidth,
-        1.35,   // scale, same default as DynQTextEdit
-        16.0    // overridePointSize, fixed regardless of content font size
+        1.35,
+        16.0
     );
     m_layoutCache.insert(key, entry);
     return entry;
@@ -120,7 +126,6 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     const QRect rect = option.rect;
 
-    // Layout constants
     constexpr int padding              = 8;
     constexpr int avatarSize           = 40;
     constexpr int avatarSpacing        = 12;
@@ -136,16 +141,28 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     smallFont.setPointSize(10);
     QFontMetrics smallMetrics(smallFont);
 
-    int textX          = rect.left() + padding + avatarSize + avatarSpacing;
+    int textX          = rect.left() + leftOffset() + padding + avatarSize + avatarSpacing;
     int availableWidth = availableContentWidth(rect);
 
     CachedLayout* layout = ensureContentLayout(index, content, contentFont, availableWidth);
     const QSize& contentSize = layout->size;
 
-    int avatarX = rect.left() + padding;
+    int avatarX = rect.left() + leftOffset() + padding;
     int avatarY = rect.top() + padding;
 
-    // Avatar
+    if (bulkModeActive_) {
+        QRect cb = checkboxRect(rect);
+        bool checked = checkedIds_ && checkedIds_->contains(messageId);
+        painter->setPen(QColor(150, 150, 150));
+        painter->setBrush(checked ? option.palette.highlight() : Qt::NoBrush);
+        painter->drawRect(cb);
+        if (checked) {
+            painter->setPen(QPen(option.palette.highlightedText().color(), 2));
+            painter->drawLine(cb.left() + 3, cb.center().y(), cb.center().x(), cb.bottom() - 3);
+            painter->drawLine(cb.center().x(), cb.bottom() - 3, cb.right() - 3, cb.top() + 3);
+        }
+    }
+
     if (!profileB64.isEmpty()) {
         QPixmap avatar = AvatarCache::instance().get(username, profileB64, avatarSize);
         if (!avatar.isNull()) {
@@ -153,26 +170,22 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         }
     }
 
-    // Username
     int y = rect.top() + padding;
-    int headerBaselineY = y + boldMetrics.capHeight();   // aligns glyph *tops* with the avatar top, not ascent box top
+    int headerBaselineY = y + boldMetrics.capHeight();
     painter->setFont(boldFont);
     painter->setPen(option.palette.text().color());
     painter->drawText(textX, headerBaselineY, username);
 
-    // Timestamp
     int tsX = textX + boldMetrics.horizontalAdvance(username) + usernameTimestampGap;
     painter->setFont(smallFont);
     painter->setPen(QColor(114, 118, 125));
     painter->drawText(tsX, headerBaselineY, timestamp);
 
-    // Edited indicator
     if (isEdited && !isDeleted) {
         int editedX = tsX + smallMetrics.horizontalAdvance(timestamp) + usernameTimestampGap;
         painter->drawText(editedX, headerBaselineY, tr("label.editedIndicator"));
     }
 
-    // Content
     y += boldMetrics.height();
     QRect contentDrawRect(textX, y, availableWidth, contentSize.height());
     painter->setPen(isDeleted
@@ -181,7 +194,6 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     layout->layout.draw(painter, contentDrawRect.topLeft());
 
-    // Hover buttons — show only when this index is hovered
     if (index == hoveredIndex_) {
         auto drawBtn = [&](const QRect& r, const QString& icon, bool enabled) {
             if (!enabled) return;
@@ -240,7 +252,7 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
 }
 
 // ---------------------------------------------------------------------------
-// Mouse events — detect hover button clicks
+// Mouse events
 // ---------------------------------------------------------------------------
 
 bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/,
@@ -250,6 +262,10 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
     if (event->type() == QEvent::MouseButtonRelease) {
         auto* me = static_cast<QMouseEvent*>(event);
         if (me->button() == Qt::LeftButton) {
+            if (bulkModeActive_ && checkboxRect(option.rect).contains(me->pos())) {
+                emit checkToggled(index);
+                return true;
+            }
             if (canEdit(index) && editButtonRect(option.rect).contains(me->pos())) {
                 emit editRequested(index);
                 return true;

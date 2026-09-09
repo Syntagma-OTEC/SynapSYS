@@ -263,6 +263,10 @@ namespace synapsys::controller {
         void dmRequestRejected(const QString& fromUserId);
         void dmSessionEnded(const QString& fromUserId);
 
+        void dmMessageEditReceived(const QString& fromUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+        void dmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
+        void bulkMessagesChanged(const QString& channelId);
+
     private:
         /**
          * @brief Inserts a username/profile-picture pair into the cache if both are valid.
@@ -310,6 +314,9 @@ namespace synapsys::controller {
         void handleDmRequestAccept(const QJsonObject& obj);
         void handleDmRequestReject(const QJsonObject& obj);
         void handleDmSessionEnd(const QJsonObject& obj);
+        void handleDmMessageEditReceive(const QJsonObject& obj);
+        void handleDmMessageDeleteReceive(const QJsonObject& obj);
+        void handleBulkMessagesBroadcast(const QJsonObject& obj);
 
         /** @brief Shared decrypt step used by both displayChatMessage() and displayChatHistory(). */
         Message decryptForDisplay(const Message& msg) const;

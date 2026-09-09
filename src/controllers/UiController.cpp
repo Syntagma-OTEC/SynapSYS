@@ -5,6 +5,7 @@
 #include <QClipboard>
 #include <QDebug>
 #include <QActionGroup>
+#include <QInputDialog>
 
 
 #include <QTimer>
@@ -31,9 +32,11 @@ void UiController::setupUiComponents() {
 
     ui->menubar->hide();
 
+    auto msgDelegate = new UiMessageDelegate(this);
+
     messageModel = new UiMessageModel(this);
     ui->listMessages->setModel(messageModel);
-    ui->listMessages->setItemDelegate(new UiMessageDelegate(this));
+    ui->listMessages->setItemDelegate(msgDelegate);
     ui->listMessages->setMouseTracking(true);
     ui->listMessages->viewport()->setMouseTracking(true);
     ui->listMessages->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -54,6 +57,8 @@ void UiController::setupUiComponents() {
         if (index.isValid())
             ui->listMessages->viewport()->update(ui->listMessages->visualRect(index));
     });
+
+    connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
 
     channelModel = new QStandardItemModel(this);
     ui->channelTree->setModel(channelModel);
@@ -213,35 +218,55 @@ void UiController::setupChannelManager() {
 
 void UiController::onMessageContextMenu(const QPoint& pos) {
     QModelIndex index = ui->listMessages->indexAt(pos);
-    if (!index.isValid()) return;
-
-    // auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
-    bool isOwn    = index.data(UiMessageModel::UsernameRole).toString()
-                    == currentUsername_;  // set via setter
-    bool isAdmin  = currentRole_ == "administrator";
-    bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
 
     QMenu menu;
 
-    if (!deleted && isOwn)
-        menu.addAction(
-            QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
-            [=]{ emit editMessageRequested(index); }
-        );
+    if (index.isValid()) {
+        bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
+        bool isAdmin  = currentRole_ == "administrator";
+        bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
 
-    if (!deleted && (isOwn || isAdmin))
-        menu.addAction(
-        QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
-            [=]{ emit deleteMessageRequested(index); }
-        );
+        if (!deleted && isOwn)
+            menu.addAction(
+                QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
+                [=]{ emit editMessageRequested(index); }
+            );
 
-    if (isAdmin) {
+        if (!deleted && (isOwn || isAdmin))
+            menu.addAction(
+                QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
+                [=]{ emit deleteMessageRequested(index); }
+            );
+
+        if (isAdmin) {
+            menu.addSeparator();
+            QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
+            menu.addAction(
+                QCoreApplication::translate("UiController", "contextAction.copyMessageId.text"),
+                [msgId]{ QApplication::clipboard()->setText(msgId); }
+            );
+        }
+    }
+
+    bool isModOrAbove = (currentRole_ == "administrator" || currentRole_ == "moderator");
+    if (isModOrAbove) {
         menu.addSeparator();
-        QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
-        menu.addAction(
-        QCoreApplication::translate("UiController", "contextAction.copyMessageId.text"),
-            [msgId]{ QApplication::clipboard()->setText(msgId); }
-        );
+        menu.addAction(bulkModeActive_ ? tr("contextAction.exitSelectMode.text") : tr("contextAction.selectMessages.text"),
+            [this]{ setBulkSelectModeActive(!bulkModeActive_); });
+
+        if (bulkModeActive_ && !bulkSelectedIds_.isEmpty()) {
+            menu.addAction(tr("contextAction.deleteSelected.text"), [this]{
+                emit bulkDeleteMessagesRequested(bulkSelectedIds_.values());
+                setBulkSelectModeActive(false);
+            });
+            menu.addAction(tr("contextAction.moveSelected.text"), [this]{
+                QString target = promptForTargetChannel();
+                if (!target.isEmpty()) {
+                    emit bulkMoveMessagesRequested(bulkSelectedIds_.values(), target);
+                    setBulkSelectModeActive(false);
+                }
+            });
+        }
     }
 
     if (!menu.isEmpty())
@@ -341,4 +366,44 @@ void UiController::onActiveLanguageChanged(const QString& code) {
     for (QAction* action : ui->menuLanguage->actions()) {
         action->setChecked(action->data().toString() == code);
     }
+}
+
+void UiController::setBulkSelectModeActive(bool active) {
+    bulkModeActive_ = active;
+    bulkSelectedIds_.clear();
+    auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+    delegate->setBulkModeActive(active);
+    delegate->setCheckedIds(&bulkSelectedIds_);
+    ui->listMessages->doItemsLayout();
+    ui->listMessages->viewport()->update();
+}
+
+void UiController::onBulkCheckToggled(const QModelIndex& index) {
+    QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
+    if (msgId.isEmpty()) return;
+    if (bulkSelectedIds_.contains(msgId)) bulkSelectedIds_.remove(msgId);
+    else bulkSelectedIds_.insert(msgId);
+    ui->listMessages->viewport()->update(ui->listMessages->visualRect(index));
+}
+
+QString UiController::promptForTargetChannel() {
+    QStringList names;
+    QHash<QString, QString> nameToId;
+    for (int cat = 0; cat < channelModel->rowCount(); ++cat) {
+        QStandardItem* category = channelModel->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* chItem = category->child(row);
+            QString idStr = chItem->data(PersistentIdRole).toString();
+            if (idStr.isEmpty() || idStr.startsWith("temp-")) continue;
+            QString label = category->text() + " / " + chItem->text();
+            names << label;
+            nameToId[label] = idStr;
+        }
+    }
+    if (names.isEmpty()) return {};
+
+    bool ok = false;
+    QString picked = QInputDialog::getItem(mainWindow, tr("label.moveToChannelTitle"),
+        tr("label.moveToChannelPrompt"), names, 0, false, &ok);
+    return (ok && !picked.isEmpty()) ? nameToId.value(picked) : QString();
 }

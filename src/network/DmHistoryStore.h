@@ -22,6 +22,7 @@ namespace synapsys::network {
             QString toUserId;
             QString plaintext;
             qint64  timestampMs = 0;
+            bool edited = false;
         };
 
         static QVector<MessageRecord> load(const QString& ownAccountId, const QString& peerUserId, const QString& password) {
@@ -57,8 +58,11 @@ namespace synapsys::network {
             for (const QJsonValue& v : arr) {
                 QJsonObject m = v.toObject();
                 result.push_back({
-                    m["from"].toString(), m["to"].toString(),
-                    m["text"].toString(), m["ts"].toString().toLongLong()
+                    m["from"].toString(),
+                    m["to"].toString(),
+                    m["text"].toString(),
+                    m["ts"].toString().toLongLong(),
+                    m["edited"].toBool(false)
                 });
             }
             return result;
@@ -77,6 +81,30 @@ namespace synapsys::network {
             QFile::remove(pathFor(ownAccountId, peerUserId));
         }
 
+
+        static bool editMessage(const QString& ownAccountId, const QString& peerUserId,
+                                 const QString& password, qint64 timestampMs, const QString& newPlaintext) {
+            QVector<MessageRecord> existing = load(ownAccountId, peerUserId, password);
+            bool found = false;
+            for (auto& m : existing) {
+                if (m.timestampMs == timestampMs) { m.plaintext = newPlaintext; m.edited = true; found = true; break; }
+            }
+            if (!found) return false;
+            save(ownAccountId, peerUserId, password, existing);
+            return true;
+        }
+
+        static bool deleteMessageRecord(const QString& ownAccountId, const QString& peerUserId,
+                                         const QString& password, qint64 timestampMs) {
+            QVector<MessageRecord> existing = load(ownAccountId, peerUserId, password);
+            int before = existing.size();
+            existing.erase(std::remove_if(existing.begin(), existing.end(),
+                [&](const MessageRecord& m) { return m.timestampMs == timestampMs; }), existing.end());
+            if (existing.size() == before) return false;
+            save(ownAccountId, peerUserId, password, existing);
+            return true;
+        }
+
     private:
         static void save(const QString& ownAccountId, const QString& peerUserId,
                           const QString& password, const QVector<MessageRecord>& messages) {
@@ -87,6 +115,7 @@ namespace synapsys::network {
                 o["to"]   = m.toUserId;
                 o["text"] = m.plaintext;
                 o["ts"]   = QString::number(m.timestampMs);
+                o["edited"] = m.edited;
                 arr.push_back(o);
             }
             QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);

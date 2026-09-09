@@ -142,6 +142,17 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::deleteMessageRequested,
         this, &AppController::confirmAndDeleteMessage);
 
+    // --- Bulk message select / delete / move ------------------------------------
+    connect(uiController, &UiController::bulkDeleteMessagesRequested,
+        this, &AppController::handleBulkDeleteMessages);
+    connect(uiController, &UiController::bulkMoveMessagesRequested,
+        this, &AppController::handleBulkMoveMessages);
+    connect(messageController, &MessageController::bulkMessagesChanged,
+        this, [this](const QString& channelId) {
+            if (!channelId.isEmpty() && channelId.toULongLong() == currentChannelId_)
+                loadMessagesForChannel(currentChannelId_);
+        });
+
     // --- Server list & connectivity --------------------------------------------
     ui->serverListView->setModel(serverListModel);
     ui->serverListView->setItemDelegate(new ServerCardDelegate(ui->serverListView));
@@ -299,6 +310,11 @@ void AppController::connectSignals() {
         this, &AppController::onDmMessageReceived);
     connect(messageController, &MessageController::dmMessageRejected,
         this, &AppController::onDmMessageRejected);
+    connect(messageController, &MessageController::dmMessageEditReceived,
+        this, &AppController::onDmMessageEditReceived);
+    connect(messageController, &MessageController::dmMessageDeleteReceived,
+        this, &AppController::onDmMessageDeleteReceived);
+
     connect(uiController->getUsersTreeModel(), &UsersTreeModel::treeRebuilt,
     this, &AppController::onUsersRosterChanged);
 
@@ -408,7 +424,11 @@ void AppController::sendMessage() {
     if (content.isEmpty()) return;
 
     if (isEditingMessage_) {
-        sendMessageEdit(editingMessageId_, editingChannelId_, content);
+        if (!currentDmPeerId_.isEmpty()) {
+            sendDmMessageEdit(editingMessageId_, editingChannelId_, content);
+        } else {
+            sendMessageEdit(editingMessageId_, editingChannelId_, content);
+        }
         cancelMessageEdit();
         return;
     }
@@ -528,6 +548,8 @@ void AppController::onChannelSelected(
 
     currentDmPeerId_.clear();
     ui->dmConversationsView->clearSelection();
+
+    dynamic_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate())->setDmContext(false);
 
     if (!current.isValid() || !current.parent().isValid()) {
         cancelMessageEdit();
@@ -674,6 +696,7 @@ void AppController::resetToNoChannelState() {
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
     ui->inputMessage->setEnabled(false);
+    dynamic_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate())->setDmContext(false);
     ui->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInputNoChannel.text")
     );
@@ -860,14 +883,17 @@ void AppController::clearTypingIndicators() {
 
 void AppController::confirmAndDeleteMessage(const QModelIndex& index) {
     QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-    QString channelId = QString::number(currentChannelId());
     auto reply = QMessageBox::question(
         mainWindow,
         QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
         QCoreApplication::translate("AppController", "messageBox.deleteMessage.body")
     );
-    if (reply == QMessageBox::Yes)
-            sendMessageDelete(messageId, channelId);
+    if (reply != QMessageBox::Yes) return;
+
+    if (!currentDmPeerId_.isEmpty())
+        sendDmMessageDelete(currentDmPeerId_, messageId);
+    else
+        sendMessageDelete(messageId, QString::number(currentChannelId()));
 }
 
 void AppController::onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous) {
@@ -1355,6 +1381,8 @@ void AppController::endDmSession(const QString& peerUserId) {
 void AppController::switchToDmConversation(const QString& peerUserId) {
     if (peerUserId.isEmpty() || peerUserId == currentDmPeerId_) return;
 
+    dynamic_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate())->setDmContext(true);
+
     cancelMessageEdit();
     clearTypingIndicators();
     ui->channelTree->clearSelection();
@@ -1508,4 +1536,122 @@ void AppController::switchToFirstAvailableChannel() {
         }
     }
     // No channels at all — DM view just stays cleared, nothing to switch to.
+}
+
+void AppController::sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QString& newPlaintext) {
+    if (toUserId.isEmpty() || messageId.isEmpty() || dmAccountId_.isEmpty()) return;
+    QString ownUserId = QString::number(currentUser_.userId());
+
+    try {
+        DmSessionStore::Session session = DmSessionStore::load(dmAccountId_, toUserId, dmStoragePassword_);
+        qint64 editTimestampMs = QDateTime::currentMSecsSinceEpoch();
+
+        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
+            session.sessionKey, newPlaintext, ownUserId, toUserId, editTimestampMs);
+        sodium_memzero(session.sessionKey.data(), session.sessionKey.size());
+
+        socketManager->sendDmMessageEdit(toUserId, messageId, enc.ciphertext, enc.nonce, editTimestampMs);
+
+        if (session.ephemeral) {
+            auto& cache = ephemeralMessageCache_[toUserId];
+            for (auto& m : cache)
+                if (m.id() == messageId) { m.setContent(newPlaintext); m.setEdited(true); m.setEditedAt(QDateTime::currentDateTime()); break; }
+        } else {
+            DmHistoryStore::editMessage(dmAccountId_, toUserId, dmStoragePassword_, messageId.toLongLong(), newPlaintext);
+        }
+
+        if (toUserId == currentDmPeerId_)
+            uiController->getMessageModel()->editMessage(messageId, newPlaintext);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send DM edit to" << toUserId << ":" << e.what();
+        QMessageBox::warning(mainWindow, tr("Edit Not Sent"), tr("No active session with this user."));
+    }
+}
+
+void AppController::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
+    if (toUserId.isEmpty() || messageId.isEmpty() || dmAccountId_.isEmpty()) return;
+
+    socketManager->sendDmMessageDelete(toUserId, messageId);
+
+    bool ephemeral = false;
+    if (DmSessionStore::exists(dmAccountId_, toUserId)) {
+        try { ephemeral = DmSessionStore::load(dmAccountId_, toUserId, dmStoragePassword_).ephemeral; }
+        catch (const std::exception&) {}
+    }
+
+    if (ephemeral) {
+        auto& cache = ephemeralMessageCache_[toUserId];
+        for (auto& m : cache)
+            if (m.id() == messageId) { m.setDeleted(true); m.setContent(QString()); break; }
+    } else {
+        DmHistoryStore::deleteMessageRecord(dmAccountId_, toUserId, dmStoragePassword_, messageId.toLongLong());
+    }
+
+    if (toUserId == currentDmPeerId_)
+        uiController->getMessageModel()->deleteMessage(messageId, false);
+}
+
+void AppController::onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
+                                             const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
+    if (dmAccountId_.isEmpty()) return;
+    try {
+        DmSessionStore::Session session = DmSessionStore::load(dmAccountId_, fromUserId, dmStoragePassword_);
+        QString plaintext = DmMessageCrypto::decrypt(session.sessionKey, ciphertext, nonce,
+            fromUserId, QString::number(currentUser_.userId()), timestampMs);
+        sodium_memzero(session.sessionKey.data(), session.sessionKey.size());
+
+        if (session.ephemeral) {
+            auto& cache = ephemeralMessageCache_[fromUserId];
+            for (auto& m : cache)
+                if (m.id() == messageId) { m.setContent(plaintext); m.setEdited(true); m.setEditedAt(QDateTime::currentDateTime()); break; }
+        } else {
+            DmHistoryStore::editMessage(dmAccountId_, fromUserId, dmStoragePassword_, messageId.toLongLong(), plaintext);
+        }
+
+        if (fromUserId == currentDmPeerId_)
+            uiController->getMessageModel()->editMessage(messageId, plaintext);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to decrypt DM edit from" << fromUserId << ":" << e.what();
+    }
+}
+
+void AppController::onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId) {
+    if (dmAccountId_.isEmpty()) return;
+
+    bool ephemeral = false;
+    if (DmSessionStore::exists(dmAccountId_, fromUserId)) {
+        try { ephemeral = DmSessionStore::load(dmAccountId_, fromUserId, dmStoragePassword_).ephemeral; }
+        catch (const std::exception&) {}
+    }
+
+    if (ephemeral) {
+        auto& cache = ephemeralMessageCache_[fromUserId];
+        for (auto& m : cache)
+            if (m.id() == messageId) { m.setDeleted(true); m.setContent(QString()); break; }
+    } else {
+        DmHistoryStore::deleteMessageRecord(dmAccountId_, fromUserId, dmStoragePassword_, messageId.toLongLong());
+    }
+
+    if (fromUserId == currentDmPeerId_)
+        uiController->getMessageModel()->deleteMessage(messageId, false);
+}
+
+void AppController::handleBulkDeleteMessages(const QStringList& messageIds) {
+    if (messageIds.isEmpty() || currentChannelId_ == 0) return;
+    QJsonObject obj;
+    obj["channelId"] = QString::number(currentChannelId_);
+    QJsonArray idsArray;
+    for (const auto& id : messageIds) idsArray.append(id);
+    obj["messageIds"] = idsArray;
+    socketManager->sendSecureRequest(MAGIC_MSG_BULK_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void AppController::handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId) {
+    if (messageIds.isEmpty() || targetChannelId.isEmpty()) return;
+    QJsonObject obj;
+    obj["targetChannelId"] = targetChannelId;
+    QJsonArray idsArray;
+    for (const auto& id : messageIds) idsArray.append(id);
+    obj["messageIds"] = idsArray;
+    socketManager->sendSecureRequest(MAGIC_MSG_BULK_MOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }

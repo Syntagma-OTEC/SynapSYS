@@ -147,6 +147,9 @@ namespace synapsys::controller {
          */
         void showAuthUI();
 
+        void setBulkSelectModeActive(bool active);
+        bool bulkSelectModeActive() const { return bulkModeActive_; }
+
     signals:
         /**
          * @brief Emitted when the login button is clicked.
@@ -188,6 +191,9 @@ namespace synapsys::controller {
         void requestUserManagementAction(const QString& action, const QString& userId);
 
         void requestStartDm(const QString& userId, const QString& username);
+
+        void bulkDeleteMessagesRequested(const QStringList& messageIds);
+        void bulkMoveMessagesRequested(const QStringList& messageIds, const QString& targetChannelId);
 
     private:
         /**
@@ -238,6 +244,10 @@ namespace synapsys::controller {
         void setupThemeMenu();
 
         void setupLanguageMenu();
+
+        bool bulkModeActive_ = false;
+        QSet<QString> bulkSelectedIds_;
+        QString promptForTargetChannel();
     private slots:
         /**
          * @brief Displays the emoji picker anchored to the input widget.
@@ -260,6 +270,8 @@ namespace synapsys::controller {
         void onActiveThemeChanged(const QString& id);
 
         void onActiveLanguageChanged(const QString& code);
+
+        void onBulkCheckToggled(const QModelIndex& index);
     };
 
 }
