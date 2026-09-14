@@ -1649,11 +1649,35 @@ void AppController::handleBulkDeleteMessages(const QStringList& messageIds) {
 }
 
 void AppController::handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId) {
-    if (messageIds.isEmpty() || targetChannelId.isEmpty()) return;
+    if (messageIds.isEmpty() || targetChannelId.isEmpty() || currentChannelId_ == 0) return;
+
+    uint32_t targetKey = messageController->getChannelKey(targetChannelId);
+    NCCrypt crypt(targetKey);
+
+    auto* model = uiController->getMessageModel();
+    QJsonArray itemsArray;
+
+    for (const auto& id : messageIds) {
+        for (int row = 0; row < model->rowCount(); ++row) {
+            QModelIndex idx = model->index(row);
+            if (idx.data(UiMessageModel::MessageIdRole).toString() != id) continue;
+            if (idx.data(UiMessageModel::DeletedRole).toBool()) break; // nothing to re-encrypt, skip
+
+            QString plaintext = idx.data(UiMessageModel::ContentRole).toString();
+            QString reEncrypted = QString::fromStdString(crypt.msgEncrypt(plaintext.toStdString()));
+
+            QJsonObject item;
+            item["messageId"] = id;
+            item["content"]   = reEncrypted;
+            itemsArray.append(item);
+            break;
+        }
+    }
+
+    if (itemsArray.isEmpty()) return;
+
     QJsonObject obj;
     obj["targetChannelId"] = targetChannelId;
-    QJsonArray idsArray;
-    for (const auto& id : messageIds) idsArray.append(id);
-    obj["messageIds"] = idsArray;
+    obj["items"] = itemsArray;
     socketManager->sendSecureRequest(MAGIC_MSG_BULK_MOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
