@@ -66,6 +66,8 @@ AppController::AppController(
 
     serverListModel = new ServerListModel(serverManager, this);
     dmConversationsModel = new DmConversationsModel(this);
+
+    dmIdentityController_ = new DmIdentityController(session_, messageController, socketManager, this);
 }
 
 // -----------------------------------------------------------------------------
@@ -85,12 +87,16 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful,
         this, [this](const User& user) {
             confirmRememberedLogin();
-            ensureDmIdentity(user.accountId(), false);
+            dmIdentityController_->ensureDmIdentity(user.accountId(), pendingPlaintextPassword_, false);
+            pendingPlaintextPassword_.fill(QChar(u'0'));
+            pendingPlaintextPassword_.clear();
         });
     connect(messageController, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
             Q_UNUSED(user);
-            ensureDmIdentity(accountId);
+            dmIdentityController_->ensureDmIdentity(accountId, pendingPlaintextPassword_, true);
+            pendingPlaintextPassword_.fill(QChar(u'0'));
+            pendingPlaintextPassword_.clear();
         });
     connect(messageController, &MessageController::loginFailed,
         this, [this](const QString&) {
@@ -290,9 +296,6 @@ void AppController::connectSignals() {
         pendingIncomingDmRequests_.remove(userId);
     });
 
-    connect(messageController, &MessageController::prekeyCountReceived,
-        this, &AppController::onPrekeyCountReceived);
-
     // --- Direct Messages: request / accept / reject / end ----------------------
     connect(messageController, &MessageController::dmRequestReceived,
         this, &AppController::onDmRequestReceived);
@@ -315,6 +318,8 @@ void AppController::connectSignals() {
 
     connect(uiController->getUsersTreeModel(), &UsersTreeModel::treeRebuilt,
     this, &AppController::onUsersRosterChanged);
+
+    dmIdentityController_->connectSignals();
 
     populateServerList();
     tryAutoLogin();
@@ -464,14 +469,7 @@ void AppController::disconnectFromServer() {
     amTyping_ = false;
     if (typingIdleTimer_) typingIdleTimer_->stop();
 
-    for (auto& opk : dmPrekeyBundle_.oneTimePrekeys)
-        if (!opk.privateKey.isEmpty()) sodium_memzero(opk.privateKey.data(), opk.privateKey.size());
-    if (!dmPrekeyBundle_.currentSpk.privateKey.isEmpty())
-        sodium_memzero(dmPrekeyBundle_.currentSpk.privateKey.data(), dmPrekeyBundle_.currentSpk.privateKey.size());
-    if (!dmPrekeyBundle_.previousSpk.privateKey.isEmpty())
-        sodium_memzero(dmPrekeyBundle_.previousSpk.privateKey.data(), dmPrekeyBundle_.previousSpk.privateKey.size());
-
-    dmPrekeyBundle_ = PrekeyService::PrekeyBundle();
+    dmIdentityController_->clearLocalPrekeys();
 
     // --- DM negotiation / session state: none of this survives a logout ---
     for (auto& pending : pendingOutgoingDmRequests_)
@@ -974,62 +972,6 @@ void AppController::tryAutoLogin() {
     );
 }
 
-void AppController::ensureDmIdentity(const QString& accountId, bool isNewAccount) {
-    QString password = pendingPlaintextPassword_;
-    pendingPlaintextPassword_.fill(QChar(u'0'));
-    pendingPlaintextPassword_.clear();
-
-    if (accountId.isEmpty() || password.isEmpty()) return;
-
-    if (!isNewAccount) {
-        std::string passwordHash = hashPassword(password.toStdString());
-        password = QString::fromStdString(passwordHash);
-    }
-
-    try {
-        bool isFirstTimeIdentity = !DmIdentityService::exists(accountId);
-
-        DmIdentityService::Identity identity = isFirstTimeIdentity
-            ? DmIdentityService::generateAndStore(accountId, password)
-            : DmIdentityService::load(accountId, password);
-
-        session_->setDmIdentity(accountId, password, session::DmIdentity{
-            identity.dhPublicKey,
-            identity.dhPrivateKey,
-            identity.signPublicKey,
-            identity.signPrivateKey
-        });
-
-        socketManager->uploadDmIdentityKeys(
-            QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()), session_->dmIdentity().signPublicKey
-        );
-
-        ensurePrekeys(accountId, password, isFirstTimeIdentity);
-    } catch (const std::exception& e) {
-        qWarning() << "DM identity setup failed:" << e.what();
-    }
-}
-
-void AppController::ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity) {
-    try {
-        if (isFirstTimeIdentity || !PrekeyService::exists(accountId)) {
-            dmPrekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
-            dmPrekeyBundle_.oneTimePrekeys = PrekeyService::generateOneTimePrekeys();
-        } else {
-            dmPrekeyBundle_ = PrekeyService::load(accountId, password);
-            if (PrekeyService::needsRotation(dmPrekeyBundle_.currentSpk)) {
-                dmPrekeyBundle_.previousSpk = dmPrekeyBundle_.currentSpk;
-                dmPrekeyBundle_.currentSpk  = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
-            }
-        }
-
-        PrekeyService::store(accountId, password, dmPrekeyBundle_);
-        socketManager->uploadPrekeys(dmPrekeyBundle_.currentSpk, dmPrekeyBundle_.oneTimePrekeys);
-    } catch (const std::exception& e) {
-        qWarning() << "Prekey setup failed:" << e.what();
-    }
-}
-
 void AppController::startDmRequest(const QString& targetUserId, bool ephemeral) {
     if (targetUserId.isEmpty() || targetUserId == QString::number(session_->user().userId())) return;
 
@@ -1131,21 +1073,15 @@ void AppController::onDmIdentityReceived(
 
     PendingIncomingDmRequest p = pendingIncomingDmRequests_.take(userId);
 
-    QByteArray spkPriv;
-    if (dmPrekeyBundle_.currentSpk.keyId == p.spkKeyId) {
-        spkPriv = dmPrekeyBundle_.currentSpk.privateKey;
-    } else if (dmPrekeyBundle_.previousSpk.keyId == p.spkKeyId) {
-        spkPriv = dmPrekeyBundle_.previousSpk.privateKey;
-    } else {
+    const QByteArray spkPriv = dmIdentityController_->signedPrekeyPrivateKey(p.spkKeyId);
+    if (spkPriv.isEmpty()) {
         qWarning() << "DM request from" << userId << "references unknown SPK id" << p.spkKeyId;
         return;
     }
 
     QByteArray opkPriv;
     if (p.hasOpk) {
-        for (const auto& opk : dmPrekeyBundle_.oneTimePrekeys) {
-            if (opk.keyId == p.opkKeyId) { opkPriv = opk.privateKey; break; }
-        }
+        opkPriv = dmIdentityController_->oneTimePrekeyPrivateKey(p.opkKeyId);
         if (opkPriv.isEmpty()) {
             qWarning() << "DM request from" << userId << "references unknown/consumed OPK id" << p.opkKeyId;
             return;
@@ -1160,8 +1096,7 @@ void AppController::onDmIdentityReceived(
         DmSessionStore::store(session_->dmAccountId(), userId, session_->dmStoragePassword(), sessionKey, p.ephemeral);
 
         if (p.hasOpk) {
-            PrekeyService::consumeOneTimePrekey(dmPrekeyBundle_, p.opkKeyId);
-            PrekeyService::store(session_->dmAccountId(), session_->dmStoragePassword(), dmPrekeyBundle_);
+            dmIdentityController_->consumeOneTimePrekey(p.opkKeyId);
         }
 
         QString displayName = usernameForUserId(userId);
@@ -1180,16 +1115,6 @@ void AppController::onDmIdentityReceived(
     } catch (const std::exception& e) {
         qWarning() << "Failed to complete DM request from" << userId << ":" << e.what();
     }
-}
-
-void AppController::onPrekeyCountReceived(int count) {
-    static constexpr int kReplenishThreshold = 20;
-    if (count >= kReplenishThreshold || session_->dmAccountId().isEmpty() || session_->dmStoragePassword().isEmpty()) return;
-
-    auto fresh = PrekeyService::generateOneTimePrekeys(PrekeyService::kOpkBatchSize - count);
-    dmPrekeyBundle_.oneTimePrekeys += fresh;
-    PrekeyService::store(session_->dmAccountId(), session_->dmStoragePassword(), dmPrekeyBundle_);
-    socketManager->uploadPrekeys(dmPrekeyBundle_.currentSpk, fresh);
 }
 
 void AppController::sendDmMessage(const QString& toUserId, const QString& plaintext) {

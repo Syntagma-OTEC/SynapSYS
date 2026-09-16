@@ -28,6 +28,7 @@
 #include "src/i18n/TranslationManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/controllers/dm/DmIdentityController.h"
 #include <QTimer>
 #include <QMap>
 #include <QSettings>
@@ -93,7 +94,6 @@ public:
         bool mailboxEnabled = true;
     };
 
-    PrekeyService::PrekeyBundle dmPrekeyBundle_;
     QHash<QString, PendingIncomingDmRequest> pendingIncomingDmRequests_;
     QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
 
@@ -123,8 +123,6 @@ public slots:
     void confirmAndDeleteMessage(const QModelIndex& index);
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
     void confirmRememberedLogin();
-    void ensureDmIdentity(const QString& accountId, bool isNewAccount = true);
-    void ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity);
     void startDmRequest(const QString& targetUserId, bool ephemeral);
     void sendDmMessage(const QString& toUserId, const QString& plaintext);
     void switchToDmConversation(const QString& peerUserId);
@@ -180,6 +178,9 @@ private:
     void updateTypingIndicatorLabel();
     void clearTypingIndicators();
 
+    /** @brief Owns DM identity generation/loading and prekey provisioning. */
+    DmIdentityController* dmIdentityController_ = nullptr;
+
     void tryAutoLogin();
     void persistRememberedCredentials(const QString& serverId, const QString& username, const QString& passwordHash);
     void clearRememberedCredentials();
@@ -210,7 +211,6 @@ private:
     void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, qint64 timestampMs,
                                const QByteArray& serverSignature);
-    void onPrekeyCountReceived(int count);
     void onDmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
                               const QByteArray& nonce, qint64 timestampMs);
     void onDmMessageRejected(const QString& toUserId, const QString& reason);
