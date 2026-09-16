@@ -468,10 +468,7 @@ void AppController::openRecoveryDialog() {
 // Channel selection
 // -----------------------------------------------------------------------------
 
-void AppController::onChannelSelected(
-    const QModelIndex& current,
-    const QModelIndex& previous)
-{
+void AppController::onChannelSelected(const QModelIndex& current, const QModelIndex& previous) {
     Q_UNUSED(previous)
 
     session_->setCurrentDmPeerId(QString());
@@ -545,11 +542,7 @@ void AppController::onChangeProfileTriggered() {
     editProfileDialog->activateWindow();
 }
 
-void AppController::sendMessageEdit(
-    const QString& messageId,
-    const QString& channelId,
-    const QString& newContent)
-{
+void AppController::sendMessageEdit(const QString& messageId, const QString& channelId, const QString& newContent) {
     if (!socketManager->isConnected()) return;
 
     // Re-encrypt with NCCrypt before sending
@@ -868,9 +861,7 @@ void AppController::confirmRememberedLogin() {
     pendingRememberServerId_.clear();
 }
 
-void AppController::persistRememberedCredentials(
-    const QString& serverId, const QString& username, const QString& passwordHash)
-{
+void AppController::persistRememberedCredentials(const QString& serverId, const QString& username, const QString& passwordHash) {
     QSettings settings;
     settings.setValue("auth/autoLoginEnabled", true);
     settings.setValue("auth/rememberedServerId", serverId);
