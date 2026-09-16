@@ -1,0 +1,304 @@
+#include "DmSessionController.h"
+
+#include <QDebug>
+#include <QStandardItem>
+#include <sodium.h>
+
+#include "src/session/ClientSession.h"
+#include "src/network/SocketManager.h"
+#include "src/network/DmHandshakeService.h"
+#include "src/network/DmSessionStore.h"
+#include "src/controllers/MessageController.h"
+#include "src/controllers/UiController.h"
+#include "src/controllers/dm/IDmKeyStore.h"
+#include "src/ui/components/views/DmConversationsView.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "ui_mainwindow.h"
+
+using synapsys::network::DmHandshakeService;
+using synapsys::network::DmSessionStore;
+
+namespace synapsys::controller {
+
+DmSessionController::DmSessionController(
+    session::ClientSession* session,
+    MessageController*      messageController,
+    UiController*           uiController,
+    network::SocketManager* socketManager,
+    IDmKeyStore*            keyStore,
+    ui::IUserPrompts*       prompts,
+    Ui::MainWindow*         ui,
+    QObject*                parent
+)
+    : QObject(parent),
+      session_(session),
+      messageController_(messageController),
+      uiController_(uiController),
+      socketManager_(socketManager),
+      keyStore_(keyStore),
+      prompts_(prompts),
+      ui_(ui)
+{
+    Q_ASSERT(session_);
+    Q_ASSERT(messageController_);
+    Q_ASSERT(uiController_);
+    Q_ASSERT(socketManager_);
+    Q_ASSERT(keyStore_);
+    Q_ASSERT(prompts_);
+    Q_ASSERT(ui_);
+}
+
+void DmSessionController::connectSignals() {
+    connect(messageController_, &MessageController::prekeyBundleReceived,
+        this, &DmSessionController::onPrekeyBundleReceived);
+    connect(messageController_, &MessageController::prekeyBundleFailed,
+        this, &DmSessionController::onPrekeyBundleFailed);
+    connect(messageController_, &MessageController::dmIdentityReceived,
+        this, &DmSessionController::onDmIdentityReceived);
+    connect(messageController_, &MessageController::dmIdentityFailed,
+        this, &DmSessionController::onDmIdentityFailed);
+    connect(messageController_, &MessageController::dmRequestReceived,
+        this, &DmSessionController::onDmRequestReceived);
+    connect(messageController_, &MessageController::dmRequestAccepted,
+        this, &DmSessionController::onDmRequestAccepted);
+    connect(messageController_, &MessageController::dmRequestRejected,
+        this, &DmSessionController::onDmRequestRejected);
+    connect(messageController_, &MessageController::dmSessionEnded,
+        this, &DmSessionController::onDmSessionEndedByPeer);
+
+    connect(ui_->dmConversationsView, &DmConversationsView::endSessionRequested,
+        this, &DmSessionController::endDmSession);
+}
+
+QString DmSessionController::usernameForUserId(const QString& userId) const {
+    auto* model = uiController_->getUsersTreeModel();
+    for (int cat = 0; cat < model->rowCount(); ++cat) {
+        QStandardItem* category = model->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* userItem = category->child(row);
+            if (userItem->data(UsersTreeModel::UserIdRole).toString() == userId)
+                return userItem->data(UsersTreeModel::UsernameRole).toString();
+        }
+    }
+    return userId;
+}
+
+void DmSessionController::requestStartDm(const QString& userId, const QString& username) {
+    Q_UNUSED(username)
+
+    if (DmSessionStore::exists(session_->dmAccountId(), userId) || pendingOutgoingDmRequests_.contains(userId)) {
+        emit conversationOpenRequested(userId);
+        return;
+    }
+
+    const auto mode = prompts_->askDmMode(usernameForUserId(userId));
+    if (!mode) return;   // dismissed: do not send a request
+
+    startDmRequest(userId, *mode == ui::DmMode::Ephemeral);
+}
+
+void DmSessionController::startDmRequest(const QString& targetUserId, bool ephemeral) {
+    if (targetUserId.isEmpty() || targetUserId == QString::number(session_->user().userId())) return;
+
+    if (DmSessionStore::exists(session_->dmAccountId(), targetUserId) || pendingOutgoingDmRequests_.contains(targetUserId)) {
+        emit conversationOpenRequested(targetUserId);
+        return;
+    }
+
+    QString displayName = usernameForUserId(targetUserId);
+    emit conversationUpsertRequested(targetUserId, displayName, DmConversationsModel::SessionState::Pending, ephemeral);
+
+    session_->setPendingOutgoingDmMode(targetUserId, ephemeral);
+    emit conversationOpenRequested(targetUserId);
+
+    socketManager_->requestPrekeyBundle(targetUserId);
+}
+
+void DmSessionController::onPrekeyBundleReceived(
+    const QString& userId, const QByteArray& dhPublicKey,
+    const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
+    const QByteArray& spkSignature, qint64 spkKeyId,
+    bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
+    qint64 timestampMs, const QByteArray& serverSignature)
+{
+    QByteArray serverKey = socketManager_->currentServerIdentityKey();
+    if (serverKey.isEmpty()) {
+        qWarning() << "No pinned server key, refusing prekey bundle for" << userId;
+        emit conversationRemoved(userId);
+        return;
+    }
+
+    bool ephemeral = session_->takePendingOutgoingDmMode(userId);
+
+    try {
+        DmHandshakeService::verifyBundle(
+            serverKey, userId.toUtf8(),
+            dhPublicKey, signPublicKey, spkPublicKey, spkSignature, spkKeyId,
+            hasOpk, opkPublicKey, opkKeyId, timestampMs, serverSignature
+        );
+
+        DmHandshakeService::HandshakeResult result = DmHandshakeService::initiateHandshake(
+            session_->dmIdentity().dhPrivateKey, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey
+        );
+
+        pendingOutgoingDmRequests_[userId] = { result.sessionKey, ephemeral };
+        socketManager_->sendDmRequest(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral);
+
+        qInfo() << "DM request sent to" << userId;
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to build DM request for" << userId << ":" << e.what();
+        emit conversationRemoved(userId);
+    }
+}
+
+void DmSessionController::onPrekeyBundleFailed(const QString& userId, const QString& error) {
+    qWarning() << "Prekey bundle fetch failed for" << userId << ":" << error;
+    emit conversationRemoved(userId);
+
+    QString reason = (error == "RATE_LIMITED")
+        ? tr("Too many requests — please wait a moment and try again.")
+        : tr("Couldn't start a DM with this user right now.");
+    prompts_->warn(tr("Direct Message Request Failed"), reason);
+}
+
+void DmSessionController::onDmRequestReceived(
+    const QString& fromUserId, const QByteArray& ephemeralPublicKey,
+    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral)
+{
+    pendingIncomingDmRequests_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral };
+
+    QString displayName = usernameForUserId(fromUserId);
+    const bool accepted = prompts_->askAcceptDmRequest(
+        displayName, ephemeral ? ui::DmMode::Ephemeral : ui::DmMode::Normal);
+
+    if (accepted) {
+        socketManager_->requestDmIdentity(fromUserId);
+    } else {
+        pendingIncomingDmRequests_.remove(fromUserId);
+        socketManager_->sendDmRequestReject(fromUserId);
+    }
+}
+
+void DmSessionController::onDmIdentityReceived(
+    const QString& userId, const QByteArray& dhPublicKey,
+    const QByteArray& signPublicKey, qint64 timestampMs, const QByteArray& serverSignature)
+{
+    if (!pendingIncomingDmRequests_.contains(userId)) return;
+
+    QByteArray serverKey = socketManager_->currentServerIdentityKey();
+    if (serverKey.isEmpty()) {
+        qWarning() << "No pinned server key, refusing identity response for" << userId;
+        pendingIncomingDmRequests_.remove(userId);
+        return;
+    }
+
+    QByteArray payload = userId.toUtf8() + dhPublicKey + signPublicKey + QByteArray::number(timestampMs);
+    if (crypto_sign_verify_detached(
+            reinterpret_cast<const unsigned char*>(serverSignature.constData()),
+            reinterpret_cast<const unsigned char*>(payload.constData()), payload.size(),
+            reinterpret_cast<const unsigned char*>(serverKey.constData())
+        ) != 0) {
+        qWarning() << "Server signature invalid on identity response for" << userId;
+        pendingIncomingDmRequests_.remove(userId);
+        return;
+    }
+
+    PendingIncomingDmRequest p = pendingIncomingDmRequests_.take(userId);
+
+    const QByteArray spkPriv = keyStore_->signedPrekeyPrivateKey(p.spkKeyId);
+    if (spkPriv.isEmpty()) {
+        qWarning() << "DM request from" << userId << "references unknown SPK id" << p.spkKeyId;
+        return;
+    }
+
+    QByteArray opkPriv;
+    if (p.hasOpk) {
+        opkPriv = keyStore_->oneTimePrekeyPrivateKey(p.opkKeyId);
+        if (opkPriv.isEmpty()) {
+            qWarning() << "DM request from" << userId << "references unknown/consumed OPK id" << p.opkKeyId;
+            return;
+        }
+    }
+
+    try {
+        QByteArray sessionKey = DmHandshakeService::completeAsResponder(
+            session_->dmIdentity().dhPrivateKey, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
+        );
+
+        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmStoragePassword(), sessionKey, p.ephemeral);
+
+        if (p.hasOpk) {
+            keyStore_->consumeOneTimePrekey(p.opkKeyId);
+        }
+
+        QString displayName = usernameForUserId(userId);
+        emit conversationUpsertRequested(userId, displayName, DmConversationsModel::SessionState::Active, p.ephemeral);
+        emit dmSessionEstablished(userId, p.ephemeral);
+
+        socketManager_->sendDmRequestAccept(userId);
+
+        qInfo() << "DM session established (responder) with" << userId;
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to complete DM request from" << userId << ":" << e.what();
+    }
+}
+
+void DmSessionController::onDmIdentityFailed(const QString& userId, const QString& error) {
+    qWarning() << "DM identity fetch failed for" << userId << ":" << error;
+    pendingIncomingDmRequests_.remove(userId);
+}
+
+void DmSessionController::onDmRequestAccepted(const QString& fromUserId) {
+    if (!pendingOutgoingDmRequests_.contains(fromUserId)) return;
+
+    PendingOutgoingDmRequest p = pendingOutgoingDmRequests_.take(fromUserId);
+
+    try {
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), p.sessionKey, p.ephemeral);
+        emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
+        emit dmSessionEstablished(fromUserId, p.ephemeral);
+
+        qInfo() << "DM request accepted by" << fromUserId;
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to persist accepted session with" << fromUserId << ":" << e.what();
+    }
+}
+
+void DmSessionController::onDmRequestRejected(const QString& fromUserId) {
+    pendingOutgoingDmRequests_.remove(fromUserId);
+    emit conversationDismissed(fromUserId);
+
+    QString displayName = usernameForUserId(fromUserId);
+    prompts_->info(tr("Request Declined"),
+        tr("%1 declined your direct message request.").arg(displayName));
+}
+
+void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
+    DmSessionStore::remove(session_->dmAccountId(), fromUserId);
+    emit conversationRemoved(fromUserId);
+
+    QString displayName = usernameForUserId(fromUserId);
+    prompts_->info(
+        tr("Direct Message Session Ended"),
+        tr("%1 has ended the direct message session with you.").arg(displayName)
+    );
+}
+
+void DmSessionController::endDmSession(const QString& peerUserId) {
+    if (peerUserId.isEmpty()) return;
+
+    DmSessionStore::remove(session_->dmAccountId(), peerUserId);
+    socketManager_->sendDmSessionEnd(peerUserId);
+    emit conversationRemoved(peerUserId);
+}
+
+void DmSessionController::clearPendingRequests() {
+    for (auto& pending : pendingOutgoingDmRequests_)
+        if (!pending.sessionKey.isEmpty())
+            sodium_memzero(pending.sessionKey.data(), pending.sessionKey.size());
+
+    pendingOutgoingDmRequests_.clear();
+    pendingIncomingDmRequests_.clear();
+}
+
+} // namespace synapsys::controller

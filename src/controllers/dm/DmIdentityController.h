@@ -3,11 +3,8 @@
  * @brief Owns DM identity/prekey provisioning: extracted from AppController.
  * @author SashexSRB
  *
- * Split out of AppController's DM cluster. This is the first of four —
- * DmSessionController, DmMessageController, DmConversationController — none
- * of which hold a pointer to each other or to AppController. They talk
- * through signals, wired together by AppController (the composition root),
- * and share state only via ClientSession.
+ * Implements IDmKeyStore so DmSessionController can reach the prekey private
+ * keys without holding a concrete DmIdentityController*.
  *
  * Responsibility: after a successful login/register, generate or load this
  * account's long-lived DM identity keypair and prekey bundle, upload the
@@ -23,6 +20,7 @@
 #include <QString>
 
 #include "src/network/PrekeyService.h"
+#include "src/controllers/dm/IDmKeyStore.h"
 
 namespace synapsys::session { class ClientSession; }
 
@@ -38,7 +36,7 @@ class MessageController;
  * @class DmIdentityController
  * @brief Generates/loads DM identity + prekeys and keeps the prekey supply healthy.
  */
-class DmIdentityController : public QObject {
+class DmIdentityController : public QObject, public IDmKeyStore {
     Q_OBJECT
 public:
     explicit DmIdentityController(
@@ -76,14 +74,14 @@ public slots:
      * @return The private key, or an empty QByteArray if @p spkKeyId matches
      *         neither — meaning the request is stale or forged.
      */
-    QByteArray signedPrekeyPrivateKey(qint64 spkKeyId) const;
+    QByteArray signedPrekeyPrivateKey(qint64 spkKeyId) const override;
 
     /**
      * @brief Private key for the one-time prekey @p opkKeyId, without consuming it.
      * @return The private key, or an empty QByteArray if not found (already
      *         consumed by a concurrent request, or unknown).
      */
-    QByteArray oneTimePrekeyPrivateKey(qint64 opkKeyId) const;
+    QByteArray oneTimePrekeyPrivateKey(qint64 opkKeyId) const override;
 
     /**
      * @brief Removes the one-time prekey @p opkKeyId from the bundle and persists
@@ -91,7 +89,7 @@ public slots:
      *
      * Call only after a handshake using this OPK has actually succeeded.
      */
-    void consumeOneTimePrekey(qint64 opkKeyId);
+    void consumeOneTimePrekey(qint64 opkKeyId) override;
 
     /**
      * @brief Scrubs and drops the in-memory prekey bundle. Call on logout/disconnect.

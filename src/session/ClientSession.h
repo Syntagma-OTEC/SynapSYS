@@ -13,6 +13,14 @@
  * read-only from the outside except through explicit setters, and it notifies
  * interested controllers by signal. Controllers depend on ClientSession instead
  * of on each other.
+ *
+ * The DM ephemeral-message cache, the ephemeral-session-divider-shown set, and
+ * the pending-outgoing-DM-mode map also live here (added when the DM cluster
+ * was split into DmIdentityController / DmSessionController /
+ * DmMessageController / DmConversationController): all three are read and
+ * written by more than one of those controllers, and none of them are allowed
+ * to hold a pointer to another, so the data has to live somewhere all of them
+ * can already reach.
  */
 
 #pragma once
@@ -20,8 +28,13 @@
 #include <QObject>
 #include <QString>
 #include <QByteArray>
+#include <QHash>
+#include <QList>
+#include <QSet>
+#include <functional>
 
 #include "src/model/User.h"
+#include "src/model/Message.h"
 
 namespace synapsys::session {
 
@@ -111,6 +124,47 @@ public:
                        const QString& storagePassword,
                        const DmIdentity& identity);
 
+    // --- DM ephemeral conversation state ---------------------------------------
+    //
+    // Shared by DmMessageController (writes, on send/receive/edit/delete) and
+    // DmConversationController (reads, when switching into a conversation, and
+    // clears, when a conversation is removed or its history deleted).
+
+    /** @brief All in-memory-only messages cached for @p peerUserId's ephemeral session. */
+    QList<model::Message> ephemeralMessages(const QString& peerUserId) const;
+
+    /** @brief Appends a message to @p peerUserId's ephemeral cache. */
+    void appendEphemeralMessage(const QString& peerUserId, const model::Message& message);
+
+    /**
+     * @brief Mutates the first cached message with matching @p messageId in place.
+     *        No-op if the peer has no cache or the id isn't found.
+     */
+    void updateEphemeralMessage(const QString& peerUserId, const QString& messageId,
+                                 const std::function<void(model::Message&)>& mutator);
+
+    /** @brief Drops all cached ephemeral messages for @p peerUserId. */
+    void clearEphemeralMessages(const QString& peerUserId);
+
+    /** @brief Whether the "ephemeral session started" divider has already been shown for @p peerUserId. */
+    bool ephemeralDividerShown(const QString& peerUserId) const;
+    void markEphemeralDividerShown(const QString& peerUserId);
+    void clearEphemeralDividerShown(const QString& peerUserId);
+
+    // --- DM pending-outgoing-request mode ---------------------------------------
+    //
+    // Set by DmSessionController when a request is sent, before the session
+    // exists; read by DmConversationController so a conversation opened while a
+    // request is still pending shows the right mode/divider ahead of time.
+
+    bool hasPendingOutgoingDmMode(const QString& peerUserId) const;
+    bool pendingOutgoingDmMode(const QString& peerUserId) const;
+    void setPendingOutgoingDmMode(const QString& peerUserId, bool ephemeral);
+
+    /** @brief Returns and removes the stored mode; false if none was stored. */
+    bool takePendingOutgoingDmMode(const QString& peerUserId);
+    void clearPendingOutgoingDmMode(const QString& peerUserId);
+
     // --- Lifecycle ------------------------------------------------------------
 
     /**
@@ -138,6 +192,10 @@ private:
     QString    dmAccountId_;
     QString    dmStoragePassword_;
     DmIdentity dmIdentity_;
+
+    QHash<QString, QList<model::Message>> ephemeralMessageCache_;
+    QSet<QString> ephemeralDividerShown_;
+    QHash<QString, bool> pendingOutgoingDmMode_;
 };
 
 } // namespace synapsys::session

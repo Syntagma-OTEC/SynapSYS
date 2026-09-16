@@ -68,6 +68,63 @@ void ClientSession::setDmIdentity(const QString& accountId,
     emit dmIdentityChanged();
 }
 
+QList<model::Message> ClientSession::ephemeralMessages(const QString& peerUserId) const {
+    return ephemeralMessageCache_.value(peerUserId);
+}
+
+void ClientSession::appendEphemeralMessage(const QString& peerUserId, const model::Message& message) {
+    ephemeralMessageCache_[peerUserId].push_back(message);
+}
+
+void ClientSession::updateEphemeralMessage(const QString& peerUserId, const QString& messageId,
+                                            const std::function<void(model::Message&)>& mutator) {
+    auto it = ephemeralMessageCache_.find(peerUserId);
+    if (it == ephemeralMessageCache_.end()) return;
+
+    for (auto& msg : *it) {
+        if (msg.id() == messageId) {
+            mutator(msg);
+            return;
+        }
+    }
+}
+
+void ClientSession::clearEphemeralMessages(const QString& peerUserId) {
+    ephemeralMessageCache_.remove(peerUserId);
+}
+
+bool ClientSession::ephemeralDividerShown(const QString& peerUserId) const {
+    return ephemeralDividerShown_.contains(peerUserId);
+}
+
+void ClientSession::markEphemeralDividerShown(const QString& peerUserId) {
+    ephemeralDividerShown_.insert(peerUserId);
+}
+
+void ClientSession::clearEphemeralDividerShown(const QString& peerUserId) {
+    ephemeralDividerShown_.remove(peerUserId);
+}
+
+bool ClientSession::hasPendingOutgoingDmMode(const QString& peerUserId) const {
+    return pendingOutgoingDmMode_.contains(peerUserId);
+}
+
+bool ClientSession::pendingOutgoingDmMode(const QString& peerUserId) const {
+    return pendingOutgoingDmMode_.value(peerUserId, false);
+}
+
+void ClientSession::setPendingOutgoingDmMode(const QString& peerUserId, bool ephemeral) {
+    pendingOutgoingDmMode_[peerUserId] = ephemeral;
+}
+
+bool ClientSession::takePendingOutgoingDmMode(const QString& peerUserId) {
+    return pendingOutgoingDmMode_.take(peerUserId);
+}
+
+void ClientSession::clearPendingOutgoingDmMode(const QString& peerUserId) {
+    pendingOutgoingDmMode_.remove(peerUserId);
+}
+
 void ClientSession::clear() {
     user_             = model::User{};
     authenticated_    = false;
@@ -77,6 +134,10 @@ void ClientSession::clear() {
     dmAccountId_.clear();
     scrub(dmStoragePassword_);
     dmIdentity_.clear();
+
+    ephemeralMessageCache_.clear();
+    ephemeralDividerShown_.clear();
+    pendingOutgoingDmMode_.clear();
 
     emit cleared();
 }

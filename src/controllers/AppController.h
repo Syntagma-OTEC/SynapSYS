@@ -4,8 +4,12 @@
  * @author SashexSRB
  *
  * AppController is the single point of responsibility for reacting to user
- * input and translating it into server requests or UI transitions.
- * It owns all session state (current user, current channel) and dialog lifecycle.
+ * input and translating it into server requests or UI transitions. As of the
+ * DM-cluster split, it is also the composition root for the four DM
+ * controllers (DmIdentityController, DmSessionController, DmMessageController,
+ * DmConversationController): it constructs them, wires their signals to one
+ * another, and still owns the pieces (auth, server list, channels, typing)
+ * that haven't been split out yet.
  */
 
 #pragma once
@@ -20,15 +24,16 @@
 #include "MessageController.h"
 #include "src/network/SocketManager.h"
 #include "src/network/ServerManager.h"
-#include "src/network/PrekeyService.h"
 #include "src/ui/components/dialogs/EditProfileDialog.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"
 #include "src/ui/components/models/ServerListModel.h"
-#include "src/ui/components/models/DmConversationsModel.h"
 #include "src/i18n/TranslationManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/controllers/dm/DmIdentityController.h"
+#include "src/controllers/dm/DmSessionController.h"
+#include "src/controllers/dm/DmMessageController.h"
+#include "src/controllers/dm/DmConversationController.h"
 #include <QTimer>
 #include <QMap>
 #include <QSettings>
@@ -41,7 +46,6 @@ using synapsys::controller::UiController;
 using synapsys::controller::MessageController;
 using synapsys::network::SocketManager;
 using synapsys::network::ServerManager;
-using synapsys::network::PrekeyService;
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -60,6 +64,8 @@ public:
      * @param translationManager Manages i18n
      * @param messageController Owns channel keys and current channel ID.
      * @param socketManager   Network layer.
+     * @param session         Per-login session state, shared with every controller.
+     * @param prompts         Blocking-dialog abstraction, shared with every controller.
      * @param mainWindow      Parent window for dialogs.
      * @param parent          Optional QObject parent.
      */
@@ -74,30 +80,6 @@ public:
         QMainWindow*       mainWindow,
         QObject*           parent = nullptr
     );
-
-    struct PendingIncomingDmRequest {
-        QByteArray ephemeralPublicKey;
-        qint64 spkKeyId = 0;
-        bool hasOpk = false;
-        qint64 opkKeyId = 0;
-        bool ephemeral = false;
-    };
-
-    struct PendingOutgoingDmRequest {
-        QByteArray sessionKey;   // already computed via initiateHandshake, held until accept confirms
-        bool ephemeral = false;
-    };
-
-    struct PeerPresence {
-        bool found = false;
-        bool online = false;
-        bool mailboxEnabled = true;
-    };
-
-    QHash<QString, PendingIncomingDmRequest> pendingIncomingDmRequests_;
-    QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
-
-    DmConversationsModel* dmConversationsModel = nullptr;
 
     void connectSignals();
 
@@ -123,15 +105,18 @@ public slots:
     void confirmAndDeleteMessage(const QModelIndex& index);
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
     void confirmRememberedLogin();
-    void startDmRequest(const QString& targetUserId, bool ephemeral);
-    void sendDmMessage(const QString& toUserId, const QString& plaintext);
+
+    /**
+     * @brief Switches the message view into a DM conversation.
+     *
+     * Thin wrapper: message-edit and typing-indicator state don't belong to
+     * DmConversationController, so this resets both here before delegating.
+     * Once channel/typing state has its own controller (stage 4/5), this
+     * wrapper goes away and callers connect to DmConversationController
+     * directly.
+     */
     void switchToDmConversation(const QString& peerUserId);
-    void endDmSession(const QString& peerUserId);
-    void onDmDeleteHistoryRequested(const QString& peerUserId);
-    void sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QString& newPlaintext);
-    void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
-    void onDmMessageEditReceived(const QString& fromUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
-    void onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
+
     void handleBulkDeleteMessages(const QStringList& messageIds);
     void handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId);
 
@@ -178,8 +163,12 @@ private:
     void updateTypingIndicatorLabel();
     void clearTypingIndicators();
 
-    /** @brief Owns DM identity generation/loading and prekey provisioning. */
-    DmIdentityController* dmIdentityController_ = nullptr;
+    // --- DM cluster: AppController constructs and wires these four, owns none
+    //     of their state directly. See ClientSession for what they share. ---
+    DmIdentityController*     dmIdentityController_     = nullptr;
+    DmSessionController*      dmSessionController_       = nullptr;
+    DmMessageController*      dmMessageController_       = nullptr;
+    DmConversationController* dmConversationController_  = nullptr;
 
     void tryAutoLogin();
     void persistRememberedCredentials(const QString& serverId, const QString& username, const QString& passwordHash);
@@ -193,33 +182,7 @@ private:
 
     QString pendingPlaintextPassword_;
 
-    QHash<QString, bool> pendingOutgoingRequestEphemeral_;
-
-    QHash<QString, QList<Message>> ephemeralMessageCache_;
-    QSet<QString> ephemeralDividerShown_;   // tracks whether we've shown the "started" divider yet, per peer
-
-    void onPrekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
-                                 const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
-                                 const QByteArray& spkSignature, qint64 spkKeyId,
-                                 bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
-                                 qint64 timestampMs, const QByteArray& serverSignature);
-    void onDmRequestReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
-                              qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
-    void onDmRequestAccepted(const QString& fromUserId);
-    void onDmRequestRejected(const QString& fromUserId);
-    void onDmSessionEndedByPeer(const QString& fromUserId);
-    void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
-                               const QByteArray& signPublicKey, qint64 timestampMs,
-                               const QByteArray& serverSignature);
-    void onDmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
-                              const QByteArray& nonce, qint64 timestampMs);
-    void onDmMessageRejected(const QString& toUserId, const QString& reason);
-    void insertDmDivider(const QString& text);
-    QString usernameForUserId(const QString& userId);
     void switchToFirstAvailableChannel();
-    PeerPresence presenceForUserId(const QString& userId);
-    void refreshDmComposerState();
-    void onUsersRosterChanged();
 };
 
 } // namespace synapsys::controller

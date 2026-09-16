@@ -1,0 +1,258 @@
+#include "DmMessageController.h"
+
+#include <QDateTime>
+#include <QDebug>
+#include <QStandardItem>
+#include <sodium.h>
+
+#include "src/session/ClientSession.h"
+#include "src/network/SocketManager.h"
+#include "src/network/DmSessionStore.h"
+#include "src/network/DmHistoryStore.h"
+#include "src/controllers/MessageController.h"
+#include "src/controllers/UiController.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/utils/DmMessageCrypto.h"
+#include "src/model/Message.h"
+
+using synapsys::model::Message;
+using synapsys::network::DmSessionStore;
+using synapsys::network::DmHistoryStore;
+using synapsys::crypto::DmMessageCrypto;
+
+namespace synapsys::controller {
+
+DmMessageController::DmMessageController(
+    session::ClientSession* session,
+    MessageController*      messageController,
+    UiController*           uiController,
+    network::SocketManager* socketManager,
+    ui::IUserPrompts*       prompts,
+    QObject*                parent
+)
+    : QObject(parent),
+      session_(session),
+      messageController_(messageController),
+      uiController_(uiController),
+      socketManager_(socketManager),
+      prompts_(prompts)
+{
+    Q_ASSERT(session_);
+    Q_ASSERT(messageController_);
+    Q_ASSERT(uiController_);
+    Q_ASSERT(socketManager_);
+    Q_ASSERT(prompts_);
+}
+
+void DmMessageController::connectSignals() {
+    connect(messageController_, &MessageController::dmMessageReceived,
+        this, &DmMessageController::onDmMessageReceived);
+    connect(messageController_, &MessageController::dmMessageRejected,
+        this, &DmMessageController::onDmMessageRejected);
+    connect(messageController_, &MessageController::dmMessageEditReceived,
+        this, &DmMessageController::onDmMessageEditReceived);
+    connect(messageController_, &MessageController::dmMessageDeleteReceived,
+        this, &DmMessageController::onDmMessageDeleteReceived);
+}
+
+QString DmMessageController::usernameForUserId(const QString& userId) const {
+    auto* model = uiController_->getUsersTreeModel();
+    for (int cat = 0; cat < model->rowCount(); ++cat) {
+        QStandardItem* category = model->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* userItem = category->child(row);
+            if (userItem->data(UsersTreeModel::UserIdRole).toString() == userId)
+                return userItem->data(UsersTreeModel::UsernameRole).toString();
+        }
+    }
+    return userId;
+}
+
+void DmMessageController::sendDmMessage(const QString& toUserId, const QString& plaintext) {
+    if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    QString ownUserId = QString::number(session_->user().userId());
+
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword());
+        qint64 timestampMs = QDateTime::currentMSecsSinceEpoch();
+
+        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
+            dmSession.sessionKey, plaintext, ownUserId, toUserId, timestampMs
+        );
+        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+
+        socketManager_->sendDmMessage(toUserId, enc.ciphertext, enc.nonce, timestampMs);
+
+        Message msg(session_->user().username(), plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
+        msg.setId(QString::number(timestampMs));
+        msg.setUserId(session_->user().userId());
+
+        if (dmSession.ephemeral) {
+            session_->appendEphemeralMessage(toUserId, msg);
+        } else {
+            DmHistoryStore::appendMessage(session_->dmAccountId(), toUserId, session_->dmStoragePassword(),
+                { ownUserId, toUserId, plaintext, timestampMs });
+        }
+
+        emit lastMessagePreviewChanged(toUserId, plaintext.left(60), false);
+
+        if (toUserId == session_->currentDmPeerId()) {
+            uiController_->getMessageModel()->addMessage(msg);
+        }
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
+        prompts_->warn(tr("Message Not Sent"),
+            tr("No active session with this user — right-click their conversation to send a new request."));
+    }
+}
+
+void DmMessageController::onDmMessageReceived(
+    const QString& fromUserId, const QByteArray& ciphertext,
+    const QByteArray& nonce, qint64 timestampMs)
+{
+    if (session_->dmAccountId().isEmpty()) return;
+
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword());
+        QString plaintext = DmMessageCrypto::decrypt(
+            dmSession.sessionKey, ciphertext, nonce,
+            fromUserId, QString::number(session_->user().userId()), timestampMs
+        );
+        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+
+        QString displayName = usernameForUserId(fromUserId);
+        Message msg(displayName, plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
+        msg.setId(QString::number(timestampMs));
+        msg.setUserId(fromUserId.toULongLong());
+
+        if (dmSession.ephemeral) {
+            session_->appendEphemeralMessage(fromUserId, msg);
+        } else {
+            DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(),
+                { fromUserId, QString::number(session_->user().userId()), plaintext, timestampMs });
+        }
+
+        bool isActive = (fromUserId == session_->currentDmPeerId());
+        emit lastMessagePreviewChanged(fromUserId, plaintext.left(60), !isActive);
+
+        if (isActive) {
+            uiController_->getMessageModel()->addMessage(msg);
+        }
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to decrypt DM from" << fromUserId << ":" << e.what();
+    }
+}
+
+void DmMessageController::onDmMessageRejected(const QString& toUserId, const QString& reason) {
+    qWarning() << "DM to" << toUserId << "rejected:" << reason;
+    if (toUserId != session_->currentDmPeerId()) return;
+    emit composerRefreshNeeded(toUserId);
+}
+
+void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QString& newPlaintext) {
+    if (toUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+    QString ownUserId = QString::number(session_->user().userId());
+
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword());
+        qint64 editTimestampMs = QDateTime::currentMSecsSinceEpoch();
+
+        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
+            dmSession.sessionKey, newPlaintext, ownUserId, toUserId, editTimestampMs);
+        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+
+        socketManager_->sendDmMessageEdit(toUserId, messageId, enc.ciphertext, enc.nonce, editTimestampMs);
+
+        if (dmSession.ephemeral) {
+            session_->updateEphemeralMessage(toUserId, messageId, [&](Message& m) {
+                m.setContent(newPlaintext);
+                m.setEdited(true);
+                m.setEditedAt(QDateTime::currentDateTime());
+            });
+        } else {
+            DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmStoragePassword(), messageId.toLongLong(), newPlaintext);
+        }
+
+        if (toUserId == session_->currentDmPeerId())
+            uiController_->getMessageModel()->editMessage(messageId, newPlaintext);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send DM edit to" << toUserId << ":" << e.what();
+        prompts_->warn(tr("Edit Not Sent"), tr("No active session with this user."));
+    }
+}
+
+void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
+    if (toUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    socketManager_->sendDmMessageDelete(toUserId, messageId);
+
+    bool ephemeral = false;
+    if (DmSessionStore::exists(session_->dmAccountId(), toUserId)) {
+        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword()).ephemeral; }
+        catch (const std::exception&) {}
+    }
+
+    if (ephemeral) {
+        session_->updateEphemeralMessage(toUserId, messageId, [](Message& m) {
+            m.setDeleted(true);
+            m.setContent(QString());
+        });
+    } else {
+        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), toUserId, session_->dmStoragePassword(), messageId.toLongLong());
+    }
+
+    if (toUserId == session_->currentDmPeerId())
+        uiController_->getMessageModel()->deleteMessage(messageId, false);
+}
+
+void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
+                                                   const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
+    if (session_->dmAccountId().isEmpty()) return;
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword());
+        QString plaintext = DmMessageCrypto::decrypt(dmSession.sessionKey, ciphertext, nonce,
+            fromUserId, QString::number(session_->user().userId()), timestampMs);
+        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+
+        if (dmSession.ephemeral) {
+            session_->updateEphemeralMessage(fromUserId, messageId, [&](Message& m) {
+                m.setContent(plaintext);
+                m.setEdited(true);
+                m.setEditedAt(QDateTime::currentDateTime());
+            });
+        } else {
+            DmHistoryStore::editMessage(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), messageId.toLongLong(), plaintext);
+        }
+
+        if (fromUserId == session_->currentDmPeerId())
+            uiController_->getMessageModel()->editMessage(messageId, plaintext);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to decrypt DM edit from" << fromUserId << ":" << e.what();
+    }
+}
+
+void DmMessageController::onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId) {
+    if (session_->dmAccountId().isEmpty()) return;
+
+    bool ephemeral = false;
+    if (DmSessionStore::exists(session_->dmAccountId(), fromUserId)) {
+        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword()).ephemeral; }
+        catch (const std::exception&) {}
+    }
+
+    if (ephemeral) {
+        session_->updateEphemeralMessage(fromUserId, messageId, [](Message& m) {
+            m.setDeleted(true);
+            m.setContent(QString());
+        });
+    } else {
+        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), messageId.toLongLong());
+    }
+
+    if (fromUserId == session_->currentDmPeerId())
+        uiController_->getMessageModel()->deleteMessage(messageId, false);
+}
+
+} // namespace synapsys::controller
