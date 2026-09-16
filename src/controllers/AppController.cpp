@@ -52,10 +52,9 @@ AppController::AppController(
 
     serverListModel = new ServerListModel(serverManager, this);
 
-    dmIdentityController_ = new DmIdentityController(session_, messageController, socketManager, this);
-    dmSessionController_  = new DmSessionController(session_, messageController, uiController, socketManager,
-                                                      dmIdentityController_, prompts_, ui, this);
-    dmMessageController_  = new DmMessageController(session_, messageController, uiController, socketManager, prompts_, this);
+    dmIdentityController_     = new DmIdentityController(session_, messageController, socketManager, this);
+    dmSessionController_      = new DmSessionController(session_, messageController, uiController, socketManager, dmIdentityController_, prompts_, ui, this);
+    dmMessageController_      = new DmMessageController(session_, messageController, uiController, socketManager, prompts_, this);
     dmConversationController_ = new DmConversationController(session_, messageController, uiController, ui, this);
 }
 
@@ -79,14 +78,18 @@ void AppController::connectSignals() {
             dmIdentityController_->ensureDmIdentity(user.accountId(), pendingPlaintextPassword_, false);
             pendingPlaintextPassword_.fill(QChar(u'0'));
             pendingPlaintextPassword_.clear();
-        });
+        }
+    );
+
     connect(messageController, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
             Q_UNUSED(user);
             dmIdentityController_->ensureDmIdentity(accountId, pendingPlaintextPassword_, true);
             pendingPlaintextPassword_.fill(QChar(u'0'));
             pendingPlaintextPassword_.clear();
-        });
+        }
+    );
+
     connect(messageController, &MessageController::loginFailed,
         this, [this](const QString&) {
             if (pendingRememberFlag_) {
@@ -98,43 +101,43 @@ void AppController::connectSignals() {
             pendingRememberServerId_.clear();
             pendingPlaintextPassword_.fill(QChar(u'0'));
             pendingPlaintextPassword_.clear();
-        });
+        }
+    );
 
     // --- Channels & messaging -------------------------------------------------
     connect(uiController, &UiController::requestChannelUpdate,
-            this, &AppController::handleChannelsUpdate);
+        this, &AppController::handleChannelsUpdate);
     connect(uiController, &UiController::emojiSelected,
-            this, [this](const QString& glyph) {
-                ui->inputMessage->insertEmoji(glyph);
-            });
+        this, [this](const QString& glyph) {
+            ui->inputMessage->insertEmoji(glyph);
+        }
+    );
     connect(uiController, &UiController::requestUserManagementAction,
-            this, &AppController::sendUserManagementAction);
-
+        this, &AppController::sendUserManagementAction);
     connect(ui->inputMessage, &DynQTextEdit::enterPressed,
-            this, &AppController::sendMessage);
+        this, &AppController::sendMessage);
     connect(ui->inputMessage, &DynQTextEdit::geometryAdjusted,
-            ui->listMessages, [=] {
-                ui->listMessages->doItemsLayout();
-                ui->listMessages->scrollToBottom();
-            });
+        ui->listMessages, [=] {
+            ui->listMessages->doItemsLayout();
+            ui->listMessages->scrollToBottom();
+        }
+    );
     if (auto* dyn = qobject_cast<DynQTextEdit*>(ui->inputMessage)) {
         connect(dyn, &DynQTextEdit::escapePressed,
                 this, &AppController::cancelMessageEdit);
     }
     connect(ui->inputMessage, &QTextEdit::textChanged, this, &AppController::onInputTextChanged);
-
-    connect(ui->channelTree->selectionModel(),
-            &QItemSelectionModel::currentChanged,
+    connect(ui->channelTree->selectionModel(), &QItemSelectionModel::currentChanged,
             this, &AppController::onChannelSelected);
-
     connect(ui->listMessages->verticalScrollBar(), &QScrollBar::valueChanged,
         this, [this](int value) {
             if (value == ui->listMessages->verticalScrollBar()->minimum()) {
                 this->requestMoreMessages();
             }
-        });
-
-    connect(messageController, &MessageController::typingStatusChanged, this, &AppController::onTypingStatusChanged);
+        }
+    );
+    connect(messageController, &MessageController::typingStatusChanged,
+        this, &AppController::onTypingStatusChanged);
 
     auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
     connect(delegate, &UiMessageDelegate::editRequested,
@@ -153,12 +156,13 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::bulkMoveMessagesRequested,
         this, &AppController::handleBulkMoveMessages);
     connect(messageController, &MessageController::bulkMessagesChanged,
-    this, [this](const QString& channelId) {
-        if (!channelId.isEmpty() && channelId.toULongLong() == session_->currentChannelId()) {
-            uiController->getMessageModel()->clear();
-            loadMessagesForChannel(session_->currentChannelId());
+        this, [this](const QString& channelId) {
+            if (!channelId.isEmpty() && channelId.toULongLong() == session_->currentChannelId()) {
+                uiController->getMessageModel()->clear();
+                loadMessagesForChannel(session_->currentChannelId());
+            }
         }
-    });
+    );
 
     // --- Server list & connectivity --------------------------------------------
     ui->serverListView->setModel(serverListModel);
@@ -170,7 +174,7 @@ void AppController::connectSignals() {
         this, &AppController::onServerContextMenuRequested);
 
     connect(ui->btnRecover, &QPushButton::clicked,
-            this, &AppController::openRecoveryDialog);
+        this, &AppController::openRecoveryDialog);
 
     connect(ui->btnAddServer, &QPushButton::clicked, this, [this]() {
         ui::AddServerDialog dialog(mainWindow);
@@ -219,7 +223,8 @@ void AppController::connectSignals() {
             pendingAddServerId_.clear();
             pendingAddHost_.clear();
             pendingAddPort_ = 0;
-        });
+        }
+    );
 
     connect(socketManager, &SocketManager::serverIdentityChanged,
         this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
@@ -228,7 +233,8 @@ void AppController::connectSignals() {
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.body")
                     .arg(serverId).arg(oldFp).arg(newFp)
             );
-        });
+        }
+    );
 
     connect(socketManager, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
         serverManager.setIcon(serverId, iconBase64);
@@ -442,7 +448,8 @@ void AppController::openRecoveryDialog() {
                      const QString& code,
                      const QString& newHash) {
             socketManager->sendBackupCodeRecovery(accountId, code, newHash);
-        });
+        }
+    );
 
     connect(&dialog, &RecoveryDialog::seedPhraseRecoveryRequested,
         this, [this](const QString& accountId,
@@ -451,7 +458,8 @@ void AppController::openRecoveryDialog() {
                      const QString& newHash) {
             socketManager->sendSeedPhraseRecoveryRequest(
                 accountId, username, phrase, newHash);
-        });
+        }
+    );
 
     dialog.exec();
 }
