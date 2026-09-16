@@ -26,6 +26,8 @@
 #include "src/ui/components/models/ServerListModel.h"
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/i18n/TranslationManager.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/prompts/IUserPrompts.h"
 #include <QTimer>
 #include <QMap>
 #include <QSettings>
@@ -66,6 +68,8 @@ public:
         i18n::TranslationManager* translationManager,
         MessageController* messageController,
         SocketManager*     socketManager,
+        session::ClientSession* session,
+        ui::IUserPrompts*  prompts,
         QMainWindow*       mainWindow,
         QObject*           parent = nullptr
     );
@@ -89,28 +93,13 @@ public:
         bool mailboxEnabled = true;
     };
 
-    QString dmAccountId_;
-    QString dmStoragePassword_;   // kept resident for the session, same as the private keys are
     PrekeyService::PrekeyBundle dmPrekeyBundle_;
     QHash<QString, PendingIncomingDmRequest> pendingIncomingDmRequests_;
     QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
 
-    QString currentDmPeerId_;
     DmConversationsModel* dmConversationsModel = nullptr;
 
     void connectSignals();
-
-    /**
-     * @brief Returns a reference to the current user.
-     *        EventHandler needs this to update it on login.
-     */
-    User& currentUser() { return currentUser_; }
-
-    /**
-     * @brief Returns a reference to the current channel ID.
-     *        EventHandler needs this for history filtering.
-     */
-    uint64_t& currentChannelId() { return currentChannelId_; }
 
 public slots:
     void handleLogin();
@@ -154,14 +143,10 @@ private:
     i18n::TranslationManager* translationManager = nullptr;
     MessageController* messageController;
     SocketManager*     socketManager;
+    session::ClientSession* session_ = nullptr;
+    ui::IUserPrompts*  prompts_ = nullptr;
     QMainWindow*       mainWindow;
     ServerManager      serverManager;
-
-    /** @brief Currently authenticated user. */
-    User     currentUser_;
-
-    /** @brief Identifier of the currently selected channel. */
-    uint64_t currentChannelId_ = 0;
 
     /** @brief Profile editor dialog — owned here, not in MainWindow. */
     EditProfileDialog* editProfileDialog = nullptr;
@@ -206,10 +191,6 @@ private:
     QString pendingRememberServerId_;
 
     QString pendingPlaintextPassword_;
-    QByteArray dmDhPublicKey_;
-    QByteArray dmDhPrivateKey_;
-    QByteArray dmSignPublicKey_;
-    QByteArray dmSignPrivateKey_;
 
     QHash<QString, bool> pendingOutgoingRequestEphemeral_;
 
@@ -241,4 +222,4 @@ private:
     void onUsersRosterChanged();
 };
 
-} // namespace nerv::controller
+} // namespace synapsys::controller

@@ -11,9 +11,12 @@
 #include "src/controllers/UiController.h"
 #include "src/controllers/MessageController.h"
 #include "src/network/SocketManager.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/prompts/QtUserPrompts.h"
 #include "src/model/User.h"
 #include "src/i18n/TranslationManager.h"
 #include <QMainWindow>
+#include <memory>
 
 using synapsys::model::User;
 using synapsys::controller::AppController;
@@ -40,6 +43,12 @@ private:
     synapsys::i18n::TranslationManager* translationManager = nullptr;
     synapsys::theme::ThemeManager* themeManager = nullptr;
     Ui::MainWindow*    ui;
+
+    // Declared before the controllers: members are initialised in declaration
+    // order and every controller below takes these in its constructor.
+    synapsys::session::ClientSession*             session;
+    std::unique_ptr<synapsys::ui::QtUserPrompts>  prompts;
+
     UiController*      uiController;
     MessageController* messageController;
     SocketManager*     socketManager;

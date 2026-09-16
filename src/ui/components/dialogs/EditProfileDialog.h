@@ -49,7 +49,7 @@ public:
      * @param socketManager Reference to the SocketManager used for sending updates.
      * @param parent Optional parent QWidget.
      */
-    explicit EditProfileDialog(User& user, SocketManager& socketManager, QWidget *parent = nullptr);
+    explicit EditProfileDialog(const User& user, SocketManager& socketManager, QWidget *parent = nullptr);
 
     /**
      * @brief Destroys the dialog and cleans up UI resources.
@@ -81,7 +81,7 @@ private:
     Ui::EditProfileDialog *ui;
 
     /** @brief Reference to the current user. */
-    User& currentUser;
+    const User& currentUser;
 
     /** @brief Reference to the socket manager for server communication. */
     SocketManager& socketManager;

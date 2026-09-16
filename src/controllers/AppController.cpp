@@ -1,5 +1,8 @@
 #include "AppController.h"
 
+#include "src/session/ClientSession.h"
+#include "src/ui/prompts/IUserPrompts.h"
+
 #include <memory>
 
 #include "ui_mainwindow.h"
@@ -8,7 +11,7 @@
 #include "src/ui/components/dialogs/RecoveryDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/dialogs/ChannelManagerDialog.h"
-#include <QMessageBox>
+#include <QPushButton>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDebug>
@@ -43,6 +46,8 @@ AppController::AppController(
     i18n::TranslationManager* translationManager,
     MessageController* messageController,
     SocketManager*     socketManager,
+    session::ClientSession* session,
+    ui::IUserPrompts*  prompts,
     QMainWindow*       mainWindow,
     QObject*           parent
 )
@@ -52,8 +57,13 @@ AppController::AppController(
       translationManager(translationManager),
       messageController(messageController),
       socketManager(socketManager),
+      session_(session),
+      prompts_(prompts),
       mainWindow(mainWindow)
 {
+    Q_ASSERT(session_);
+    Q_ASSERT(prompts_);
+
     serverListModel = new ServerListModel(serverManager, this);
     dmConversationsModel = new DmConversationsModel(this);
 }
@@ -149,9 +159,9 @@ void AppController::connectSignals() {
         this, &AppController::handleBulkMoveMessages);
     connect(messageController, &MessageController::bulkMessagesChanged,
     this, [this](const QString& channelId) {
-        if (!channelId.isEmpty() && channelId.toULongLong() == currentChannelId_) {
+        if (!channelId.isEmpty() && channelId.toULongLong() == session_->currentChannelId()) {
             uiController->getMessageModel()->clear();
-            loadMessagesForChannel(currentChannelId_);
+            loadMessagesForChannel(session_->currentChannelId());
         }
     });
 
@@ -174,8 +184,7 @@ void AppController::connectSignals() {
 
         for (const auto& s : serverManager.servers()) {
             if (s.host == dialog.host() && s.port == dialog.port()) {
-                QMessageBox::information(
-                    mainWindow,
+                prompts_->info(
                     QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
                     QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
                         .arg(s.name).arg(s.host).arg(s.port)
@@ -197,14 +206,7 @@ void AppController::connectSignals() {
 
     connect(socketManager, &SocketManager::newServerIdentityDiscovered,
         this, [this](const QString& serverId, const QString& serverName, const QString& fingerprint) {
-            auto reply = QMessageBox::question(
-                mainWindow,
-                QCoreApplication::translate("AppController", "messageBox.newServerIdentity.title"),
-                QCoreApplication::translate("AppController", "messageBox.newServerIdentity.body")
-                    .arg(serverName).arg(fingerprint)
-            );
-
-            bool trusted = (reply == QMessageBox::Yes);
+            const bool trusted = prompts_->confirmNewServerIdentity(serverName, fingerprint);
 
             if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
                 serverManager.addWithId(serverId, serverName, pendingAddHost_, pendingAddPort_);
@@ -226,8 +228,7 @@ void AppController::connectSignals() {
 
     connect(socketManager, &SocketManager::serverIdentityChanged,
         this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
-            QMessageBox::critical(
-                mainWindow,
+            prompts_->error(
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.title"),
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.body")
                     .arg(serverId).arg(oldFp).arg(newFp)
@@ -251,20 +252,15 @@ void AppController::connectSignals() {
 
     connect(uiController, &UiController::requestStartDm,
     this, [this](const QString& userId, const QString& /*username*/) {
-        if (DmSessionStore::exists(dmAccountId_, userId) || pendingOutgoingDmRequests_.contains(userId)) {
+        if (DmSessionStore::exists(session_->dmAccountId(), userId) || pendingOutgoingDmRequests_.contains(userId)) {
             switchToDmConversation(userId);
             return;
         }
 
-        QMessageBox box(mainWindow);
-        box.setWindowTitle(tr("Send Direct Message"));
-        box.setText(tr("Send messages in ephemeral or normal mode?"));
-        QPushButton* ephemeralBtn = box.addButton(tr("Ephemeral"), QMessageBox::AcceptRole);
-        box.addButton(tr("Normal"), QMessageBox::RejectRole);
-        box.exec();
+        const auto mode = prompts_->askDmMode(usernameForUserId(userId));
+        if (!mode) return;   // dismissed: do not send a request
 
-        bool ephemeral = (box.clickedButton() == ephemeralBtn);
-        startDmRequest(userId, ephemeral);
+        startDmRequest(userId, *mode == ui::DmMode::Ephemeral);
     });
 
     connect(messageController, &MessageController::prekeyBundleReceived,
@@ -275,15 +271,15 @@ void AppController::connectSignals() {
         pendingOutgoingRequestEphemeral_.remove(userId);
         dmConversationsModel->removeConversation(userId);
 
-        if (userId == currentDmPeerId_) {
-            currentDmPeerId_.clear();
+        if (userId == session_->currentDmPeerId()) {
+            session_->setCurrentDmPeerId(QString());
             switchToFirstAvailableChannel();
         }
 
         QString reason = (error == "RATE_LIMITED")
             ? tr("Too many requests — please wait a moment and try again.")
             : tr("Couldn't start a DM with this user right now.");
-        QMessageBox::warning(mainWindow, tr("Direct Message Request Failed"), reason);
+        prompts_->warn( tr("Direct Message Request Failed"), reason);
     });
 
     connect(messageController, &MessageController::dmIdentityReceived,
@@ -335,8 +331,7 @@ void AppController::handleLogin() {
     const QString password = ui->inputPass->text();
 
     if (username.isEmpty() || password.isEmpty()) {
-        QMessageBox::warning(
-            mainWindow,
+        prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.missingLoginFields.title"),
             QCoreApplication::translate("AppController", "messageBox.missingLoginFields.body")
         );
@@ -346,8 +341,7 @@ void AppController::handleLogin() {
     const QString serverId = selectedServerId();
     model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
-        QMessageBox::warning(
-            mainWindow,
+        prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.noServerSelected.title"),
             QCoreApplication::translate("AppController", "messageBox.noServerSelected.body")
         );
@@ -375,8 +369,7 @@ void AppController::handleLogin() {
 
 void AppController::handleRegister(const QString& username, const QString& password, const QString& inviteCode) {
     if (username.isEmpty() || password.isEmpty() || inviteCode.isEmpty()) {
-        QMessageBox::warning(
-            mainWindow,
+        prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.missingRegisterFields.title"),
             QCoreApplication::translate("AppController", "messageBox.missingRegisterFields.body")
         );
@@ -386,7 +379,7 @@ void AppController::handleRegister(const QString& username, const QString& passw
     const QString serverId = selectedServerId();
     model::SavedServer server;
     if (serverId.isEmpty() || !serverManager.find(serverId, server)) {
-        QMessageBox::warning(mainWindow,
+        prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.noServerSelected.title"),
             QCoreApplication::translate("AppController", "messageBox.noServerSelected.body")
         );
@@ -414,8 +407,7 @@ void AppController::openRegisterDialog() {
 
 void AppController::sendMessage() {
     if (!socketManager->isConnected()) {
-        QMessageBox::warning(
-            mainWindow,
+        prompts_->warn(
                 QCoreApplication::translate("AppController", "messageBox.messageSendErrorNotConnected.title"),
                 QCoreApplication::translate("AppController", "messageBox.messageSendErrorNotConnected.body")
             );
@@ -426,7 +418,7 @@ void AppController::sendMessage() {
     if (content.isEmpty()) return;
 
     if (isEditingMessage_) {
-        if (!currentDmPeerId_.isEmpty()) {
+        if (!session_->currentDmPeerId().isEmpty()) {
             sendDmMessageEdit(editingMessageId_, editingChannelId_, content);
         } else {
             sendMessageEdit(editingMessageId_, editingChannelId_, content);
@@ -435,15 +427,14 @@ void AppController::sendMessage() {
         return;
     }
 
-    if (!currentDmPeerId_.isEmpty()) {
-        sendDmMessage(currentDmPeerId_, content);
+    if (!session_->currentDmPeerId().isEmpty()) {
+        sendDmMessage(session_->currentDmPeerId(), content);
         ui->inputMessage->clear();
         return;
     }
 
-    if (currentChannelId_ == 0) {
-        QMessageBox::information(
-            mainWindow,
+    if (session_->currentChannelId() == 0) {
+        prompts_->info(
             "No channel",
             "Please select a channel first."
         );
@@ -451,12 +442,12 @@ void AppController::sendMessage() {
     }
 
     socketManager->sendMessage(
-        Message(currentUser_.username(), content, QString::number(currentChannelId_))
+        Message(session_->user().username(), content, QString::number(session_->currentChannelId()))
     );
 
     if (amTyping_) {
         amTyping_ = false;
-        socketManager->sendTypingStatus(QString::number(currentChannelId_), false);
+        socketManager->sendTypingStatus(QString::number(session_->currentChannelId()), false);
         if (typingIdleTimer_) typingIdleTimer_->stop();
     }
 
@@ -473,10 +464,6 @@ void AppController::disconnectFromServer() {
     amTyping_ = false;
     if (typingIdleTimer_) typingIdleTimer_->stop();
 
-    if (!dmDhPrivateKey_.isEmpty())   sodium_memzero(dmDhPrivateKey_.data(), dmDhPrivateKey_.size());
-    if (!dmSignPrivateKey_.isEmpty()) sodium_memzero(dmSignPrivateKey_.data(), dmSignPrivateKey_.size());
-    if (!dmStoragePassword_.isEmpty()) dmStoragePassword_.fill(QChar(u'0'));
-
     for (auto& opk : dmPrekeyBundle_.oneTimePrekeys)
         if (!opk.privateKey.isEmpty()) sodium_memzero(opk.privateKey.data(), opk.privateKey.size());
     if (!dmPrekeyBundle_.currentSpk.privateKey.isEmpty())
@@ -484,12 +471,6 @@ void AppController::disconnectFromServer() {
     if (!dmPrekeyBundle_.previousSpk.privateKey.isEmpty())
         sodium_memzero(dmPrekeyBundle_.previousSpk.privateKey.data(), dmPrekeyBundle_.previousSpk.privateKey.size());
 
-    dmDhPrivateKey_.clear();
-    dmDhPublicKey_.clear();
-    dmSignPrivateKey_.clear();
-    dmSignPublicKey_.clear();
-    dmStoragePassword_.clear();
-    dmAccountId_.clear();
     dmPrekeyBundle_ = PrekeyService::PrekeyBundle();
 
     // --- DM negotiation / session state: none of this survives a logout ---
@@ -502,13 +483,14 @@ void AppController::disconnectFromServer() {
     pendingOutgoingRequestEphemeral_.clear();
     ephemeralMessageCache_.clear();
     ephemeralDividerShown_.clear();
-    currentDmPeerId_.clear();
     dmConversationsModel->removeRows(0, dmConversationsModel->rowCount());
 
     socketManager->disconnectFromServer();
     uiController->getMessageModel()->clear();
-    currentUser_      = User();
-    currentChannelId_ = 0;
+
+    // Drops user, channel, DM peer and scrubs the DM identity + storage password.
+    session_->clear();
+
     uiController->showAuthUI();
 }
 
@@ -548,7 +530,7 @@ void AppController::onChannelSelected(
 {
     Q_UNUSED(previous)
 
-    currentDmPeerId_.clear();
+    session_->setCurrentDmPeerId(QString());
     ui->dmConversationsView->clearSelection();
 
     dynamic_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate())->setDmContext(false);
@@ -577,15 +559,15 @@ void AppController::onChannelSelected(
     }
 
     const uint64_t newId = idStr.toULongLong();
-    if (newId == 0 || newId == currentChannelId_) return;
+    if (newId == 0 || newId == session_->currentChannelId()) return;
 
-    currentChannelId_ = newId;
+    session_->setCurrentChannelId(newId);
     clearTypingIndicators();
     ui->inputMessage->setEnabled(true);
     ui->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInput.text")
     );
-    messageController->setCurrentChannelId(QString::number(currentChannelId_));
+    messageController->setCurrentChannelId(QString::number(session_->currentChannelId()));
     uiController->getMessageModel()->clear();
     cancelMessageEdit();
     loadMessagesForChannel(newId);
@@ -609,7 +591,7 @@ void AppController::handleChannelsUpdate(const QByteArray& payload) {
 
 void AppController::onChangeProfileTriggered() {
     if (!editProfileDialog) {
-        editProfileDialog = new EditProfileDialog(currentUser_, *socketManager, mainWindow);
+        editProfileDialog = new EditProfileDialog(session_->user(), *socketManager, mainWindow);
         connect(editProfileDialog, &QDialog::destroyed, this, [this]() {
             editProfileDialog = nullptr;
         });
@@ -659,13 +641,13 @@ void AppController::sendMessageDelete(
 }
 
 void AppController::requestMoreMessages() {
-    if (!socketManager->isConnected() || currentChannelId_ == 0) return;
+    if (!socketManager->isConnected() || session_->currentChannelId() == 0) return;
 
     QString oldest = uiController->getMessageModel()->oldestMessageId();
     if (oldest.isEmpty()) return;
 
     QJsonObject req;
-    req["channelId"] = QString::number(currentChannelId_);
+    req["channelId"] = QString::number(session_->currentChannelId());
     req["before"]    = oldest;
     req["limit"]     = 50;
 
@@ -694,7 +676,7 @@ void AppController::loadMessagesForChannel(uint64_t channelId) {
 void AppController::resetToNoChannelState() {
     cancelMessageEdit();
     clearTypingIndicators();
-    currentChannelId_ = 0;
+    session_->setCurrentChannelId(0);
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
     ui->inputMessage->setEnabled(false);
@@ -709,7 +691,7 @@ void AppController::beginMessageEdit(const QModelIndex& index) {
     if (index.data(UiMessageModel::DeletedRole).toBool()) return;
 
     editingMessageId_ = index.data(UiMessageModel::MessageIdRole).toString();
-    editingChannelId_ = QString::number(currentChannelId_);
+    editingChannelId_ = QString::number(session_->currentChannelId());
     isEditingMessage_ = true;
 
     auto* dyn = qobject_cast<DynQTextEdit*>(ui->inputMessage);
@@ -767,28 +749,25 @@ void AppController::onServerContextMenuRequested(const QPoint& pos) {
     QAction* chosen = menu.exec(ui->serverListView->viewport()->mapToGlobal(pos));
 
     if (chosen == removeAction) {
-        auto reply = QMessageBox::question(
-            mainWindow,
+        const bool confirmed = prompts_->confirm(
             QCoreApplication::translate("AppController", "messageBox.removeServer.title"),
             QCoreApplication::translate("AppController", "messageBox.removeServer.body")
                 .arg(serverName)
         );
-        if (reply == QMessageBox::Yes) {
+        if (confirmed) {
             serverManager.remove(serverId);
             socketManager->forgetServerIdentity(serverId);
             populateServerList();
         }
     } else if (chosen == retrustAction) {
-        auto reply = QMessageBox::question(
-            mainWindow,
+        const bool confirmed = prompts_->confirm(
             QCoreApplication::translate("AppController", "messageBox.retrustServer.title"),
             QCoreApplication::translate("AppController", "messageBox.retrustServer.body")
-                    .arg(serverName)
+                .arg(serverName)
         );
-        if (reply == QMessageBox::Yes) {
+        if (confirmed) {
             socketManager->forgetServerIdentity(serverId);
-            QMessageBox::information(
-                mainWindow,
+            prompts_->info(
                 QCoreApplication::translate("AppController", "messageBox.trustCleared.title"),
                 QCoreApplication::translate("AppController", "messageBox.trustCleared.body")
                     .arg(serverName)
@@ -798,8 +777,8 @@ void AppController::onServerContextMenuRequested(const QPoint& pos) {
 }
 
 void AppController::onInputTextChanged() {
-    if (currentChannelId_ == 0) return;
-    const QString channelIdStr = QString::number(currentChannelId_);
+    if (session_->currentChannelId() == 0) return;
+    const QString channelIdStr = QString::number(session_->currentChannelId());
     const bool empty = ui->inputMessage->toPlainText().trimmed().isEmpty();
 
     if (empty) {
@@ -820,9 +799,9 @@ void AppController::onInputTextChanged() {
         typingIdleTimer_ = new QTimer(this);
         typingIdleTimer_->setSingleShot(true);
         connect(typingIdleTimer_, &QTimer::timeout, this, [this]() {
-            if (amTyping_ && currentChannelId_ != 0) {
+            if (amTyping_ && session_->currentChannelId() != 0) {
                 amTyping_ = false;
-                socketManager->sendTypingStatus(QString::number(currentChannelId_), false);
+                socketManager->sendTypingStatus(QString::number(session_->currentChannelId()), false);
             }
         });
     }
@@ -830,8 +809,8 @@ void AppController::onInputTextChanged() {
 }
 
 void AppController::onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping) {
-    if (channelId.toULongLong() != currentChannelId_) return; // only care about the active channel
-    if (username == currentUser_.username()) return; // ignore self, defensive
+    if (channelId.toULongLong() != session_->currentChannelId()) return; // only care about the active channel
+    if (username == session_->user().username()) return; // ignore self, defensive
 
     if (isTyping) {
         if (!remoteTypingTimers_.contains(username)) {
@@ -885,17 +864,16 @@ void AppController::clearTypingIndicators() {
 
 void AppController::confirmAndDeleteMessage(const QModelIndex& index) {
     QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-    auto reply = QMessageBox::question(
-        mainWindow,
-        QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
-        QCoreApplication::translate("AppController", "messageBox.deleteMessage.body")
-    );
-    if (reply != QMessageBox::Yes) return;
+    if (!prompts_->confirm(
+            QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
+            QCoreApplication::translate("AppController", "messageBox.deleteMessage.body"))) {
+        return;
+    }
 
-    if (!currentDmPeerId_.isEmpty())
-        sendDmMessageDelete(currentDmPeerId_, messageId);
+    if (!session_->currentDmPeerId().isEmpty())
+        sendDmMessageDelete(session_->currentDmPeerId(), messageId);
     else
-        sendMessageDelete(messageId, QString::number(currentChannelId()));
+        sendMessageDelete(messageId, QString::number(session_->currentChannelId()));
 }
 
 void AppController::onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous) {
@@ -1015,15 +993,15 @@ void AppController::ensureDmIdentity(const QString& accountId, bool isNewAccount
             ? DmIdentityService::generateAndStore(accountId, password)
             : DmIdentityService::load(accountId, password);
 
-        dmDhPublicKey_    = identity.dhPublicKey;
-        dmDhPrivateKey_   = identity.dhPrivateKey;
-        dmSignPublicKey_  = identity.signPublicKey;
-        dmSignPrivateKey_ = identity.signPrivateKey;
-        dmAccountId_        = accountId;
-        dmStoragePassword_  = password;
+        session_->setDmIdentity(accountId, password, session::DmIdentity{
+            identity.dhPublicKey,
+            identity.dhPrivateKey,
+            identity.signPublicKey,
+            identity.signPrivateKey
+        });
 
         socketManager->uploadDmIdentityKeys(
-            QString::fromLatin1(dmDhPublicKey_.toHex()), dmSignPublicKey_
+            QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()), session_->dmIdentity().signPublicKey
         );
 
         ensurePrekeys(accountId, password, isFirstTimeIdentity);
@@ -1035,13 +1013,13 @@ void AppController::ensureDmIdentity(const QString& accountId, bool isNewAccount
 void AppController::ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity) {
     try {
         if (isFirstTimeIdentity || !PrekeyService::exists(accountId)) {
-            dmPrekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(dmSignPrivateKey_);
+            dmPrekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
             dmPrekeyBundle_.oneTimePrekeys = PrekeyService::generateOneTimePrekeys();
         } else {
             dmPrekeyBundle_ = PrekeyService::load(accountId, password);
             if (PrekeyService::needsRotation(dmPrekeyBundle_.currentSpk)) {
                 dmPrekeyBundle_.previousSpk = dmPrekeyBundle_.currentSpk;
-                dmPrekeyBundle_.currentSpk  = PrekeyService::generateSignedPrekey(dmSignPrivateKey_);
+                dmPrekeyBundle_.currentSpk  = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
             }
         }
 
@@ -1053,9 +1031,9 @@ void AppController::ensurePrekeys(const QString& accountId, const QString& passw
 }
 
 void AppController::startDmRequest(const QString& targetUserId, bool ephemeral) {
-    if (targetUserId.isEmpty() || targetUserId == QString::number(currentUser_.userId())) return;
+    if (targetUserId.isEmpty() || targetUserId == QString::number(session_->user().userId())) return;
 
-    if (DmSessionStore::exists(dmAccountId_, targetUserId) || pendingOutgoingDmRequests_.contains(targetUserId)) {
+    if (DmSessionStore::exists(session_->dmAccountId(), targetUserId) || pendingOutgoingDmRequests_.contains(targetUserId)) {
         switchToDmConversation(targetUserId);
         return;
     }
@@ -1095,7 +1073,7 @@ void AppController::onPrekeyBundleReceived(
         );
 
         DmHandshakeService::HandshakeResult result = DmHandshakeService::initiateHandshake(
-            dmDhPrivateKey_, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey
+            session_->dmIdentity().dhPrivateKey, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey
         );
 
         pendingOutgoingDmRequests_[userId] = { result.sessionKey, ephemeral };
@@ -1116,15 +1094,10 @@ void AppController::onDmRequestReceived(
 
     QString displayName = usernameForUserId(fromUserId);
 
-    QMessageBox box(mainWindow);
-    box.setWindowTitle(tr("Direct Message Request"));
-    box.setText(tr("%1 has requested to send you messages in %2 mode. Accept?")
-        .arg(displayName, ephemeral ? tr("ephemeral") : tr("normal")));
-    QPushButton* acceptBtn = box.addButton(tr("Accept"), QMessageBox::AcceptRole);
-    box.addButton(tr("Reject"), QMessageBox::RejectRole);
-    box.exec();
+    const bool accepted = prompts_->askAcceptDmRequest(
+        displayName, ephemeral ? ui::DmMode::Ephemeral : ui::DmMode::Normal);
 
-    if (box.clickedButton() == acceptBtn) {
+    if (accepted) {
         socketManager->requestDmIdentity(fromUserId);
     } else {
         pendingIncomingDmRequests_.remove(fromUserId);
@@ -1181,14 +1154,14 @@ void AppController::onDmIdentityReceived(
 
     try {
         QByteArray sessionKey = DmHandshakeService::completeAsResponder(
-            dmDhPrivateKey_, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
+            session_->dmIdentity().dhPrivateKey, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
         );
 
-        DmSessionStore::store(dmAccountId_, userId, dmStoragePassword_, sessionKey, p.ephemeral);
+        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmStoragePassword(), sessionKey, p.ephemeral);
 
         if (p.hasOpk) {
             PrekeyService::consumeOneTimePrekey(dmPrekeyBundle_, p.opkKeyId);
-            PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
+            PrekeyService::store(session_->dmAccountId(), session_->dmStoragePassword(), dmPrekeyBundle_);
         }
 
         QString displayName = usernameForUserId(userId);
@@ -1196,7 +1169,7 @@ void AppController::onDmIdentityReceived(
             userId, displayName, DmConversationsModel::SessionState::Active, p.ephemeral
         );
 
-        if (p.ephemeral && userId == currentDmPeerId_ && !ephemeralDividerShown_.contains(userId)) {
+        if (p.ephemeral && userId == session_->currentDmPeerId() && !ephemeralDividerShown_.contains(userId)) {
             insertDmDivider("── Ephemeral session — nothing here is saved ──");
             ephemeralDividerShown_.insert(userId);
         }
@@ -1211,21 +1184,21 @@ void AppController::onDmIdentityReceived(
 
 void AppController::onPrekeyCountReceived(int count) {
     static constexpr int kReplenishThreshold = 20;
-    if (count >= kReplenishThreshold || dmAccountId_.isEmpty() || dmStoragePassword_.isEmpty()) return;
+    if (count >= kReplenishThreshold || session_->dmAccountId().isEmpty() || session_->dmStoragePassword().isEmpty()) return;
 
     auto fresh = PrekeyService::generateOneTimePrekeys(PrekeyService::kOpkBatchSize - count);
     dmPrekeyBundle_.oneTimePrekeys += fresh;
-    PrekeyService::store(dmAccountId_, dmStoragePassword_, dmPrekeyBundle_);
+    PrekeyService::store(session_->dmAccountId(), session_->dmStoragePassword(), dmPrekeyBundle_);
     socketManager->uploadPrekeys(dmPrekeyBundle_.currentSpk, fresh);
 }
 
 void AppController::sendDmMessage(const QString& toUserId, const QString& plaintext) {
-    if (toUserId.isEmpty() || plaintext.isEmpty() || dmAccountId_.isEmpty()) return;
+    if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return;
 
-    QString ownUserId = QString::number(currentUser_.userId());
+    QString ownUserId = QString::number(session_->user().userId());
 
     try {
-        DmSessionStore::Session session = DmSessionStore::load(dmAccountId_, toUserId, dmStoragePassword_);
+        DmSessionStore::Session session = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword());
         qint64 timestampMs = QDateTime::currentMSecsSinceEpoch();
 
         DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
@@ -1235,25 +1208,25 @@ void AppController::sendDmMessage(const QString& toUserId, const QString& plaint
 
         socketManager->sendDmMessage(toUserId, enc.ciphertext, enc.nonce, timestampMs);
 
-        Message msg(currentUser_.username(), plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
+        Message msg(session_->user().username(), plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
         msg.setId(QString::number(timestampMs));
-        msg.setUserId(currentUser_.userId());
+        msg.setUserId(session_->user().userId());
 
         if (session.ephemeral) {
             ephemeralMessageCache_[toUserId].push_back(msg);
         } else {
-            DmHistoryStore::appendMessage(dmAccountId_, toUserId, dmStoragePassword_,
+            DmHistoryStore::appendMessage(session_->dmAccountId(), toUserId, session_->dmStoragePassword(),
                 { ownUserId, toUserId, plaintext, timestampMs });
         }
 
         dmConversationsModel->setLastMessagePreview(toUserId, plaintext.left(60), false);
 
-        if (toUserId == currentDmPeerId_) {
+        if (toUserId == session_->currentDmPeerId()) {
             uiController->getMessageModel()->addMessage(msg);
         }
     } catch (const std::exception& e) {
         qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
-        QMessageBox::warning(mainWindow, tr("Message Not Sent"),
+        prompts_->warn( tr("Message Not Sent"),
             tr("No active session with this user — right-click their conversation to send a new request."));
     }
 }
@@ -1262,13 +1235,13 @@ void AppController::onDmMessageReceived(
     const QString& fromUserId, const QByteArray& ciphertext,
     const QByteArray& nonce, qint64 timestampMs)
 {
-    if (dmAccountId_.isEmpty()) return;
+    if (session_->dmAccountId().isEmpty()) return;
 
     try {
-        DmSessionStore::Session session = DmSessionStore::load(dmAccountId_, fromUserId, dmStoragePassword_);
+        DmSessionStore::Session session = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword());
         QString plaintext = DmMessageCrypto::decrypt(
             session.sessionKey, ciphertext, nonce,
-            fromUserId, QString::number(currentUser_.userId()), timestampMs
+            fromUserId, QString::number(session_->user().userId()), timestampMs
         );
         sodium_memzero(session.sessionKey.data(), session.sessionKey.size());
 
@@ -1280,11 +1253,11 @@ void AppController::onDmMessageReceived(
         if (session.ephemeral) {
             ephemeralMessageCache_[fromUserId].push_back(msg);
         } else {
-            DmHistoryStore::appendMessage(dmAccountId_, fromUserId, dmStoragePassword_,
-                { fromUserId, QString::number(currentUser_.userId()), plaintext, timestampMs });
+            DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(),
+                { fromUserId, QString::number(session_->user().userId()), plaintext, timestampMs });
         }
 
-        bool isActive = (fromUserId == currentDmPeerId_);
+        bool isActive = (fromUserId == session_->currentDmPeerId());
         dmConversationsModel->setLastMessagePreview(fromUserId, plaintext.left(60), !isActive);
 
         if (isActive) {
@@ -1297,7 +1270,7 @@ void AppController::onDmMessageReceived(
 
 void AppController::onDmMessageRejected(const QString& toUserId, const QString& reason) {
     qWarning() << "DM to" << toUserId << "rejected:" << reason;
-    if (toUserId != currentDmPeerId_) return;
+    if (toUserId != session_->currentDmPeerId()) return;
     refreshDmComposerState();
 }
 
@@ -1307,15 +1280,15 @@ void AppController::onDmRequestAccepted(const QString& fromUserId) {
     PendingOutgoingDmRequest p = pendingOutgoingDmRequests_.take(fromUserId);
 
     try {
-        DmSessionStore::store(dmAccountId_, fromUserId, dmStoragePassword_, p.sessionKey, p.ephemeral);
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), p.sessionKey, p.ephemeral);
         dmConversationsModel->setSessionState(fromUserId, DmConversationsModel::SessionState::Active);
 
-        if (p.ephemeral && fromUserId == currentDmPeerId_ && !ephemeralDividerShown_.contains(fromUserId)) {
+        if (p.ephemeral && fromUserId == session_->currentDmPeerId() && !ephemeralDividerShown_.contains(fromUserId)) {
             insertDmDivider("── Ephemeral session — nothing here is saved ──");
             ephemeralDividerShown_.insert(fromUserId);
         }
 
-        if (fromUserId == currentDmPeerId_) {
+        if (fromUserId == session_->currentDmPeerId()) {
             ui->inputMessage->setEnabled(true);
             ui->inputMessage->setPlaceholderText(
                 QCoreApplication::translate("AppController", "placeholder.messageInput.text")
@@ -1333,34 +1306,33 @@ void AppController::onDmRequestRejected(const QString& fromUserId) {
     dmConversationsModel->removeConversation(fromUserId);
     ephemeralDividerShown_.remove(fromUserId);
 
-    if (fromUserId == currentDmPeerId_) {
-        currentDmPeerId_.clear();
+    if (fromUserId == session_->currentDmPeerId()) {
+        session_->setCurrentDmPeerId(QString());
         uiController->getMessageModel()->clear();
         ui->inputMessage->setEnabled(false);
     }
 
     QString displayName = usernameForUserId(fromUserId);
-    QMessageBox::information(mainWindow, tr("Request Declined"),
+    prompts_->info( tr("Request Declined"),
         tr("%1 declined your direct message request.").arg(displayName));
 }
 
 void AppController::onDmSessionEndedByPeer(const QString& fromUserId) {
-    bool wasCurrentConversation = (fromUserId == currentDmPeerId_);
+    bool wasCurrentConversation = (fromUserId == session_->currentDmPeerId());
 
-    DmSessionStore::remove(dmAccountId_, fromUserId);
+    DmSessionStore::remove(session_->dmAccountId(), fromUserId);
     dmConversationsModel->removeConversation(fromUserId);
     ephemeralMessageCache_.remove(fromUserId);
     ephemeralDividerShown_.remove(fromUserId);
 
     QString displayName = usernameForUserId(fromUserId);
-    QMessageBox::information(
-        mainWindow,
+    prompts_->info(
         tr("Direct Message Session Ended"),
         tr("%1 has ended the direct message session with you.").arg(displayName)
     );
 
     if (wasCurrentConversation) {
-        currentDmPeerId_.clear();
+        session_->setCurrentDmPeerId(QString());
         switchToFirstAvailableChannel();
     }
 }
@@ -1368,20 +1340,20 @@ void AppController::onDmSessionEndedByPeer(const QString& fromUserId) {
 void AppController::endDmSession(const QString& peerUserId) {
     if (peerUserId.isEmpty()) return;
 
-    DmSessionStore::remove(dmAccountId_, peerUserId);
+    DmSessionStore::remove(session_->dmAccountId(), peerUserId);
     dmConversationsModel->removeConversation(peerUserId);
     ephemeralMessageCache_.remove(peerUserId);
     ephemeralDividerShown_.remove(peerUserId);
     socketManager->sendDmSessionEnd(peerUserId);
 
-    if (peerUserId == currentDmPeerId_) {
-        currentDmPeerId_.clear();
+    if (peerUserId == session_->currentDmPeerId()) {
+        session_->setCurrentDmPeerId(QString());
         switchToFirstAvailableChannel();
     }
 }
 
 void AppController::switchToDmConversation(const QString& peerUserId) {
-    if (peerUserId.isEmpty() || peerUserId == currentDmPeerId_) return;
+    if (peerUserId.isEmpty() || peerUserId == session_->currentDmPeerId()) return;
 
     dynamic_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate())->setDmContext(true);
 
@@ -1389,8 +1361,8 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
     clearTypingIndicators();
     ui->channelTree->clearSelection();
 
-    currentChannelId_ = 0;
-    currentDmPeerId_  = peerUserId;
+    session_->setCurrentChannelId(0);
+    session_->setCurrentDmPeerId(peerUserId);
     messageController->setCurrentChannelId(QString());
 
     dmConversationsModel->clearUnread(peerUserId);
@@ -1401,15 +1373,15 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
     // Persisted history survives independently of session state/mode —
     // always try to load it, for both requester and recipient.
     try {
-        auto history = DmHistoryStore::load(dmAccountId_, peerUserId, dmStoragePassword_);
-        QString ownUserId = QString::number(currentUser_.userId());
+        auto history = DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmStoragePassword());
+        QString ownUserId = QString::number(session_->user().userId());
         QList<Message> messages;
         for (const auto& m : history) {
             bool outgoing = (m.fromUserId == ownUserId);
-            QString displayName = outgoing ? currentUser_.username() : usernameForUserId(peerUserId);
+            QString displayName = outgoing ? session_->user().username() : usernameForUserId(peerUserId);
             Message msg(displayName, m.plaintext, QDateTime::fromMSecsSinceEpoch(m.timestampMs));
             msg.setId(QString::number(m.timestampMs));
-            msg.setUserId(outgoing ? currentUser_.userId() : peerUserId.toULongLong());
+            msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
             messages.push_back(msg);
         }
         uiController->getMessageModel()->setMessages(messages);
@@ -1420,11 +1392,11 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
     // Determine the *current/new* session's mode. Prefer the live session;
     // fall back to the pending outgoing request's intended mode if the
     // session hasn't been established yet (requester, pre-accept).
-    bool sessionExists = DmSessionStore::exists(dmAccountId_, peerUserId);
+    bool sessionExists = DmSessionStore::exists(session_->dmAccountId(), peerUserId);
     bool ephemeral = false;
     if (sessionExists) {
         try {
-            ephemeral = DmSessionStore::load(dmAccountId_, peerUserId, dmStoragePassword_).ephemeral;
+            ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmStoragePassword()).ephemeral;
         } catch (const std::exception&) {}
     } else if (pendingOutgoingRequestEphemeral_.contains(peerUserId)) {
         ephemeral = pendingOutgoingRequestEphemeral_.value(peerUserId);
@@ -1443,10 +1415,10 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
 void AppController::onDmDeleteHistoryRequested(const QString& peerUserId) {
     if (peerUserId.isEmpty()) return;
 
-    DmHistoryStore::remove(dmAccountId_, peerUserId);
+    DmHistoryStore::remove(session_->dmAccountId(), peerUserId);
     ephemeralMessageCache_.remove(peerUserId);
 
-    if (peerUserId == currentDmPeerId_) {
+    if (peerUserId == session_->currentDmPeerId()) {
         uiController->getMessageModel()->clear();
     }
 }
@@ -1490,9 +1462,9 @@ AppController::PeerPresence AppController::presenceForUserId(const QString& user
 }
 
 void AppController::refreshDmComposerState() {
-    if (currentDmPeerId_.isEmpty()) return;
+    if (session_->currentDmPeerId().isEmpty()) return;
 
-    bool sessionExists = DmSessionStore::exists(dmAccountId_, currentDmPeerId_);
+    bool sessionExists = DmSessionStore::exists(session_->dmAccountId(), session_->currentDmPeerId());
     if (!sessionExists) {
         ui->inputMessage->setEnabled(false);
         ui->inputMessage->setPlaceholderText(
@@ -1501,7 +1473,7 @@ void AppController::refreshDmComposerState() {
         return;
     }
 
-    PeerPresence presence = presenceForUserId(currentDmPeerId_);
+    PeerPresence presence = presenceForUserId(session_->currentDmPeerId());
     if (presence.found && !presence.online && !presence.mailboxEnabled) {
         ui->inputMessage->setEnabled(false);
         ui->inputMessage->setPlaceholderText(tr("This person isn't accepting messages while offline"));
@@ -1541,11 +1513,11 @@ void AppController::switchToFirstAvailableChannel() {
 }
 
 void AppController::sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QString& newPlaintext) {
-    if (toUserId.isEmpty() || messageId.isEmpty() || dmAccountId_.isEmpty()) return;
-    QString ownUserId = QString::number(currentUser_.userId());
+    if (toUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+    QString ownUserId = QString::number(session_->user().userId());
 
     try {
-        DmSessionStore::Session session = DmSessionStore::load(dmAccountId_, toUserId, dmStoragePassword_);
+        DmSessionStore::Session session = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword());
         qint64 editTimestampMs = QDateTime::currentMSecsSinceEpoch();
 
         DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
@@ -1559,25 +1531,25 @@ void AppController::sendDmMessageEdit(const QString& toUserId, const QString& me
             for (auto& m : cache)
                 if (m.id() == messageId) { m.setContent(newPlaintext); m.setEdited(true); m.setEditedAt(QDateTime::currentDateTime()); break; }
         } else {
-            DmHistoryStore::editMessage(dmAccountId_, toUserId, dmStoragePassword_, messageId.toLongLong(), newPlaintext);
+            DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmStoragePassword(), messageId.toLongLong(), newPlaintext);
         }
 
-        if (toUserId == currentDmPeerId_)
+        if (toUserId == session_->currentDmPeerId())
             uiController->getMessageModel()->editMessage(messageId, newPlaintext);
     } catch (const std::exception& e) {
         qWarning() << "Failed to send DM edit to" << toUserId << ":" << e.what();
-        QMessageBox::warning(mainWindow, tr("Edit Not Sent"), tr("No active session with this user."));
+        prompts_->warn( tr("Edit Not Sent"), tr("No active session with this user."));
     }
 }
 
 void AppController::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
-    if (toUserId.isEmpty() || messageId.isEmpty() || dmAccountId_.isEmpty()) return;
+    if (toUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return;
 
     socketManager->sendDmMessageDelete(toUserId, messageId);
 
     bool ephemeral = false;
-    if (DmSessionStore::exists(dmAccountId_, toUserId)) {
-        try { ephemeral = DmSessionStore::load(dmAccountId_, toUserId, dmStoragePassword_).ephemeral; }
+    if (DmSessionStore::exists(session_->dmAccountId(), toUserId)) {
+        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword()).ephemeral; }
         catch (const std::exception&) {}
     }
 
@@ -1586,20 +1558,20 @@ void AppController::sendDmMessageDelete(const QString& toUserId, const QString& 
         for (auto& m : cache)
             if (m.id() == messageId) { m.setDeleted(true); m.setContent(QString()); break; }
     } else {
-        DmHistoryStore::deleteMessageRecord(dmAccountId_, toUserId, dmStoragePassword_, messageId.toLongLong());
+        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), toUserId, session_->dmStoragePassword(), messageId.toLongLong());
     }
 
-    if (toUserId == currentDmPeerId_)
+    if (toUserId == session_->currentDmPeerId())
         uiController->getMessageModel()->deleteMessage(messageId, false);
 }
 
 void AppController::onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
                                              const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
-    if (dmAccountId_.isEmpty()) return;
+    if (session_->dmAccountId().isEmpty()) return;
     try {
-        DmSessionStore::Session session = DmSessionStore::load(dmAccountId_, fromUserId, dmStoragePassword_);
+        DmSessionStore::Session session = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword());
         QString plaintext = DmMessageCrypto::decrypt(session.sessionKey, ciphertext, nonce,
-            fromUserId, QString::number(currentUser_.userId()), timestampMs);
+            fromUserId, QString::number(session_->user().userId()), timestampMs);
         sodium_memzero(session.sessionKey.data(), session.sessionKey.size());
 
         if (session.ephemeral) {
@@ -1607,10 +1579,10 @@ void AppController::onDmMessageEditReceived(const QString& fromUserId, const QSt
             for (auto& m : cache)
                 if (m.id() == messageId) { m.setContent(plaintext); m.setEdited(true); m.setEditedAt(QDateTime::currentDateTime()); break; }
         } else {
-            DmHistoryStore::editMessage(dmAccountId_, fromUserId, dmStoragePassword_, messageId.toLongLong(), plaintext);
+            DmHistoryStore::editMessage(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), messageId.toLongLong(), plaintext);
         }
 
-        if (fromUserId == currentDmPeerId_)
+        if (fromUserId == session_->currentDmPeerId())
             uiController->getMessageModel()->editMessage(messageId, plaintext);
     } catch (const std::exception& e) {
         qWarning() << "Failed to decrypt DM edit from" << fromUserId << ":" << e.what();
@@ -1618,11 +1590,11 @@ void AppController::onDmMessageEditReceived(const QString& fromUserId, const QSt
 }
 
 void AppController::onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId) {
-    if (dmAccountId_.isEmpty()) return;
+    if (session_->dmAccountId().isEmpty()) return;
 
     bool ephemeral = false;
-    if (DmSessionStore::exists(dmAccountId_, fromUserId)) {
-        try { ephemeral = DmSessionStore::load(dmAccountId_, fromUserId, dmStoragePassword_).ephemeral; }
+    if (DmSessionStore::exists(session_->dmAccountId(), fromUserId)) {
+        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword()).ephemeral; }
         catch (const std::exception&) {}
     }
 
@@ -1631,17 +1603,17 @@ void AppController::onDmMessageDeleteReceived(const QString& fromUserId, const Q
         for (auto& m : cache)
             if (m.id() == messageId) { m.setDeleted(true); m.setContent(QString()); break; }
     } else {
-        DmHistoryStore::deleteMessageRecord(dmAccountId_, fromUserId, dmStoragePassword_, messageId.toLongLong());
+        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), messageId.toLongLong());
     }
 
-    if (fromUserId == currentDmPeerId_)
+    if (fromUserId == session_->currentDmPeerId())
         uiController->getMessageModel()->deleteMessage(messageId, false);
 }
 
 void AppController::handleBulkDeleteMessages(const QStringList& messageIds) {
-    if (messageIds.isEmpty() || currentChannelId_ == 0) return;
+    if (messageIds.isEmpty() || session_->currentChannelId() == 0) return;
     QJsonObject obj;
-    obj["channelId"] = QString::number(currentChannelId_);
+    obj["channelId"] = QString::number(session_->currentChannelId());
     QJsonArray idsArray;
     for (const auto& id : messageIds) idsArray.append(id);
     obj["messageIds"] = idsArray;
@@ -1649,7 +1621,7 @@ void AppController::handleBulkDeleteMessages(const QStringList& messageIds) {
 }
 
 void AppController::handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId) {
-    if (messageIds.isEmpty() || targetChannelId.isEmpty() || currentChannelId_ == 0) return;
+    if (messageIds.isEmpty() || targetChannelId.isEmpty() || session_->currentChannelId() == 0) return;
 
     uint32_t targetKey = messageController->getChannelKey(targetChannelId);
     NCCrypt crypt(targetKey);

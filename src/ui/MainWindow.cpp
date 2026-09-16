@@ -17,6 +17,8 @@
 MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, synapsys::theme::ThemeManager* themeManager, QWidget* parent)
     : QMainWindow(parent), translationManager(translationManager), themeManager(themeManager)
     , ui(new Ui::MainWindow)
+    , session(new synapsys::session::ClientSession(this))
+    , prompts(std::make_unique<synapsys::ui::QtUserPrompts>(this))
     , uiController(new UiController(ui, this, themeManager, translationManager, this))
     , messageController(new MessageController(
           uiController->getMessageModel(),
@@ -29,6 +31,8 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
           translationManager,
           messageController,
           socketManager,
+          session,
+          prompts.get(),
           this,
           this))
     , eventController(new EventController(
@@ -36,7 +40,8 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
           uiController,
           messageController,
           socketManager,
-          appController,
+          session,
+          prompts.get(),
           this,
           this))
 {

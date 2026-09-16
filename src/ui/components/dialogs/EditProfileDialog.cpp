@@ -7,7 +7,7 @@
 #include <QMessageBox>
 #include <QBuffer>
 
-EditProfileDialog::EditProfileDialog(User& user, SocketManager& socketManager, QWidget *parent)
+EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketManager, QWidget *parent)
     : QDialog(parent)
     , ui(new Ui::EditProfileDialog)
     , currentUser(user)

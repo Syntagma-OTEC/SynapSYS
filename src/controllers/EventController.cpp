@@ -2,12 +2,13 @@
 #include "ui_mainwindow.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
-#include <QMessageBox>
 #include <QDebug>
 #include <QStandardItem>
 
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/NCCrypt.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/prompts/IUserPrompts.h"
 
 
 using synapsys::controller::EventController;
@@ -17,7 +18,8 @@ EventController::EventController(
     UiController* uiController,
     MessageController* messageController,
     SocketManager* socketManager,
-    AppController* appController,
+    session::ClientSession* session,
+    ui::IUserPrompts* prompts,
     QMainWindow* mainWindow,
     QObject* parent
 ) :
@@ -26,9 +28,13 @@ EventController::EventController(
     uiController(uiController),
     messageController(messageController),
     socketManager(socketManager),
-    appController(appController),
+    session_(session),
+    prompts_(prompts),
     mainWindow(mainWindow)
-{};
+{
+    Q_ASSERT(session_);
+    Q_ASSERT(prompts_);
+}
 
 void EventController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful,
@@ -80,8 +86,8 @@ void EventController::connectSignals() {
 // ---------------------------------------------------------------------------------
 
 void EventController::onLoginSuccessful(const User& user) {
-    appController->currentUser() = user;
-    appController->currentChannelId() = 0;
+    session_->setUser(user);
+    session_->setCurrentChannelId(0);
 
     // Pass username and role to delegate and context menu
     auto* delegate = static_cast<UiMessageDelegate*>(
@@ -105,8 +111,7 @@ void EventController::onLoginSuccessful(const User& user) {
 }
 
 void EventController::onLoginFailed(const QString& error) {
-    QMessageBox::warning(
-        mainWindow,
+    prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.loginFailed.title"),
         error
     );
@@ -125,8 +130,7 @@ void EventController::onRegisterSuccessful(
 }
 
 void EventController::onRegisterFailed(const QString& error) {
-    QMessageBox::warning(
-        mainWindow,
+    prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.registerFailed.title"),
         error
     );
@@ -134,29 +138,27 @@ void EventController::onRegisterFailed(const QString& error) {
 
 void EventController::onUpdateSuccessful(const User& user) {
     Q_UNUSED(user)
-    QMessageBox::information(mainWindow,
+    prompts_->info(
         QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.title"),
         QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.body")
     );
 }
 
 void EventController::onUpdateFailed(const QString& error) {
-    QMessageBox::warning(
-        mainWindow,
+    prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.userProfileUpdateFailed.title"),
         error
     );
 }
 
 void EventController::onLogoutReceived(const QString& message) {
-    QString formatted = message.arg(appController->currentUser().username());
+    QString formatted = message.arg(session_->user().username());
     ui->txtSysMsg->append(formatted);
     uiController->showAuthUI();
 }
 
 void EventController::onServerUnreachable(const QString &message) {
-    QMessageBox::warning(
-        mainWindow,
+    prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.serverUnreachable.title"),
         message
     );
@@ -170,7 +172,7 @@ void EventController::onChannelHistoryReceived(
     const QString& channelId,
     const QVector<Message>& messages)
 {
-    if (channelId.toULongLong() != appController->currentChannelId()) {
+    if (channelId.toULongLong() != session_->currentChannelId()) {
         qDebug() << "Ignoring outdated history for channel" << channelId;
         return;
     }
@@ -187,8 +189,7 @@ void EventController::onSystemMessageReceived(const QString& msg) {
     if (msg == "DISCONNECTED") {
         uiController->showAuthUI();
     } else if (msg.startsWith("ERROR ")) {
-        QMessageBox::warning(
-            mainWindow,
+        prompts_->warn(
             QCoreApplication::translate("EventController", "messageBox.error.title"),
             msg.mid(6)
         );
@@ -246,8 +247,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
 void EventController::onRecoverySuccessful() {
     socketManager->disconnectFromServer();
-    QMessageBox::information(
-        mainWindow,
+    prompts_->info(
         QCoreApplication::translate("EventController", "messageBox.recoverySuccess.title"),
         QCoreApplication::translate("EventController", "messageBox.recoverySuccess.body")
     );
@@ -255,8 +255,7 @@ void EventController::onRecoverySuccessful() {
 
 void EventController::onRecoveryFailed(const QString& error) {
     socketManager->disconnectFromServer();
-    QMessageBox::warning(
-        mainWindow,
+    prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.recoveryFail.title"),
         error
     );
@@ -268,7 +267,7 @@ void EventController::onOlderMessagesReceived(
     bool hasMore)
 {
     Q_UNUSED(hasMore)
-    if (channelId.toULongLong() != appController->currentChannelId()) return;
+    if (channelId.toULongLong() != session_->currentChannelId()) return;
 
     QList<Message> decrypted;
     for (const auto& msg: messages) {
@@ -310,8 +309,7 @@ void EventController::onUserManagementActionResult(bool success, const QString& 
     Q_UNUSED(userId)
     Q_UNUSED(action)
     if (!success) {
-        QMessageBox::warning(
-            mainWindow,
+        prompts_->warn(
             QCoreApplication::translate("EventController", "messageBox.userManagementFail.title"),
             error
         );
@@ -329,8 +327,7 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
     else
         text = reasonCode;
 
-    QMessageBox::warning(
-        mainWindow,
+    prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.disconnected.title"),
         text
     );

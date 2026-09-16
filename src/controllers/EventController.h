@@ -16,12 +16,13 @@
 #include <QJsonObject>
 #include <QStandardItem>
 
-#include "AppController.h"
 #include "MessageController.h"
 #include "UiController.h"
 #include "src/model/User.h"
 #include "src/model/Message.h"
 #include "src/network/SocketManager.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 
 using synapsys::model::User;
@@ -53,7 +54,6 @@ namespace synapsys::controller {
          * @param uiController  Manages page switching and UI models.
          * @param messageController  Owns channel keys and message model.
          * @param socketManager  Network layer — needed for disconnect on logout/recovery.
-         * @param appController App controller. Owns user information.
          * @param mainWindow    Parent window — used as dialog parent.
          * @param parent        Optional QObject parent.
          */
@@ -62,7 +62,8 @@ namespace synapsys::controller {
             UiController* uiController,
             MessageController* messageController,
             SocketManager* socketManager,
-            AppController* appController,
+            session::ClientSession* session,
+            ui::IUserPrompts* prompts,
             QMainWindow* mainWindow,
             QObject* parent = nullptr
         );
@@ -103,7 +104,8 @@ namespace synapsys::controller {
         UiController* uiController;
         MessageController* messageController;
         SocketManager* socketManager;
-        AppController* appController;
+        session::ClientSession* session_ = nullptr;
+        ui::IUserPrompts* prompts_ = nullptr;
         QMainWindow* mainWindow;
     };
 }
