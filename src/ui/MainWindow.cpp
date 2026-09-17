@@ -26,7 +26,6 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
     , appController(new AppController(
           ui,
           uiController,
-          translationManager,
           messageController,
           socketManager,
           session,

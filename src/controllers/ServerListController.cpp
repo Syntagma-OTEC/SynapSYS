@@ -10,8 +10,6 @@
 #include <QUuid>
 #include <QCoreApplication>
 
-#include "AppController.h"
-
 namespace synapsys::controller {
 
 ServerListController::ServerListController(
@@ -71,7 +69,7 @@ void ServerListController::connectSignals() {
         );
     });
 
-    connect(socketManager_, &SocketManager::newServerIdentityDiscovered,
+    connect(socketManager_, &network::SocketManager::newServerIdentityDiscovered,
         this, [this](const QString& serverId, const QString& serverName, const QString& fingerprint) {
             const bool trusted = prompts_->confirmNewServerIdentity(serverName, fingerprint);
 
@@ -93,7 +91,7 @@ void ServerListController::connectSignals() {
             pendingAddPort_ = 0;
         });
 
-    connect(socketManager_, &SocketManager::serverIdentityChanged,
+    connect(socketManager_, &network::SocketManager::serverIdentityChanged,
         this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
             model::SavedServer server;
             const QString displayName = serverManager_.find(serverId, server) ? server.name : serverId;
@@ -105,7 +103,7 @@ void ServerListController::connectSignals() {
             );
         });
 
-    connect(socketManager_, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
+    connect(socketManager_, &network::SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
         serverManager_.setIcon(serverId, iconBase64);
         populateServerList();
     });

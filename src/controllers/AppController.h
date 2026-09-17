@@ -1,27 +1,29 @@
 /**
  * @file AppController.h
- * @brief Composition root: constructs and wires the DM cluster, auth, server
- *        list, channel, and typing controllers. Retains only what still
- *        needs to branch between them (composer dispatch, profile editing,
- *        user management) or coordinate a full session reset.
+ * @brief Composition root: constructs and wires every controller, and owns
+ *        the one operation that has to touch all of them at once
+ *        (disconnectFromServer).
  * @author SashexSRB
+ *
+ * Stage 5 moved composer dispatch and its edit state out to
+ * ComposerController. What's left is construction, cross-controller signal
+ * wiring, the full session reset, and the profile dialog — which stays here
+ * because EditProfileDialog needs a SocketManager, and handing UiController
+ * one to relocate twelve lines is a worse trade than leaving it.
  */
 
 #pragma once
 
 #include <QObject>
 #include <QMainWindow>
-#include <QModelIndex>
+#include <QString>
 
-#include "src/model/User.h"
-#include "src/model/Message.h"
 #include "UiController.h"
 #include "MessageController.h"
 #include "src/network/SocketManager.h"
-#include "src/ui/components/dialogs/EditProfileDialog.h"
-#include "src/i18n/TranslationManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/ui/components/dialogs/EditProfileDialog.h"
 #include "src/controllers/dm/DmIdentityController.h"
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/controllers/dm/DmMessageController.h"
@@ -30,9 +32,8 @@
 #include "src/controllers/ServerListController.h"
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/TypingController.h"
+#include "src/controllers/ComposerController.h"
 
-using synapsys::model::User;
-using synapsys::model::Message;
 using synapsys::controller::UiController;
 using synapsys::controller::MessageController;
 using synapsys::network::SocketManager;
@@ -49,7 +50,6 @@ public:
     explicit AppController(
         Ui::MainWindow*    ui,
         UiController*      uiController,
-        i18n::TranslationManager* translationManager,
         MessageController* messageController,
         SocketManager*     socketManager,
         session::ClientSession* session,
@@ -61,43 +61,42 @@ public:
     void connectSignals();
 
 public slots:
-    void sendMessage();
+    /** @brief Tears down the session across every controller and returns to the auth UI. */
     void disconnectFromServer();
+
     void onChangeProfileTriggered();
-    void beginMessageEdit(const QModelIndex& index);
-    void cancelMessageEdit();
-    void sendUserManagementAction(const QString& action, const QString& userId);
-    void confirmAndDeleteMessage(const QModelIndex& index);
+
+    /**
+     * @brief Switches the view to a DM conversation.
+     *
+     * Lives here rather than in DmConversationController because it has to
+     * reset the composer and the typing indicators first — three controllers,
+     * so it's composition-root work.
+     */
     void switchToDmConversation(const QString& peerUserId);
 
 private:
     Ui::MainWindow*    ui;
     UiController*      uiController;
-    i18n::TranslationManager* translationManager = nullptr;
-    MessageController* messageController;
     SocketManager*     socketManager;
     session::ClientSession* session_ = nullptr;
-    ui::IUserPrompts*  prompts_ = nullptr;
     QMainWindow*       mainWindow;
 
     /** @brief Profile editor dialog — owned here, not in MainWindow. */
     EditProfileDialog* editProfileDialog = nullptr;
 
-    QString editingMessageId_;
-    QString editingChannelId_;
-    bool    isEditingMessage_ = false;
-
     // --- DM cluster: constructed and wired here, own their state via ClientSession ---
     DmIdentityController*     dmIdentityController_     = nullptr;
-    DmSessionController*      dmSessionController_       = nullptr;
-    DmMessageController*      dmMessageController_       = nullptr;
-    DmConversationController* dmConversationController_  = nullptr;
+    DmSessionController*      dmSessionController_      = nullptr;
+    DmMessageController*      dmMessageController_      = nullptr;
+    DmConversationController* dmConversationController_ = nullptr;
 
-    // --- Stage 4: auth / server list / channel / typing clusters ---
+    // --- auth / server list / channel / typing clusters / composer ---
     AuthController*       authController_       = nullptr;
     ServerListController* serverListController_ = nullptr;
     ChannelController*    channelController_    = nullptr;
     TypingController*     typingController_     = nullptr;
+    ComposerController*   composerController_   = nullptr;
 };
 
 } // namespace synapsys::controller
