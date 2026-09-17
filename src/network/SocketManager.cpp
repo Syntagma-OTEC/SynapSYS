@@ -80,6 +80,16 @@ void SocketManager::connectAndAuthenticate(
             if (!doc.isNull() && doc.isObject()) {
                 auto obj = doc.object();
 
+                // Pre-handshake refusal: the server is at its connection
+                // limit. Plain JSON for the same reason HANDSHAKE_OK is -
+                // no session key exists yet.
+                if (obj.value("type").toString() == "SERVER_FULL") {
+                    emit serverUnreachable(
+                        tr("This server is at capacity right now. Please try again in a moment."));
+                    disconnectFromServer();
+                    return;
+                }
+
                 if (obj.value("type").toString() == "HANDSHAKE_OK"
                     && obj.contains("pubkey") && obj.contains("identityKey")
                     && obj.contains("serverName") && obj.contains("signature")) {
