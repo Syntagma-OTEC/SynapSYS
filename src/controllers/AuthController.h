@@ -1,0 +1,103 @@
+/**
+ * @file AuthController.h
+ * @brief Owns login, registration, autologin, and account recovery.
+ * @author SashexSRB
+ *
+ * Extracted from AppController's auth cluster (stage 4). Depends on
+ * ServerListController directly (not part of the DM-cluster "no sibling
+ * pointers" rule — that constraint was specific to the four DM controllers)
+ * to resolve the selected server before connecting.
+ *
+ * Signals a synchronous pre-login reset (aboutToLogin) back to AppController
+ * rather than calling disconnectFromServer directly, since that method also
+ * resets state this controller doesn't own (DM cluster, channel, typing).
+ */
+
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QMainWindow>
+
+#include "src/ui/prompts/IUserPrompts.h"
+
+namespace synapsys::session { class ClientSession; }
+namespace synapsys::network { class SocketManager; }
+
+QT_BEGIN_NAMESPACE
+namespace Ui { class MainWindow; }
+QT_END_NAMESPACE
+
+namespace synapsys::controller {
+
+class MessageController;
+class ServerListController;
+
+/**
+ * @class AuthController
+ * @brief Drives login/registration/autologin/recovery.
+ */
+class AuthController : public QObject {
+    Q_OBJECT
+public:
+    explicit AuthController(
+        Ui::MainWindow*         ui,
+        MessageController*      messageController,
+        network::SocketManager* socketManager,
+        session::ClientSession* session,
+        ServerListController*   serverListController,
+        ui::IUserPrompts*       prompts,
+        QMainWindow*            mainWindow,
+        QObject*                parent = nullptr
+    );
+
+    /** @brief Connects to MessageController's/SocketManager's auth-relevant signals. Call once. */
+    void connectSignals();
+
+    /** @brief Attempts a saved-credentials login. No-op after the first call or if none are saved. */
+    void tryAutoLogin();
+
+public slots:
+    void handleLogin();
+    void handleRegister(const QString& username, const QString& password, const QString& inviteCode);
+    void openRegisterDialog();
+    void openRecoveryDialog();
+
+signals:
+    /**
+     * @brief Emitted first thing inside handleLogin(), before any field is read.
+     *
+     * Wired with a direct (synchronous) connection to AppController::disconnectFromServer
+     * so the full session reset completes before this method continues — matching
+     * the original handleLogin()'s "disconnectFromServer(); ...read fields..." order.
+     */
+    void aboutToLogin();
+
+    /** @brief Fired once login/register succeeds, so DmIdentityController can provision identity. */
+    void dmIdentityProvisioningNeeded(const QString& accountId, QString plaintextPassword, bool isNewAccount);
+
+private slots:
+    void confirmRememberedLogin();
+
+private:
+    Ui::MainWindow*         ui_;
+    MessageController*      messageController_;
+    network::SocketManager* socketManager_;
+    session::ClientSession* session_;
+    ServerListController*   serverListController_;
+    ui::IUserPrompts*       prompts_;
+    QMainWindow*            mainWindow_;
+
+    void persistRememberedCredentials(const QString& serverId, const QString& username, const QString& passwordHash);
+    void clearRememberedCredentials();
+
+    bool autoLoginAttempted_ = false;
+    bool pendingRememberFlag_ = false;
+    QString pendingRememberUsername_;
+    QString pendingRememberPasswordHash_;
+    QString pendingRememberServerId_;
+
+    QString pendingPlaintextPassword_;
+};
+
+} // namespace synapsys::controller

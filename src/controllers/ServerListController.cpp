@@ -1,0 +1,201 @@
+#include "ServerListController.h"
+
+#include "src/network/SocketManager.h"
+#include "src/ui/components/dialogs/AddServerDialog.h"
+#include "src/ui/components/delegates/ServerCardDelegate.h"
+#include "ui_mainwindow.h"
+
+#include <QMenu>
+#include <QSettings>
+#include <QUuid>
+#include <QCoreApplication>
+
+#include "AppController.h"
+
+namespace synapsys::controller {
+
+ServerListController::ServerListController(
+    Ui::MainWindow*         ui,
+    network::SocketManager* socketManager,
+    ui::IUserPrompts*       prompts,
+    QMainWindow*            mainWindow,
+    QObject*                parent
+)
+    : QObject(parent),
+      ui_(ui),
+      socketManager_(socketManager),
+      prompts_(prompts),
+      mainWindow_(mainWindow)
+{
+    Q_ASSERT(ui_);
+    Q_ASSERT(socketManager_);
+    Q_ASSERT(prompts_);
+    Q_ASSERT(mainWindow_);
+
+    serverListModel_ = new ui::ServerListModel(serverManager_, this);
+}
+
+void ServerListController::connectSignals() {
+    ui_->serverListView->setModel(serverListModel_);
+    ui_->serverListView->setItemDelegate(new ServerCardDelegate(ui_->serverListView));
+
+    connect(ui_->serverListView->selectionModel(), &QItemSelectionModel::currentChanged,
+        this, &ServerListController::onServerSelectionChanged);
+    connect(ui_->serverListView, &QListView::customContextMenuRequested,
+        this, &ServerListController::onServerContextMenuRequested);
+
+    connect(ui_->btnAddServer, &QPushButton::clicked, this, [this]() {
+        ui::AddServerDialog dialog(mainWindow_);
+        if (dialog.exec() != QDialog::Accepted) return;
+        if (dialog.host().isEmpty()) return;
+
+        for (const auto& s : serverManager_.servers()) {
+            if (s.host == dialog.host() && s.port == dialog.port()) {
+                prompts_->info(
+                    QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
+                    QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
+                        .arg(s.name).arg(s.host).arg(s.port)
+                );
+                return;
+            }
+        }
+
+        pendingAddServerId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        pendingAddHost_     = dialog.host();
+        pendingAddPort_     = dialog.port();
+
+        // Probe-only connection: handshake and trust check, no login/register.
+        socketManager_->connectAndAuthenticate(
+            pendingAddServerId_, pendingAddHost_, pendingAddPort_,
+            network::PostHandshakeAction::None
+        );
+    });
+
+    connect(socketManager_, &SocketManager::newServerIdentityDiscovered,
+        this, [this](const QString& serverId, const QString& serverName, const QString& fingerprint) {
+            const bool trusted = prompts_->confirmNewServerIdentity(serverName, fingerprint);
+
+            if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
+                serverManager_.addWithId(serverId, serverName, pendingAddHost_, pendingAddPort_);
+            }
+
+            socketManager_->confirmNewServerIdentity(trusted);
+
+            if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
+                populateServerList();
+                int row = serverListModel_->rowForId(serverId);
+                if (row >= 0) ui_->serverListView->setCurrentIndex(serverListModel_->index(row));
+                socketManager_->disconnectFromServer();
+            }
+
+            pendingAddServerId_.clear();
+            pendingAddHost_.clear();
+            pendingAddPort_ = 0;
+        });
+
+    connect(socketManager_, &SocketManager::serverIdentityChanged,
+        this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
+            prompts_->error(
+                QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.title"),
+                QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.body")
+                    .arg(serverId).arg(oldFp).arg(newFp)
+            );
+        });
+
+    connect(socketManager_, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
+        serverManager_.setIcon(serverId, iconBase64);
+        populateServerList();
+    });
+}
+
+void ServerListController::populateServerList() {
+    serverListModel_->refresh();
+    restoreServerSelection();
+}
+
+QString ServerListController::selectedServerId() const {
+    QModelIndex idx = ui_->serverListView->currentIndex();
+    return idx.isValid() ? idx.data(ui::ServerListModel::IdRole).toString() : QString();
+}
+
+void ServerListController::onServerContextMenuRequested(const QPoint& pos) {
+    QModelIndex idx = ui_->serverListView->indexAt(pos);
+    if (!idx.isValid()) return;
+
+    const QString serverId   = idx.data(ui::ServerListModel::IdRole).toString();
+    const QString serverName = idx.data(ui::ServerListModel::NameRole).toString();
+
+    QMenu menu(mainWindow_);
+    QAction* retrustAction = menu.addAction(
+        QCoreApplication::translate("AppController", "contextAction.clearTrust.text")
+    );
+    QAction* removeAction  = menu.addAction(
+        QCoreApplication::translate("AppController", "contextAction.removeServer.text")
+    );
+
+    QAction* chosen = menu.exec(ui_->serverListView->viewport()->mapToGlobal(pos));
+
+    if (chosen == removeAction) {
+        const bool confirmed = prompts_->confirm(
+            QCoreApplication::translate("AppController", "messageBox.removeServer.title"),
+            QCoreApplication::translate("AppController", "messageBox.removeServer.body")
+                .arg(serverName)
+        );
+        if (confirmed) {
+            serverManager_.remove(serverId);
+            socketManager_->forgetServerIdentity(serverId);
+            populateServerList();
+        }
+    } else if (chosen == retrustAction) {
+        const bool confirmed = prompts_->confirm(
+            QCoreApplication::translate("AppController", "messageBox.retrustServer.title"),
+            QCoreApplication::translate("AppController", "messageBox.retrustServer.body")
+                .arg(serverName)
+        );
+        if (confirmed) {
+            socketManager_->forgetServerIdentity(serverId);
+            prompts_->info(
+                QCoreApplication::translate("AppController", "messageBox.trustCleared.title"),
+                QCoreApplication::translate("AppController", "messageBox.trustCleared.body")
+                    .arg(serverName)
+            );
+        }
+    }
+}
+
+void ServerListController::onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous) {
+    Q_UNUSED(previous)
+
+    if (!current.isValid()) {
+        // Something invalidated the selection (model refresh, failed login, etc).
+        // Put it back instead of leaving the user with nothing selected.
+        if (!lastSelectedServerId_.isEmpty()) {
+            restoreServerSelection();
+        }
+        return;
+    }
+
+    lastSelectedServerId_ = current.data(ui::ServerListModel::IdRole).toString();
+
+    QSettings settings;
+    settings.setValue(kLastServerSettingsKey, lastSelectedServerId_);
+}
+
+void ServerListController::restoreServerSelection() {
+    QString idToRestore = lastSelectedServerId_;
+
+    if (idToRestore.isEmpty()) {
+        QSettings settings;
+        idToRestore = settings.value(kLastServerSettingsKey).toString();
+    }
+
+    if (idToRestore.isEmpty()) return;
+
+    int row = serverListModel_->rowForId(idToRestore);
+    if (row >= 0) {
+        ui_->serverListView->setCurrentIndex(serverListModel_->index(row));
+        lastSelectedServerId_ = idToRestore;
+    }
+}
+
+} // namespace synapsys::controller

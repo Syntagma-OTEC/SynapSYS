@@ -12,6 +12,7 @@
 #include <QVBoxLayout>
 #include <QFormLayout>
 #include <QDialogButtonBox>
+#include <QCoreApplication>
 
 namespace synapsys::ui {
     class AddServerDialog : public QDialog {
