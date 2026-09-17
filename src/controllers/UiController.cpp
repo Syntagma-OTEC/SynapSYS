@@ -6,6 +6,7 @@
 #include <QDebug>
 #include <QActionGroup>
 #include <QInputDialog>
+#include <QMessageBox>
 
 
 #include <QTimer>
@@ -113,6 +114,23 @@ void UiController::setupUiComponents() {
 
     setupThemeMenu();
     setupLanguageMenu();
+
+    QMenu* help = ui->menubar->addMenu(tr("menu.help.text"));
+    QAction* about = help->addAction(tr("action.about.text"));
+
+    connect(about, &QAction::triggered, this, [this] {
+        QMessageBox::about(mainWindow, tr("About SynapSYS"), tr(
+            "<h3>SynapSYS Client %1</h3>"
+            "<p>Self-hosted encrypted chat.</p>"
+            "<p>Copyright &copy; 2026 Syntagma. All rights reserved.</p>"
+            "<p><b>Third-party components</b><br>"
+            "Qt 6 &mdash; LGPL v3, dynamically linked and replaceable<br>"
+            "libsodium &mdash; ISC License<br>"
+            "IBM Plex Sans &mdash; SIL Open Font License 1.1</p>"
+            "<p>Full license texts are installed alongside this application "
+            "and listed in THIRD_PARTY_LICENSES.md.</p>"
+        ).arg(QStringLiteral(SYNAPSYS_VERSION)));
+    });
 }
 
 void UiController::updateAdminMenu(const User& user) {

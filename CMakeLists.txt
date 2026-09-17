@@ -5,7 +5,6 @@ project(SynapSYS_Client
 )
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-
 # ---------------------------------------------------------------------------
 # Build type
 # ---------------------------------------------------------------------------
@@ -93,6 +92,9 @@ target_include_directories(SynapSYS_Client PRIVATE
         ${CMAKE_CURRENT_BINARY_DIR}
 )
 
+target_compile_definitions(SynapSYS_Client PRIVATE
+        SYNAPSYS_VERSION="${PROJECT_VERSION}")
+
 target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Core
         Qt6::Gui
@@ -179,6 +181,26 @@ else()
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
                 RENAME synapsys.png)
     endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Licensing
+#
+# LGPLv3 4(b) requires the GPL and LGPL texts to accompany the binary, and the
+# OFL requires the same for IBM Plex. The packaged tarball/installer is the
+# conveyed work, so these are not optional.
+# ---------------------------------------------------------------------------
+if(WIN32)
+    install(FILES ${CMAKE_SOURCE_DIR}/LICENSE
+            ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md
+            DESTINATION .)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/ DESTINATION licenses)
+else()
+    install(FILES ${CMAKE_SOURCE_DIR}/LICENSE
+            ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME})
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/licenses)
 endif()
 
 # ---------------------------------------------------------------------------
