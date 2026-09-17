@@ -14,7 +14,6 @@
 #include <QDir>
 #include <QStandardPaths>
 #include <stdexcept>
-#include <sys/socket.h>
 
 namespace synapsys::network {
     class PrekeyService {
@@ -72,10 +71,10 @@ namespace synapsys::network {
             QVector<OneTimePrekey> batch;
             batch.reserve(count);
 
-            qint64 baseId = QDateTime::currentMSecsSinceEpoch();
+            qint64 baseId = reserveKeyIdBlock(count);
             for (int i = 0; i < count; ++i) {
                 OneTimePrekey opk;
-                opk.keyId = baseId + 1;
+                opk.keyId = baseId + i;
 
                 QByteArray pub(crypto_box_PUBLICKEYBYTES, 0);
                 QByteArray priv(crypto_box_SECRETKEYBYTES, 0);
@@ -219,6 +218,13 @@ namespace synapsys::network {
                     throw std::runtime_error("Argon2id key derivation failed (out of memory)");
             };
             return key;
+        }
+
+        static qint64 reserveKeyIdBlock(int count) {
+            static qint64 cursor = 0;
+            const qint64 base = qMax(cursor, QDateTime::currentMSecsSinceEpoch());
+            cursor = base + count;
+            return base;
         }
 
         static QJsonObject spkToJson(const SignedPrekey& spk) {

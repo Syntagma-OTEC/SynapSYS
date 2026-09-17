@@ -195,6 +195,9 @@ namespace synapsys::controller {
         void bulkDeleteMessagesRequested(const QStringList& messageIds);
         void bulkMoveMessagesRequested(const QStringList& messageIds, const QString& targetChannelId);
 
+    protected:
+        bool eventFilter(QObject* obj, QEvent* event) override;
+
     private:
         /**
          * @brief Initializes UI widgets, models, and view configuration.

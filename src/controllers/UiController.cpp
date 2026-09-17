@@ -378,6 +378,20 @@ void UiController::setBulkSelectModeActive(bool active) {
     ui->listMessages->viewport()->update();
 }
 
+bool UiController::eventFilter(QObject* obj, QEvent* event) {
+    if (obj == ui->listMessages->viewport() && event->type() == QEvent::Leave) {
+        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+        const QModelIndex prev = delegate->hoveredIndex();
+
+        // Repaint just the row that lost hover, mirroring the `entered`
+        // handler above — a full viewport update here repaints every
+        // visible row for a two-button change on one of them.
+        if (prev.isValid())
+            ui->listMessages->viewport()->update(ui->listMessages->visualRect(prev));
+    }
+    return QObject::eventFilter(obj, event);
+}
+
 void UiController::onBulkCheckToggled(const QModelIndex& index) {
     QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
     if (msgId.isEmpty()) return;

@@ -95,10 +95,13 @@ void ServerListController::connectSignals() {
 
     connect(socketManager_, &SocketManager::serverIdentityChanged,
         this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
+            model::SavedServer server;
+            const QString displayName = serverManager_.find(serverId, server) ? server.name : serverId;
+
             prompts_->error(
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.title"),
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.body")
-                    .arg(serverId).arg(oldFp).arg(newFp)
+                    .arg(displayName).arg(oldFp).arg(newFp)
             );
         });
 

@@ -37,8 +37,6 @@ public:
     explicit MainWindow(synapsys::i18n::TranslationManager*, synapsys::theme::ThemeManager*, QWidget* parent = nullptr);
     ~MainWindow();
 
-    bool eventFilter(QObject* obj, QEvent* event) override;
-
 private:
     synapsys::i18n::TranslationManager* translationManager = nullptr;
     synapsys::theme::ThemeManager* themeManager = nullptr;

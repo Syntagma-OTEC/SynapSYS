@@ -12,8 +12,6 @@
 #include "ui_mainwindow.h"
 #include "src/i18n/TranslationManager.h"
 
-#include "src/ui/components/delegates/UiMessageDelegate.h"
-
 MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, synapsys::theme::ThemeManager* themeManager, QWidget* parent)
     : QMainWindow(parent), translationManager(translationManager), themeManager(themeManager)
     , ui(new Ui::MainWindow)
@@ -56,14 +54,4 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
 
 MainWindow::~MainWindow() {
     delete ui;
-}
-
-bool MainWindow::eventFilter(QObject* obj, QEvent* event) {
-    if (obj == ui->listMessages->viewport() &&
-        event->type() == QEvent::Leave) {
-        static_cast<UiMessageDelegate*>(
-            ui->listMessages->itemDelegate())->setHoveredIndex(QModelIndex());
-        ui->listMessages->viewport()->update();
-        }
-    return QMainWindow::eventFilter(obj, event);
 }

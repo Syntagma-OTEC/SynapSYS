@@ -172,12 +172,12 @@ else()
     install(TARGETS SynapSYS_Client RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(FILES ${QM_FILES} DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/translations)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/assets/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/assets)
-    if(EXISTS ${CMAKE_SOURCE_DIR}/packaging/linux/synapsys-client.desktop)
-        install(FILES packaging/linux/synapsys-client.desktop
+    if(EXISTS ${CMAKE_SOURCE_DIR}/packaging/linux/synapsys.desktop)
+        install(FILES packaging/linux/synapsys.desktop
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
         install(FILES assets/icon.png
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
-                RENAME synapsys-client.png)
+                RENAME synapsys.png)
     endif()
 endif()
 

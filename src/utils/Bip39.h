@@ -254,11 +254,8 @@ inline QStringList generateMnemonic() {
     words.reserve(10);
 
     for (int i = 0; i < 10; i++) {
-        uint16_t idx = 0;
-        // Loop until we get an index in [0, 2048) to avoid modulo bias
-        do {
-            randombytes_buf(&idx, sizeof(idx));
-        } while (idx >= 2048);
+        // randombytes_uniform is already modulo-bias-free — no reject loop needed.
+        const uint32_t idx = randombytes_uniform(2048);
         words << QString::fromLatin1(BIP39_WORDLIST[idx]);
     }
     return words;

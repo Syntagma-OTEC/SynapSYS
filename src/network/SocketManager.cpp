@@ -130,7 +130,7 @@ void SocketManager::connectAndAuthenticate(
                     QByteArray pinned = trustStore.pinnedKey(currentServerId);
                     if (pinned != identityKey) {
                         qWarning() << "Server identity key CHANGED for" << currentServerId;
-                        emit serverIdentityChanged(serverName,
+                        emit serverIdentityChanged(currentServerId,
                             ServerTrustStore::fingerprint(pinned),
                             ServerTrustStore::fingerprint(identityKey));
                         disconnectFromServer();
