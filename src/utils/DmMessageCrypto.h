@@ -1,8 +1,18 @@
+/**
+* @file DmMessageCrypto.h
+ * @brief AEAD envelope for a single direct message.
+ * @author SashexSRB
+ *
+ * XChaCha20-Poly1305 over the X3DH session key, with sender/recipient/timestamp
+ * bound in as associated data so a relayed ciphertext cannot be replayed into a
+ * different conversation or re-dated.
+ */
+
 #pragma once
 
-#include <sodium.h>
 #include <QByteArray>
-#include <stdexcept>
+#include <QString>
+#include <QtGlobal>
 
 namespace synapsys::crypto {
 
@@ -13,59 +23,21 @@ namespace synapsys::crypto {
             QByteArray nonce;
         };
 
+        /** @brief Encrypts @p plaintext under @p sessionKey with a fresh random nonce. */
         static Encrypted encrypt(const QByteArray& sessionKey, const QString& plaintext,
-                                  const QString& fromUserId, const QString& toUserId, qint64 timestampMs) {
-            QByteArray plain = plaintext.toUtf8();
-            QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs);
+                                  const QString& fromUserId, const QString& toUserId, qint64 timestampMs);
 
-            Encrypted result;
-            result.nonce = QByteArray(crypto_aead_xchacha20poly1305_ietf_NPUBBYTES, 0);
-            randombytes_buf(result.nonce.data(), result.nonce.size());
-
-            result.ciphertext.resize(plain.size() + crypto_aead_xchacha20poly1305_ietf_ABYTES);
-            unsigned long long cipherLen = 0;
-
-            crypto_aead_xchacha20poly1305_ietf_encrypt(
-                reinterpret_cast<unsigned char*>(result.ciphertext.data()), &cipherLen,
-                reinterpret_cast<const unsigned char*>(plain.constData()), plain.size(),
-                reinterpret_cast<const unsigned char*>(ad.constData()), ad.size(),
-                nullptr,
-                reinterpret_cast<const unsigned char*>(result.nonce.constData()),
-                reinterpret_cast<const unsigned char*>(sessionKey.constData())
-            );
-            result.ciphertext.resize(static_cast<int>(cipherLen));
-            return result;
-        }
-
+        /**
+         * @brief Decrypts and authenticates a received message.
+         * @throws std::runtime_error on a wrong session key, tampered ciphertext,
+         *         or associated data that doesn't match the claimed sender/recipient/time.
+         */
         static QString decrypt(const QByteArray& sessionKey, const QByteArray& ciphertext, const QByteArray& nonce,
-                                const QString& fromUserId, const QString& toUserId, qint64 timestampMs) {
-            QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs);
-
-            QByteArray plain(ciphertext.size(), 0);
-            unsigned long long plainLen = 0;
-
-            if (crypto_aead_xchacha20poly1305_ietf_decrypt(
-                    reinterpret_cast<unsigned char*>(plain.data()), &plainLen,
-                    nullptr,
-                    reinterpret_cast<const unsigned char*>(ciphertext.constData()), ciphertext.size(),
-                    reinterpret_cast<const unsigned char*>(ad.constData()), ad.size(),
-                    reinterpret_cast<const unsigned char*>(nonce.constData()),
-                    reinterpret_cast<const unsigned char*>(sessionKey.constData())
-                ) != 0) {
-                throw std::runtime_error("Failed to decrypt DM message — wrong session key or tampered ciphertext");
-            }
-            plain.resize(static_cast<int>(plainLen));
-            return QString::fromUtf8(plain);
-        }
+                                const QString& fromUserId, const QString& toUserId, qint64 timestampMs);
 
     private:
-        static QByteArray buildAssociatedData(const QString& fromUserId, const QString& toUserId, qint64 timestampMs) {
-            QByteArray ad;
-            ad += fromUserId.toUtf8();
-            ad += toUserId.toUtf8();
-            ad += QByteArray::number(timestampMs);
-            return ad;
-        }
+        /** @brief fromUserId || toUserId || timestampMs, the AEAD associated data. */
+        static QByteArray buildAssociatedData(const QString& fromUserId, const QString& toUserId, qint64 timestampMs);
     };
 
 }
