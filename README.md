@@ -1,0 +1,91 @@
+# SynapSYS Client
+
+Desktop client for SynapSYS — a self-hosted chat platform for small, invite-only
+communities. C++17 and Qt 6.
+
+Direct messages are end-to-end encrypted. Channel messages are encrypted in
+transit but readable by the server operator. That distinction is deliberate and
+is documented in [SECURITY.md](SECURITY.md) — please read it before relying on
+either.
+
+**Status:** pre-1.0. Proprietary; see [LICENSE](LICENSE).
+
+## What it does
+
+- Servers, categories and channels, with role-based moderation
+- Direct messages with X3DH key agreement and per-message AEAD
+- Per-conversation **ephemeral mode** — nothing written to disk
+- Trust-on-first-use server identity pinning with fingerprint confirmation
+- Message editing, deletion and bulk moderation
+- Account recovery by BIP39 seed phrase or single-use backup codes
+- Light/dark themes plus user-defined palettes; English and German
+
+## Building
+
+See [BUILD.md](BUILD.md). Short version, on Linux:
+
+```bash
+cmake --preset linux-release && cmake --build --preset linux-release
+```
+
+Requires Qt 6, libsodium and CMake 3.21+. Windows builds go through MSYS2.
+
+## Tests
+
+```bash
+./runtest.sh
+```
+
+Builds the debug preset and runs the suite through `ctest`. Debug on purpose —
+Release compiles out every `Q_ASSERT`.
+
+## Connecting for the first time
+
+1. **Add a server** with its host and port. The client connects, verifies the
+   server's signature, and shows you its fingerprint.
+2. **Check that fingerprint** against what the operator published, ideally over
+   a different channel. Confirming pins it.
+3. **Register** with an invite code from the operator. You will be shown an
+   account ID, a seed phrase and backup codes **once** — store them somewhere
+   safe. They are the only way back into the account if you forget the password.
+4. If a server's identity key ever changes, the client refuses to connect and
+   warns you. That is either a reinstall on the operator's side or something
+   worth asking about.
+
+## Where your data lives
+
+Everything is under your platform's application data directory:
+
+| Platform | Path |
+|---|---|
+| Linux | `~/.local/share/SynapSYS_Client/` |
+| Windows | `%LOCALAPPDATA%\SynapSYS_Client\` |
+
+Key material and message history are sealed at rest with Argon2id; see
+[SECURITY.md](SECURITY.md) for the file-by-file breakdown. Deleting this
+directory logs you out and **permanently destroys** your DM identity, session
+keys and local history — there is no server-side copy to restore from.
+
+## Repository layout
+
+```
+src/
+  controllers/     Application logic. AppController is the composition root;
+                   dm/ holds the four DM controllers.
+  network/         Sockets, the secure transport, X3DH, and the on-disk key stores.
+  session/         ClientSession - the single owner of per-login state.
+  ui/              Widgets, models, delegates, dialogs.
+  model/           Shared data types (also mirrored in the server repo).
+  utils/           Crypto and helper code.
+tests/             Qt Test suite, run via ctest.
+```
+
+`src/network/SecureProtocol.h`, `src/network/IdentityFingerprint.h` and
+`src/utils/CoreUtils.h` are kept **byte-identical** to their copies in the
+server repository. Change one, change the other — `tests/tst_secureprotocol.cpp`
+pins the wire format and will fail if the layout drifts.
+
+## Licence
+
+Proprietary. See [LICENSE](LICENSE) and
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

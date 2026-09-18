@@ -4,7 +4,11 @@ App::App(int &argc, char **argv)
     : QApplication(argc, argv),
     translationManager_(this),
     themeManager_(this)
-{}
+{
+    setOrganizationName(QStringLiteral("Syntagma"));
+    setApplicationName(QStringLiteral("SynapSYS"));
+    setApplicationVersion(QStringLiteral(SYNAPSYS_VERSION));
+}
 
 int App::run() {
     themeManager_.initialize();
