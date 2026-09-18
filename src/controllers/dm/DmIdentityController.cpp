@@ -38,6 +38,10 @@ void DmIdentityController::connectSignals() {
         this, &DmIdentityController::onProfileUpdateSucceeded);
     connect(messageController_, &MessageController::updateFailed,
         this, &DmIdentityController::onProfileUpdateFailed);
+    connect(messageController_, &MessageController::recoverySuccessful,
+        this, &DmIdentityController::onRecoverySucceeded);
+    connect(messageController_, &MessageController::recoveryFailed,
+        this, &DmIdentityController::onRecoveryFailed);
 }
 
 // ---------------------------------------------------------------------------
@@ -82,6 +86,109 @@ void DmIdentityController::forgetPendingPasswordChange() {
     pendingNewSecret_.clear();
 }
 
+// ---------------------------------------------------------------------------
+// Backup-code wraps
+// ---------------------------------------------------------------------------
+
+void DmIdentityController::onBackupCodesAvailable(const QString& accountId, const QStringList& codes) {
+    if (accountId.isEmpty() || codes.isEmpty()) return;
+
+    pendingCodesAccountId_ = accountId;
+    pendingBackupCodes_    = codes;
+
+    applyPendingBackupCodeWraps();
+}
+
+void DmIdentityController::applyPendingBackupCodeWraps() {
+    if (pendingBackupCodes_.isEmpty()) return;
+
+    // The vault has to be open, and it has to be the right account's. Either
+    // can still be false here: registration and DM provisioning complete in no
+    // guaranteed order, so this runs from both and does nothing until the
+    // second one arrives.
+    if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
+    if (session_->dmAccountId() != pendingCodesAccountId_) return;
+
+    try {
+        LocalVault::setBackupCodeWraps(session_->dmAccountId(), session_->dmMasterKey(),
+                                       pendingBackupCodes_);
+    } catch (const std::exception& e) {
+        // Not fatal: the account works, it just cannot keep its DM history
+        // through a backup-code recovery.
+        qWarning() << "DM: could not write backup-code wraps:" << e.what()
+                   << "- backup-code recovery will not preserve local DM material.";
+    }
+
+    pendingCodesAccountId_.clear();
+    for (QString& code : pendingBackupCodes_) code.fill(QChar(u'0'));
+    pendingBackupCodes_.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Recovery
+// ---------------------------------------------------------------------------
+
+void DmIdentityController::onBackupCodeRecoverySubmitted(const QString& accountId,
+                                                         const QString& code,
+                                                         const QString& newSecret)
+{
+    pendingRecovery_          = PendingRecovery::BackupCode;
+    pendingRecoveryAccountId_ = accountId;
+    pendingRecoveryCode_      = code;
+    pendingRecoveryNewSecret_ = newSecret;
+}
+
+void DmIdentityController::onSeedPhraseRecoverySubmitted(const QString& accountId) {
+    pendingRecovery_          = PendingRecovery::SeedPhrase;
+    pendingRecoveryAccountId_ = accountId;
+}
+
+void DmIdentityController::onRecoverySucceeded() {
+    const PendingRecovery kind = pendingRecovery_;
+    const QString accountId    = pendingRecoveryAccountId_;
+
+    if (kind == PendingRecovery::None || accountId.isEmpty()) {
+        forgetPendingRecovery();
+        return;
+    }
+
+    if (kind == PendingRecovery::SeedPhrase) {
+        // The nuclear option, working as intended. The account is back; the DM
+        // material on this device is not, because that is what this path is.
+        const int removed = LocalVault::purge(accountId);
+        qInfo() << "DM: seed-phrase recovery - purged" << removed
+                << "local file(s). A new identity will be generated at next login.";
+        forgetPendingRecovery();
+        return;
+    }
+
+    try {
+        LocalVault::recoverWithBackupCode(accountId, pendingRecoveryCode_, pendingRecoveryNewSecret_);
+        qInfo() << "DM: backup-code recovery - local key material re-wrapped under the new password.";
+    } catch (const std::exception& e) {
+        // Expected on a device that never held this account's vault, and for an
+        // account registered before backup-code wraps existed. The next login
+        // resets and regenerates; nothing here makes that worse.
+        qWarning() << "DM: backup-code recovery could not reopen the local vault:" << e.what()
+                   << "- local DM material will be discarded at next login.";
+    }
+
+    forgetPendingRecovery();
+}
+
+void DmIdentityController::onRecoveryFailed() {
+    forgetPendingRecovery();
+}
+
+void DmIdentityController::forgetPendingRecovery() {
+    pendingRecovery_ = PendingRecovery::None;
+    pendingRecoveryAccountId_.clear();
+    pendingRecoveryCode_.fill(QChar(u'0'));
+    pendingRecoveryCode_.clear();
+    pendingRecoveryNewSecret_.fill(QChar(u'0'));
+    pendingRecoveryNewSecret_.clear();
+}
+
 void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret) {
     if (accountId.isEmpty() || storageSecret.isEmpty()) {
         storageSecret.fill(QChar(u'0'));
@@ -120,6 +227,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         );
 
         ensurePrekeys(accountId, vault.masterKey, isFirstTimeIdentity);
+        applyPendingBackupCodeWraps();
 
         emit identityReady();
     } catch (const std::exception& e) {

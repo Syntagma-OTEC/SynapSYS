@@ -13,11 +13,20 @@
  * Now a single random master key seals everything, and the password only
  * wraps the master key. Changing the password rewrites one small file.
  *
- * The vault file holds a list of wraps rather than one, so a second way in
- * can be added without a format change - specifically a wrap under a key
- * derived from the account's seed phrase, which is what will make recovery
- * survivable. Until that exists, forgetting the password still loses the DM
- * material, because that is what a password-sealed key means.
+ * The vault file holds a list of wraps, not one, and that is what makes the
+ * two recovery paths behave differently on purpose:
+ *
+ *   - PASSWORD wrap - the everyday one.
+ *   - BACKUP wraps  - one per unused backup code. Recovering with a backup
+ *                     code reopens the master key, so the account keeps its
+ *                     DM identity, session keys and history.
+ *
+ * Seed-phrase recovery has no wrap, deliberately. It is the nuclear option:
+ * it restores access to the account and destroys the DM material on the
+ * device, by calling purge(). That is a designed property, not a gap - see
+ * SECURITY.md. Backup codes are the path that preserves data, and they are
+ * regenerable while logged in; the seed phrase is the one that always works
+ * and always costs you the history.
  *
  * @warning The master key is the root secret for all local DM data. It lives
  *          in ClientSession for the duration of a session and is zeroed on
@@ -52,7 +61,12 @@ namespace synapsys::network {
              */
             bool reset = false;
 
-            /** @brief How many files were discarded, for the log line. */
+            /**
+             * @brief How many store files were discarded, for the log line.
+             *
+             * Store files only - the vault itself is not counted, because this
+             * number stands for conversations lost.
+             */
             int discarded = 0;
         };
 
@@ -86,6 +100,62 @@ namespace synapsys::network {
 
         /** @brief True if this account already has a vault on this device. */
         static bool exists(const QString& accountId);
+
+        // --- Backup-code wraps ---------------------------------------------------
+
+        /**
+         * @brief Derives the wrapping secret for one backup code.
+         *
+         * Normalises the code the same way RecoveryDialog does before sending it
+         * (trimmed and upper-cased), so a code typed in lower case produces the
+         * same secret as the one the server issued. Domain-separated, so this
+         * value is not interchangeable with anything else derived from the code.
+         */
+        static QString backupCodeSecret(const QString& code);
+
+        /**
+         * @brief Replaces every backup wrap with one per code in @p codes.
+         *
+         * Called at registration, and again whenever codes are regenerated -
+         * both are moments when the client briefly holds the plaintext codes.
+         * Replacing rather than appending is what keeps the wraps in step with
+         * the server: regenerating invalidates the old codes, so their wraps
+         * must go with them.
+         */
+        static void setBackupCodeWraps(const QString& accountId,
+                                       const QByteArray& masterKey,
+                                       const QStringList& codes);
+
+        /** @brief How many unused backup-code wraps this vault holds. */
+        static int backupCodeWrapCount(const QString& accountId);
+
+        /**
+         * @brief Reopens the master key with @p code and re-wraps it under
+         *        @p newStorageSecret, then discards that code's wrap.
+         *
+         * The master key does not change, so everything sealed under it stays
+         * readable - which is the entire point of the backup-code path. The
+         * wrap is removed because the server has just consumed the code, and a
+         * spent code must not keep opening the vault.
+         *
+         * @throws std::runtime_error if there is no vault, or no wrap matching
+         *         @p code. The file is left untouched.
+         */
+        static void recoverWithBackupCode(const QString& accountId,
+                                          const QString& code,
+                                          const QString& newStorageSecret);
+
+        /**
+         * @brief Deletes the vault and every DM store file for this account.
+         *
+         * The nuclear option, called on successful seed-phrase recovery. It is
+         * a named, deliberate operation rather than a side effect of failing to
+         * unwrap, because the difference matters when reading this later: the
+         * data is destroyed because that is what the user asked for.
+         *
+         * @return How many files were deleted.
+         */
+        static int purge(const QString& accountId);
 
         // --- The envelope every store shares ------------------------------------
 
@@ -124,8 +194,32 @@ namespace synapsys::network {
         /** @brief Argon2id. Used for wraps, and for reading pre-vault files. */
         static QByteArray deriveWrappingKey(const QString& secret, const QByteArray& salt);
 
-        /** @brief Builds a fresh password wrap around @p masterKey. */
-        static QJsonObject makePasswordWrap(const QByteArray& masterKey, const QString& secret);
+        /** @brief Builds a fresh wrap of @p type around @p masterKey. */
+        static QJsonObject makeWrap(const QByteArray& masterKey,
+                                    const QString& secret,
+                                    const char* type);
+
+        /**
+         * @brief Tries every wrap of @p type in @p vault against @p secret.
+         * @param indexOut Optional: receives the index of the wrap that opened,
+         *        so the caller can remove it.
+         * @return The master key, or an empty QByteArray if none opened.
+         */
+        static QByteArray openWrapOfType(const QJsonObject& vault,
+                                         const char* type,
+                                         const QString& secret,
+                                         int* indexOut = nullptr);
+
+        /**
+         * @brief Swaps @p vault's password wrap for a fresh one under
+         *        @p newSecret, leaving every other wrap in place.
+         *
+         * Does not write - the caller does, so the whole change lands in one
+         * atomic rename.
+         */
+        static void replacePasswordWrap(QJsonObject& vault,
+                                        const QByteArray& masterKey,
+                                        const QString& newSecret);
 
         /**
          * @brief Every store file belonging to @p accountId, vault excluded.

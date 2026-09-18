@@ -17,6 +17,7 @@
 #pragma once
 
 #include <QObject>
+#include <QStringList>
 #include <QString>
 
 #include "src/network/PrekeyService.h"
@@ -113,6 +114,40 @@ public slots:
      */
     void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
+    /**
+     * @brief Supplies this account's plaintext backup codes so a wrap can be
+     *        written for each.
+     *
+     * Called at registration, and again whenever codes are regenerated - the
+     * only moments the client holds them. The wraps can only be written once
+     * the vault is open, and registration and DM provisioning complete in no
+     * guaranteed order, so the codes are held until both are ready and applied
+     * by whichever arrives second.
+     */
+    void onBackupCodesAvailable(const QString& accountId, const QStringList& codes);
+
+    /**
+     * @brief Remembers a submitted backup-code recovery until the server rules
+     *        on it.
+     *
+     * On success the master key is reopened through that code's wrap and
+     * re-wrapped under the new password, so the account keeps its DM history.
+     */
+    void onBackupCodeRecoverySubmitted(const QString& accountId,
+                                       const QString& code,
+                                       const QString& newSecret);
+
+    /**
+     * @brief Remembers a submitted seed-phrase recovery until the server rules
+     *        on it.
+     *
+     * On success the account's local DM material is purged. This is the nuclear
+     * option working as designed, not a failure - the seed phrase restores
+     * access to the account and costs you the history. Backup codes are the
+     * path that keeps it.
+     */
+    void onSeedPhraseRecoverySubmitted(const QString& accountId);
+
 signals:
     /** @brief Emitted once identity + prekeys are provisioned and uploaded. */
     void identityReady();
@@ -139,10 +174,42 @@ private:
     /** @brief Clears both pending secrets. */
     void forgetPendingPasswordChange();
 
+    /** @brief Writes the backup-code wraps if both codes and an open vault exist. */
+    void applyPendingBackupCodeWraps();
+
+    /** @brief Acts on whichever recovery was in flight. */
+    void onRecoverySucceeded();
+
+    /** @brief Drops a pending recovery; the server did not accept it. */
+    void onRecoveryFailed();
+
+    /** @brief Clears everything held for a pending recovery. */
+    void forgetPendingRecovery();
+
     // Set between submitting a password change and the server's answer. Both
     // are storage secrets (SHA-256 of the password), never the password itself.
     QString pendingOldSecret_;
     QString pendingNewSecret_;
+
+    // Plaintext backup codes, held only as long as it takes to write their
+    // wraps. Never persisted in any form other than the wraps themselves.
+    QString     pendingCodesAccountId_;
+    QStringList pendingBackupCodes_;
+
+    /**
+     * @brief Which recovery is waiting on the server, if any.
+     *
+     * Both recovery flows end in the same recoverySuccessful signal, so this is
+     * what tells them apart - and they do opposite things, so getting it wrong
+     * would either destroy data that should have survived or keep data the user
+     * asked to have destroyed.
+     */
+    enum class PendingRecovery { None, BackupCode, SeedPhrase };
+    PendingRecovery pendingRecovery_ = PendingRecovery::None;
+
+    QString pendingRecoveryAccountId_;
+    QString pendingRecoveryCode_;
+    QString pendingRecoveryNewSecret_;
 };
 
 } // namespace synapsys::controller
