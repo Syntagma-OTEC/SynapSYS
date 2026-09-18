@@ -53,17 +53,21 @@ public slots:
     /**
      * @brief Generates or loads this account's DM identity and provisions prekeys.
      *
-     * @param accountId         Store key for this account's local identity/prekey files.
-     * @param plaintextPassword Password as typed at login/register — the caller
-     *                          is responsible for scrubbing its own copy after
-     *                          this call returns; this method takes a copy and
-     *                          scrubs that copy before returning.
-     * @param isNewAccount      True for a fresh registration, where the password
-     *                          itself seals the new identity; false for login,
-     *                          where the *hash* (matching what was already used
-     *                          to seal the existing identity) is used instead.
+     * @param accountId     Store key for this account's local identity/prekey files.
+     * @param storageSecret The account's storage secret, which AuthController
+     *                      derives for every entry path - login, registration
+     *                      and auto-login alike. The caller is responsible for
+     *                      scrubbing its own copy after this call returns; this
+     *                      method takes a copy and scrubs that copy before
+     *                      returning.
+     *
+     * This no longer takes an isNewAccount flag. It used to, because
+     * registration and login disagreed about whether the secret was the
+     * password or its hash, and this method reconciled them - which left
+     * auto-login, a third path, passing nothing at all and silently getting no
+     * DM identity. The secret is now derived in one place and passed through.
      */
-    void ensureDmIdentity(const QString& accountId, QString plaintextPassword, bool isNewAccount);
+    void ensureDmIdentity(const QString& accountId, QString storageSecret);
 
     /**
      * @brief Private key for the signed prekey matching @p spkKeyId.
@@ -99,6 +103,16 @@ public slots:
      */
     void clearLocalPrekeys();
 
+    /**
+     * @brief Remembers a submitted password change until the server rules on it.
+     *
+     * The vault is only re-wrapped once MessageController reports the update
+     * succeeded. Re-wrapping on submit would lock the user out of their own DM
+     * material every time the server rejected the change - a wrong current
+     * password being the obvious case.
+     */
+    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
+
 signals:
     /** @brief Emitted once identity + prekeys are provisioned and uploaded. */
     void identityReady();
@@ -113,8 +127,22 @@ private:
 
     network::PrekeyService::PrekeyBundle prekeyBundle_;
 
-    void ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity);
+    void ensurePrekeys(const QString& accountId, const QByteArray& masterKey, bool isFirstTimeIdentity);
     void onPrekeyCountReceived(int count);
+
+    /** @brief Re-wraps the vault if a password change is pending. */
+    void onProfileUpdateSucceeded();
+
+    /** @brief Drops a pending password change; the server did not accept it. */
+    void onProfileUpdateFailed();
+
+    /** @brief Clears both pending secrets. */
+    void forgetPendingPasswordChange();
+
+    // Set between submitting a password change and the server's answer. Both
+    // are storage secrets (SHA-256 of the password), never the password itself.
+    QString pendingOldSecret_;
+    QString pendingNewSecret_;
 };
 
 } // namespace synapsys::controller

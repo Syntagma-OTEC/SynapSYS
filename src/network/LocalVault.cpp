@@ -1,0 +1,342 @@
+#include "LocalVault.h"
+
+#include <sodium.h>
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QDebug>
+#include <stdexcept>
+
+namespace synapsys::network {
+
+namespace {
+    constexpr int   kVaultVersion = 1;
+    constexpr auto  kWrapPassword = "password";
+
+    QByteArray b64(const QJsonObject& obj, const char* key) {
+        return QByteArray::fromBase64(obj[QLatin1String(key)].toString().toLatin1());
+    }
+
+    QString toB64(const QByteArray& raw) {
+        return QString::fromLatin1(raw.toBase64());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Unlocking
+// ---------------------------------------------------------------------------
+
+LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret) {
+    Unlocked result;
+    const QString path = vaultPathFor(accountId);
+
+    if (QFile::exists(path)) {
+        const QJsonObject vault = readJson(path);
+        const QJsonArray wraps = vault["wraps"].toArray();
+
+        for (const QJsonValue& v : wraps) {
+            const QJsonObject wrap = v.toObject();
+            if (wrap["type"].toString() != QLatin1String(kWrapPassword)) continue;
+
+            const QByteArray salt = b64(wrap, "salt");
+            if (salt.size() != crypto_pwhash_SALTBYTES) continue;
+
+            QByteArray wrappingKey = deriveWrappingKey(storageSecret, salt);
+            try {
+                result.masterKey = open(wrappingKey, wrap);
+                sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
+                if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
+                    // Migration is idempotent and cheap when there is nothing
+                    // to do, so it runs on every unlock rather than only at
+                    // creation - an interrupted first run then finishes itself.
+                    result.discarded = migrateLegacyFiles(accountId, storageSecret, result.masterKey);
+                    return result;
+                }
+            } catch (const std::exception&) {
+                sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
+            }
+        }
+
+        // The vault is here but this secret does not open it: the password was
+        // changed somewhere this device did not see. Nothing on disk is
+        // readable any more, by us or by anyone, so start over rather than
+        // failing every login from here on.
+        qWarning() << "LocalVault: vault for account" << accountId
+                   << "cannot be opened with the current password; discarding local DM material.";
+        for (const QString& f : storeFilesFor(accountId)) {
+            if (QFile::remove(f)) ++result.discarded;
+        }
+        QFile::remove(path);
+        result.reset = true;
+    }
+
+    // Fresh vault - either first use on this device, or the reset above.
+    result.masterKey = QByteArray(crypto_secretbox_KEYBYTES, 0);
+    randombytes_buf(result.masterKey.data(), static_cast<size_t>(result.masterKey.size()));
+
+    QJsonArray wraps;
+    wraps.push_back(makePasswordWrap(result.masterKey, storageSecret));
+
+    QJsonObject vault;
+    vault["version"] = kVaultVersion;
+    vault["wraps"]   = wraps;
+
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    writeJsonAtomically(path, vault);
+
+    if (!result.reset) {
+        result.discarded = migrateLegacyFiles(accountId, storageSecret, result.masterKey);
+    }
+    return result;
+}
+
+void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const QString& newSecret) {
+    const QString path = vaultPathFor(accountId);
+    if (!QFile::exists(path))
+        throw std::runtime_error("No vault to re-key for this account");
+
+    QJsonObject vault = readJson(path);
+    QJsonArray wraps = vault["wraps"].toArray();
+
+    QByteArray masterKey;
+    QJsonArray kept;
+
+    for (const QJsonValue& v : wraps) {
+        const QJsonObject wrap = v.toObject();
+        if (wrap["type"].toString() != QLatin1String(kWrapPassword)) {
+            // A recovery wrap seals the same master key and stays valid.
+            kept.push_back(wrap);
+            continue;
+        }
+        if (!masterKey.isEmpty()) continue;
+
+        const QByteArray salt = b64(wrap, "salt");
+        if (salt.size() != crypto_pwhash_SALTBYTES) continue;
+
+        QByteArray wrappingKey = deriveWrappingKey(oldSecret, salt);
+        try {
+            masterKey = open(wrappingKey, wrap);
+        } catch (const std::exception&) {
+            // Wrong secret for this wrap; fall through and try the next.
+        }
+        sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
+    }
+
+    if (masterKey.size() != crypto_secretbox_KEYBYTES)
+        throw std::runtime_error("Current password does not open the local vault");
+
+    kept.push_back(makePasswordWrap(masterKey, newSecret));
+    sodium_memzero(masterKey.data(), static_cast<size_t>(masterKey.size()));
+
+    vault["version"] = kVaultVersion;
+    vault["wraps"]   = kept;
+    writeJsonAtomically(path, vault);
+}
+
+bool LocalVault::exists(const QString& accountId) {
+    return QFile::exists(vaultPathFor(accountId));
+}
+
+// ---------------------------------------------------------------------------
+// The shared envelope
+// ---------------------------------------------------------------------------
+
+QJsonObject LocalVault::seal(const QByteArray& key, const QByteArray& plaintext) {
+    if (key.size() != crypto_secretbox_KEYBYTES)
+        throw std::runtime_error("Seal attempted with a key of the wrong size");
+
+    QByteArray nonce(crypto_secretbox_NONCEBYTES, 0);
+    randombytes_buf(nonce.data(), static_cast<size_t>(nonce.size()));
+
+    QByteArray cipher(plaintext.size() + crypto_secretbox_MACBYTES, 0);
+    crypto_secretbox_easy(
+        reinterpret_cast<unsigned char*>(cipher.data()),
+        reinterpret_cast<const unsigned char*>(plaintext.constData()),
+        static_cast<unsigned long long>(plaintext.size()),
+        reinterpret_cast<const unsigned char*>(nonce.constData()),
+        reinterpret_cast<const unsigned char*>(key.constData())
+    );
+
+    QJsonObject envelope;
+    envelope["nonce"]  = toB64(nonce);
+    envelope["cipher"] = toB64(cipher);
+    return envelope;
+}
+
+QByteArray LocalVault::open(const QByteArray& key, const QJsonObject& envelope) {
+    if (key.size() != crypto_secretbox_KEYBYTES)
+        throw std::runtime_error("Open attempted with a key of the wrong size");
+
+    const QByteArray nonce  = b64(envelope, "nonce");
+    const QByteArray cipher = b64(envelope, "cipher");
+
+    if (nonce.size() != crypto_secretbox_NONCEBYTES)
+        throw std::runtime_error("Corrupted sealed file (bad nonce)");
+    if (cipher.size() < crypto_secretbox_MACBYTES)
+        throw std::runtime_error("Corrupted sealed file (bad ciphertext size)");
+
+    QByteArray plain(cipher.size() - crypto_secretbox_MACBYTES, 0);
+    if (crypto_secretbox_open_easy(
+            reinterpret_cast<unsigned char*>(plain.data()),
+            reinterpret_cast<const unsigned char*>(cipher.constData()),
+            static_cast<unsigned long long>(cipher.size()),
+            reinterpret_cast<const unsigned char*>(nonce.constData()),
+            reinterpret_cast<const unsigned char*>(key.constData())
+        ) != 0) {
+        throw std::runtime_error("Failed to open sealed file - wrong key or corrupted file");
+    }
+    return plain;
+}
+
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+
+QString LocalVault::dataDir() {
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+QString LocalVault::vaultPathFor(const QString& accountId) {
+    return dataDir() + "/dm_vault_" + accountId + ".json";
+}
+
+QJsonObject LocalVault::readJson(const QString& path) {
+    QFile f(path);
+    if (!f.exists() || !f.open(QIODevice::ReadOnly)) return QJsonObject();
+    const QByteArray raw = f.readAll();
+    f.close();
+    return QJsonDocument::fromJson(raw).object();
+}
+
+void LocalVault::writeJsonAtomically(const QString& path, const QJsonObject& obj) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        throw std::runtime_error("Failed to open for writing: " + path.toStdString());
+
+    f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    if (!f.commit())
+        throw std::runtime_error("Failed to write: " + path.toStdString());
+}
+
+QStringList LocalVault::storeFilesFor(const QString& accountId) {
+    QDir dir(dataDir());
+    if (!dir.exists()) return {};
+
+    // dm_session_ and dm_history_ carry a peer id after the account id, so
+    // these have to be prefix matches rather than exact names.
+    const QStringList patterns = {
+        QStringLiteral("dm_identity_%1.json").arg(accountId),
+        QStringLiteral("dm_prekeys_%1.json").arg(accountId),
+        QStringLiteral("dm_session_%1_*.json").arg(accountId),
+        QStringLiteral("dm_history_%1_*.json").arg(accountId),
+    };
+
+    QStringList out;
+    for (const QString& name : dir.entryList(patterns, QDir::Files))
+        out << dir.absoluteFilePath(name);
+    return out;
+}
+
+bool LocalVault::isLegacyEnvelope(const QJsonObject& obj) {
+    // The vault-era envelope has no salt: the master key is not stretched from
+    // anything, so there is nothing to salt.
+    return obj.contains("salt");
+}
+
+int LocalVault::migrateLegacyFiles(const QString& accountId,
+                                   const QString& storageSecret,
+                                   const QByteArray& masterKey)
+{
+    int discarded = 0;
+
+    for (const QString& path : storeFilesFor(accountId)) {
+        QJsonObject obj = readJson(path);
+        if (obj.isEmpty() || !isLegacyEnvelope(obj)) continue;
+
+        const QByteArray salt = b64(obj, "salt");
+        QByteArray plain;
+
+        if (salt.size() == crypto_pwhash_SALTBYTES) {
+            QByteArray legacyKey = deriveWrappingKey(storageSecret, salt);
+            try {
+                plain = open(legacyKey, obj);
+            } catch (const std::exception&) {
+                // Sealed under a password that no longer exists.
+            }
+            sodium_memzero(legacyKey.data(), static_cast<size_t>(legacyKey.size()));
+        }
+
+        if (plain.isEmpty()) {
+            qWarning() << "LocalVault: discarding unreadable" << QFileInfo(path).fileName();
+            QFile::remove(path);
+            ++discarded;
+            continue;
+        }
+
+        // Re-seal in place. Whatever the store kept in the clear alongside the
+        // envelope - the identity's public keys, for one - is left untouched;
+        // only salt/nonce/cipher are replaced.
+        const QJsonObject envelope = seal(masterKey, plain);
+        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+
+        obj.remove("salt");
+        obj["nonce"]  = envelope["nonce"];
+        obj["cipher"] = envelope["cipher"];
+
+        try {
+            writeJsonAtomically(path, obj);
+        } catch (const std::exception& e) {
+            // Leave the original in place: it is still readable the old way,
+            // and the next unlock will try again.
+            qWarning() << "LocalVault: could not migrate" << QFileInfo(path).fileName() << ":" << e.what();
+        }
+    }
+
+    return discarded;
+}
+
+// ---------------------------------------------------------------------------
+// Key derivation
+// ---------------------------------------------------------------------------
+
+QJsonObject LocalVault::makePasswordWrap(const QByteArray& masterKey, const QString& secret) {
+    QByteArray salt(crypto_pwhash_SALTBYTES, 0);
+    randombytes_buf(salt.data(), static_cast<size_t>(salt.size()));
+
+    QByteArray wrappingKey = deriveWrappingKey(secret, salt);
+    QJsonObject wrap = seal(wrappingKey, masterKey);
+    sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
+
+    wrap["type"] = QLatin1String(kWrapPassword);
+    wrap["salt"] = toB64(salt);
+    return wrap;
+}
+
+QByteArray LocalVault::deriveWrappingKey(const QString& secret, const QByteArray& salt) {
+    QByteArray key(crypto_secretbox_KEYBYTES, 0);
+    QByteArray secretBytes = secret.toUtf8();
+
+    const int rc = crypto_pwhash(
+        reinterpret_cast<unsigned char*>(key.data()), static_cast<unsigned long long>(key.size()),
+        secretBytes.constData(), static_cast<unsigned long long>(secretBytes.size()),
+        reinterpret_cast<const unsigned char*>(salt.constData()),
+        crypto_pwhash_OPSLIMIT_INTERACTIVE,
+        crypto_pwhash_MEMLIMIT_INTERACTIVE,
+        crypto_pwhash_ALG_DEFAULT
+    );
+    sodium_memzero(secretBytes.data(), static_cast<size_t>(secretBytes.size()));
+
+    if (rc != 0)
+        throw std::runtime_error("Argon2id key derivation failed (out of memory?)");
+
+    return key;
+}
+
+} // namespace synapsys::network

@@ -6,11 +6,12 @@
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
 #include "src/network/DmIdentityService.h"
+#include "src/network/LocalVault.h"
 #include "src/controllers/MessageController.h"
-#include "src/utils/AuthUtils.h"
 
 using synapsys::network::DmIdentityService;
 using synapsys::network::PrekeyService;
+using synapsys::network::LocalVault;
 
 namespace synapsys::controller {
 
@@ -33,31 +34,80 @@ DmIdentityController::DmIdentityController(
 void DmIdentityController::connectSignals() {
     connect(messageController_, &MessageController::prekeyCountReceived,
         this, &DmIdentityController::onPrekeyCountReceived);
+    connect(messageController_, &MessageController::updateSuccessful,
+        this, &DmIdentityController::onProfileUpdateSucceeded);
+    connect(messageController_, &MessageController::updateFailed,
+        this, &DmIdentityController::onProfileUpdateFailed);
 }
 
-void DmIdentityController::ensureDmIdentity(const QString& accountId, QString plaintextPassword, bool isNewAccount) {
-    QString password = plaintextPassword;
-    plaintextPassword.fill(QChar(u'0'));
-    plaintextPassword.clear();
+// ---------------------------------------------------------------------------
+// Password changes
+// ---------------------------------------------------------------------------
 
-    if (accountId.isEmpty() || password.isEmpty()) {
-        password.fill(QChar(u'0'));
+void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret) {
+    pendingOldSecret_ = oldSecret;
+    pendingNewSecret_ = newSecret;
+}
+
+void DmIdentityController::onProfileUpdateSucceeded() {
+    // updateSuccessful also fires for username and avatar changes, which have
+    // no secrets attached and nothing to re-wrap.
+    if (pendingOldSecret_.isEmpty() || pendingNewSecret_.isEmpty()) return;
+
+    const QString accountId = session_->dmAccountId();
+    if (accountId.isEmpty()) {
+        forgetPendingPasswordChange();
         return;
     }
 
-    if (!isNewAccount) {
-        std::string passwordHash = hashPassword(password.toStdString());
-        password = QString::fromStdString(passwordHash);
+    try {
+        LocalVault::rekey(accountId, pendingOldSecret_, pendingNewSecret_);
+    } catch (const std::exception& e) {
+        // The master key itself is untouched, so this session keeps working;
+        // the next login is the one that would fail.
+        qWarning() << "DM: password changed on the server but the local vault could not be"
+                   << "re-wrapped:" << e.what();
+    }
+    forgetPendingPasswordChange();
+}
+
+void DmIdentityController::onProfileUpdateFailed() {
+    forgetPendingPasswordChange();
+}
+
+void DmIdentityController::forgetPendingPasswordChange() {
+    pendingOldSecret_.fill(QChar(u'0'));
+    pendingOldSecret_.clear();
+    pendingNewSecret_.fill(QChar(u'0'));
+    pendingNewSecret_.clear();
+}
+
+void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret) {
+    if (accountId.isEmpty() || storageSecret.isEmpty()) {
+        storageSecret.fill(QChar(u'0'));
+        return;
     }
 
     try {
+        const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret);
+        storageSecret.fill(QChar(u'0'));
+        storageSecret.clear();
+
+        if (vault.reset) {
+            qWarning() << "DM: local key material for this account could not be unlocked and was"
+                       << "discarded (" << vault.discarded << "files). A new identity follows;"
+                       << "peers will see a changed fingerprint.";
+        } else if (vault.discarded > 0) {
+            qWarning() << "DM: discarded" << vault.discarded << "unreadable store file(s) during migration.";
+        }
+
         const bool isFirstTimeIdentity = !DmIdentityService::exists(accountId);
 
         DmIdentityService::Identity identity = isFirstTimeIdentity
-            ? DmIdentityService::generateAndStore(accountId, password)
-            : DmIdentityService::load(accountId, password);
+            ? DmIdentityService::generateAndStore(accountId, vault.masterKey)
+            : DmIdentityService::load(accountId, vault.masterKey);
 
-        session_->setDmIdentity(accountId, password, session::DmIdentity{
+        session_->setDmIdentity(accountId, vault.masterKey, session::DmIdentity{
             identity.dhPublicKey,
             identity.dhPrivateKey,
             identity.signPublicKey,
@@ -69,31 +119,30 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString pl
             session_->dmIdentity().signPublicKey
         );
 
-        ensurePrekeys(accountId, password, isFirstTimeIdentity);
+        ensurePrekeys(accountId, vault.masterKey, isFirstTimeIdentity);
 
-        password.fill(QChar(u'0'));
         emit identityReady();
     } catch (const std::exception& e) {
-        password.fill(QChar(u'0'));
+        storageSecret.fill(QChar(u'0'));
         qWarning() << "DM identity setup failed:" << e.what();
         emit identityFailed(QString::fromUtf8(e.what()));
     }
 }
 
-void DmIdentityController::ensurePrekeys(const QString& accountId, const QString& password, bool isFirstTimeIdentity) {
+void DmIdentityController::ensurePrekeys(const QString& accountId, const QByteArray& masterKey, bool isFirstTimeIdentity) {
     try {
         if (isFirstTimeIdentity || !PrekeyService::exists(accountId)) {
             prekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
             prekeyBundle_.oneTimePrekeys = PrekeyService::generateOneTimePrekeys();
         } else {
-            prekeyBundle_ = PrekeyService::load(accountId, password);
+            prekeyBundle_ = PrekeyService::load(accountId, masterKey);
             if (PrekeyService::needsRotation(prekeyBundle_.currentSpk)) {
                 prekeyBundle_.previousSpk = prekeyBundle_.currentSpk;
                 prekeyBundle_.currentSpk  = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
             }
         }
 
-        PrekeyService::store(accountId, password, prekeyBundle_);
+        PrekeyService::store(accountId, masterKey, prekeyBundle_);
         socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
     } catch (const std::exception& e) {
         qWarning() << "Prekey setup failed:" << e.what();
@@ -118,7 +167,7 @@ QByteArray DmIdentityController::oneTimePrekeyPrivateKey(qint64 opkKeyId) const 
 
 void DmIdentityController::consumeOneTimePrekey(qint64 opkKeyId) {
     PrekeyService::consumeOneTimePrekey(prekeyBundle_, opkKeyId);
-    PrekeyService::store(session_->dmAccountId(), session_->dmStoragePassword(), prekeyBundle_);
+    PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
 }
 
 void DmIdentityController::clearLocalPrekeys() {
@@ -143,13 +192,13 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
     static constexpr int kReplenishThreshold = 20;
     if (count >= kReplenishThreshold
         || session_->dmAccountId().isEmpty()
-        || session_->dmStoragePassword().isEmpty()) {
+        || session_->dmMasterKey().isEmpty()) {
         return;
     }
 
     auto fresh = PrekeyService::generateOneTimePrekeys(PrekeyService::kOpkBatchSize - count);
     prekeyBundle_.oneTimePrekeys += fresh;
-    PrekeyService::store(session_->dmAccountId(), session_->dmStoragePassword(), prekeyBundle_);
+    PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
     socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, fresh);
 }
 

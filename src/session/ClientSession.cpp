@@ -60,11 +60,11 @@ void ClientSession::setCurrentDmPeerId(const QString& peerUserId) {
 }
 
 void ClientSession::setDmIdentity(const QString& accountId,
-                                  const QString& storagePassword,
+                                  const QByteArray& masterKey,
                                   const DmIdentity& identity) {
-    dmAccountId_       = accountId;
-    dmStoragePassword_ = storagePassword;
-    dmIdentity_        = identity;
+    dmAccountId_ = accountId;
+    dmMasterKey_ = masterKey;
+    dmIdentity_  = identity;
     emit dmIdentityChanged();
 }
 
@@ -132,7 +132,7 @@ void ClientSession::clear() {
     currentDmPeerId_.clear();
 
     dmAccountId_.clear();
-    scrub(dmStoragePassword_);
+    scrub(dmMasterKey_);
     dmIdentity_.clear();
 
     ephemeralMessageCache_.clear();

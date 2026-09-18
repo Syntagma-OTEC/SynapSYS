@@ -7,7 +7,7 @@
  * grace period so a handshake built against it still completes. One-time
  * prekeys are generated in batches and consumed one per incoming handshake.
  *
- * Sealed with Argon2id + secretbox under the account password, same as
+ * Sealed with secretbox under the account's master key, same as
  * DmIdentityService.
  */
 
@@ -57,12 +57,12 @@ namespace synapsys::network {
 
         /**
          * @brief Unseals the stored bundle.
-         * @throws std::runtime_error if absent, if @p password is wrong, or if the file is corrupt.
+         * @throws std::runtime_error if absent, if @p masterKey is wrong, or if the file is corrupt.
          */
-        static PrekeyBundle load(const QString& accountId, const QString& password);
+        static PrekeyBundle load(const QString& accountId, const QByteArray& masterKey);
 
         /** @brief Seals and writes the whole bundle, replacing any previous file. */
-        static void store(const QString& accountId, const QString& password, const PrekeyBundle& bundle);
+        static void store(const QString& accountId, const QByteArray& masterKey, const PrekeyBundle& bundle);
 
         // Removes a consumed OPK from local storage once an incoming handshake
         // has successfully used it. Caller re-persists via store() afterward.
@@ -73,7 +73,6 @@ namespace synapsys::network {
 
     private:
         static QString pathFor(const QString& accountId);
-        static QByteArray deriveKey(const QString& password, const QByteArray& salt);
 
         /**
          * @brief Reserves a block of @p count strictly increasing key ids.

@@ -74,7 +74,15 @@ signals:
     void aboutToLogin();
 
     /** @brief Fired once login/register succeeds, so DmIdentityController can provision identity. */
-    void dmIdentityProvisioningNeeded(const QString& accountId, QString plaintextPassword, bool isNewAccount);
+    /**
+     * @brief Emitted once the server has accepted an account, carrying the
+     *        secret the local DM stores are sealed under.
+     *
+     * The secret is SHA-256 of the password - the same value the server holds,
+     * and the same value every entry path produces, so login, registration and
+     * auto-login all seal identically.
+     */
+    void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret);
 
 private slots:
     void confirmRememberedLogin();
@@ -97,7 +105,7 @@ private:
     QString pendingRememberPasswordHash_;
     QString pendingRememberServerId_;
 
-    QString pendingPlaintextPassword_;
+    QString pendingStorageSecret_;
 };
 
 } // namespace synapsys::controller

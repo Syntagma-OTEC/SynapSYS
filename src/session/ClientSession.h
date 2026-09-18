@@ -41,8 +41,8 @@ namespace synapsys::session {
 /**
  * @brief Long-lived DM identity key material for the logged-in account.
  *
- * @warning The private key members and @ref ClientSession::dmStoragePassword are
- *          plain QByteArray/QString and therefore implicitly shared and not
+ * @warning The private key members and @ref ClientSession::dmMasterKey are
+ *          plain QByteArray and therefore implicitly shared and not
  *          reliably zeroable. Replacing these with a locked-page SecureBytes
  *          type is a later refactor stage; this struct exists so that when that
  *          happens there is exactly one type to change.
@@ -105,8 +105,15 @@ public:
     /** @brief Account id used to key the on-disk DM identity/session/history stores. */
     const QString& dmAccountId() const { return dmAccountId_; }
 
-    /** @brief Password (or password hash) used to unseal the local DM key stores. */
-    const QString& dmStoragePassword() const { return dmStoragePassword_; }
+    /**
+     * @brief The account's master key: the root secret every local DM store is
+     *        sealed under.
+     *
+     * Comes from LocalVault::unlock(), not from the password - changing the
+     * password re-wraps this key rather than replacing it, which is what keeps
+     * the stores readable across a password change.
+     */
+    const QByteArray& dmMasterKey() const { return dmMasterKey_; }
 
     /** @brief The unsealed DM identity keys for this session. */
     const DmIdentity& dmIdentity() const { return dmIdentity_; }
@@ -116,12 +123,12 @@ public:
 
     /**
      * @brief Installs the unsealed DM identity for this session.
-     * @param accountId        Store key for this account.
-     * @param storagePassword  Secret used to seal/unseal the local stores.
-     * @param identity         The unsealed key material.
+     * @param accountId  Store key for this account.
+     * @param masterKey  The account's master key, from LocalVault::unlock().
+     * @param identity   The unsealed key material.
      */
     void setDmIdentity(const QString& accountId,
-                       const QString& storagePassword,
+                       const QByteArray& masterKey,
                        const DmIdentity& identity);
 
     // --- DM ephemeral conversation state ---------------------------------------
@@ -190,7 +197,7 @@ private:
     QString currentDmPeerId_;
 
     QString    dmAccountId_;
-    QString    dmStoragePassword_;
+    QByteArray dmMasterKey_;
     DmIdentity dmIdentity_;
 
     QHash<QString, QList<model::Message>> ephemeralMessageCache_;

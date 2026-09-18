@@ -53,17 +53,17 @@ void AuthController::connectSignals() {
     connect(messageController_, &MessageController::loginSuccessful,
         this, [this](const User& user) {
             confirmRememberedLogin();
-            emit dmIdentityProvisioningNeeded(user.accountId(), pendingPlaintextPassword_, false);
-            pendingPlaintextPassword_.fill(QChar(u'0'));
-            pendingPlaintextPassword_.clear();
+            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_);
+            pendingStorageSecret_.fill(QChar(u'0'));
+            pendingStorageSecret_.clear();
         });
 
     connect(messageController_, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
             Q_UNUSED(user);
-            emit dmIdentityProvisioningNeeded(accountId, pendingPlaintextPassword_, true);
-            pendingPlaintextPassword_.fill(QChar(u'0'));
-            pendingPlaintextPassword_.clear();
+            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_);
+            pendingStorageSecret_.fill(QChar(u'0'));
+            pendingStorageSecret_.clear();
         });
 
     connect(messageController_, &MessageController::loginFailed,
@@ -75,8 +75,8 @@ void AuthController::connectSignals() {
             pendingRememberUsername_.clear();
             pendingRememberPasswordHash_.clear();
             pendingRememberServerId_.clear();
-            pendingPlaintextPassword_.fill(QChar(u'0'));
-            pendingPlaintextPassword_.clear();
+            pendingStorageSecret_.fill(QChar(u'0'));
+            pendingStorageSecret_.clear();
         });
 }
 
@@ -113,7 +113,7 @@ void AuthController::handleLogin() {
     pendingRememberPasswordHash_ = passwordHash;
     pendingRememberServerId_     = serverId;
 
-    pendingPlaintextPassword_ = password;
+    pendingStorageSecret_ = passwordHash;
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
@@ -142,7 +142,10 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         return;
     }
 
-    pendingPlaintextPassword_ = password;
+    // RegisterDialog::getPassword() already hashes, so `password` here is the
+    // storage secret, not the typed password - the parameter name is a
+    // holdover.
+    pendingStorageSecret_ = password;
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
@@ -233,6 +236,11 @@ void AuthController::tryAutoLogin() {
     pendingRememberUsername_     = username;
     pendingRememberPasswordHash_ = passwordHash;
     pendingRememberServerId_     = serverId;
+
+    // The remembered hash *is* the storage secret. Not setting this is why
+    // auto-login used to come up with no DM identity at all: ensureDmIdentity
+    // saw an empty secret and returned before doing anything.
+    pendingStorageSecret_ = passwordHash;
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
