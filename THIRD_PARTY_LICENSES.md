@@ -47,12 +47,28 @@ the application resources. Used unmodified and not renamed.
 - Homepage: https://github.com/IBM/plex
 - License text: `licenses/OFL-IBM-Plex.txt`
 
-## Emoji data — UNRESOLVED
+## Noto Emoji — Apache License 2.0
 
-`assets/emojis.json` — origin and license not yet confirmed.
-**Must be resolved before public release.**
+Copyright (c) Google LLC.
 
-## Application icon and UI artwork — UNRESOLVED
+`assets/smile.svg`, used as the emoji picker button icon, is derived from the
+Noto Emoji image assets. In that project the fonts are licensed under the SIL
+OFL 1.1 while the SVG and PNG image resources are licensed under the Apache
+License 2.0; this file comes from the image resources.
 
-`assets/icon.png`, `assets/smile.svg` — origin and license not yet confirmed.
-**Must be resolved before public release.**
+The file has been re-exported and may differ from the original.
+
+- Homepage: https://github.com/googlefonts/noto-emoji
+- License text: `licenses/Apache-2.0.txt`
+
+## Emoji data — Unicode Standard
+
+`assets/emojis.json` contains Unicode emoji code points with their names and
+group classifications, used to populate the emoji picker. The emoji
+themselves are rendered by whichever emoji font the user's operating system
+provides; no emoji font is bundled with this application.
+
+## Application icon and artwork
+
+`assets/icon.png` and the theme artwork are original works.
+Copyright (c) 2026 Syntagma. All rights reserved.
