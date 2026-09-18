@@ -58,8 +58,12 @@ Everything is under your platform's application data directory:
 
 | Platform | Path |
 |---|---|
-| Linux | `~/.local/share/SynapSYS_Client/` |
-| Windows | `%LOCALAPPDATA%\SynapSYS_Client\` |
+| Linux | `~/.local/share/Syntagma/SynapSYS/` |
+| Windows | `%APPDATA%\Syntagma\SynapSYS\` |
+
+Settings (remembered login, selected server, theme, language) are stored
+separately: `~/.config/Syntagma/SynapSYS.conf` on Linux, and under
+`HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows.
 
 Key material and message history are sealed at rest with Argon2id; see
 [SECURITY.md](SECURITY.md) for the file-by-file breakdown. Deleting this
