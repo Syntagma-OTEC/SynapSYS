@@ -187,17 +187,27 @@ endif()
 # Licensing
 #
 # LGPLv3 4(b) requires the GPL and LGPL texts to accompany the binary, and the
-# OFL requires the same for IBM Plex. The packaged tarball/installer is the
-# conveyed work, so these are not optional.
+# OFL requires the same for IBM Plex. AGPL-3.0 6 requires our own licence text
+# to accompany it. The packaged tarball/installer is the conveyed work, so
+# these are not optional.
+#
+# ADDITIONAL_TERMS.md and TRADEMARKS.md ship alongside because both are
+# referenced from LICENSE's companion documents and from the --licenses output;
+# a licence that points at a file the package does not contain is no better
+# than no licence at all.
 # ---------------------------------------------------------------------------
+set(SYNAPSYS_LICENSE_FILES
+        ${CMAKE_SOURCE_DIR}/LICENSE
+        ${CMAKE_SOURCE_DIR}/ADDITIONAL_TERMS.md
+        ${CMAKE_SOURCE_DIR}/TRADEMARKS.md
+        ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md
+)
+
 if(WIN32)
-    install(FILES ${CMAKE_SOURCE_DIR}/LICENSE
-            ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md
-            DESTINATION .)
+    install(FILES ${SYNAPSYS_LICENSE_FILES} DESTINATION .)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/ DESTINATION licenses)
 else()
-    install(FILES ${CMAKE_SOURCE_DIR}/LICENSE
-            ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md
+    install(FILES ${SYNAPSYS_LICENSE_FILES}
             DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME})
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/
             DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/licenses)

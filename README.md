@@ -8,7 +8,7 @@ transit but readable by the server operator. That distinction is deliberate and
 is documented in [SECURITY.md](SECURITY.md) — please read it before relying on
 either.
 
-**Status:** pre-1.0. Proprietary; see [LICENSE](LICENSE).
+**Status:** pre-1.0. Free software under the [AGPL-3.0](LICENSE).
 
 ## What it does
 
@@ -91,5 +91,16 @@ pins the wire format and will fail if the layout drifts.
 
 ## Licence
 
-Proprietary. See [LICENSE](LICENSE) and
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+**AGPL-3.0.** See [LICENSE](LICENSE).
+
+If you run a modified version as a network service, the AGPL requires you to
+offer its source to that service's users. Unmodified, there is nothing to do.
+
+- [ADDITIONAL_TERMS.md](ADDITIONAL_TERMS.md) — warranty and liability under
+  German law, as § 7(a) permits. It does not restrict any right the AGPL grants.
+- [TRADEMARKS.md](TRADEMARKS.md) — the code is AGPL, the names are not. Fork
+  freely; call it something else.
+- [CONTRIBUTING.md](CONTRIBUTING.md) and [CLA.md](CLA.md) — if you want to send
+  a patch.
+- [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Qt, libsodium and the
+  rest.

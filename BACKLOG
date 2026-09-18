@@ -1,0 +1,77 @@
+BUG — changing or recovering a password orphans all DM key material.
+
+Every local DM store is sealed with Argon2id(SHA-256(password)):
+dm_identity_*, dm_prekeys_*, dm_session_*_*, dm_history_*_*.
+Nothing re-seals them when the password changes, so the next login
+derives a different key and none of it opens. Result: DM identity,
+all session keys and all history are permanently lost.
+Triggered by both seed-phrase/backup-code recovery and an ordinary
+password change in Edit Profile.
+
+Fix direction: decouple the storage key from the password. Generate
+a random master storage key once, seal only that with the password,
+and seal every store with the master key. A password change then
+re-wraps one small blob instead of invalidating everything. Recovery
+still can't rescue pre-existing data (the old password is by definition
+unavailable), so it also needs graceful handling: detect the failure,
+tell the user their DM history is gone, regenerate the identity and
+re-upload public keys — rather than logging and leaving DMs silently
+broken, which is what happens today.
+
+
+
+BUG — role changes don't take effect until the affected user reconnects,
+including for authorization.
+
+setUserRole() writes to the database only. The in-memory Client::user
+in ServerState::clients is populated at login (CommandController.cpp:69)
+and on profile update (:268), and never on a role change. Four places
+authorize against that stale copy:
+
+ModerationHandler.cpp:42 — promote/demote/kick/ban/unban/delete
+CommandController.cpp:968 — bulk delete
+CommandController.cpp:1011 — bulk move
+PresenceController.cpp:88 — whether to send the full or redacted roster
+
+Consequences, worst first:
+
+A demoted moderator keeps moderator powers until they reconnect — they can still kick, ban, bulk-delete and bulk-move. Demotion doesn't actually revoke anything.
+A demoted administrator keeps receiving unredacted rosters, which include every user's accountId — the identifier used for account recovery. That's an information leak that persists past the demotion.
+A promoted user gains nothing until reconnect (annoying, harmless).
+Client-side, updateAdminMenu() / setCurrentRole() are only called from EventController::onLoginSuccessful, so the menus and the message delegate never update either.
+
+Fix direction: on a successful role change, update the target's
+in-memory Client::user under state.mutex, then push the new role
+to that client so its UI reacts — the existing MAGIC_PROFILE_UPDATE
+push is a candidate, or a dedicated magic. Client side, handle it
+by updating ClientSession's user and calling updateAdminMenu(),
+UiController::setCurrentRole() and the delegate's setCurrentRole().
+
+Do this after the decomposition — two of the four sites live in
+the Chat cluster that hasn't moved yet, so fixing it now means
+touching code that's about to relocate.
+
+
+
+Profile changes (username, avatar) don't propagate until reconnect.
+
+handleUpdate writes to the DB and refreshes the updating user's own
+in-memory Client::user, but nothing tells anyone else. The plumbing
+already exists — the roster broadcast carries username and profilePicture
+for every user, broadcastActiveUsers builds it from ServerState::clients
+(now current for that user), and the client already reacts via
+handleUserListUpdate, which refreshes the avatar cache and both user
+models.
+
+The only missing piece is the trigger: refreshUserList() is called from
+ClientController.cpp:239 after a user-management action, and there's no
+equivalent after MAGIC_UPDATE. Fix is one call, mirroring
+handleUserManagementCommand.
+
+Related: MAGIC_PROFILE_UPDATE (0x10030002) is defined in both repos and
+never sent or handled. Either use it for a targeted push or delete it —
+a dead value in a hand-synced header is a trap waiting for someone to
+assume it works.
+
+Pairs with the role-change live-update item: same mechanism, same place,
+probably one commit.
