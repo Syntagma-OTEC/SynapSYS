@@ -56,6 +56,18 @@ public:
      */
     ~EditProfileDialog();
 
+signals:
+    /**
+     * @brief Emitted when a password change is submitted to the server.
+     *
+     * Carries both storage secrets so the local DM vault can be re-wrapped
+     * once - and only once - the server accepts the change. The dialog does
+     * not do that itself: it has no idea whether the server agreed, and
+     * re-wrapping after a rejected change would lock the user out of their own
+     * DM material.
+     */
+    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
+
 private slots:
     /**
      * @brief Opens a file dialog to select a new profile picture, then opens

@@ -32,5 +32,7 @@ synapsys_add_test(tst_nccrypt          ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp
 synapsys_add_test(tst_bip39            ${CMAKE_SOURCE_DIR}/src/utils/Bip39.cpp)
 synapsys_add_test(tst_dmmessagecrypto  ${CMAKE_SOURCE_DIR}/src/utils/DmMessageCrypto.cpp)
 synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp)
+synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp)
 synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_role)             # header-only

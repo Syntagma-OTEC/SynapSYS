@@ -109,7 +109,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     // Persisted history survives independently of session state/mode —
     // always try to load it, for both requester and recipient.
     try {
-        auto history = DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmStoragePassword());
+        auto history = DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
         QString ownUserId = QString::number(session_->user().userId());
         QList<Message> messages;
         for (const auto& m : history) {
@@ -133,7 +133,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     bool ephemeral = false;
     if (sessionExists) {
         try {
-            ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmStoragePassword()).ephemeral;
+            ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral;
         } catch (const std::exception&) {}
     } else if (session_->hasPendingOutgoingDmMode(peerUserId)) {
         ephemeral = session_->pendingOutgoingDmMode(peerUserId);

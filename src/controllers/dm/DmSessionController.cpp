@@ -225,7 +225,7 @@ void DmSessionController::onDmIdentityReceived(
             session_->dmIdentity().dhPrivateKey, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
         );
 
-        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmStoragePassword(), sessionKey, p.ephemeral);
+        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmMasterKey(), sessionKey, p.ephemeral);
 
         if (p.hasOpk) {
             keyStore_->consumeOneTimePrekey(p.opkKeyId);
@@ -254,7 +254,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId) {
     PendingOutgoingDmRequest p = pendingOutgoingDmRequests_.take(fromUserId);
 
     try {
-        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), p.sessionKey, p.ephemeral);
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), p.sessionKey, p.ephemeral);
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);
 

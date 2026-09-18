@@ -75,7 +75,7 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     QString ownUserId = QString::number(session_->user().userId());
 
     try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword());
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
         qint64 timestampMs = QDateTime::currentMSecsSinceEpoch();
 
         DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
@@ -92,7 +92,7 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
         if (dmSession.ephemeral) {
             session_->appendEphemeralMessage(toUserId, msg);
         } else {
-            DmHistoryStore::appendMessage(session_->dmAccountId(), toUserId, session_->dmStoragePassword(),
+            DmHistoryStore::appendMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(),
                 { ownUserId, toUserId, plaintext, timestampMs });
         }
 
@@ -115,7 +115,7 @@ void DmMessageController::onDmMessageReceived(
     if (session_->dmAccountId().isEmpty()) return;
 
     try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword());
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
         QString plaintext = DmMessageCrypto::decrypt(
             dmSession.sessionKey, ciphertext, nonce,
             fromUserId, QString::number(session_->user().userId()), timestampMs
@@ -130,7 +130,7 @@ void DmMessageController::onDmMessageReceived(
         if (dmSession.ephemeral) {
             session_->appendEphemeralMessage(fromUserId, msg);
         } else {
-            DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(),
+            DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(),
                 { fromUserId, QString::number(session_->user().userId()), plaintext, timestampMs });
         }
 
@@ -156,7 +156,7 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
     QString ownUserId = QString::number(session_->user().userId());
 
     try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword());
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
         qint64 editTimestampMs = QDateTime::currentMSecsSinceEpoch();
 
         DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
@@ -172,7 +172,7 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
                 m.setEditedAt(QDateTime::currentDateTime());
             });
         } else {
-            DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmStoragePassword(), messageId.toLongLong(), newPlaintext);
+            DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), messageId.toLongLong(), newPlaintext);
         }
 
         if (toUserId == session_->currentDmPeerId())
@@ -190,7 +190,7 @@ void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QSt
 
     bool ephemeral = false;
     if (DmSessionStore::exists(session_->dmAccountId(), toUserId)) {
-        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmStoragePassword()).ephemeral; }
+        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey()).ephemeral; }
         catch (const std::exception&) {}
     }
 
@@ -200,7 +200,7 @@ void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QSt
             m.setContent(QString());
         });
     } else {
-        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), toUserId, session_->dmStoragePassword(), messageId.toLongLong());
+        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), toUserId, session_->dmMasterKey(), messageId.toLongLong());
     }
 
     if (toUserId == session_->currentDmPeerId())
@@ -211,7 +211,7 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
                                                    const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
     if (session_->dmAccountId().isEmpty()) return;
     try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword());
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
         QString plaintext = DmMessageCrypto::decrypt(dmSession.sessionKey, ciphertext, nonce,
             fromUserId, QString::number(session_->user().userId()), timestampMs);
         sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
@@ -223,7 +223,7 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
                 m.setEditedAt(QDateTime::currentDateTime());
             });
         } else {
-            DmHistoryStore::editMessage(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), messageId.toLongLong(), plaintext);
+            DmHistoryStore::editMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), messageId.toLongLong(), plaintext);
         }
 
         if (fromUserId == session_->currentDmPeerId())
@@ -238,7 +238,7 @@ void DmMessageController::onDmMessageDeleteReceived(const QString& fromUserId, c
 
     bool ephemeral = false;
     if (DmSessionStore::exists(session_->dmAccountId(), fromUserId)) {
-        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmStoragePassword()).ephemeral; }
+        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey()).ephemeral; }
         catch (const std::exception&) {}
     }
 
@@ -248,7 +248,7 @@ void DmMessageController::onDmMessageDeleteReceived(const QString& fromUserId, c
             m.setContent(QString());
         });
     } else {
-        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), fromUserId, session_->dmStoragePassword(), messageId.toLongLong());
+        DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), messageId.toLongLong());
     }
 
     if (fromUserId == session_->currentDmPeerId())

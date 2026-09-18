@@ -146,6 +146,8 @@ void AppController::disconnectFromServer() {
 void AppController::onChangeProfileTriggered() {
     if (!editProfileDialog) {
         editProfileDialog = new EditProfileDialog(session_->user(), *socketManager, mainWindow);
+        connect(editProfileDialog, &EditProfileDialog::passwordChangeSubmitted,
+                dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
         connect(editProfileDialog, &QDialog::destroyed, this, [this]() {
             editProfileDialog = nullptr;
         });

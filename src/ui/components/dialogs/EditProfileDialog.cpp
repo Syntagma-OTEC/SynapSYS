@@ -122,6 +122,8 @@ void EditProfileDialog::onSavePasswordButtonClicked() {
         userId,
         "", currentHash, newHash, "", ""
     );
+
+    emit passwordChangeSubmitted(currentHash, newHash);
 }
 
 void EditProfileDialog::onDmMailboxToggled(bool checked) {
