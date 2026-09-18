@@ -84,6 +84,24 @@ signals:
      */
     void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret);
 
+    /**
+     * @brief Emitted when a backup-code recovery is submitted to the server.
+     *
+     * Carries the code so the local vault can be reopened through that code's
+     * wrap once - and only once - the server accepts the recovery.
+     */
+    void backupCodeRecoverySubmitted(const QString& accountId,
+                                     const QString& code,
+                                     const QString& newSecret);
+
+    /**
+     * @brief Emitted when a seed-phrase recovery is submitted to the server.
+     *
+     * No secret travels with it: on success the local DM material is purged
+     * rather than reopened. That is what the seed phrase is for.
+     */
+    void seedPhraseRecoverySubmitted(const QString& accountId);
+
 private slots:
     void confirmRememberedLogin();
 

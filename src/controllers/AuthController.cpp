@@ -167,6 +167,10 @@ void AuthController::openRecoveryDialog() {
         this, [this](const QString& accountId,
                      const QString& code,
                      const QString& newHash) {
+            // Emitted before the request goes out so the handler is holding the
+            // code by the time the server answers. newHash is the storage
+            // secret, same as everywhere else.
+            emit backupCodeRecoverySubmitted(accountId, code, newHash);
             socketManager_->sendBackupCodeRecovery(accountId, code, newHash);
         });
 
@@ -175,6 +179,7 @@ void AuthController::openRecoveryDialog() {
                      const QString& username,
                      const QStringList& phrase,
                      const QString& newHash) {
+            emit seedPhraseRecoverySubmitted(accountId);
             socketManager_->sendSeedPhraseRecoveryRequest(
                 accountId, username, phrase, newHash);
         });

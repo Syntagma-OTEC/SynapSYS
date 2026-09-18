@@ -65,6 +65,21 @@ void AppController::connectSignals() {
             this, &AppController::disconnectFromServer, Qt::DirectConnection);
     connect(authController_, &AuthController::dmIdentityProvisioningNeeded,
             dmIdentityController_, &DmIdentityController::ensureDmIdentity);
+    connect(authController_, &AuthController::backupCodeRecoverySubmitted,
+            dmIdentityController_, &DmIdentityController::onBackupCodeRecoverySubmitted);
+    connect(authController_, &AuthController::seedPhraseRecoverySubmitted,
+            dmIdentityController_, &DmIdentityController::onSeedPhraseRecoverySubmitted);
+
+    // Registration is the only moment the client holds the plaintext backup
+    // codes - the server shows them once and stores only Argon2 hashes - so it
+    // is the only chance to wrap the master key with them.
+    connect(socketManager, &SocketManager::registrationComplete, dmIdentityController_,
+            [this](const User& user, const QString& accountId,
+                   const QStringList& backupCodes, const QStringList& mnemonic) {
+                Q_UNUSED(user);
+                Q_UNUSED(mnemonic);
+                dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
+            });
 
     // --- User management: straight passthrough, no branching to do ----------
     connect(uiController, &UiController::requestUserManagementAction,
