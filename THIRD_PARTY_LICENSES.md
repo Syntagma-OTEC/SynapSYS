@@ -1,7 +1,7 @@
 # Third-Party Components — SynapSYS Client
 
-SynapSYS Client is proprietary software.
-Copyright (c) 2026 Syntagma. All rights reserved. See `LICENSE`.
+SynapSYS Client is free software under the GNU Affero General Public License,
+version 3 or later. Copyright (c) 2026 Syntagma. See `LICENSE`.
 
 It incorporates the third-party components listed below. Full license texts
 are in the `licenses/` directory installed alongside the application.
