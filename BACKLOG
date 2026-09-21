@@ -1,77 +1,143 @@
-BUG — changing or recovering a password orphans all DM key material.
+BUG — a modal dialog opened from a socket handler stops the client reading.
 
-Every local DM store is sealed with Argon2id(SHA-256(password)):
-dm_identity_*, dm_prekeys_*, dm_session_*_*, dm_history_*_*.
-Nothing re-seals them when the password changes, so the next login
-derives a different key and none of it opens. Result: DM identity,
-all session keys and all history are permanently lost.
-Triggered by both seed-phrase/backup-code recovery and an ordinary
-password change in Edit Profile.
+QIODevice does not re-emit readyRead while a slot connected to it has
+re-entered the event loop, and QDialog::exec() does exactly that. Any
+modal opened from a handler that SocketManager's readyRead lambda
+dispatches into therefore halts all further reads until an unrelated
+packet arrives and wakes the socket up.
 
-Fix direction: decouple the storage key from the password. Generate
-a random master storage key once, seal only that with the password,
-and seal every store with the master key. A password change then
-re-wraps one small blob instead of invalidating everything. Recovery
-still can't rescue pre-existing data (the old password is by definition
-unavailable), so it also needs graceful handling: detect the failure,
-tell the user their DM history is gone, regenerate the identity and
-re-upload public keys — rather than logging and leaving DMs silently
-broken, which is what happens today.
+Fixed for the profile-update confirmation by deferring it one turn with
+QMetaObject::invokeMethod(..., Qt::QueuedConnection). Still live at:
 
+QtUserPrompts::askAcceptDmRequest / askDmMode — opened straight from
+  incoming DM traffic, so an unanswered prompt freezes everything else
+  arriving. Worst of the set.
+EventController::onRegisterSuccessful — RegistrationSuccessDialog::exec()
+EventController::onBackupCodesRegenerated — BackupCodesDialog::exec()
+QtUserPrompts::confirmNewServerIdentity — during the handshake
+every prompts_->warn() on a failure path
 
-
-BUG — role changes don't take effect until the affected user reconnects,
-including for authorization.
-
-setUserRole() writes to the database only. The in-memory Client::user
-in ServerState::clients is populated at login (CommandController.cpp:69)
-and on profile update (:268), and never on a role change. Four places
-authorize against that stale copy:
-
-ModerationHandler.cpp:42 — promote/demote/kick/ban/unban/delete
-CommandController.cpp:968 — bulk delete
-CommandController.cpp:1011 — bulk move
-PresenceController.cpp:88 — whether to send the full or redacted roster
-
-Consequences, worst first:
-
-A demoted moderator keeps moderator powers until they reconnect — they can still kick, ban, bulk-delete and bulk-move. Demotion doesn't actually revoke anything.
-A demoted administrator keeps receiving unredacted rosters, which include every user's accountId — the identifier used for account recovery. That's an information leak that persists past the demotion.
-A promoted user gains nothing until reconnect (annoying, harmless).
-Client-side, updateAdminMenu() / setCurrentRole() are only called from EventController::onLoginSuccessful, so the menus and the message delegate never update either.
-
-Fix direction: on a successful role change, update the target's
-in-memory Client::user under state.mutex, then push the new role
-to that client so its UI reacts — the existing MAGIC_PROFILE_UPDATE
-push is a candidate, or a dedicated magic. Client side, handle it
-by updating ClientSession's user and calling updateAdminMenu(),
-UiController::setCurrentRole() and the delegate's setCurrentRole().
-
-Do this after the decomposition — two of the four sites live in
-the Chat cluster that hasn't moved yet, so fixing it now means
-touching code that's about to relocate.
+Fix direction: patching each call site with the same invokeMethod wrapper
+works but depends on nobody forgetting the rule. The durable fix is to
+defer the dispatch instead — have SocketManager hand decoded frames to
+MessageController through a queued invocation, so no handler ever runs
+inside readyRead and the whole class disappears. One function.
 
 
 
-Profile changes (username, avatar) don't propagate until reconnect.
+#6 — avatars are re-sent to everyone on every presence change.
 
-handleUpdate writes to the DB and refreshes the updating user's own
-in-memory Client::user, but nothing tells anyone else. The plumbing
-already exists — the roster broadcast carries username and profilePicture
-for every user, broadcastActiveUsers builds it from ServerState::clients
-(now current for that user), and the client already reacts via
-handleUserListUpdate, which refreshes the avatar cache and both user
-models.
+The roster carries every user's full base64 avatar, to every client,
+whenever anyone connects, disconnects, is moderated or edits a profile.
+Capping uploads at 256x256 made the constant survivable; the structure
+is still O(users x broadcasts) in image data.
 
-The only missing piece is the trigger: refreshUserList() is called from
-ClientController.cpp:239 after a user-management action, and there's no
-equivalent after MAGIC_UPDATE. Fix is one call, mirroring
-handleUserManagementCommand.
+Fix direction: send a hash instead of the image and let clients fetch
+the ones they don't have. SchemaMigrations.cpp:168 already carries a
+commented-out profile_picture_hash column and index — the design was
+anticipated, it just needs a fetch-by-hash magic and a client-side
+store keyed by hash rather than by username.
 
-Related: MAGIC_PROFILE_UPDATE (0x10030002) is defined in both repos and
-never sent or handled. Either use it for a targeted push or delete it —
-a dead value in a hand-synced header is a trap waiting for someone to
-assume it works.
+Doing this also fixes the rename wart in the avatar cache: keyed by
+hash, a rename stops orphaning the old entry.
 
-Pairs with the role-change live-update item: same mechanism, same place,
-probably one commit.
+
+
+#7 — client reconnect, and server logging to a file.
+
+The client gives up permanently when the socket drops; there's no
+backoff and no resume. The server logs to stdout only, so anything a
+deployment wants to keep has to be captured by the service manager.
+
+
+
+#8 — no identity verification for DMs.
+
+SECURITY.md names this as the most significant open gap. The client
+verifies that a key bundle is signed by the pinned server, so a
+malicious or compromised operator can substitute a user's DM identity
+key and read messages meant for them.
+
+Fix direction: safety numbers derived from both parties' identity keys,
+shown in the conversation and comparable out of band, with a persisted
+"verified" flag and a visible warning when a peer's key changes.
+
+
+
+#9 — thread-per-client I/O.
+
+One thread per connection out of a pool sized from MAX_CLIENTS (default
+200, 1 MB stacks). Works, but it is the ceiling on concurrency and the
+reason the admission gate exists.
+
+Related and smaller: DB_POOL_SIZE defaults to 4 and acquire() blocks
+indefinitely when exhausted. 200 admitted clients against 4 connections
+is a stall waiting to happen, and getUsers() — a full-table read pulling
+every avatar — runs on the broadcast path.
+
+
+
+#10 — no forward secrecy for DMs.
+
+One session key per conversation for its entire lifetime. Compromise it
+and every message back to the start is readable. A ratcheting scheme is
+the fix.
+
+
+
+=== Features, after #6-#10 ===
+
+Mentions (@user).
+
+Wire format matters more than the UI here. Store the mentioned userId,
+not the name — usernames are mutable, and a mention rendered from a
+stored string goes stale the moment someone renames, which is exactly
+the class of bug UiMessageModel::displayNameFor was added to kill.
+Render the current name at paint time from the same map.
+
+Note the asymmetry: channel messages are server-readable, so the server
+can parse mentions and drive notification and offline delivery. Direct
+messages are end-to-end encrypted and the server cannot see them, so
+mention handling in DMs has to be entirely client-side. Any design that
+assumes the server can find mentions will quietly work in channels and
+silently do nothing in DMs.
+
+Needs: a mentions array on the message, highlight rendering, an unread
+or badge signal, and a decision on whether a mention notifies when the
+recipient is offline (which for DMs means the mailbox queue).
+
+
+Replies to messages.
+
+A parentMessageId on the message, a quoted preview above the body, and
+click-to-jump to the parent.
+
+Edge cases worth deciding up front rather than discovering:
+- parent deleted — keep the reply and show "message deleted", or orphan it
+- parent moved by bulk move — the reply and its parent end up in
+  different channels unless replies move with the parent
+- parent outside the loaded history window — the preview needs the
+  parent's content stored on the reply, or a fetch by id
+- DMs need the same field in DmHistoryStore, which is a local format
+  change and therefore a migration
+
+
+
+=== Housekeeping ===
+
+TRADEMARKS.md and CLA.md still have [LEGAL NAME OF LICENSOR] and
+[contact address] placeholders. A CLA granting rights to an entity that
+does not exist has the same problem the EULA did.
+
+Gitea act_runner still to be set up.
+
+AppDataLocation vs AppLocalDataLocation on Windows: AppDataLocation is
+Roaming, so on a domain profile the DM vault and private keys sync to
+the server. Almost certainly wants to be AppLocalDataLocation, which is
+a one-line change plus a migration for anyone already running it.
+
+UserDatabase::getUser constructs User(user_id, user_id, ...) — passing
+user_id for both the primary key and the user id. getUserAnyStatus
+returns the real id. Nothing currently depends on the difference
+(moderation uses getUserAnyStatus for target.id()), but two functions
+disagreeing about what id() means is a trap.
