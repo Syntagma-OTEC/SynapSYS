@@ -183,7 +183,7 @@
         </message>
         <message>
             <source>messageBox.userProfileUpdateSuccess.body</source>
-            <translation>Dein Profil wurde erfolgreich aktualisiert. Melde dich erneut an, um die Änderungen korrekt zu sehen.</translation>
+            <translation>Dein Profil wurde aktualisiert.</translation>
         </message>
 
         <message>

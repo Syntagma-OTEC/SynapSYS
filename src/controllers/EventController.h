@@ -97,6 +97,15 @@ namespace synapsys::controller {
          * is no separate message for them.
          */
         void applyOwnRoleFromUserList(const QJsonObject& obj);
+
+        /**
+         * @brief Pushes @p user into every cached copy of our own identity.
+         *
+         * UiController, the message delegate and the administration menu each
+         * hold one. Call this whenever the session user changes - at login, on
+         * a profile update, on a role change - so they cannot drift apart.
+         */
+        void applyIdentityToUi(const model::User& user);
         void onSystemMessageReceived(const QString& message);
         void onServerBroadcastReceived(const QString& message);
         void onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings);

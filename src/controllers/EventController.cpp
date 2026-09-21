@@ -94,14 +94,7 @@ void EventController::onLoginSuccessful(const User& user) {
     session_->setUser(user);
     session_->setCurrentChannelId(0);
 
-    // Pass username and role to delegate and context menu
-    auto* delegate = static_cast<UiMessageDelegate*>(
-        ui->listMessages->itemDelegate());
-    delegate->setCurrentUsername(user.username());
-    delegate->setCurrentRole(user.role());
-    uiController->setCurrentUsername(user.username());
-    uiController->setCurrentRole(user.role());
-    uiController->setCurrentUserId(user.userId());
+    applyIdentityToUi(user);
 
     uiController->getMessageModel()->clear();
     ui->listMessages->viewport()->update();
@@ -110,9 +103,32 @@ void EventController::onLoginSuccessful(const User& user) {
         QCoreApplication::translate("EventController", "placeholder.messageInputNoChannel.text")
     );
     uiController->showChatUI();
-    uiController->updateAdminMenu(user);
 
     qDebug() << "Login successful for user:" << user.username();
+}
+
+void EventController::applyIdentityToUi(const User& user) {
+    // UiController and the message delegate each keep their own copy of who we
+    // are: the delegate decides which messages are ours and which context-menu
+    // entries to offer, UiController gates the administration UI. Both were
+    // set once at login, so after a rename or a role change they went on
+    // describing the person we used to be - own messages stopped being
+    // recognised as own, and moderation entries lingered.
+    auto* delegate = static_cast<UiMessageDelegate*>(
+        ui->listMessages->itemDelegate());
+    delegate->setCurrentUsername(user.username());
+    delegate->setCurrentRole(user.role());
+
+    uiController->setCurrentUsername(user.username());
+    uiController->setCurrentRole(user.role());
+    uiController->setCurrentUserId(user.userId());
+
+    uiController->updateAdminMenu(user);
+
+    // The delegate's copies are read while painting, and nothing about setting
+    // them marks the view dirty, so already-visible messages would keep their
+    // old alignment until something else forced a repaint.
+    ui->listMessages->viewport()->update();
 }
 
 void EventController::onLoginFailed(const QString& error) {
@@ -154,7 +170,12 @@ void EventController::onRegisterFailed(const QString& error) {
 }
 
 void EventController::onUpdateSuccessful(const User& user) {
-    Q_UNUSED(user)
+    // The server sends back the record it actually stored. Dropping it left the
+    // session holding the old username and avatar, so reopening Edit Profile
+    // showed stale fields even though everyone else had already been told.
+    session_->setUser(user);
+    applyIdentityToUi(user);
+
     prompts_->info(
         QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.title"),
         QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.body")
@@ -224,7 +245,7 @@ void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
             User updated = session_->user();
             updated.setRole(role);
             session_->setUser(updated);
-            uiController->updateAdminMenu(updated);
+            applyIdentityToUi(updated);
 
             qDebug() << "Role changed to" << role << "- administration menu updated.";
             return;

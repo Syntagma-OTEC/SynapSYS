@@ -183,7 +183,7 @@
         </message>
         <message>
             <source>messageBox.userProfileUpdateSuccess.body</source>
-            <translation>Your profile has been successfully updated. Relogin to properly see changes.</translation>
+            <translation>Your profile has been updated.</translation>
         </message>
 
         <message>
