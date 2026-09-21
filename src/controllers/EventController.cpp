@@ -200,6 +200,36 @@ void EventController::onChannelHistoryReceived(
 void EventController::onUserListUpdated(const QJsonObject& obj) {
     uiController->getUsersTreeModel()->updateFromJson(obj);
     uiController->getAdminUserModel()->updateFromJson(obj);
+    applyOwnRoleFromUserList(obj);
+}
+
+void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
+    // The roster carries every user's current role, so a promotion or demotion
+    // is already on its way to us - it just was not being read. Without this,
+    // updateAdminMenu runs once at login and a demoted moderator keeps the
+    // Administration menu until they reconnect. The server no longer honours
+    // what that menu asks for, but a menu that only fails when clicked is its
+    // own kind of broken.
+    const qint64 ownUserId = session_->user().userId();
+    if (ownUserId == 0) return;
+
+    for (const QString& key : {QStringLiteral("activeUsers"), QStringLiteral("inactiveUsers")}) {
+        for (const QJsonValue& v : obj[key].toArray()) {
+            const QJsonObject entry = v.toObject();
+            if (entry["userId"].toString().toLongLong() != ownUserId) continue;
+
+            const QString role = entry["role"].toString();
+            if (role.isEmpty() || role == session_->user().role()) return;
+
+            User updated = session_->user();
+            updated.setRole(role);
+            session_->setUser(updated);
+            uiController->updateAdminMenu(updated);
+
+            qDebug() << "Role changed to" << role << "- administration menu updated.";
+            return;
+        }
+    }
 }
 
 void EventController::onSystemMessageReceived(const QString& msg) {

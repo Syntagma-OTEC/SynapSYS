@@ -90,6 +90,13 @@ namespace synapsys::controller {
         void onChatMessageReceived(const Message& msg);
         void onChannelHistoryReceived(const QString& channelId, const QVector<Message>& messages);
         void onUserListUpdated(const QJsonObject& obj);
+        /**
+         * @brief Picks our own entry out of the roster and applies a role change.
+         *
+         * Role changes arrive as part of the ordinary user-list broadcast; there
+         * is no separate message for them.
+         */
+        void applyOwnRoleFromUserList(const QJsonObject& obj);
         void onSystemMessageReceived(const QString& message);
         void onServerBroadcastReceived(const QString& message);
         void onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings);
