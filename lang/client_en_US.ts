@@ -29,9 +29,9 @@
             <source>messageBox.newServerIdentity.body</source>
             <translation>Connecting to "%1" for the first time.
 
-Fingerprint: %2
+                Fingerprint: %2
 
-Trust this server?
+                Trust this server?
             </translation>
         </message>
 
@@ -43,12 +43,12 @@ Trust this server?
             <source>messageBox.serverIdentityChanged.body</source>
             <translation>WARNING: %1's identity key has changed.
 
-This could mean that the server was reinstalled, or that someone is intercepting your connection.
+                This could mean that the server was reinstalled, or that someone is intercepting your connection.
 
-The connection has been refused for your safety.
+                The connection has been refused for your safety.
 
-Old Identity: %2
-New Identity: %3
+                Old Identity: %2
+                New Identity: %3
             </translation>
         </message>
 
@@ -124,7 +124,7 @@ New Identity: %3
         <message>
             <source>messageBox.removeServer.body</source>
             <translation>Remove "%1" from your server list?
-This does not affect the server itself, and you can add it again later.
+                This does not affect the server itself, and you can add it again later.
             </translation>
         </message>
 
@@ -135,9 +135,9 @@ This does not affect the server itself, and you can add it again later.
         <message>
             <source>messageBox.retrustServer.body</source>
             <translation>This clears the saved identity for "%1".
-You'll be asked to verify its fingerprint again the next time you connect.
+                You'll be asked to verify its fingerprint again the next time you connect.
 
-Continue?
+                Continue?
             </translation>
         </message>
 
@@ -236,6 +236,10 @@ Continue?
         <message>
             <source>messageBox.disconnected.title</source>
             <translation>Disconnected</translation>
+        </message>
+        <message>
+            <source>messageBox.backupCodeRegenFailed.title</source>
+            <translation>Could not generate backup codes</translation>
         </message>
     </context>
 
@@ -683,6 +687,24 @@ Continue?
             <source>label.changePasswordButton</source>
             <translation>Change Password</translation>
         </message>
+        <message>
+            <source>label.regenerateBackupCodesInfo</source>
+            <translation>Backup codes let you recover your account and keep your direct messages. Generating a new set invalidates all eight existing codes, used or not.</translation>
+        </message>
+        <message>
+            <source>label.regenerateBackupCodesButton</source>
+            <translation>Generate new backup codes</translation>
+        </message>
+        <message>
+            <source>label.regenerateBackupCodesConfirmTitle</source>
+            <translation>Generate new backup codes?</translation>
+        </message>
+        <message>
+            <source>label.regenerateBackupCodesConfirmBody</source>
+            <translation>All eight of your current backup codes will stop working immediately. Anything you have written down or stored will be out of date.
+
+                You will be shown the new codes once. Continue?</translation>
+        </message>
     </context>
 
     <context>
@@ -869,4 +891,72 @@ Continue?
             <translation>Are you sure you want to delete this account? This action is not reversible.</translation>
         </message>
     </context>
+    <context>
+        <name>BackupCodesDialog</name>
+        <message>
+            <source>label.newBackupCodesTitle</source>
+            <translation>Your new backup codes</translation>
+        </message>
+        <message>
+            <source>label.newBackupCodesWarning</source>
+            <translation>These are shown once and cannot be retrieved again. Save them now.</translation>
+        </message>
+        <message>
+            <source>label.newBackupCodesInfo</source>
+            <translation>Your previous backup codes no longer work. Each of these can be used once to recover your account, and recovering with one keeps your direct messages.</translation>
+        </message>
+        <message>
+            <source>label.saveAsTxtButton</source>
+            <translation>Save as .txt</translation>
+        </message>
+        <message>
+            <source>label.closeButton</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>label.saveCredentialsDialogTitle</source>
+            <translation>Save backup codes</translation>
+        </message>
+        <message>
+            <source>label.textFilesFilter</source>
+            <translation>Text files (*.txt)</translation>
+        </message>
+        <message>
+            <source>label.errorTitle</source>
+            <translation>Error</translation>
+        </message>
+        <message>
+            <source>errorMsg.fileWriteFailed</source>
+            <translation>Could not write the file.</translation>
+        </message>
+        <message>
+            <source>label.savedTitle</source>
+            <translation>Saved</translation>
+        </message>
+        <message>
+            <source>label.savedBody</source>
+            <translation>Your backup codes have been saved.</translation>
+        </message>
+        <message>
+            <source>fileExport.header</source>
+            <translation>SynapSYS backup codes</translation>
+        </message>
+        <message>
+            <source>fileExport.generated</source>
+            <translation>Generated:</translation>
+        </message>
+        <message>
+            <source>fileExport.backupCodesLabel</source>
+            <translation>Backup codes:</translation>
+        </message>
+        <message>
+            <source>fileExport.securityWarning1</source>
+            <translation>Keep this file somewhere only you can reach.</translation>
+        </message>
+        <message>
+            <source>fileExport.securityWarning2</source>
+            <translation>Anyone holding a code can take over your account.</translation>
+        </message>
+    </context>
+
 </TS>

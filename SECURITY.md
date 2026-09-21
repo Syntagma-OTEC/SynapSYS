@@ -106,7 +106,9 @@ changed fingerprint.
 Use a backup code if you have one. Use the seed phrase when you do not.
 
 Accounts registered before this shipped have no backup-code wraps, so for them
-both paths behave like the seed phrase until codes are regenerated.
+both paths behave like the seed phrase. Generating a new set of codes from
+Edit Profile -> Security fixes that: the wraps are written from the fresh codes,
+and backup-code recovery starts preserving messages from then on.
 
 Conversations opened in **ephemeral mode** are never written to disk — they
 exist only in memory for the lifetime of the session. That means "not
@@ -156,10 +158,10 @@ require only one of the two.
 It is documented here rather than under a heading that implies it will be fixed,
 because it will not be.
 
-**Backup codes cannot yet be regenerated.** You get eight at registration and
-there is no way to issue more, so once they are spent the only route back into a
-locked-out account is the seed phrase, which costs you the DM history. Until
-regeneration exists, treat those eight codes as finite.
+**Regenerating backup codes only rewraps this device.** The vault lives on the
+device you were logged in on when you generated them, so the new codes can only
+restore direct messages there. On any other device a recovery still starts from
+an empty vault - there is no cross-device sync of DM history.
 
 **Metadata is not protected.** Who talks to whom, when, how often, presence,
 and channel membership are all visible to the server.

@@ -83,6 +83,9 @@ namespace synapsys::controller {
         void onUpdateFailed(const QString& error);
         void onRecoverySuccessful();
         void onRecoveryFailed(const QString& error);
+        /** @brief Shows the new codes once. They cannot be read back afterwards. */
+        void onBackupCodesRegenerated(const QStringList& backupCodes);
+        void onBackupCodeRegenerationFailed(const QString& error);
         void onLogoutReceived(const QString& message);
         void onChatMessageReceived(const Message& msg);
         void onChannelHistoryReceived(const QString& channelId, const QVector<Message>& messages);

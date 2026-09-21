@@ -108,6 +108,16 @@ namespace synapsys::network {
         void sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
         void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
 
+        /**
+         * @brief Asks the server for a fresh set of backup codes.
+         *
+         * Requires an authenticated connection - unlike recovery, which runs
+         * before login, this is account self-service. No payload: the account
+         * is whichever one this connection is logged in as.
+         */
+        void sendBackupCodeRegenerate();
+
+
         QByteArray currentServerIdentityKey() const;
     signals:
         void registrationComplete(

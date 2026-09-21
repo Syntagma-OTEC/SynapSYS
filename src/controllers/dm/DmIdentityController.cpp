@@ -42,6 +42,8 @@ void DmIdentityController::connectSignals() {
         this, &DmIdentityController::onRecoverySucceeded);
     connect(messageController_, &MessageController::recoveryFailed,
         this, &DmIdentityController::onRecoveryFailed);
+    connect(messageController_, &MessageController::backupCodesRegenerated,
+        this, &DmIdentityController::onBackupCodesRegenerated);
 }
 
 // ---------------------------------------------------------------------------
@@ -97,6 +99,10 @@ void DmIdentityController::onBackupCodesAvailable(const QString& accountId, cons
     pendingBackupCodes_    = codes;
 
     applyPendingBackupCodeWraps();
+}
+
+void DmIdentityController::onBackupCodesRegenerated(const QStringList& codes) {
+    onBackupCodesAvailable(session_->dmAccountId(), codes);
 }
 
 void DmIdentityController::applyPendingBackupCodeWraps() {

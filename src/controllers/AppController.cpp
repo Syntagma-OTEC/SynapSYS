@@ -163,8 +163,10 @@ void AppController::onChangeProfileTriggered() {
         editProfileDialog = new EditProfileDialog(session_->user(), *socketManager, mainWindow);
         connect(editProfileDialog, &EditProfileDialog::passwordChangeSubmitted,
                 dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
+        connect(editProfileDialog, &EditProfileDialog::backupCodeRegenerationRequested,
+                socketManager, &SocketManager::sendBackupCodeRegenerate);
         connect(editProfileDialog, &QDialog::destroyed, this, [this]() {
-            editProfileDialog = nullptr;
+                editProfileDialog = nullptr;
         });
     }
     editProfileDialog->show();

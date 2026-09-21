@@ -174,6 +174,15 @@ private:
     /** @brief Clears both pending secrets. */
     void forgetPendingPasswordChange();
 
+    /**
+     * @brief A fresh set of codes arrived; rewrite the wraps for this account.
+     *
+     * Takes the account from the session rather than the wire: regeneration is
+     * only possible while logged in, so the account is never in question.
+     */
+    void onBackupCodesRegenerated(const QStringList& codes);
+
+
     /** @brief Writes the backup-code wraps if both codes and an open vault exist. */
     void applyPendingBackupCodeWraps();
 

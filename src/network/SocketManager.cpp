@@ -406,6 +406,11 @@ void SocketManager::sendUpdateProfile(
     sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendBackupCodeRegenerate() {
+    if (!ensureConnected()) return;
+    sendSecureRequest(MAGIC_BACKUP_REGENERATE, QByteArrayLiteral("{}"));
+}
+
 bool SocketManager::isConnected() const {
     return socket && socket->state() == QTcpSocket::ConnectedState;
 }

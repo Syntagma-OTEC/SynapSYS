@@ -68,6 +68,13 @@ signals:
      */
     void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
+    /**
+     * @brief Emitted when the user confirms they want a new set of backup codes.
+     *
+     * The dialog only asks; it does not know whether the server will agree, and
+     * the codes arrive asynchronously.
+     */
+    void backupCodeRegenerationRequested();
 private slots:
     /**
      * @brief Opens a file dialog to select a new profile picture, then opens
@@ -87,6 +94,15 @@ private slots:
     void onSavePasswordButtonClicked();
 
     void onDmMailboxToggled(bool checked);
+
+    /**
+     * @brief Confirms, then asks the server for a fresh set of backup codes.
+     *
+     * Confirmation matters here: regenerating invalidates every existing code,
+     * including ones the user may have written down and stored somewhere they
+     * cannot easily update.
+     */
+    void onRegenerateBackupCodesClicked();
 
 private:
     /** @brief Auto-generated UI pointer. */

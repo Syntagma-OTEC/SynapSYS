@@ -1,6 +1,7 @@
 #include "EventController.h"
 #include "ui_mainwindow.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
+#include "src/ui/components/dialogs/BackupCodesDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QDebug>
 #include <QStandardItem>
@@ -67,6 +68,10 @@ void EventController::connectSignals() {
             this, &EventController::onRecoverySuccessful);
     connect(messageController, &MessageController::recoveryFailed,
             this, &EventController::onRecoveryFailed);
+    connect(messageController, &MessageController::backupCodesRegenerated,
+            this, &EventController::onBackupCodesRegenerated);
+    connect(messageController, &MessageController::backupCodeRegenerationFailed,
+            this, &EventController::onBackupCodeRegenerationFailed);
     connect(socketManager, &SocketManager::registrationComplete,
             this, &EventController::onRegisterSuccessful);
     connect(socketManager, &SocketManager::serverUnreachable,
@@ -127,6 +132,18 @@ void EventController::onRegisterSuccessful(
     RegistrationSuccessDialog dialog(accountId, backupCodes, mnemonic, mainWindow);
     dialog.exec();
     uiController->showAuthUI();
+}
+
+void EventController::onBackupCodesRegenerated(const QStringList& backupCodes) {
+    BackupCodesDialog dialog(backupCodes, mainWindow);
+    dialog.exec();
+}
+
+void EventController::onBackupCodeRegenerationFailed(const QString& error) {
+    prompts_->warn(
+        QCoreApplication::translate("EventController", "messageBox.backupCodeRegenFailed.title"),
+        error
+    );
 }
 
 void EventController::onRegisterFailed(const QString& error) {

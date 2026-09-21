@@ -229,6 +229,18 @@ namespace synapsys::controller {
         void recoverySuccessful();
         void recoveryFailed(const QString& error);
 
+        /**
+         * @brief A fresh set of backup codes was issued.
+         *
+         * Shown to the user once and used to rewrite the vault's backup wraps;
+         * the server keeps only Argon2 hashes, so there is no second chance to
+         * read them.
+         */
+        void backupCodesRegenerated(const QStringList& backupCodes);
+
+        /** @brief Regeneration was refused. The old codes are still valid. */
+        void backupCodeRegenerationFailed(const QString& error);
+
         void messageEdited(const QString& messageId, const QString& newContent, const QString& channelId);
         void messageDeleted(const QString& messageId, const QString& channelId, bool hard);
 
@@ -289,6 +301,7 @@ namespace synapsys::controller {
         void handleRegisterResponse(const QJsonObject& obj);
         void handleUpdateResponse(const QJsonObject& obj);
         void handleRecoveryResponse(const QJsonObject& obj);
+        void handleBackupRegenerateResponse(const QJsonObject& obj);
         void handleChatMessage(const QJsonObject& obj);
         void handleMessageEditBroadcast(const QJsonObject& obj);
         void handleMessageDeleteBroadcast(const QJsonObject& obj);

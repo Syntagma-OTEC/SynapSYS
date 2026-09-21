@@ -31,6 +31,9 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
 
     ui->dmMailboxCheckBox->setChecked(currentUser.dmMailboxEnabled());
     connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, this, &EditProfileDialog::onDmMailboxToggled);
+
+    connect(ui->regenerateBackupCodesButton, &QPushButton::clicked,
+            this, &EditProfileDialog::onRegenerateBackupCodesClicked);
 }
 
 EditProfileDialog::~EditProfileDialog() {
@@ -124,6 +127,19 @@ void EditProfileDialog::onSavePasswordButtonClicked() {
     );
 
     emit passwordChangeSubmitted(currentHash, newHash);
+}
+
+void EditProfileDialog::onRegenerateBackupCodesClicked() {
+    const auto answer = QMessageBox::question(
+        this,
+        tr("label.regenerateBackupCodesConfirmTitle"),
+        tr("label.regenerateBackupCodesConfirmBody"),
+        QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::No
+    );
+    if (answer != QMessageBox::Yes) return;
+
+    emit backupCodeRegenerationRequested();
 }
 
 void EditProfileDialog::onDmMailboxToggled(bool checked) {

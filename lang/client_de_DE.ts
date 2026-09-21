@@ -237,6 +237,10 @@
             <source>messageBox.disconnected.title</source>
             <translation>Verbindung getrennt</translation>
         </message>
+        <message>
+            <source>messageBox.backupCodeRegenFailed.title</source>
+            <translation>Backup-Codes konnten nicht erzeugt werden</translation>
+        </message>
     </context>
 
     <context>
@@ -683,6 +687,24 @@
             <source>label.changePasswordButton</source>
             <translation>Passwort ändern</translation>
         </message>
+        <message>
+            <source>label.regenerateBackupCodesInfo</source>
+            <translation>Mit Backup-Codes kannst du dein Konto wiederherstellen und deine Direktnachrichten behalten. Ein neuer Satz macht alle acht bisherigen Codes ungültig, auch die bereits verbrauchten.</translation>
+        </message>
+        <message>
+            <source>label.regenerateBackupCodesButton</source>
+            <translation>Neue Backup-Codes erzeugen</translation>
+        </message>
+        <message>
+            <source>label.regenerateBackupCodesConfirmTitle</source>
+            <translation>Neue Backup-Codes erzeugen?</translation>
+        </message>
+        <message>
+            <source>label.regenerateBackupCodesConfirmBody</source>
+            <translation>Alle acht aktuellen Backup-Codes werden sofort ungültig. Alles, was du notiert oder gespeichert hast, ist damit veraltet.
+
+                Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
+        </message>
     </context>
 
     <context>
@@ -877,4 +899,72 @@
             <translation>Bist du sicher, dass du dieses Konto löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.</translation>
         </message>
     </context>
+    <context>
+        <name>BackupCodesDialog</name>
+        <message>
+            <source>label.newBackupCodesTitle</source>
+            <translation>Deine neuen Backup-Codes</translation>
+        </message>
+        <message>
+            <source>label.newBackupCodesWarning</source>
+            <translation>Diese werden nur einmal angezeigt und lassen sich nicht erneut abrufen. Speichere sie jetzt.</translation>
+        </message>
+        <message>
+            <source>label.newBackupCodesInfo</source>
+            <translation>Deine bisherigen Backup-Codes funktionieren nicht mehr. Jeder dieser Codes kann einmal zur Kontowiederherstellung verwendet werden; dabei bleiben deine Direktnachrichten erhalten.</translation>
+        </message>
+        <message>
+            <source>label.saveAsTxtButton</source>
+            <translation>Als .txt speichern</translation>
+        </message>
+        <message>
+            <source>label.closeButton</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.saveCredentialsDialogTitle</source>
+            <translation>Backup-Codes speichern</translation>
+        </message>
+        <message>
+            <source>label.textFilesFilter</source>
+            <translation>Textdateien (*.txt)</translation>
+        </message>
+        <message>
+            <source>label.errorTitle</source>
+            <translation>Fehler</translation>
+        </message>
+        <message>
+            <source>errorMsg.fileWriteFailed</source>
+            <translation>Die Datei konnte nicht geschrieben werden.</translation>
+        </message>
+        <message>
+            <source>label.savedTitle</source>
+            <translation>Gespeichert</translation>
+        </message>
+        <message>
+            <source>label.savedBody</source>
+            <translation>Deine Backup-Codes wurden gespeichert.</translation>
+        </message>
+        <message>
+            <source>fileExport.header</source>
+            <translation>SynapSYS Backup-Codes</translation>
+        </message>
+        <message>
+            <source>fileExport.generated</source>
+            <translation>Erzeugt:</translation>
+        </message>
+        <message>
+            <source>fileExport.backupCodesLabel</source>
+            <translation>Backup-Codes:</translation>
+        </message>
+        <message>
+            <source>fileExport.securityWarning1</source>
+            <translation>Bewahre diese Datei an einem Ort auf, auf den nur du Zugriff hast.</translation>
+        </message>
+        <message>
+            <source>fileExport.securityWarning2</source>
+            <translation>Wer einen dieser Codes besitzt, kann dein Konto übernehmen.</translation>
+        </message>
+    </context>
+
 </TS>
