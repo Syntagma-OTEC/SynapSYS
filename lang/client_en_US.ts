@@ -419,6 +419,11 @@
             <source>label.loginMessage</source>
             <translation>%1 has connected</translation>
         </message>
+
+        <message>
+            <source>messageBox.avatarTooLarge.error</source>
+            <translation>That picture is too large. Please choose a smaller one.</translation>
+        </message>
     </context>
 
     <context>

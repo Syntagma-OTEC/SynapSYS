@@ -81,7 +81,18 @@ QString EditProfileDialog::pixmapToBase64(const QPixmap& pixmap) const {
     QByteArray bytes;
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::WriteOnly);
-    pixmap.save(&buffer, "PNG");
+    // Cap the stored size. This image is copied verbatim into every roster
+    // broadcast, so an un-resized photo here costs every connected client a
+    // megabyte on every presence change - which is how a profile update ended
+    // up taking twenty seconds to show up.
+    static constexpr int kMaxAvatarPx = 256;
+    const QPixmap scaled =
+        (pixmap.width() > kMaxAvatarPx || pixmap.height() > kMaxAvatarPx)
+            ? pixmap.scaled(kMaxAvatarPx, kMaxAvatarPx,
+                            Qt::KeepAspectRatio, Qt::SmoothTransformation)
+            : pixmap;
+
+    scaled.save(&buffer, "PNG");
     return QString::fromLatin1(bytes.toBase64());
 }
 

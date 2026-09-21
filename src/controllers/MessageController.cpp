@@ -112,6 +112,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"TOO_MANY_ATTEMPTS",  "messageBox.tooManyAttempts.error"},
         {"ACTION_FAILED",      "messageBox.actionFailed.error"},
         {"WRONG_PASSWORD",     "messageBox.invalidCredentials.error"},
+        {"AVATAR_TOO_LARGE",   "messageBox.avatarTooLarge.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;

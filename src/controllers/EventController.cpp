@@ -176,10 +176,19 @@ void EventController::onUpdateSuccessful(const User& user) {
     session_->setUser(user);
     applyIdentityToUi(user);
 
-    prompts_->info(
-        QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.title"),
-        QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.body")
-    );
+    // Deferred by one turn of the event loop, and it has to be. This runs
+    // inside SocketManager's readyRead handler, and QIODevice does not re-emit
+    // readyRead while a slot connected to it has re-entered the event loop -
+    // which a modal does. Opening one here stops the client reading the socket
+    // at all until some unrelated packet arrives, so the roster that follows a
+    // profile update sat unread until you switched channels and the history
+    // response woke the socket up.
+    QMetaObject::invokeMethod(this, [this] {
+        prompts_->info(
+            QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.title"),
+            QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.body")
+        );
+    }, Qt::QueuedConnection);
 }
 
 void EventController::onUpdateFailed(const QString& error) {
