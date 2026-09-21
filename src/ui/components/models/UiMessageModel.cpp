@@ -33,6 +33,28 @@ void UiMessageModel::refreshProfilePictures() {
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
 }
 
+QString UiMessageModel::displayNameFor(const Message& msg) const {
+    // Fall back to the stored name for anything predating user ids, and for
+    // system messages that have no author.
+    if (msg.userId() == 0) return msg.username();
+    return currentNameByUserId_.value(msg.userId(), msg.username());
+}
+
+void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) {
+    bool changed = false;
+    for (auto it = namesByUserId.constBegin(); it != namesByUserId.constEnd(); ++it) {
+        if (it.key() == 0 || it.value().isEmpty()) continue;
+        if (currentNameByUserId_.value(it.key()) == it.value()) continue;
+        currentNameByUserId_[it.key()] = it.value();
+        changed = true;
+    }
+
+    if (!changed || rowCount() == 0) return;
+
+    // The avatar is looked up by the resolved name, so both roles move together.
+    emit dataChanged(index(0), index(rowCount() - 1), {UsernameRole, ProfilePictureRole});
+}
+
 void UiMessageModel::setProfilePictureCache(const QMap<QString, QString>& cache) {
     bool changed = false;
     for (auto it = cache.constBegin(); it != cache.constEnd(); ++it) {
@@ -58,10 +80,10 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     const Message &msg = m_messages[index.row()];
     switch(role) {
-    case UsernameRole: return msg.username();
+        case UsernameRole: return displayNameFor(msg);
     case ContentRole: return msg.content();
     case TimestampRole: return msg.timestamp().toString("dd.MM.yyyy HH:mm");
-    case ProfilePictureRole: return profilePictureCache.value(msg.username(), QString());
+    case ProfilePictureRole: return profilePictureCache.value(displayNameFor(msg), QString());
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
     case DeletedRole:    return msg.deleted();

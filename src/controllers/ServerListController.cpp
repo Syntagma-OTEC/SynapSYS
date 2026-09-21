@@ -1,4 +1,5 @@
 #include "ServerListController.h"
+#include "src/utils/AvatarCache.h"
 
 #include "src/network/SocketManager.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"
@@ -36,6 +37,14 @@ ServerListController::ServerListController(
 void ServerListController::connectSignals() {
     ui_->serverListView->setModel(serverListModel_);
     ui_->serverListView->setItemDelegate(new ServerCardDelegate(ui_->serverListView));
+
+    // Same as the message list: the decode finishes after paint has returned,
+    // so without this the server icon stays blank until something else
+    // repaints the row.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady,
+        ui_->serverListView, [this](const QString&) {
+            ui_->serverListView->viewport()->update();
+    });
 
     connect(ui_->serverListView->selectionModel(), &QItemSelectionModel::currentChanged,
         this, &ServerListController::onServerSelectionChanged);

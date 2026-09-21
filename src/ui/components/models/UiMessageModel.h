@@ -66,6 +66,17 @@ public:
      */
     void setProfilePictureCache(const QMap<QString, QString>& cache);
 
+
+    /**
+     * @brief Supplies the current display name for each user id.
+     *
+     * Messages store the name their author had when they sent them, so without
+     * this a rename leaves every message already on screen showing the old name
+     * and - because the avatar is looked up by name - the old picture too.
+     * Resolving through the user id instead means a rename updates the whole
+     * loaded history at once.
+     */
+    void setUserNames(const QHash<quint64, QString>& namesByUserId);
     /**
      * @brief Returns message data for a given role.
      * @param index Model index of the message.
@@ -128,6 +139,14 @@ private:
 
     /** @brief Cache for username -> profile picture. QHash: lookup order never matters here. */
     QHash<QString, QString> profilePictureCache;
+
+    /** @brief Current display name per user id; see setUserNames(). */
+    QHash<quint64, QString> currentNameByUserId_;
+
+    /**
+     * @brief The name to show for @p msg - current if we know it, stored otherwise.
+     */
+    QString displayNameFor(const Message& msg) const;
 
     /** @brief Debounces disk writes so a burst of user-list updates results in one write, not N. */
     QTimer* m_saveTimer;

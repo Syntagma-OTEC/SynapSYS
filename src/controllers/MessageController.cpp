@@ -294,16 +294,25 @@ void MessageController::handleUserStatusUpdate(const QJsonObject& obj) {
 void MessageController::handleUserListUpdate(const QJsonObject& obj) {
     emit userListUpdated(obj);
 
+    QHash<quint64, QString> namesByUserId;
+
     auto cacheFromArray = [&](const QJsonArray& arr) {
         for (const auto& item : arr) {
             QJsonObject u = item.toObject();
             cacheProfilePicture(u["username"].toString(), u["profilePicture"].toString());
+
+            const quint64 id = u["userId"].toString().toULongLong();
+            if (id != 0) namesByUserId.insert(id, u["username"].toString());
         }
     };
 
     cacheFromArray(obj["activeUsers"].toArray());
     cacheFromArray(obj["inactiveUsers"].toArray());
     messageModel->setProfilePictureCache(profilePictureCache);
+
+    // Must follow the picture cache: the avatar is resolved through whatever
+    // name this map yields, so the new picture has to be in place first.
+    messageModel->setUserNames(namesByUserId);
 }
 
 void MessageController::handleChannelResponse(const QJsonObject& obj) {

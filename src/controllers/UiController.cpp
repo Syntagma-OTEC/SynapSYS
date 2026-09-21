@@ -1,4 +1,5 @@
 #include "UiController.h"
+#include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
@@ -38,6 +39,14 @@ void UiController::setupUiComponents() {
     messageModel = new UiMessageModel(this);
     ui->listMessages->setModel(messageModel);
     ui->listMessages->setItemDelegate(msgDelegate);
+    // AvatarCache decodes off the paint thread: get() hands back the stale
+    // pixmap (or none at all on a first sighting) and finishes later. Nothing
+    // was listening for that, so a changed avatar stayed stale until some
+    // unrelated event happened to repaint the row.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady,
+        ui->listMessages, [this](const QString&) {
+            ui->listMessages->viewport()->update();
+    });
     ui->listMessages->setMouseTracking(true);
     ui->listMessages->viewport()->setMouseTracking(true);
     ui->listMessages->setEditTriggers(QAbstractItemView::NoEditTriggers);

@@ -1,4 +1,6 @@
 #include "UsersItemDelegate.h"
+
+#include <QCryptographicHash>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -57,8 +59,13 @@ QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
 
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) const {
     const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
-    const QString cacheKey = base64.left(32) + QString::number(diameter);
-
+    // Hash the whole thing. The first 32 base64 characters of a PNG are the
+    // signature plus the IHDR width and height - identical for every avatar of
+    // the same size - so keying on a prefix meant one user's picture was served
+    // for everyone else's, and a changed avatar never displaced the old one.
+    const QString cacheKey =
+        QString::fromLatin1(QCryptographicHash::hash(base64.toLatin1(), QCryptographicHash::Sha1).toHex())
+        + QLatin1Char('|') + QString::number(diameter);
     if (avatarCache_.contains(cacheKey))
         return avatarCache_.value(cacheKey);
 
