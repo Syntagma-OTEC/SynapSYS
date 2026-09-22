@@ -2,6 +2,9 @@
 
 #include <QCoreApplication>
 #include <QFont>
+#include <QTextOption>
+#include <QTextDocument>
+#include <QFontMetricsF>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -47,9 +50,23 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName,
     auto* number = new QTextEdit(this);
     number->setReadOnly(true);
     number->setFont(QFont("monospace", 12));
+
+    // On the document, not via setAlignment(): that applies only to the block
+    // the cursor happens to be in, which after setPlainText is the first one -
+    // so exactly one line came out centred and the rest did not.
+    QTextOption centred = number->document()->defaultTextOption();
+    centred.setAlignment(Qt::AlignCenter);
+    number->document()->setDefaultTextOption(centred);
+
     number->setPlainText(wrapForReading(safetyNumber));
-    number->setFixedHeight(110);
-    number->setAlignment(Qt::AlignCenter);
+
+    // Four lines, and nothing to scroll to - a scrollbar here only suggests
+    // there is more of the number out of sight, which would be alarming in a
+    // dialog whose whole job is "compare these digits".
+    number->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    number->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    number->setFixedHeight(
+        static_cast<int>(QFontMetricsF(number->font()).lineSpacing() * 4) + 24);
     layout->addWidget(number);
 
     layout->addSpacing(6);
