@@ -183,6 +183,10 @@ void DmConversationController::onConversationSessionStateChanged(const QString& 
     model_->setSessionState(peerUserId, state);
 }
 
+void DmConversationController::onConversationVerifiedChanged(const QString& peerUserId, bool verified) {
+    model_->setVerified(peerUserId, verified);
+}
+    
 void DmConversationController::onConversationRemoved(const QString& peerUserId) {
     model_->removeConversation(peerUserId);
     session_->clearEphemeralMessages(peerUserId);

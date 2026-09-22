@@ -56,6 +56,8 @@ public slots:
                                         DmConversationsModel::SessionState state, bool ephemeral);
     /** @brief Reacts to DmSessionController::conversationSessionStateChanged. */
     void onConversationSessionStateChanged(const QString& peerUserId, DmConversationsModel::SessionState state);
+    /** @brief Reacts to DmSessionController::conversationVerifiedChanged. */
+    void onConversationVerifiedChanged(const QString& peerUserId, bool verified);
     /** @brief Reacts to DmSessionController::conversationRemoved. */
     void onConversationRemoved(const QString& peerUserId);
     /** @brief Reacts to DmSessionController::conversationDismissed. */

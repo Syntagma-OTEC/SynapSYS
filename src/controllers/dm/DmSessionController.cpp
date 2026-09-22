@@ -8,6 +8,7 @@
 #include "src/network/SocketManager.h"
 #include "src/network/DmHandshakeService.h"
 #include "src/network/DmPeerIdentityStore.h"
+#include "src/ui/components/dialogs/SafetyNumberDialog.h"
 #include "src/network/DmSessionStore.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
@@ -69,6 +70,48 @@ void DmSessionController::connectSignals() {
 
     connect(ui_->dmConversationsView, &DmConversationsView::endSessionRequested,
         this, &DmSessionController::endDmSession);
+    connect(ui_->dmConversationsView, &DmConversationsView::verifyIdentityRequested,
+        this, &DmSessionController::showSafetyNumber);
+}
+
+void DmSessionController::showSafetyNumber(const QString& userId) {
+    const QString accountId = session_->dmAccountId();
+    const QByteArray masterKey = session_->dmMasterKey();
+    if (accountId.isEmpty() || masterKey.isEmpty()) return;
+
+    const auto peer = network::DmPeerIdentityStore::load(accountId, userId, masterKey);
+    if (!peer.isValid()) {
+        // Nothing pinned yet: no keys have been exchanged with this person, so
+        // there is no number for the two of you to compare.
+        prompts_->warn(
+            QCoreApplication::translate("DmSessionController", "messageBox.noSafetyNumber.title"),
+            QCoreApplication::translate("DmSessionController", "messageBox.noSafetyNumber.body"));
+        return;
+    }
+
+    const QString number = network::DmPeerIdentityStore::safetyNumber(
+        session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
+        peer.dhPublicKey, peer.signPublicKey);
+
+    const QString peerName = usernameForUserId(userId);
+    SafetyNumberDialog dialog(peerName.isEmpty() ? userId : peerName,
+                              number, peer.verified, ui_->dmConversationsView);
+
+    // Rejected means the user closed without deciding - leave the stored state
+    // exactly as it was rather than rewriting it with itself.
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    network::DmPeerIdentityStore::setVerified(accountId, userId, masterKey, dialog.verified());
+    emit conversationVerifiedChanged(userId, dialog.verified());
+}
+
+    void DmSessionController::refreshVerifiedBadge(const QString& userId) {
+    const QString accountId = session_->dmAccountId();
+    const QByteArray masterKey = session_->dmMasterKey();
+    if (accountId.isEmpty() || masterKey.isEmpty()) return;
+
+    const auto peer = network::DmPeerIdentityStore::load(accountId, userId, masterKey);
+    emit conversationVerifiedChanged(userId, peer.isValid() && peer.verified);
 }
 
 QString DmSessionController::usernameForUserId(const QString& userId) const {
@@ -108,6 +151,7 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
 
     QString displayName = usernameForUserId(targetUserId);
     emit conversationUpsertRequested(targetUserId, displayName, DmConversationsModel::SessionState::Pending, ephemeral);
+    refreshVerifiedBadge(targetUserId);
 
     session_->setPendingOutgoingDmMode(targetUserId, ephemeral);
     emit conversationOpenRequested(targetUserId);
@@ -297,6 +341,7 @@ void DmSessionController::onDmIdentityReceived(
 
         QString displayName = usernameForUserId(userId);
         emit conversationUpsertRequested(userId, displayName, DmConversationsModel::SessionState::Active, p.ephemeral);
+        refreshVerifiedBadge(userId);
         emit dmSessionEstablished(userId, p.ephemeral);
 
         socketManager_->sendDmRequestAccept(userId);

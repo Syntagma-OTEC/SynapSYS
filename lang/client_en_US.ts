@@ -978,6 +978,54 @@
 
                 If you did not expect this, check with them on another channel before accepting. Accept the new key?</translation>
         </message>
+        <message>
+            <source>messageBox.noSafetyNumber.title</source>
+            <translation>Nothing to compare yet</translation>
+        </message>
+        <message>
+            <source>messageBox.noSafetyNumber.body</source>
+            <translation>No keys have been exchanged with this person yet, so there is no safety number. Send a message first, then check again.</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>SafetyNumberDialog</name>
+        <message>
+            <source>label.safetyNumberTitle</source>
+            <translation>Verify encryption</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberIntro</source>
+            <translation>Read this number to %1 over something the server does not control — in person, or a phone call you recognise their voice on. If you both see the same number, nobody is reading this conversation.</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberIsVerified</source>
+            <translation>You have marked this conversation as verified.</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberNotVerified</source>
+            <translation>Not verified. The keys are pinned, so a later change will be caught — but only comparing this number rules out a substitution made before you first spoke.</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberMark</source>
+            <translation>Mark as verified</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberUnmark</source>
+            <translation>Remove verification</translation>
+        </message>
+        <message>
+            <source>label.closeButton</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>DmConversationsView</name>
+        <message>
+            <source>action.verifyIdentity.text</source>
+            <translation>Verify safety number…</translation>
+        </message>
     </context>
 
 </TS>

@@ -85,6 +85,9 @@ public slots:
     void clearPendingRequests();
 
 signals:
+    /** @brief The verified state for a conversation changed; update its row. */
+    void conversationVerifiedChanged(const QString& peerUserId, bool verified);
+
     /** @brief A conversation row should be created/updated in the conversation list. */
     void conversationUpsertRequested(const QString& peerUserId, const QString& displayName,
                                       DmConversationsModel::SessionState state, bool ephemeral);
@@ -155,6 +158,18 @@ private:
     bool trustPeerIdentity(const QString& userId,
                            const QByteArray& dhPublicKey,
                            const QByteArray& signPublicKey);
+
+    /**
+     * @brief Shows the safety number for @p userId and records the answer.
+     *
+     * Pinning catches a key that changes later; only a human comparing this
+     * number over a channel the server does not control catches one that was
+     * substituted at first contact.
+     */
+    void showSafetyNumber(const QString& userId);
+
+    /** @brief Pushes the stored verified state onto the conversation row. */
+    void refreshVerifiedBadge(const QString& userId);
 };
 
 } // namespace synapsys::controller

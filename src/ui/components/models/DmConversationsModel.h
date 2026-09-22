@@ -11,7 +11,8 @@ public:
         LastMessagePreviewRole,
         UnreadRole,
         SessionStateRole,
-        EphemeralRole
+        EphemeralRole,
+        VerifiedRole
     };
 
     enum class SessionState { Pending = 0, Active = 1 };
@@ -23,4 +24,7 @@ public:
     void setLastMessagePreview(const QString& peerUserId, const QString& preview, bool markUnread);
     void clearUnread(const QString& peerUserId);
     void removeConversation(const QString& peerUserId);
+
+    /** @brief Records the verified state and shows or clears the badge. */
+    void setVerified(const QString& peerUserId, bool verified);
 };

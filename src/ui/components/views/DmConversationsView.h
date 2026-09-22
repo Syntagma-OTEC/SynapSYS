@@ -15,6 +15,9 @@ signals:
     void endSessionRequested(const QString& peerUserId);
     void deleteHistoryRequested(const QString& peerUserId);
 
+    /** @brief Show this conversation's safety number for out-of-band comparison. */
+    void verifyIdentityRequested(const QString& peerUserId);
+
 private slots:
     void onContextMenuRequested(const QPoint& pos);
 };

@@ -986,6 +986,54 @@
 
                 Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du zustimmst. Neuen Schlüssel akzeptieren?</translation>
         </message>
+        <message>
+            <source>messageBox.noSafetyNumber.title</source>
+            <translation>Noch nichts zu vergleichen</translation>
+        </message>
+        <message>
+            <source>messageBox.noSafetyNumber.body</source>
+            <translation>Mit dieser Person wurden noch keine Schlüssel ausgetauscht, daher gibt es noch keine Sicherheitsnummer. Schreib zuerst eine Nachricht und prüfe dann erneut.</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>SafetyNumberDialog</name>
+        <message>
+            <source>label.safetyNumberTitle</source>
+            <translation>Verschlüsselung prüfen</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberIntro</source>
+            <translation>Lies %1 diese Nummer über einen Weg vor, den der Server nicht kontrolliert — persönlich oder in einem Telefonat, in dem du die Stimme erkennst. Wenn ihr beide dieselbe Nummer seht, liest niemand mit.</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberIsVerified</source>
+            <translation>Du hast diese Unterhaltung als geprüft markiert.</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberNotVerified</source>
+            <translation>Nicht geprüft. Die Schlüssel sind gepinnt, eine spätere Änderung fällt also auf — aber nur der Vergleich dieser Nummer schließt einen Austausch aus, der schon vor eurem ersten Kontakt stattfand.</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberMark</source>
+            <translation>Als geprüft markieren</translation>
+        </message>
+        <message>
+            <source>label.safetyNumberUnmark</source>
+            <translation>Prüfung aufheben</translation>
+        </message>
+        <message>
+            <source>label.closeButton</source>
+            <translation>Schließen</translation>
+        </message>
+    </context>
+
+    <context>
+        <name>DmConversationsView</name>
+        <message>
+            <source>action.verifyIdentity.text</source>
+            <translation>Sicherheitsnummer prüfen…</translation>
+        </message>
     </context>
 
 </TS>

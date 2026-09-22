@@ -95,6 +95,8 @@ void AppController::connectSignals() {
 
     connect(dmSessionController_, &DmSessionController::conversationUpsertRequested,
             dmConversationController_, &DmConversationController::onConversationUpsertRequested);
+    connect(dmSessionController_, &DmSessionController::conversationVerifiedChanged,
+            dmConversationController_, &DmConversationController::onConversationVerifiedChanged);
     connect(dmSessionController_, &DmSessionController::conversationSessionStateChanged,
             dmConversationController_, &DmConversationController::onConversationSessionStateChanged);
     connect(dmSessionController_, &DmSessionController::conversationRemoved,
