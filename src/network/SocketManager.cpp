@@ -1,5 +1,6 @@
 #include "SocketManager.h"
 
+#include <QScopeGuard>
 #include <QApplication>
 
 #include "src/model/Message.h"
@@ -192,10 +193,7 @@ void SocketManager::connectAndAuthenticate(
                             pendingRecoveryPrivKey.clear();
                             QJsonObject err;
                             err["error"] = "Signing failed";
-                            messageController->processMessage(
-                                QJsonDocument(err).toJson(QJsonDocument::Compact),
-                                MAGIC_RECOVERY_RESPONSE
-                            );
+                            queueFrame(MAGIC_RECOVERY_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
                             continue;
                         }
                         sodium_memzero(pendingRecoveryPrivKey.data(), pendingRecoveryPrivKey.size());
@@ -212,8 +210,7 @@ void SocketManager::connectAndAuthenticate(
                     }
                     continue;
                 }
-                messageController->processMessage(plain, req.header.magic);
-            }
+                queueFrame(req.header.magic, plain);            }
 
             if (offset > 0) rxBuffer.remove(0, offset);
         }
@@ -409,6 +406,30 @@ void SocketManager::sendUpdateProfile(
 void SocketManager::sendBackupCodeRegenerate() {
     if (!ensureConnected()) return;
     sendSecureRequest(MAGIC_BACKUP_REGENERATE, QByteArrayLiteral("{}"));
+}
+
+void SocketManager::queueFrame(quint32 magic, const QByteArray& body) {
+    pendingFrames_.append({magic, body});
+
+    if (drainScheduled_) return;
+    drainScheduled_ = true;
+    QMetaObject::invokeMethod(this, &SocketManager::drainPendingFrames, Qt::QueuedConnection);
+}
+
+void SocketManager::drainPendingFrames() {
+    drainScheduled_ = false;
+
+    // A handler part-way through the queue can open a modal, whose event loop
+    // delivers the next scheduled drain. Let the outer call keep the queue -
+    // it loops until empty, so it picks up anything queued in the meantime.
+    if (draining_) return;
+    draining_ = true;
+    const QScopeGuard resetDraining([this] { draining_ = false; });
+
+    while (!pendingFrames_.isEmpty()) {
+        const PendingFrame frame = pendingFrames_.takeFirst();
+        messageController->processMessage(frame.body, frame.magic);
+    }
 }
 
 bool SocketManager::isConnected() const {

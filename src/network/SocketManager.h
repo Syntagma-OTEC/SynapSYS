@@ -8,6 +8,7 @@
 
 #include <QTcpSocket>
 #include <QObject>
+#include <QList>
 
 #include "PrekeyService.h"
 #include "src/controllers/MessageController.h"
@@ -167,6 +168,41 @@ namespace synapsys::network {
         bool sessionReady = false;
 
         QByteArray rxBuffer;
+
+
+        /**
+         * @brief One decrypted frame waiting to be handed to MessageController.
+         */
+        struct PendingFrame {
+            quint32    magic;
+            QByteArray body;
+        };
+
+        /**
+         * @brief Frames decoded but not yet dispatched.
+         *
+         * Nothing is dispatched from inside the readyRead handler, and that is
+         * the whole point rather than a style preference. QIODevice does not
+         * re-emit readyRead while a slot connected to it has re-entered the
+         * event loop, and QDialog::exec() does exactly that - so a handler that
+         * opens a modal used to stop the client reading the socket entirely
+         * until an unrelated packet happened to wake it up. Queueing here and
+         * draining on the next turn of the event loop means readyRead always
+         * returns promptly and a dialog can stay open as long as it likes.
+         */
+        QList<PendingFrame> pendingFrames_;
+
+        /** @brief A drain is already posted; do not post a second. */
+        bool drainScheduled_ = false;
+
+        /** @brief A drain is running; see drainPendingFrames(). */
+        bool draining_ = false;
+
+        /** @brief Queues a decoded frame and schedules a drain if needed. */
+        void queueFrame(quint32 magic, const QByteArray& body);
+
+        /** @brief Hands queued frames to MessageController, in order. */
+        void drainPendingFrames();
 
         ServerTrustStore trustStore;
         QString currentServerId;
