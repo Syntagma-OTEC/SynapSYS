@@ -1,0 +1,164 @@
+/**
+ * @file tst_dmpeeridentity.cpp
+ * @brief Pinning other users' DM identity keys, and the safety number.
+ *
+ * The property that matters most here is symmetry: both people must compute
+ * the same safety number from opposite viewpoints, or comparing them out of
+ * band proves nothing. It is also the one that would fail silently - each side
+ * would see a stable, plausible-looking number that simply never matched.
+ */
+
+#include <QtTest>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFile>
+#include <sodium.h>
+
+#include "src/network/DmPeerIdentityStore.h"
+#include "src/network/LocalVault.h"
+
+using synapsys::network::DmPeerIdentityStore;
+using synapsys::network::LocalVault;
+using Trust = DmPeerIdentityStore::Trust;
+
+namespace {
+    const QString kAccount = QStringLiteral("acct-1");
+    const QString kPeer    = QStringLiteral("peer-7");
+    const QString kSecret  = QStringLiteral("secret-a");
+
+    QByteArray key(char fill, int len = 32) { return QByteArray(len, fill); }
+}
+
+class TestDmPeerIdentity : public QObject {
+    Q_OBJECT
+private slots:
+    void initTestCase();
+    void init();
+
+    void firstContactPinsAndThenMatches();
+    void aDifferentKeyIsReportedAsChanged();
+    void eitherHalfChangingIsEnough();
+    void checkDoesNotWriteOnItsOwn();
+    void acceptingAChangeClearsVerified();
+    void firstSeenSurvivesAReKey();
+
+    void safetyNumberIsSymmetric();
+    void safetyNumberChangesWithEitherKey();
+
+    void purgeRemovesThePeerStore();
+
+private:
+    QByteArray master_;
+};
+
+void TestDmPeerIdentity::initTestCase() {
+    QCOMPARE(sodium_init() >= 0, true);
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
+    QCoreApplication::setApplicationName(QStringLiteral("tst_dmpeeridentity"));
+    QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+}
+
+void TestDmPeerIdentity::init() {
+    QDir dir(LocalVault::dataDir());
+    if (dir.exists())
+        for (const QString& n : dir.entryList({QStringLiteral("dm_*")}, QDir::Files))
+            QFile::remove(dir.absoluteFilePath(n));
+    master_ = LocalVault::unlock(kAccount, kSecret).masterKey;
+}
+
+void TestDmPeerIdentity::firstContactPinsAndThenMatches() {
+    QCOMPARE(DmPeerIdentityStore::check(kAccount, kPeer, master_, key('a'), key('b')),
+             Trust::FirstContact);
+
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+
+    QCOMPARE(DmPeerIdentityStore::check(kAccount, kPeer, master_, key('a'), key('b')),
+             Trust::Match);
+
+    const auto held = DmPeerIdentityStore::load(kAccount, kPeer, master_);
+    QVERIFY(held.isValid());
+    QCOMPARE(held.dhPublicKey, key('a'));
+    QCOMPARE(held.verified, false);      // pinned is not verified
+    QVERIFY(held.firstSeenMs > 0);
+}
+
+void TestDmPeerIdentity::aDifferentKeyIsReportedAsChanged() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+    QCOMPARE(DmPeerIdentityStore::check(kAccount, kPeer, master_, key('z'), key('b')),
+             Trust::Changed);
+}
+
+void TestDmPeerIdentity::eitherHalfChangingIsEnough() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+
+    // Swapping only the DH key is enough to read messages; swapping only the
+    // signing key is enough to forge prekeys. Both must count.
+    QCOMPARE(DmPeerIdentityStore::check(kAccount, kPeer, master_, key('z'), key('b')), Trust::Changed);
+    QCOMPARE(DmPeerIdentityStore::check(kAccount, kPeer, master_, key('a'), key('z')), Trust::Changed);
+}
+
+void TestDmPeerIdentity::checkDoesNotWriteOnItsOwn() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+
+    // A check that silently re-pinned would make the whole store pointless:
+    // the second look would always agree with the first.
+    DmPeerIdentityStore::check(kAccount, kPeer, master_, key('z'), key('z'));
+    QCOMPARE(DmPeerIdentityStore::check(kAccount, kPeer, master_, key('z'), key('z')),
+             Trust::Changed);
+    QCOMPARE(DmPeerIdentityStore::load(kAccount, kPeer, master_).dhPublicKey, key('a'));
+}
+
+void TestDmPeerIdentity::acceptingAChangeClearsVerified() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+    DmPeerIdentityStore::setVerified(kAccount, kPeer, master_, true);
+    QCOMPARE(DmPeerIdentityStore::load(kAccount, kPeer, master_).verified, true);
+
+    // Whatever was confirmed out of band was confirmed about the old key.
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('z'), key('y'));
+    QCOMPARE(DmPeerIdentityStore::load(kAccount, kPeer, master_).verified, false);
+}
+
+void TestDmPeerIdentity::firstSeenSurvivesAReKey() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+    const qint64 first = DmPeerIdentityStore::load(kAccount, kPeer, master_).firstSeenMs;
+    QVERIFY(first > 0);
+
+    QTest::qWait(5);
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('z'), key('y'));
+    QCOMPARE(DmPeerIdentityStore::load(kAccount, kPeer, master_).firstSeenMs, first);
+}
+
+void TestDmPeerIdentity::safetyNumberIsSymmetric() {
+    const QByteArray aDh = key('a'), aSign = key('b');
+    const QByteArray bDh = key('c'), bSign = key('d');
+
+    // Alice passes her keys first; Bob passes his. Same number or the whole
+    // exercise of reading it to each other is theatre.
+    QCOMPARE(DmPeerIdentityStore::safetyNumber(aDh, aSign, bDh, bSign),
+             DmPeerIdentityStore::safetyNumber(bDh, bSign, aDh, aSign));
+}
+
+void TestDmPeerIdentity::safetyNumberChangesWithEitherKey() {
+    const QString base = DmPeerIdentityStore::safetyNumber(key('a'), key('b'), key('c'), key('d'));
+
+    QVERIFY(DmPeerIdentityStore::safetyNumber(key('z'), key('b'), key('c'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(key('a'), key('z'), key('c'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(key('a'), key('b'), key('z'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(key('a'), key('b'), key('c'), key('z')) != base);
+}
+
+void TestDmPeerIdentity::purgeRemovesThePeerStore() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+
+    const QString path = LocalVault::dataDir() + "/dm_peers_" + kAccount + ".json";
+    QVERIFY(QFile::exists(path));
+
+    // Sealed under the master key, so a vault reset has to take it too -
+    // otherwise it survives sealed under a key nothing can reach.
+    LocalVault::purge(kAccount);
+    QVERIFY(!QFile::exists(path));
+}
+
+QTEST_APPLESS_MAIN(TestDmPeerIdentity)
+#include "tst_dmpeeridentity.moc"

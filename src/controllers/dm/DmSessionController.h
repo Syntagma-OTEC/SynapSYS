@@ -141,6 +141,20 @@ private:
     QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
 
     QString usernameForUserId(const QString& userId) const;
+
+    /**
+     * @brief Pins a peer's DM identity, or asks before accepting a changed one.
+     *
+     * The server signs every bundle it hands out, so the signature check cannot
+     * catch a substitution by the server itself - only noticing that the key
+     * differs from last time can. Both bundle paths go through here before any
+     * key agreement happens.
+     *
+     * @return true if the handshake may proceed.
+     */
+    bool trustPeerIdentity(const QString& userId,
+                           const QByteArray& dhPublicKey,
+                           const QByteArray& signPublicKey);
 };
 
 } // namespace synapsys::controller

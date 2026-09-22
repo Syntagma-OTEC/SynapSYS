@@ -972,4 +972,20 @@
         </message>
     </context>
 
+    <context>
+        <name>DmSessionController</name>
+        <message>
+            <source>messageBox.dmIdentityChanged.title</source>
+            <translation>Verschlüsselungsschlüssel geändert</translation>
+        </message>
+        <message>
+            <source>messageBox.dmIdentityChanged.body</source>
+            <translation>Der Schlüssel von %1 ist nicht der, den du zuvor gesehen hast.
+
+                Das passiert, wenn jemand die App neu installiert oder sein Konto wiederherstellt. Genauso sieht es aber auch aus, wenn ein Serverbetreiber seinen eigenen Schlüssel unterschiebt, um deine Nachrichten mitzulesen.
+
+                Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du zustimmst. Neuen Schlüssel akzeptieren?</translation>
+        </message>
+    </context>
+
 </TS>

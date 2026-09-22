@@ -287,6 +287,7 @@ QStringList LocalVault::storeFilesFor(const QString& accountId) {
     const QStringList patterns = {
         QStringLiteral("dm_identity_%1.json").arg(accountId),
         QStringLiteral("dm_prekeys_%1.json").arg(accountId),
+        QStringLiteral("dm_peers_%1.json").arg(accountId),
         QStringLiteral("dm_session_%1_*.json").arg(accountId),
         QStringLiteral("dm_history_%1_*.json").arg(accountId),
     };

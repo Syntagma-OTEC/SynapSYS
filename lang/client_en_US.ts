@@ -964,4 +964,20 @@
         </message>
     </context>
 
+    <context>
+        <name>DmSessionController</name>
+        <message>
+            <source>messageBox.dmIdentityChanged.title</source>
+            <translation>Encryption key changed</translation>
+        </message>
+        <message>
+            <source>messageBox.dmIdentityChanged.body</source>
+            <translation>%1's encryption key is not the one you saw before.
+
+                This happens when someone reinstalls the app or recovers their account. It is also exactly what it looks like when a server operator substitutes their own key in order to read your messages.
+
+                If you did not expect this, check with them on another channel before accepting. Accept the new key?</translation>
+        </message>
+    </context>
+
 </TS>

@@ -1,0 +1,144 @@
+#include "DmPeerIdentityStore.h"
+
+#include "LocalVault.h"
+#include "IdentityFingerprint.h"
+
+#include <sodium.h>
+
+#include <QDateTime>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+namespace synapsys::network {
+
+namespace {
+    QByteArray b64(const QJsonObject& obj, const char* key) {
+        return QByteArray::fromBase64(obj[QLatin1String(key)].toString().toLatin1());
+    }
+
+    QString toB64(const QByteArray& raw) {
+        return QString::fromLatin1(raw.toBase64());
+    }
+
+    /** @brief The whole peer map, unsealed. Empty if there is no file yet. */
+    QJsonObject readPeers(const QString& path, const QByteArray& masterKey) {
+        if (!QFile::exists(path)) return QJsonObject();
+
+        const QJsonObject envelope = LocalVault::readJson(path);
+        if (!envelope.contains("cipher")) return QJsonObject();
+
+        QByteArray plain = LocalVault::open(masterKey, envelope);
+        QJsonObject peers = QJsonDocument::fromJson(plain).object();
+        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+        return peers;
+    }
+
+    void writePeers(const QString& path, const QByteArray& masterKey, const QJsonObject& peers) {
+        QByteArray plain = QJsonDocument(peers).toJson(QJsonDocument::Compact);
+        const QJsonObject envelope = LocalVault::seal(masterKey, plain);
+        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+        LocalVault::writeJsonAtomically(path, envelope);
+    }
+}
+
+DmPeerIdentityStore::Trust DmPeerIdentityStore::check(const QString& ownAccountId,
+                                                      const QString& peerUserId,
+                                                      const QByteArray& masterKey,
+                                                      const QByteArray& dhPublicKey,
+                                                      const QByteArray& signPublicKey)
+{
+    const PeerIdentity held = load(ownAccountId, peerUserId, masterKey);
+    if (!held.isValid()) return Trust::FirstContact;
+
+    // Constant time is not the point here - both values are public - but
+    // comparing both halves is: substituting only the DH key is enough to read
+    // messages, and only the signing key is enough to forge prekeys.
+    if (held.dhPublicKey == dhPublicKey && held.signPublicKey == signPublicKey)
+        return Trust::Match;
+
+    return Trust::Changed;
+}
+
+void DmPeerIdentityStore::pin(const QString& ownAccountId,
+                              const QString& peerUserId,
+                              const QByteArray& masterKey,
+                              const QByteArray& dhPublicKey,
+                              const QByteArray& signPublicKey)
+{
+    const QString path = pathFor(ownAccountId);
+    QJsonObject peers = readPeers(path, masterKey);
+
+    QJsonObject entry;
+    entry["dhPublicKey"]   = toB64(dhPublicKey);
+    entry["signPublicKey"] = toB64(signPublicKey);
+
+    // Keep the original first-seen when re-pinning, so the UI can still say how
+    // long this conversation has been going even after a key change.
+    const QJsonObject previous = peers[peerUserId].toObject();
+    entry["firstSeenMs"] = previous.contains("firstSeenMs")
+        ? previous["firstSeenMs"]
+        : QJsonValue(QString::number(QDateTime::currentMSecsSinceEpoch()));
+
+    // Never carried over: whatever was confirmed out of band was confirmed
+    // about the key that has just been replaced.
+    entry["verified"] = false;
+
+    peers[peerUserId] = entry;
+    writePeers(path, masterKey, peers);
+}
+
+DmPeerIdentityStore::PeerIdentity DmPeerIdentityStore::load(const QString& ownAccountId,
+                                                            const QString& peerUserId,
+                                                            const QByteArray& masterKey)
+{
+    PeerIdentity out;
+
+    const QJsonObject peers = readPeers(pathFor(ownAccountId), masterKey);
+    if (!peers.contains(peerUserId)) return out;
+
+    const QJsonObject entry = peers[peerUserId].toObject();
+    out.dhPublicKey   = b64(entry, "dhPublicKey");
+    out.signPublicKey = b64(entry, "signPublicKey");
+    out.firstSeenMs   = entry["firstSeenMs"].toString().toLongLong();
+    out.verified      = entry["verified"].toBool(false);
+    return out;
+}
+
+void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
+                                      const QString& peerUserId,
+                                      const QByteArray& masterKey,
+                                      bool verified)
+{
+    const QString path = pathFor(ownAccountId);
+    QJsonObject peers = readPeers(path, masterKey);
+    if (!peers.contains(peerUserId)) return;
+
+    QJsonObject entry = peers[peerUserId].toObject();
+    entry["verified"] = verified;
+    peers[peerUserId] = entry;
+
+    writePeers(path, masterKey, peers);
+}
+
+QString DmPeerIdentityStore::safetyNumber(const QByteArray& ownDhPublicKey,
+                                          const QByteArray& ownSignPublicKey,
+                                          const QByteArray& peerDhPublicKey,
+                                          const QByteArray& peerSignPublicKey)
+{
+    const QByteArray ours   = ownDhPublicKey  + ownSignPublicKey;
+    const QByteArray theirs = peerDhPublicKey + peerSignPublicKey;
+
+    // Ordered, not concatenated in call order: both sides pass their own keys
+    // first, so without this the two of you would compute different numbers and
+    // the comparison would be worthless.
+    const QByteArray combined = (ours < theirs) ? (ours + theirs) : (theirs + ours);
+
+    return identityFingerprint(combined);
+}
+
+QString DmPeerIdentityStore::pathFor(const QString& ownAccountId) {
+    return LocalVault::dataDir() + "/dm_peers_" + ownAccountId + ".json";
+}
+
+} // namespace synapsys::network

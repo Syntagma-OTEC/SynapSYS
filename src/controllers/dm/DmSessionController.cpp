@@ -7,6 +7,7 @@
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
 #include "src/network/DmHandshakeService.h"
+#include "src/network/DmPeerIdentityStore.h"
 #include "src/network/DmSessionStore.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
@@ -114,6 +115,59 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
     socketManager_->requestPrekeyBundle(targetUserId);
 }
 
+    bool DmSessionController::trustPeerIdentity(const QString& userId,
+                                            const QByteArray& dhPublicKey,
+                                            const QByteArray& signPublicKey)
+{
+    const QString accountId = session_->dmAccountId();
+    const QByteArray masterKey = session_->dmMasterKey();
+    if (accountId.isEmpty() || masterKey.isEmpty()) {
+        qWarning() << "No open vault; refusing to agree a DM key with" << userId;
+        return false;
+    }
+
+    using Trust = network::DmPeerIdentityStore::Trust;
+    const Trust trust = network::DmPeerIdentityStore::check(
+        accountId, userId, masterKey, dhPublicKey, signPublicKey);
+
+    if (trust == Trust::Match) return true;
+
+    if (trust == Trust::FirstContact) {
+        network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey);
+        qInfo() << "Pinned DM identity for" << userId
+                << "- safety number"
+                << network::DmPeerIdentityStore::safetyNumber(
+                       session_->dmIdentity().dhPublicKey,
+                       session_->dmIdentity().signPublicKey,
+                       dhPublicKey, signPublicKey);
+        return true;
+    }
+
+    // Changed. Legitimate after the peer reinstalls or recovers their account -
+    // seed-phrase recovery regenerates the DM identity by design - and
+    // indistinguishable from a server handing us a key it can read. Only the
+    // user can tell those apart, so ask, and make the stakes plain.
+    const QString peerName = usernameForUserId(userId);
+    const bool accept = prompts_->confirm(
+        QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.title"),
+        QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.body")
+            .arg(peerName.isEmpty() ? userId : peerName)
+    );
+
+    if (!accept) {
+        qWarning() << "DM identity change rejected for" << userId << "- no key agreed.";
+        return false;
+    }
+
+    network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey);
+    qWarning() << "DM identity change accepted for" << userId << "- new safety number"
+               << network::DmPeerIdentityStore::safetyNumber(
+                      session_->dmIdentity().dhPublicKey,
+                      session_->dmIdentity().signPublicKey,
+                      dhPublicKey, signPublicKey);
+    return true;
+}
+
 void DmSessionController::onPrekeyBundleReceived(
     const QString& userId, const QByteArray& dhPublicKey,
     const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
@@ -136,6 +190,11 @@ void DmSessionController::onPrekeyBundleReceived(
             dhPublicKey, signPublicKey, spkPublicKey, spkSignature, spkKeyId,
             hasOpk, opkPublicKey, opkKeyId, timestampMs, serverSignature
         );
+
+        if (!trustPeerIdentity(userId, dhPublicKey, signPublicKey)) {
+            emit conversationRemoved(userId);
+            return;
+        }
 
         DmHandshakeService::HandshakeResult result = DmHandshakeService::initiateHandshake(
             session_->dmIdentity().dhPrivateKey, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey
@@ -199,6 +258,11 @@ void DmSessionController::onDmIdentityReceived(
             reinterpret_cast<const unsigned char*>(serverKey.constData())
         ) != 0) {
         qWarning() << "Server signature invalid on identity response for" << userId;
+        pendingIncomingDmRequests_.remove(userId);
+        return;
+    }
+
+    if (!trustPeerIdentity(userId, dhPublicKey, signPublicKey)) {
         pendingIncomingDmRequests_.remove(userId);
         return;
     }
