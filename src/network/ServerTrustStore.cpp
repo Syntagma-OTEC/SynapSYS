@@ -1,12 +1,14 @@
 #include "ServerTrustStore.h"
 
 #include "src/network/IdentityFingerprint.h"
+#include "src/utils/AppPaths.h"
 
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
+
+using synapsys::utils::appDataDir;
 
 namespace synapsys::network {
 
@@ -41,9 +43,7 @@ namespace synapsys::network {
     // ---------------------------------------------------------------------------
 
     QString ServerTrustStore::defaultPath() {
-        QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        QDir().mkpath(dir);
-        return dir + "/known_servers.json";
+        return appDataDir() + "/known_servers.json";
     }
 
     void ServerTrustStore::load() {

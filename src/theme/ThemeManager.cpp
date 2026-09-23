@@ -1,4 +1,5 @@
 #include "ThemeManager.h"
+#include "src/utils/AppPaths.h"
 
 #include <QApplication>
 #include <QDir>
@@ -6,11 +7,11 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSettings>
-#include <QStandardPaths>
 #include <QDebug>
 
 #include <algorithm>
 
+using synapsys::utils::appDataDir;
 using synapsys::theme::ThemeManager;
 using synapsys::theme::ThemeInfo;
 using synapsys::theme::ThemeKind;
@@ -41,8 +42,7 @@ void ThemeManager::initialize() {
 }
 
 QString ThemeManager::userThemesDirPath() {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base + "/themes";
+    return appDataDir() + "/themes";
 }
 
 void ThemeManager::registerBuiltInThemes() {

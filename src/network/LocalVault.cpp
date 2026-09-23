@@ -1,7 +1,7 @@
 #include "LocalVault.h"
+#include "src/utils/AppPaths.h"
 
 #include <sodium.h>
-
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -9,9 +9,10 @@
 #include <QJsonDocument>
 #include <QCryptographicHash>
 #include <QSaveFile>
-#include <QStandardPaths>
 #include <QDebug>
 #include <stdexcept>
+
+using synapsys::utils::appDataDir;
 
 namespace synapsys::network {
 
@@ -251,7 +252,7 @@ QByteArray LocalVault::open(const QByteArray& key, const QJsonObject& envelope) 
 // ---------------------------------------------------------------------------
 
 QString LocalVault::dataDir() {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    return appDataDir();
 }
 
 QString LocalVault::vaultPathFor(const QString& accountId) {

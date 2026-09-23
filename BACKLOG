@@ -89,14 +89,3 @@ TRADEMARKS.md and CLA.md still have [LEGAL NAME OF LICENSOR] and
 does not exist has the same problem the EULA did.
 
 Gitea act_runner still to be set up.
-
-AppDataLocation vs AppLocalDataLocation on Windows: AppDataLocation is
-Roaming, so on a domain profile the DM vault and private keys sync to
-the server. Almost certainly wants to be AppLocalDataLocation, which is
-a one-line change plus a migration for anyone already running it.
-
-UserDatabase::getUser constructs User(user_id, user_id, ...) — passing
-user_id for both the primary key and the user id. getUserAnyStatus
-returns the real id. Nothing currently depends on the difference
-(moderation uses getUserAnyStatus for target.id()), but two functions
-disagreeing about what id() means is a trap.

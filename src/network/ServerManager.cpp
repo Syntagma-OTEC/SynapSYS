@@ -1,13 +1,15 @@
 #include "ServerManager.h"
+#include "src/utils/AppPaths.h"
 
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include <QUuid>
 #include <algorithm>
+
+using synapsys::utils::appDataDir;
 
 namespace synapsys::network {
 
@@ -64,9 +66,7 @@ void ServerManager::setIcon(const QString& id, const QString& iconBase64) {
 // ---------------------------------------------------------------------------
 
 QString ServerManager::defaultPath() {
-    QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(dir);
-    return dir + "/saved_servers.json";
+    return appDataDir() + "/saved_servers.json";
 }
 
 void ServerManager::load() {

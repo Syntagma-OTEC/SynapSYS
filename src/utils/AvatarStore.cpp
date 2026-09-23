@@ -1,12 +1,12 @@
 #include "AvatarStore.h"
 
 #include "src/model/User.h"
+#include "src/utils/AppPaths.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
-#include <QStandardPaths>
 
 #include <algorithm>
 
@@ -21,11 +21,7 @@ AvatarStore& AvatarStore::instance() {
 
 QString AvatarStore::directory() {
     if (dir_.isEmpty()) {
-        // AppLocalData, not AppData: on Windows the latter roams, and there is
-        // no reason to push everyone's profile pictures through a domain
-        // profile sync.
-        dir_ = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-             + QStringLiteral("/avatars");
+        dir_ = appDataDir() + QStringLiteral("/avatars");
         QDir().mkpath(dir_);
     }
 
