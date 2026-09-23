@@ -4,36 +4,49 @@ One thread per connection out of a pool sized from MAX_CLIENTS (default
 200, 1 MB stacks). Works, but it is the ceiling on concurrency and the
 reason the admission gate exists.
 
-Related and smaller: DB_POOL_SIZE defaults to 4 and acquire() blocks
-indefinitely when exhausted. 200 admitted clients against 4 connections
-is a stall waiting to happen, and getUsers() — a full-table read pulling
-every avatar — runs on the broadcast path.
-
-
-
-#10 — no forward secrecy for DMs.
-
-One session key per conversation for its entire lifetime. Compromise it
-and every message back to the start is readable. A ratcheting scheme is
-the fix.
+Related and smaller, and now the only part left: acquire() still cannot
+fail. It reports an exhausted pool every five seconds instead of waiting
+silently, and the default is sized against MAX_CLIENTS, but a database
+that never answers still parks every client thread there forever. Giving
+it a timeout means every caller needs a failure path, which is why it
+was left for this entry rather than done with the warning.
 
 
 
 #11 — header documentation pass.
 
-Every public header carries a doc comment that is complete and no longer
-than it needs to be. Say what the thing is for and what a caller has to
-know; leave out anything a reader can see from the signature. The
-existing comments are the reference for tone — explain the why, note
-what is deliberate, skip the obvious.
+Every public header documented with Doxygen, to these rules:
 
-Scheduled after #10 so it covers the code in its final shape rather than
-being redone once the ratchet and the event loop land.
+- A file comment at the top of each header saying what the class or
+  namespace is for.
+- Every class and namespace documented.
+- Every method: an @brief, an @param for each parameter, and an @return.
+  Nothing beyond that. Do not restate what the signature already says and
+  do not narrate the implementation.
+- Every non-method class member: a single-line @brief.
+- .cpp files carry no file documentation. The exception is a .cpp with no
+  header of its own, such as main.cpp and the tests.
+- Comments inside .cpp files get cut back: one line saying what the code
+  does, not a paragraph arguing for it.
+- No em-dashes in comments.
+
+This supersedes what this entry used to say about the existing comments
+being the reference for tone. They are not. Much of the current .cpp
+commentary is the over-explaining the rules above cut back.
+
+One carve-out to apply while cutting: a few comments exist because the
+next person would otherwise undo something load-bearing, such as the
+deferred frame dispatch in SocketManager, the write-before-send ordering
+in DmMessageController, and the cache key in UsersItemDelegate. Keep
+those, in one or two lines rather than a paragraph. A comment that only
+restates the code goes.
+
+Scheduled after #9 so it covers the server in its final shape rather than
+being redone once the event loop lands.
 
 Deliver as a patch file rather than line edits: it is a wide, shallow,
-mechanical change across many files, which is the one shape where a
-patch is easier to apply than a list of insertions.
-
+mechanical change across many files, which is the one shape where a patch
+is easier to apply than a list of insertions.
 
 
 === Features, after #9-#11 ===
