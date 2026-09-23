@@ -1,15 +1,23 @@
 #9 — thread-per-client I/O.
 
 One thread per connection out of a pool sized from MAX_CLIENTS (default
-200, 1 MB stacks). Works, but it is the ceiling on concurrency and the
-reason the admission gate exists.
+200). That is the ceiling on concurrency and the reason the admission gate
+exists.
 
-Related and smaller, and now the only part left: acquire() still cannot
-fail. It reports an exhausted pool every five seconds instead of waiting
-silently, and the default is sized against MAX_CLIENTS, but a database
-that never answers still parks every client thread there forever. Giving
-it a timeout means every caller needs a failure path, which is why it
-was left for this entry rather than done with the warning.
+Not the memory, though: thread stacks are lazily faulted, so 200 threads
+at a 1 MB stack cost about 2 MB resident and 200 MB of address space.
+Measured, not assumed. Shrinking them buys nothing.
+
+The real work is not replacing recv() with a reactor. Handlers block on
+purpose - Argon2, and every database call - so an event loop calling them
+inline would be worse than threads. It means splitting I/O from handler
+execution: a reactor plus a bounded worker pool, with per-connection state
+moved off the thread stack. That is the largest change in the project and
+buys headroom rather than fixing a defect, which is why it is still here.
+
+The two things that were defects are done: a throwing handler no longer
+terminates the process, and acquire() gives up after 30s instead of
+parking a thread forever.
 
 
 
