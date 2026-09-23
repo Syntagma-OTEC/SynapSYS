@@ -19,6 +19,38 @@ SocketManager::~SocketManager() {
     disconnectFromServer();
 }
 
+SocketManager::SocketManager(MessageController* messageController, QObject* parent)
+    : QObject(parent), socket(nullptr), messageController(messageController)
+{
+    // Wired once, here. These belong to MessageController, which outlives every
+    // socket - connecting them inside connectAndAuthenticate added a second and
+    // third handler each time the client tried another server, and would have
+    // added one per retry.
+    connect(messageController, &MessageController::registerSuccessful, this,
+        [this](const User& user, const QString& accountId, const QStringList& backupCodes) {
+            emit registrationComplete(user, accountId, backupCodes, pendingMnemonic);
+            pendingMnemonic.clear();
+        }
+    );
+
+    connect(messageController, &MessageController::loginSuccessful, this,
+            [this](const User&) { onLoginSucceeded(); });
+
+    connect(messageController, &MessageController::forcedDisconnectReceived, this,
+        [this](const QString& reasonCode) {
+            // Only the server's own verdicts. forcedDisconnectReceived also
+            // carries local errors - ensureConnected() raises one on every send
+            // attempted while the socket is down, which is precisely when a
+            // retry is in flight and must not be cancelled.
+            if (reasonCode == QLatin1String("KICKED_BY_ADMIN") ||
+                reasonCode == QLatin1String("BANNED_BY_ADMIN") ||
+                reasonCode == QLatin1String("ACCOUNT_DELETED")) {
+                disarmReconnect();
+            }
+        }
+    );
+}
+
 void SocketManager::connectAndAuthenticate(
     const QString& serverId, const QString& host, quint16 port,
     PostHandshakeAction action,
@@ -26,7 +58,19 @@ void SocketManager::connectAndAuthenticate(
     const QString& passwordHash,
     const QString& inviteCode
 ) {
-    if (socket) disconnectFromServer();
+    // The user chose this, so whatever we were trying to get back to is over.
+    disarmReconnect();
+    beginConnection(serverId, host, port, action, username, passwordHash, inviteCode);
+}
+
+void SocketManager::beginConnection(
+    const QString& serverId, const QString& host, quint16 port,
+    PostHandshakeAction action,
+    const QString& username,
+    const QString& passwordHash,
+    const QString& inviteCode
+) {
+    teardownSocket();
 
     if (secureLayer) {
         delete secureLayer;
@@ -216,14 +260,12 @@ void SocketManager::connectAndAuthenticate(
         }
     });
 
-    connect(messageController, &MessageController::registerSuccessful, this,
-        [this](const User& user, const QString& accountId, const QStringList& backupCodes) {
-            emit registrationComplete(user, accountId, backupCodes, pendingMnemonic);
-            pendingMnemonic.clear();
-        }
-    );
-
     connect(socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
+        if (reconnectArmed_) {
+            qDebug() << "Reconnect attempt failed:" << socket->errorString();
+            scheduleReconnect();
+            return;
+        }
         emit serverUnreachable("Failed to connect. Server is unreachable.");
         messageController->processMessage(
             ("Failed to connect. Server unreachable: " + socket->errorString()).toUtf8(),
@@ -233,6 +275,13 @@ void SocketManager::connectAndAuthenticate(
 
     connect(socket, &QTcpSocket::disconnected, this, [this]() {
         qDebug() << "Socket disconnected";
+        if (reconnectArmed_) {
+            // No MAGIC_LOGOUT: that sends the UI back to the login screen, and
+            // the whole point is that the user keeps their session across a
+            // drop they did not ask for.
+            scheduleReconnect();
+            return;
+        }
         messageController->processMessage(
             QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
             MAGIC_LOGOUT
@@ -303,6 +352,93 @@ void SocketManager::finishHandshake(const QByteArray& serverEphemeralPub) {
     pendingPasswordHash.clear();
 }
 
+void SocketManager::onLoginSucceeded() {
+    sessionUsername_     = pendingUsername.isEmpty() ? sessionUsername_ : pendingUsername;
+    sessionPasswordHash_ = pendingPasswordHash.isEmpty() ? sessionPasswordHash_ : pendingPasswordHash;
+
+    // Only now. Arming any earlier would retry a connection that never got a
+    // session, which is a failure to log in and belongs in front of the user.
+    reconnectArmed_   = true;
+    reconnectAttempt_ = 0;
+    if (reconnectTimer_) reconnectTimer_->stop();
+
+    if (reconnecting_) {
+        reconnecting_ = false;
+        emit reconnected();
+    }
+}
+
+void SocketManager::scheduleReconnect() {
+    if (!reconnectArmed_) return;
+
+    // One drop, one step. A connection that was established and then lost
+    // raises errorOccurred and disconnected both - measured, not assumed - and
+    // without this the backoff would double per drop and the attempt count
+    // would run out twice as fast. A refused retry raises only errorOccurred,
+    // so it costs exactly one step either way.
+    if (reconnectTimer_ && reconnectTimer_->isActive()) return;
+
+    if (reconnectAttempt_ >= kMaxReconnectAttempts) {
+        qWarning() << "Giving up reconnecting after" << reconnectAttempt_ << "attempts";
+        disarmReconnect();
+        messageController->processMessage(
+            QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
+            MAGIC_LOGOUT
+        );
+        emit reconnectAbandoned();
+        return;
+    }
+
+    reconnecting_ = true;
+    ++reconnectAttempt_;
+
+    int delayMs = kBaseReconnectMs;
+    for (int i = 1; i < reconnectAttempt_ && delayMs < kMaxReconnectMs; ++i)
+        delayMs *= 2;
+    delayMs = qMin(delayMs, kMaxReconnectMs);
+
+    // Jitter, because every client of a server that just restarted would
+    // otherwise come back at the same instant and knock it over again.
+    const int spread = delayMs / 5;
+    delayMs += static_cast<int>(randombytes_uniform(static_cast<uint32_t>(2 * spread + 1))) - spread;
+
+    if (!reconnectTimer_) {
+        reconnectTimer_ = new QTimer(this);
+        reconnectTimer_->setSingleShot(true);
+        connect(reconnectTimer_, &QTimer::timeout, this, &SocketManager::attemptReconnect);
+    }
+
+    qDebug() << "Reconnecting in" << delayMs << "ms, attempt"
+             << reconnectAttempt_ << "of" << kMaxReconnectAttempts;
+    emit reconnecting(reconnectAttempt_, kMaxReconnectAttempts, (delayMs + 999) / 1000);
+    reconnectTimer_->start(delayMs);
+}
+
+void SocketManager::attemptReconnect() {
+    if (!reconnectArmed_) return;
+    beginConnection(currentServerId, currentHost, currentPort,
+                    PostHandshakeAction::Login,
+                    sessionUsername_, sessionPasswordHash_, QString());
+}
+
+void SocketManager::disarmReconnect() {
+    reconnectArmed_   = false;
+    reconnecting_     = false;
+    reconnectAttempt_ = 0;
+    if (reconnectTimer_) reconnectTimer_->stop();
+
+    // Wiped rather than cleared: this is the password hash the server accepts
+    // in place of a password, and QString::clear leaves the old buffer around
+    // to be read out of a core dump.
+    if (!sessionPasswordHash_.isEmpty()) {
+        sessionPasswordHash_.detach();
+        sodium_memzero(sessionPasswordHash_.data(),
+                       static_cast<size_t>(sessionPasswordHash_.size()) * sizeof(QChar));
+    }
+    sessionPasswordHash_.clear();
+    sessionUsername_.clear();
+}
+
 void SocketManager::confirmNewServerIdentity(bool trust) {
     if (!trust || pendingServerIdentityKey.isEmpty()) {
         disconnectFromServer();
@@ -319,7 +455,15 @@ void SocketManager::confirmNewServerIdentity(bool trust) {
 }
 
 void SocketManager::disconnectFromServer() {
+    disarmReconnect();
+    teardownSocket();
+}
+
+void SocketManager::teardownSocket() {
     if (socket) {
+        // Disconnected first, or closing the socket re-enters the handler that
+        // decides whether to retry - and reports a drop we asked for.
+        socket->disconnect(this);
         socket->disconnectFromHost();
         socket->close();
         socket->deleteLater();

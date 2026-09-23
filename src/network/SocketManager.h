@@ -9,6 +9,7 @@
 #include <QTcpSocket>
 #include <QObject>
 #include <QList>
+#include <QTimer>
 
 #include "PrekeyService.h"
 #include "src/controllers/MessageController.h"
@@ -34,9 +35,7 @@ namespace synapsys::network {
     class SocketManager : public QObject {
         Q_OBJECT
     public:
-        explicit SocketManager(MessageController* messageController, QObject* parent)
-            : QObject(parent), socket(nullptr), messageController(messageController)
-        {}
+        explicit SocketManager(MessageController* messageController, QObject* parent);
 
         ~SocketManager();
 
@@ -153,8 +152,88 @@ namespace synapsys::network {
 
         void prekeyCountReceived(int count);
 
+        /**
+         * @brief A retry is scheduled. @p seconds is how long until it starts.
+         *
+         * Emitted before each wait, so the UI can say what is happening rather
+         * than looking frozen.
+         */
+        void reconnecting(int attempt, int maxAttempts, int seconds);
+
+        /** @brief The session is back: connected, handshaken and logged in again. */
+        void reconnected();
+
+        /** @brief Out of attempts. The session is over and the user has to log in again. */
+        void reconnectAbandoned();
+
     private:
         void finishHandshake(const QByteArray& serverEphemeralPub);
+
+        /**
+         * @brief Everything connectAndAuthenticate does, minus disarming the retry.
+         *
+         * The public entry point treats a call as the user choosing where to
+         * connect, and so cancels any reconnect in flight. A retry has to reuse
+         * the same machinery without that, which is the only difference.
+         */
+        void beginConnection(const QString& serverId, const QString& host, quint16 port,
+                             PostHandshakeAction action,
+                             const QString& username, const QString& passwordHash,
+                             const QString& inviteCode);
+
+        /** @brief Closes and forgets the socket, leaving the retry state alone. */
+        void teardownSocket();
+
+        /** @brief Called when a login succeeds; starts, or completes, a retry cycle. */
+        void onLoginSucceeded();
+
+        /**
+         * @brief Queues the next attempt, backing off further each time.
+         *
+         * A failed connection can produce both errorOccurred and disconnected,
+         * so this is a no-op while a retry is already queued - otherwise one
+         * drop would consume two steps of the backoff.
+         */
+        void scheduleReconnect();
+
+        void attemptReconnect();
+
+        /**
+         * @brief Stops retrying and forgets the credentials that made it possible.
+         *
+         * Called when the user logs out or picks another server, and when the
+         * server kicks, bans or deletes the account - all cases where coming
+         * back would be wrong rather than merely futile.
+         */
+        void disarmReconnect();
+
+        /**
+         * @brief Whether a dropped socket should be retried rather than reported.
+         *
+         * Only true between a successful login and an intentional disconnect.
+         * A drop before login is a failure to connect and is reported as one.
+         */
+        bool reconnectArmed_ = false;
+
+        /** @brief True from the first retry until the next successful login. */
+        bool reconnecting_ = false;
+
+        int     reconnectAttempt_ = 0;
+        QTimer* reconnectTimer_   = nullptr;
+
+        /**
+         * @brief The credentials a retry logs back in with.
+         *
+         * A password-equivalent held for the life of the session, which is what
+         * reconnecting without prompting costs: the server has no session token
+         * to present instead. Zeroed the moment retrying is disarmed.
+         */
+        QString sessionUsername_;
+        QString sessionPasswordHash_;
+
+        static constexpr int kMaxReconnectAttempts = 5;
+        static constexpr int kBaseReconnectMs      = 1000;
+        static constexpr int kMaxReconnectMs       = 30000;
 
         QString pendingBackupAccountId;
         QString pendingBackupCode;

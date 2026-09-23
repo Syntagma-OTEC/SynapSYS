@@ -163,6 +163,21 @@
     <context>
         <name>EventController</name>
         <message>
+            <source>label.reconnecting</source>
+            <translation>Verbindung verloren. Neuer Versuch in %1 s (Versuch %2 von %3)...</translation>
+        </message>
+
+        <message>
+            <source>label.reconnected</source>
+            <translation>Wieder verbunden.</translation>
+        </message>
+
+        <message>
+            <source>label.reconnectFailed</source>
+            <translation>Verbindung konnte nicht wiederhergestellt werden. Bitte erneut anmelden.</translation>
+        </message>
+
+        <message>
             <source>placeholder.messageInputNoChannel.text</source>
             <translation>Wähle einen Kanal aus, um zu chatten...</translation>
         </message>

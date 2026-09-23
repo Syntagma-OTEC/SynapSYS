@@ -116,9 +116,33 @@ namespace synapsys::controller {
         void onServerUnreachable(const QString& message);
         void onUserManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
         void onForcedDisconnectReceived(const QString& reasonCode);
+        void onReconnecting(int attempt, int maxAttempts, int seconds);
+        void onReconnected();
+        void onReconnectAbandoned();
 
 
     private:
+        /**
+         * @brief Selects the channel with this id in the tree, if it is there.
+         *
+         * Sets the tree's current index and nothing else: ChannelController
+         * listens on currentChanged, so the channel opens by the same path a
+         * click would take.
+         *
+         * @return false if no such channel is in the tree.
+         */
+        bool selectChannelById(quint64 channelId);
+
+        /**
+         * @brief The channel to re-open once a reconnect has re-sent the tree.
+         *
+         * Captured when the drop happens, because by the time the new session
+         * arrives onLoginSuccessful has already reset the current channel to
+         * none. Zero means there is nothing to restore.
+         */
+        quint64 channelToRestore_ = 0;
+
+
         Ui::MainWindow* ui;
         UiController* uiController;
         MessageController* messageController;

@@ -58,6 +58,12 @@ void EventController::connectSignals() {
             this, &EventController::onUserListUpdated);
     connect(messageController, &MessageController::avatarsNeeded,
             socketManager, &SocketManager::requestAvatars);
+    connect(socketManager, &SocketManager::reconnecting,
+            this, &EventController::onReconnecting);
+    connect(socketManager, &SocketManager::reconnected,
+            this, &EventController::onReconnected);
+    connect(socketManager, &SocketManager::reconnectAbandoned,
+            this, &EventController::onReconnectAbandoned);
     connect(messageController, &MessageController::systemMessageReceived,
             this, &EventController::onSystemMessageReceived);
     connect(messageController, &MessageController::serverBroadcastReceived,
@@ -322,6 +328,62 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     }
 
     ui->channelTree->expandAll();
+
+    // A reconnect re-sends the whole tree, so this is the first moment the
+    // channel the user was reading exists again to be selected.
+    if (channelToRestore_ != 0) {
+        const quint64 wanted = channelToRestore_;
+        channelToRestore_ = 0;
+        selectChannelById(wanted);
+    }
+}
+
+bool EventController::selectChannelById(quint64 channelId) {
+    if (channelId == 0) return false;
+
+    auto* model = uiController->getChannelModel();
+    for (int cat = 0; cat < model->rowCount(); ++cat) {
+        QStandardItem* category = model->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* channelItem = category->child(row);
+            const QVariant idData = channelItem->data(PersistentIdRole);
+            if (!idData.isValid()) continue;
+
+            const QString idStr = idData.userType() == QMetaType::QString
+                ? idData.toString() : QString::number(idData.toULongLong());
+            if (idStr.toULongLong() != channelId) continue;
+
+            ui->channelTree->setCurrentIndex(channelItem->index());
+            return true;
+        }
+    }
+    return false;
+}
+
+void EventController::onReconnecting(int attempt, int maxAttempts, int seconds) {
+    // Only on the first attempt: later ones would read back zero, since the
+    // failed re-login already reset it.
+    if (attempt == 1 && session_->currentChannelId() != 0)
+        channelToRestore_ = session_->currentChannelId();
+
+    ui->txtSysMsg->append(
+        QCoreApplication::translate("EventController", "label.reconnecting")
+            .arg(seconds).arg(attempt).arg(maxAttempts)
+    );
+}
+
+void EventController::onReconnected() {
+    ui->txtSysMsg->append(
+        QCoreApplication::translate("EventController", "label.reconnected")
+    );
+}
+
+void EventController::onReconnectAbandoned() {
+    channelToRestore_ = 0;
+    prompts_->warn(
+        QCoreApplication::translate("EventController", "messageBox.disconnected.title"),
+        QCoreApplication::translate("EventController", "label.reconnectFailed")
+    );
 }
 
 void EventController::onRecoverySuccessful() {

@@ -163,6 +163,21 @@
     <context>
         <name>EventController</name>
         <message>
+            <source>label.reconnecting</source>
+            <translation>Connection lost. Reconnecting in %1 s (attempt %2 of %3)...</translation>
+        </message>
+
+        <message>
+            <source>label.reconnected</source>
+            <translation>Reconnected.</translation>
+        </message>
+
+        <message>
+            <source>label.reconnectFailed</source>
+            <translation>Could not reconnect. Please log in again.</translation>
+        </message>
+
+        <message>
             <source>placeholder.messageInputNoChannel.text</source>
             <translation>Select a channel to start chatting...</translation>
         </message>
