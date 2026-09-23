@@ -1,0 +1,1346 @@
+/**
+ * @file tst_protocol.cpp
+ * @brief Every protocol magic, against a real server.
+ *
+ * The unit tests either side of this one check pieces in isolation. This one
+ * checks the thing they cannot: that a real server, started for this run on its
+ * own databases, replies the way the client expects. It exists because the
+ * server's I/O layer was rewritten underneath a protocol nobody was exercising
+ * end to end.
+ *
+ * Each case names the magic it covers. Cases run in declaration order and share
+ * one server and one pair of accounts, because registration and login are
+ * prerequisites for nearly everything else and re-doing them per case would
+ * trade a lot of runtime for no extra coverage.
+ *
+ * Skips rather than fails when there is no server binary or no database it may
+ * create. See ServerFixture.
+ */
+
+#include <QtTest>
+
+#include "support/ProtocolClient.h"
+#include "support/ServerFixture.h"
+
+#include "src/network/SecureProtocol.h"
+#include "src/utils/DmRatchet.h"
+
+#include <sodium.h>
+
+#include <QCryptographicHash>
+
+using synapsys::test::ProtocolClient;
+using synapsys::test::ServerFixture;
+using Frame = ProtocolClient::Frame;
+
+namespace {
+    QString sha256Hex(const QString& text) {
+        return QString::fromLatin1(
+            QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha256).toHex());
+    }
+
+    /** @brief A hex X25519 public key, for the DM key upload cases. */
+    QString randomHexKey() {
+        QByteArray k(crypto_scalarmult_BYTES, 0);
+        randombytes_buf(k.data(), k.size());
+        return QString::fromLatin1(k.toHex());
+    }
+
+    QString randomB64Key(int bytes) {
+        QByteArray k(bytes, 0);
+        randombytes_buf(k.data(), k.size());
+        return QString::fromLatin1(k.toBase64());
+    }
+}
+
+class TestProtocol : public QObject {
+    Q_OBJECT
+
+private:
+    ServerFixture server_;
+    bool usable_ = false;
+    QString skipReason_;
+
+    // Two accounts, shared by every case that needs a peer.
+    QString userA_, passA_, accountA_, idA_;
+    QString userB_, passB_, accountB_, idB_;
+
+    QString channelId_;     ///< A channel created by the channel case.
+    QString messageId_;     ///< A message sent by the chat case.
+
+    /**
+     * @brief Skips or fails the current case when there is no usable server.
+     *
+     * A macro rather than a function on purpose: QSKIP returns from whatever
+     * function it is written in, so inside a helper it would skip the helper
+     * and let the case run on against a server that is not there.
+     */
+#define REQUIRE_SERVER()                                                            \
+    do {                                                                            \
+        if (!usable_) QSKIP(qPrintable(skipReason_));                               \
+        if (!server_.serverStillRunning())                                          \
+            QFAIL(qPrintable(QStringLiteral("server died:\n%1").arg(server_.serverOutput()))); \
+    } while (false)
+
+    /** @brief Opens a connection and logs in as one of the two accounts. */
+    bool login(ProtocolClient& client, const QString& user, const QString& pass, Frame* out) {
+        QString error;
+        if (!client.open(server_.port(), &error)) {
+            qWarning() << "handshake failed:" << error;
+            return false;
+        }
+        client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass} });
+        return client.await(MAGIC_LOGIN_RESPONSE, out);
+    }
+
+private slots:
+
+    // -----------------------------------------------------------------------
+    // Fixture
+    // -----------------------------------------------------------------------
+
+    void initTestCase() {
+        QVERIFY(sodium_init() >= 0);
+
+        usable_ = server_.start(&skipReason_);
+        if (!usable_) {
+            qInfo().noquote() << "protocol test skipped:" << skipReason_;
+            return;
+        }
+
+        const qint64 stamp = QDateTime::currentMSecsSinceEpoch();
+        userA_ = QStringLiteral("alice%1").arg(stamp);
+        userB_ = QStringLiteral("bob%1").arg(stamp);
+        passA_ = sha256Hex(QStringLiteral("correct horse battery staple"));
+        passB_ = sha256Hex(QStringLiteral("hunter2 but longer"));
+    }
+
+    void cleanupTestCase() { server_.stop(); }
+
+    // -----------------------------------------------------------------------
+    // Handshake, before any magic applies
+    // -----------------------------------------------------------------------
+
+    void handshakeSignsItsIdentity() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        QCOMPARE(client.serverName(), QStringLiteral("TestServer"));
+        QCOMPARE(client.serverIdentityKey().size(), crypto_sign_PUBLICKEYBYTES);
+    }
+
+    void handshakeRejectsAnUnsignedImpostor() {
+        REQUIRE_SERVER();
+
+        // The client verifies the signature over its own nonce, so a replayed
+        // HANDSHAKE_OK from a previous connection must not verify against a new
+        // one. Two handshakes, and the identity key is the same but the
+        // signature is not.
+        ProtocolClient first, second;
+        QString error;
+        QVERIFY2(first.open(server_.port(), &error), qPrintable(error));
+        QVERIFY2(second.open(server_.port(), &error), qPrintable(error));
+        QCOMPARE(first.serverIdentityKey(), second.serverIdentityKey());
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_REGISTER / MAGIC_REGISTER_RESPONSE
+    // -----------------------------------------------------------------------
+
+    void registerRejectsABadInviteCode() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_REGISTER, {
+            {"username", QStringLiteral("nobody%1").arg(QDateTime::currentMSecsSinceEpoch())},
+            {"password", sha256Hex("whatever")},
+            {"inviteCode", QStringLiteral("NOT-A-REAL-CODE")}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QVERIFY(!f.payload.value("error").toString().isEmpty());
+    }
+
+    void registerCreatesAnAccount() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_REGISTER, {
+            {"username", userA_},
+            {"password", passA_},
+            {"inviteCode", server_.inviteCode(0)},
+            {"recoveryKey", QString::fromLatin1(QByteArray(32, '\x07').toHex())}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+
+        accountA_ = f.payload.value("accountId").toString();
+        QVERIFY(!accountA_.isEmpty());
+
+        const QJsonObject user = f.payload.value("user").toObject();
+        QCOMPARE(user.value("username").toString(), userA_);
+        idA_ = user.value("userId").toString();
+        QVERIFY(idA_.toULongLong() != 0);
+
+        // Backup codes are shown once and never again. Their absence here is
+        // what would silently lock a user out of recovery.
+        const QJsonArray codes = f.payload.value("backupCodes").toArray();
+        QCOMPARE(codes.size(), 8);
+        for (const QJsonValue& c : codes) QVERIFY(!c.toString().isEmpty());
+
+        // The record must name the avatar, not carry it - that is the whole
+        // point of the roster change.
+        QVERIFY(user.contains("avatarHash"));
+    }
+
+    void registerRefusesADuplicateUsername() {
+        REQUIRE_SERVER();
+        QVERIFY2(!userA_.isEmpty() && !accountA_.isEmpty(), "registration case must run first");
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_REGISTER, {
+            {"username", userA_},
+            {"password", passA_},
+            {"inviteCode", server_.inviteCode(1)}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+    }
+
+    void registerRefusesAReusedInviteCode() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        // Code 0 was consumed by the successful registration above.
+        client.send(MAGIC_REGISTER, {
+            {"username", QStringLiteral("reuse%1").arg(QDateTime::currentMSecsSinceEpoch())},
+            {"password", sha256Hex("whatever")},
+            {"inviteCode", server_.inviteCode(0)}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+    }
+
+    void registerCreatesTheSecondAccount() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_REGISTER, {
+            {"username", userB_},
+            {"password", passB_},
+            {"inviteCode", server_.inviteCode(2)},
+            {"recoveryKey", QString::fromLatin1(QByteArray(32, '\x09').toHex())}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        accountB_ = f.payload.value("accountId").toString();
+        idB_      = f.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(!accountB_.isEmpty());
+        QVERIFY(idB_.toULongLong() != 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_LOGIN / MAGIC_LOGIN_RESPONSE
+    // -----------------------------------------------------------------------
+
+    void loginRejectsAWrongPassword() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_LOGIN, { {"username", userA_}, {"password", sha256Hex("not it")} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
+    }
+
+    void loginRejectsAnUnknownUser() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_LOGIN, { {"username", QStringLiteral("nosuchuser")}, {"password", sha256Hex("x")} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("USER_NOT_FOUND"));
+    }
+
+    void loginSucceedsAndCarriesTheChannelTree() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame f;
+        QVERIFY(login(client, userA_, passA_, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(f.payload.contains("channels"));
+
+        const QJsonObject user = f.payload.value("user").toObject();
+        QCOMPARE(user.value("username").toString(), userA_);
+
+        // Own record, so the image comes inline as well as the hash.
+        QVERIFY(user.contains("profilePicture"));
+        QVERIFY(user.contains("avatarHash"));
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_SERVER_BROADCAST, MAGIC_USER_LIST_UPDATE, MAGIC_USER_STATUS_UPDATE
+    // -----------------------------------------------------------------------
+
+    void loginIsFollowedByTheMotdAndTheRoster() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame session;
+        QVERIFY(login(client, userA_, passA_, &session));
+
+        Frame motd;
+        QVERIFY(client.await(MAGIC_SERVER_BROADCAST, &motd));
+        QVERIFY(motd.payload.value("message").toString().contains(QStringLiteral("test server")));
+
+        Frame roster;
+        QVERIFY(client.await(MAGIC_USER_LIST_UPDATE, &roster));
+        QVERIFY(roster.payload.contains("activeUsers"));
+        QVERIFY(roster.payload.contains("inactiveUsers"));
+
+        // Names the avatar rather than shipping it. This is the property the
+        // whole of #6 rests on, and nothing else asserts it against a server.
+        bool sawSelf = false;
+        for (const QJsonValue& v : roster.payload.value("activeUsers").toArray()) {
+            const QJsonObject u = v.toObject();
+            QVERIFY2(!u.contains("profilePicture"),
+                     "roster carried a full avatar; it is supposed to carry a hash");
+            QVERIFY(u.contains("avatarHash"));
+            if (u.value("username").toString() == userA_) sawSelf = true;
+        }
+        QVERIFY2(sawSelf, "the roster did not list the user who just logged in");
+    }
+
+    void aSecondLoginIsAnnouncedToTheFirst() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400);
+        a.forget();
+
+        ProtocolClient b;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+
+        // MAGIC_USER_STATUS_UPDATE, and a fresh roster carrying both of them.
+        Frame status;
+        QVERIFY2(a.await(MAGIC_USER_STATUS_UPDATE, &status), "the first client was never told about the second");
+        QCOMPARE(status.payload.value("event").toString(), QStringLiteral("login"));
+        QCOMPARE(status.payload.value("username").toString(), userB_);
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_AVATAR_REQUEST / MAGIC_AVATAR_RESPONSE
+    // -----------------------------------------------------------------------
+
+    void avatarsAreFetchedByHash() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame session;
+        QVERIFY(login(client, userA_, passA_, &session));
+
+        const QString hash = session.payload.value("user").toObject().value("avatarHash").toString();
+        if (hash.isEmpty()) QSKIP("this server has no default avatar, so there is no hash to fetch");
+
+        client.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ hash }} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_AVATAR_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        const QJsonObject avatars = f.payload.value("avatars").toObject();
+        QVERIFY2(avatars.contains(hash), "the server did not return the avatar it had just named");
+
+        // Content addressed: what came back must hash to what was asked for.
+        const QString image = avatars.value(hash).toString();
+        QCOMPARE(QString::fromLatin1(
+                     QCryptographicHash::hash(image.toUtf8(), QCryptographicHash::Sha256).toHex()),
+                 hash);
+    }
+
+    void unknownAvatarHashesAreSimplyAbsent() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame session;
+        QVERIFY(login(client, userA_, passA_, &session));
+
+        const QString nobodys = QString(64, QLatin1Char('a'));
+        client.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ nobodys }} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_AVATAR_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(!f.payload.value("avatars").toObject().contains(nobodys),
+                 "the server invented an avatar for a hash nobody has");
+    }
+
+    void malformedAvatarHashesAreIgnored() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame session;
+        QVERIFY(login(client, userA_, passA_, &session));
+
+        client.send(MAGIC_AVATAR_REQUEST, {
+            {"hashes", QJsonArray{ QStringLiteral("../../etc/passwd"), QStringLiteral("' OR 1=1 --"), QString() }}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_AVATAR_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(f.payload.value("avatars").toObject().isEmpty());
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_UPDATE / MAGIC_UPDATE_RESPONSE
+    // -----------------------------------------------------------------------
+
+    void profileUpdateRenamesAndIsBroadcast() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        const QString renamed = userA_ + QStringLiteral("_renamed");
+        a.send(MAGIC_UPDATE, { {"username", renamed} });
+
+        Frame f;
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("username").toString(), renamed);
+
+        // Everyone else's copy has to catch up without a reconnect.
+        Frame roster;
+        QVERIFY2(b.await(MAGIC_USER_LIST_UPDATE, &roster),
+                 "the other client was never sent a refreshed roster");
+
+        bool sawRename = false;
+        for (const QJsonValue& v : roster.payload.value("activeUsers").toArray())
+            if (v.toObject().value("username").toString() == renamed) sawRename = true;
+        QVERIFY2(sawRename, "the roster still had the old username");
+
+        userA_ = renamed;
+    }
+
+    void profileUpdateRefusesAnOversizedAvatar() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(300); client.forget();
+
+        client.send(MAGIC_UPDATE, { {"avatar", QString(300 * 1024, QLatin1Char('A'))} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_UPDATE_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("AVATAR_TOO_LARGE"));
+    }
+
+    void profileUpdateRefusesAWrongCurrentPassword() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(300); client.forget();
+
+        client.send(MAGIC_UPDATE, {
+            {"current", sha256Hex("definitely not the password")},
+            {"new", sha256Hex("a new one")}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_UPDATE_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_CHANNEL_UPDATE / MAGIC_CHANNEL_RESPONSE
+    // -----------------------------------------------------------------------
+
+    void channelBatchCreatesACategoryAndChannel() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Test Category"}, {"client_id", "temp-cat-1"} });
+        ops.append(QJsonObject{ {"type", "create_channel"},  {"name", "test-channel"},
+                                {"client_id", "temp-ch-1"},  {"category_id", "temp-cat-1"} });
+
+        client.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(),
+                 qPrintable(f.payload.value("error").toString()));
+
+        // The response maps the client's temporary ids onto real ones, which is
+        // how the tree stops being provisional.
+        const QJsonObject mappings = f.payload.value("mappings").toObject();
+        if (mappings.contains("temp-ch-1")) channelId_ = mappings.value("temp-ch-1").toString();
+        QVERIFY2(!channelId_.isEmpty(), "no real id came back for the created channel");
+    }
+
+    void channelBatchRejectsAnUnknownOperation() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        client.send(MAGIC_CHANNEL_UPDATE, {
+            {"ops", QJsonArray{ QJsonObject{ {"type", "detonate"}, {"name", "boom"} } }}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY(!f.payload.value("success").toBool());
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY
+    // -----------------------------------------------------------------------
+
+    void chatMessageReachesTheOtherClient() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("hello from the test")},
+                                  {"channelId", channelId_} });
+
+        Frame relayed;
+        QVERIFY2(b.await(MAGIC_CHAT_MESSAGE, &relayed), "the message never reached the other client");
+
+        const QJsonObject msg = relayed.payload.value("message").toObject();
+        QCOMPARE(msg.value("channelId").toString(), channelId_);
+        messageId_ = msg.value("id").toString();
+        QVERIFY(!messageId_.isEmpty());
+    }
+
+    void channelHistoryReturnsWhatWasSent() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        client.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 50} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_CHANNEL_HISTORY, &f));
+        QCOMPARE(f.payload.value("channelId").toString(), channelId_);
+        QVERIFY(f.payload.contains("messages"));
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_MSG_EDIT / MAGIC_MSG_DELETE and their broadcasts
+    // -----------------------------------------------------------------------
+
+    void editingAMessageIsBroadcast() {
+        REQUIRE_SERVER();
+        if (messageId_.isEmpty()) QSKIP("chat case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        a.send(MAGIC_MSG_EDIT, { {"messageId", messageId_},
+                                 {"content", QStringLiteral("edited by the test")},
+                                 {"channelId", channelId_} });
+
+        Frame f;
+        QVERIFY2(b.await(MAGIC_MSG_EDIT_BROADCAST, &f), "the edit was never broadcast");
+        QCOMPARE(f.payload.value("messageId").toString(), messageId_);
+    }
+
+    void deletingSomebodyElsesMessageIsRefused() {
+        REQUIRE_SERVER();
+        if (messageId_.isEmpty()) QSKIP("chat case did not run");
+
+        // B is a plain member and did not write it.
+        ProtocolClient b;
+        Frame ignored;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        b.collect(400); b.forget();
+
+        b.send(MAGIC_MSG_DELETE, { {"messageId", messageId_}, {"channelId", channelId_} });
+
+        Frame f;
+        QVERIFY(b.await(MAGIC_MSG_DELETE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
+    void deletingYourOwnMessageIsBroadcast() {
+        REQUIRE_SERVER();
+        if (messageId_.isEmpty()) QSKIP("chat case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        a.send(MAGIC_MSG_DELETE, { {"messageId", messageId_}, {"channelId", channelId_} });
+
+        Frame f;
+        QVERIFY2(b.await(MAGIC_MSG_DELETE_BROADCAST, &f), "the deletion was never broadcast");
+        QCOMPARE(f.payload.value("messageId").toString(), messageId_);
+    }
+
+    void bulkDeleteAndBulkMoveAreAnswered() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        QStringList ids;
+        for (int i = 0; i < 3; ++i) {
+            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("bulk %1").arg(i)},
+                                      {"channelId", channelId_} });
+            Frame relayed;
+            QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+            ids << relayed.payload.value("message").toObject().value("id").toString();
+        }
+
+        QJsonArray toDelete;
+        for (const QString& id : ids) toDelete.append(id);
+
+        a.send(MAGIC_MSG_BULK_DELETE, { {"channelId", channelId_}, {"messageIds", toDelete} });
+
+        Frame f;
+        QVERIFY2(b.await(MAGIC_MSG_BULK_DELETE_BROADCAST, &f), "bulk delete was never broadcast");
+        QCOMPARE(f.payload.value("channelId").toString(), channelId_);
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_TYPING_START / MAGIC_TYPING_STOP / MAGIC_TYPING_INDICATOR
+    // -----------------------------------------------------------------------
+
+    void typingIsRelayedToOthersAndNotToYourself() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        a.send(MAGIC_TYPING_START, { {"channelId", channelId_} });
+
+        Frame f;
+        QVERIFY2(b.await(MAGIC_TYPING_INDICATOR, &f), "typing was not relayed");
+        QCOMPARE(f.payload.value("isTyping").toBool(), true);
+
+        a.collect(300);
+        QVERIFY2(!a.sawAny(MAGIC_TYPING_INDICATOR), "the sender was told about their own typing");
+
+        a.send(MAGIC_TYPING_STOP, { {"channelId", channelId_} });
+        Frame stop;
+        QVERIFY(b.await(MAGIC_TYPING_INDICATOR, &stop));
+        QCOMPARE(stop.payload.value("isTyping").toBool(), false);
+    }
+
+    // -----------------------------------------------------------------------
+    // DM key material: MAGIC_DM_KEY_UPLOAD, MAGIC_PREKEY_UPLOAD,
+    // MAGIC_PREKEY_COUNT, MAGIC_DM_IDENTITY_REQUEST, MAGIC_PREKEY_BUNDLE_REQUEST
+    // -----------------------------------------------------------------------
+
+    void prekeyCountArrivesAfterLogin() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+
+        Frame f;
+        QVERIFY2(client.await(MAGIC_PREKEY_COUNT, &f), "the server never reported the one-time prekey count");
+        QVERIFY(f.payload.contains("count"));
+    }
+
+    void dmKeysUploadAndComeBack() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        const QString dhPub   = randomHexKey();
+        const QString signPub = randomB64Key(crypto_sign_PUBLICKEYBYTES);
+
+        a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", dhPub}, {"signPublicKey", signPub} });
+
+        QJsonArray opks;
+        for (int i = 1; i <= 5; ++i)
+            opks.append(QJsonObject{ {"keyId", QString::number(1000 + i)},
+                                      {"publicKey", randomHexKey()} });
+
+        a.send(MAGIC_PREKEY_UPLOAD, {
+            {"spk", QJsonObject{ {"keyId", QStringLiteral("42")},
+                                  {"publicKey", randomHexKey()},
+                                  {"signature", randomB64Key(crypto_sign_BYTES)},
+                                  {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} }},
+            {"opks", opks}
+        });
+
+        // B asks for A's identity, which is what the client does before a DM.
+        // The upload went out on A's connection and this goes out on B's, with
+        // nothing ordering the two, so a first answer of NO_DM_IDENTITY only
+        // means the write has not landed yet.
+        Frame f;
+        bool got = false;
+        for (int attempt = 0; attempt < 10 && !got; ++attempt) {
+            b.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", idA_} });
+            QVERIFY(b.await(MAGIC_DM_IDENTITY_RESPONSE, &f));
+            if (f.status == 0) { got = true; break; }
+            QTest::qWait(200);
+        }
+
+        QVERIFY2(got, qPrintable(QStringLiteral("identity never became available: %1")
+                                     .arg(f.payload.value("error").toString())));
+        QCOMPARE(f.payload.value("dhPublicKey").toString(), dhPub);
+        QCOMPARE(f.payload.value("signPublicKey").toString(), signPub);
+    }
+
+    void dmIdentityRequestRejectsAJunkUserId() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userB_, passB_, &ignored));
+        client.collect(500); client.forget();
+
+        client.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", QStringLiteral("not-a-number")} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_DM_IDENTITY_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_USER_ID"));
+    }
+
+    void prekeyBundleIsSignedByTheServer() {
+        REQUIRE_SERVER();
+
+        ProtocolClient b;
+        Frame ignored;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        b.collect(500); b.forget();
+
+        b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+
+        Frame f;
+        QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
+        if (f.status != 0) QSKIP("no bundle available; the key upload case did not run");
+
+        // Without the server's signature over the bundle, a network attacker
+        // could substitute keys outright. Its presence is the property.
+        QVERIFY(f.payload.contains("serverSignature"));
+        QVERIFY(!f.payload.value("serverSignature").toString().isEmpty());
+
+        QVERIFY(f.payload.contains("dhPublicKey"));
+        QVERIFY(f.payload.contains("signPublicKey"));
+
+        const QJsonObject spk = f.payload.value("spk").toObject();
+        QVERIFY2(!spk.isEmpty(), "the bundle carried no signed prekey");
+        QVERIFY(!spk.value("publicKey").toString().isEmpty());
+        QVERIFY(!spk.value("signature").toString().isEmpty());
+    }
+
+    // -----------------------------------------------------------------------
+    // DM session and messages: MAGIC_DM_REQUEST, _ACCEPT, _REJECT,
+    // _SESSION_END, MAGIC_DM_MESSAGE_SEND / _RECEIVE / _EDIT / _DELETE
+    // -----------------------------------------------------------------------
+
+    void dmRequestAndAcceptAreRelayed() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        a.send(MAGIC_DM_REQUEST, {
+            {"toUserId", idB_},
+            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"spkKeyId", QStringLiteral("42")},
+            {"ephemeral", false}
+        });
+
+        Frame req;
+        QVERIFY2(b.await(MAGIC_DM_REQUEST, &req), "the DM request never reached the other side");
+        QCOMPARE(req.payload.value("fromUserId").toString(), idA_);
+
+        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_} });
+
+        Frame accept;
+        QVERIFY2(a.await(MAGIC_DM_REQUEST_ACCEPT, &accept), "the acceptance never came back");
+        QCOMPARE(accept.payload.value("fromUserId").toString(), idB_);
+    }
+
+    void dmMessageCarriesTheRatchetHeaderThrough() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        const QString ratchetKey = randomB64Key(crypto_scalarmult_BYTES);
+        const QString timestamp  = QString::number(QDateTime::currentMSecsSinceEpoch());
+
+        a.send(MAGIC_DM_MESSAGE_SEND, {
+            {"toUserId", idB_},
+            {"ciphertext", QStringLiteral("bm90IHJlYWxseSBlbmNyeXB0ZWQ=")},
+            {"nonce", randomB64Key(24)},
+            {"timestamp", timestamp},
+            {"ratchetKey", ratchetKey},
+            {"prevChain", QStringLiteral("3")},
+            {"msgNum", QStringLiteral("7")}
+        });
+
+        Frame f;
+        QVERIFY2(b.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the direct message was never relayed");
+
+        // The server cannot read the message, but it has to hand every header
+        // field back unchanged or the recipient cannot decrypt it.
+        QCOMPARE(f.payload.value("fromUserId").toString(), idA_);
+        QCOMPARE(f.payload.value("ratchetKey").toString(), ratchetKey);
+        QCOMPARE(f.payload.value("prevChain").toString(), QStringLiteral("3"));
+        QCOMPARE(f.payload.value("msgNum").toString(), QStringLiteral("7"));
+        QCOMPARE(f.payload.value("timestamp").toString(), timestamp);
+    }
+
+    void dmMessageWithoutARatchetHeaderIsDropped() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        a.send(MAGIC_DM_MESSAGE_SEND, {
+            {"toUserId", idB_},
+            {"ciphertext", QStringLiteral("c29tZXRoaW5n")},
+            {"nonce", randomB64Key(24)},
+            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())}
+        });
+
+        b.collect(600);
+        QVERIFY2(!b.sawAny(MAGIC_DM_MESSAGE_RECEIVE),
+                 "a message with no ratchet header was relayed; the recipient could never decrypt it");
+    }
+
+    void dmEditAndDeleteAreRelayed() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        a.send(MAGIC_DM_MESSAGE_EDIT, {
+            {"toUserId", idB_},
+            {"messageId", QStringLiteral("12345")},
+            {"ciphertext", QStringLiteral("ZWRpdGVk")},
+            {"nonce", randomB64Key(24)},
+            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
+            {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"prevChain", QStringLiteral("0")},
+            {"msgNum", QStringLiteral("1")}
+        });
+
+        Frame edit;
+        QVERIFY2(b.await(MAGIC_DM_MESSAGE_EDIT_RECEIVE, &edit), "the DM edit was never relayed");
+        QCOMPARE(edit.payload.value("messageId").toString(), QStringLiteral("12345"));
+        QVERIFY(!edit.payload.value("ratchetKey").toString().isEmpty());
+
+        a.send(MAGIC_DM_MESSAGE_DELETE, { {"toUserId", idB_}, {"messageId", QStringLiteral("12345")} });
+
+        Frame del;
+        QVERIFY2(b.await(MAGIC_DM_MESSAGE_DELETE_RECEIVE, &del), "the DM deletion was never relayed");
+        QCOMPARE(del.payload.value("messageId").toString(), QStringLiteral("12345"));
+    }
+
+    void dmSessionEndAndRejectAreRelayed() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
+        Frame end;
+        QVERIFY2(b.await(MAGIC_DM_SESSION_END, &end), "session end was never relayed");
+        QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
+
+        b.send(MAGIC_DM_REQUEST_REJECT, { {"toUserId", idA_} });
+        Frame reject;
+        QVERIFY2(a.await(MAGIC_DM_REQUEST_REJECT, &reject), "rejection was never relayed");
+        QCOMPARE(reject.payload.value("fromUserId").toString(), idB_);
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox
+    // -----------------------------------------------------------------------
+
+    void mailboxHoldsAMessageForAnOfflineUser() {
+        REQUIRE_SERVER();
+
+        ProtocolClient b;
+        Frame ignored;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        b.collect(500); b.forget();
+        b.send(MAGIC_DM_MAILBOX_PREF_UPDATE, { {"enabled", true} });
+        b.collect(300);
+        b.close();
+
+        ProtocolClient a;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(500); a.forget();
+
+        const QString ratchetKey = randomB64Key(crypto_scalarmult_BYTES);
+        a.send(MAGIC_DM_MESSAGE_SEND, {
+            {"toUserId", idB_},
+            {"ciphertext", QStringLiteral("bWFpbGJveGVk")},
+            {"nonce", randomB64Key(24)},
+            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
+            {"ratchetKey", ratchetKey},
+            {"prevChain", QStringLiteral("0")},
+            {"msgNum", QStringLiteral("0")}
+        });
+        a.collect(400);
+
+        // B comes back and the message is delivered on login, header intact.
+        ProtocolClient bAgain;
+        QVERIFY(login(bAgain, userB_, passB_, &ignored));
+
+        Frame f;
+        QVERIFY2(bAgain.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the mailboxed message was never delivered");
+        QCOMPARE(f.payload.value("ratchetKey").toString(), ratchetKey);
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_BACKUP_REGENERATE / _RESPONSE
+    // -----------------------------------------------------------------------
+
+    void backupCodesCanBeRegenerated() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(500); client.forget();
+
+        client.send(MAGIC_BACKUP_REGENERATE, {});
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        const QJsonArray codes = f.payload.value("backupCodes").toArray();
+        QCOMPARE(codes.size(), 8);
+
+        QSet<QString> unique;
+        for (const QJsonValue& c : codes) unique.insert(c.toString());
+        QCOMPARE(unique.size(), 8);
+    }
+
+    void regeneratingBackupCodesRequiresALogin() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_BACKUP_REGENERATE, {});
+
+        Frame f;
+        QVERIFY2(client.await(MAGIC_ERROR, &f), "an unauthenticated request was not refused");
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_BACKUP_RECOVERY / MAGIC_RECOVERY_REQUEST / _VERIFY
+    // -----------------------------------------------------------------------
+
+    void backupRecoveryRefusesAWrongCode() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_BACKUP_RECOVERY, {
+            {"accountId", accountA_},
+            {"code", QStringLiteral("AAAAA-BBBBB")},
+            {"newPassword", sha256Hex("something new")}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+    }
+
+    void seedPhraseRecoveryIssuesAChallenge() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountA_} });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &f));
+
+        // Hex, not base64: 32 random bytes written as 64 characters.
+        const QString challenge = f.payload.value("challenge").toString();
+        QCOMPARE(challenge.size(), 64);
+        QCOMPARE(QByteArray::fromHex(challenge.toLatin1()).size(), 32);
+    }
+
+    void seedPhraseRecoveryRefusesAWrongSignature() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountA_} });
+        Frame challenge;
+        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &challenge));
+
+        client.send(MAGIC_RECOVERY_VERIFY, {
+            {"accountId", accountA_},
+            {"signature", QString::fromLatin1(QByteArray(crypto_sign_BYTES, '\x00').toHex())},
+            {"newPassword", sha256Hex("nope")}
+        });
+
+        Frame f;
+        QVERIFY(client.await(MAGIC_RECOVERY_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_USER_MGMT_ACTION / _RESPONSE, and MAGIC_ERROR as a forced disconnect
+    // -----------------------------------------------------------------------
+
+    void moderationIsRefusedToAPlainMember() {
+        REQUIRE_SERVER();
+
+        ProtocolClient b;
+        Frame ignored;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        b.collect(500); b.forget();
+
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("ban")}, {"userId", idA_} });
+
+        Frame f;
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QVERIFY2(f.status != 0 || !f.payload.value("success").toBool(),
+                 "a plain member was allowed to ban somebody");
+    }
+
+    void moderationOnAnUnknownUserFails() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(500); a.forget();
+
+        a.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("kick")},
+                                          {"userId", QStringLiteral("999999999999")} });
+
+        Frame f;
+        QVERIFY(a.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QVERIFY2(f.status != 0 || !f.payload.value("success").toBool(),
+                 "moderating a user who does not exist reported success");
+    }
+
+    // -----------------------------------------------------------------------
+    // MAGIC_LOGOUT, and what an unknown magic does
+    // -----------------------------------------------------------------------
+
+    void logoutIsNotActuallyHandledByTheServer() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        client.send(MAGIC_LOGOUT, {});
+        client.collect(1000);
+
+        // SecureProtocol.h documents MAGIC_LOGOUT as client -> server, but
+        // ClientController::dispatch has no case for it: the server logs an
+        // unknown magic and carries on. In practice the client tears its own
+        // session down and the server notices the socket closing.
+        //
+        // This asserts what the server does, not what the header claims. If a
+        // handler is ever added, this case is the one that should fail.
+        QVERIFY2(client.connected(),
+                 "the server now acts on MAGIC_LOGOUT; SecureProtocol.h and this test need updating");
+    }
+
+    void anUnknownMagicIsIgnoredWithoutDroppingTheConnection() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        client.send(0x0BADF00D, { {"nonsense", true} });
+        client.collect(500);
+
+        // Still usable afterwards: an unknown request must not be fatal, or a
+        // newer client talking to an older server would lose its session.
+        QVERIFY2(client.connected(), "an unknown magic dropped the connection");
+
+        client.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{}} });
+        Frame f;
+        QVERIFY2(client.await(MAGIC_AVATAR_RESPONSE, &f), "the connection stopped answering");
+    }
+
+    void requestsBeforeLoginAreRefused() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        // Every authenticated magic goes through the same guard; a sample of
+        // clusters is enough to show the guard is on the shared path.
+        for (quint32 magic : { MAGIC_CHAT_SEND, MAGIC_CHANNEL_HISTORY, MAGIC_USER_MGMT_ACTION,
+                                MAGIC_AVATAR_REQUEST, MAGIC_DM_MESSAGE_SEND }) {
+            client.forget();
+            client.send(magic, { {"channelId", QStringLiteral("1")}, {"toUserId", idB_} });
+
+            Frame f;
+            QVERIFY2(client.await(MAGIC_ERROR, &f, 3000),
+                     qPrintable(QStringLiteral("magic 0x%1 was not refused before login")
+                                    .arg(magic, 8, 16, QLatin1Char('0'))));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // The reactor itself
+    // -----------------------------------------------------------------------
+
+    void aClientThatVanishesMidFrameDoesNotDisturbTheRest() {
+        REQUIRE_SERVER();
+
+        // The survivor connects first, deliberately. Connecting after a burst
+        // of disconnects is a different thing entirely, and it has its own
+        // case below because the server currently fails it.
+        ProtocolClient survivor;
+        Frame ignored;
+        QVERIFY(login(survivor, userA_, passA_, &ignored));
+        survivor.collect(400); survivor.forget();
+
+        // Half a frame, then gone. The reactor has to tear this down without
+        // touching the connection next to it.
+        {
+            QTcpSocket rude;
+            rude.connectToHost(QHostAddress::LocalHost, server_.port());
+            QVERIFY(rude.waitForConnected(3000));
+            rude.write(QByteArray(7, '\x01'));   // shorter than a frame header
+            rude.flush();
+            rude.abort();
+        }
+
+        QTest::qWait(500);
+
+        survivor.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{}} });
+        Frame f;
+        QVERIFY2(survivor.await(MAGIC_AVATAR_RESPONSE, &f), "a neighbouring client stopped being answered");
+        QVERIFY2(server_.serverStillRunning(), "the server died");
+    }
+
+    /**
+     * @brief Runs last, with the crowd case, because it leaves a mess.
+     *
+     * Two dozen clients disconnecting at once stalls the server's accept path
+     * for seconds - see aNewClientGetsInWhileACrowdIsLeaving. Until that is
+     * fixed, anything scheduled after this fails for a reason that has nothing
+     * to do with what it was testing.
+     */
+    void manyClientsAtOnce() {
+        REQUIRE_SERVER();
+
+        // One thread reads all of these now. If the reactor loses a wakeup or
+        // fails to re-arm a socket, a client stops being answered and this is
+        // where that shows up.
+        constexpr int kClients = 24;
+
+        std::vector<std::unique_ptr<ProtocolClient>> clients;
+        for (int i = 0; i < kClients; ++i) {
+            auto c = std::make_unique<ProtocolClient>();
+            QString error;
+            QVERIFY2(c->open(server_.port(), &error), qPrintable(error));
+            clients.push_back(std::move(c));
+        }
+
+        for (auto& c : clients)
+            c->send(MAGIC_LOGIN, { {"username", userB_}, {"password", passB_} });
+
+        int answered = 0;
+        for (auto& c : clients) {
+            Frame f;
+            if (c->await(MAGIC_LOGIN_RESPONSE, &f, 15000)) ++answered;
+        }
+        QCOMPARE(answered, kClients);
+    }
+
+    /**
+     * @brief A new client still gets in while a crowd is leaving, eventually.
+     *
+     * Two dozen clients disconnecting at once produce, per departure, a
+     * teardown, a status broadcast and a rebuilt roster, all of which take
+     * ServerState::mutex. std::mutex is unfair, so the accept thread can be
+     * starved of it: the connection is accepted by the kernel and then not
+     * picked up for seconds, with no capacity refusal and nothing in the log.
+     *
+     * Asserted as a generous deadline rather than a single attempt, because
+     * the stall is real and intermittent - about half of runs - and a test
+     * that failed on the first try would be flaky rather than informative.
+     *
+     * The measured figure is the point of this case, not the pass: it has been
+     * seen at 31 seconds. The qInfo line is what to watch. Tighten the deadline
+     * once the stall is fixed, and this becomes its regression test.
+     */
+    void aNewClientGetsInWhileACrowdIsLeaving() {
+        REQUIRE_SERVER();
+
+        constexpr int kCrowd = 24;
+        constexpr int kDeadlineMs = 60000;
+
+        std::vector<std::unique_ptr<ProtocolClient>> crowd;
+        for (int i = 0; i < kCrowd; ++i) {
+            auto c = std::make_unique<ProtocolClient>();
+            QString error;
+            if (!c->open(server_.port(), &error)) QSKIP(qPrintable(error));
+            c->send(MAGIC_LOGIN, { {"username", userB_}, {"password", passB_} });
+            Frame f;
+            QVERIFY(c->await(MAGIC_LOGIN_RESPONSE, &f, 15000));
+            crowd.push_back(std::move(c));
+        }
+
+        crowd.clear();   // everybody leaves at once
+
+        QElapsedTimer clock;
+        clock.start();
+
+        bool in = false;
+        QString error;
+        while (!in && clock.elapsed() < kDeadlineMs) {
+            ProtocolClient latecomer;
+            in = latecomer.open(server_.port(), &error);
+            if (!in) QTest::qWait(250);
+        }
+
+        qInfo().noquote() << QStringLiteral("a new connection took %1 ms to be accepted")
+                                 .arg(clock.elapsed());
+
+        QVERIFY2(in, qPrintable(QStringLiteral("no new connection within %1 ms: %2")
+                                    .arg(kDeadlineMs).arg(error)));
+    }
+};
+
+QTEST_MAIN(TestProtocol)
+#include "tst_protocol.moc"

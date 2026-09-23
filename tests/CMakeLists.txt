@@ -12,6 +12,10 @@
 
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
+# Only the protocol test needs these: it starts a real server, creates the
+# databases it runs against, and speaks to it over a socket.
+find_package(Qt6 QUIET COMPONENTS Network Sql)
+
 # Registers <name>.cpp as a test executable, plus any production .cpp files it
 # needs linked in.
 function(synapsys_add_test name)
@@ -40,6 +44,23 @@ synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVaul
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# ---------------------------------------------------------------------------
+# Integration test
+#
+# Unlike everything above it, this one needs a built server and a database it
+# is allowed to create. It skips itself, rather than failing, when either is
+# missing - see tests/support/ServerFixture.h.
+# ---------------------------------------------------------------------------
+if(TARGET Qt6::Network AND TARGET Qt6::Sql)
+    synapsys_add_test(tst_protocol)
+    target_link_libraries(tst_protocol PRIVATE Qt6::Network Qt6::Sql)
+    target_compile_definitions(tst_protocol PRIVATE
+            SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    set_tests_properties(tst_protocol PROPERTIES TIMEOUT 300)
+else()
+    message(STATUS "Qt6 Network/Sql not found - skipping the protocol integration test")
+endif()
+
 synapsys_add_test(tst_dmpeeridentity   ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)

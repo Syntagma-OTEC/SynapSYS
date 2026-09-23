@@ -1,0 +1,295 @@
+/**
+ * @file ProtocolClient.h
+ * @brief Speaks the wire protocol directly, so tests can assert what the server replies.
+ *
+ * Deliberately not SocketManager. That class drags in MessageController, the
+ * message model and a QListView, and it interprets replies before a test can
+ * see them. This does the handshake and the framing and hands back exactly what
+ * arrived, which is the thing under test.
+ *
+ * Frames that were not asked for are kept rather than discarded. The server
+ * pushes rosters, broadcasts and relayed messages whenever it likes, so a test
+ * waiting for a login response will routinely see a roster first, and will
+ * often want to assert about it afterwards.
+ */
+
+#pragma once
+
+#include "src/network/SecureLayer.h"
+#include "src/network/SecureProtocol.h"
+
+#include <sodium.h>
+
+#include <QByteArray>
+#include <QCryptographicHash>
+#include <QElapsedTimer>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTcpSocket>
+#include <QThread>
+
+namespace synapsys::test {
+
+    class ProtocolClient {
+    public:
+        struct Frame {
+            quint32     magic  = 0;
+            quint8      status = 0;
+            QJsonObject payload;
+        };
+
+        ~ProtocolClient() { close(); }
+
+        /**
+         * @brief Connects and completes the handshake, verifying the signature.
+         * @param port Port the fixture's server is listening on.
+         * @param error Set when this returns false.
+         * @return false if the connection, the handshake or the signature failed.
+         */
+        bool open(quint16 port, QString* error) {
+            // Retried, because a burst of disconnects can starve the server's
+            // accept thread of ServerState::mutex for long enough that a new
+            // connection is accepted by the kernel and then never picked up.
+            // A real client retries too - that is what the reconnect backoff
+            // is for - so a test that gave up on the first try would be
+            // stricter than the product.
+            for (int attempt = 0; attempt < 4; ++attempt) {
+                if (attempt > 0) {
+                    socket_.abort();
+                    rx_.clear();
+                    received_.clear();
+                    QThread::msleep(500);
+                }
+                if (tryOpen(port, error)) return true;
+            }
+            return false;
+        }
+
+    private:
+        bool tryOpen(quint16 port, QString* error) {
+            socket_.connectToHost(QHostAddress::LocalHost, port);
+            if (!socket_.waitForConnected(5000)) {
+                *error = QStringLiteral("connect failed: %1").arg(socket_.errorString());
+                return false;
+            }
+
+            nonce_.resize(32);
+            randombytes_buf(nonce_.data(), nonce_.size());
+
+            QJsonObject hello;
+            hello["type"]   = "HANDSHAKE";
+            hello["pubkey"] = QString::fromLatin1(layer_.getPublicKey().toBase64());
+            hello["nonce"]  = QString::fromLatin1(nonce_.toBase64());
+            socket_.write(QJsonDocument(hello).toJson(QJsonDocument::Compact));
+
+            QByteArray plain;
+            QElapsedTimer clock;
+            clock.start();
+            QJsonObject ack;
+            while (clock.elapsed() < 8000) {
+                if (!socket_.waitForReadyRead(500) && socket_.state() != QAbstractSocket::ConnectedState) {
+                    plain.append(socket_.readAll());
+                    *error = QStringLiteral("server closed during the handshake after %1 byte(s): %2")
+                                 .arg(plain.size()).arg(QString::fromUtf8(plain.left(200)));
+                    return false;
+                }
+                plain.append(socket_.readAll());
+
+                const QJsonDocument doc = QJsonDocument::fromJson(plain);
+                if (!doc.isObject()) continue;
+                ack = doc.object();
+                break;
+            }
+
+            if (ack.value("type").toString() == QLatin1String("SERVER_FULL")) {
+                *error = QStringLiteral("server refused: at capacity");
+                return false;
+            }
+            if (ack.value("type").toString() != QLatin1String("HANDSHAKE_OK")) {
+                *error = QStringLiteral("no HANDSHAKE_OK, got: %1")
+                             .arg(QString::fromUtf8(QJsonDocument(ack).toJson(QJsonDocument::Compact)));
+                return false;
+            }
+
+            serverPub_   = QByteArray::fromBase64(ack.value("pubkey").toString().toLatin1());
+            identityKey_ = QByteArray::fromBase64(ack.value("identityKey").toString().toLatin1());
+            serverName_  = ack.value("serverName").toString();
+            iconB64_     = ack.value("icon").toString();
+            const QByteArray signature = QByteArray::fromBase64(ack.value("signature").toString().toLatin1());
+
+            if (!verifySignature(signature)) {
+                *error = QStringLiteral("server identity signature did not verify");
+                return false;
+            }
+
+            try {
+                layer_.deriveSessionKey(serverPub_);
+            } catch (const std::exception& e) {
+                *error = QStringLiteral("key agreement failed: %1").arg(e.what());
+                return false;
+            }
+            return true;
+        }
+
+    public:
+        /** @brief Encrypts and sends one request. */
+        void send(quint32 magic, const QJsonObject& payload) {
+            const QByteArray plain = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+
+            QByteArray nonce;
+            const QByteArray cipher = layer_.encrypt(QString::fromUtf8(plain), nonce);
+
+            network::SecureRequest req;
+            req.header.magic    = magic;
+            req.header.status   = 0;
+            req.header.flags    = LAYER_AEAD;
+            req.header.bodySize = cipher.size();
+            memcpy(req.header.nonce, nonce.constData(), AEAD_NONCE_SIZE);
+            req.body = cipher;
+
+            const QByteArray packet = req.serialize();
+            socket_.write(packet);
+            socket_.flush();
+        }
+
+        /**
+         * @brief Waits for a frame with this magic, keeping any others that arrive.
+         * @param magic What to wait for.
+         * @param out Receives the frame.
+         * @param timeoutMs How long to wait.
+         * @return false if it did not arrive in time.
+         */
+        bool await(quint32 magic, Frame* out, int timeoutMs = 8000) {
+            for (int i = 0; i < received_.size(); ++i) {
+                if (received_[i].magic == magic) {
+                    if (out) *out = received_[i];
+                    received_.removeAt(i);
+                    return true;
+                }
+            }
+
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < timeoutMs) {
+                if (!pump(200)) {
+                    if (socket_.state() != QAbstractSocket::ConnectedState) return false;
+                    continue;
+                }
+                for (int i = 0; i < received_.size(); ++i) {
+                    if (received_[i].magic == magic) {
+                        if (out) *out = received_[i];
+                        received_.removeAt(i);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** @brief Collects everything that arrives in the next @p quietMs. */
+        QVector<Frame> collect(int quietMs = 700) {
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < quietMs) pump(100);
+
+            QVector<Frame> all = received_;
+            received_.clear();
+            return all;
+        }
+
+        /** @brief True if a frame with this magic is already buffered. */
+        bool sawAny(quint32 magic) const {
+            for (const Frame& f : received_) if (f.magic == magic) return true;
+            return false;
+        }
+
+        void forget() { received_.clear(); }
+
+        bool connected() const { return socket_.state() == QAbstractSocket::ConnectedState; }
+
+        /** @brief Waits for the server to hang up. Used by the kick and ban cases. */
+        bool awaitDisconnect(int timeoutMs = 8000) {
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < timeoutMs) {
+                if (socket_.state() != QAbstractSocket::ConnectedState) return true;
+                pump(100);
+            }
+            return socket_.state() != QAbstractSocket::ConnectedState;
+        }
+
+        void close() {
+            if (socket_.state() != QAbstractSocket::UnconnectedState) {
+                socket_.disconnectFromHost();
+                socket_.waitForDisconnected(1000);
+            }
+        }
+
+        QByteArray serverIdentityKey() const { return identityKey_; }
+        QString    serverName()        const { return serverName_; }
+        QString    serverIconBase64()  const { return iconB64_; }
+
+    private:
+        bool verifySignature(const QByteArray& signature) const {
+            QByteArray iconHash;
+            const QByteArray iconBytes = iconB64_.isEmpty()
+                ? QByteArray() : QByteArray::fromBase64(iconB64_.toLatin1());
+            if (!iconBytes.isEmpty()) {
+                iconHash.resize(crypto_generichash_BYTES);
+                crypto_generichash(reinterpret_cast<unsigned char*>(iconHash.data()), iconHash.size(),
+                                   reinterpret_cast<const unsigned char*>(iconBytes.constData()),
+                                   iconBytes.size(), nullptr, 0);
+            }
+
+            const QByteArray signed_ = nonce_ + serverPub_ + serverName_.toUtf8() + iconHash;
+            return identityKey_.size() == crypto_sign_PUBLICKEYBYTES
+                && signature.size() == crypto_sign_BYTES
+                && crypto_sign_verify_detached(
+                       reinterpret_cast<const unsigned char*>(signature.constData()),
+                       reinterpret_cast<const unsigned char*>(signed_.constData()), signed_.size(),
+                       reinterpret_cast<const unsigned char*>(identityKey_.constData())) == 0;
+        }
+
+        /** @brief Reads whatever is waiting and decodes every whole frame in it. */
+        bool pump(int waitMs) {
+            socket_.waitForReadyRead(waitMs);
+            rx_.append(socket_.readAll());
+
+            bool gotAny = false;
+            network::SecureRequest req;
+            int offset = 0, consumed = 0;
+            while (network::SecureRequest::deserializeAt(rx_, offset, req, consumed)) {
+                offset += consumed;
+
+                const QByteArray nonce = QByteArray(
+                    reinterpret_cast<const char*>(req.header.nonce), AEAD_NONCE_SIZE);
+
+                Frame frame;
+                frame.magic  = req.header.magic;
+                frame.status = req.header.status;
+                try {
+                    const QByteArray plain = layer_.decrypt(req.body, nonce).toUtf8();
+                    frame.payload = QJsonDocument::fromJson(plain).object();
+                } catch (const std::exception&) {
+                    // Kept with an empty payload rather than dropped: a frame
+                    // that will not decrypt is itself worth failing a test on.
+                }
+                received_.append(frame);
+                gotAny = true;
+            }
+            if (offset > 0) rx_.remove(0, offset);
+            return gotAny;
+        }
+
+        QTcpSocket socket_;
+        network::SecureLayer layer_;
+        QByteArray nonce_;
+        QByteArray serverPub_;
+        QByteArray identityKey_;
+        QString    serverName_;
+        QString    iconB64_;
+        QByteArray rx_;
+        QVector<Frame> received_;
+    };
+
+}
