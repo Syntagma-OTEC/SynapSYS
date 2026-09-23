@@ -219,10 +219,15 @@ namespace synapsys::test {
         }
 
         void close() {
-            if (socket_.state() != QAbstractSocket::UnconnectedState) {
-                socket_.disconnectFromHost();
+            if (socket_.state() == QAbstractSocket::UnconnectedState) return;
+
+            socket_.disconnectFromHost();
+
+            // Only wait if it did not go immediately. disconnectFromHost()
+            // completes synchronously when there is nothing buffered, and
+            // waitForDisconnected() on an already closed socket warns.
+            if (socket_.state() != QAbstractSocket::UnconnectedState)
                 socket_.waitForDisconnected(1000);
-            }
         }
 
         QByteArray serverIdentityKey() const { return identityKey_; }

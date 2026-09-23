@@ -1337,6 +1337,15 @@ private slots:
         qInfo().noquote() << QStringLiteral("a new connection took %1 ms to be accepted")
                                  .arg(clock.elapsed());
 
+        if (!in) {
+            // Printed because this case is a known intermittent failure and
+            // the counters are where the next investigation should start.
+            const QString log = server_.serverOutput();
+            qWarning() << "accept-loop errors:" << log.count(QStringLiteral("Problem with client connecting"));
+            qWarning() << "capacity refusals:" << log.count(QStringLiteral("At capacity"));
+            qWarning() << "pool exhausted:"    << log.count(QStringLiteral("pooled connections are busy"));
+            qWarning().noquote() << "tail of the server log:" << log.right(600);
+        }
         QVERIFY2(in, qPrintable(QStringLiteral("no new connection within %1 ms: %2")
                                     .arg(kDeadlineMs).arg(error)));
     }
