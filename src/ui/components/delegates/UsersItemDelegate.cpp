@@ -59,14 +59,18 @@ QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
 
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) const {
     const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
-    // Hash the whole thing. The first 32 base64 characters of a PNG are the
-    // signature plus the IHDR width and height - identical for every avatar of
-    // the same size - so keying on a prefix meant one user's picture was served
-    // for everyone else's, and a changed avatar never displaced the old one.
-    const QString cacheKey =
-        QString::fromLatin1(QCryptographicHash::hash(base64.toLatin1(), QCryptographicHash::Sha1).toHex())
-        + QLatin1Char('|') + QString::number(diameter);
-    if (avatarCache_.contains(cacheKey))
+
+    // The roster's own content hash, which is both cheaper than hashing the
+    // base64 on every paint and keyed to the picture rather than the person -
+    // so renaming a user no longer strands their old entry in here forever.
+    // Falls back to hashing locally for a row that predates the hash.
+    QString key = index.data(UsersTreeModel::AvatarHashRole).toString();
+    if (key.isEmpty() && !base64.isEmpty())
+        key = QString::fromLatin1(
+            QCryptographicHash::hash(base64.toLatin1(), QCryptographicHash::Sha1).toHex());
+
+    const QString cacheKey = key + QLatin1Char('|') + QString::number(diameter);
+    if (!key.isEmpty() && avatarCache_.contains(cacheKey))
         return avatarCache_.value(cacheKey);
 
     QPixmap pix;
@@ -76,6 +80,9 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) con
     }
 
     if (pix.isNull()) {
+        // Deliberately not cached. A user whose avatar is named but not yet
+        // fetched would otherwise pin this placeholder under the hash of the
+        // real picture, and the picture would never appear once it arrived.
         pix = QPixmap(diameter, diameter);
         pix.fill(Qt::transparent);
         QPainter p(&pix);
@@ -83,10 +90,10 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) con
         p.setBrush(QColor(60, 64, 72));
         p.setPen(Qt::NoPen);
         p.drawEllipse(0, 0, diameter, diameter);
-    } else {
-        pix = pix.scaled(diameter, diameter, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        return pix;
     }
 
+    pix = pix.scaled(diameter, diameter, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
     avatarCache_.insert(cacheKey, pix);
     return pix;
 }

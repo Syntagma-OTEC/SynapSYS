@@ -52,6 +52,7 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     item->setSelectable(false);
     item->setData(username, UsernameRole);
     item->setData(u["profilePicture"].toString(), AvatarBase64Role);
+    item->setData(u["avatarHash"].toString(), AvatarHashRole);
     item->setData(static_cast<int>(status), StatusRole);
     item->setData(u["userId"].toString().toLongLong(), UserIdRole);
     item->setData(u["dmMailboxOn"].toBool(true), MailboxEnabledRole);

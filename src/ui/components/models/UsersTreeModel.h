@@ -14,6 +14,7 @@ public:
     enum UserDataRoles {
         UsernameRole = Qt::UserRole + 1,
         AvatarBase64Role,
+        AvatarHashRole,
         StatusRole,
         UserIdRole,
         MailboxEnabledRole,

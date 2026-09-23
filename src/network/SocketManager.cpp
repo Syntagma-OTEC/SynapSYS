@@ -552,6 +552,22 @@ void SocketManager::requestDmIdentity(const QString& userId) {
     sendSecureRequest(MAGIC_DM_IDENTITY_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::requestAvatars(const QStringList& hashes) {
+    if (hashes.isEmpty() || !ensureConnected()) return;
+
+    static constexpr int kMaxAvatarRequest = 64;
+
+    for (int start = 0; start < hashes.size(); start += kMaxAvatarRequest) {
+        QJsonArray batch;
+        for (int i = start; i < qMin(start + kMaxAvatarRequest, hashes.size()); ++i)
+            batch.append(hashes.at(i));
+
+        QJsonObject obj;
+        obj["hashes"] = batch;
+        sendSecureRequest(MAGIC_AVATAR_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    }
+}
+
 QByteArray SocketManager::currentServerIdentityKey() const {
     return trustStore.pinnedKey(currentServerId);
 }

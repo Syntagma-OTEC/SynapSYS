@@ -98,6 +98,19 @@ namespace synapsys::network {
         void requestPrekeyBundle(const QString& userId);
         void requestDmIdentity(const QString& userId);
 
+        /**
+         * @brief Fetches the avatar images behind @p hashes.
+         *
+         * The roster names avatars by content hash; this asks for the ones the
+         * local store has never held. Batched, because a first login on a
+         * fresh install needs every one of them at once.
+         *
+         * Capped at kMaxAvatarRequest per call, which mirrors the limit the
+         * server enforces - sending more would simply have the remainder
+         * silently dropped, and the next roster asks for them again.
+         */
+        void requestAvatars(const QStringList& hashes);
+
         void sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
         void sendDmMailboxPreference(bool enabled);
 

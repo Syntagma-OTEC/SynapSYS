@@ -20,6 +20,8 @@
 #include <QObject>
 #include <QJsonObject>
 #include <QMap>
+#include <QSet>
+#include <QStringList>
 
 using synapsys::model::User;
 using synapsys::model::Message;
@@ -202,6 +204,16 @@ namespace synapsys::controller {
         void userListUpdated(const QJsonObject& users);
 
         /**
+         * @brief Emitted when the roster names avatars this client does not hold.
+         *
+         * Wired to SocketManager::requestAvatars by whoever owns both. The
+         * roster carries a content hash per user instead of the image; these
+         * are the hashes with nothing behind them yet.
+         */
+        void avatarsNeeded(const QStringList& hashes);
+
+
+        /**
          * @brief Emitted when a system message is received.
          *
          * @param message System notification text.
@@ -308,6 +320,20 @@ namespace synapsys::controller {
         void handleChannelHistory(const QJsonObject& obj);
         void handleUserStatusUpdate(const QJsonObject& obj);
         void handleUserListUpdate(const QJsonObject& obj);
+        void handleAvatarResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Emits the last roster with every avatar this client can supply.
+         *
+         * The roster arrives naming avatars by hash. Everything downstream -
+         * the users tree, the message delegate, the picture cache - still works
+         * in base64, so the images are pasted back in here, from the on-disk
+         * store, and nothing below this point had to learn about hashes.
+         *
+         * Called again when a fetch lands, which is what makes a picture appear
+         * without waiting for the next presence change.
+         */
+        void emitResolvedUserList();
         void handleChannelResponse(const QJsonObject& obj);
         void handleUserManagementActionResponse(const QJsonObject& obj);
         void handleTypingIndicator(const QJsonObject& obj);
@@ -348,6 +374,23 @@ namespace synapsys::controller {
 
         /** @brief Per-channel NCCrypt keys received at login. channelId → key */
         QHash<QString, uint32_t> channelKeys;
+
+        /**
+         * @brief The roster as it arrived, before avatars were pasted back in.
+         *
+         * Kept so a fetch that lands between presence changes can be shown
+         * immediately instead of at the next one.
+         */
+        QJsonObject lastUserList;
+
+        /**
+         * @brief Avatar hashes already asked for on this connection.
+         *
+         * The stop condition. A hash the server has no row for is answered with
+         * silence, and without this the next roster would ask for it again, and
+         * the one after that.
+         */
+        QSet<QString> requestedAvatars;
     };
 
 }

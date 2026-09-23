@@ -56,6 +56,8 @@ void EventController::connectSignals() {
             this, &EventController::onChannelHistoryReceived);
     connect(messageController, &MessageController::userListUpdated,
             this, &EventController::onUserListUpdated);
+    connect(messageController, &MessageController::avatarsNeeded,
+            socketManager, &SocketManager::requestAvatars);
     connect(messageController, &MessageController::systemMessageReceived,
             this, &EventController::onSystemMessageReceived);
     connect(messageController, &MessageController::serverBroadcastReceived,

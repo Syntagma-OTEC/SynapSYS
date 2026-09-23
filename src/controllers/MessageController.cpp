@@ -2,6 +2,7 @@
 
 #include <QApplication>
 
+#include "src/utils/AvatarStore.h"
 #include "src/utils/NCCrypt.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QJsonArray>
@@ -9,6 +10,7 @@
 #include <QListView>
 
 using synapsys::controller::MessageController;
+using synapsys::utils::AvatarStore;
 
 namespace {
     /**
@@ -65,6 +67,11 @@ void MessageController::updateProfilePictureCache(const User& user) {
     if (!username.isEmpty() && !profilePic.isEmpty()) {
         cacheProfilePicture(username, profilePic);
         messageModel->setProfilePictureCache(profilePictureCache);
+
+        // Own record, and the only one that still arrives with the image in
+        // it. Filing it here is why nobody ever has to fetch their own avatar
+        // back out of the roster they are listed in.
+        AvatarStore::instance().put(user.profilePictureHash(), profilePic);
     }
 }
 
@@ -126,6 +133,11 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
             User user = User::fromJsonObject(userObj);
 
             if (!user.username().isEmpty()) {
+                // A reconnect is a fresh session: anything asked for on the
+                // old socket was never answered and has to be askable again.
+                requestedAvatars.clear();
+                lastUserList = QJsonObject();
+
                 updateProfilePictureCache(user);
                 emit loginSuccessful(user);
 
@@ -293,7 +305,37 @@ void MessageController::handleUserStatusUpdate(const QJsonObject& obj) {
 }
 
 void MessageController::handleUserListUpdate(const QJsonObject& obj) {
-    emit userListUpdated(obj);
+    lastUserList = obj;
+    emitResolvedUserList();
+}
+
+void MessageController::emitResolvedUserList() {
+    QJsonObject resolved = lastUserList;
+    QSet<QString> unheld;
+
+    auto fillArray = [&](const char* key) {
+        QJsonArray arr = resolved[QLatin1String(key)].toArray();
+        for (int i = 0; i < arr.size(); ++i) {
+            QJsonObject u = arr[i].toObject();
+
+            const QString hash = u["avatarHash"].toString();
+            if (!hash.isEmpty()) {
+                const QString image = AvatarStore::instance().get(hash);
+                if (image.isEmpty())
+                    unheld.insert(hash);
+                else
+                    u["profilePicture"] = image;
+            }
+
+            arr[i] = u;
+        }
+        resolved[QLatin1String(key)] = arr;
+    };
+
+    fillArray("activeUsers");
+    fillArray("inactiveUsers");
+
+    emit userListUpdated(resolved);
 
     QHash<quint64, QString> namesByUserId;
 
@@ -307,13 +349,39 @@ void MessageController::handleUserListUpdate(const QJsonObject& obj) {
         }
     };
 
-    cacheFromArray(obj["activeUsers"].toArray());
-    cacheFromArray(obj["inactiveUsers"].toArray());
+    cacheFromArray(resolved["activeUsers"].toArray());
+    cacheFromArray(resolved["inactiveUsers"].toArray());
     messageModel->setProfilePictureCache(profilePictureCache);
 
     // Must follow the picture cache: the avatar is resolved through whatever
     // name this map yields, so the new picture has to be in place first.
     messageModel->setUserNames(namesByUserId);
+
+    QStringList toFetch;
+    for (const QString& hash : unheld) {
+        if (!requestedAvatars.contains(hash)) {
+            requestedAvatars.insert(hash);
+            toFetch << hash;
+        }
+    }
+
+    if (!toFetch.isEmpty())
+        emit avatarsNeeded(toFetch);
+}
+
+void MessageController::handleAvatarResponse(const QJsonObject& obj) {
+    const QJsonObject avatars = obj["avatars"].toObject();
+    if (avatars.isEmpty()) return;
+
+    bool stored = false;
+    for (auto it = avatars.constBegin(); it != avatars.constEnd(); ++it)
+        stored |= AvatarStore::instance().put(it.key(), it.value().toString());
+
+    // Re-emit rather than patch: the roster this answers is the one already
+    // held, and running it through the same path means there is exactly one
+    // place that turns hashes into pictures.
+    if (stored && !lastUserList.isEmpty())
+        emitResolvedUserList();
 }
 
 void MessageController::handleChannelResponse(const QJsonObject& obj) {
@@ -408,7 +476,10 @@ void MessageController::handleUnhandledMagic(quint32 magic, const QJsonObject& o
         emit chatMessageReceived(msg);
         qDebug() << "Fallback: treated as chat message";
     } else if (obj.contains("activeUsers") || obj.contains("inactiveUsers")) {
-        emit userListUpdated(obj);
+        // Through the real handler, not straight to the signal: a roster that
+        // arrives this way still names its avatars by hash and still has to
+        // have them resolved, or every picture in it comes out blank.
+        handleUserListUpdate(obj);
         qDebug() << "Fallback: treated as user list update";
     } else {
         qDebug() << "Received unknown message from the server.";
@@ -597,6 +668,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHANNEL_HISTORY:             handleChannelHistory(obj); break;
     case MAGIC_USER_STATUS_UPDATE:          handleUserStatusUpdate(obj); break;
     case MAGIC_USER_LIST_UPDATE:            handleUserListUpdate(obj); break;
+    case MAGIC_AVATAR_RESPONSE:             handleAvatarResponse(obj); break;
     case MAGIC_CHANNEL_RESPONSE:            handleChannelResponse(obj); break;
     case MAGIC_USER_MGMT_ACTION_RESPONSE:   handleUserManagementActionResponse(obj); break;
     case MAGIC_TYPING_INDICATOR:            handleTypingIndicator(obj); break;

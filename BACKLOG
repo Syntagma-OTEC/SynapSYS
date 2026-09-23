@@ -1,39 +1,8 @@
-#6 — avatars are re-sent to everyone on every presence change.
-
-The roster carries every user's full base64 avatar, to every client,
-whenever anyone connects, disconnects, is moderated or edits a profile.
-Capping uploads at 256x256 made the constant survivable; the structure
-is still O(users x broadcasts) in image data.
-
-Fix direction: send a hash instead of the image and let clients fetch
-the ones they don't have. SchemaMigrations.cpp:168 already carries a
-commented-out profile_picture_hash column and index — the design was
-anticipated, it just needs a fetch-by-hash magic and a client-side
-store keyed by hash rather than by username.
-
-Doing this also fixes the rename wart in the avatar cache: keyed by
-hash, a rename stops orphaning the old entry.
-
-
-
 #7 — client reconnect, and server logging to a file.
 
 The client gives up permanently when the socket drops; there's no
 backoff and no resume. The server logs to stdout only, so anything a
 deployment wants to keep has to be captured by the service manager.
-
-
-
-#8 — no identity verification for DMs.
-
-SECURITY.md names this as the most significant open gap. The client
-verifies that a key bundle is signed by the pinned server, so a
-malicious or compromised operator can substitute a user's DM identity
-key and read messages meant for them.
-
-Fix direction: safety numbers derived from both parties' identity keys,
-shown in the conversation and comparable out of band, with a persisted
-"verified" flag and a visible warning when a peer's key changes.
 
 
 
@@ -58,7 +27,24 @@ the fix.
 
 
 
-=== Features, after #6-#10 ===
+#11 — header documentation pass.
+
+Every public header carries a doc comment that is complete and no longer
+than it needs to be. Say what the thing is for and what a caller has to
+know; leave out anything a reader can see from the signature. The
+existing comments are the reference for tone — explain the why, note
+what is deliberate, skip the obvious.
+
+Scheduled after #10 so it covers the code in its final shape rather than
+being redone once the ratchet and the event loop land.
+
+Deliver as a patch file rather than line edits: it is a wide, shallow,
+mechanical change across many files, which is the one shape where a
+patch is easier to apply than a list of insertions.
+
+
+
+=== Features, after #6-#11 ===
 
 Mentions (@user).
 
