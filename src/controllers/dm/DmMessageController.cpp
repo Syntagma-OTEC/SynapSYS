@@ -78,12 +78,22 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
         DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
         qint64 timestampMs = QDateTime::currentMSecsSinceEpoch();
 
-        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
-            dmSession.sessionKey, plaintext, ownUserId, toUserId, timestampMs
-        );
-        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+        crypto::DmRatchet::Header header;
+        QByteArray messageKey = crypto::DmRatchet::nextSendingKey(dmSession.ratchet, header);
 
-        socketManager_->sendDmMessage(toUserId, enc.ciphertext, enc.nonce, timestampMs);
+        // Written back before the message goes out, not after. A chain step
+        // taken in memory and lost to a crash would be taken again on the next
+        // message, and two messages under one key is the failure this whole
+        // change exists to prevent.
+        DmSessionStore::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(),
+                              dmSession.ratchet, dmSession.ephemeral);
+
+        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
+            messageKey, plaintext, ownUserId, toUserId, timestampMs, header
+        );
+        sodium_memzero(messageKey.data(), messageKey.size());
+
+        socketManager_->sendDmMessage(toUserId, enc.ciphertext, enc.nonce, timestampMs, header);
 
         Message msg(session_->user().username(), plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
         msg.setId(QString::number(timestampMs));
@@ -109,18 +119,27 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
 }
 
 void DmMessageController::onDmMessageReceived(
-    const QString& fromUserId, const QByteArray& ciphertext,
-    const QByteArray& nonce, qint64 timestampMs)
+    const QString& fromUserId, const crypto::DmRatchet::Header& header,
+    const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs)
 {
     if (session_->dmAccountId().isEmpty()) return;
 
     try {
         DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
+
+        QByteArray messageKey = crypto::DmRatchet::receivingKey(dmSession.ratchet, header);
         QString plaintext = DmMessageCrypto::decrypt(
-            dmSession.sessionKey, ciphertext, nonce,
-            fromUserId, QString::number(session_->user().userId()), timestampMs
+            messageKey, ciphertext, nonce,
+            fromUserId, QString::number(session_->user().userId()), timestampMs, header
         );
-        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+        sodium_memzero(messageKey.data(), messageKey.size());
+
+        // Only now. receivingKey may have ratcheted and banked skipped keys,
+        // and none of that should survive a message that turned out to be
+        // forged - the throw above leaves the stored state untouched.
+        crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(),
+                              dmSession.ratchet, dmSession.ephemeral);
 
         QString displayName = usernameForUserId(fromUserId);
         Message msg(displayName, plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
@@ -159,11 +178,19 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
         DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
         qint64 editTimestampMs = QDateTime::currentMSecsSinceEpoch();
 
-        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
-            dmSession.sessionKey, newPlaintext, ownUserId, toUserId, editTimestampMs);
-        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+        // An edit is a message like any other as far as the ratchet is
+        // concerned: its own chain step, its own key.
+        crypto::DmRatchet::Header header;
+        QByteArray messageKey = crypto::DmRatchet::nextSendingKey(dmSession.ratchet, header);
 
-        socketManager_->sendDmMessageEdit(toUserId, messageId, enc.ciphertext, enc.nonce, editTimestampMs);
+        DmSessionStore::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(),
+                              dmSession.ratchet, dmSession.ephemeral);
+
+        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
+            messageKey, newPlaintext, ownUserId, toUserId, editTimestampMs, header);
+        sodium_memzero(messageKey.data(), messageKey.size());
+
+        socketManager_->sendDmMessageEdit(toUserId, messageId, enc.ciphertext, enc.nonce, editTimestampMs, header);
 
         if (dmSession.ephemeral) {
             session_->updateEphemeralMessage(toUserId, messageId, [&](Message& m) {
@@ -208,13 +235,20 @@ void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QSt
 }
 
 void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
+                                                   const crypto::DmRatchet::Header& header,
                                                    const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
     if (session_->dmAccountId().isEmpty()) return;
     try {
         DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
-        QString plaintext = DmMessageCrypto::decrypt(dmSession.sessionKey, ciphertext, nonce,
-            fromUserId, QString::number(session_->user().userId()), timestampMs);
-        sodium_memzero(dmSession.sessionKey.data(), dmSession.sessionKey.size());
+
+        QByteArray messageKey = crypto::DmRatchet::receivingKey(dmSession.ratchet, header);
+        QString plaintext = DmMessageCrypto::decrypt(messageKey, ciphertext, nonce,
+            fromUserId, QString::number(session_->user().userId()), timestampMs, header);
+        sodium_memzero(messageKey.data(), messageKey.size());
+
+        crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(),
+                              dmSession.ratchet, dmSession.ephemeral);
 
         if (dmSession.ephemeral) {
             session_->updateEphemeralMessage(fromUserId, messageId, [&](Message& m) {

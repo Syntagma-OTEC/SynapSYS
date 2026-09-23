@@ -4,6 +4,7 @@
 
 #include <sodium.h>
 
+#include <QDebug>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,7 +13,14 @@
 namespace synapsys::network {
 
 bool DmSessionStore::exists(const QString& ownAccountId, const QString& peerUserId) {
-    return QFile::exists(pathFor(ownAccountId, peerUserId));
+    const QString path = pathFor(ownAccountId, peerUserId);
+    if (!QFile::exists(path)) return false;
+
+    if (LocalVault::readJson(path)["v"].toInt(1) == kFormatVersion) return true;
+
+    qInfo() << "Discarding a pre-ratchet DM session file; the conversation will renegotiate:" << path;
+    QFile::remove(path);
+    return false;
 }
 
 DmSessionStore::Session DmSessionStore::load(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey) {
@@ -26,21 +34,28 @@ DmSessionStore::Session DmSessionStore::load(const QString& ownAccountId, const 
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
     Session s;
-    s.sessionKey = QByteArray::fromBase64(plainObj["sessionKey"].toString().toLatin1());
-    s.ephemeral  = plainObj["ephemeral"].toBool(false);
+    s.ratchet   = crypto::DmRatchet::fromJson(plainObj["ratchet"].toObject());
+    s.ephemeral = plainObj["ephemeral"].toBool(false);
+
+    if (!s.ratchet.isValid())
+        throw std::runtime_error("DM session file holds no usable ratchet state");
+
     return s;
 }
 
 void DmSessionStore::store(const QString& ownAccountId, const QString& peerUserId,
-                   const QByteArray& masterKey, const QByteArray& sessionKey, bool ephemeral)
+                   const QByteArray& masterKey,
+                   const crypto::DmRatchet::State& ratchet, bool ephemeral)
 {
     QJsonObject plainObj;
-    plainObj["sessionKey"] = QString::fromLatin1(sessionKey.toBase64());
-    plainObj["ephemeral"]  = ephemeral;
+    plainObj["ratchet"]   = crypto::DmRatchet::toJson(ratchet);
+    plainObj["ephemeral"] = ephemeral;
     QByteArray plain = QJsonDocument(plainObj).toJson(QJsonDocument::Compact);
 
-    const QJsonObject obj = LocalVault::seal(masterKey, plain);
+    QJsonObject obj = LocalVault::seal(masterKey, plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+
+    obj["v"] = kFormatVersion;
 
     LocalVault::writeJsonAtomically(pathFor(ownAccountId, peerUserId), obj);
 }

@@ -716,13 +716,18 @@ QByteArray SocketManager::currentServerIdentityKey() const {
     return trustStore.pinnedKey(currentServerId);
 }
 
-void SocketManager::sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
+void SocketManager::sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce,
+                                  qint64 timestampMs, const crypto::DmRatchet::Header& header)
+{
     if (!ensureConnected() || !sessionReady) return;
     QJsonObject obj;
     obj["toUserId"]   = toUserId;
     obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
     obj["nonce"]      = QString::fromLatin1(nonce.toBase64());
     obj["timestamp"]  = QString::number(timestampMs);
+    obj["ratchetKey"] = QString::fromLatin1(header.ratchetPublicKey.toBase64());
+    obj["prevChain"]  = QString::number(header.previousChainLength);
+    obj["msgNum"]     = QString::number(header.messageNumber);
     sendSecureRequest(MAGIC_DM_MESSAGE_SEND, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -766,7 +771,10 @@ void SocketManager::sendDmSessionEnd(const QString& toUserId) {
     sendSecureRequest(MAGIC_DM_SESSION_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
+void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& messageId,
+                                      const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs,
+                                      const crypto::DmRatchet::Header& header)
+{
     if (!ensureConnected() || !sessionReady) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
@@ -774,6 +782,9 @@ void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& me
     obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
     obj["nonce"] = QString::fromLatin1(nonce.toBase64());
     obj["timestamp"] = QString::number(timestampMs);
+    obj["ratchetKey"] = QString::fromLatin1(header.ratchetPublicKey.toBase64());
+    obj["prevChain"]  = QString::number(header.previousChainLength);
+    obj["msgNum"]     = QString::number(header.messageNumber);
     sendSecureRequest(MAGIC_DM_MESSAGE_EDIT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

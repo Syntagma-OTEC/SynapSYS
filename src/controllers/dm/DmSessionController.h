@@ -49,6 +49,17 @@ public:
 
     struct PendingOutgoingDmRequest {
         QByteArray sessionKey;   // already computed via initiateHandshake, held until accept confirms
+
+        /**
+         * @brief The peer's signed prekey, kept for the ratchet's first step.
+         *
+         * An initiator has to address its first message to some ratchet key of
+         * theirs, and before they have said anything the signed prekey is the
+         * only one it can know. Held here rather than re-fetched, because by
+         * the time the accept arrives the bundle is long gone.
+         */
+        QByteArray peerSpkPublicKey;
+
         bool ephemeral = false;
     };
 

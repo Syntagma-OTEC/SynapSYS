@@ -568,12 +568,18 @@ void MessageController::handleDmMessageReceive(const QJsonObject& obj) {
     QByteArray nonce      = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
     qint64 timestampMs    = obj["timestamp"].toString().toLongLong();
 
-    if (fromUserId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty()) {
+    crypto::DmRatchet::Header header;
+    header.ratchetPublicKey    = QByteArray::fromBase64(obj["ratchetKey"].toString().toLatin1());
+    header.previousChainLength = obj["prevChain"].toString().toUInt();
+    header.messageNumber       = obj["msgNum"].toString().toUInt();
+
+    if (fromUserId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty() ||
+        header.ratchetPublicKey.isEmpty()) {
         qWarning() << "Malformed DM message received, ignoring";
         return;
-    }
+        }
 
-    emit dmMessageReceived(fromUserId, ciphertext, nonce, timestampMs);
+    emit dmMessageReceived(fromUserId, header, ciphertext, nonce, timestampMs);
 }
 
 void MessageController::handleDmMessageSendResponse(const QJsonObject& obj) {
@@ -621,12 +627,17 @@ void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
     QByteArray ciphertext = QByteArray::fromBase64(obj["ciphertext"].toString().toLatin1());
     QByteArray nonce = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
     qint64 timestampMs = obj["timestamp"].toString().toLongLong();
+    crypto::DmRatchet::Header header;
+    header.ratchetPublicKey    = QByteArray::fromBase64(obj["ratchetKey"].toString().toLatin1());
+    header.previousChainLength = obj["prevChain"].toString().toUInt();
+    header.messageNumber       = obj["msgNum"].toString().toUInt();
 
-    if (fromUserId.isEmpty() || messageId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty()) {
+    if (fromUserId.isEmpty() || messageId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty() ||
+        header.ratchetPublicKey.isEmpty()) {
         qWarning() << "Malformed DM edit received, ignoring";
         return;
-    }
-    emit dmMessageEditReceived(fromUserId, messageId, ciphertext, nonce, timestampMs);
+        }
+    emit dmMessageEditReceived(fromUserId, messageId, header, ciphertext, nonce, timestampMs);
 }
 
 void MessageController::handleDmMessageDeleteReceive(const QJsonObject& obj) {

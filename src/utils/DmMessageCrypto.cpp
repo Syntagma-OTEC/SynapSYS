@@ -6,11 +6,12 @@
 
 namespace synapsys::crypto {
 
-DmMessageCrypto::Encrypted DmMessageCrypto::encrypt(const QByteArray& sessionKey, const QString& plaintext,
-                          const QString& fromUserId, const QString& toUserId, qint64 timestampMs)
+DmMessageCrypto::Encrypted DmMessageCrypto::encrypt(const QByteArray& messageKey, const QString& plaintext,
+                          const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
+                          const DmRatchet::Header& header)
 {
     QByteArray plain = plaintext.toUtf8();
-    QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs);
+    QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs, header);
 
     Encrypted result;
     result.nonce = QByteArray(crypto_aead_xchacha20poly1305_ietf_NPUBBYTES, 0);
@@ -25,16 +26,17 @@ DmMessageCrypto::Encrypted DmMessageCrypto::encrypt(const QByteArray& sessionKey
         reinterpret_cast<const unsigned char*>(ad.constData()), ad.size(),
         nullptr,
         reinterpret_cast<const unsigned char*>(result.nonce.constData()),
-        reinterpret_cast<const unsigned char*>(sessionKey.constData())
+        reinterpret_cast<const unsigned char*>(messageKey.constData())
     );
     result.ciphertext.resize(static_cast<int>(cipherLen));
     return result;
 }
 
-QString DmMessageCrypto::decrypt(const QByteArray& sessionKey, const QByteArray& ciphertext, const QByteArray& nonce,
-                        const QString& fromUserId, const QString& toUserId, qint64 timestampMs)
+QString DmMessageCrypto::decrypt(const QByteArray& messageKey, const QByteArray& ciphertext, const QByteArray& nonce,
+                        const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
+                        const DmRatchet::Header& header)
 {
-    QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs);
+    QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs, header);
 
     QByteArray plain(ciphertext.size(), 0);
     unsigned long long plainLen = 0;
@@ -45,19 +47,23 @@ QString DmMessageCrypto::decrypt(const QByteArray& sessionKey, const QByteArray&
             reinterpret_cast<const unsigned char*>(ciphertext.constData()), ciphertext.size(),
             reinterpret_cast<const unsigned char*>(ad.constData()), ad.size(),
             reinterpret_cast<const unsigned char*>(nonce.constData()),
-            reinterpret_cast<const unsigned char*>(sessionKey.constData())
+            reinterpret_cast<const unsigned char*>(messageKey.constData())
         ) != 0) {
-        throw std::runtime_error("Failed to decrypt DM message — wrong session key or tampered ciphertext");
+        throw std::runtime_error("Failed to decrypt DM message — wrong message key, tampered ciphertext, or altered header");
     }
     plain.resize(static_cast<int>(plainLen));
     return QString::fromUtf8(plain);
 }
 
-QByteArray DmMessageCrypto::buildAssociatedData(const QString& fromUserId, const QString& toUserId, qint64 timestampMs) {
+QByteArray DmMessageCrypto::buildAssociatedData(const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
+                                                 const DmRatchet::Header& header) {
     QByteArray ad;
     ad += fromUserId.toUtf8();
     ad += toUserId.toUtf8();
     ad += QByteArray::number(timestampMs);
+    ad += header.ratchetPublicKey;
+    ad += QByteArray::number(header.previousChainLength);
+    ad += QByteArray::number(header.messageNumber);
     return ad;
 }
 

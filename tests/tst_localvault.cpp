@@ -24,6 +24,7 @@
 
 #include "src/network/LocalVault.h"
 #include "src/network/DmSessionStore.h"
+#include "src/utils/DmRatchet.h"
 
 using synapsys::network::LocalVault;
 using synapsys::network::DmSessionStore;
@@ -43,6 +44,18 @@ namespace {
             QStringLiteral("IJKLM-NOPQR"), QStringLiteral("STUVW-XYZ23"),
             QStringLiteral("45678-ABCDE"), QStringLiteral("FGHIJ-KLMNO"),
         };
+    }
+
+    /** @brief A real initiator state - what a stored DM session now holds. */
+    synapsys::crypto::DmRatchet::State freshRatchetState() {
+        QByteArray secret(32, 0);
+        randombytes_buf(secret.data(), secret.size());
+
+        QByteArray spkPriv(crypto_scalarmult_SCALARBYTES, 0), spkPub(crypto_scalarmult_BYTES, 0);
+        crypto_box_keypair(reinterpret_cast<unsigned char*>(spkPub.data()),
+                           reinterpret_cast<unsigned char*>(spkPriv.data()));
+
+        return synapsys::crypto::DmRatchet::initiator(secret, spkPub);
     }
 
     QByteArray freshSessionKey() {
@@ -234,8 +247,8 @@ void TestLocalVault::rekeyLeavesTheFileIntactWhenItThrows() {
 void TestLocalVault::passwordChangeKeepsStoresReadable() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
 
-    const QByteArray sessionKey = freshSessionKey();
-    DmSessionStore::store(kAccount, kPeer, masterKey, sessionKey, /*ephemeral=*/false);
+    const auto ratchet = freshRatchetState();
+    DmSessionStore::store(kAccount, kPeer, masterKey, ratchet, /*ephemeral=*/false);
 
     // The user changes their password. Only the vault is rewritten.
     LocalVault::rekey(kAccount, kSecret, kSecret2);
@@ -247,7 +260,8 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
 
     const DmSessionStore::Session loaded =
         DmSessionStore::load(kAccount, kPeer, reopened.masterKey);
-    QCOMPARE(loaded.sessionKey, sessionKey);
+    QCOMPARE(loaded.ratchet.rootKey,      ratchet.rootKey);
+    QCOMPARE(loaded.ratchet.sendChainKey,  ratchet.sendChainKey);
     QCOMPARE(loaded.ephemeral, false);
 }
 
@@ -276,8 +290,8 @@ void TestLocalVault::backupCodeSecretIsNormalisedAndSeparated() {
 void TestLocalVault::backupCodeRecoveryKeepsStoresReadable() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
 
-    const QByteArray sessionKey = freshSessionKey();
-    DmSessionStore::store(kAccount, kPeer, masterKey, sessionKey, /*ephemeral=*/false);
+    const auto ratchet = freshRatchetState();
+    DmSessionStore::store(kAccount, kPeer, masterKey, ratchet, /*ephemeral=*/false);
     LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
     QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 8);
 
@@ -291,7 +305,7 @@ void TestLocalVault::backupCodeRecoveryKeepsStoresReadable() {
     QCOMPARE(reopened.masterKey, masterKey);
 
     // The conversation survived. This is the whole feature.
-    QCOMPARE(DmSessionStore::load(kAccount, kPeer, reopened.masterKey).sessionKey, sessionKey);
+    QCOMPARE(DmSessionStore::load(kAccount, kPeer, reopened.masterKey).ratchet.rootKey, ratchet.rootKey);
 }
 
 void TestLocalVault::backupCodeWrapsSurviveAPasswordChange() {
@@ -359,7 +373,7 @@ void TestLocalVault::regeneratingCodesReplacesEveryWrap() {
 
 void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
-    DmSessionStore::store(kAccount, kPeer, masterKey, freshSessionKey(), false);
+    DmSessionStore::store(kAccount, kPeer, masterKey, freshRatchetState(), false);
     LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
 
     const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + ".json";
@@ -418,7 +432,7 @@ void TestLocalVault::discardsLegacyFilesSealedUnderALostSecret() {
 
 void TestLocalVault::unopenableVaultResetsAndReportsIt() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
-    DmSessionStore::store(kAccount, kPeer, masterKey, freshSessionKey(), false);
+    DmSessionStore::store(kAccount, kPeer, masterKey, freshRatchetState(), false);
 
     const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + ".json";
     QVERIFY(QFile::exists(sessionPath));

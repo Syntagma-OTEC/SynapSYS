@@ -5,7 +5,7 @@
  * Unlike NCCrypt this layer is real authenticated encryption, so every one of
  * these tamper cases must *throw*. The associated-data tests matter most: they
  * are what stops a relayed ciphertext being replayed into a different
- * conversation or re-dated by the server.
+ * conversation, re-dated by the server, or renumbered within its ratchet chain.
  */
 
 #include <QtTest>
@@ -23,6 +23,16 @@ namespace {
     const QString kFrom = QStringLiteral("100");
     const QString kTo   = QStringLiteral("200");
     const qint64  kTs   = 1758000000000LL;
+
+    /** @brief A plausible ratchet header to bind into the associated data. */
+    synapsys::crypto::DmRatchet::Header makeHeader() {
+        synapsys::crypto::DmRatchet::Header h;
+        h.ratchetPublicKey    = QByteArray(32, '\x11');
+        h.previousChainLength = 3;
+        h.messageNumber       = 7;
+        return h;
+    }
+    const auto kHdr = makeHeader();
 }
 
 class TestDmMessageCrypto : public QObject {
@@ -41,6 +51,10 @@ private slots:
     void wrongRecipientThrows();
     void wrongTimestampThrows();
     void nonceIsFreshPerMessage();
+
+    void alteredRatchetKeyThrows();
+    void alteredMessageNumberThrows();
+    void alteredPreviousChainLengthThrows();
 };
 
 void TestDmMessageCrypto::roundTrip_data() {
@@ -56,36 +70,36 @@ void TestDmMessageCrypto::roundTrip() {
     QFETCH(QString, plain);
     const QByteArray key = freshKey();
 
-    auto enc = DmMessageCrypto::encrypt(key, plain, kFrom, kTo, kTs);
-    QCOMPARE(DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs), plain);
+    auto enc = DmMessageCrypto::encrypt(key, plain, kFrom, kTo, kTs, kHdr);
+    QCOMPARE(DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs, kHdr), plain);
 }
 
 void TestDmMessageCrypto::tamperedCiphertextThrows() {
     const QByteArray key = freshKey();
-    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs);
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
 
     QByteArray bad = enc.ciphertext;
     bad[0] = static_cast<char>(bad[0] ^ 0x01);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        DmMessageCrypto::decrypt(key, bad, enc.nonce, kFrom, kTo, kTs));
+        DmMessageCrypto::decrypt(key, bad, enc.nonce, kFrom, kTo, kTs, kHdr));
 }
 
 void TestDmMessageCrypto::tamperedNonceThrows() {
     const QByteArray key = freshKey();
-    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs);
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
 
     QByteArray bad = enc.nonce;
     bad[0] = static_cast<char>(bad[0] ^ 0x01);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        DmMessageCrypto::decrypt(key, enc.ciphertext, bad, kFrom, kTo, kTs));
+        DmMessageCrypto::decrypt(key, enc.ciphertext, bad, kFrom, kTo, kTs, kHdr));
 }
 
 void TestDmMessageCrypto::wrongKeyThrows() {
     const QByteArray key = freshKey();
-    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs);
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        DmMessageCrypto::decrypt(freshKey(), enc.ciphertext, enc.nonce, kFrom, kTo, kTs));
+        DmMessageCrypto::decrypt(freshKey(), enc.ciphertext, enc.nonce, kFrom, kTo, kTs, kHdr));
 }
 
 // The next three are the replay/misdirection guards: the sender, recipient and
@@ -93,37 +107,74 @@ void TestDmMessageCrypto::wrongKeyThrows() {
 // authentication even though the key and ciphertext are untouched.
 void TestDmMessageCrypto::wrongSenderThrows() {
     const QByteArray key = freshKey();
-    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs);
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
         DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce,
-                                  QStringLiteral("999"), kTo, kTs));
+                                  QStringLiteral("999"), kTo, kTs, kHdr));
 }
 
 void TestDmMessageCrypto::wrongRecipientThrows() {
     const QByteArray key = freshKey();
-    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs);
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
         DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce,
-                                  kFrom, QStringLiteral("999"), kTs));
+                                  kFrom, QStringLiteral("999"), kTs, kHdr));
 }
 
 void TestDmMessageCrypto::wrongTimestampThrows() {
     const QByteArray key = freshKey();
-    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs);
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs + 1));
+        DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs + 1, kHdr));
 }
 
 void TestDmMessageCrypto::nonceIsFreshPerMessage() {
     const QByteArray key = freshKey();
     QSet<QByteArray> nonces;
     for (int i = 0; i < 200; ++i)
-        nonces.insert(DmMessageCrypto::encrypt(key, QStringLiteral("x"), kFrom, kTo, kTs).nonce);
+        nonces.insert(DmMessageCrypto::encrypt(key, QStringLiteral("x"), kFrom, kTo, kTs, kHdr).nonce);
 
     QCOMPARE(nonces.size(), 200);
+}
+
+void TestDmMessageCrypto::alteredRatchetKeyThrows() {
+    const QByteArray key = freshKey();
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
+
+    // A relay swapping the ratchet key would have the recipient derive from the
+    // wrong chain and discard keys it still needs.
+    auto tampered = kHdr;
+    tampered.ratchetPublicKey[0] = static_cast<char>(tampered.ratchetPublicKey[0] ^ 0x01);
+
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs, tampered));
+}
+
+void TestDmMessageCrypto::alteredMessageNumberThrows() {
+    const QByteArray key = freshKey();
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
+
+    auto tampered = kHdr;
+    tampered.messageNumber += 1;
+
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs, tampered));
+}
+
+void TestDmMessageCrypto::alteredPreviousChainLengthThrows() {
+    const QByteArray key = freshKey();
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
+
+    // Inflating this is how you would make a peer derive and throw away a
+    // thousand message keys it has not used yet.
+    auto tampered = kHdr;
+    tampered.previousChainLength = 900;
+
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs, tampered));
 }
 
 QTEST_APPLESS_MAIN(TestDmMessageCrypto)

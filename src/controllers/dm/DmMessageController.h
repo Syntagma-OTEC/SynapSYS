@@ -17,6 +17,7 @@
 #include <QByteArray>
 
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/DmRatchet.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -58,11 +59,12 @@ signals:
     void composerRefreshNeeded(const QString& peerUserId);
 
 private slots:
-    void onDmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
-                              const QByteArray& nonce, qint64 timestampMs);
+    void onDmMessageReceived(const QString& fromUserId, const crypto::DmRatchet::Header& header,
+                                const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
     void onDmMessageRejected(const QString& toUserId, const QString& reason);
     void onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
-                                  const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+                                const crypto::DmRatchet::Header& header,
+                                const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
     void onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
 
 private:

@@ -16,6 +16,7 @@
 #include "src/network/SecureLayer.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/ServerTrustStore.h"
+#include "src/utils/DmRatchet.h"
 
 using synapsys::controller::MessageController;
 using synapsys::network::SecureLayer;
@@ -110,7 +111,8 @@ namespace synapsys::network {
          */
         void requestAvatars(const QStringList& hashes);
 
-        void sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+        void sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce,
+            qint64 timestampMs, const crypto::DmRatchet::Header& header);
         void sendDmMailboxPreference(bool enabled);
 
         void sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
@@ -118,7 +120,9 @@ namespace synapsys::network {
         void sendDmRequestAccept(const QString& toUserId);
         void sendDmRequestReject(const QString& toUserId);
         void sendDmSessionEnd(const QString& toUserId);
-        void sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+        void sendDmMessageEdit(const QString& toUserId, const QString& messageId,
+                const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs,
+                const crypto::DmRatchet::Header& header);
         void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
 
         /**

@@ -16,6 +16,7 @@
 
 #include "src/model/User.h"
 #include "src/model/Message.h"
+#include "src/utils/DmRatchet.h"
 #include "src/network/SecureProtocol.h"
 #include <QObject>
 #include <QJsonObject>
@@ -277,7 +278,8 @@ namespace synapsys::controller {
 
         void prekeyCountReceived(int count);
 
-        void dmMessageReceived(const QString& fromUserId, const QByteArray& ciphertext,
+        void dmMessageReceived(const QString& fromUserId, const crypto::DmRatchet::Header& header,
+                            const QByteArray& ciphertext,
                             const QByteArray& nonce, qint64 timestampMs);
         void dmMessageRejected(const QString& toUserId, const QString& reason);
 
@@ -287,7 +289,9 @@ namespace synapsys::controller {
         void dmRequestRejected(const QString& fromUserId);
         void dmSessionEnded(const QString& fromUserId);
 
-        void dmMessageEditReceived(const QString& fromUserId, const QString& messageId, const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+        void dmMessageEditReceived(const QString& fromUserId, const QString& messageId,
+                            const crypto::DmRatchet::Header& header,
+                            const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
         void dmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
         void bulkMessagesChanged(const QString& channelId);
 

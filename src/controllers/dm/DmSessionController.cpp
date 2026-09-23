@@ -244,7 +244,7 @@ void DmSessionController::onPrekeyBundleReceived(
             session_->dmIdentity().dhPrivateKey, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey
         );
 
-        pendingOutgoingDmRequests_[userId] = { result.sessionKey, ephemeral };
+        pendingOutgoingDmRequests_[userId] = { result.sessionKey, spkPublicKey, ephemeral };
         socketManager_->sendDmRequest(userId, result.ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral);
 
         qInfo() << "DM request sent to" << userId;
@@ -333,7 +333,10 @@ void DmSessionController::onDmIdentityReceived(
             session_->dmIdentity().dhPrivateKey, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
         );
 
-        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmMasterKey(), sessionKey, p.ephemeral);
+        // Our signed prekey pair is our first ratchet key pair - it is what the
+        // initiator addressed its opening message to.
+        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmMasterKey(), crypto::DmRatchet::responder(sessionKey, spkPriv), p.ephemeral);
+        sodium_memzero(sessionKey.data(), sessionKey.size());
 
         if (p.hasOpk) {
             keyStore_->consumeOneTimePrekey(p.opkKeyId);
@@ -363,7 +366,8 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId) {
     PendingOutgoingDmRequest p = pendingOutgoingDmRequests_.take(fromUserId);
 
     try {
-        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), p.sessionKey, p.ephemeral);
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), crypto::DmRatchet::initiator(p.sessionKey, p.peerSpkPublicKey), p.ephemeral);
+        sodium_memzero(p.sessionKey.data(), p.sessionKey.size());
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);
 
