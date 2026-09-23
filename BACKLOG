@@ -1,11 +1,3 @@
-#7 — client reconnect, and server logging to a file.
-
-The client gives up permanently when the socket drops; there's no
-backoff and no resume. The server logs to stdout only, so anything a
-deployment wants to keep has to be captured by the service manager.
-
-
-
 #9 — thread-per-client I/O.
 
 One thread per connection out of a pool sized from MAX_CLIENTS (default
@@ -44,7 +36,7 @@ patch is easier to apply than a list of insertions.
 
 
 
-=== Features, after #6-#11 ===
+=== Features, after #9-#11 ===
 
 Mentions (@user).
 
