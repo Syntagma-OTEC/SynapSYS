@@ -436,6 +436,15 @@
         </message>
 
         <message>
+            <source>messageBox.serverBusy.error</source>
+            <translation>The server is busy right now. Please try again in a moment.</translation>
+        </message>
+        <message>
+            <source>messageBox.serverError.error</source>
+            <translation>Something went wrong on the server. Please try again.</translation>
+        </message>
+
+        <message>
             <source>messageBox.avatarTooLarge.error</source>
             <translation>That picture is too large. Please choose a smaller one.</translation>
         </message>

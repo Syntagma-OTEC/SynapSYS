@@ -436,6 +436,15 @@
         </message>
 
         <message>
+            <source>messageBox.serverBusy.error</source>
+            <translation>Der Server ist zurzeit ausgelastet. Bitte versuche es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.serverError.error</source>
+            <translation>Auf dem Server ist etwas schiefgelaufen. Bitte versuche es erneut.</translation>
+        </message>
+
+        <message>
             <source>messageBox.avatarTooLarge.error</source>
             <translation>Dieses Bild ist zu groß. Bitte wähle ein kleineres.</translation>
         </message>
