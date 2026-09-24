@@ -30,9 +30,7 @@ RecoveryDialog::RecoveryDialog(QWidget* parent)
 
     tabs = new QTabWidget(this);
 
-    // -------------------------------------------------------------------------
-    // Tab 1 — Backup code
-    // -------------------------------------------------------------------------
+    // --- Tab 1, Backup code ---
     QWidget* bcTab = new QWidget();
     QFormLayout* bcForm = new QFormLayout(bcTab);
 
@@ -53,9 +51,7 @@ RecoveryDialog::RecoveryDialog(QWidget* parent)
 
     tabs->addTab(bcTab, tr("label.tabBackupCode"));
 
-    // -------------------------------------------------------------------------
-    // Tab 2 — Seed phrase
-    // -------------------------------------------------------------------------
+    // --- Tab 2, Seed phrase ---
     QWidget* spTab = new QWidget();
     QFormLayout* spForm = new QFormLayout(spTab);
 

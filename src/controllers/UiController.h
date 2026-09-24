@@ -1,12 +1,12 @@
 /**
  * @file UiController.h
- * @brief Declares the UiController class responsible for managing the application's UI logic.
+ * @brief Owns the widgets, the view models, and page switching.
  * @author SashexSRB
  *
- * UiController acts as an intermediary between the graphical interface and the
- * application logic. It initializes UI components, manages models used by
- * Qt views, controls page switching between authentication and chat views,
- * and emits signals for user-triggered actions.
+ * Sits between the interface and the rest of the application: configures the
+ * widgets Qt Designer produced, owns the models the views read, switches
+ * between the authentication and chat pages, and turns user actions into
+ * signals the controllers act on.
  */
 
 
@@ -43,74 +43,84 @@ namespace synapsys::controller {
      * @class UiController
      * @brief Manages UI initialization, state transitions, and UI-related models.
      *
-     * The UiController is responsible for configuring widgets created by Qt Designer,
-     * managing data models used by views (messages, users, channels), handling
-     * UI state transitions, and emitting signals for user interactions such as
-     * login requests, disconnections, or channel updates.
+     * Configures the widgets Qt Designer created, owns the models the message,
+     * user and channel views read, handles page transitions, and emits signals
+     * for user interactions such as login, disconnect or channel edits.
      */
     class UiController : public QObject {
         Q_OBJECT
     public:
         /**
-        * @brief Constructs the UI manager.
-        *
-        * Initializes all UI components, models, and internal state required
-        * for the graphical interface.
-        *
-        * @param ui Pointer to the generated Qt UI structure.
-        * @param mainWindow Pointer to the application's main window.
-        * @param themeManager Owns theme discovery/application.
-        * @param translationManager Owns language discovery/application.
-        * @param parent Optional parent QObject.
-        */
+         * @brief Builds every widget, model and menu the interface needs.
+         * @param ui Qt Designer UI pointer for direct widget access.
+         * @param mainWindow The application's main window.
+         * @param themeManager Owns theme discovery and application.
+         * @param translationManager Owns language discovery and application.
+         * @param parent Qt parent object.
+         */
         explicit UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent = nullptr);
 
-        /**
-         * @brief Destroys the UI manager and releases allocated models.
-         */
+        /** @brief Releases the models this controller allocated. */
         ~UiController();
 
         /**
-         * @brief Returns the main stacked widget controlling application pages.
-         *
-         * @return Pointer to the stacked widget.
+         * @brief The stacked widget that switches between pages.
+         * @return The widget, owned by the main window.
          */
         QStackedWidget* getStackedWidget() const;
 
         /**
-         * @brief Returns the login page widget.
-         *
-         * @return Pointer to the login page.
+         * @brief The login page.
+         * @return The widget, owned by the stacked widget.
          */
         QWidget* getLoginPage() const;
 
         /**
-         * @brief Returns the chat page widget.
-         *
-         * @return Pointer to the chat page.
+         * @brief The chat page.
+         * @return The widget, owned by the stacked widget.
          */
         QWidget* getChatPage() const;
 
+        /**
+         * @brief The model backing the users tree.
+         * @return The model, owned here.
+         */
         UsersTreeModel* getUsersTreeModel() const { return usersTreeModel; }
 
         /**
-         * @brief Returns the message model used by the message view.
-         *
-         * @return Pointer to the message model.
+         * @brief The model backing the message view.
+         * @return The model, owned here.
          */
         UiMessageModel* getMessageModel() const;
 
         /**
-         * @brief Returns the channel tree model.
-         *
-         * @return Pointer to the channel model.
+         * @brief The model backing the channel tree.
+         * @return The model, owned here.
          */
         QStandardItemModel* getChannelModel() const;
 
+        /**
+         * @brief The model backing the manage-users dialog.
+         * @return The model, owned here.
+         */
         AdminUserModel* getAdminUserModel() const { return adminUserModel; }
+
+        /**
+         * @brief Records who is logged in, so the views can tell self from others.
+         * @param id The logged-in account's user id.
+         */
         void setCurrentUserId(qint64 id) { currentUserId_ = id; }
 
+        /**
+         * @brief Records the logged-in account's display name.
+         * @param u The username.
+         */
         void setCurrentUsername(const QString& u) { currentUsername_ = u; }
+
+        /**
+         * @brief Records the logged-in account's role, which gates the admin menu.
+         * @param r The role name, lowercase.
+         */
         void setCurrentRole(const QString& r)     { currentRole_ = r; }
 
         /**
@@ -122,86 +132,105 @@ namespace synapsys::controller {
         ChannelManagerDialog* channelManagerDialog = nullptr;
 
         /**
-         * @brief Updates the administration menu according to user privileges.
-         *
-         * Enables or disables administrative actions depending on the role
-         * of the currently authenticated user.
-         *
-         * @param user Authenticated user object.
+         * @brief Enables or disables administrative actions by role.
+         * @param user The authenticated account whose role decides.
          */
         void updateAdminMenu(const User& user);
 
     public slots:
-        /**
-         * @brief Switches the interface to the chat UI.
-         *
-         * Enables chat-related controls and initializes the emoji picker
-         * if it does not already exist.
-         */
+        /** @brief Switches to the chat page and enables its controls. */
         void showChatUI();
 
-        /**
-         * @brief Switches the interface to the authentication UI.
-         *
-         * Disables chat controls and hides administrative features.
-         */
+        /** @brief Switches to the authentication page and hides chat controls. */
         void showAuthUI();
 
+        /**
+         * @brief Turns the message view's multi-select mode on or off.
+         * @param active true to show the selection checkboxes.
+         */
         void setBulkSelectModeActive(bool active);
+
+        /**
+         * @brief Whether multi-select mode is on.
+         * @return true while the selection checkboxes are shown.
+         */
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
     signals:
-        /**
-         * @brief Emitted when the login button is clicked.
-         */
+        /** @brief The login button was clicked. */
         void loginButtonClicked();
 
-        /**
-         * @brief Emitted when the register button is clicked.
-         */
+        /** @brief The register button was clicked. */
         void registerButtonClicked();
 
-        /**
-         * @brief Emitted when the disconnect action is triggered.
-         */
+        /** @brief The disconnect action was triggered. */
         void disconnectActionTriggered();
 
-        /**
-         * @brief Emitted when the profile editing action is triggered.
-         */
+        /** @brief The profile editing action was triggered. */
         void editProfileActionTriggered();
 
         /**
-         * @brief Emitted when an emoji is selected from the emoji picker.
-         *
-         * @param shortcode Emoji shortcode selected by the user.
+         * @brief An emoji was picked.
+         * @param shortcode The emoji's shortcode.
          */
         void emojiSelected(const QString &shortcode);
 
         /**
-         * @brief Emitted when a channel update request should be sent to the server.
-         *
-         * @param payload Serialized channel update payload.
+         * @brief A channel structure change should be sent to the server.
+         * @param payload The serialised channel update.
          */
         void requestChannelUpdate(const QByteArray &payload);
 
+        /**
+         * @brief The user asked to edit a message.
+         * @param index The message to edit.
+         */
         void editMessageRequested(const QModelIndex& index);
+
+        /**
+         * @brief The user asked to delete a message.
+         * @param index The message to delete.
+         */
         void deleteMessageRequested(const QModelIndex& index);
 
+        /**
+         * @brief The user asked for a moderation action.
+         * @param action Which action: promote, demote, kick, ban, unban or delete.
+         * @param userId Who it is aimed at.
+         */
         void requestUserManagementAction(const QString& action, const QString& userId);
 
+        /**
+         * @brief The user asked to start a direct message.
+         * @param userId The peer to message.
+         * @param username Their display name.
+         */
         void requestStartDm(const QString& userId, const QString& username);
 
+        /**
+         * @brief The user asked to delete several messages at once.
+         * @param messageIds The messages selected.
+         */
         void bulkDeleteMessagesRequested(const QStringList& messageIds);
+
+        /**
+         * @brief The user asked to move several messages at once.
+         * @param messageIds The messages selected.
+         * @param targetChannelId The channel to move them to.
+         */
         void bulkMoveMessagesRequested(const QStringList& messageIds, const QString& targetChannelId);
 
     protected:
+        /**
+         * @brief Watches the composer and the message view for key events.
+         * @param obj The object the event was sent to.
+         * @param event The event itself.
+         * @return true if the event was handled here.
+         */
         bool eventFilter(QObject* obj, QEvent* event) override;
 
     private:
-        /**
-         * @brief Initializes UI widgets, models, and view configuration.
-         */
+        /** @brief Builds the widgets, models and view configuration. */
         void setupUiComponents();
 
         /** @brief Pointer to the Qt Designer generated UI structure. */
@@ -210,8 +239,10 @@ namespace synapsys::controller {
         /** @brief Pointer to the main application window. */
         QMainWindow* mainWindow;
 
+        /** @brief Owns theme discovery and application. */
         ThemeManager* themeManager = nullptr;
 
+        /** @brief Owns language discovery and application. */
         TranslationManager* translationManager = nullptr;
 
         /** @brief Main stacked widget controlling login/chat page switching. */
@@ -223,6 +254,7 @@ namespace synapsys::controller {
         /** @brief Chat page widget. */
         QWidget* pgChat;
 
+        /** @brief Model backing the users tree. */
         UsersTreeModel* usersTreeModel = nullptr;
 
         /** @brief Model storing chat messages displayed in the message view. */
@@ -237,43 +269,73 @@ namespace synapsys::controller {
         /** @brief Text edit currently receiving inserted emojis. */
         DynQTextEdit* currentEmojiTarget = nullptr;
 
+        /** @brief Display name of the logged-in account. */
         QString currentUsername_;
+
+        /** @brief Role of the logged-in account, lowercase. */
         QString currentRole_;
 
+        /** @brief Model backing the manage-users dialog. */
         AdminUserModel* adminUserModel = nullptr;
+
+        /** @brief User id of the logged-in account. */
         qint64 currentUserId_ = 0;
+
+        /** @brief The manage-users dialog, created on first use. */
         ManageUsersDialog* manageUsersDialog = nullptr;
 
+        /** @brief Fills the theme menu from ThemeManager and wires its actions. */
         void setupThemeMenu();
 
+        /** @brief Fills the language menu from TranslationManager and wires its actions. */
         void setupLanguageMenu();
 
+        /** @brief True while the message view shows selection checkboxes. */
         bool bulkModeActive_ = false;
+
+        /** @brief Messages ticked in multi-select mode. */
         QSet<QString> bulkSelectedIds_;
+
+        /**
+         * @brief Asks which channel to move the selected messages to.
+         * @return The chosen channel's id, empty if the user cancelled.
+         */
         QString promptForTargetChannel();
     private slots:
         /**
-         * @brief Displays the emoji picker anchored to the input widget.
-         *
-         * @param anchor Widget used to determine the popup position.
+         * @brief Shows the emoji picker anchored to a widget.
+         * @param anchor The widget the popup is positioned against.
          */
         void handleEmojiButton(QWidget* anchor);
 
-        /**
-         * @brief Opens the channel manager dialog.
-         *
-         * Allows administrators to create, edit, or remove channels.
-         */
+        /** @brief Opens the channel manager dialog. */
         void setupChannelManager();
 
+        /**
+         * @brief Opens the message view's context menu.
+         * @param pos Where the menu was asked for, in view coordinates.
+         */
         void onMessageContextMenu(const QPoint& pos);
 
+        /** @brief Opens the manage-users dialog. */
         void openManageUsersDialog();
 
+        /**
+         * @brief Ticks the newly applied theme in the theme menu.
+         * @param id The theme now in use.
+         */
         void onActiveThemeChanged(const QString& id);
 
+        /**
+         * @brief Ticks the newly applied language in the language menu.
+         * @param code The locale code now in use.
+         */
         void onActiveLanguageChanged(const QString& code);
 
+        /**
+         * @brief Adds or removes one message from the multi-select set.
+         * @param index The message whose checkbox was clicked.
+         */
         void onBulkCheckToggled(const QModelIndex& index);
     };
 

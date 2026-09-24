@@ -81,10 +81,8 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
         crypto::DmRatchet::Header header;
         QByteArray messageKey = crypto::DmRatchet::nextSendingKey(dmSession.ratchet, header);
 
-        // Written back before the message goes out, not after. A chain step
-        // taken in memory and lost to a crash would be taken again on the next
-        // message, and two messages under one key is the failure this whole
-        // change exists to prevent.
+        // Written back before the message goes out. A chain step taken in memory and
+        // lost to a crash would be taken again, using one key for two messages.
         DmSessionStore::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(),
                               dmSession.ratchet, dmSession.ephemeral);
 
@@ -134,9 +132,8 @@ void DmMessageController::onDmMessageReceived(
         );
         sodium_memzero(messageKey.data(), messageKey.size());
 
-        // Only now. receivingKey may have ratcheted and banked skipped keys,
-        // and none of that should survive a message that turned out to be
-        // forged - the throw above leaves the stored state untouched.
+        // Only now: receivingKey may have ratcheted and banked skipped keys, and none
+        // of that should survive a message that turned out to be forged.
         crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
         DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(),
                               dmSession.ratchet, dmSession.ephemeral);

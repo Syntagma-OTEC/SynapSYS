@@ -1,9 +1,8 @@
 /**
-* @file RegisterDialog.h
- * @brief Dialog for registering a new user with username, email, and password.
+ * @file RegisterDialog.h
+ * @brief Dialog for registering a new account.
  * @author SashexSRB
  */
-
 
 #pragma once
 
@@ -12,41 +11,46 @@
 
 /**
  * @class RegisterDialog
- * @brief Provides a simple registration dialog for entering username, email, and password.
+ * @brief Collects a username, password and invite code for a new account.
  */
 class RegisterDialog : public QDialog {
     Q_OBJECT
 
 public:
     /**
-     * @brief Constructs a registration dialog.
-     * @param parent Optional parent QWidget.
+     * @brief Builds the dialog.
+     * @param parent Parent widget.
      */
     RegisterDialog(QWidget *parent = nullptr);
 
     /**
-     * @brief Retrieves the username entered by the user.
-     * @return QString containing the username.
+     * @brief The username that was entered.
+     * @return The text, trimmed.
      */
     QString getUsername() const;
 
     /**
-     * @brief Retrieves the password entered by the user, hashed for security.
-     * @return QString containing the hashed password.
+     * @brief The password that was entered, already hashed.
+     * @return Its SHA-256, which is what leaves the device.
      */
     QString getPassword() const;
 
+    /**
+     * @brief The invite code that was entered.
+     * @return The code, empty if the field was left blank.
+     */
     QString getInviteCode() const;
 
 private:
-    /** @brief Input for username. */
+    /** @brief Input for the username. */
     QLineEdit *usernameLineEdit;
 
-    /** @brief Input for password. */
+    /** @brief Input for the password. */
     QLineEdit *passwordLineEdit;
 
+    /** @brief Input for the invite code, if the server requires one. */
     QLineEdit *inviteCodeLineEdit;
 
-    /** @brief Button to confirm registration. */
+    /** @brief Button that confirms registration. */
     QPushButton *registerButton;
 };

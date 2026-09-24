@@ -8,20 +8,8 @@
 namespace synapsys::utils {
 
 namespace {
-    /**
-     * @brief Moves everything in @p from that @p to does not already have.
-     *
-     * Entry by entry, and skipping anything already present, because the two
-     * directories can legitimately both hold data: a store written since the
-     * move is in the new location while the rest is still in the old one, and
-     * a whole-directory move would either fail or clobber the newer copy.
-     * Skipping means the newer copy always wins and a second run is a no-op.
-     *
-     * A failure is reported and left alone rather than worked around. Roaming
-     * and Local sit on the same volume, so a rename failing here means
-     * something is wrong that quietly copying would only hide - and the user's
-     * data is still where it was.
-     */
+    // Entry by entry, skipping anything already present: both directories can
+    // legitimately hold data, and the newer copy has to win.
     void migrateStrandedData(const QString& from, const QString& to) {
         const QFileInfoList entries =
             QDir(from).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
@@ -49,9 +37,8 @@ QString appDataDir() {
         const QString roaming =
             QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 
-        // Equal everywhere except Windows. Comparing rather than #ifdef-ing
-        // means the migration is dead code on the platforms where it would be
-        // a no-op, instead of code that only ever compiles on one of them.
+        // Equal everywhere except Windows. Compared rather than #ifdef-ed so the
+        // migration still compiles on every platform.
         if (local != roaming && QFileInfo::exists(roaming))
             migrateStrandedData(roaming, local);
 

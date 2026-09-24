@@ -1,11 +1,9 @@
 /**
-* @file TypingController.h
- * @brief Owns own-typing broadcast and remote-typing-indicator display for channels.
+ * @file TypingController.h
+ * @brief Broadcasts this user's typing state and shows everyone else's.
  * @author SashexSRB
  *
- * Extracted from AppController's typing cluster (stage 4). Typing indicators
- * are channel-only (see onInputTextChanged) — DM conversations never send or
- * show typing status, matching the original behaviour.
+ * Channel-only: DM conversations never send or show typing status.
  */
 
 #pragma once
@@ -36,6 +34,14 @@ namespace synapsys::controller {
     class TypingController : public QObject {
         Q_OBJECT
     public:
+        /**
+         * @brief Builds the controller.
+         * @param ui Qt Designer UI pointer for direct widget access.
+         * @param messageController Parses server frames and emits application events.
+         * @param socketManager The connection to the server.
+         * @param session The per-login session state.
+         * @param parent Qt parent object.
+         */
         explicit TypingController(
             Ui::MainWindow*          ui,
             MessageController*       messageController,
@@ -44,27 +50,50 @@ namespace synapsys::controller {
             QObject*                 parent = nullptr
         );
 
-        /** @brief Connects to the composer's/MessageController's typing-relevant signals. Call once. */
+        /** @brief Connects the composer's and MessageController's typing signals. Call once. */
         void connectSignals();
 
-        /** @brief Stops own typing broadcast and clears all remote typing indicators. Call on logout/disconnect. */
+        /** @brief Stops broadcasting and clears every indicator. Call on logout. */
         void resetAll();
 
     public slots:
+        /** @brief Starts or refreshes the typing broadcast as the user types. */
         void onInputTextChanged();
+
+        /**
+         * @brief Shows or hides one other user's typing indicator.
+         * @param channelId The channel they are typing in.
+         * @param username Who is typing.
+         * @param isTyping true when they started, false when they stopped.
+         */
         void onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
+
+        /** @brief Clears every remote typing indicator. */
         void clearTypingIndicators();
 
     private:
+        /** @brief Qt Designer UI pointer for direct widget access. */
         Ui::MainWindow*         ui_;
+
+        /** @brief Parses server frames and emits application events. */
         MessageController*      messageController_;
+
+        /** @brief The connection to the server. */
         network::SocketManager* socketManager_;
+
+        /** @brief The per-login session state. */
         session::ClientSession* session_;
 
+        /** @brief True while this user's typing state is broadcast as active. */
         bool amTyping_ = false;
-        QTimer* typingIdleTimer_ = nullptr;
-        QMap<QString, QTimer*> remoteTypingTimers_; // username -> auto-expire timer
 
+        /** @brief Sends the stop broadcast once typing pauses. */
+        QTimer* typingIdleTimer_ = nullptr;
+
+        /** @brief Per-username timer that expires a stale remote indicator. */
+        QMap<QString, QTimer*> remoteTypingTimers_;
+
+        /** @brief Rewrites the indicator label from the live timers. */
         void updateTypingIndicatorLabel();
     };
 

@@ -1,10 +1,7 @@
 /**
-* @file ChannelTreeView.h
- * @brief Custom QTreeView for displaying server categories and channels.
+ * @file ChannelTreeView.h
+ * @brief Tree view for server categories and their channels.
  * @author SashexSRB
- *
- * ChannelTreeView customizes row drawing to visually indent channels under categories.
- * Categories appear at the top level with no indentation, and channels are slightly indented.
  */
 
 #pragma once
@@ -17,25 +14,22 @@ class QModelIndex;
 
 /**
  * @class ChannelTreeView
- * @brief QTreeView subclass with custom row indentation for categories and channels.
- *
- * Top-level items (categories) are drawn flush, while child items (channels) are indented
- * by 10 pixels. This provides a clear hierarchical display in server channel management dialogs.
+ * @brief Draws categories flush and indents the channels beneath them.
  */
 class ChannelTreeView : public QTreeView {
 public:
     /**
-     * @brief Constructs the tree view.
-     * @param parent Optional parent widget.
+     * @brief Builds the tree view.
+     * @param parent Parent widget.
      */
     explicit ChannelTreeView(QWidget* parent = nullptr);
 
 protected:
     /**
-     * @brief Custom row drawing to control indentation per hierarchy level.
-     * @param painter Painter used to draw the row.
+     * @brief Draws one row, indented by its depth in the tree.
+     * @param painter The painter to draw with.
      * @param options Style options for the row.
-     * @param index Model index of the row being drawn.
+     * @param index The row being drawn.
      */
     void drawRow(QPainter* painter,
                  const QStyleOptionViewItem& options,

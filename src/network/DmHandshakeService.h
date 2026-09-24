@@ -16,16 +16,41 @@
 
 namespace synapsys::network {
 
+    /**
+     * @class DmHandshakeService
+     * @brief Verifies prekey bundles and derives the shared secret both sides start from.
+     */
     class DmHandshakeService {
     public:
+        /**
+         * @struct HandshakeResult
+         * @brief What the initiator holds once it has run the handshake.
+         */
         struct HandshakeResult {
-            QByteArray sessionKey;           // 32 bytes, derived via HKDF
-            QByteArray ephemeralPublicKey;   // EK_A public half; must be sent to the responder
+            QByteArray sessionKey;         ///< 32-byte secret, derived via HKDF.
+            QByteArray ephemeralPublicKey; ///< EK_A public half; must be sent to the responder.
         };
 
-        // Verifies a fetched bundle: SPK really belongs to this identity (signed by
-        // signPublicKey), and the bundle really came from the pinned TOFU server key.
-        // Throws on any failure; caller must not proceed with the handshake if this throws.
+        /**
+         * @brief Checks that a fetched bundle is genuine before it is used.
+         *
+         * Verifies that the signed prekey belongs to this identity and that the
+         * bundle came from the pinned server. Throws so it cannot be ignored.
+         *
+         * @param serverIdentityPublicKey The pinned server key, from ServerTrustStore.
+         * @param userIdBytes The bundle owner's user id, as signed.
+         * @param dhPublicKey The owner's X25519 identity key.
+         * @param signPublicKey The owner's Ed25519 identity key.
+         * @param spkPublicKey The signed prekey's public half.
+         * @param spkSignature The owner's signature over the signed prekey.
+         * @param spkKeyId The signed prekey's id.
+         * @param hasOpk Whether the bundle carries a one-time prekey.
+         * @param opkPublicKey The one-time prekey's public half, if any.
+         * @param opkKeyId The one-time prekey's id, if any.
+         * @param timestampMs When the server assembled the bundle.
+         * @param serverSignature The server's signature over the whole bundle.
+         * @throws std::runtime_error on any failed check.
+         */
         static void verifyBundle(
             const QByteArray& serverIdentityPublicKey,
             const QByteArray& userIdBytes,
@@ -40,30 +65,53 @@ namespace synapsys::network {
             qint64 timestampMs,
             const QByteArray& serverSignature);
 
-        /** Initiator side. Call only after verifyBundle() succeeded on the target's bundle. */
+        /**
+         * @brief Initiator side. Call only after verifyBundle() succeeded.
+         * @param ownDhPrivateKey Our X25519 identity private key.
+         * @param targetDhPublicKey The target's X25519 identity key.
+         * @param targetSpkPublicKey The target's signed prekey.
+         * @param hasOpk Whether a one-time prekey is being used.
+         * @param targetOpkPublicKey The target's one-time prekey, if any.
+         * @return The session key and the ephemeral key to send with it.
+         */
         static HandshakeResult initiateHandshake(
-            const QByteArray& ownDhPrivateKey,      // our IK_dh private
-            const QByteArray& targetDhPublicKey,    // their IK_dh
+            const QByteArray& ownDhPrivateKey,
+            const QByteArray& targetDhPublicKey,
             const QByteArray& targetSpkPublicKey,
             bool hasOpk,
             const QByteArray& targetOpkPublicKey);
 
         /**
-         * Responder side. ownOpkPrivateKey should be empty if the initiator's message
-         * indicates no OPK was used (must match what initiateHandshake did).
+         * @brief Responder side. Recomputes the same secret from our own keys.
+         * @param ownDhPrivateKey Our X25519 identity private key.
+         * @param ownSpkPrivateKey The private half of the signed prekey the initiator used.
+         * @param ownOpkPrivateKey The one-time prekey used, empty if the initiator used none.
+         * @param initiatorDhPublicKey The initiator's X25519 identity key.
+         * @param initiatorEphemeralPublicKey The initiator's ephemeral key.
+         * @return The same 32-byte session key the initiator derived.
          */
         static QByteArray completeAsResponder(
             const QByteArray& ownDhPrivateKey,
             const QByteArray& ownSpkPrivateKey,
-            const QByteArray& ownOpkPrivateKey,          // empty if none used
+            const QByteArray& ownOpkPrivateKey,
             const QByteArray& initiatorDhPublicKey,
             const QByteArray& initiatorEphemeralPublicKey);
 
     private:
-        /** @brief One X25519 scalar multiplication. @throws on an invalid public key. */
+        /**
+         * @brief One X25519 scalar multiplication.
+         * @param privateKey Our private half.
+         * @param publicKey The peer's public half.
+         * @return The shared output.
+         * @throws std::runtime_error on an invalid public key.
+         */
         static QByteArray dh(const QByteArray& privateKey, const QByteArray& publicKey);
 
-        /** @brief Concatenates the DH outputs and runs HKDF-SHA256 to a 32-byte session key. */
+        /**
+         * @brief Concatenates the DH outputs and runs HKDF-SHA256 over them.
+         * @param dhOutputs The outputs, in the order both sides agree on.
+         * @return A 32-byte session key.
+         */
         static QByteArray hkdf(const QVector<QByteArray>& dhOutputs);
     };
 

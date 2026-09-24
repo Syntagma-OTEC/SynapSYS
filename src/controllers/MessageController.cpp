@@ -13,13 +13,8 @@ using synapsys::controller::MessageController;
 using synapsys::utils::AvatarStore;
 
 namespace {
-    /**
-     * @brief Appends a "(Ns)" retry hint to a message when the server sent
-     *        a TOO_MANY_ATTEMPTS error along with a retryAfterSeconds field.
-     *
-     * Shared by the login and register response handlers, which previously
-     * duplicated this logic verbatim.
-     */
+    // Appends a "(Ns)" retry hint when the server sent a TOO_MANY_ATTEMPTS error
+    // with a retryAfterSeconds field.
     QString appendRetryInfo(QString message, const QString& code, const QJsonObject& obj) {
         if (code == "TOO_MANY_ATTEMPTS" && obj.contains("retryAfterSeconds")) {
             int wait = obj["retryAfterSeconds"].toInt();
@@ -28,10 +23,8 @@ namespace {
         return message;
     }
 
-    /**
-     * @brief Checks a JSON response's "status" field (case-insensitively)
-     *        against a set of accepted "success" values.
-     */
+    // Checks a response's "status" field, case-insensitively, against a set of
+    // accepted success values.
     bool isSuccessStatus(const QJsonObject& obj, std::initializer_list<const char*> okValues = {"success"}) {
         QString status = obj["status"].toString().toLower();
         for (const char* ok : okValues) {
@@ -68,9 +61,8 @@ void MessageController::updateProfilePictureCache(const User& user) {
         cacheProfilePicture(username, profilePic);
         messageModel->setProfilePictureCache(profilePictureCache);
 
-        // Own record, and the only one that still arrives with the image in
-        // it. Filing it here is why nobody ever has to fetch their own avatar
-        // back out of the roster they are listed in.
+        // Own record, and the only one that still arrives with the image inline, which
+        // is why nobody fetches their own avatar back out of the roster.
         AvatarStore::instance().put(user.profilePictureHash(), profilePic);
     }
 }
@@ -377,9 +369,7 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
     for (auto it = avatars.constBegin(); it != avatars.constEnd(); ++it)
         stored |= AvatarStore::instance().put(it.key(), it.value().toString());
 
-    // Re-emit rather than patch: the roster this answers is the one already
-    // held, and running it through the same path means there is exactly one
-    // place that turns hashes into pictures.
+    // Re-emit rather than patch, so exactly one path turns hashes into pictures.
     if (stored && !lastUserList.isEmpty())
         emitResolvedUserList();
 }
@@ -476,9 +466,8 @@ void MessageController::handleUnhandledMagic(quint32 magic, const QJsonObject& o
         emit chatMessageReceived(msg);
         qDebug() << "Fallback: treated as chat message";
     } else if (obj.contains("activeUsers") || obj.contains("inactiveUsers")) {
-        // Through the real handler, not straight to the signal: a roster that
-        // arrives this way still names its avatars by hash and still has to
-        // have them resolved, or every picture in it comes out blank.
+        // Through the real handler, not straight to the signal: a roster arriving this
+        // way still names its avatars by hash and has to have them resolved.
         handleUserListUpdate(obj);
         qDebug() << "Fallback: treated as user list update";
     } else {

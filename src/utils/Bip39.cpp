@@ -9,12 +9,8 @@
 namespace synapsys::crypto {
     namespace {
 
-        // ---------------------------------------------------------------------------
-        // BIP39 English wordlist — 2048 words.
-        //
-        // Anonymous namespace rather than namespace scope in the header: one
-        // definition for the whole program instead of one per including TU.
-        // ---------------------------------------------------------------------------
+        // BIP39 English wordlist, 2048 words. In an anonymous namespace rather than
+        // the header, so there is one definition for the program instead of one per TU.
         constexpr std::array<const char*, 2048> BIP39_WORDLIST = {
             "abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse",
             "access", "accident", "account", "accuse", "achieve", "acid", "acoustic", "acquire", "across", "act",
@@ -233,7 +229,7 @@ namespace synapsys::crypto {
         words.reserve(10);
 
         for (int i = 0; i < 10; i++) {
-            // randombytes_uniform is already modulo-bias-free — no reject loop needed.
+            // randombytes_uniform is already modulo-bias-free, no reject loop needed.
             const uint32_t idx = randombytes_uniform(2048);
             words << QString::fromLatin1(BIP39_WORDLIST[idx]);
         }
@@ -252,7 +248,7 @@ namespace synapsys::crypto {
         // Join words into a single passphrase string
         std::string passphrase = words.join(" ").toStdString();
 
-        // Use username as Argon2 salt — must be exactly crypto_pwhash_SALTBYTES (16)
+        // Use username as Argon2 salt, must be exactly crypto_pwhash_SALTBYTES (16)
         // Pad or truncate username to fit
         std::string saltStr = username.toStdString();
         saltStr.resize(crypto_pwhash_SALTBYTES, '\0');

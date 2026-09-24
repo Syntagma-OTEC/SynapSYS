@@ -1,3 +1,13 @@
+/**
+ * @file AvatarCache.h
+ * @brief In-memory cache of decoded, circle-masked avatar pixmaps.
+ * @author SashexSRB
+ *
+ * Sits between AvatarStore, which holds the base64 images, and the delegates
+ * that paint them. Everything expensive happens once per (key, size) pair and
+ * off the GUI thread, so paint() never decodes and never blocks.
+ */
+
 #pragma once
 
 #include <QCache>
@@ -9,59 +19,81 @@
 
 /**
  * @class AvatarCache
- * @brief Decodes, scales, and circle-masks avatar images, cached by key+size.
+ * @brief Decodes, scales, and circle-masks avatar images, cached by key and size.
  *
- * Two things make this safe to call from paint():
- *  - The circular mask is baked into the cached pixmap once, at decode time,
- *    instead of every delegate re-clipping a fresh QPainterPath on every
- *    single repaint of every visible row.
- *  - Decoding (base64 -> QImage -> scale -> mask) happens on a worker thread
- *    via QtConcurrent, so the *first* time a given avatar is needed, paint()
- *    is never blocked waiting for it. get() returns whatever's already
- *    cached (possibly empty, or a stale-but-still-valid previous pixmap)
- *    immediately, and avatarReady() fires once the real one is available so
- *    the caller can repaint just that row.
+ * The circular mask is baked into the cached pixmap at decode time rather than
+ * re-clipped on every repaint of every visible row, and decoding runs on a
+ * worker thread so the first use of an avatar does not stall painting.
  */
 class AvatarCache : public QObject {
     Q_OBJECT
 
 public:
+    /**
+     * @brief The process-wide cache.
+     * @return The single instance.
+     */
     static AvatarCache& instance();
 
     /**
-     * @brief Returns the best pixmap currently available for (key, size).
+     * @brief The best pixmap currently available for a key and size.
      *
-     * If nothing is cached yet, or the source changed since what's cached,
-     * this kicks off an async decode and returns immediately — either the
-     * previous (stale) pixmap for this key, if any, or a null QPixmap.
-     * Connect to avatarReady() to know when a fresher one has landed.
+     * Never blocks: on a miss it starts an async decode and returns the stale
+     * pixmap for this key, or a null one. avatarReady() fires when the real
+     * one has landed.
+     *
+     * @param key Identifies the avatar, normally its content hash.
+     * @param base64Source The image to decode if nothing suitable is cached.
+     * @param size Edge length in pixels of the pixmap wanted.
+     * @return The cached pixmap, which may be stale or null.
      */
     QPixmap get(const QString& key, const QString& base64Source, int size);
 
 signals:
-    /** @brief Fired on the GUI thread once a decode for `key` finishes. */
+    /**
+     * @brief Fired on the GUI thread once a decode finishes.
+     * @param key The avatar that is now current in the cache.
+     */
     void avatarReady(const QString& key);
 
 private:
+    /**
+     * @struct Entry
+     * @brief One cached pixmap and the source it was decoded from.
+     */
     struct Entry {
-        QString source;
-        QPixmap pixmap;
+        QString source; ///< The base64 this pixmap came from, to detect changes.
+        QPixmap pixmap; ///< The decoded, scaled, masked image.
     };
+
+    /** @brief Private: the cache is reached through instance(). */
     AvatarCache();
 
-    /** @brief Queues an off-thread decode for (cacheKey), unless one is already in flight. */
+    /**
+     * @brief Queues an off-thread decode unless one is already in flight.
+     * @param cacheKey The key and size combined, as stored in @ref m_cache.
+     * @param key Identifies the avatar, normally its content hash.
+     * @param base64Source The image to decode.
+     * @param size Edge length in pixels.
+     */
     void requestDecode(const QString& cacheKey, const QString& key,
                         const QString& base64Source, int size);
 
     /**
      * @brief Off-thread: base64 decode, scale, and bake a circular alpha mask.
      *
-     * Only touches local QImage/QPainter state — QImage (unlike QPixmap) is
-     * safe to build off the GUI thread, which is what makes this runnable
-     * via QtConcurrent at all.
+     * Returns a QImage rather than a QPixmap because only QImage is safe to
+     * build off the GUI thread, which is what makes this runnable at all.
+     *
+     * @param base64Source The image to decode.
+     * @param size Edge length in pixels.
+     * @return The masked image, null if the source did not decode.
      */
     static QImage decodeAndMask(const QString& base64Source, int size);
 
+    /** @brief Decoded pixmaps, keyed by avatar key and size. */
     QCache<QString, Entry> m_cache;
+
+    /** @brief Cache keys with a decode already in flight. */
     QSet<QString> m_pending;
 };

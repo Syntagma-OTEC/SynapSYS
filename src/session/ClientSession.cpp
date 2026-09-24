@@ -6,13 +6,8 @@ namespace synapsys::session {
 
 namespace {
 
-/**
- * @brief Best-effort scrub of a QByteArray.
- *
- * QByteArray is implicitly shared, so this only reliably clears the bytes when
- * this instance holds the sole reference. It is deliberately not presented as a
- * security guarantee — see the warning on DmIdentity.
- */
+// Best-effort: QByteArray is implicitly shared, so this only clears the bytes
+// when this instance holds the sole reference. Not a security guarantee.
 void scrub(QByteArray& buffer) {
     if (!buffer.isEmpty()) {
         buffer.detach();   // ensure we are zeroing our own copy, not a shared one

@@ -5,32 +5,15 @@
 #include <stdexcept>
 #include <utility>   // std::swap, used by scramble()
 
-// ---------------------------------------------------------------------------
-// Implementation detail.
-//
-// These were file-scope `static` declarations in NCCrypt.h, which gave every
-// translation unit that included it its own copy. None of them is referenced
-// anywhere outside this file, so they live in an anonymous namespace here
-// instead. BMP_VALID_RANGE is gone entirely: it was left over from v6, when
-// the header mask used 16-bit halves, and v7 keys everything off VALID_RANGE.
-// ---------------------------------------------------------------------------
+// Implementation detail: nothing here is referenced outside this file.
 namespace {
 
 /** @brief Maximum Unicode code point (exclusive upper bound used for modular arithmetic). */
 static const uint32_t UNICODE_MAX = 0x110000;
 
-/**
- * @brief U+D800-U+DFFF (the UTF-16 surrogate block) are not valid standalone
- *        Unicode scalar values and cannot legally appear in UTF-8 or a
- *        QString. NCCrypt's own utf8Encode/Decode are permissive and will
- *        round-trip them bit-for-bit, but ciphertext also passes through
- *        Qt's strict UTF-8 decoder (QString::fromStdString, JSON encoding)
- *        elsewhere in the pipeline, which silently replaces any such
- *        sequence with U+FFFD -- corrupting the ciphertext before it's even
- *        sent. All cipher arithmetic below therefore operates on a "dense"
- *        index space with this hole removed, via toDenseIndex/fromDenseIndex,
- *        so no operation can ever emit a lone surrogate.
- */
+// The surrogate block is removed from the index space all cipher arithmetic
+// runs in: a lone surrogate would be replaced with U+FFFD by Qt's strict UTF-8
+// decoder further down the pipeline, corrupting the ciphertext before it is sent.
 static const uint32_t SURROGATE_LO = 0xD800u;
 static const uint32_t SURROGATE_SPAN = 0x800u; // D800..DFFF inclusive = 2048 values
 
@@ -47,13 +30,8 @@ static inline uint32_t fromDenseIndex(uint32_t idx) {
     return (idx < SURROGATE_LO) ? idx : (idx + SURROGATE_SPAN);
 }
 
-/**
- * @class DeterministicRng
- * @brief SplitMix64 PRNG. Fully specified so it can be reimplemented identically outside Qt.
- *        NOT cryptographically secure -- only used to derive obfuscation parameters, never
- *        used anywhere a real secret (like the nonce) needs to be generated; that still goes
- *        through libsodium's randombytes_buf.
- */
+// SplitMix64, fully specified so it can be reimplemented outside Qt. Not
+// cryptographically secure: only derives obfuscation parameters, never secrets.
 class DeterministicRng {
 public:
     explicit DeterministicRng(uint32_t seed) : state(seed) {}
@@ -89,9 +67,7 @@ NCCrypt::NCCrypt(uint32_t key) : rotorKey(key) {
 }
 
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+// --- Public API ---
 
 std::string NCCrypt::msgEncrypt(const std::string& msg) {
     uint32_t nonce;
@@ -99,11 +75,8 @@ std::string NCCrypt::msgEncrypt(const std::string& msg) {
     MsgParams mp = deriveParams(nonce);
     HeaderMask hm = deriveHeaderMask();
 
-    // Split the 32-bit nonce into two halves sized for VALID_RANGE (not
-    // 0x10000/16-bit halves as before) - VALID_RANGE has enough capacity
-    // per code point (~20.1 bits) that two of them still losslessly cover
-    // the full 32-bit nonce space, while guaranteeing every code point we
-    // emit stays outside the surrogate hole.
+    // Halves sized for VALID_RANGE rather than 16 bits, so two code points still
+    // cover the full nonce and neither can land in the surrogate hole.
     uint32_t hiRaw = nonce / VALID_RANGE;
     uint32_t loRaw = nonce % VALID_RANGE;
     uint32_t encHi = (hiRaw + hm.maskHi) % VALID_RANGE;
@@ -147,9 +120,7 @@ std::string NCCrypt::msgDecrypt(const std::string& msg) {
 }
 
 
-// ---------------------------------------------------------------------------
-// Parameter derivation
-// ---------------------------------------------------------------------------
+// --- Parameter derivation ---
 
 NCCrypt::HeaderMask NCCrypt::deriveHeaderMask() const {
     DeterministicRng hdrRng(rotorKey ^ HEADER_DOMAIN);
@@ -174,9 +145,7 @@ NCCrypt::MsgParams NCCrypt::deriveParams(uint32_t nonce) const {
 }
 
 
-// ---------------------------------------------------------------------------
-// UTF-8 <-> code point helpers
-// ---------------------------------------------------------------------------
+// --- UTF-8 <-> code point helpers ---
 
 std::vector<char32_t> NCCrypt::utf8Decode(const std::string& input) {
     std::vector<char32_t> out;
@@ -234,9 +203,7 @@ std::string NCCrypt::utf8Encode(const std::vector<char32_t>& input) {
 }
 
 
-// ---------------------------------------------------------------------------
-// Layer 1: scramble - key-independent, symmetric (operates on code points)
-// ---------------------------------------------------------------------------
+// --- Layer 1: scramble - key-independent, symmetric (operates on code points) ---
 
 std::vector<char32_t> NCCrypt::scramble(std::vector<char32_t> input) {
     for (size_t i = 0; i + 1 < input.size(); i += 2)
@@ -251,9 +218,7 @@ std::vector<char32_t> NCCrypt::unscramble(const std::vector<char32_t>& input) {
 }
 
 
-// ---------------------------------------------------------------------------
-// Layer 2: Enigma-style rotor transform - fully keyed
-// ---------------------------------------------------------------------------
+// --- Layer 2: Enigma-style rotor transform - fully keyed ---
 
 NCCrypt::Rotor NCCrypt::makeRotor(int seed, uint32_t position) const {
     DeterministicRng rng(static_cast<uint32_t>(seed) ^ rotorKey);
@@ -309,9 +274,7 @@ std::vector<char32_t> NCCrypt::enigmaProcess(const std::vector<char32_t>& input,
 }
 
 
-// ---------------------------------------------------------------------------
-// Layer 3: Caesar cipher shift
-// ---------------------------------------------------------------------------
+// --- Layer 3: Caesar cipher shift ---
 
 std::vector<char32_t> NCCrypt::caesarShift(const std::vector<char32_t>& input, int shift) const {
     std::vector<char32_t> out;

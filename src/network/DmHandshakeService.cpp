@@ -97,9 +97,7 @@ QByteArray DmHandshakeService::completeAsResponder(
     return hkdf(dhOutputs);
 }
 
-// ---------------------------------------------------------------------------
-// Primitives
-// ---------------------------------------------------------------------------
+// --- Primitives ---
 
 QByteArray DmHandshakeService::dh(const QByteArray& privateKey, const QByteArray& publicKey) {
     QByteArray shared(crypto_scalarmult_BYTES, 0);

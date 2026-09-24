@@ -270,7 +270,7 @@ void ChannelController::switchToFirstAvailableChannel() {
             return;
         }
     }
-    // No channels at all — DM view just stays cleared, nothing to switch to.
+    // No channels at all, DM view just stays cleared, nothing to switch to.
 }
 
 } // namespace synapsys::controller

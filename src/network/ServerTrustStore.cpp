@@ -38,9 +38,7 @@ namespace synapsys::network {
         return identityFingerprint(identityPubKey);
     }
 
-    // ---------------------------------------------------------------------------
-    // Persistence
-    // ---------------------------------------------------------------------------
+    // --- Persistence ---
 
     QString ServerTrustStore::defaultPath() {
         return appDataDir() + "/known_servers.json";

@@ -95,9 +95,7 @@ private:
 
 private slots:
 
-    // -----------------------------------------------------------------------
-    // Fixture
-    // -----------------------------------------------------------------------
+    // --- Fixture ---
 
     void initTestCase() {
         QVERIFY(sodium_init() >= 0);
@@ -117,9 +115,7 @@ private slots:
 
     void cleanupTestCase() { server_.stop(); }
 
-    // -----------------------------------------------------------------------
-    // Handshake, before any magic applies
-    // -----------------------------------------------------------------------
+    // --- Handshake, before any magic applies ---
 
     void handshakeSignsItsIdentity() {
         REQUIRE_SERVER();
@@ -146,9 +142,7 @@ private slots:
         QCOMPARE(first.serverIdentityKey(), second.serverIdentityKey());
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_REGISTER / MAGIC_REGISTER_RESPONSE
-    // -----------------------------------------------------------------------
+    // --- MAGIC_REGISTER / MAGIC_REGISTER_RESPONSE ---
 
     void registerRejectsABadInviteCode() {
         REQUIRE_SERVER();
@@ -269,9 +263,7 @@ private slots:
         QVERIFY(idB_.toULongLong() != 0);
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_LOGIN / MAGIC_LOGIN_RESPONSE
-    // -----------------------------------------------------------------------
+    // --- MAGIC_LOGIN / MAGIC_LOGIN_RESPONSE ---
 
     void loginRejectsAWrongPassword() {
         REQUIRE_SERVER();
@@ -321,9 +313,7 @@ private slots:
         QVERIFY(user.contains("avatarHash"));
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_SERVER_BROADCAST, MAGIC_USER_LIST_UPDATE, MAGIC_USER_STATUS_UPDATE
-    // -----------------------------------------------------------------------
+    // --- MAGIC_SERVER_BROADCAST, MAGIC_USER_LIST_UPDATE, MAGIC_USER_STATUS_UPDATE ---
 
     void loginIsFollowedByTheMotdAndTheRoster() {
         REQUIRE_SERVER();
@@ -373,9 +363,7 @@ private slots:
         QCOMPARE(status.payload.value("username").toString(), userB_);
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_AVATAR_REQUEST / MAGIC_AVATAR_RESPONSE
-    // -----------------------------------------------------------------------
+    // --- MAGIC_AVATAR_REQUEST / MAGIC_AVATAR_RESPONSE ---
 
     void avatarsAreFetchedByHash() {
         REQUIRE_SERVER();
@@ -437,9 +425,7 @@ private slots:
         QVERIFY(f.payload.value("avatars").toObject().isEmpty());
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_UPDATE / MAGIC_UPDATE_RESPONSE
-    // -----------------------------------------------------------------------
+    // --- MAGIC_UPDATE / MAGIC_UPDATE_RESPONSE ---
 
     void profileUpdateRenamesAndIsBroadcast() {
         REQUIRE_SERVER();
@@ -507,9 +493,7 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_CHANNEL_UPDATE / MAGIC_CHANNEL_RESPONSE
-    // -----------------------------------------------------------------------
+    // --- MAGIC_CHANNEL_UPDATE / MAGIC_CHANNEL_RESPONSE ---
 
     void channelBatchCreatesACategoryAndChannel() {
         REQUIRE_SERVER();
@@ -555,9 +539,7 @@ private slots:
         QVERIFY(!f.payload.value("success").toBool());
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY
-    // -----------------------------------------------------------------------
+    // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
 
     void chatMessageReachesTheOtherClient() {
         REQUIRE_SERVER();
@@ -599,9 +581,7 @@ private slots:
         QVERIFY(f.payload.contains("messages"));
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_MSG_EDIT / MAGIC_MSG_DELETE and their broadcasts
-    // -----------------------------------------------------------------------
+    // --- MAGIC_MSG_EDIT / MAGIC_MSG_DELETE and their broadcasts ---
 
     void editingAMessageIsBroadcast() {
         REQUIRE_SERVER();
@@ -689,9 +669,7 @@ private slots:
         QCOMPARE(f.payload.value("channelId").toString(), channelId_);
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_TYPING_START / MAGIC_TYPING_STOP / MAGIC_TYPING_INDICATOR
-    // -----------------------------------------------------------------------
+    // --- MAGIC_TYPING_START / MAGIC_TYPING_STOP / MAGIC_TYPING_INDICATOR ---
 
     void typingIsRelayedToOthersAndNotToYourself() {
         REQUIRE_SERVER();
@@ -971,9 +949,7 @@ private slots:
         QCOMPARE(reject.payload.value("fromUserId").toString(), idB_);
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox
-    // -----------------------------------------------------------------------
+    // --- MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox ---
 
     void mailboxHoldsAMessageForAnOfflineUser() {
         REQUIRE_SERVER();
@@ -1011,9 +987,7 @@ private slots:
         QCOMPARE(f.payload.value("ratchetKey").toString(), ratchetKey);
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_BACKUP_REGENERATE / _RESPONSE
-    // -----------------------------------------------------------------------
+    // --- MAGIC_BACKUP_REGENERATE / _RESPONSE ---
 
     void backupCodesCanBeRegenerated() {
         REQUIRE_SERVER();
@@ -1051,9 +1025,7 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_BACKUP_RECOVERY / MAGIC_RECOVERY_REQUEST / _VERIFY
-    // -----------------------------------------------------------------------
+    // --- MAGIC_BACKUP_RECOVERY / MAGIC_RECOVERY_REQUEST / _VERIFY ---
 
     void backupRecoveryRefusesAWrongCode() {
         REQUIRE_SERVER();
@@ -1113,9 +1085,7 @@ private slots:
         QVERIFY(f.status != 0);
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_USER_MGMT_ACTION / _RESPONSE, and MAGIC_ERROR as a forced disconnect
-    // -----------------------------------------------------------------------
+    // --- MAGIC_USER_MGMT_ACTION / _RESPONSE, and MAGIC_ERROR as a forced disconnect ---
 
     void moderationIsRefusedToAPlainMember() {
         REQUIRE_SERVER();
@@ -1150,9 +1120,7 @@ private slots:
                  "moderating a user who does not exist reported success");
     }
 
-    // -----------------------------------------------------------------------
-    // MAGIC_LOGOUT, and what an unknown magic does
-    // -----------------------------------------------------------------------
+    // --- MAGIC_LOGOUT, and what an unknown magic does ---
 
     void logoutIsNotActuallyHandledByTheServer() {
         REQUIRE_SERVER();
@@ -1218,9 +1186,7 @@ private slots:
         }
     }
 
-    // -----------------------------------------------------------------------
-    // The reactor itself
-    // -----------------------------------------------------------------------
+    // --- The reactor itself ---
 
     void aClientThatVanishesMidFrameDoesNotDisturbTheRest() {
         REQUIRE_SERVER();

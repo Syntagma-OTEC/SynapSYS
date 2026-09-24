@@ -109,15 +109,10 @@ void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
         return;
     }
 
-    // Qt continuously re-derives the cursor's "current" char format from
-    // whatever character is adjacent to it any time the cursor moves, not
-    // just once after an insertion. That means the cursor can end up
-    // sitting next to an emoji glyph (and inherit its font/size) through
-    // paths other than "just inserted an emoji" — e.g. type a space, delete
-    // it, type a space again: the delete leaves the cursor immediately
-    // after the emoji, and the next keystroke silently inherits its
-    // format. Checking once after insertEmojiAt() doesn't cover this, so
-    // instead check right before every character-producing keystroke.
+    // Checked before every character-producing keystroke, not once after an
+    // insertion: Qt re-derives the cursor's char format from whatever character
+    // is adjacent whenever it moves, so the cursor can inherit an emoji's font
+    // through paths other than having just inserted one.
     if (!e->text().isEmpty()) {
         const QTextCharFormat cur = textCursor().charFormat();
         const QStringList families = cur.fontFamilies().toStringList();

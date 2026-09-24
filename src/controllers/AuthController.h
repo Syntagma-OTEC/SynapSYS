@@ -1,16 +1,11 @@
 /**
  * @file AuthController.h
- * @brief Owns login, registration, autologin, and account recovery.
+ * @brief Owns login, registration, auto-login, and account recovery.
  * @author SashexSRB
  *
- * Extracted from AppController's auth cluster (stage 4). Depends on
- * ServerListController directly (not part of the DM-cluster "no sibling
- * pointers" rule — that constraint was specific to the four DM controllers)
- * to resolve the selected server before connecting.
- *
- * Signals a synchronous pre-login reset (aboutToLogin) back to AppController
- * rather than calling disconnectFromServer directly, since that method also
- * resets state this controller doesn't own (DM cluster, channel, typing).
+ * Holds a ServerListController to resolve the selected server before
+ * connecting, and signals the pre-login reset rather than performing it,
+ * because that reset touches state this controller does not own.
  */
 
 #pragma once
@@ -40,6 +35,17 @@ class ServerListController;
 class AuthController : public QObject {
     Q_OBJECT
 public:
+    /**
+     * @brief Builds the controller.
+     * @param ui Qt Designer UI pointer for direct widget access.
+     * @param messageController Parses server frames and emits application events.
+     * @param socketManager The connection to the server.
+     * @param session The per-login session state.
+     * @param serverListController Resolves which saved server is selected.
+     * @param prompts How the user is asked questions.
+     * @param mainWindow Parent window for dialogs.
+     * @param parent Qt parent object.
+     */
     explicit AuthController(
         Ui::MainWindow*         ui,
         MessageController*      messageController,
@@ -51,78 +57,127 @@ public:
         QObject*                parent = nullptr
     );
 
-    /** @brief Connects to MessageController's/SocketManager's auth-relevant signals. Call once. */
+    /** @brief Connects MessageController's and SocketManager's auth signals. Call once. */
     void connectSignals();
 
     /** @brief Attempts a saved-credentials login. No-op after the first call or if none are saved. */
     void tryAutoLogin();
 
 public slots:
+    /** @brief Reads the login fields and connects. */
     void handleLogin();
+
+    /**
+     * @brief Registers a new account.
+     * @param username The name to claim.
+     * @param password The plaintext password, hashed before it leaves.
+     * @param inviteCode The invite code, if the server requires one.
+     */
     void handleRegister(const QString& username, const QString& password, const QString& inviteCode);
+
+    /** @brief Opens the registration dialog. */
     void openRegisterDialog();
+
+    /** @brief Opens the account recovery dialog. */
     void openRecoveryDialog();
 
 signals:
     /**
      * @brief Emitted first thing inside handleLogin(), before any field is read.
      *
-     * Wired with a direct (synchronous) connection to AppController::disconnectFromServer
-     * so the full session reset completes before this method continues — matching
-     * the original handleLogin()'s "disconnectFromServer(); ...read fields..." order.
+     * Wired synchronously, so the full session reset completes before the
+     * login continues.
      */
     void aboutToLogin();
 
-    /** @brief Fired once login/register succeeds, so DmIdentityController can provision identity. */
     /**
-     * @brief Emitted once the server has accepted an account, carrying the
-     *        secret the local DM stores are sealed under.
+     * @brief The server accepted an account; DM identity can be provisioned.
      *
-     * The secret is SHA-256 of the password - the same value the server holds,
-     * and the same value every entry path produces, so login, registration and
-     * auto-login all seal identically.
+     * The secret is the SHA-256 of the password, derived identically by login,
+     * registration and auto-login so all three seal the stores the same way.
+     *
+     * @param accountId The account that was accepted.
+     * @param storageSecret The secret the local DM stores are sealed under.
      */
     void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret);
 
     /**
-     * @brief Emitted when a backup-code recovery is submitted to the server.
+     * @brief A backup-code recovery was submitted to the server.
      *
-     * Carries the code so the local vault can be reopened through that code's
-     * wrap once - and only once - the server accepts the recovery.
+     * Carries the code so the vault can be reopened through that code's wrap,
+     * but only once the server accepts the recovery.
+     *
+     * @param accountId The account being recovered.
+     * @param code The backup code supplied.
+     * @param newSecret The storage secret to re-wrap under.
      */
     void backupCodeRecoverySubmitted(const QString& accountId,
                                      const QString& code,
                                      const QString& newSecret);
 
     /**
-     * @brief Emitted when a seed-phrase recovery is submitted to the server.
+     * @brief A seed-phrase recovery was submitted to the server.
      *
      * No secret travels with it: on success the local DM material is purged
-     * rather than reopened. That is what the seed phrase is for.
+     * rather than reopened.
+     *
+     * @param accountId The account being recovered.
      */
     void seedPhraseRecoverySubmitted(const QString& accountId);
 
 private slots:
+    /** @brief Asks whether to save the credentials that just logged in. */
     void confirmRememberedLogin();
 
 private:
+    /** @brief Qt Designer UI pointer for direct widget access. */
     Ui::MainWindow*         ui_;
+
+    /** @brief Parses server frames and emits application events. */
     MessageController*      messageController_;
+
+    /** @brief The connection to the server. */
     network::SocketManager* socketManager_;
+
+    /** @brief The per-login session state. */
     session::ClientSession* session_;
+
+    /** @brief Resolves which saved server is selected. */
     ServerListController*   serverListController_;
+
+    /** @brief How the user is asked questions. */
     ui::IUserPrompts*       prompts_;
+
+    /** @brief Parent window for dialogs. */
     QMainWindow*            mainWindow_;
 
+    /**
+     * @brief Saves credentials for auto-login.
+     * @param serverId The server they belong to.
+     * @param username The account name.
+     * @param passwordHash The SHA-256 of the password.
+     */
     void persistRememberedCredentials(const QString& serverId, const QString& username, const QString& passwordHash);
+
+    /** @brief Forgets any saved credentials. */
     void clearRememberedCredentials();
 
+    /** @brief True once tryAutoLogin() has run, so it runs only once. */
     bool autoLoginAttempted_ = false;
+
+    /** @brief Whether the user ticked "remember me" on the pending login. */
     bool pendingRememberFlag_ = false;
+
+    /** @brief Account name of the pending login, saved if it succeeds. */
     QString pendingRememberUsername_;
+
+    /** @brief Password hash of the pending login, saved if it succeeds. */
     QString pendingRememberPasswordHash_;
+
+    /** @brief Server of the pending login, saved if it succeeds. */
     QString pendingRememberServerId_;
 
+    /** @brief Storage secret of the pending login, emitted once it succeeds. */
     QString pendingStorageSecret_;
 };
 

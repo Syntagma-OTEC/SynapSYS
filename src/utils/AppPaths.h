@@ -1,11 +1,11 @@
 /**
-* @file AppPaths.h
+ * @file AppPaths.h
  * @brief The one directory every local store lives in.
  * @author SashexSRB
  *
- * Everything the client keeps on disk - the DM vault and the stores sealed
+ * Everything the client keeps on disk (the DM vault and the stores sealed
  * under it, pinned server identities, saved servers, user themes, cached
- * avatars - belongs in the same place, and that place is the *local*
+ * avatars) belongs in the same place, and that place is the *local*
  * application data directory.
  *
  * The distinction only exists on Windows, where QStandardPaths::AppDataLocation
@@ -28,9 +28,9 @@ namespace synapsys::utils {
     /**
      * @brief The directory to put local data in, created if absent.
      *
-     * On first call, moves anything left behind in the old roaming directory -
-     * see AppPaths.cpp for why that is done entry by entry rather than by
-     * moving the directory whole.
+     * On first call, moves anything left behind in the old roaming directory.
+     *
+     * @return Absolute path to the local application data directory.
      */
     QString appDataDir();
 

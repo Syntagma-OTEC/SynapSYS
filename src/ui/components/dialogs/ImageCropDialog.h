@@ -1,8 +1,9 @@
 /**
  * @file ImageCropDialog.h
- * @brief Modal dialog that lets the user pan, zoom, and crop a square region
- *        out of an image — used for picking a new profile picture.
+ * @brief Lets the user pan, zoom and crop a square out of an image.
  * @author SashexSRB
+ *
+ * Used when picking a new profile picture.
  */
 
 #pragma once
@@ -19,97 +20,166 @@ class QMouseEvent;
 
 /**
  * @class CropCanvas
- * @brief Internal widget that renders a pannable/zoomable image inside a
- *        fixed-size square viewport, and exposes the currently visible
- *        region as a cropped QPixmap.
+ * @brief A pannable, zoomable image inside a fixed square viewport.
  *
- * The image always fully covers the viewport (like a typical avatar
- * cropper): the minimum zoom is whatever scale makes the image's shorter
- * side match the viewport, and panning is clamped so the viewport can never
- * show empty space.
+ * The image always covers the viewport: the minimum zoom is whatever makes its
+ * shorter side match, and panning is clamped so no empty space can show.
  */
 class CropCanvas : public QWidget
 {
     Q_OBJECT
 
 public:
+    /**
+     * @brief Builds an empty canvas.
+     * @param parent Parent widget.
+     */
     explicit CropCanvas(QWidget* parent = nullptr);
 
     /**
-     * @brief Sets the source image and resets zoom/pan to defaults.
+     * @brief Sets the source image and resets zoom and pan.
+     * @param image The image to crop.
      */
     void setImage(const QPixmap& image);
 
     /**
-     * @brief Renders the currently visible viewport region into a square
-     *        pixmap.
-     * @param outputSize Width/height (in px) of the returned pixmap.
+     * @brief Renders the visible region into a square pixmap.
+     * @param outputSize Edge length of the returned pixmap, in pixels.
+     * @return The cropped image.
      */
     QPixmap croppedImage(int outputSize = 512) const;
 
+    /**
+     * @brief The canvas's fixed size.
+     * @return A square of the viewport's edge length.
+     */
     QSize sizeHint() const override { return QSize(kViewportSize, kViewportSize); }
+
+    /**
+     * @brief The smallest the canvas may become.
+     * @return The same square as sizeHint(); it does not shrink.
+     */
     QSize minimumSizeHint() const override { return sizeHint(); }
 
 public slots:
     /**
-     * @brief Sets zoom as a percentage, where 100 = minimum zoom (image just
-     *        covers the viewport) and kMaxZoomPercent = maximum zoom.
+     * @brief Sets the zoom level.
+     * @param percent 100 is the minimum, where the image just covers the
+     *        viewport; the maximum follows kMaxZoom.
      */
     void setZoomPercent(int percent);
 
 signals:
-    /** @brief Emitted whenever zoom changes (including via wheel/drag), so a slider can stay in sync. */
+    /**
+     * @brief The zoom changed, by wheel, drag or slider.
+     * @param percent The new zoom level, so a slider can follow it.
+     */
     void zoomPercentChanged(int percent);
 
 protected:
+    /**
+     * @brief Draws the image at its current zoom and pan.
+     * @param event The paint event.
+     */
     void paintEvent(QPaintEvent* event) override;
+
+    /**
+     * @brief Zooms towards or away from the cursor.
+     * @param event The wheel event.
+     */
     void wheelEvent(QWheelEvent* event) override;
+
+    /**
+     * @brief Begins a pan.
+     * @param event The mouse event.
+     */
     void mousePressEvent(QMouseEvent* event) override;
+
+    /**
+     * @brief Pans the image while the button is held.
+     * @param event The mouse event.
+     */
     void mouseMoveEvent(QMouseEvent* event) override;
+
+    /**
+     * @brief Ends a pan.
+     * @param event The mouse event.
+     */
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+    /** @brief Edge length of the square viewport, in pixels. */
     static constexpr int kViewportSize   = 360;
-    static constexpr qreal kMaxZoom      = 4.0; // 400%
 
+    /** @brief How far past the covering scale the user may zoom in. */
+    static constexpr qreal kMaxZoom      = 4.0;
+
+    /** @brief The image being cropped, at its original size. */
     QPixmap sourceImage_;
-    qreal   baseScale_  = 1.0; // scale at which the image just covers the viewport
-    qreal   zoomFactor_ = 1.0; // multiplier on top of baseScale_, in [1.0, kMaxZoom]
-    QPointF panOffset_;        // drawn-image-center offset from viewport center, in px
 
+    /** @brief The scale at which the image just covers the viewport. */
+    qreal   baseScale_  = 1.0;
+
+    /** @brief Zoom on top of @ref baseScale_, between 1.0 and kMaxZoom. */
+    qreal   zoomFactor_ = 1.0;
+
+    /** @brief The image centre's offset from the viewport centre, in pixels. */
+    QPointF panOffset_;
+
+    /** @brief True while the mouse button is held for a pan. */
     bool  dragging_ = false;
+
+    /** @brief Where the cursor was on the last move, for the pan delta. */
     QPoint lastMousePos_;
 
-    QRectF drawnImageRect() const; // where the image currently lands, in widget coords
+    /**
+     * @brief Where the image currently lands.
+     * @return Its rectangle, in widget coordinates.
+     */
+    QRectF drawnImageRect() const;
+
+    /** @brief Recomputes the scale at which the image covers the viewport. */
     void recomputeBaseScale();
+
+    /** @brief Pulls the pan back until no empty space shows. */
     void clampPan();
-    void setZoomFactor(qreal factor); // internal setter shared by wheel/slider paths
+
+    /**
+     * @brief Sets the zoom and re-clamps the pan.
+     * @param factor The new zoom, clamped to the allowed range.
+     */
+    void setZoomFactor(qreal factor);
 };
 
 /**
  * @class ImageCropDialog
- * @brief Wraps a CropCanvas with a zoom slider and OK/Cancel buttons.
- *
- * Usage:
- * @code
- * ImageCropDialog dlg(originalPixmap, this);
- * if (dlg.exec() == QDialog::Accepted) {
- *     QPixmap cropped = dlg.croppedPixmap();
- * }
- * @endcode
+ * @brief Wraps a CropCanvas with a zoom slider and the usual buttons.
  */
 class ImageCropDialog : public QDialog
 {
     Q_OBJECT
 
 public:
+    /**
+     * @brief Builds the dialog around an image.
+     * @param sourceImage The image to crop.
+     * @param parent Parent widget.
+     */
     explicit ImageCropDialog(const QPixmap& sourceImage, QWidget* parent = nullptr);
 
-    /** @brief The cropped, square result. Only meaningful if the dialog was accepted. */
+    /**
+     * @brief The cropped, square result.
+     * @return The pixmap, only meaningful if the dialog was accepted.
+     */
     QPixmap croppedPixmap() const;
 
 private:
+    /** @brief The pannable, zoomable image. */
     CropCanvas* canvas_;
+
+    /** @brief The zoom slider, kept in step with the canvas. */
     QSlider*    zoomSlider_;
+
+    /** @brief The line explaining that the image can be dragged. */
     QLabel*     hintLabel_;
 };

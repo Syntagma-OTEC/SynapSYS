@@ -16,9 +16,7 @@ static const int BTN_MARGIN  = 4;
 static const int BTN_SPACING = 4;
 static const int CB_SIZE     = 18;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+// --- Helpers ---
 
 bool UiMessageDelegate::canEdit(const QModelIndex& index) const {
     if (index.data(UiMessageModel::DeletedRole).toBool()) return false;
@@ -91,9 +89,7 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     return entry;
 }
 
-// ---------------------------------------------------------------------------
-// Paint
-// ---------------------------------------------------------------------------
+// --- Paint ---
 
 void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                                const QModelIndex& index) const
@@ -212,9 +208,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     painter->restore();
 }
 
-// ---------------------------------------------------------------------------
-// Size hint
-// ---------------------------------------------------------------------------
+// --- Size hint ---
 
 QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
                                    const QModelIndex& index) const
@@ -251,9 +245,7 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
     return QSize(option.rect.width(), messageHeight - 4);
 }
 
-// ---------------------------------------------------------------------------
-// Mouse events
-// ---------------------------------------------------------------------------
+// --- Mouse events ---
 
 bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/,
                                      const QStyleOptionViewItem& option,

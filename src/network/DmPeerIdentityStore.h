@@ -1,10 +1,10 @@
 /**
-* @file DmPeerIdentityStore.h
+ * @file DmPeerIdentityStore.h
  * @brief Trust-on-first-use pinning for other users' DM identity keys.
  * @author SashexSRB
  *
  * The server signs the key bundles it hands out, so a bundle cannot be forged
- * by a network attacker. It cannot be forged by anyone except the server -
+ * by a network attacker. It cannot be forged by anyone except the server,
  * which is exactly the gap SECURITY.md names as the most significant one open:
  * a malicious or compromised operator can hand you a key it holds the private
  * half of, and read everything you send to that user.
@@ -15,8 +15,8 @@
  * client already applies to the server's own identity (see ServerTrustStore),
  * applied per peer.
  *
- * First contact is still unverified - pinning cannot tell you whether the very
- * first key was already substituted. That is what the safety number is for.
+ * First contact is still unverified, since pinning cannot tell you whether the
+ * very first key was already substituted. That is what the safety number is for.
  *
  * Sealed under the account's master key, like every other DM store. See
  * LocalVault.h.
@@ -30,6 +30,10 @@
 
 namespace synapsys::network {
 
+    /**
+     * @class DmPeerIdentityStore
+     * @brief Pins peers' identity keys and reports when one changes.
+     */
     class DmPeerIdentityStore {
     public:
         /** @brief What a fetched bundle's identity keys look like against what we hold. */
@@ -39,10 +43,14 @@ namespace synapsys::network {
             Changed        ///< Different keys. Either they reinstalled, or this is an attack.
         };
 
+        /**
+         * @struct PeerIdentity
+         * @brief One peer's pinned keys and what is known about them.
+         */
         struct PeerIdentity {
-            QByteArray dhPublicKey;
-            QByteArray signPublicKey;
-            qint64     firstSeenMs = 0;
+            QByteArray dhPublicKey;   ///< The peer's pinned X25519 identity key.
+            QByteArray signPublicKey; ///< The peer's pinned Ed25519 identity key.
+            qint64     firstSeenMs = 0; ///< When these keys were first pinned.
 
             /**
              * @brief The user compared the safety number out of band and confirmed it.
@@ -52,15 +60,25 @@ namespace synapsys::network {
              */
             bool verified = false;
 
+            /**
+             * @brief Whether this entry holds a pinned identity at all.
+             * @return true if both keys are present.
+             */
             bool isValid() const { return !dhPublicKey.isEmpty() && !signPublicKey.isEmpty(); }
         };
 
         /**
-         * @brief Compares @p dhPublicKey / @p signPublicKey against what is pinned.
+         * @brief Compares a fetched pair of keys against what is pinned.
          *
-         * Does not write. A caller that gets Changed must decide what to do
-         * before anything is recorded - silently re-pinning would make the
-         * store useless.
+         * Never writes: re-pinning a changed key without asking the user would
+         * make the store pointless.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The peer the keys claim to belong to.
+         * @param masterKey The local account's master key.
+         * @param dhPublicKey The X25519 key just fetched.
+         * @param signPublicKey The Ed25519 key just fetched.
+         * @return Whether this is first contact, a match, or a change.
          */
         static Trust check(const QString& ownAccountId,
                            const QString& peerUserId,
@@ -69,11 +87,16 @@ namespace synapsys::network {
                            const QByteArray& signPublicKey);
 
         /**
-         * @brief Records these keys for @p peerUserId, replacing anything held.
+         * @brief Records these keys for a peer, replacing anything held.
          *
-         * Used both for first contact and to accept a change the user has
-         * approved. Accepting a change clears the verified flag: whatever was
-         * confirmed out of band was confirmed about the old key.
+         * Clears the verified flag, because what was confirmed out of band was
+         * confirmed about the old key.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The peer to pin.
+         * @param masterKey The local account's master key.
+         * @param dhPublicKey The X25519 key to pin.
+         * @param signPublicKey The Ed25519 key to pin.
          */
         static void pin(const QString& ownAccountId,
                         const QString& peerUserId,
@@ -81,12 +104,24 @@ namespace synapsys::network {
                         const QByteArray& dhPublicKey,
                         const QByteArray& signPublicKey);
 
-        /** @brief The pinned entry for @p peerUserId, or an invalid one if none. */
+        /**
+         * @brief The pinned entry for a peer.
+         * @param ownAccountId The local account.
+         * @param peerUserId The peer to look up.
+         * @param masterKey The local account's master key.
+         * @return The entry, or an invalid one if the peer is not pinned.
+         */
         static PeerIdentity load(const QString& ownAccountId,
                                  const QString& peerUserId,
                                  const QByteArray& masterKey);
 
-        /** @brief Marks the pinned entry as confirmed out of band. No-op if unpinned. */
+        /**
+         * @brief Marks the pinned entry as confirmed out of band.
+         * @param ownAccountId The local account.
+         * @param peerUserId The peer to mark.
+         * @param masterKey The local account's master key.
+         * @param verified Whether the safety number was confirmed.
+         */
         static void setVerified(const QString& ownAccountId,
                                 const QString& peerUserId,
                                 const QByteArray& masterKey,
@@ -95,12 +130,14 @@ namespace synapsys::network {
         /**
          * @brief A number both sides can compute and read to each other.
          *
-         * Derived from both identities, ordered so that it does not matter who
-         * is asking - if the two of you see the same number over a channel the
-         * server does not control, neither key was substituted.
+         * Ordered so both sides get the same string, and formatted like
+         * identityFingerprint() so it reads like the server fingerprint.
          *
-         * Formatted like identityFingerprint() so it reads the same way as the
-         * server fingerprint people already compare.
+         * @param ownDhPublicKey Our X25519 identity key.
+         * @param ownSignPublicKey Our Ed25519 identity key.
+         * @param peerDhPublicKey The peer's X25519 identity key.
+         * @param peerSignPublicKey The peer's Ed25519 identity key.
+         * @return A string like "a1b2:c3d4:...".
          */
         static QString safetyNumber(const QByteArray& ownDhPublicKey,
                                     const QByteArray& ownSignPublicKey,
@@ -108,6 +145,11 @@ namespace synapsys::network {
                                     const QByteArray& peerSignPublicKey);
 
     private:
+        /**
+         * @brief Where this account's pinned peers are stored.
+         * @param ownAccountId The local account.
+         * @return Absolute path to the sealed file.
+         */
         static QString pathFor(const QString& ownAccountId);
     };
 

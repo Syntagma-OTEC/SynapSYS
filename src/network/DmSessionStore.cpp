@@ -64,9 +64,7 @@ void DmSessionStore::remove(const QString& ownAccountId, const QString& peerUser
     QFile::remove(pathFor(ownAccountId, peerUserId));
 }
 
-// ---------------------------------------------------------------------------
-// Paths
-// ---------------------------------------------------------------------------
+// --- Paths ---
 
 QString DmSessionStore::pathFor(const QString& ownAccountId, const QString& peerUserId) {
     return LocalVault::dataDir() + "/dm_session_" + ownAccountId + "_" + peerUserId + ".json";

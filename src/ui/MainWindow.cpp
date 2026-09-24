@@ -1,9 +1,3 @@
-/**
- * @file MainWindow.cpp
- * @brief Constructs and wires all application components.
- *        Contains no business logic — only construction and signal connections.
- * @author SashexSRB
- */
 
 #include "MainWindow.h"
 

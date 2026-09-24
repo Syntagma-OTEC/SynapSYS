@@ -74,9 +74,7 @@ bool DmHistoryStore::deleteMessageRecord(const QString& ownAccountId, const QStr
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Persistence and paths
-// ---------------------------------------------------------------------------
+// --- Persistence and paths ---
 
 void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId,
                   const QByteArray& masterKey, const QVector<MessageRecord>& messages)

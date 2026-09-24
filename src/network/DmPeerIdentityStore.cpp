@@ -51,8 +51,7 @@ DmPeerIdentityStore::Trust DmPeerIdentityStore::check(const QString& ownAccountI
     const PeerIdentity held = load(ownAccountId, peerUserId, masterKey);
     if (!held.isValid()) return Trust::FirstContact;
 
-    // Constant time is not the point here - both values are public - but
-    // comparing both halves is: substituting only the DH key is enough to read
+    // Both halves are compared: substituting only the DH key is enough to read
     // messages, and only the signing key is enough to forge prekeys.
     if (held.dhPublicKey == dhPublicKey && held.signPublicKey == signPublicKey)
         return Trust::Match;
@@ -129,9 +128,8 @@ QString DmPeerIdentityStore::safetyNumber(const QByteArray& ownDhPublicKey,
     const QByteArray ours   = ownDhPublicKey  + ownSignPublicKey;
     const QByteArray theirs = peerDhPublicKey + peerSignPublicKey;
 
-    // Ordered, not concatenated in call order: both sides pass their own keys
-    // first, so without this the two of you would compute different numbers and
-    // the comparison would be worthless.
+    // Ordered rather than concatenated in call order, since both sides pass their
+    // own keys first and would otherwise compute different numbers.
     const QByteArray combined = (ours < theirs) ? (ours + theirs) : (theirs + ours);
 
     return identityFingerprint(combined);

@@ -1,15 +1,11 @@
 /**
  * @file AppController.h
- * @brief Composition root: constructs and wires every controller, and owns
- *        the one operation that has to touch all of them at once
- *        (disconnectFromServer).
+ * @brief Composition root: constructs and wires every controller.
  * @author SashexSRB
  *
- * Stage 5 moved composer dispatch and its edit state out to
- * ComposerController. What's left is construction, cross-controller signal
- * wiring, the full session reset, and the profile dialog — which stays here
- * because EditProfileDialog needs a SocketManager, and handing UiController
- * one to relocate twelve lines is a worse trade than leaving it.
+ * Construction, cross-controller signal wiring, the full session reset, and
+ * the profile dialog, which stays here because EditProfileDialog needs a
+ * SocketManager and no other controller has one.
  */
 
 #pragma once
@@ -44,9 +40,24 @@ QT_END_NAMESPACE
 
 namespace synapsys::controller {
 
+/**
+ * @class AppController
+ * @brief Builds every controller and wires the signals that cross them.
+ */
 class AppController : public QObject {
     Q_OBJECT
 public:
+    /**
+     * @brief Constructs every controller the application needs.
+     * @param ui Qt Designer UI pointer for direct widget access.
+     * @param uiController Manages page switching and the UI models.
+     * @param messageController Parses server frames and emits application events.
+     * @param socketManager The connection to the server.
+     * @param session The per-login session state.
+     * @param prompts How the user is asked questions.
+     * @param mainWindow Parent window for dialogs.
+     * @param parent Qt parent object.
+     */
     explicit AppController(
         Ui::MainWindow*    ui,
         UiController*      uiController,
@@ -58,44 +69,70 @@ public:
         QObject*           parent = nullptr
     );
 
+    /** @brief Wires every cross-controller connection. Call once. */
     void connectSignals();
 
 public slots:
     /** @brief Tears down the session across every controller and returns to the auth UI. */
     void disconnectFromServer();
 
+    /** @brief Opens the profile editor. */
     void onChangeProfileTriggered();
 
     /**
      * @brief Switches the view to a DM conversation.
      *
-     * Lives here rather than in DmConversationController because it has to
-     * reset the composer and the typing indicators first — three controllers,
-     * so it's composition-root work.
+     * Lives here because it has to reset the composer and the typing
+     * indicators first, which is three controllers.
+     *
+     * @param peerUserId The conversation to open.
      */
     void switchToDmConversation(const QString& peerUserId);
 
 private:
+    /** @brief Qt Designer UI pointer for direct widget access. */
     Ui::MainWindow*    ui;
+
+    /** @brief Manages page switching and the UI models. */
     UiController*      uiController;
+
+    /** @brief The connection to the server. */
     SocketManager*     socketManager;
+
+    /** @brief The per-login session state. */
     session::ClientSession* session_ = nullptr;
+
+    /** @brief Parent window for dialogs. */
     QMainWindow*       mainWindow;
 
-    /** @brief Profile editor dialog — owned here, not in MainWindow. */
+    /** @brief Profile editor dialog, owned here rather than by MainWindow. */
     EditProfileDialog* editProfileDialog = nullptr;
 
-    // --- DM cluster: constructed and wired here, own their state via ClientSession ---
+    /** @brief Provisions the account's DM identity and prekeys. */
     DmIdentityController*     dmIdentityController_     = nullptr;
+
+    /** @brief Drives the DM handshake and session lifecycle. */
     DmSessionController*      dmSessionController_      = nullptr;
+
+    /** @brief Sends, receives, edits and deletes DM content. */
     DmMessageController*      dmMessageController_      = nullptr;
+
+    /** @brief Owns the DM conversation list and view state. */
     DmConversationController* dmConversationController_ = nullptr;
 
-    // --- auth / server list / channel / typing clusters / composer ---
+    /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;
+
+    /** @brief Owns the saved-server list and trust decisions. */
     ServerListController* serverListController_ = nullptr;
+
+    /** @brief Owns channel selection, history and channel-scoped messages. */
     ChannelController*    channelController_    = nullptr;
+
+    /** @brief Broadcasts and displays typing state. */
     TypingController*     typingController_     = nullptr;
+
+    /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;
 };
 

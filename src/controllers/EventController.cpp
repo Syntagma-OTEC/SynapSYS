@@ -116,12 +116,9 @@ void EventController::onLoginSuccessful(const User& user) {
 }
 
 void EventController::applyIdentityToUi(const User& user) {
-    // UiController and the message delegate each keep their own copy of who we
-    // are: the delegate decides which messages are ours and which context-menu
-    // entries to offer, UiController gates the administration UI. Both were
-    // set once at login, so after a rename or a role change they went on
-    // describing the person we used to be - own messages stopped being
-    // recognised as own, and moderation entries lingered.
+    // UiController and the message delegate each hold their own copy of who we
+    // are, so both are rewritten here: set once at login, they went on describing
+    // the person we used to be after a rename or a role change.
     auto* delegate = static_cast<UiMessageDelegate*>(
         ui->listMessages->itemDelegate());
     delegate->setCurrentUsername(user.username());
@@ -133,9 +130,8 @@ void EventController::applyIdentityToUi(const User& user) {
 
     uiController->updateAdminMenu(user);
 
-    // The delegate's copies are read while painting, and nothing about setting
-    // them marks the view dirty, so already-visible messages would keep their
-    // old alignment until something else forced a repaint.
+    // The delegate's copies are read while painting and setting them marks
+    // nothing dirty, so visible rows need an explicit repaint.
     ui->listMessages->viewport()->update();
 }
 
@@ -178,19 +174,14 @@ void EventController::onRegisterFailed(const QString& error) {
 }
 
 void EventController::onUpdateSuccessful(const User& user) {
-    // The server sends back the record it actually stored. Dropping it left the
-    // session holding the old username and avatar, so reopening Edit Profile
-    // showed stale fields even though everyone else had already been told.
+    // The server sends back the record it stored; dropping it left the session
+    // holding the old username and avatar.
     session_->setUser(user);
     applyIdentityToUi(user);
 
-    // Deferred by one turn of the event loop, and it has to be. This runs
-    // inside SocketManager's readyRead handler, and QIODevice does not re-emit
-    // readyRead while a slot connected to it has re-entered the event loop -
-    // which a modal does. Opening one here stops the client reading the socket
-    // at all until some unrelated packet arrives, so the roster that follows a
-    // profile update sat unread until you switched channels and the history
-    // response woke the socket up.
+    // Deferred by one turn of the event loop. This runs inside readyRead, and
+    // QIODevice does not re-emit it while a modal has re-entered the event loop,
+    // so opening one here stops the client reading the socket at all.
     QMetaObject::invokeMethod(this, [this] {
         prompts_->info(
             QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.title"),
@@ -242,12 +233,8 @@ void EventController::onUserListUpdated(const QJsonObject& obj) {
 }
 
 void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
-    // The roster carries every user's current role, so a promotion or demotion
-    // is already on its way to us - it just was not being read. Without this,
-    // updateAdminMenu runs once at login and a demoted moderator keeps the
-    // Administration menu until they reconnect. The server no longer honours
-    // what that menu asks for, but a menu that only fails when clicked is its
-    // own kind of broken.
+    // The roster already carries our current role, so reading it here is what
+    // makes a demotion take the Administration menu away before a reconnect.
     const qint64 ownUserId = session_->user().userId();
     if (ownUserId == 0) return;
 

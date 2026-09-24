@@ -11,9 +11,8 @@
  *
  * Content addressing is what makes it safe to keep forever and safe to share
  * between accounts and servers: the file name *is* the checksum, so a file
- * that does not hash to its own name is discarded rather than displayed.
- * It is also what fixes the old cache's rename wart - the key is the picture,
- * not the person, so renaming a user orphans nothing.
+ * that does not hash to its own name is discarded rather than displayed. The
+ * key is the picture, not the person, so renaming a user orphans nothing.
  *
  * Nothing here is secret. Every hash the client asks about came from a roster
  * every logged-in user receives, so unlike the DM stores this is deliberately
@@ -29,58 +28,81 @@
 
 namespace synapsys::utils {
 
+    /**
+     * @class AvatarStore
+     * @brief Holds avatar images on disk, named by the hash of their contents.
+     */
     class AvatarStore {
     public:
+        /**
+         * @brief The process-wide store.
+         * @return The single instance.
+         */
         static AvatarStore& instance();
 
         /**
-         * @brief The base64 image named by @p hash, or empty if it is not held.
+         * @brief The base64 image named by a hash.
          *
-         * Reads through to disk on the first miss for a hash and remembers the
-         * answer - including the negative one, so a hash the server never
-         * answers for costs one stat() and not one per repaint.
+         * Remembers negative answers too, so a hash the server never answers
+         * for costs one stat() rather than one per repaint.
+         *
+         * @param hash The image's content hash.
+         * @return The base64 image, or empty if it is not held.
          */
         QString get(const QString& hash);
 
         /**
-         * @brief Records @p base64 under @p hash.
+         * @brief Records an image under its hash.
          *
-         * Verifies before writing: a payload that does not hash to @p hash is
-         * dropped. That is not a defence against the server, which chose the
-         * hash in the first place, but it keeps a corrupted transfer from
-         * being written to disk and served as genuine for the rest of time.
+         * Verifies the content against the name before writing, so a corrupted
+         * transfer is not stored and served as genuine from then on.
          *
+         * @param hash The image's content hash.
+         * @param base64 The image to store.
          * @return false if the content did not match the name.
          */
         bool put(const QString& hash, const QString& base64);
 
         /**
-         * @brief Hashes out of @p wanted that this store cannot answer.
-         *
-         * What the caller has to ask the server for.
+         * @brief Which of these hashes this store cannot answer.
+         * @param wanted The hashes the caller needs images for.
+         * @return The subset that has to be requested from the server.
          */
         QSet<QString> missing(const QSet<QString>& wanted);
 
     private:
+        /** @brief Private: the store is reached through instance(). */
         AvatarStore() = default;
 
-        /** @brief Creates the directory on first use and prunes it to budget. */
+        /**
+         * @brief Creates the directory on first use and prunes it to budget.
+         * @return Absolute path to the avatar directory.
+         */
         QString directory();
 
         /**
          * @brief Deletes the oldest files once the directory exceeds kMaxBytes.
          *
-         * Runs once per session. An avatar is at most a 256x256 PNG, so the
-         * budget holds on the order of a thousand of them - far more than any
-         * one server has users, and the cost of being wrong is one refetch.
+         * Runs once per session; the cost of pruning something still wanted is
+         * one refetch.
+         *
+         * @param dir The directory to prune.
          */
         void pruneToBudget(const QString& dir);
 
+        /** @brief Disk budget for the whole directory, in bytes. */
         static constexpr qint64 kMaxBytes = 64 * 1024 * 1024;
 
+        /** @brief Images already read this session, by hash. */
         QHash<QString, QString> memory_;
+
+        /** @brief Hashes known not to be on disk, so they are not restatted. */
         QSet<QString>           knownAbsent_;
+
+        /** @brief The avatar directory, resolved on first use. */
         QString                 dir_;
+
+        /** @brief Whether pruneToBudget() has already run this session. */
         bool                    pruned_ = false;
     };
 

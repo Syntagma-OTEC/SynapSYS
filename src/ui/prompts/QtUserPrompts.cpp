@@ -43,9 +43,8 @@ std::optional<DmMode> QtUserPrompts::askDmMode(const QString& peerDisplayName) {
     box.addButton(QMessageBox::Cancel);
     box.exec();
 
-    // Behaviour change from the previous inline dialog: closing the window used
-    // to fall through to Normal and silently send a request. Dismissing now
-    // cancels.
+    // Dismissing cancels rather than falling through to Normal and silently
+    // sending a request.
     if (box.clickedButton() == ephemeralBtn) return DmMode::Ephemeral;
     if (box.clickedButton() == normalBtn)    return DmMode::Normal;
     return std::nullopt;

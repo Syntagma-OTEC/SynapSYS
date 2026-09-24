@@ -9,26 +9,47 @@
 #include "src/network/ServerManager.h"
 
 namespace synapsys::ui {
+    /**
+     * @class ServerListModel
+     * @brief Exposes ServerManager's entries as rows for the server rail.
+     */
     class ServerListModel : public QAbstractListModel {
         Q_OBJECT
     public:
+        /** @brief Data roles carried by each server row. */
         enum Roles {
-            IdRole = Qt::UserRole + 1,
-            NameRole,
-            IconRole,
-            HostRole,
-            PortRole,
+            IdRole = Qt::UserRole + 1, ///< The entry's identifier.
+            NameRole,                  ///< Its display name.
+            IconRole,                  ///< Its icon as base64.
+            HostRole,                  ///< Its hostname or address.
+            PortRole,                  ///< Its port.
         };
 
+        /**
+         * @brief Builds the model over a saved-server store.
+         * @param manager The store to read from, outliving this model.
+         * @param parent Qt parent object.
+         */
         explicit ServerListModel(network::ServerManager& manager, QObject* parent = nullptr)
             : QAbstractListModel(parent), manager_(manager) {
         }
 
+        /**
+         * @brief How many servers the model holds.
+         * @param parent Unused; the model is flat.
+         * @return The row count.
+         */
         int rowCount(const QModelIndex& parent = QModelIndex()) const override {
             Q_UNUSED(parent)
             return servers_.size();
         }
 
+        /**
+         * @brief The data for one server and role.
+         * @param index The server wanted.
+         * @param role The data role wanted.
+         * @return The value, or an invalid variant.
+         */
         QVariant data(const QModelIndex& index, int role) const override {
             if (!index.isValid() || index.row() >= servers_.size()) return QVariant();
             const auto& s = servers_.at(index.row());
@@ -42,16 +63,27 @@ namespace synapsys::ui {
             }
         }
 
+        /** @brief Re-reads the whole list from the store. */
         void refresh() {
             beginResetModel();
             servers_ = manager_.servers();
             endResetModel();
         }
 
+        /**
+         * @brief The entry behind one row.
+         * @param row The row wanted.
+         * @return The entry, default-constructed if the row is out of range.
+         */
         model::SavedServer at(int row) const {
             return row >= 0 && row < servers_.size() ? servers_.at(row) : model::SavedServer();
         }
 
+        /**
+         * @brief The row holding a given entry.
+         * @param id The entry's identifier.
+         * @return Its row, or -1 if the list does not hold it.
+         */
         int rowForId(const QString& id) const {
             for (int i = 0; i < servers_.size(); ++i)
                 if (servers_.at(i).id == id) return i;
@@ -59,7 +91,10 @@ namespace synapsys::ui {
             return -1;
         }
     private:
+        /** @brief The saved-server store this model reads from. */
         network::ServerManager& manager_;
+
+        /** @brief The entries as of the last refresh(). */
         QVector<model::SavedServer> servers_;
     };
 }

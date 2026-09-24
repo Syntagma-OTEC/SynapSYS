@@ -1,6 +1,6 @@
 /**
  * @file RecoveryDialog.h
- * @brief Account recovery dialog with two methods — backup code and seed phrase.
+ * @brief Account recovery dialog, by backup code or by seed phrase.
  * @author SashexSRB
  */
 
@@ -14,39 +14,63 @@
 
 /**
  * @class RecoveryDialog
- * @brief Allows users to recover their account using either a backup code
- *        or a 10-word seed phrase.
+ * @brief Collects what either recovery method needs, on one tab each.
  *
- * Tab 1 — Backup code: enter account ID + one backup code + new password.
- * Tab 2 — Seed phrase: enter account ID + username + 10-word phrase + new password.
- *          The keypair is derived locally and the server challenge-response
- *          flow is handled externally by SocketManager.
+ * The backup-code tab takes an account id, a code and a new password. The
+ * seed-phrase tab also takes the username, which salts the key derivation; the
+ * keypair is derived locally and SocketManager runs the challenge exchange.
  */
 class RecoveryDialog : public QDialog {
     Q_OBJECT
 public:
+    /**
+     * @brief Builds the dialog with both tabs.
+     * @param parent Parent widget.
+     */
     explicit RecoveryDialog(QWidget* parent = nullptr);
 
-    // Accessors for whichever tab was active on confirm
+    /**
+     * @brief The account id entered on whichever tab was active.
+     * @return The text, trimmed.
+     */
     QString accountId()    const;
+
+    /**
+     * @brief The new password entered on whichever tab was active.
+     * @return The plaintext, which the caller hashes before sending.
+     */
     QString newPassword()  const;
 
-    // Backup code tab
+    /**
+     * @brief The backup code entered on the first tab.
+     * @return The code, trimmed and upper-cased.
+     */
     QString backupCode()   const;
 
-    // Seed phrase tab
+    /**
+     * @brief The username entered on the seed-phrase tab.
+     * @return The text, trimmed.
+     */
     QString username()     const;
+
+    /**
+     * @brief The seed phrase entered on the second tab.
+     * @return Its words, split on whitespace.
+     */
     QStringList phrase()   const;
 
-    /** @return 0 = backup code tab, 1 = seed phrase tab */
+    /**
+     * @brief Which recovery method the user chose.
+     * @return 0 for the backup-code tab, 1 for the seed-phrase tab.
+     */
     int activeTab() const;
 
 signals:
     /**
-     * @brief Emitted when the user confirms recovery via backup code.
-     * @param accountId  The entered account ID.
-     * @param code       The plaintext backup code.
-     * @param newPasswordHash SHA-256 hash of the new password.
+     * @brief The user confirmed recovery by backup code.
+     * @param accountId The account to recover.
+     * @param code The plaintext backup code.
+     * @param newPasswordHash SHA-256 of the new password.
      */
     void backupCodeRecoveryRequested(
         const QString& accountId,
@@ -55,12 +79,11 @@ signals:
     );
 
     /**
-     * @brief Emitted when the user confirms recovery via seed phrase.
-     *        SocketManager will derive the keypair and start the challenge flow.
-     * @param accountId       The entered account ID.
-     * @param username        The account username (needed for Argon2 salt).
-     * @param phrase          The 10-word mnemonic.
-     * @param newPasswordHash SHA-256 hash of the new password.
+     * @brief The user confirmed recovery by seed phrase.
+     * @param accountId The account to recover.
+     * @param username The account's username, which salts the derivation.
+     * @param phrase The 10-word mnemonic.
+     * @param newPasswordHash SHA-256 of the new password.
      */
     void seedPhraseRecoveryRequested(
         const QString& accountId,
@@ -70,24 +93,43 @@ signals:
     );
 
 private slots:
+    /** @brief Validates the active tab's fields, then emits its signal. */
     void onConfirmClicked();
 
 private:
+    /** @brief The two recovery methods, one per tab. */
     QTabWidget* tabs;
 
-    // Backup code tab widgets
+    /** @brief Account id input on the backup-code tab. */
     QLineEdit* bcAccountIdInput;
+
+    /** @brief Backup code input. */
     QLineEdit* bcCodeInput;
+
+    /** @brief New password input on the backup-code tab. */
     QLineEdit* bcNewPasswordInput;
+
+    /** @brief New password confirmation on the backup-code tab. */
     QLineEdit* bcConfirmPasswordInput;
 
-    // Seed phrase tab widgets
+    /** @brief Account id input on the seed-phrase tab. */
     QLineEdit* spAccountIdInput;
+
+    /** @brief Username input, which salts the key derivation. */
     QLineEdit* spUsernameInput;
+
+    /** @brief Seed phrase input. */
     QTextEdit* spPhraseInput;
+
+    /** @brief New password input on the seed-phrase tab. */
     QLineEdit* spNewPasswordInput;
+
+    /** @brief New password confirmation on the seed-phrase tab. */
     QLineEdit* spConfirmPasswordInput;
 
+    /** @brief Button that submits the active tab. */
     QPushButton* confirmButton;
+
+    /** @brief Button that closes the dialog without recovering. */
     QPushButton* cancelButton;
 };

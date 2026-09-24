@@ -22,10 +22,8 @@ SocketManager::~SocketManager() {
 SocketManager::SocketManager(MessageController* messageController, QObject* parent)
     : QObject(parent), socket(nullptr), messageController(messageController)
 {
-    // Wired once, here. These belong to MessageController, which outlives every
-    // socket - connecting them inside connectAndAuthenticate added a second and
-    // third handler each time the client tried another server, and would have
-    // added one per retry.
+    // Wired once: MessageController outlives every socket, so connecting these
+    // per connection attempt added a handler each time.
     connect(messageController, &MessageController::registerSuccessful, this,
         [this](const User& user, const QString& accountId, const QStringList& backupCodes) {
             emit registrationComplete(user, accountId, backupCodes, pendingMnemonic);
@@ -38,10 +36,8 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
 
     connect(messageController, &MessageController::forcedDisconnectReceived, this,
         [this](const QString& reasonCode) {
-            // Only the server's own verdicts. forcedDisconnectReceived also
-            // carries local errors - ensureConnected() raises one on every send
-            // attempted while the socket is down, which is precisely when a
-            // retry is in flight and must not be cancelled.
+            // Only the server's own verdicts: forcedDisconnectReceived also carries
+            // local errors raised while a retry is in flight.
             if (reasonCode == QLatin1String("KICKED_BY_ADMIN") ||
                 reasonCode == QLatin1String("BANNED_BY_ADMIN") ||
                 reasonCode == QLatin1String("ACCOUNT_DELETED")) {
@@ -125,9 +121,7 @@ void SocketManager::beginConnection(
             if (!doc.isNull() && doc.isObject()) {
                 auto obj = doc.object();
 
-                // Pre-handshake refusal: the server is at its connection
-                // limit. Plain JSON for the same reason HANDSHAKE_OK is -
-                // no session key exists yet.
+                // Pre-handshake refusal, so plain JSON: no session key exists yet.
                 if (obj.value("type").toString() == "SERVER_FULL") {
                     emit serverUnreachable(
                         tr("This server is at capacity right now. Please try again in a moment."));
@@ -276,9 +270,7 @@ void SocketManager::beginConnection(
     connect(socket, &QTcpSocket::disconnected, this, [this]() {
         qDebug() << "Socket disconnected";
         if (reconnectArmed_) {
-            // No MAGIC_LOGOUT: that sends the UI back to the login screen, and
-            // the whole point is that the user keeps their session across a
-            // drop they did not ask for.
+            // Not MAGIC_LOGOUT, which would send the UI back to the login screen.
             scheduleReconnect();
             return;
         }
@@ -371,11 +363,8 @@ void SocketManager::onLoginSucceeded() {
 void SocketManager::scheduleReconnect() {
     if (!reconnectArmed_) return;
 
-    // One drop, one step. A connection that was established and then lost
-    // raises errorOccurred and disconnected both - measured, not assumed - and
-    // without this the backoff would double per drop and the attempt count
-    // would run out twice as fast. A refused retry raises only errorOccurred,
-    // so it costs exactly one step either way.
+    // One drop, one step. A lost connection raises both errorOccurred and
+    // disconnected, which would otherwise consume two steps of the backoff.
     if (reconnectTimer_ && reconnectTimer_->isActive()) return;
 
     if (reconnectAttempt_ >= kMaxReconnectAttempts) {
@@ -427,9 +416,8 @@ void SocketManager::disarmReconnect() {
     reconnectAttempt_ = 0;
     if (reconnectTimer_) reconnectTimer_->stop();
 
-    // Wiped rather than cleared: this is the password hash the server accepts
-    // in place of a password, and QString::clear leaves the old buffer around
-    // to be read out of a core dump.
+    // Wiped rather than cleared: this hash is password-equivalent, and clear()
+    // leaves the old buffer readable.
     if (!sessionPasswordHash_.isEmpty()) {
         sessionPasswordHash_.detach();
         sodium_memzero(sessionPasswordHash_.data(),
@@ -563,9 +551,8 @@ void SocketManager::queueFrame(quint32 magic, const QByteArray& body) {
 void SocketManager::drainPendingFrames() {
     drainScheduled_ = false;
 
-    // A handler part-way through the queue can open a modal, whose event loop
-    // delivers the next scheduled drain. Let the outer call keep the queue -
-    // it loops until empty, so it picks up anything queued in the meantime.
+    // A handler can open a modal, whose event loop delivers the next drain. The
+    // outer call keeps the queue and picks up whatever arrives meanwhile.
     if (draining_) return;
     draining_ = true;
     const QScopeGuard resetDraining([this] { draining_ = false; });

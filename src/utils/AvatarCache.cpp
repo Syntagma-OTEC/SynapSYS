@@ -59,10 +59,8 @@ QImage AvatarCache::decodeAndMask(const QString& base64Source, int size) {
     img.loadFromData(QByteArray::fromBase64(base64Source.toUtf8()));
     if (img.isNull()) return QImage();
 
-    // Same scaling behavior as before: KeepAspectRatioByExpanding, then
-    // stretched to exactly size x size — matches what drawPixmap(rect, pixmap)
-    // used to do implicitly, so non-square source avatars still render
-    // identically to before this change.
+    // KeepAspectRatioByExpanding then stretched to exactly size x size, matching
+    // what drawPixmap(rect, pixmap) did implicitly for non-square avatars.
     QImage scaled = img.scaled(size, size, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
 
     QImage masked(size, size, QImage::Format_ARGB32_Premultiplied);

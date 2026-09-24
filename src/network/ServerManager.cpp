@@ -61,9 +61,7 @@ void ServerManager::setIcon(const QString& id, const QString& iconBase64) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Persistence
-// ---------------------------------------------------------------------------
+// --- Persistence ---
 
 QString ServerManager::defaultPath() {
     return appDataDir() + "/saved_servers.json";

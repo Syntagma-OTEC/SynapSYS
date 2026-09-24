@@ -60,10 +60,9 @@ QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) const {
     const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
 
-    // The roster's own content hash, which is both cheaper than hashing the
-    // base64 on every paint and keyed to the picture rather than the person -
-    // so renaming a user no longer strands their old entry in here forever.
-    // Falls back to hashing locally for a row that predates the hash.
+    // Keyed on the roster's content hash: cheaper than hashing the base64 per
+    // paint, and tied to the picture rather than the person, so a rename strands
+    // nothing. Falls back to hashing locally for a row that predates the hash.
     QString key = index.data(UsersTreeModel::AvatarHashRole).toString();
     if (key.isEmpty() && !base64.isEmpty())
         key = QString::fromLatin1(
@@ -80,9 +79,8 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) con
     }
 
     if (pix.isNull()) {
-        // Deliberately not cached. A user whose avatar is named but not yet
-        // fetched would otherwise pin this placeholder under the hash of the
-        // real picture, and the picture would never appear once it arrived.
+        // Not cached: a placeholder stored under the real picture's hash would keep
+        // the picture from ever appearing once it arrived.
         pix = QPixmap(diameter, diameter);
         pix.fill(Qt::transparent);
         QPainter p(&pix);
@@ -102,8 +100,8 @@ QColor UsersItemDelegate::statusColor(const QModelIndex& index) const {
     auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     switch (status) {
         case UsersTreeModel::UserStatus::Online:  return QColor("#3ba55d"); // green
-        case UsersTreeModel::UserStatus::Offline: return QColor("#5a5e66"); // gray — matches your QSS disabled-text gray
-        case UsersTreeModel::UserStatus::Banned:  return QColor("#b01e23"); // red — matches your QSS accent-hover red
+        case UsersTreeModel::UserStatus::Offline: return QColor("#5a5e66"); // gray, matches your QSS disabled-text gray
+        case UsersTreeModel::UserStatus::Banned:  return QColor("#b01e23"); // red, matches your QSS accent-hover red
     }
     return QColor("#5a5e66");
 }

@@ -49,9 +49,8 @@ QString AvatarStore::get(const QString& hash) {
     const QString base64 = QString::fromLatin1(file.readAll());
     file.close();
 
-    // The file name is the checksum, so this is not paranoia about the disk so
-    // much as the only thing that makes the name meaningful. A truncated write
-    // from a previous run would otherwise be served as that image forever.
+    // The file name is the checksum, so verifying is what makes the name mean
+    // anything: a truncated write would otherwise be served as that image forever.
     if (User::avatarHashOf(base64) != hash) {
         QFile::remove(file.fileName());
         knownAbsent_.insert(hash);
@@ -94,9 +93,8 @@ void AvatarStore::pruneToBudget(const QString& dir) {
     if (total <= kMaxBytes) return;
 
     std::sort(files.begin(), files.end(), [](const QFileInfo& a, const QFileInfo& b) {
-        // Modification time, not access time: relatime makes atime a rough
-        // lie on most Linux mounts, and here it would be the difference
-        // between evicting the avatar nobody uses and evicting a random one.
+        // Modification time, not access time: relatime makes atime a rough lie on
+        // most Linux mounts.
         return a.lastModified() < b.lastModified();
     });
 

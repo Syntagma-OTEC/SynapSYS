@@ -9,11 +9,15 @@
 #include <QString>
 
 namespace synapsys::model {
+    /**
+     * @struct SavedServer
+     * @brief One entry in the client's server list, as stored on disk.
+     */
     struct SavedServer {
-        QString id;
-        QString name;
-        QString host;
-        quint16 port = 0;
-        QString iconBase64;
+        QString id;         ///< Stable identifier, also the key into the trust store.
+        QString name;       ///< Display name, as the server announced it.
+        QString host;       ///< Hostname or address to connect to.
+        quint16 port = 0;   ///< Port to connect to.
+        QString iconBase64; ///< Server icon as base64, empty if it has none.
     };
 }

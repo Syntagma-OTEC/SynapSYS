@@ -1,5 +1,5 @@
 /**
-* @file DmSessionStore.h
+ * @file DmSessionStore.h
  * @brief On-disk store for one conversation's ratchet state per peer.
  * @author SashexSRB
  *
@@ -16,23 +16,38 @@
 
 namespace synapsys::network {
 
+    /**
+     * @class DmSessionStore
+     * @brief Seals, reopens and deletes the ratchet state of one conversation.
+     */
     class DmSessionStore {
     public:
+        /**
+         * @struct Session
+         * @brief Everything kept about one conversation between messages.
+         */
         struct Session {
-            crypto::DmRatchet::State ratchet;
-            bool ephemeral = false;
+            crypto::DmRatchet::State ratchet; ///< The ratchet, mid-conversation.
+            bool ephemeral = false;           ///< True if history is not written to disk.
         };
 
         /**
-         * @brief True if a usable session with @p peerUserId is stored.
+         * @brief Whether a usable session with this peer is stored.
          *
-         * A file left behind by the pre-ratchet format is not usable and is
-         * deleted here rather than reported - see the note on kFormatVersion.
+         * A file in the pre-ratchet format is deleted here rather than reported.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @return true if a session in the current format exists.
          */
         static bool exists(const QString& ownAccountId, const QString& peerUserId);
 
         /**
-         * @brief Unseals the stored session for @p peerUserId.
+         * @brief Unseals the stored session.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @return The ratchet state and the conversation's ephemeral flag.
          * @throws std::runtime_error if absent, if @p masterKey is wrong, or if the file is corrupt.
          */
         static Session load(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey);
@@ -40,33 +55,42 @@ namespace synapsys::network {
         /**
          * @brief Seals and writes the ratchet state, replacing any previous one.
          *
-         * Called after every single message in either direction, not only at
-         * handshake: a chain step that is taken in memory and not written back
-         * is taken again next time, which means the same key twice.
+         * Must be called after every message in either direction: a chain step
+         * taken in memory and not written back is taken again, reusing a key.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param ratchet The state to write.
+         * @param ephemeral Whether history is kept off disk for this conversation.
          */
         static void store(const QString& ownAccountId, const QString& peerUserId,
                            const QByteArray& masterKey,
                            const crypto::DmRatchet::State& ratchet, bool ephemeral);
 
-        /** @brief Deletes the stored session. Ends the conversation's ability to decrypt. */
+        /**
+         * @brief Deletes the stored session, ending the conversation's ability to decrypt.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         */
         static void remove(const QString& ownAccountId, const QString& peerUserId);
 
         /**
          * @brief Format of the stored file.
          *
-         * Version 1 held a single X3DH session key and nothing else. A ratchet
-         * cannot be reconstructed from it - the peer's signed prekey, which is
-         * the initiator's first ratchet target, was never stored - so there is
-         * no in-place upgrade. exists() deletes a v1 file instead, which sends
-         * the conversation down the ordinary "no session yet" path and
-         * renegotiates. Nothing is lost: DmHistoryStore keeps plaintext.
-         *
-         * Kept outside the sealed payload so exists() can read it without the
-         * master key, which its callers do not always hold.
+         * Version 1 cannot be upgraded in place, so exists() deletes it and the
+         * conversation renegotiates. Kept outside the sealed payload so exists()
+         * can read it without the master key.
          */
         static constexpr int kFormatVersion = 2;
 
     private:
+        /**
+         * @brief Where this conversation's session file lives.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @return Absolute path to the sealed file.
+         */
         static QString pathFor(const QString& ownAccountId, const QString& peerUserId);
     };
 

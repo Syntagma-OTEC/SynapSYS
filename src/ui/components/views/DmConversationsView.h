@@ -1,23 +1,62 @@
+/**
+ * @file DmConversationsView.h
+ * @brief The DM conversation list in the sidebar, with its context menu.
+ * @author SashexSRB
+ */
+
 #pragma once
 
 #include <QTreeView>
 #include "src/ui/components/models/DmConversationsModel.h"
 
+/**
+ * @class DmConversationsView
+ * @brief Shows the conversation list and turns clicks into requests.
+ */
 class DmConversationsView : public QTreeView {
     Q_OBJECT
 public:
+    /**
+     * @brief Builds the view without a model.
+     * @param parent Parent widget.
+     */
     explicit DmConversationsView(QWidget* parent = nullptr);
 
+    /**
+     * @brief Attaches the model and wires the selection signals.
+     * @param model The conversation list to show.
+     */
     void setConversationsModel(DmConversationsModel* model);
 
 signals:
+    /**
+     * @brief A conversation was clicked.
+     * @param peerUserId The conversation to open.
+     */
     void conversationSelected(const QString& peerUserId);
+
+    /**
+     * @brief The user asked to end a session.
+     * @param peerUserId The conversation to close.
+     */
     void endSessionRequested(const QString& peerUserId);
+
+    /**
+     * @brief The user asked to delete a conversation's history.
+     * @param peerUserId The conversation to clear.
+     */
     void deleteHistoryRequested(const QString& peerUserId);
 
-    /** @brief Show this conversation's safety number for out-of-band comparison. */
+    /**
+     * @brief Show this conversation's safety number for out-of-band comparison.
+     * @param peerUserId The conversation to show it for.
+     */
     void verifyIdentityRequested(const QString& peerUserId);
 
 private slots:
+    /**
+     * @brief Builds and shows the context menu for the row under the cursor.
+     * @param pos Where the menu was asked for, in view coordinates.
+     */
     void onContextMenuRequested(const QPoint& pos);
 };

@@ -12,13 +12,8 @@
 #include <QVBoxLayout>
 
 namespace {
-    /**
-     * @brief Breaks the fingerprint into rows so it can be read aloud.
-     *
-     * Sixteen colon-separated groups on one line is a wall of hex that people
-     * lose their place in halfway through, which is exactly when they give up
-     * and click the button anyway.
-     */
+    // Broken into rows: sixteen groups on one line is a wall of hex people lose
+    // their place in, which is when they give up and click the button anyway.
     QString wrapForReading(const QString& safetyNumber) {
         const QStringList groups = safetyNumber.split(QLatin1Char(':'));
         QStringList lines;
@@ -51,18 +46,15 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName,
     number->setReadOnly(true);
     number->setFont(QFont("monospace", 12));
 
-    // On the document, not via setAlignment(): that applies only to the block
-    // the cursor happens to be in, which after setPlainText is the first one -
-    // so exactly one line came out centred and the rest did not.
+    // On the document, not setAlignment(): that applies only to the block the
+    // cursor is in, so exactly one line came out centred.
     QTextOption centred = number->document()->defaultTextOption();
     centred.setAlignment(Qt::AlignCenter);
     number->document()->setDefaultTextOption(centred);
 
     number->setPlainText(wrapForReading(safetyNumber));
 
-    // Four lines, and nothing to scroll to - a scrollbar here only suggests
-    // there is more of the number out of sight, which would be alarming in a
-    // dialog whose whole job is "compare these digits".
+    // A scrollbar here would suggest there is more of the number out of sight.
     number->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     number->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     number->setFixedHeight(

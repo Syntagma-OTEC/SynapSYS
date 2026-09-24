@@ -116,9 +116,7 @@ bool PrekeyService::needsRotation(const SignedPrekey& current) {
     return QDateTime::currentMSecsSinceEpoch() - current.createdAtMs >= kSpkRotationMs;
 }
 
-// ---------------------------------------------------------------------------
-// Paths and key-id allocation
-// ---------------------------------------------------------------------------
+// --- Paths and key-id allocation ---
 
 QString PrekeyService::pathFor(const QString& accountId) {
     return LocalVault::dataDir() + "/dm_prekeys_" + accountId + ".json";
@@ -131,9 +129,7 @@ qint64 PrekeyService::reserveKeyIdBlock(int count) {
     return base;
 }
 
-// ---------------------------------------------------------------------------
-// (De)serialization
-// ---------------------------------------------------------------------------
+// --- (De)serialization ---
 
 QJsonObject PrekeyService::spkToJson(const SignedPrekey& spk) {
     QJsonObject o;

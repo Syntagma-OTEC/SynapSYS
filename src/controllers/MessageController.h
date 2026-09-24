@@ -1,15 +1,11 @@
 /**
  * @file MessageController.h
- * @brief Declares the MessageController class responsible for processing server messages.
+ * @brief Turns incoming server frames into application events.
  * @author SashexSRB
  *
- * MessageController parses incoming network payloads, interprets protocol
- * responses based on magic identifiers, and emits Qt signals so other
- * components (such as the UI or networking controller) can react
- * appropriately.
- *
- * It also maintains a cache of user profile pictures for use in the
- * message display model.
+ * Parses each payload according to its protocol magic and emits a Qt signal
+ * for it, so nothing downstream has to know the wire format. Also holds the
+ * avatar cache the message view paints from.
  */
 
 #pragma once
@@ -36,26 +32,19 @@ namespace synapsys::controller {
      * @class MessageController
      * @brief Processes incoming server messages and dispatches application events.
      *
-     * This class receives decoded network payloads from the networking layer
-     * and interprets them according to the secure protocol message types.
-     * Depending on the message type, it emits signals describing authentication
-     * results, chat messages, user updates, or system events.
-     *
-     * The handler also maintains a cache mapping usernames to profile pictures
-     * so message views can render avatars efficiently.
+     * Receives decoded payloads from the networking layer and emits signals
+     * describing authentication results, chat messages, user updates or system
+     * events. Also caches usernames against profile pictures so the message
+     * views can paint avatars without a lookup.
      */
     class MessageController : public QObject {
         Q_OBJECT
     public:
         /**
-         * @brief Constructs a MessageController instance.
-         *
-         * Initializes the handler with references to UI models used to
-         * display messages and users.
-         *
-         * @param messageModel Model responsible for storing chat messages.
-         * @param listMessages List view displaying chat messages.
-         * @param parent Optional QObject parent.
+         * @brief Builds the controller around the message view.
+         * @param messageModel Model storing the chat messages.
+         * @param listMessages The view displaying them.
+         * @param parent Qt parent object.
          */
         explicit MessageController(
             UiMessageModel* messageModel,
@@ -64,182 +53,175 @@ namespace synapsys::controller {
         );
 
         /**
-         * @brief Retrieves the cached profile picture for a user.
-         *
-         * @param username Username to look up.
-         * @return Profile picture identifier or an empty string if none exists.
+         * @brief The cached profile picture for a user.
+         * @param username The user to look up.
+         * @return Their avatar as base64, or empty if none is cached.
          */
         QString getProfilePicture(const QString& username) const;
 
         /**
-         * @brief Sets the currently active channel identifier.
-         *
-         * Used to filter incoming messages so only relevant messages are
-         * forwarded to the UI.
-         *
-         * @param id Channel identifier as a string.
+         * @brief Sets the channel incoming messages are filtered against.
+         * @param id The channel's identifier.
          */
         void setCurrentChannelId(const QString& id) { currentChannelId = id; }
 
+        /**
+         * @brief The obfuscation key for one channel.
+         * @param channelId The channel to look up.
+         * @return Its key, or 0 if none was received.
+         */
         uint32_t getChannelKey(const QString& channelId) const {
             return channelKeys.value(channelId, 0);
         }
 
-        /** @brief Decrypts and displays a chat message, scrolling the view to it. */
+        /**
+         * @brief Decrypts and displays one message, scrolling the view to it.
+         * @param msg The message to display.
+         */
         void displayChatMessage(const Message& msg);
 
         /**
-         * @brief Decrypts and displays a full page of channel history in one go.
+         * @brief Decrypts and displays a full page of history in one update.
          *
-         * Unlike calling displayChatMessage() per message, this decrypts each
-         * message first and then replaces the model contents in a single
-         * update, avoiding one model-insert + one view-scroll per message.
+         * Replaces the model contents once rather than inserting and scrolling
+         * per message.
+         *
+         * @param messages The page to display, oldest first.
          */
         void displayChatHistory(const QVector<Message>& messages);
 
         /**
-         * @brief Updates the internal profile picture cache.
-         *
-         * @param user User whose profile picture should be cached.
+         * @brief Caches one user's profile picture.
+         * @param user The user whose picture should be cached.
          */
         void updateProfilePictureCache(const User& user);
 
         /**
-         * @brief Converts server error codes to human-readable messages.
-         *
-         * @param codeOrMsg Server error code or message.
-         * @return Human-readable error message.
+         * @brief Turns a server error code into something readable.
+         * @param codeOrMsg The code, or a message to pass through unchanged.
+         * @return Text suitable for showing the user.
          */
         QString getErrorMessage(const QString& codeOrMsg);
 
     public slots:
         /**
-         * @brief Processes an incoming network message.
-         *
-         * Parses the raw payload as JSON and dispatches logic depending on
-         * the protocol magic value. Signals are emitted for the relevant
-         * application events.
-         *
-         * @param rawData Raw JSON payload received from the server.
-         * @param magic Protocol message identifier describing the payload type.
+         * @brief Parses one incoming frame and emits the signal for it.
+         * @param rawData The decrypted JSON payload.
+         * @param magic The protocol identifier describing what it is.
          */
         void processMessage(const QByteArray& rawData, quint32 magic);
 
     signals:
         /**
-         * @brief Emitted when authentication succeeds.
-         *
-         * @param user Authenticated user object.
+         * @brief Authentication succeeded.
+         * @param user The account that logged in.
          */
         void loginSuccessful(const User& user);
 
         /**
-         * @brief Emitted when authentication fails.
-         *
-         * @param error Error message describing the failure.
+         * @brief Authentication failed.
+         * @param error What the server said.
          */
         void loginFailed(const QString& error);
 
         /**
-         * @brief Emitted when registration succeeds.
-         *
-         * @param user Newly registered user.
+         * @brief Registration succeeded.
+         * @param user The account that was created.
+         * @param accountId Its user-facing account id.
+         * @param backupCodes The plaintext backup codes, issued once.
          */
         void registerSuccessful(const User& user, const QString& accountId, const QStringList& backupCodes);
 
         /**
-         * @brief Emitted when registration fails.
-         *
-         * @param error Error message describing the failure.
+         * @brief Registration failed.
+         * @param error What the server said.
          */
         void registerFailed(const QString& error);
 
         /**
-         * @brief Emitted when a user profile update succeeds.
-         *
-         * @param user Updated user object.
+         * @brief A profile update was accepted.
+         * @param user The account as it now stands.
          */
         void updateSuccessful(const User& user);
 
         /**
-         * @brief Emitted when a user profile update fails.
-         *
-         * @param error Error message describing the failure.
+         * @brief A profile update was refused.
+         * @param error What the server said.
          */
         void updateFailed(const QString& error);
 
         /**
-         * @brief Emitted when a logout or forced disconnect occurs.
-         *
-         * @param message Logout reason or informational message.
+         * @brief The session ended, by logout or by the server cutting it off.
+         * @param message Why it ended.
          */
         void logoutReceived(const QString& message);
 
         /**
-         * @brief Emitted when server is unreachable.
-         *
-         * @param message Informational message.
+         * @brief The server could not be reached.
+         * @param message What to show the user.
          */
         void serverUnreachable(const QString& message);
 
         /**
-         * @brief Emitted when a new chat message is received.
-         *
-         * @param message Chat message object.
+         * @brief A channel message arrived.
+         * @param message The message received.
          */
         void chatMessageReceived(const Message& message);
 
         /**
-         * @brief Emitted when a channel history response is received.
-         *
-         * @param channelId Identifier of the channel whose history was returned.
-         * @param messages Vector containing the historical messages.
+         * @brief A page of channel history arrived.
+         * @param channelId The channel it belongs to.
+         * @param messages The messages, oldest first.
          */
         void channelHistoryReceived(const QString &channelId, const QVector<Message> &messages);
 
         /**
-         * @brief Emitted when the user list changes.
-         *
-         * @param users JSON object containing updated user status information.
+         * @brief The roster changed.
+         * @param users The roster as it arrived, with avatars pasted back in.
          */
         void userListUpdated(const QJsonObject& users);
 
         /**
-         * @brief Emitted when the roster names avatars this client does not hold.
+         * @brief The roster names avatars this client does not hold.
          *
-         * Wired to SocketManager::requestAvatars by whoever owns both. The
-         * roster carries a content hash per user instead of the image; these
-         * are the hashes with nothing behind them yet.
+         * Wired to SocketManager::requestAvatars by whoever owns both.
+         *
+         * @param hashes The content hashes with nothing behind them yet.
          */
         void avatarsNeeded(const QStringList& hashes);
 
 
         /**
-         * @brief Emitted when a system message is received.
-         *
-         * @param message System notification text.
+         * @brief A system notice arrived.
+         * @param message The text to show.
          */
         void systemMessageReceived(const QString& message);
 
+        /**
+         * @brief A server-wide announcement arrived.
+         * @param message The text to show.
+         */
         void serverBroadcastReceived(const QString& message);
 
         /**
-         * @brief Emitted when the server returns channel ID mappings.
-         *
-         * Temporary client IDs are mapped to persistent server IDs.
-         *
-         * @param mappings Map of temporary channel IDs to real channel IDs.
+         * @brief The server assigned real ids to newly created channels.
+         * @param mappings Temporary id to real id.
          */
         void channelMappingsReceived(const QHash<QString, uint64_t>& mappings);
 
         /**
-         * @brief Emitted when the initial channel structure is loaded.
-         *
-         * @param channelsArray JSON array describing categories and channels.
+         * @brief The channel structure arrived.
+         * @param channelsArray Categories and channels, as sent.
          */
         void channelsLoaded(const QJsonArray &channelsArray);
 
+        /** @brief An account recovery was accepted. */
         void recoverySuccessful();
+
+        /**
+         * @brief An account recovery was refused.
+         * @param error What the server said.
+         */
         void recoveryFailed(const QString& error);
 
         /**
@@ -251,117 +233,421 @@ namespace synapsys::controller {
          */
         void backupCodesRegenerated(const QStringList& backupCodes);
 
-        /** @brief Regeneration was refused. The old codes are still valid. */
+        /**
+         * @brief Regeneration was refused; the old codes are still valid.
+         * @param error What the server said.
+         */
         void backupCodeRegenerationFailed(const QString& error);
 
+        /**
+         * @brief A channel message was edited.
+         * @param messageId The message that changed.
+         * @param newContent Its new text.
+         * @param channelId The channel it is in.
+         */
         void messageEdited(const QString& messageId, const QString& newContent, const QString& channelId);
+
+        /**
+         * @brief A channel message was deleted.
+         * @param messageId The message that was deleted.
+         * @param channelId The channel it was in.
+         * @param hard true if it was removed rather than tombstoned.
+         */
         void messageDeleted(const QString& messageId, const QString& channelId, bool hard);
 
+        /**
+         * @brief An older page of history arrived.
+         * @param channelId The channel it belongs to.
+         * @param messages The messages, oldest first.
+         * @param hasMore Whether further pages exist.
+         */
         void olderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
 
+        /**
+         * @brief A moderation action was carried out, or refused.
+         * @param success Whether the server carried it out.
+         * @param action Which action was requested.
+         * @param userId Who it was aimed at.
+         * @param error What the server said, when it refused.
+         */
         void userManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
+
+        /**
+         * @brief The server cut the session off.
+         * @param reasonCode Why: a kick, a ban, or a deleted account.
+         */
         void forcedDisconnectReceived(const QString& reasonCode);
 
+        /**
+         * @brief Another user started or stopped typing.
+         * @param channelId The channel they are typing in.
+         * @param username Who is typing.
+         * @param isTyping true when they started, false when they stopped.
+         */
         void typingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
 
+        /**
+         * @brief A prekey bundle arrived.
+         * @param userId The bundle's owner.
+         * @param dhPublicKey Their X25519 identity key.
+         * @param signPublicKey Their Ed25519 identity key.
+         * @param spkPublicKey Their signed prekey.
+         * @param spkSignature Their signature over that prekey.
+         * @param spkKeyId The signed prekey's id.
+         * @param hasOpk Whether a one-time prekey came with it.
+         * @param opkPublicKey The one-time prekey, if any.
+         * @param opkKeyId The one-time prekey's id, if any.
+         * @param timestampMs When the server assembled the bundle.
+         * @param serverSignature The server's signature over the bundle.
+         */
         void prekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
                                const QByteArray& spkSignature, qint64 spkKeyId,
                                bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
                                qint64 timestampMs, const QByteArray& serverSignature);
+
+        /**
+         * @brief A prekey bundle was refused.
+         * @param userId The user it was asked for.
+         * @param error Why it was refused.
+         */
         void prekeyBundleFailed(const QString& userId, const QString& error);
 
+        /**
+         * @brief A user's DM identity keys arrived.
+         * @param userId The identity's owner.
+         * @param dhPublicKey Their X25519 identity key.
+         * @param signPublicKey Their Ed25519 identity key.
+         * @param timestampMs When the server assembled the response.
+         * @param serverSignature The server's signature over it.
+         */
         void dmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, qint64 timestampMs,
                                  const QByteArray& serverSignature);
+
+        /**
+         * @brief A DM identity was refused.
+         * @param userId The user it was asked for.
+         * @param error Why it was refused.
+         */
         void dmIdentityFailed(const QString& userId, const QString& error);
 
+        /**
+         * @brief The server reported how many one-time prekeys are left.
+         * @param count Prekeys remaining in the pool.
+         */
         void prekeyCountReceived(int count);
 
+        /**
+         * @brief A direct message arrived.
+         * @param fromUserId The sender.
+         * @param header The ratchet header it arrived with.
+         * @param ciphertext The sealed text.
+         * @param nonce The nonce it was sealed with.
+         * @param timestampMs When it was sent.
+         */
         void dmMessageReceived(const QString& fromUserId, const crypto::DmRatchet::Header& header,
                             const QByteArray& ciphertext,
                             const QByteArray& nonce, qint64 timestampMs);
+
+        /**
+         * @brief A direct message was not delivered.
+         * @param toUserId The intended recipient.
+         * @param reason Why it was refused.
+         */
         void dmMessageRejected(const QString& toUserId, const QString& reason);
 
+        /**
+         * @brief A peer asked to open a DM session.
+         * @param fromUserId Who asked.
+         * @param ephemeralPublicKey Their X3DH ephemeral key.
+         * @param spkKeyId Which of our signed prekeys they used.
+         * @param hasOpk Whether they used a one-time prekey.
+         * @param opkKeyId Which one-time prekey, if any.
+         * @param ephemeral Whether they asked for no history.
+         */
         void dmRequestReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
                         qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
+
+        /**
+         * @brief A peer accepted our DM request.
+         * @param fromUserId The peer who accepted.
+         */
         void dmRequestAccepted(const QString& fromUserId);
+
+        /**
+         * @brief A peer refused our DM request.
+         * @param fromUserId The peer who refused.
+         */
         void dmRequestRejected(const QString& fromUserId);
+
+        /**
+         * @brief A peer ended a DM session.
+         * @param fromUserId The peer who ended it.
+         */
         void dmSessionEnded(const QString& fromUserId);
 
+        /**
+         * @brief An edit of a direct message arrived.
+         * @param fromUserId The sender.
+         * @param messageId The message being edited.
+         * @param header The ratchet header it arrived with.
+         * @param ciphertext The newly sealed text.
+         * @param nonce The nonce it was sealed with.
+         * @param timestampMs When the edit was made.
+         */
         void dmMessageEditReceived(const QString& fromUserId, const QString& messageId,
                             const crypto::DmRatchet::Header& header,
                             const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+
+        /**
+         * @brief A deletion of a direct message arrived.
+         * @param fromUserId The sender.
+         * @param messageId The message to delete.
+         */
         void dmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
+
+        /**
+         * @brief Several messages in a channel were deleted or moved at once.
+         * @param channelId The channel whose history changed.
+         */
         void bulkMessagesChanged(const QString& channelId);
 
     private:
         /**
-         * @brief Inserts a username/profile-picture pair into the cache if both are valid.
+         * @brief Caches one username and picture, if both are usable.
          *
-         * Shared by updateProfilePictureCache() and the bulk user-list update
-         * handler so there is a single place that owns cache-write logic.
+         * The single place the cache is written, shared by the per-user and
+         * roster paths.
          *
-         * @param username Username to cache.
-         * @param profilePicture Profile picture identifier to associate with the user.
+         * @param username The user to cache against.
+         * @param profilePicture Their avatar as base64.
          */
         void cacheProfilePicture(const QString& username, const QString& profilePicture);
 
-        // --- Per-message-type handlers, dispatched from processMessage(). ---
-        // Each corresponds to one (or a shared pair of) magic value(s) from
-        // the original switch statement; splitting them out keeps
-        // processMessage() a short dispatcher and makes each protocol
-        // response independently readable/testable.
+        // One handler per protocol magic, dispatched from processMessage().
 
+        /**
+         * @brief Reads a login result and emits success or failure.
+         * @param obj The parsed payload.
+         */
         void handleLoginResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a registration result and emits success or failure.
+         * @param obj The parsed payload.
+         */
         void handleRegisterResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a profile update result and emits success or failure.
+         * @param obj The parsed payload.
+         */
         void handleUpdateResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a recovery result and emits success or failure.
+         * @param obj The parsed payload.
+         */
         void handleRecoveryResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a backup-code regeneration result.
+         * @param obj The parsed payload.
+         */
         void handleBackupRegenerateResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads one incoming channel message.
+         * @param obj The parsed payload.
+         */
         void handleChatMessage(const QJsonObject& obj);
+
+        /**
+         * @brief Reads an edit made to a channel message.
+         * @param obj The parsed payload.
+         */
         void handleMessageEditBroadcast(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a deletion of a channel message.
+         * @param obj The parsed payload.
+         */
         void handleMessageDeleteBroadcast(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a page of channel history, new or older.
+         * @param obj The parsed payload.
+         */
         void handleChannelHistory(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a single user's presence change.
+         * @param obj The parsed payload.
+         */
         void handleUserStatusUpdate(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a full roster and asks for any avatars it names.
+         * @param obj The parsed payload.
+         */
         void handleUserListUpdate(const QJsonObject& obj);
+
+        /**
+         * @brief Stores the avatar images the server sent back.
+         * @param obj The parsed payload.
+         */
         void handleAvatarResponse(const QJsonObject& obj);
+
 
         /**
          * @brief Emits the last roster with every avatar this client can supply.
          *
-         * The roster arrives naming avatars by hash. Everything downstream -
-         * the users tree, the message delegate, the picture cache - still works
-         * in base64, so the images are pasted back in here, from the on-disk
-         * store, and nothing below this point had to learn about hashes.
-         *
-         * Called again when a fetch lands, which is what makes a picture appear
-         * without waiting for the next presence change.
+         * The roster names avatars by hash; everything downstream still works
+         * in base64, so the images are pasted back in here and nothing below
+         * this point had to learn about hashes. Called again when a fetch
+         * lands, so a picture appears without waiting for the next roster.
          */
         void emitResolvedUserList();
+        /**
+         * @brief Reads the channel structure, or the ids assigned to new channels.
+         * @param obj The parsed payload.
+         */
         void handleChannelResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads the outcome of a moderation action.
+         * @param obj The parsed payload.
+         */
         void handleUserManagementActionResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads another user's typing state.
+         * @param obj The parsed payload.
+         */
         void handleTypingIndicator(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a system notice.
+         * @param obj The parsed payload.
+         */
         void handleSystemMessage(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a server-wide announcement.
+         * @param obj The parsed payload.
+         */
         void handleServerBroadcast(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a logout notice, which is plain text rather than JSON.
+         * @param rawData The payload as it arrived.
+         */
         void handleLogout(const QByteArray& rawData);
+
+        /**
+         * @brief Reads an unreachable-server notice, which is plain text.
+         * @param rawData The payload as it arrived.
+         */
         void handleServerUnreachable(const QByteArray& rawData);
+
+        /**
+         * @brief Reads the reason the server cut the session off.
+         * @param obj The parsed payload.
+         */
         void handleForcedDisconnect(const QJsonObject& obj);
+
+        /**
+         * @brief Logs a frame no handler claims.
+         * @param magic The protocol identifier that arrived.
+         * @param obj The parsed payload.
+         */
         void handleUnhandledMagic(quint32 magic, const QJsonObject& obj);
+
+        /**
+         * @brief Reads a peer's prekey bundle, or the refusal.
+         * @param obj The parsed payload.
+         */
         void handlePrekeyBundleResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a peer's DM identity keys, or the refusal.
+         * @param obj The parsed payload.
+         */
         void handleDmIdentityResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads the server's half of the session handshake.
+         * @param obj The parsed payload.
+         */
         void handleHandshakeInit(const QJsonObject& obj);
+
+        /**
+         * @brief Reads how many one-time prekeys the server has left.
+         * @param obj The parsed payload.
+         */
         void handlePrekeyCountResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads one incoming direct message.
+         * @param obj The parsed payload.
+         */
         void handleDmMessageReceive(const QJsonObject& obj);
+
+        /**
+         * @brief Reads the delivery acknowledgement for a direct message.
+         * @param obj The parsed payload.
+         */
         void handleDmMessageSendResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads an incoming request to open a DM session.
+         * @param obj The parsed payload.
+         */
         void handleDmRequest(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a peer's acceptance of our DM request.
+         * @param obj The parsed payload.
+         */
         void handleDmRequestAccept(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a peer's refusal of our DM request.
+         * @param obj The parsed payload.
+         */
         void handleDmRequestReject(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a peer closing a DM session.
+         * @param obj The parsed payload.
+         */
         void handleDmSessionEnd(const QJsonObject& obj);
+
+        /**
+         * @brief Reads an edit of a direct message.
+         * @param obj The parsed payload.
+         */
         void handleDmMessageEditReceive(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a deletion of a direct message.
+         * @param obj The parsed payload.
+         */
         void handleDmMessageDeleteReceive(const QJsonObject& obj);
+
+        /**
+         * @brief Reads a bulk delete or move of channel messages.
+         * @param obj The parsed payload.
+         */
         void handleBulkMessagesBroadcast(const QJsonObject& obj);
 
-        /** @brief Shared decrypt step used by both displayChatMessage() and displayChatHistory(). */
+
+        /**
+         * @brief The decrypt step both display paths share.
+         * @param msg The message as it arrived.
+         * @return The same message with its content decrypted.
+         */
         Message decryptForDisplay(const Message& msg) const;
 
         /** @brief Model storing chat messages displayed in the UI. */
@@ -376,7 +662,7 @@ namespace synapsys::controller {
         /** @brief Identifier of the currently active channel. */
         QString currentChannelId;
 
-        /** @brief Per-channel NCCrypt keys received at login. channelId → key */
+        /** @brief Per-channel obfuscation keys, received at login. */
         QHash<QString, uint32_t> channelKeys;
 
         /**
@@ -390,9 +676,8 @@ namespace synapsys::controller {
         /**
          * @brief Avatar hashes already asked for on this connection.
          *
-         * The stop condition. A hash the server has no row for is answered with
-         * silence, and without this the next roster would ask for it again, and
-         * the one after that.
+         * The stop condition: a hash the server has no row for is answered with
+         * silence, so without this every roster would ask for it again.
          */
         QSet<QString> requestedAvatars;
     };

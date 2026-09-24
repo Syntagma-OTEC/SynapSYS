@@ -1,6 +1,6 @@
 /**
-* @file UiMessageView.h
- * @brief Custom QListView that ensures items recalc their size on resize.
+ * @file UiMessageView.h
+ * @brief List view that re-measures its items whenever it is resized.
  * @author SashexSRB
  */
 
@@ -10,26 +10,16 @@
 
 /**
  * @class UiMessageView
- * @brief A QListView subclass that triggers layout recalculation when resized.
- *
- * This is useful for dynamically sized message items, ensuring
- * that the delegate's sizeHint is applied correctly when the view resizes.
+ * @brief Forces a relayout on resize, so wrapped message heights stay correct.
  */
 class UiMessageView : public QListView {
     Q_OBJECT
 public:
-    /**
-    * @brief Inherit constructors from QListView.
-    */
     using QListView::QListView;
 protected:
     /**
-     * @brief Reimplemented resize event handler.
-     *
-     * Forces the view to recalculate the layout of all items,
-     * ensuring that dynamic size hints (e.g., message height) are applied.
-     *
-     * @param event Pointer to the resize event.
+     * @brief Re-measures every item after the view changes width.
+     * @param event The resize event.
      */
     void resizeEvent(QResizeEvent* event) override;
 };

@@ -162,9 +162,7 @@ void TestLocalVault::wipeAccountFiles() {
         QFile::remove(dir.absoluteFilePath(name));
 }
 
-// ---------------------------------------------------------------------------
-// The envelope
-// ---------------------------------------------------------------------------
+// --- The envelope ---
 
 void TestLocalVault::sealOpenRoundTrip() {
     const QByteArray key = freshSessionKey();
@@ -190,9 +188,7 @@ void TestLocalVault::openRejectsTruncatedCiphertext() {
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::open(key, envelope));
 }
 
-// ---------------------------------------------------------------------------
-// Unlocking and re-keying
-// ---------------------------------------------------------------------------
+// --- Unlocking and re-keying ---
 
 void TestLocalVault::unlockCreatesVaultAndIsStable() {
     QVERIFY(!LocalVault::exists(kAccount));
@@ -240,9 +236,7 @@ void TestLocalVault::rekeyLeavesTheFileIntactWhenItThrows() {
     QCOMPARE(after.masterKey, before);
 }
 
-// ---------------------------------------------------------------------------
-// The regression test
-// ---------------------------------------------------------------------------
+// --- The regression test ---
 
 void TestLocalVault::passwordChangeKeepsStoresReadable() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
@@ -265,9 +259,7 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
     QCOMPARE(loaded.ephemeral, false);
 }
 
-// ---------------------------------------------------------------------------
-// Backup-code wraps - the path that preserves data
-// ---------------------------------------------------------------------------
+// --- Backup-code wraps - the path that preserves data ---
 
 void TestLocalVault::backupCodeSecretIsNormalisedAndSeparated() {
     const QString canonical = LocalVault::backupCodeSecret(QStringLiteral("ABCDE-FGHIJ"));
@@ -367,9 +359,7 @@ void TestLocalVault::regeneratingCodesReplacesEveryWrap() {
     QCOMPARE(LocalVault::unlock(kAccount, kSecret2).masterKey, masterKey);
 }
 
-// ---------------------------------------------------------------------------
-// purge - the path that destroys data, on purpose
-// ---------------------------------------------------------------------------
+// --- purge - the path that destroys data, on purpose ---
 
 void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
@@ -394,9 +384,7 @@ void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     QVERIFY(fresh.masterKey != masterKey);
 }
 
-// ---------------------------------------------------------------------------
-// Migration off the pre-vault format
-// ---------------------------------------------------------------------------
+// --- Migration off the pre-vault format ---
 
 void TestLocalVault::migratesLegacyStoreFiles() {
     const QString path = LocalVault::dataDir() + "/dm_identity_" + kAccount + ".json";

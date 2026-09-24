@@ -16,10 +16,7 @@ using synapsys::model::Message;
 
 /**
  * @class UiMessageModel
- * @brief QAbstractListModel subclass representing a list of chat messages.
- *
- * Provides roles for username, message content, timestamp, and profile picture,
- * and manages a cache of profile pictures.
+ * @brief Holds the messages on screen and the avatars they are painted with.
  */
 class UiMessageModel : public QAbstractListModel {
     Q_OBJECT
@@ -30,6 +27,8 @@ public:
      * @param parent Optional parent QObject.
      */
     explicit UiMessageModel(QObject *parent = nullptr);
+
+    /** @brief Flushes any pending avatar-cache write before going away. */
     ~UiMessageModel() override;
 
     /**
@@ -37,32 +36,32 @@ public:
      * @brief Roles for accessing message data.
      */
     enum Roles {
-        UsernameRole = Qt::UserRole + 1,    ///< Username of the message sender
-        ContentRole,                        ///< Text content of the message
-        TimestampRole,                      ///< Timestamp string of the message
-        ProfilePictureRole,                 ///< Base64 or path of sender's profile picture
-        MessageIdRole,                      ///< Snowflake ID of the message
-        EditedRole,                         ///< bool whether message was edited
-        DeletedRole,                        ///< bool whether message was soft-deleted
-        AuthorRoleRole                      ///< role string
+        UsernameRole = Qt::UserRole + 1,    ///< Display name of the sender.
+        ContentRole,                        ///< The message text.
+        TimestampRole,                      ///< When it was sent, formatted.
+        ProfilePictureRole,                 ///< The sender's avatar as base64.
+        MessageIdRole,                      ///< The message's snowflake id.
+        EditedRole,                         ///< Whether it has been edited.
+        DeletedRole,                        ///< Whether it is a tombstone.
+        AuthorRoleRole                      ///< The sender's role name.
     };
 
     /**
-     * @brief Returns the number of messages in the model.
-     * @param parent Unused.
-     * @return Number of rows (messages) in the model.
+     * @brief How many messages the model holds.
+     * @param parent Unused; the model is flat.
+     * @return The row count.
      */
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
 
     /**
-     * @brief Retrieves the current profile picture cache.
-     * @return Map from username to cached profile picture string.
+     * @brief The avatar cache as it currently stands.
+     * @return Username to base64 avatar.
      */
     QMap<QString, QString> profilePictureCacheMap() const;
 
     /**
-     * @brief Updates the profile picture cache.
-     * @param cache Map from username to profile picture string to update.
+     * @brief Replaces the avatar cache.
+     * @param cache Username to base64 avatar.
      */
     void setProfilePictureCache(const QMap<QString, QString>& cache);
 
@@ -70,85 +69,96 @@ public:
     /**
      * @brief Supplies the current display name for each user id.
      *
-     * Messages store the name their author had when they sent them, so without
-     * this a rename leaves every message already on screen showing the old name
-     * and - because the avatar is looked up by name - the old picture too.
-     * Resolving through the user id instead means a rename updates the whole
-     * loaded history at once.
+     * Messages store the name their author had when they sent them, so
+     * resolving through the user id is what makes a rename update the whole
+     * loaded history at once, avatars included.
+     *
+     * @param namesByUserId Current display name per user id.
      */
     void setUserNames(const QHash<quint64, QString>& namesByUserId);
+
     /**
-     * @brief Returns message data for a given role.
-     * @param index Model index of the message.
-     * @param role Role for which data is requested.
-     * @return QVariant containing the requested data, or invalid if index/role invalid.
+     * @brief The data for one message and role.
+     * @param index The message wanted.
+     * @param role The data role wanted.
+     * @return The value, or an invalid variant.
      */
     QVariant data(const QModelIndex &index, int role) const override;
 
     /**
-     * @brief Adds a new message to the model.
-     * @param msg Message to append.
+     * @brief Appends one message.
+     * @param msg The message to add.
      */
     void addMessage(const Message &msg);
 
     /**
      * @brief Replaces the whole message list in one operation.
      *
-     * Used for bulk history loads instead of clear() + addMessage() in a
-     * loop, which does one beginInsertRows/endInsertRows per message and
-     * gets very slow for a channel with real history depth.
+     * Used for history loads, where inserting row by row is far slower.
+     *
+     * @param messages The messages to show, oldest first.
      */
     void setMessages(const QList<Message>& messages);
 
-    /**
-     * @brief Clears all messages from the model.
-     */
+    /** @brief Removes every message from the model. */
     void clear();
 
-    /**
-     * @brief Loads the profile picture cache from file.
-     */
+    /** @brief Reads the avatar cache from disk. */
     void loadProfilePictureCache();
 
-    /**
-     * @brief Saves the current profile picture cache to file.
-     */
+    /** @brief Writes the avatar cache to disk. */
     void saveProfilePictureCache();
 
-    /**
-     * @brief Refreshes all views to show updated profile pictures.
-     */
+    /** @brief Tells the views to repaint with the current avatars. */
     void refreshProfilePictures();
 
-    /** @brief Prepends older messages (pagination — scroll up). */
+    /**
+     * @brief Prepends an older page of history.
+     * @param messages The messages to add, oldest first.
+     */
     void prependMessages(const QList<Message>& messages);
 
-    /** @brief Updates message content and marks as edited. */
+    /**
+     * @brief Rewrites one message's text and marks it edited.
+     * @param messageId The message to change.
+     * @param newContent Its new text.
+     */
     void editMessage(const QString& messageId, const QString& newContent);
 
-    /** @brief Marks message as deleted (soft) or removes it (hard). */
+    /**
+     * @brief Tombstones a message, or removes it outright.
+     * @param messageId The message to delete.
+     * @param hard true to remove the row, false to leave a tombstone.
+     */
     void deleteMessage(const QString& messageId, bool hard);
 
-    /** @brief Returns the ID of the oldest visible message for pagination. */
+    /**
+     * @brief The oldest message currently loaded, for pagination.
+     * @return Its id, empty if the model has no messages.
+     */
     QString oldestMessageId() const;
 
 
 private:
-    /** @brief List of chat messages. */
+    /** @brief The messages on screen, oldest first. */
     QList<Message> m_messages;
 
-    /** @brief Cache for username -> profile picture. QHash: lookup order never matters here. */
+    /** @brief Avatar per username, as base64. */
     QHash<QString, QString> profilePictureCache;
 
     /** @brief Current display name per user id; see setUserNames(). */
     QHash<quint64, QString> currentNameByUserId_;
 
     /**
-     * @brief The name to show for @p msg - current if we know it, stored otherwise.
+     * @brief The name to show for one message.
+     * @param msg The message to name the author of.
+     * @return The author's current name, or the stored one if it is unknown.
      */
     QString displayNameFor(const Message& msg) const;
 
-    /** @brief Debounces disk writes so a burst of user-list updates results in one write, not N. */
+    /** @brief Debounces disk writes, so a burst of roster updates costs one. */
     QTimer* m_saveTimer;
+
+    /** @brief Restarts the debounce timer, deferring the next cache write. */
     void scheduleProfilePictureCacheSave();
 };

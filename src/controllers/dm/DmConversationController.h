@@ -3,10 +3,9 @@
  * @brief Owns the DM conversation list and the on-screen conversation view state.
  * @author SashexSRB
  *
- * Responsibility: the DmConversationsModel (sidebar list), switching the
- * message view into/out of a DM conversation, the ephemeral-session divider,
- * loading persisted history, and the composer's enabled/placeholder state for
- * whichever conversation is currently on screen.
+ * Owns the sidebar list model, switching the message view into and out of a
+ * DM, the ephemeral-session divider, loading persisted history, and the
+ * composer's state for whichever conversation is on screen.
  */
 
 #pragma once
@@ -34,6 +33,14 @@ class UiController;
 class DmConversationController : public QObject {
     Q_OBJECT
 public:
+    /**
+     * @brief Builds the controller and its list model.
+     * @param session The per-login session state.
+     * @param messageController Parses server frames and emits application events.
+     * @param uiController Manages page switching and the UI models.
+     * @param ui Qt Designer UI pointer for direct widget access.
+     * @param parent Qt parent object.
+     */
     explicit DmConversationController(
         session::ClientSession* session,
         MessageController*      messageController,
@@ -42,61 +49,144 @@ public:
         QObject*                parent = nullptr
     );
 
-    /** @brief Connects to the DM view's list-relevant signals and the roster. Call once. */
+    /** @brief Connects the DM view's list signals and the roster. Call once. */
     void connectSignals();
 
+    /**
+     * @brief The model backing the conversation list.
+     * @return The model, owned by this controller.
+     */
     DmConversationsModel* model() const { return model_; }
 
 public slots:
+    /**
+     * @brief Shows a DM conversation in the message view.
+     * @param peerUserId The conversation to open.
+     */
     void switchToDmConversation(const QString& peerUserId);
+
+    /** @brief Re-evaluates whether the composer should be enabled. */
     void refreshDmComposerState();
 
-    /** @brief Reacts to DmSessionController::conversationUpsertRequested. */
+    /**
+     * @brief Creates or updates one conversation row.
+     * @param peerUserId The conversation's peer.
+     * @param displayName The name to show.
+     * @param state The session state to show.
+     * @param ephemeral Whether the conversation keeps no history.
+     */
     void onConversationUpsertRequested(const QString& peerUserId, const QString& displayName,
                                         DmConversationsModel::SessionState state, bool ephemeral);
-    /** @brief Reacts to DmSessionController::conversationSessionStateChanged. */
+
+    /**
+     * @brief Updates one conversation's session state.
+     * @param peerUserId The conversation's peer.
+     * @param state The state to show.
+     */
     void onConversationSessionStateChanged(const QString& peerUserId, DmConversationsModel::SessionState state);
-    /** @brief Reacts to DmSessionController::conversationVerifiedChanged. */
+
+    /**
+     * @brief Updates one conversation's verified badge.
+     * @param peerUserId The conversation's peer.
+     * @param verified Whether the safety number was confirmed.
+     */
     void onConversationVerifiedChanged(const QString& peerUserId, bool verified);
-    /** @brief Reacts to DmSessionController::conversationRemoved. */
+
+    /**
+     * @brief Removes a conversation, falling back to a channel if it was open.
+     * @param peerUserId The conversation to remove.
+     */
     void onConversationRemoved(const QString& peerUserId);
-    /** @brief Reacts to DmSessionController::conversationDismissed. */
+
+    /**
+     * @brief Removes a conversation, leaving the view blank if it was open.
+     * @param peerUserId The conversation to remove.
+     */
     void onConversationDismissed(const QString& peerUserId);
-    /** @brief Reacts to DmSessionController::dmSessionEstablished. */
+
+    /**
+     * @brief Marks a conversation usable and shows its divider if needed.
+     * @param peerUserId The conversation's peer.
+     * @param ephemeral Whether the conversation keeps no history.
+     */
     void onDmSessionEstablished(const QString& peerUserId, bool ephemeral);
-    /** @brief Reacts to DmMessageController::lastMessagePreviewChanged. */
+
+    /**
+     * @brief Updates one conversation row's preview line.
+     * @param peerUserId The conversation's peer.
+     * @param preview The text to show under its name.
+     * @param markUnread Whether the row should be marked unread.
+     */
     void onLastMessagePreviewChanged(const QString& peerUserId, const QString& preview, bool markUnread);
-    /** @brief Reacts to DmMessageController::composerRefreshNeeded. */
+
+    /**
+     * @brief Re-evaluates the composer for one conversation.
+     * @param peerUserId The conversation affected.
+     */
     void onComposerRefreshNeeded(const QString& peerUserId);
 
 signals:
     /**
-     * @brief The conversation that was just removed was the one on screen —
-     *        the caller (AppController, until channel selection is its own
-     *        controller) should switch to a fallback channel.
+     * @brief The removed conversation was the one on screen.
+     *
+     * The composition root should switch to a fallback channel.
      */
     void needsChannelFallback();
 
 private slots:
+    /**
+     * @brief Confirms, then deletes one conversation's stored history.
+     * @param peerUserId The conversation to clear.
+     */
     void onDeleteHistoryRequested(const QString& peerUserId);
+
+    /** @brief Refreshes names and presence after a roster update. */
     void onUsersRosterChanged();
 
 private:
+    /**
+     * @struct PeerPresence
+     * @brief What the roster says about one peer.
+     */
     struct PeerPresence {
-        bool found = false;
-        bool online = false;
-        bool mailboxEnabled = true;
+        bool found = false;         ///< Whether the roster has an entry at all.
+        bool online = false;        ///< Whether they are connected.
+        bool mailboxEnabled = true; ///< Whether they accept messages while offline.
     };
 
+    /** @brief The per-login session state. */
     session::ClientSession* session_;
+
+    /** @brief Parses server frames and emits application events. */
     MessageController*      messageController_;
+
+    /** @brief Manages page switching and the UI models. */
     UiController*           uiController_;
+
+    /** @brief Qt Designer UI pointer for direct widget access. */
     Ui::MainWindow*         ui_;
 
+    /** @brief Model backing the conversation list, owned here. */
     DmConversationsModel* model_;
 
+    /**
+     * @brief Appends a divider row to the message view.
+     * @param text The label to show on it.
+     */
     void insertDivider(const QString& text);
+
+    /**
+     * @brief The display name for a user id.
+     * @param userId The user to name.
+     * @return Their username, or the id itself if the roster has no entry.
+     */
     QString usernameForUserId(const QString& userId) const;
+
+    /**
+     * @brief What the roster says about one peer.
+     * @param userId The user to look up.
+     * @return Their presence, with found false if there is no entry.
+     */
     PeerPresence presenceForUserId(const QString& userId) const;
 };
 

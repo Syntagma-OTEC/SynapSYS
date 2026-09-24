@@ -1,7 +1,10 @@
 /**
  * @file AuthUtils.h
- * @brief Utilities for hashing, processing, and validating user passwords using SHA-256.
+ * @brief Client-side password hashing and validation.
  * @author SashexSRB
+ *
+ * The plaintext password never leaves the device. What the server receives,
+ * stores under Argon2, and compares against is the SHA-256 computed here.
  */
 
 #pragma once
@@ -11,7 +14,7 @@
 #include "src/utils/CoreUtils.h"
 
 /**
- * @brief Hashes a password using SHA-256
+ * @brief Hashes a password using SHA-256.
  * @param password The plain text password to hash.
  * @return Hexadecimal string of the SHA-256 hash of the password.
  */
@@ -24,7 +27,7 @@ inline std::string hashPassword(const std::string& password) {
 }
 
 /**
- * @brief Processes a password by trimming whitespace and hashing it.
+ * @brief Trims whitespace from a password and hashes it.
  * @param password The plain text password to process.
  * @return Hexadecimal string of the SHA-256 hash of the trimmed password.
  */
@@ -34,13 +37,11 @@ inline std::string processPassword(const std::string& password) {
 }
 
 /**
- * @brief Validates a password by comparing a provided hash with the stored hash.
- * @param providedHash The SHA-256 hash of the passsword entered by the user.
+ * @brief Compares a provided password hash with a stored one.
+ * @param providedHash The SHA-256 hash of the password entered by the user.
  * @param storedHash The stored SHA-256 hash from the database.
- * @retval true Hashes match.
- * @retval false Hashes don't match
+ * @return true if the hashes match.
  */
 inline bool validateUser(const std::string& providedHash, const std::string& storedHash) {
     return providedHash == storedHash;
 }
-

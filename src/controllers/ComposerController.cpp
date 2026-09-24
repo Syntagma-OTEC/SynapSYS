@@ -53,9 +53,8 @@ void ComposerController::connectSignals() {
     connect(ui_->inputMessage, &DynQTextEdit::escapePressed,
             this, &ComposerController::cancelMessageEdit);
 
-    // The composer grows and shrinks with its content, which changes how much
-    // room the message list has — re-lay it out and keep the newest message
-    // in view. Scoped to listMessages so the connection dies with the view.
+    // The composer's height changes how much room the message list has, so
+    // re-lay it out and keep the newest message in view.
     connect(ui_->inputMessage, &DynQTextEdit::geometryAdjusted,
             ui_->listMessages, [this] {
                 ui_->listMessages->doItemsLayout();
@@ -80,16 +79,13 @@ void ComposerController::connectSignals() {
     connect(uiController_, &UiController::deleteMessageRequested,
             this, &ComposerController::confirmAndDeleteMessage);
 
-    // Changing channel abandons an in-progress edit — the message being
+    // Changing channel abandons an in-progress edit, the message being
     // edited isn't on screen any more.
     connect(channelController_, &ChannelController::composerResetRequested,
             this, &ComposerController::cancelMessageEdit);
 }
 
-// -----------------------------------------------------------------------------
-// Send / edit dispatch — the one question this class exists to answer:
-// is a DM peer selected, or are we in a channel?
-// -----------------------------------------------------------------------------
+// --- Send and edit dispatch: is a DM peer selected, or are we in a channel? ---
 
 void ComposerController::sendMessage() {
     if (!socketManager_->isConnected()) {
@@ -148,9 +144,7 @@ void ComposerController::confirmAndDeleteMessage(const QModelIndex& index) {
         channelController_->sendMessageDelete(messageId, QString::number(session_->currentChannelId()));
 }
 
-// -----------------------------------------------------------------------------
-// Edit state
-// -----------------------------------------------------------------------------
+// --- Edit state ---
 
 void ComposerController::beginMessageEdit(const QModelIndex& index) {
     if (!index.isValid()) return;

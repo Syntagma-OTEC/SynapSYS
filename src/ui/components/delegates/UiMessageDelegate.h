@@ -1,6 +1,6 @@
 /**
-* @file UiMessageDelegate.h
- * @brief Custom item delegate for rendering chat messages with avatars, usernames, timestamps, and content.
+ * @file UiMessageDelegate.h
+ * @brief Paints one chat message: avatar, username, timestamp and wrapped content.
  * @author SashexSRB
  */
 
@@ -17,7 +17,7 @@
 
 /**
  * @class UiMessageDelegate
- * @brief Custom delegate to render messages in a QListView with styled avatars, usernames, timestamps, and wrapped text content.
+ * @brief Draws messages in the message list, with hover actions and bulk-select.
  */
 class UiMessageDelegate : public QStyledItemDelegate {
     Q_OBJECT
@@ -26,103 +26,198 @@ public:
     using QStyledItemDelegate::QStyledItemDelegate;
 
     /**
-     * @brief Paints a single message item including avatar, username, timestamp, and message content.
-     *
-     * @param painter Pointer to the QPainter used for drawing.
-     * @param option Style options for the view item.
-     * @param index Model index representing the message item.
+     * @brief Paints one message row.
+     * @param painter The painter to draw with.
+     * @param option Style options for the row.
+     * @param index The message being drawn.
      */
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 
     /**
-     * @brief Calculates the size hint for a message item.
-     *
-     * Determines the height of the item based on avatar size, text metrics for username and content,
-     * and padding, so that the view can properly layout the item.
-     *
-     * @param option Style options for the view item.
-     * @param index Model index representing the message item.
-     * @return QSize Suggested size for the message item.
+     * @brief The height one message row needs once its content is wrapped.
+     * @param option Style options for the row.
+     * @param index The message being measured.
+     * @return The suggested size.
      */
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 
     /**
- * @brief Sets the username of the currently logged-in user.
- *        Used to show edit/delete buttons only on own messages.
- */
+     * @brief Records who is logged in, so edit appears only on own messages.
+     * @param username The logged-in account's display name.
+     */
     void setCurrentUsername(const QString& username) { currentUsername_ = username; }
 
     /**
-     * @brief Sets the role of the currently logged-in user.
-     *        Admins see delete on all messages.
+     * @brief Records the logged-in role; administrators see delete everywhere.
+     * @param role The role name, lowercase.
      */
     void setCurrentRole(const QString& role) { currentRole_ = role; }
 
     /**
-     * @brief Sets the index currently being hovered.
-     *        Called from the view's mouseMoveEvent.
+     * @brief Records which row the cursor is over.
+     * @param index The row being hovered.
      */
     void setHoveredIndex(const QModelIndex& index) { hoveredIndex_ = index; }
 
+    /**
+     * @brief Tells the delegate whether it is drawing a DM or a channel.
+     * @param isDm true when the view is showing a direct message conversation.
+     */
     void setDmContext(bool isDm) { isDmContext_ = isDm; }
 
+    /**
+     * @brief Shows or hides the multi-select checkboxes.
+     * @param active true to draw them.
+     */
     void setBulkModeActive(bool active) { bulkModeActive_ = active; }
+
+    /**
+     * @brief Points the delegate at the set of ticked messages.
+     * @param checkedIds The set, owned by the caller and outliving this delegate.
+     */
     void setCheckedIds(const QSet<QString>* checkedIds) { checkedIds_ = checkedIds; }
 
-    /** @brief Currently hovered index, so callers can repaint just the old + new rows */
+    /**
+     * @brief The row the cursor is over.
+     * @return Its index, so callers can repaint just the old and new rows.
+     */
     QModelIndex hoveredIndex() const {return hoveredIndex_;}
 
     signals:
+    /**
+     * @brief The edit button was clicked.
+     * @param index The message to edit.
+     */
     void editRequested(const QModelIndex& index);
+
+    /**
+     * @brief The delete button was clicked.
+     * @param index The message to delete.
+     */
     void deleteRequested(const QModelIndex& index);
+
+    /**
+     * @brief A multi-select checkbox was clicked.
+     * @param index The message whose checkbox changed.
+     */
     void checkToggled(const QModelIndex& index);
 
 protected:
+    /**
+     * @brief Handles clicks on the hover buttons and the checkbox.
+     * @param event The event being delivered.
+     * @param model The model behind the view.
+     * @param option Style options for the row.
+     * @param index The row the event landed on.
+     * @return true if the event was consumed here.
+     */
     bool editorEvent(QEvent* event, QAbstractItemModel* model,
                      const QStyleOptionViewItem& option,
                      const QModelIndex& index) override;
 
 private:
+    /** @brief Display name of the logged-in account. */
     QString     currentUsername_;
+
+    /** @brief Role of the logged-in account, lowercase. */
     QString     currentRole_;
+
+    /** @brief The row the cursor is over. */
     QModelIndex hoveredIndex_;
 
-    // shared layout/width computation so sizeHint() and paint() agree exactly
+    /**
+     * @brief The text width available for content in a row.
+     *
+     * Shared by sizeHint() and paint() so the two cannot disagree.
+     *
+     * @param rect The row's rectangle.
+     * @return The usable width in pixels.
+     */
     int availableContentWidth(const QRect& rect) const;
+
+    /**
+     * @brief The font one row's content is drawn in.
+     * @param option Style options for the row.
+     * @param isDeleted Whether the message is a tombstone, drawn in italics.
+     * @return The font to use.
+     */
     QFont contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const;
 
     /**
-     * @brief One entry per distinct (message, width) layout.
+     * @struct CachedLayout
+     * @brief One laid-out message, keyed by message id and width.
      *
-     * A single-slot cache isn't enough here: one viewport repaint paints
-     * every visible row in sequence, so a "most recently laid out" slot
-     * gets overwritten by the next row before it's ever reused — every row
-     * in the viewport ends up a guaranteed cache miss on every repaint.
-     * Keying by message ID (stable across row-index shifts from prepend/
-     * insert) and width lets every visible row's layout actually survive
-     * across repeated repaints — the common case while scrolling or hovering,
-     * where the same rows get repainted many times with nothing changed.
+     * One repaint paints every visible row in turn, so a single-slot cache
+     * would be overwritten before it was ever reused. Keying by message id
+     * keeps a layout alive across the repeated repaints of scrolling.
      */
     struct CachedLayout {
-        QString content;
-        QFont font;
-        QSize size;
-        QTextLayout layout;
+        QString content;    ///< The text this layout was built from.
+        QFont font;         ///< The font it was built with.
+        QSize size;         ///< Its measured size.
+        QTextLayout layout; ///< The positioned lines themselves.
     };
+
+    /**
+     * @brief The cached layout for a row, building it if it is not there.
+     * @param index The message being laid out.
+     * @param content Its text.
+     * @param font The font to lay it out in.
+     * @param availableWidth The width to wrap to.
+     * @return The cached layout, owned by the cache.
+     */
     CachedLayout* ensureContentLayout(const QModelIndex& index, const QString& content, const QFont& font, int availableWidth) const;
+
+    /** @brief Laid-out messages, by message id and width. */
     mutable QCache<QString, CachedLayout> m_layoutCache{300};
 
-    // Returns the rect for the edit button
+    /**
+     * @brief Where the edit button sits in a row.
+     * @param itemRect The row's rectangle.
+     * @return The button's rectangle.
+     */
     QRect editButtonRect(const QRect& itemRect) const;
-    // Returns the rect for the delete button
+
+    /**
+     * @brief Where the delete button sits in a row.
+     * @param itemRect The row's rectangle.
+     * @return The button's rectangle.
+     */
     QRect deleteButtonRect(const QRect& itemRect) const;
 
+    /**
+     * @brief Whether the logged-in account may edit a message.
+     * @param index The message to check.
+     * @return true only for their own messages.
+     */
     bool canEdit(const QModelIndex& index) const;
+
+    /**
+     * @brief Whether the logged-in account may delete a message.
+     * @param index The message to check.
+     * @return true for their own messages, or any if they moderate.
+     */
     bool canDelete(const QModelIndex& index) const;
+
+    /** @brief True when the view is showing a direct message conversation. */
     bool isDmContext_ = false;
 
+    /** @brief True while the multi-select checkboxes are drawn. */
     bool bulkModeActive_ = false;
+
+    /** @brief The ticked messages, owned by UiController. */
     const QSet<QString>* checkedIds_ = nullptr;
+
+    /**
+     * @brief How far rows shift right to make room for the checkboxes.
+     * @return The offset in pixels, zero when multi-select is off.
+     */
     int leftOffset() const { return bulkModeActive_ ? 28 : 0; }
+
+    /**
+     * @brief Where the multi-select checkbox sits in a row.
+     * @param itemRect The row's rectangle.
+     * @return The checkbox's rectangle.
+     */
     QRect checkboxRect(const QRect& itemRect) const;
 };

@@ -21,9 +21,8 @@ namespace {
     constexpr auto  kWrapPassword = "password";
     constexpr auto  kWrapBackup   = "backup";
 
-    // Domain separator, versioned so a future change to the derivation can be
-    // told apart from this one rather than silently producing wraps that no
-    // longer open.
+    // Versioned, so a future change to the derivation is distinguishable rather
+    // than silently producing wraps that no longer open.
     constexpr auto  kBackupDomain = "synapsys-dm-vault-backup-v1";
 
     QByteArray b64(const QJsonObject& obj, const char* key) {
@@ -35,9 +34,7 @@ namespace {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Unlocking
-// ---------------------------------------------------------------------------
+// --- Unlocking ---
 
 LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret) {
     Unlocked result;
@@ -48,24 +45,19 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
 
         result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret);
         if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
-            // Migration is idempotent and cheap when there is nothing to do, so
-            // it runs on every unlock rather than only at creation - an
-            // interrupted first run then finishes itself.
+            // Idempotent, so running it on every unlock lets an interrupted first run
+            // finish itself.
             result.discarded = migrateLegacyFiles(accountId, storageSecret, result.masterKey);
             return result;
         }
 
-        // The vault is here but this secret does not open it: the password was
-        // changed somewhere this device did not see. Nothing on disk is
-        // readable any more, by us or by anyone, so start over rather than
-        // failing every login from here on. Any backup wraps go too - they seal
-        // a master key nothing can reach.
+        // The password changed somewhere this device did not see, so nothing on disk
+        // is readable by anyone. Start over rather than failing every login.
         qWarning() << "LocalVault: vault for account" << accountId
                    << "cannot be opened with the current password; discarding local DM material.";
 
-        // Counted before the purge, and deliberately excluding the vault
-        // itself: this number is reported to the user as conversations lost,
-        // and the vault is bookkeeping, not data.
+        // Counted before the purge and excluding the vault, since this number is
+        // shown to the user as conversations lost.
         result.discarded = static_cast<int>(storeFilesFor(accountId).size());
         purge(accountId);
         result.reset = true;
@@ -107,14 +99,11 @@ void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const
     writeJsonAtomically(path, vault);
 }
 
-// ---------------------------------------------------------------------------
-// Backup-code wraps
-// ---------------------------------------------------------------------------
+// --- Backup-code wraps ---
 
 QString LocalVault::backupCodeSecret(const QString& code) {
-    // RecoveryDialog sends trimmed().toUpper() and the server Argon2-verifies
-    // that exact string, so normalising the same way here keeps the wrap in
-    // step with what the server will accept.
+    // Normalised exactly as RecoveryDialog sends it, so the wrap stays in step
+    // with the string the server verifies.
     const QByteArray normalized = code.trimmed().toUpper().toUtf8();
 
     QCryptographicHash h(QCryptographicHash::Sha256);
@@ -196,9 +185,7 @@ bool LocalVault::exists(const QString& accountId) {
     return QFile::exists(vaultPathFor(accountId));
 }
 
-// ---------------------------------------------------------------------------
-// The shared envelope
-// ---------------------------------------------------------------------------
+// --- The shared envelope ---
 
 QJsonObject LocalVault::seal(const QByteArray& key, const QByteArray& plaintext) {
     if (key.size() != crypto_secretbox_KEYBYTES)
@@ -247,9 +234,7 @@ QByteArray LocalVault::open(const QByteArray& key, const QJsonObject& envelope) 
     return plain;
 }
 
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
+// --- Files ---
 
 QString LocalVault::dataDir() {
     return appDataDir();
@@ -335,9 +320,8 @@ int LocalVault::migrateLegacyFiles(const QString& accountId,
             continue;
         }
 
-        // Re-seal in place. Whatever the store kept in the clear alongside the
-        // envelope - the identity's public keys, for one - is left untouched;
-        // only salt/nonce/cipher are replaced.
+        // Re-seal in place: only salt, nonce and cipher are replaced, so whatever the
+        // store keeps in the clear alongside them survives.
         const QJsonObject envelope = seal(masterKey, plain);
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
@@ -357,9 +341,7 @@ int LocalVault::migrateLegacyFiles(const QString& accountId,
     return discarded;
 }
 
-// ---------------------------------------------------------------------------
-// Key derivation
-// ---------------------------------------------------------------------------
+// --- Key derivation ---
 
 QJsonObject LocalVault::makeWrap(const QByteArray& masterKey, const QString& secret, const char* type) {
     QByteArray salt(crypto_pwhash_SALTBYTES, 0);
@@ -407,9 +389,8 @@ QByteArray LocalVault::openWrapOfType(const QJsonObject& vault, const char* type
 void LocalVault::replacePasswordWrap(QJsonObject& vault, const QByteArray& masterKey,
                                      const QString& newSecret)
 {
-    // Every wrap that is not a password wrap seals the same master key and
-    // stays valid across a password change - that is what lets a backup code
-    // issued years ago still work.
+    // Backup wraps seal the same master key and survive a password change, which
+    // is what keeps an old backup code working.
     QJsonArray kept;
     for (const QJsonValue& v : vault["wraps"].toArray()) {
         if (v.toObject()["type"].toString() != QLatin1String(kWrapPassword))

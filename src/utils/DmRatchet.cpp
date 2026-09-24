@@ -16,9 +16,8 @@ namespace {
 
 void DmRatchet::kdfRootKey(const QByteArray& rootKey, const QByteArray& dhOutput,
                             QByteArray& outRootKey, QByteArray& outChainKey) {
-    // Root key as HKDF salt, DH output as keying material - the standard
-    // construction. Salting with the previous root is what chains the DH steps
-    // together, so recovering one of them does not unravel the rest.
+    // Salting with the previous root is what chains the DH steps together, so
+    // recovering one of them does not unravel the rest.
     QByteArray prk(crypto_kdf_hkdf_sha256_KEYBYTES, 0);
     crypto_kdf_hkdf_sha256_extract(
         reinterpret_cast<unsigned char*>(prk.data()),
@@ -42,9 +41,8 @@ void DmRatchet::kdfRootKey(const QByteArray& rootKey, const QByteArray& dhOutput
 
 void DmRatchet::kdfChainKey(const QByteArray& chainKey,
                              QByteArray& outNextChainKey, QByteArray& outMessageKey) {
-    // Two HMACs under the same chain key with different constants. One-way, so
-    // holding the successor tells you nothing about the key that produced it -
-    // which is the forward secrecy the whole design exists for.
+    // One-way, so holding the successor tells you nothing about the key that
+    // produced it. That is the forward secrecy the design exists for.
     const unsigned char messageConstant = 0x01;
     const unsigned char chainConstant   = 0x02;
 
@@ -164,9 +162,8 @@ void DmRatchet::stepDhRatchet(State& state, const Header& header) {
     state.receiveCount      = 0;
     state.receivePublicKey  = header.ratchetPublicKey;
 
-    // Receiving chain from our current key against theirs, then a brand new key
-    // pair for the sending chain. Both steps advance the root key, so the two
-    // chains of one turn are unrelated to each other and to every earlier turn.
+    // Both steps advance the root key, so one turn's two chains are unrelated to
+    // each other and to every earlier turn.
     kdfRootKey(state.rootKey, dh(state.sendPrivateKey, state.receivePublicKey),
                state.rootKey, state.receiveChainKey);
 

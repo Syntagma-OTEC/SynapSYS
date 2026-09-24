@@ -48,14 +48,15 @@ namespace synapsys::controller {
         Q_OBJECT
     public:
         /**
-         * @brief Constructs the EventHandler.
-         *
-         * @param ui            Qt Designer UI pointer for direct widget access.
-         * @param uiController  Manages page switching and UI models.
-         * @param messageController  Owns channel keys and message model.
-         * @param socketManager  Network layer — needed for disconnect on logout/recovery.
-         * @param mainWindow    Parent window — used as dialog parent.
-         * @param parent        Optional QObject parent.
+         * @brief Builds the controller.
+         * @param ui Qt Designer UI pointer for direct widget access.
+         * @param uiController Manages page switching and the UI models.
+         * @param messageController Owns the channel keys and the message model.
+         * @param socketManager The connection to the server.
+         * @param session The per-login session state.
+         * @param prompts How the user is asked questions.
+         * @param mainWindow Parent window for dialogs.
+         * @param parent Qt parent object.
          */
         explicit EventController(
             Ui::MainWindow* ui,
@@ -68,56 +69,195 @@ namespace synapsys::controller {
             QObject* parent = nullptr
         );
 
-        /**
-         * @brief Connects all MessageController and SocketManager signals to this handle.
-         * Call once after construction.
-         */
+        /** @brief Connects MessageController's and SocketManager's signals. Call once. */
         void connectSignals();
 
     public slots:
+        /**
+         * @brief Shows the chat interface for a newly logged-in account.
+         * @param user The account that logged in.
+         */
         void onLoginSuccessful(const User& user);
+
+        /**
+         * @brief Reports a rejected login.
+         * @param error What the server said.
+         */
         void onLoginFailed(const QString& error);
+
+        /**
+         * @brief Shows the one-time secrets of a newly created account.
+         * @param user The account that was created.
+         * @param accountId Its user-facing account id.
+         * @param backupCodes The plaintext backup codes, shown once.
+         * @param mnemonic The seed phrase, shown once.
+         */
         void onRegisterSuccessful(const User& user, const QString& accountId, const QStringList& backupCodes, const QStringList& mnemonic);
+
+        /**
+         * @brief Reports a rejected registration.
+         * @param error What the server said.
+         */
         void onRegisterFailed(const QString& error);
+
+        /**
+         * @brief Applies an accepted profile update.
+         * @param user The account as it now stands.
+         */
         void onUpdateSuccessful(const User& user);
+
+        /**
+         * @brief Reports a rejected profile update.
+         * @param error What the server said.
+         */
         void onUpdateFailed(const QString& error);
+
+        /** @brief Tells the user their account was recovered. */
         void onRecoverySuccessful();
+
+        /**
+         * @brief Reports a rejected recovery.
+         * @param error What the server said.
+         */
         void onRecoveryFailed(const QString& error);
-        /** @brief Shows the new codes once. They cannot be read back afterwards. */
+
+        /**
+         * @brief Shows the new codes once. They cannot be read back afterwards.
+         * @param backupCodes The plaintext codes just issued.
+         */
         void onBackupCodesRegenerated(const QStringList& backupCodes);
+
+        /**
+         * @brief Reports a refused regeneration; the old codes still work.
+         * @param error What the server said.
+         */
         void onBackupCodeRegenerationFailed(const QString& error);
+
+        /**
+         * @brief Returns to the auth interface after a logout.
+         * @param message Why the session ended.
+         */
         void onLogoutReceived(const QString& message);
+
+        /**
+         * @brief Displays one incoming channel message.
+         * @param msg The message received.
+         */
         void onChatMessageReceived(const Message& msg);
+
+        /**
+         * @brief Displays a page of channel history.
+         * @param channelId The channel it belongs to.
+         * @param messages The messages, oldest first.
+         */
         void onChannelHistoryReceived(const QString& channelId, const QVector<Message>& messages);
+
+        /**
+         * @brief Rebuilds the users tree from a roster broadcast.
+         * @param obj The roster as it arrived.
+         */
         void onUserListUpdated(const QJsonObject& obj);
         /**
          * @brief Picks our own entry out of the roster and applies a role change.
          *
-         * Role changes arrive as part of the ordinary user-list broadcast; there
-         * is no separate message for them.
+         * Role changes arrive inside the ordinary roster broadcast; there is no
+         * separate message for them.
+         *
+         * @param obj The roster as it arrived.
          */
         void applyOwnRoleFromUserList(const QJsonObject& obj);
 
         /**
-         * @brief Pushes @p user into every cached copy of our own identity.
+         * @brief Pushes an account into every cached copy of our own identity.
          *
          * UiController, the message delegate and the administration menu each
-         * hold one. Call this whenever the session user changes - at login, on
-         * a profile update, on a role change - so they cannot drift apart.
+         * hold one, so all three are written whenever the session user changes.
+         *
+         * @param user The account as it now stands.
          */
         void applyIdentityToUi(const model::User& user);
+
+        /**
+         * @brief Shows a system notice in the message view.
+         * @param message The text to show.
+         */
         void onSystemMessageReceived(const QString& message);
+
+        /**
+         * @brief Shows a server-wide announcement.
+         * @param message The text to show.
+         */
         void onServerBroadcastReceived(const QString& message);
+
+        /**
+         * @brief Replaces temporary channel ids with the server's real ones.
+         * @param mappings Temporary id to real id.
+         */
         void onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings);
+
+        /**
+         * @brief Builds the channel tree from the server's structure.
+         * @param channelsArray Categories and channels, as sent.
+         */
         void onChannelsLoaded(const QJsonArray& channelsArray);
+
+        /**
+         * @brief Applies an edit made to a message already on screen.
+         * @param messageId The message that changed.
+         * @param newContent Its new text.
+         * @param channelId The channel it is in.
+         */
         void onMessageEdited(const QString& messageId, const QString& newContent, const QString& channelId);
+
+        /**
+         * @brief Applies a deletion to a message already on screen.
+         * @param messageId The message that was deleted.
+         * @param channelId The channel it was in.
+         * @param hard true if it was removed rather than tombstoned.
+         */
         void onMessageDeleted(const QString& messageId, const QString& channelId, bool hard);
+
+        /**
+         * @brief Prepends an older page of history to the view.
+         * @param channelId The channel it belongs to.
+         * @param messages The messages, oldest first.
+         * @param hasMore Whether further pages exist.
+         */
         void onOlderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
+
+        /**
+         * @brief Reports that the server could not be reached.
+         * @param message What to show the user.
+         */
         void onServerUnreachable(const QString& message);
+
+        /**
+         * @brief Reports the outcome of a moderation action.
+         * @param success Whether the server carried it out.
+         * @param action Which action was requested.
+         * @param userId Who it was aimed at.
+         * @param error What the server said, when it refused.
+         */
         void onUserManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
+
+        /**
+         * @brief Ends the session because the server cut it off.
+         * @param reasonCode Why: a kick, a ban, or a deleted account.
+         */
         void onForcedDisconnectReceived(const QString& reasonCode);
+
+        /**
+         * @brief Tells the user a retry is coming and when.
+         * @param attempt Which attempt is about to be made.
+         * @param maxAttempts How many will be made in total.
+         * @param seconds How long until this one starts.
+         */
         void onReconnecting(int attempt, int maxAttempts, int seconds);
+
+        /** @brief Restores the view once a retry has logged back in. */
         void onReconnected();
+
+        /** @brief Returns to the auth interface once the retries run out. */
         void onReconnectAbandoned();
 
 
@@ -125,10 +265,10 @@ namespace synapsys::controller {
         /**
          * @brief Selects the channel with this id in the tree, if it is there.
          *
-         * Sets the tree's current index and nothing else: ChannelController
-         * listens on currentChanged, so the channel opens by the same path a
-         * click would take.
+         * Sets the current index and nothing else, so the channel opens by the
+         * same path a click would take.
          *
+         * @param channelId The channel to select.
          * @return false if no such channel is in the tree.
          */
         bool selectChannelById(quint64 channelId);
@@ -136,19 +276,31 @@ namespace synapsys::controller {
         /**
          * @brief The channel to re-open once a reconnect has re-sent the tree.
          *
-         * Captured when the drop happens, because by the time the new session
-         * arrives onLoginSuccessful has already reset the current channel to
-         * none. Zero means there is nothing to restore.
+         * Captured when the drop happens, because onLoginSuccessful has already
+         * reset the current channel by the time the new session arrives.
          */
         quint64 channelToRestore_ = 0;
 
 
+        /** @brief Qt Designer UI pointer for direct widget access. */
         Ui::MainWindow* ui;
+
+        /** @brief Manages page switching and the UI models. */
         UiController* uiController;
+
+        /** @brief Owns the channel keys and the message model. */
         MessageController* messageController;
+
+        /** @brief The connection to the server. */
         SocketManager* socketManager;
+
+        /** @brief The per-login session state. */
         session::ClientSession* session_ = nullptr;
+
+        /** @brief How the user is asked questions. */
         ui::IUserPrompts* prompts_ = nullptr;
+
+        /** @brief Parent window for dialogs. */
         QMainWindow* mainWindow;
     };
 }

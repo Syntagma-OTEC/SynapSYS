@@ -8,10 +8,8 @@
 using synapsys::ui::ServerListModel;
 
 namespace {
-    // Deterministic, pleasant background color for a generated avatar.
-    // Same server id always produces the same color. Hue spread across the
-    // wheel, saturation/lightness clamped to a muted-but-not-dull range so
-    // nothing renders neon or muddy.
+    // Deterministic per server id, with saturation and lightness clamped so a
+    // generated avatar never comes out neon or muddy.
     QColor avatarColorForId(const QString& serverId) {
         QByteArray hash = QCryptographicHash::hash(serverId.toUtf8(), QCryptographicHash::Sha256);
         quint32 seed = 0;
@@ -77,9 +75,8 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
         initialFont.setBold(true);
         initialFont.setPixelSize(static_cast<int>(iconSize * 0.5));
 
-        // Build the actual glyph outline as a path, then center IT exactly,
-        // rather than trusting font-metrics offsets (which vary across
-        // platforms/backends and kept landing off-center).
+        // The glyph outline is centred as a path rather than by font metrics, which
+        // vary across platforms and kept landing off-centre.
         QPainterPath path;
         path.addText(0, 0, initialFont, initial);
         QRectF bounds = path.boundingRect();

@@ -22,9 +22,9 @@
  *    therefore loses the conversation again as soon as the peer replies with a
  *    new ratchet key. That is post-compromise recovery.
  *
- * Messages arrive out of order - the server mailboxes them while a recipient is
- * offline and delivers them alongside live traffic - so keys for messages that
- * have been skipped are derived and kept until the message shows up. That store
+ * Messages arrive out of order, because the server mailboxes them while a
+ * recipient is offline and delivers them alongside live traffic, so keys for
+ * skipped messages are derived and kept until the message shows up. That store
  * is bounded: see kMaxSkip and kMaxSkippedKeys.
  *
  * This class is pure state machine. It does no I/O, holds no files and talks to
@@ -42,6 +42,10 @@
 
 namespace synapsys::crypto {
 
+    /**
+     * @class DmRatchet
+     * @brief The Double Ratchet state machine: message keys in, message keys out.
+     */
     class DmRatchet {
     public:
         /**
@@ -58,8 +62,12 @@ namespace synapsys::crypto {
             quint32    messageNumber       = 0; ///< Index of this message within its chain.
         };
 
+        /**
+         * @struct State
+         * @brief One conversation's ratchet, between messages.
+         */
         struct State {
-            QByteArray rootKey;
+            QByteArray rootKey;           ///< Current root key, mixed forward on every DH step.
 
             QByteArray sendPrivateKey;    ///< Our ratchet private half.
             QByteArray sendPublicKey;     ///< ...and the public half we advertise.
@@ -68,9 +76,9 @@ namespace synapsys::crypto {
             QByteArray sendChainKey;      ///< Empty on the responder until it first replies.
             QByteArray receiveChainKey;   ///< Empty until the peer's first message arrives.
 
-            quint32 sendCount        = 0;
-            quint32 receiveCount     = 0;
-            quint32 previousSendCount = 0;
+            quint32 sendCount        = 0; ///< Messages sent in the current sending chain.
+            quint32 receiveCount     = 0; ///< Messages received in the current receiving chain.
+            quint32 previousSendCount = 0; ///< Length of the sending chain before the last DH step.
 
             /**
              * @brief Keys for messages that were skipped over, by "<ratchet key>|<n>".
@@ -80,32 +88,42 @@ namespace synapsys::crypto {
              */
             QHash<QString, QByteArray> skipped;
 
+            /**
+             * @brief Whether this state was ever initialised.
+             * @return true if it holds a root key of the right size.
+             */
             bool isValid() const { return rootKey.size() == 32; }
         };
 
         /**
          * @brief Starting state for the side that sent the X3DH request.
          *
-         * The initiator can send immediately, so it takes the first DH step here
-         * against the responder's signed prekey - the only ratchet key of theirs
-         * it can possibly know before they have said anything.
+         * Takes the first DH step here, against the responder's signed prekey,
+         * so the initiator can send before hearing anything back.
+         *
+         * @param x3dhSecret The secret X3DH agreed.
+         * @param peerSpkPublicKey The responder's signed prekey.
+         * @return A state with a sending chain ready.
          */
         static State initiator(const QByteArray& x3dhSecret, const QByteArray& peerSpkPublicKey);
 
         /**
          * @brief Starting state for the side that answered.
          *
-         * Its signed prekey pair *is* its first ratchet key pair, which is what
-         * lets the initiator address it before either has ratcheted. It has no
-         * sending chain until the initiator's first message arrives, because
-         * until then there is nothing to derive one from.
+         * Its signed prekey pair is its first ratchet key pair. It has no
+         * sending chain until the initiator's first message arrives.
+         *
+         * @param x3dhSecret The secret X3DH agreed.
+         * @param ownSpkPrivateKey The private half of our own signed prekey.
+         * @return A state that can receive but not yet send.
          */
         static State responder(const QByteArray& x3dhSecret, const QByteArray& ownSpkPrivateKey);
 
         /**
          * @brief Takes the next message key from the sending chain.
-         *
+         * @param state The ratchet to step, edited in place.
          * @param outHeader Receives the header to send with the message.
+         * @return The message key, good for exactly one message.
          * @throws std::runtime_error if there is no sending chain yet, which
          *         means a responder tried to speak before hearing anything.
          */
@@ -114,23 +132,37 @@ namespace synapsys::crypto {
         /**
          * @brief The key for an arriving message, ratcheting if the header calls for it.
          *
-         * Handles all three cases without the caller knowing which happened: a
-         * message already skipped past (its key comes out of the store), a
-         * message in the current chain, and the first message of a new chain
-         * after the peer ratcheted.
+         * Covers a skipped message, one in the current chain, and the first of
+         * a new chain, without the caller knowing which happened.
          *
-         * @throws std::runtime_error if the header asks us to skip more than
-         *         kMaxSkip messages, or the skipped store is full. Both mean
-         *         something is wrong that deriving thousands of keys will not
-         *         fix, and a peer that can make us do unbounded work on demand
-         *         is a denial of service.
+         * @param state The ratchet to step, edited in place.
+         * @param header The header that arrived with the message.
+         * @return The message key to decrypt with.
+         * @throws std::runtime_error if the header asks to skip more than
+         *         kMaxSkip messages or the skipped store is full, either of
+         *         which would let a peer force unbounded work on demand.
          */
         static QByteArray receivingKey(State& state, const Header& header);
 
-        /** @brief Removes a skipped key once its message has actually decrypted. */
+        /**
+         * @brief Removes a skipped key once its message has actually decrypted.
+         * @param state The ratchet to edit.
+         * @param header The header of the message that decrypted.
+         */
         static void consumeSkipped(State& state, const Header& header);
 
+        /**
+         * @brief Serialises a state for DmSessionStore.
+         * @param state The state to write.
+         * @return Its JSON form.
+         */
         static QJsonObject toJson(const State& state);
+
+        /**
+         * @brief Reads a state back out of DmSessionStore.
+         * @param obj The JSON to read.
+         * @return The state, invalid if the object was not one.
+         */
         static State       fromJson(const QJsonObject& obj);
 
         /** @brief Most messages one header may declare missing at once. */
@@ -140,23 +172,54 @@ namespace synapsys::crypto {
         static constexpr int kMaxSkippedKeys = 2000;
 
     private:
-        /** @brief HKDF-SHA256 with the root key as salt: (rootKey, dh) -> (newRoot, chainKey). */
+        /**
+         * @brief HKDF-SHA256 with the root key as salt.
+         * @param rootKey The current root key.
+         * @param dhOutput The output of the DH step being mixed in.
+         * @param outRootKey Receives the new root key.
+         * @param outChainKey Receives the new chain key.
+         */
         static void kdfRootKey(const QByteArray& rootKey, const QByteArray& dhOutput,
                                 QByteArray& outRootKey, QByteArray& outChainKey);
 
-        /** @brief HMAC-SHA256 with fixed constants: ck -> (nextCk, messageKey). */
+        /**
+         * @brief HMAC-SHA256 with fixed constants, one symmetric chain step.
+         * @param chainKey The chain key to step.
+         * @param outNextChainKey Receives the successor chain key.
+         * @param outMessageKey Receives the message key for this step.
+         */
         static void kdfChainKey(const QByteArray& chainKey,
                                  QByteArray& outNextChainKey, QByteArray& outMessageKey);
 
-        /** @brief One X25519 scalar multiplication. @throws on an unusable public key. */
+        /**
+         * @brief One X25519 scalar multiplication.
+         * @param privateKey Our private half.
+         * @param publicKey The peer's public half.
+         * @return The shared output.
+         * @throws std::runtime_error on an unusable public key.
+         */
         static QByteArray dh(const QByteArray& privateKey, const QByteArray& publicKey);
 
-        /** @brief Advances the receiving chain to @p until, storing every key passed over. */
+        /**
+         * @brief Advances the receiving chain, storing every key passed over.
+         * @param state The ratchet to advance.
+         * @param until The message number to stop before.
+         */
         static void skipMessageKeys(State& state, quint32 until);
 
-        /** @brief Replaces both chains from a newly seen peer ratchet key. */
+        /**
+         * @brief Replaces both chains from a newly seen peer ratchet key.
+         * @param state The ratchet to step.
+         * @param header The header carrying the peer's new ratchet key.
+         */
         static void stepDhRatchet(State& state, const Header& header);
 
+        /**
+         * @brief The key one skipped message is stored under.
+         * @param ratchetPublicKey The chain's ratchet key.
+         * @param messageNumber The message's index within that chain.
+         * @return The composite key into @ref State::skipped.
+         */
         static QString skippedKeyFor(const QByteArray& ratchetPublicKey, quint32 messageNumber);
     };
 

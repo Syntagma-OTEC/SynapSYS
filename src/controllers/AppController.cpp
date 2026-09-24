@@ -44,9 +44,7 @@ AppController::AppController(
                                                    channelController_, dmMessageController_, this);
 }
 
-// -----------------------------------------------------------------------------
-// Wiring
-// -----------------------------------------------------------------------------
+// --- Wiring ---
 void AppController::connectSignals() {
     // --- Authentication & session lifecycle ---------------------------------
     connect(uiController, &UiController::loginButtonClicked,
@@ -58,9 +56,8 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::editProfileActionTriggered,
             this, &AppController::onChangeProfileTriggered);
 
-    // handleLogin() emits aboutToLogin() first thing — direct connection runs
-    // this synchronously before handleLogin() continues, matching the
-    // original "disconnectFromServer(); ...read fields..." ordering.
+    // A direct connection, so the reset finishes before handleLogin() reads any
+    // field.
     connect(authController_, &AuthController::aboutToLogin,
             this, &AppController::disconnectFromServer, Qt::DirectConnection);
     connect(authController_, &AuthController::dmIdentityProvisioningNeeded,
@@ -70,8 +67,7 @@ void AppController::connectSignals() {
     connect(authController_, &AuthController::seedPhraseRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onSeedPhraseRecoverySubmitted);
 
-    // Registration is the only moment the client holds the plaintext backup
-    // codes - the server shows them once and stores only Argon2 hashes - so it
+    // Registration is the only moment the client holds the plaintext codes, so it
     // is the only chance to wrap the master key with them.
     connect(socketManager, &SocketManager::registrationComplete, dmIdentityController_,
             [this](const User& user, const QString& accountId,
@@ -134,9 +130,7 @@ void AppController::connectSignals() {
     authController_->tryAutoLogin();
 }
 
-// -----------------------------------------------------------------------------
-// Session teardown — the one operation that has to reach every controller
-// -----------------------------------------------------------------------------
+// --- Session teardown, the one operation that has to reach every controller ---
 
 void AppController::disconnectFromServer() {
     composerController_->cancelMessageEdit();
@@ -156,9 +150,7 @@ void AppController::disconnectFromServer() {
     uiController->showAuthUI();
 }
 
-// -----------------------------------------------------------------------------
-// Profile
-// -----------------------------------------------------------------------------
+// --- Profile ---
 
 void AppController::onChangeProfileTriggered() {
     if (!editProfileDialog) {
@@ -176,9 +168,7 @@ void AppController::onChangeProfileTriggered() {
     editProfileDialog->activateWindow();
 }
 
-// -----------------------------------------------------------------------------
-// DM conversation switch (cross-cutting: resets composer + typing first)
-// -----------------------------------------------------------------------------
+// --- DM conversation switch (cross-cutting: resets composer + typing first) ---
 
 void AppController::switchToDmConversation(const QString& peerUserId) {
     composerController_->cancelMessageEdit();

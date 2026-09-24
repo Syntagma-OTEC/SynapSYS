@@ -38,9 +38,8 @@ void ServerListController::connectSignals() {
     ui_->serverListView->setModel(serverListModel_);
     ui_->serverListView->setItemDelegate(new ServerCardDelegate(ui_->serverListView));
 
-    // Same as the message list: the decode finishes after paint has returned,
-    // so without this the server icon stays blank until something else
-    // repaints the row.
+    // The decode finishes after paint has returned, so the row needs an explicit
+    // repaint or the icon stays blank.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady,
         ui_->serverListView, [this](const QString&) {
             ui_->serverListView->viewport()->update();

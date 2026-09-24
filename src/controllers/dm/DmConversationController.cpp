@@ -106,7 +106,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     refreshDmComposerState();
 
-    // Persisted history survives independently of session state/mode —
+    // Persisted history survives independently of session state/mode -
     // always try to load it, for both requester and recipient.
     try {
         auto history = DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
@@ -126,9 +126,8 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
         qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
     }
 
-    // Determine the *current/new* session's mode. Prefer the live session;
-    // fall back to the pending outgoing request's intended mode if the
-    // session hasn't been established yet (requester, pre-accept).
+    // Prefer the live session's mode, falling back to a pending outgoing
+    // request's intended mode before it has been accepted.
     bool sessionExists = DmSessionStore::exists(session_->dmAccountId(), peerUserId);
     bool ephemeral = false;
     if (sessionExists) {
@@ -220,9 +219,7 @@ void DmConversationController::onDmSessionEstablished(const QString& peerUserId,
         session_->markEphemeralDividerShown(peerUserId);
     }
 
-    // Unifies a previously asymmetric behaviour: the old code only
-    // re-enabled the composer on the requester's acceptance path, not the
-    // responder's. Both sides land here now.
+    // Both the requester's and the responder's acceptance paths land here.
     ui_->inputMessage->setEnabled(true);
     ui_->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInput.text"));

@@ -9,9 +9,7 @@
 #include <QDialogButtonBox>
 #include <cmath>
 
-// ---------------------------------------------------------------------------
-// CropCanvas
-// ---------------------------------------------------------------------------
+// --- CropCanvas ---
 
 CropCanvas::CropCanvas(QWidget* parent)
     : QWidget(parent) {
@@ -171,9 +169,7 @@ void CropCanvas::mouseReleaseEvent(QMouseEvent* event) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// ImageCropDialog
-// ---------------------------------------------------------------------------
+// --- ImageCropDialog ---
 
 ImageCropDialog::ImageCropDialog(const QPixmap& sourceImage, QWidget* parent)
     : QDialog(parent)

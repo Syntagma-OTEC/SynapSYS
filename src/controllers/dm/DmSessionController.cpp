@@ -187,10 +187,9 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
         return true;
     }
 
-    // Changed. Legitimate after the peer reinstalls or recovers their account -
-    // seed-phrase recovery regenerates the DM identity by design - and
-    // indistinguishable from a server handing us a key it can read. Only the
-    // user can tell those apart, so ask, and make the stakes plain.
+    // Legitimate after the peer reinstalls or recovers, and indistinguishable
+    // from a server handing us a key it can read. Only the user can tell those
+    // apart, so ask, and make the stakes plain.
     const QString peerName = usernameForUserId(userId);
     const bool accept = prompts_->confirm(
         QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.title"),

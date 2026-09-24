@@ -59,7 +59,7 @@ void EditProfileDialog::onChangePictureButtonClicked() {
 
     ImageCropDialog cropDialog(selected, this);
     if (cropDialog.exec() != QDialog::Accepted) {
-        return; // user cancelled the crop — keep whatever picture was previously set
+        return; // user cancelled the crop, keep whatever picture was previously set
     }
 
     profilePicture = cropDialog.croppedPixmap();
@@ -81,10 +81,8 @@ QString EditProfileDialog::pixmapToBase64(const QPixmap& pixmap) const {
     QByteArray bytes;
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::WriteOnly);
-    // Cap the stored size. This image is copied verbatim into every roster
-    // broadcast, so an un-resized photo here costs every connected client a
-    // megabyte on every presence change - which is how a profile update ended
-    // up taking twenty seconds to show up.
+    // Capped: this image used to be copied verbatim into every roster broadcast,
+    // so an un-resized photo cost every client a megabyte per presence change.
     static constexpr int kMaxAvatarPx = 256;
     const QPixmap scaled =
         (pixmap.width() > kMaxAvatarPx || pixmap.height() > kMaxAvatarPx)
@@ -104,7 +102,7 @@ void EditProfileDialog::onSaveProfileButtonClicked() {
 
     QString userId = QString::number(currentUser.userId());
     // Send the cropped, in-memory pixmap rather than re-reading the original
-    // file — the original on disk is uncropped and may not even be square.
+    // file, the original on disk is uncropped and may not even be square.
     QString base64Image = pixmapToBase64(profilePicture);
 
     socketManager.sendUpdateProfile(

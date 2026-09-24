@@ -6,8 +6,8 @@
  * The file is sealed at rest under the account's master key, so the on-disk
  * copy is useless without it. See LocalVault.h.
  *
- * Ephemeral conversations never reach this class at all - DmMessageController
- * simply doesn't call appendMessage for them, and keeps the messages in
+ * Ephemeral conversations never reach this class at all: DmMessageController
+ * simply does not call appendMessage for them, and keeps the messages in
  * ClientSession's in-memory cache instead.
  */
 
@@ -20,44 +20,96 @@
 
 namespace synapsys::network {
 
+    /**
+     * @class DmHistoryStore
+     * @brief Reads and rewrites one conversation's sealed message history.
+     */
     class DmHistoryStore {
     public:
+        /**
+         * @struct MessageRecord
+         * @brief One direct message as it is kept on disk.
+         */
         struct MessageRecord {
-            QString fromUserId;
-            QString toUserId;
-            QString plaintext;
-            qint64  timestampMs = 0;
-            bool edited = false;
+            QString fromUserId;   ///< Sender's user id.
+            QString toUserId;     ///< Recipient's user id.
+            QString plaintext;    ///< The message text, sealed with the rest of the file.
+            qint64  timestampMs = 0; ///< Send time in milliseconds, also the record's identity.
+            bool edited = false;  ///< True once the sender has edited the message.
         };
 
         /**
-         * @brief Loads and unseals the whole conversation. Empty if no file exists.
+         * @brief Loads and unseals the whole conversation.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @return Every stored record, or an empty vector if no file exists.
          * @throws std::runtime_error if the file exists but @p masterKey is wrong.
          */
         static QVector<MessageRecord> load(const QString& ownAccountId, const QString& peerUserId,
                                             const QByteArray& masterKey);
 
-        // Caller decides whether to call this at all — for ephemeral sessions,
-        // AppController simply never calls appendMessage in the first place.
+        /**
+         * @brief Appends one message to the conversation.
+         *
+         * Only called for conversations meant to persist; an ephemeral one
+         * never reaches this class.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param msg The record to append.
+         */
         static void appendMessage(const QString& ownAccountId, const QString& peerUserId,
                                    const QByteArray& masterKey, const MessageRecord& msg);
 
-        /** @brief Deletes the conversation's history file outright. */
+        /**
+         * @brief Deletes the conversation's history file outright.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         */
         static void remove(const QString& ownAccountId, const QString& peerUserId);
 
-        /** @brief Rewrites the record with matching @p timestampMs. @return false if not found. */
+        /**
+         * @brief Rewrites the text of one stored record.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param timestampMs Identifies the record to change.
+         * @param newPlaintext The replacement text.
+         * @return false if no record has that timestamp.
+         */
         static bool editMessage(const QString& ownAccountId, const QString& peerUserId,
                                  const QByteArray& masterKey, qint64 timestampMs, const QString& newPlaintext);
 
-        /** @brief Drops the record with matching @p timestampMs. @return false if not found. */
+        /**
+         * @brief Drops one stored record.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param timestampMs Identifies the record to drop.
+         * @return false if no record has that timestamp.
+         */
         static bool deleteMessageRecord(const QString& ownAccountId, const QString& peerUserId,
                                          const QByteArray& masterKey, qint64 timestampMs);
 
     private:
-        /** @brief Re-seals and rewrites the entire conversation. */
+        /**
+         * @brief Re-seals and rewrites the entire conversation.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param messages The full contents to write.
+         */
         static void save(const QString& ownAccountId, const QString& peerUserId,
                           const QByteArray& masterKey, const QVector<MessageRecord>& messages);
 
+        /**
+         * @brief Where this conversation's history file lives.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @return Absolute path to the sealed file.
+         */
         static QString pathFor(const QString& ownAccountId, const QString& peerUserId);
     };
 

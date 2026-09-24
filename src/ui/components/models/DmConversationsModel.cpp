@@ -61,12 +61,8 @@ void DmConversationsModel::removeConversation(const QString& peerUserId) {
 
 
 namespace {
-    /**
-     * @brief A small tick, drawn once rather than shipped as an asset.
-     *
-     * Deliberately quiet: this marks a conversation the user has checked, and
-     * an unchecked one is the normal case rather than a warning state.
-     */
+    // Drawn rather than shipped as an asset, and deliberately quiet: an unchecked
+    // conversation is the normal case, not a warning state.
     QIcon verifiedBadge() {
         static QIcon icon = [] {
             QPixmap pix(14, 14);

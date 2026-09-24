@@ -39,10 +39,8 @@ void UiController::setupUiComponents() {
     messageModel = new UiMessageModel(this);
     ui->listMessages->setModel(messageModel);
     ui->listMessages->setItemDelegate(msgDelegate);
-    // AvatarCache decodes off the paint thread: get() hands back the stale
-    // pixmap (or none at all on a first sighting) and finishes later. Nothing
-    // was listening for that, so a changed avatar stayed stale until some
-    // unrelated event happened to repaint the row.
+    // AvatarCache decodes off the paint thread and finishes later, so a changed
+    // avatar needs this to repaint rather than waiting for an unrelated event.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady,
         ui->listMessages, [this](const QString&) {
             ui->listMessages->viewport()->update();
@@ -332,7 +330,7 @@ void UiController::setupThemeMenu() {
 
     ui->menuTheme->clear();
 
-    // Exclusive checkable actions — one theme active at a time, radio-button style.
+    // Exclusive checkable actions, one theme active at a time, radio-button style.
     auto* group = new QActionGroup(ui->menuTheme);
     group->setExclusive(true);
 
@@ -340,7 +338,7 @@ void UiController::setupThemeMenu() {
 
 
     for (const theme::ThemeInfo& theme : themeManager->availableThemes()) {
-        // Theme names (built-in and user-defined alike) are shown as-is —
+        // Theme names (built-in and user-defined alike) are shown as-is -
         // themes aren't translated.
         QAction* action = ui->menuTheme->addAction(theme.displayName);
         action->setCheckable(true);
@@ -418,9 +416,8 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
         auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
         const QModelIndex prev = delegate->hoveredIndex();
 
-        // Repaint just the row that lost hover, mirroring the `entered`
-        // handler above — a full viewport update here repaints every
-        // visible row for a two-button change on one of them.
+        // Repaint just the row that lost hover: a full viewport update would repaint
+        // every visible row for a change to one.
         if (prev.isValid())
             ui->listMessages->viewport()->update(ui->listMessages->visualRect(prev));
     }

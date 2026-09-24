@@ -13,31 +13,51 @@
 #include <QSortFilterProxyModel>
 #include <QString>
 
+/**
+ * @class EmojiFilterProxy
+ * @brief Narrows the emoji list to a category, or to a search across all of them.
+ */
 class EmojiFilterProxy : public QSortFilterProxyModel {
     Q_OBJECT
 
 public:
+    /**
+     * @brief Builds the proxy with no filter applied.
+     * @param parent Qt parent object.
+     */
     explicit EmojiFilterProxy(QObject *parent = nullptr);
 
     /**
-     * @brief Sets the active category filter. Pass an empty string to show all categories.
+     * @brief Sets the active category filter.
+     * @param category The category to show, empty to show all of them.
      */
     void setCategory(const QString &category);
 
     /**
-     * @brief Sets the active search filter, matched case-insensitively against shortcode.
+     * @brief Sets the active search filter, matched against the shortcode.
+     * @param text The text to search for, empty to fall back to the category.
      */
     void setSearchText(const QString &text);
 
     /**
-     * @brief Returns true if a non-empty search is currently active.
+     * @brief Whether a search is narrowing the list.
+     * @return true if the search text is not empty.
      */
     bool isSearching() const;
 
 protected:
+    /**
+     * @brief Whether one emoji passes the current filter.
+     * @param sourceRow The row in the source model.
+     * @param sourceParent Its parent; always invalid, since the model is flat.
+     * @return true to show the row.
+     */
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
 
 private:
+    /** @brief The category being shown, empty for all of them. */
     QString activeCategory;
+
+    /** @brief The search text, which takes priority over the category. */
     QString activeSearch;
 };

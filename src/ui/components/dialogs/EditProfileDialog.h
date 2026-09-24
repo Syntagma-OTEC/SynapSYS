@@ -1,13 +1,8 @@
 /**
-*  @file EditProfileDialog.h
- * @brief Dialog for editing the current user's profile.
+ * @file EditProfileDialog.h
+ * @brief Dialog for editing the logged-in account's profile.
  * @author SashexSRB
- *
- * This class provides a GUI dialog allowing users to update their profile information,
- * including username, profile picture, email, and password. It communicates with
- * the server via SocketManager to send updated information securely.
  */
-
 
 #pragma once
 
@@ -28,15 +23,10 @@ class EditProfileDialog;
 
 /**
  * @class EditProfileDialog
- * @brief Handles profile editing for the logged-in user.
+ * @brief Edits the username, avatar, password and mailbox preference.
  *
- * Provides UI elements for:
- * - Changing the username
- * - Updating the profile picture
- * - Updating the email
- * - Changing the password
- *
- * The dialog validates inputs and uses SocketManager to submit updates to the server.
+ * Submits through SocketManager and reports what it submitted by signal, since
+ * it never learns whether the server agreed.
  */
 class EditProfileDialog : public QDialog
 {
@@ -44,63 +34,54 @@ class EditProfileDialog : public QDialog
 
 public:
     /**
-     * @brief Constructs the profile editing dialog.
-     * @param user Reference to the current User object.
-     * @param socketManager Reference to the SocketManager used for sending updates.
-     * @param parent Optional parent QWidget.
+     * @brief Builds the dialog from the account's current profile.
+     * @param user The logged-in account, held by reference.
+     * @param socketManager The connection updates are sent over.
+     * @param parent Parent widget.
      */
     explicit EditProfileDialog(const User& user, SocketManager& socketManager, QWidget *parent = nullptr);
 
-    /**
-     * @brief Destroys the dialog and cleans up UI resources.
-     */
+    /** @brief Releases the generated UI. */
     ~EditProfileDialog();
 
 signals:
     /**
-     * @brief Emitted when a password change is submitted to the server.
+     * @brief A password change was submitted to the server.
      *
-     * Carries both storage secrets so the local DM vault can be re-wrapped
-     * once - and only once - the server accepts the change. The dialog does
-     * not do that itself: it has no idea whether the server agreed, and
-     * re-wrapping after a rejected change would lock the user out of their own
-     * DM material.
+     * Carries both secrets so the vault can be re-wrapped once the server
+     * accepts, and not before: re-wrapping a rejected change would lock the
+     * user out of their own DM material.
+     *
+     * @param oldSecret The storage secret currently on the vault.
+     * @param newSecret The storage secret to wrap under if it is accepted.
      */
     void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
-    /**
-     * @brief Emitted when the user confirms they want a new set of backup codes.
-     *
-     * The dialog only asks; it does not know whether the server will agree, and
-     * the codes arrive asynchronously.
-     */
+    /** @brief The user confirmed they want a fresh set of backup codes. */
     void backupCodeRegenerationRequested();
 private slots:
     /**
-     * @brief Opens a file dialog to select a new profile picture, then opens
-     *        ImageCropDialog so the user can pan/zoom/crop it before it
-     *        replaces the preview.
+     * @brief Picks an image file, then crops it into the preview.
      */
     void onChangePictureButtonClicked();
 
-    /**
-     * @brief Sends updated username and profile picture to the server.
-     */
+    /** @brief Sends the new username and avatar to the server. */
     void onSaveProfileButtonClicked();
 
-    /**
-     * @brief Sends updated password to the server after validating current password and confirmation.
-     */
+    /** @brief Validates the password fields, then sends the change. */
     void onSavePasswordButtonClicked();
 
+    /**
+     * @brief Sends the new offline-message preference.
+     * @param checked true to have the server hold messages while offline.
+     */
     void onDmMailboxToggled(bool checked);
 
     /**
      * @brief Confirms, then asks the server for a fresh set of backup codes.
      *
-     * Confirmation matters here: regenerating invalidates every existing code,
-     * including ones the user may have written down and stored somewhere they
-     * cannot easily update.
+     * Confirmation matters: regenerating invalidates every existing code,
+     * including ones already written down.
      */
     void onRegenerateBackupCodesClicked();
 
@@ -138,20 +119,19 @@ private:
     /** @brief Button to save password change.*/
     QPushButton *savePasswordButton;
 
-    /** @brief Loaded, already-cropped profile picture preview/payload. */
+    /** @brief The cropped avatar, which is both the preview and what is sent. */
     QPixmap profilePicture;
 
-    /** @brief Path to the originally selected profile picture (kept for reference only; the cropped QPixmap is what's actually sent). */
+    /** @brief Path the avatar was chosen from, kept for reference only. */
     QString profilePicturePath;
 
-    /**
-     * @brief Updates the profile picture preview label with the current selection.
-     */
+    /** @brief Redraws the preview label from @ref profilePicture. */
     void updateProfilePicturePreview();
 
     /**
-     * @brief Encodes an in-memory pixmap (e.g. the cropped profile picture)
-     *        to base64-encoded PNG data, ready to send over the socket.
+     * @brief Encodes a pixmap as base64 PNG, ready to send.
+     * @param pixmap The image to encode.
+     * @return The base64 text.
      */
     QString pixmapToBase64(const QPixmap& pixmap) const;
 };

@@ -1,5 +1,5 @@
 /**
-* @file AddServerDialog.h
+ * @file AddServerDialog.h
  * @brief Small dialog for adding a new saved server entry.
  * @author SashexSRB
  */
@@ -15,9 +15,17 @@
 #include <QCoreApplication>
 
 namespace synapsys::ui {
+    /**
+     * @class AddServerDialog
+     * @brief Asks for a host and port before a server is probed and saved.
+     */
     class AddServerDialog : public QDialog {
         Q_OBJECT
     public:
+        /**
+         * @brief Builds the dialog with its two fields.
+         * @param parent Parent widget.
+         */
         explicit AddServerDialog(QWidget* parent = nullptr) : QDialog(parent) {
             setWindowTitle(QCoreApplication::translate("AddServerDialog", "dialog.addServer.title"));
             setMinimumWidth(300);
@@ -40,11 +48,23 @@ namespace synapsys::ui {
             layout->addWidget(buttons);
         }
 
+        /**
+         * @brief The host the user entered.
+         * @return The text, trimmed.
+         */
         QString host() const { return hostEdit->text().trimmed(); }
+
+        /**
+         * @brief The port the user chose.
+         * @return The port number.
+         */
         quint16 port() const { return static_cast<quint16>(portSpin->value()); }
 
     private:
+        /** @brief Input for the hostname or address. */
         QLineEdit* hostEdit;
+
+        /** @brief Input for the port. */
         QSpinBox*  portSpin;
     };
 }

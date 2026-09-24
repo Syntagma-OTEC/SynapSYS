@@ -1,17 +1,14 @@
 /**
  * @file DmIdentityController.h
- * @brief Owns DM identity/prekey provisioning: extracted from AppController.
+ * @brief Owns DM identity and prekey provisioning.
  * @author SashexSRB
  *
- * Implements IDmKeyStore so DmSessionController can reach the prekey private
- * keys without holding a concrete DmIdentityController*.
+ * After a login or registration, generates or loads this account's long-lived
+ * DM identity and prekey bundle, uploads the public halves, and keeps the
+ * one-time-prekey supply topped up as the server reports it running low.
  *
- * Responsibility: after a successful login/register, generate or load this
- * account's long-lived DM identity keypair and prekey bundle, upload the
- * public halves to the server, and keep the one-time-prekey supply topped up
- * as the server reports it running low. Nothing here knows about handshakes,
- * conversations, or message content — see DmSessionController /
- * DmMessageController for those.
+ * Implements IDmKeyStore so DmSessionController can reach the prekey private
+ * keys without holding a concrete pointer to this class.
  */
 
 #pragma once
@@ -40,6 +37,13 @@ class MessageController;
 class DmIdentityController : public QObject, public IDmKeyStore {
     Q_OBJECT
 public:
+    /**
+     * @brief Builds the controller.
+     * @param session The per-login session state.
+     * @param messageController Parses server frames and emits application events.
+     * @param socketManager The connection to the server.
+     * @param parent Qt parent object.
+     */
     explicit DmIdentityController(
         session::ClientSession* session,
         MessageController*      messageController,
@@ -47,122 +51,140 @@ public:
         QObject*                parent = nullptr
     );
 
-    /** @brief Connects to MessageController's DM-identity-relevant signals. Call once. */
+    /** @brief Connects MessageController's DM identity signals. Call once. */
     void connectSignals();
 
 public slots:
     /**
      * @brief Generates or loads this account's DM identity and provisions prekeys.
      *
-     * @param accountId     Store key for this account's local identity/prekey files.
-     * @param storageSecret The account's storage secret, which AuthController
-     *                      derives for every entry path - login, registration
-     *                      and auto-login alike. The caller is responsible for
-     *                      scrubbing its own copy after this call returns; this
-     *                      method takes a copy and scrubs that copy before
-     *                      returning.
+     * Scrubs its own copy of @p storageSecret before returning; the caller
+     * scrubs theirs.
      *
-     * This no longer takes an isNewAccount flag. It used to, because
-     * registration and login disagreed about whether the secret was the
-     * password or its hash, and this method reconciled them - which left
-     * auto-login, a third path, passing nothing at all and silently getting no
-     * DM identity. The secret is now derived in one place and passed through.
+     * @param accountId Store key for this account's local identity and prekey files.
+     * @param storageSecret The account's storage secret, derived identically by
+     *        login, registration and auto-login.
      */
     void ensureDmIdentity(const QString& accountId, QString storageSecret);
 
     /**
-     * @brief Private key for the signed prekey matching @p spkKeyId.
+     * @brief The private half of one signed prekey.
      *
-     * Checks both the current and the previous (mid-rotation) signed prekey,
-     * since a peer may have fetched a bundle just before rotation.
+     * Checks the previous signed prekey as well as the current one, since a
+     * peer may have fetched their bundle just before a rotation.
      *
-     * @return The private key, or an empty QByteArray if @p spkKeyId matches
-     *         neither — meaning the request is stale or forged.
+     * @param spkKeyId Which signed prekey is wanted.
+     * @return The key, or empty if neither matches, meaning the request is
+     *         stale or forged.
      */
     QByteArray signedPrekeyPrivateKey(qint64 spkKeyId) const override;
 
     /**
-     * @brief Private key for the one-time prekey @p opkKeyId, without consuming it.
-     * @return The private key, or an empty QByteArray if not found (already
-     *         consumed by a concurrent request, or unknown).
+     * @brief The private half of one one-time prekey, without consuming it.
+     * @param opkKeyId Which one-time prekey is wanted.
+     * @return The key, or empty if it is unknown or already consumed.
      */
     QByteArray oneTimePrekeyPrivateKey(qint64 opkKeyId) const override;
 
     /**
-     * @brief Removes the one-time prekey @p opkKeyId from the bundle and persists
-     *        the change to disk so it cannot be reused by a second handshake.
+     * @brief Removes a one-time prekey and persists the change.
      *
-     * Call only after a handshake using this OPK has actually succeeded.
+     * Call only after a handshake using it has actually succeeded, so it cannot
+     * be reused by a second one.
+     *
+     * @param opkKeyId The prekey that was used.
      */
     void consumeOneTimePrekey(qint64 opkKeyId) override;
 
     /**
-     * @brief Scrubs and drops the in-memory prekey bundle. Call on logout/disconnect.
+     * @brief Scrubs and drops the in-memory prekey bundle. Call on logout.
      *
-     * Does not touch the on-disk store — the bundle is reloaded from there on
-     * the next @ref ensureDmIdentity for this account.
+     * Leaves the on-disk store alone; the bundle is reloaded from it on the
+     * next @ref ensureDmIdentity for this account.
      */
     void clearLocalPrekeys();
 
     /**
      * @brief Remembers a submitted password change until the server rules on it.
      *
-     * The vault is only re-wrapped once MessageController reports the update
-     * succeeded. Re-wrapping on submit would lock the user out of their own DM
-     * material every time the server rejected the change - a wrong current
-     * password being the obvious case.
+     * Re-wrapping on submit would lock the user out of their own DM material
+     * every time the server refused the change.
+     *
+     * @param oldSecret The storage secret currently on the vault.
+     * @param newSecret The storage secret to wrap under if it is accepted.
      */
     void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
     /**
-     * @brief Supplies this account's plaintext backup codes so a wrap can be
-     *        written for each.
+     * @brief Supplies this account's plaintext backup codes so wraps can be written.
      *
-     * Called at registration, and again whenever codes are regenerated - the
-     * only moments the client holds them. The wraps can only be written once
-     * the vault is open, and registration and DM provisioning complete in no
-     * guaranteed order, so the codes are held until both are ready and applied
-     * by whichever arrives second.
+     * The wraps need an open vault, and provisioning and registration complete
+     * in no guaranteed order, so the codes are held until both are ready.
+     *
+     * @param accountId The account they belong to.
+     * @param codes The plaintext codes, held only until their wraps are written.
      */
     void onBackupCodesAvailable(const QString& accountId, const QStringList& codes);
 
     /**
-     * @brief Remembers a submitted backup-code recovery until the server rules
-     *        on it.
+     * @brief Remembers a submitted backup-code recovery until the server rules on it.
      *
-     * On success the master key is reopened through that code's wrap and
-     * re-wrapped under the new password, so the account keeps its DM history.
+     * On success the master key is reopened through that code's wrap, so the
+     * account keeps its DM history.
+     *
+     * @param accountId The account being recovered.
+     * @param code The backup code supplied.
+     * @param newSecret The storage secret to re-wrap under.
      */
     void onBackupCodeRecoverySubmitted(const QString& accountId,
                                        const QString& code,
                                        const QString& newSecret);
 
     /**
-     * @brief Remembers a submitted seed-phrase recovery until the server rules
-     *        on it.
+     * @brief Remembers a submitted seed-phrase recovery until the server rules on it.
      *
-     * On success the account's local DM material is purged. This is the nuclear
-     * option working as designed, not a failure - the seed phrase restores
-     * access to the account and costs you the history. Backup codes are the
-     * path that keeps it.
+     * On success the account's local DM material is purged. That is the design,
+     * not a failure: backup codes are the path that keeps the history.
+     *
+     * @param accountId The account being recovered.
      */
     void onSeedPhraseRecoverySubmitted(const QString& accountId);
 
 signals:
-    /** @brief Emitted once identity + prekeys are provisioned and uploaded. */
+    /** @brief Identity and prekeys are provisioned and uploaded. */
     void identityReady();
 
-    /** @brief Emitted if identity/prekey setup throws. The session is left without DM identity. */
+    /**
+     * @brief Setup failed; the session is left without DM identity.
+     * @param error What went wrong.
+     */
     void identityFailed(const QString& error);
 
 private:
+    /** @brief The per-login session state. */
     session::ClientSession* session_;
+
+    /** @brief Parses server frames and emits application events. */
     MessageController*      messageController_;
+
+    /** @brief The connection to the server. */
     network::SocketManager* socketManager_;
 
+    /** @brief This account's prekeys, held unsealed for the session. */
     network::PrekeyService::PrekeyBundle prekeyBundle_;
 
+    /**
+     * @brief Loads or generates the prekey bundle and uploads it.
+     * @param accountId The account to provision.
+     * @param masterKey The account's master key.
+     * @param isFirstTimeIdentity Whether the identity was just generated.
+     */
     void ensurePrekeys(const QString& accountId, const QByteArray& masterKey, bool isFirstTimeIdentity);
+
+    /**
+     * @brief Replenishes one-time prekeys when the server reports them low.
+     * @param count How many the server says are left.
+     */
     void onPrekeyCountReceived(int count);
 
     /** @brief Re-wraps the vault if a password change is pending. */
@@ -177,8 +199,10 @@ private:
     /**
      * @brief A fresh set of codes arrived; rewrite the wraps for this account.
      *
-     * Takes the account from the session rather than the wire: regeneration is
-     * only possible while logged in, so the account is never in question.
+     * Takes the account from the session rather than the wire, since
+     * regeneration is only possible while logged in.
+     *
+     * @param codes The plaintext codes just issued.
      */
     void onBackupCodesRegenerated(const QStringList& codes);
 
@@ -195,29 +219,44 @@ private:
     /** @brief Clears everything held for a pending recovery. */
     void forgetPendingRecovery();
 
-    // Set between submitting a password change and the server's answer. Both
-    // are storage secrets (SHA-256 of the password), never the password itself.
+    /** @brief Storage secret on the vault while a password change is pending. */
     QString pendingOldSecret_;
+
+    /** @brief Storage secret to wrap under if that change is accepted. */
     QString pendingNewSecret_;
 
-    // Plaintext backup codes, held only as long as it takes to write their
-    // wraps. Never persisted in any form other than the wraps themselves.
+    /** @brief Account the pending backup codes belong to. */
     QString     pendingCodesAccountId_;
+
+    /**
+     * @brief Plaintext backup codes, held only until their wraps are written.
+     *
+     * Never persisted in any form other than the wraps themselves.
+     */
     QStringList pendingBackupCodes_;
 
     /**
      * @brief Which recovery is waiting on the server, if any.
      *
-     * Both recovery flows end in the same recoverySuccessful signal, so this is
-     * what tells them apart - and they do opposite things, so getting it wrong
-     * would either destroy data that should have survived or keep data the user
-     * asked to have destroyed.
+     * Both flows end in the same recoverySuccessful signal and then do opposite
+     * things, so this is what tells them apart.
      */
-    enum class PendingRecovery { None, BackupCode, SeedPhrase };
+    enum class PendingRecovery {
+        None,       ///< Nothing is in flight.
+        BackupCode, ///< A backup-code recovery, which keeps the DM history.
+        SeedPhrase  ///< A seed-phrase recovery, which purges it.
+    };
+
+    /** @brief Which recovery is waiting on the server. */
     PendingRecovery pendingRecovery_ = PendingRecovery::None;
 
+    /** @brief Account the pending recovery is for. */
     QString pendingRecoveryAccountId_;
+
+    /** @brief Backup code supplied for the pending recovery. */
     QString pendingRecoveryCode_;
+
+    /** @brief Storage secret to re-wrap under if the recovery is accepted. */
     QString pendingRecoveryNewSecret_;
 };
 

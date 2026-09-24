@@ -3,9 +3,8 @@
  * @brief Dialog for managing server categories and channels.
  * @author SashexSRB
  *
- * ChannelManagerDialog allows users to create, edit, delete, and reorder categories
- * and channels for a server. It tracks client-side operations and generates a
- * batch update payload to synchronize with the server.
+ * Edits categories and channels against a working copy, records every change as
+ * an operation, and submits them as one batch payload.
  */
 
 #pragma once
@@ -45,11 +44,7 @@ class ChannelManagerDialog;
 
 /**
  * @class ChannelManagerDialog
- * @brief Dialog for creating, editing, and deleting server categories and channels.
- *
- * Maintains a working copy of the model for safe edits, tracks all operations
- * performed by the user, and emits a JSON payload representing batch changes
- * to synchronize with the server.
+ * @brief Edits the channel tree and submits the result as one batch.
  */
 class ChannelManagerDialog : public QDialog
 {
@@ -63,9 +58,7 @@ public:
      */
     explicit ChannelManagerDialog(QStandardItemModel *sourceModelPtr, QWidget *parent = nullptr);
 
-    /**
-     * @brief Destroys the dialog and releases resources.
-     */
+    /** @brief Releases the working model and the generated UI. */
     ~ChannelManagerDialog();
 
     /**
@@ -82,9 +75,7 @@ signals:
     void requestChannelUpdate(const QByteArray &payload);
 
 protected:
-    /**
-     * @brief Override to handle user acceptance and emit payload.
-     */
+    /** @brief Builds the batch payload, emits it, and closes. */
     void accept() override;
 
 private:
@@ -95,7 +86,7 @@ private:
     struct Operation {
         /**
          * @enum Type
-         * @brief  Type of operation to apply.
+         * @brief Which change one operation records.
          */
         enum class Type : uint8_t {
             CreateCategory,     ///< Create new category
@@ -114,7 +105,12 @@ private:
         QString name;           ///< Updated name
 
         /**
-         * @brief Struct constructor.
+         * @brief Builds one operation.
+         * @param t Which change this records.
+         * @param tId Client-generated temporary id, for new items.
+         * @param realId Server-assigned id, zero for new items.
+         * @param pId Parent category id, for channels.
+         * @param n The name being set.
          */
         Operation(Type t = Type{},
                   QString tId = {},
@@ -167,10 +163,9 @@ private:
     QString getItemIdString(const QStandardItem *item) const;
 
     /**
-     * @brief Checks if an ID string represents a temporary client-generated ID.
-     * @param idStr ID string.
-     * @retval true ID is temporary.
-     * @retval false ID is not temporary.
+     * @brief Whether an id was generated on the client rather than the server.
+     * @param idStr The id to inspect.
+     * @return true if it is temporary.
      */
     bool isTempId(const QString &idStr) const;
 
@@ -203,9 +198,8 @@ private:
     void addDeleteOp(QStandardItem *item);
 
     /**
-     * @brief Checks if any meaningful changes exist.
-     * @retval true Operations list is not empty.
-     * @retval false Operation list is empty.
+     * @brief Whether anything was actually changed.
+     * @return true if at least one operation was recorded.
      */
     bool hasMeaningfulChanges() const;
 
@@ -216,35 +210,25 @@ private:
     QByteArray buildBatchUpdatePayload() const;
 
 private slots:
-    /**
-     * @brief Handles the "Add Category" button click.
-     */
+    /** @brief Adds a category and records the operation. */
     void onAddCategory();
 
-    /**
-     * @brief Handles the "Add Channel" button click.
-     */
+    /** @brief Adds a channel under the selected category. */
     void onAddChannel();
 
-    /**
-     * @brief Handles the "Edit Selected" button click.
-     */
+    /** @brief Renames the selected category or channel. */
     void onEditSelected();
 
-    /**
-     * @brief Handles the "Delete Selected" button click.
-     */
+    /** @brief Deletes the selected category or channel. */
     void onDeleteSelected();
 
-    /**
-     * @brief Handles the "Set Default Channel" button click.
-     */
+    /** @brief Marks the selected channel as the server's default. */
     void onSetDefault();
 
     /**
-     * @brief Updates button states when the current tree selection changes.
-     * @param current Newly selected index.
-     * @param previous Previously selected index.
+     * @brief Enables only the buttons the new selection allows.
+     * @param current The row now selected.
+     * @param previous The row that was selected before.
      */
     void onCurrentChanged(const QModelIndex &current, const QModelIndex &previous);
 };

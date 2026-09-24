@@ -3,17 +3,14 @@
  * @brief Abstraction over blocking user prompts (message boxes, confirmations).
  * @author SashexSRB
  *
- * Controllers used to call QMessageBox::* directly, which made every code path
- * that could prompt — including the DM handshake and the TOFU trust decision —
- * impossible to exercise without a display server. Controllers now depend on
- * this interface instead.
+ * Controllers depend on this rather than on QMessageBox, so every path that can
+ * prompt, including the DM handshake and the trust decision, can be exercised
+ * without a display server. Production wires @ref synapsys::ui::QtUserPrompts;
+ * tests wire @ref synapsys::ui::FakeUserPrompts and script the answers.
  *
- * Production wires @ref synapsys::ui::QtUserPrompts. Tests wire
- * @ref synapsys::ui::FakeUserPrompts and script the answers.
- *
- * All methods are blocking and must be called from the GUI thread. Methods that
- * return std::optional use std::nullopt for "the user dismissed the prompt
- * without choosing", which is deliberately distinct from choosing "no".
+ * All methods block and must be called from the GUI thread. A std::nullopt
+ * result means the user dismissed the prompt, which is deliberately distinct
+ * from choosing "no".
  */
 
 #pragma once
@@ -29,30 +26,54 @@ enum class DmMode {
     Ephemeral   ///< Messages live only in memory for the duration of the session.
 };
 
+/**
+ * @class IUserPrompts
+ * @brief Every question the controllers can ask the user.
+ */
 class IUserPrompts {
 public:
+    /** @brief Virtual, because implementations are owned through this type. */
     virtual ~IUserPrompts() = default;
 
+    /** @brief Default-constructible by implementations. */
     IUserPrompts() = default;
+
+    /** @brief Not copyable: an implementation owns a parent widget. */
     IUserPrompts(const IUserPrompts&) = delete;
+
+    /** @brief Not copy-assignable, for the same reason. */
     IUserPrompts& operator=(const IUserPrompts&) = delete;
 
     // --- Notifications --------------------------------------------------------
 
-    /** @brief Neutral notice. Nothing went wrong. */
+    /**
+     * @brief Neutral notice. Nothing went wrong.
+     * @param title The dialog's title.
+     * @param body The text to show.
+     */
     virtual void info(const QString& title, const QString& body) = 0;
 
-    /** @brief Recoverable problem: bad input, request refused, transient failure. */
+    /**
+     * @brief Recoverable problem: bad input, request refused, transient failure.
+     * @param title The dialog's title.
+     * @param body The text to show.
+     */
     virtual void warn(const QString& title, const QString& body) = 0;
 
-    /** @brief Serious problem the user must not miss, e.g. server identity changed. */
+    /**
+     * @brief Serious problem the user must not miss, such as an identity change.
+     * @param title The dialog's title.
+     * @param body The text to show.
+     */
     virtual void error(const QString& title, const QString& body) = 0;
 
     // --- Decisions ------------------------------------------------------------
 
     /**
      * @brief Generic yes/no confirmation.
-     * @return true only if the user explicitly confirmed. Dismissing is false.
+     * @param title The dialog's title.
+     * @param body The question to ask.
+     * @return true only if the user explicitly confirmed; dismissing is false.
      */
     virtual bool confirm(const QString& title, const QString& body) = 0;
 
@@ -60,10 +81,9 @@ public:
      * @brief Trust-on-first-use decision for a server we have not seen before.
      *
      * Named rather than folded into @ref confirm because it is a security
-     * decision: tests must be able to assert on it specifically, and a fake must
-     * never answer it by accident via a generic default.
+     * decision, so a fake can never answer it through a generic default.
      *
-     * @param serverName  Server-advertised display name — untrusted, shown only.
+     * @param serverName Server-advertised display name, untrusted and shown only.
      * @param fingerprint Fingerprint the user is being asked to vouch for.
      * @return true to pin this identity.
      */
@@ -72,6 +92,7 @@ public:
 
     /**
      * @brief Asks which mode to use when starting an outgoing DM request.
+     * @param peerDisplayName The peer being messaged.
      * @return The chosen mode, or std::nullopt if the user dismissed the prompt,
      *         in which case no request must be sent.
      */
@@ -80,8 +101,8 @@ public:
     /**
      * @brief Asks whether to accept an incoming DM request.
      * @param peerDisplayName Requesting user's display name.
-     * @param mode            Mode the peer asked for.
-     * @return true to accept; false to reject. Dismissing rejects.
+     * @param mode Mode the peer asked for.
+     * @return true to accept, false to reject. Dismissing rejects.
      */
     virtual bool askAcceptDmRequest(const QString& peerDisplayName, DmMode mode) = 0;
 };

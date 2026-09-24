@@ -3,24 +3,15 @@
  * @brief Single owner of all per-login session state.
  * @author SashexSRB
  *
- * Before this existed, session state lived as private members of AppController
- * and was handed out through non-const accessors (`User& currentUser()`), which
- * meant EventController mutated AppController's internals directly. Every
- * controller that needed to know "who am I" or "what channel am I in" therefore
- * needed a pointer to AppController.
+ * The one place session state lives: who is logged in, what is on screen, and
+ * the account's DM identity. It is read-only from the outside except through
+ * explicit setters, and notifies interested controllers by signal, so that
+ * controllers depend on it rather than on each other.
  *
- * ClientSession replaces that: it is the one place session state lives, it is
- * read-only from the outside except through explicit setters, and it notifies
- * interested controllers by signal. Controllers depend on ClientSession instead
- * of on each other.
- *
- * The DM ephemeral-message cache, the ephemeral-session-divider-shown set, and
- * the pending-outgoing-DM-mode map also live here (added when the DM cluster
- * was split into DmIdentityController / DmSessionController /
- * DmMessageController / DmConversationController): all three are read and
- * written by more than one of those controllers, and none of them are allowed
- * to hold a pointer to another, so the data has to live somewhere all of them
- * can already reach.
+ * The DM ephemeral-message cache, the divider-shown set and the pending
+ * outgoing-request modes live here for the same reason: more than one of the
+ * four DM controllers reads and writes them, and none of them may hold a
+ * pointer to another.
  */
 
 #pragma once
@@ -39,21 +30,27 @@
 namespace synapsys::session {
 
 /**
+ * @struct DmIdentity
  * @brief Long-lived DM identity key material for the logged-in account.
  *
  * @warning The private key members and @ref ClientSession::dmMasterKey are
- *          plain QByteArray and therefore implicitly shared and not
- *          reliably zeroable. Replacing these with a locked-page SecureBytes
- *          type is a later refactor stage; this struct exists so that when that
- *          happens there is exactly one type to change.
+ *          plain QByteArray and therefore implicitly shared and not reliably
+ *          zeroable. This struct exists so that replacing them with a
+ *          locked-page type later means changing one type.
  */
 struct DmIdentity {
-    QByteArray dhPublicKey;
-    QByteArray dhPrivateKey;
-    QByteArray signPublicKey;
-    QByteArray signPrivateKey;
+    QByteArray dhPublicKey;    ///< X25519 public half.
+    QByteArray dhPrivateKey;   ///< X25519 private half.
+    QByteArray signPublicKey;  ///< Ed25519 public half.
+    QByteArray signPrivateKey; ///< Ed25519 private half.
 
+    /**
+     * @brief Whether this identity was unsealed successfully.
+     * @return true if both private halves are present.
+     */
     bool isValid() const { return !dhPrivateKey.isEmpty() && !signPrivateKey.isEmpty(); }
+
+    /** @brief Drops every key held. */
     void clear();
 };
 
@@ -61,64 +58,101 @@ struct DmIdentity {
  * @class ClientSession
  * @brief Holds the identity and navigation state of the current login.
  *
- * Lifetime: constructed once by the composition root and outlives every
- * controller. @ref clear is called on logout/disconnect rather than destroying
- * and recreating the object, so existing signal connections stay valid.
+ * Constructed once by the composition root and outlives every controller.
+ * @ref clear is called on logout rather than destroying the object, so existing
+ * signal connections stay valid.
  */
 class ClientSession : public QObject {
     Q_OBJECT
 public:
+    /**
+     * @brief Builds an empty, logged-out session.
+     * @param parent Qt parent object.
+     */
     explicit ClientSession(QObject* parent = nullptr);
 
     // --- Authenticated user ---------------------------------------------------
 
-    /** @brief The currently authenticated user. Empty/default when logged out. */
+    /**
+     * @brief The currently authenticated user.
+     * @return The user, default-constructed when logged out.
+     */
     const model::User& user() const { return user_; }
 
-    /** @brief True once a login has succeeded and @ref setUser has been called. */
+    /**
+     * @brief Whether anyone is logged in.
+     * @return true once @ref setUser has been called.
+     */
     bool isAuthenticated() const { return authenticated_; }
 
-    /** @brief Replaces the current user and emits @ref userChanged. */
+    /**
+     * @brief Replaces the current user and emits @ref userChanged.
+     * @param user The account now logged in.
+     */
     void setUser(const model::User& user);
 
     // --- Channel navigation ---------------------------------------------------
 
-    /** @brief Id of the selected text channel, or 0 when none is selected. */
+    /**
+     * @brief The text channel on screen.
+     * @return Its id, or 0 when none is selected.
+     */
     quint64 currentChannelId() const { return currentChannelId_; }
 
-    /** @brief Selects a channel. Emits @ref currentChannelChanged when it differs. */
+    /**
+     * @brief Selects a channel.
+     * @param channelId The channel to open, or 0 for none.
+     */
     void setCurrentChannelId(quint64 channelId);
 
     // --- DM navigation --------------------------------------------------------
 
-    /** @brief User id of the DM conversation on screen, empty when in a channel. */
+    /**
+     * @brief The DM conversation on screen.
+     * @return The peer's user id, empty when a channel is open instead.
+     */
     const QString& currentDmPeerId() const { return currentDmPeerId_; }
 
-    /** @brief True when the message view is showing a DM rather than a channel. */
+    /**
+     * @brief Whether the message view is showing a DM.
+     * @return true when a DM peer is selected.
+     */
     bool isInDmConversation() const { return !currentDmPeerId_.isEmpty(); }
 
-    /** @brief Switches the DM peer. Emits @ref currentDmPeerChanged when it differs. */
+    /**
+     * @brief Switches the DM peer.
+     * @param peerUserId The peer to open, empty to leave the conversation.
+     */
     void setCurrentDmPeerId(const QString& peerUserId);
 
     // --- DM identity ----------------------------------------------------------
 
-    /** @brief Account id used to key the on-disk DM identity/session/history stores. */
+    /**
+     * @brief Account id keying the on-disk DM stores.
+     * @return The id, empty before DM identity is provisioned.
+     */
     const QString& dmAccountId() const { return dmAccountId_; }
 
     /**
-     * @brief The account's master key: the root secret every local DM store is
-     *        sealed under.
+     * @brief The root secret every local DM store is sealed under.
      *
-     * Comes from LocalVault::unlock(), not from the password - changing the
-     * password re-wraps this key rather than replacing it, which is what keeps
-     * the stores readable across a password change.
+     * Comes from LocalVault::unlock(), not from the password: changing the
+     * password re-wraps this key rather than replacing it.
+     *
+     * @return The master key, empty before the vault is opened.
      */
     const QByteArray& dmMasterKey() const { return dmMasterKey_; }
 
-    /** @brief The unsealed DM identity keys for this session. */
+    /**
+     * @brief The unsealed DM identity keys for this session.
+     * @return The identity, invalid before it is provisioned.
+     */
     const DmIdentity& dmIdentity() const { return dmIdentity_; }
 
-    /** @brief True once DM identity has been generated or loaded for this login. */
+    /**
+     * @brief Whether DM identity is available this session.
+     * @return true once it has been generated or loaded.
+     */
     bool hasDmIdentity() const { return !dmAccountId_.isEmpty() && dmIdentity_.isValid(); }
 
     /**
@@ -132,44 +166,89 @@ public:
                        const DmIdentity& identity);
 
     // --- DM ephemeral conversation state ---------------------------------------
-    //
-    // Shared by DmMessageController (writes, on send/receive/edit/delete) and
-    // DmConversationController (reads, when switching into a conversation, and
-    // clears, when a conversation is removed or its history deleted).
 
-    /** @brief All in-memory-only messages cached for @p peerUserId's ephemeral session. */
+    /**
+     * @brief Every in-memory-only message cached for one ephemeral session.
+     * @param peerUserId The conversation's peer.
+     * @return The cached messages, oldest first.
+     */
     QList<model::Message> ephemeralMessages(const QString& peerUserId) const;
 
-    /** @brief Appends a message to @p peerUserId's ephemeral cache. */
+    /**
+     * @brief Appends a message to a peer's ephemeral cache.
+     * @param peerUserId The conversation's peer.
+     * @param message The message to cache.
+     */
     void appendEphemeralMessage(const QString& peerUserId, const model::Message& message);
 
     /**
-     * @brief Mutates the first cached message with matching @p messageId in place.
-     *        No-op if the peer has no cache or the id isn't found.
+     * @brief Mutates one cached message in place.
+     * @param peerUserId The conversation's peer.
+     * @param messageId The message to change.
+     * @param mutator Applied to the first message with a matching id.
      */
     void updateEphemeralMessage(const QString& peerUserId, const QString& messageId,
                                  const std::function<void(model::Message&)>& mutator);
 
-    /** @brief Drops all cached ephemeral messages for @p peerUserId. */
+    /**
+     * @brief Drops all cached ephemeral messages for a peer.
+     * @param peerUserId The conversation's peer.
+     */
     void clearEphemeralMessages(const QString& peerUserId);
 
-    /** @brief Whether the "ephemeral session started" divider has already been shown for @p peerUserId. */
+    /**
+     * @brief Whether the "ephemeral session started" divider has been shown.
+     * @param peerUserId The conversation's peer.
+     * @return true if it was already inserted.
+     */
     bool ephemeralDividerShown(const QString& peerUserId) const;
+
+    /**
+     * @brief Records that the ephemeral divider has been shown.
+     * @param peerUserId The conversation's peer.
+     */
     void markEphemeralDividerShown(const QString& peerUserId);
+
+    /**
+     * @brief Forgets that the ephemeral divider was shown.
+     * @param peerUserId The conversation's peer.
+     */
     void clearEphemeralDividerShown(const QString& peerUserId);
 
     // --- DM pending-outgoing-request mode ---------------------------------------
-    //
-    // Set by DmSessionController when a request is sent, before the session
-    // exists; read by DmConversationController so a conversation opened while a
-    // request is still pending shows the right mode/divider ahead of time.
 
+    /**
+     * @brief Whether a mode is stored for an outgoing request.
+     * @param peerUserId The peer the request went to.
+     * @return true if a request is pending for them.
+     */
     bool hasPendingOutgoingDmMode(const QString& peerUserId) const;
+
+    /**
+     * @brief The mode an outgoing request asked for.
+     * @param peerUserId The peer the request went to.
+     * @return true if it asked for an ephemeral conversation.
+     */
     bool pendingOutgoingDmMode(const QString& peerUserId) const;
+
+    /**
+     * @brief Records the mode of an outgoing request.
+     * @param peerUserId The peer the request went to.
+     * @param ephemeral true if it asked for an ephemeral conversation.
+     */
     void setPendingOutgoingDmMode(const QString& peerUserId, bool ephemeral);
 
-    /** @brief Returns and removes the stored mode; false if none was stored. */
+    /**
+     * @brief Reads and removes the stored mode.
+     * @param peerUserId The peer the request went to.
+     * @return The mode, or false if none was stored.
+     */
     bool takePendingOutgoingDmMode(const QString& peerUserId);
+
+    /**
+     * @brief Forgets an outgoing request's mode.
+     * @param peerUserId The peer the request went to.
+     */
     void clearPendingOutgoingDmMode(const QString& peerUserId);
 
     // --- Lifecycle ------------------------------------------------------------
@@ -177,31 +256,64 @@ public:
     /**
      * @brief Drops all session state and scrubs what can be scrubbed.
      *
-     * Emits @ref cleared last, after every field is already reset, so handlers
-     * observe a fully logged-out session.
+     * Emits @ref cleared last, so handlers observe a fully logged-out session.
      */
     void clear();
 
 signals:
+    /**
+     * @brief The logged-in account changed.
+     * @param user The account now logged in.
+     */
     void userChanged(const synapsys::model::User& user);
+
+    /**
+     * @brief A different channel was selected.
+     * @param channelId The channel now open, or 0 for none.
+     */
     void currentChannelChanged(quint64 channelId);
+
+    /**
+     * @brief A different DM conversation was selected.
+     * @param peerUserId The peer now on screen, empty for none.
+     */
     void currentDmPeerChanged(const QString& peerUserId);
+
+    /** @brief DM identity was installed or dropped. */
     void dmIdentityChanged();
+
+    /** @brief The session was reset; everything is logged out. */
     void cleared();
 
 private:
+    /** @brief The logged-in account. */
     model::User user_;
+
+    /** @brief True between setUser() and clear(). */
     bool        authenticated_ = false;
 
+    /** @brief The channel on screen, 0 for none. */
     quint64 currentChannelId_ = 0;
+
+    /** @brief The DM peer on screen, empty for none. */
     QString currentDmPeerId_;
 
+    /** @brief Account id keying the on-disk DM stores. */
     QString    dmAccountId_;
+
+    /** @brief The root secret every local DM store is sealed under. */
     QByteArray dmMasterKey_;
+
+    /** @brief The unsealed DM identity keys. */
     DmIdentity dmIdentity_;
 
+    /** @brief Messages of ephemeral conversations, which never reach disk. */
     QHash<QString, QList<model::Message>> ephemeralMessageCache_;
+
+    /** @brief Peers whose ephemeral divider has already been shown. */
     QSet<QString> ephemeralDividerShown_;
+
+    /** @brief Mode asked for by each outgoing request still awaiting an answer. */
     QHash<QString, bool> pendingOutgoingDmMode_;
 };
 

@@ -66,9 +66,7 @@ DmIdentityService::Identity DmIdentityService::generateAndStore(const QString& a
     return Identity{dhPublicKey, dhPrivateKey, signPublicKey, signPrivateKey};
 }
 
-// ---------------------------------------------------------------------------
-// Paths
-// ---------------------------------------------------------------------------
+// --- Paths ---
 
 QString DmIdentityService::pathFor(const QString& accountId) {
     return LocalVault::dataDir() + "/dm_identity_" + accountId + ".json";

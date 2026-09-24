@@ -3,10 +3,9 @@
  * @brief Widget for browsing and selecting emojis via system-rendered glyphs.
  * @author SashexSRB
  *
- * EmojiPicker displays emojis in a QListView backed by an EmojiModel and
- * EmojiFilterProxy, with a QTabBar for category selection and a search box
- * that filters across all categories. Glyphs are painted with the system
- * emoji font rather than loaded as individual SVG assets.
+ * A grid of emoji with a category tab bar and a search box that cuts across
+ * every category. Glyphs are painted with the system emoji font rather than
+ * shipped as individual assets.
  */
 
 #pragma once
@@ -22,13 +21,17 @@
 class EmojiModel;
 class EmojiFilterProxy;
 
+/**
+ * @class EmojiPicker
+ * @brief The popup the user picks an emoji from.
+ */
 class EmojiPicker : public QWidget {
     Q_OBJECT
 
 public:
     /**
-     * @brief Constructs the emoji picker widget.
-     * @param parent Optional parent widget.
+     * @brief Builds the picker and loads the dataset.
+     * @param parent Parent widget.
      * @param jsonResourcePath Qt resource path to the emoji dataset JSON.
      */
     explicit EmojiPicker(QWidget *parent = nullptr,
@@ -36,26 +39,56 @@ public:
 
     signals:
         /**
-         * @brief Emitted when the user clicks an emoji.
-         * @param glyph The actual Unicode emoji character(s) selected, ready to insert directly.
+         * @brief The user clicked an emoji.
+         * @param glyph The Unicode character or characters, ready to insert.
          */
         void emojiSelected(const QString &glyph);
 
 private slots:
+    /**
+     * @brief Narrows the grid to the search text.
+     * @param text What the user typed.
+     */
     void onSearchTextChanged(const QString &text);
+
+    /**
+     * @brief Narrows the grid to one category.
+     * @param index The tab that was selected.
+     */
     void onTabChanged(int index);
+
+    /**
+     * @brief Emits the clicked emoji and closes the popup.
+     * @param index The emoji that was clicked.
+     */
     void onItemClicked(const QModelIndex &index);
 
 private:
+    /** @brief Builds one tab per category, each with a representative glyph. */
     void buildTabBar();
+
+    /**
+     * @brief Draws one glyph into an icon for its category tab.
+     * @param glyph The glyph to render.
+     * @return The icon.
+     */
     QIcon renderTabIcon(const QString &glyph) const;
 
+    /** @brief The search box above the grid. */
     QLineEdit *searchEdit = nullptr;
+
+    /** @brief The category tabs. */
     CenteredIconTabBar *tabBar = nullptr;
+
+    /** @brief The grid of emoji. */
     QListView *view = nullptr;
 
+    /** @brief Every emoji in the dataset. */
     EmojiModel *model = nullptr;
+
+    /** @brief Narrows the model to the current category or search. */
     EmojiFilterProxy *proxy = nullptr;
 
+    /** @brief Category names, in tab order. */
     QStringList categories;
 };

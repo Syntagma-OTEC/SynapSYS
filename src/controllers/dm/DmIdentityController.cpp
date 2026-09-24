@@ -46,9 +46,7 @@ void DmIdentityController::connectSignals() {
         this, &DmIdentityController::onBackupCodesRegenerated);
 }
 
-// ---------------------------------------------------------------------------
-// Password changes
-// ---------------------------------------------------------------------------
+// --- Password changes ---
 
 void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret) {
     pendingOldSecret_ = oldSecret;
@@ -88,9 +86,7 @@ void DmIdentityController::forgetPendingPasswordChange() {
     pendingNewSecret_.clear();
 }
 
-// ---------------------------------------------------------------------------
-// Backup-code wraps
-// ---------------------------------------------------------------------------
+// --- Backup-code wraps ---
 
 void DmIdentityController::onBackupCodesAvailable(const QString& accountId, const QStringList& codes) {
     if (accountId.isEmpty() || codes.isEmpty()) return;
@@ -108,10 +104,8 @@ void DmIdentityController::onBackupCodesRegenerated(const QStringList& codes) {
 void DmIdentityController::applyPendingBackupCodeWraps() {
     if (pendingBackupCodes_.isEmpty()) return;
 
-    // The vault has to be open, and it has to be the right account's. Either
-    // can still be false here: registration and DM provisioning complete in no
-    // guaranteed order, so this runs from both and does nothing until the
-    // second one arrives.
+    // Runs from both paths and does nothing until the second arrives:
+    // registration and DM provisioning complete in no guaranteed order.
     if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
     if (session_->dmAccountId() != pendingCodesAccountId_) return;
 
@@ -130,9 +124,7 @@ void DmIdentityController::applyPendingBackupCodeWraps() {
     pendingBackupCodes_.clear();
 }
 
-// ---------------------------------------------------------------------------
-// Recovery
-// ---------------------------------------------------------------------------
+// --- Recovery ---
 
 void DmIdentityController::onBackupCodeRecoverySubmitted(const QString& accountId,
                                                          const QString& code,
@@ -172,9 +164,8 @@ void DmIdentityController::onRecoverySucceeded() {
         LocalVault::recoverWithBackupCode(accountId, pendingRecoveryCode_, pendingRecoveryNewSecret_);
         qInfo() << "DM: backup-code recovery - local key material re-wrapped under the new password.";
     } catch (const std::exception& e) {
-        // Expected on a device that never held this account's vault, and for an
-        // account registered before backup-code wraps existed. The next login
-        // resets and regenerates; nothing here makes that worse.
+        // Expected on a device that never held this account's vault. The next login
+        // resets and regenerates.
         qWarning() << "DM: backup-code recovery could not reopen the local vault:" << e.what()
                    << "- local DM material will be discarded at next login.";
     }
@@ -260,9 +251,8 @@ void DmIdentityController::ensurePrekeys(const QString& accountId, const QByteAr
         socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
     } catch (const std::exception& e) {
         qWarning() << "Prekey setup failed:" << e.what();
-        // Deliberately not rethrown: identity is already installed on the
-        // session and usable even if prekey provisioning had trouble — the
-        // next onPrekeyCountReceived / login cycle can retry replenishment.
+        // Not rethrown: identity is already installed and usable, and the next prekey
+        // count or login retries replenishment.
     }
 }
 

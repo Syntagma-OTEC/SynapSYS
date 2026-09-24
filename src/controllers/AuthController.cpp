@@ -142,9 +142,8 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         return;
     }
 
-    // RegisterDialog::getPassword() already hashes, so `password` here is the
-    // storage secret, not the typed password - the parameter name is a
-    // holdover.
+    // RegisterDialog::getPassword() already hashes, so this is the storage
+    // secret rather than the typed password.
     pendingStorageSecret_ = password;
 
     socketManager_->connectAndAuthenticate(
@@ -167,9 +166,8 @@ void AuthController::openRecoveryDialog() {
         this, [this](const QString& accountId,
                      const QString& code,
                      const QString& newHash) {
-            // Emitted before the request goes out so the handler is holding the
-            // code by the time the server answers. newHash is the storage
-            // secret, same as everywhere else.
+            // Emitted before the request goes out, so the handler is holding the code by
+            // the time the server answers.
             emit backupCodeRecoverySubmitted(accountId, code, newHash);
             socketManager_->sendBackupCodeRecovery(accountId, code, newHash);
         });
@@ -242,9 +240,8 @@ void AuthController::tryAutoLogin() {
     pendingRememberPasswordHash_ = passwordHash;
     pendingRememberServerId_     = serverId;
 
-    // The remembered hash *is* the storage secret. Not setting this is why
-    // auto-login used to come up with no DM identity at all: ensureDmIdentity
-    // saw an empty secret and returned before doing anything.
+    // The remembered hash is the storage secret. Without it ensureDmIdentity sees
+    // an empty secret and auto-login comes up with no DM identity.
     pendingStorageSecret_ = passwordHash;
 
     socketManager_->connectAndAuthenticate(

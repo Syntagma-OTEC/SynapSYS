@@ -192,5 +192,5 @@ QString UiMessageModel::oldestMessageId() const {
 }
 
 void UiMessageModel::scheduleProfilePictureCacheSave() {
-    m_saveTimer->start(1000); // restarts the countdown on every call — write happens ~1s after the last update in a burst
+    m_saveTimer->start(1000); // restarts the countdown on every call, write happens ~1s after the last update in a burst
 }

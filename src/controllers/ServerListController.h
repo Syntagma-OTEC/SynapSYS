@@ -1,11 +1,10 @@
 /**
  * @file ServerListController.h
- * @brief Owns the saved-server list, TOFU trust decisions, and server connection probing.
+ * @brief Owns the saved-server list, trust decisions, and connection probing.
  * @author SashexSRB
  *
- * Extracted from AppController's server-list cluster (stage 4). Now owns the
- * ServerManager instance outright (previously an AppController member) — this
- * is the single place server identity/trust state lives.
+ * Owns the ServerManager outright: the single place server identity and trust
+ * state lives.
  */
 
 #pragma once
@@ -33,6 +32,14 @@ namespace synapsys::controller {
 class ServerListController : public QObject {
     Q_OBJECT
 public:
+    /**
+     * @brief Builds the controller and loads the saved servers.
+     * @param ui Qt Designer UI pointer for direct widget access.
+     * @param socketManager The connection to the server.
+     * @param prompts How the user is asked questions.
+     * @param mainWindow Parent window for dialogs.
+     * @param parent Qt parent object.
+     */
     explicit ServerListController(
         Ui::MainWindow*         ui,
         network::SocketManager* socketManager,
@@ -41,39 +48,78 @@ public:
         QObject*                parent = nullptr
     );
 
-    /** @brief Connects to SocketManager's/the server list view's server-relevant signals. Call once. */
+    /** @brief Connects SocketManager's and the server list view's signals. Call once. */
     void connectSignals();
 
     /** @brief Refreshes the server list model and restores the prior selection. */
     void populateServerList();
 
-    /** @brief Id of the currently selected saved server, or empty if none. */
+    /**
+     * @brief The saved server currently selected.
+     * @return Its id, or empty if none is selected.
+     */
     QString selectedServerId() const;
 
+    /**
+     * @brief The saved-server store.
+     * @return A reference to it, valid for this controller's lifetime.
+     */
     network::ServerManager& serverManager() { return serverManager_; }
 
 public slots:
+    /**
+     * @brief Opens the server list's context menu.
+     * @param pos Where the menu was asked for, in view coordinates.
+     */
     void onServerContextMenuRequested(const QPoint& pos);
+
+    /**
+     * @brief Remembers the newly selected server.
+     * @param current The row now selected.
+     * @param previous The row that was selected before.
+     */
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
 
 private:
+    /** @brief Qt Designer UI pointer for direct widget access. */
     Ui::MainWindow*         ui_;
+
+    /** @brief The connection to the server. */
     network::SocketManager* socketManager_;
+
+    /** @brief How the user is asked questions. */
     ui::IUserPrompts*       prompts_;
+
+    /** @brief Parent window for dialogs. */
     QMainWindow*            mainWindow_;
 
+    /** @brief The saved-server store, owned here. */
     network::ServerManager serverManager_;
+
+    /** @brief Model backing the server list view. */
     ui::ServerListModel*   serverListModel_ = nullptr;
 
-    // Tracks an in-progress "Add Server" probe so the newServerIdentityDiscovered
-    // handler knows whether to persist a new SavedServer entry afterward.
+    /**
+     * @brief Id of a server being probed by "Add Server".
+     *
+     * Tells the newServerIdentityDiscovered handler whether to persist a new
+     * entry once the probe succeeds.
+     */
     QString pendingAddServerId_;
+
+    /** @brief Host of the server being probed. */
     QString pendingAddHost_;
+
+    /** @brief Port of the server being probed. */
     quint16 pendingAddPort_ = 0;
 
+    /** @brief The selection to restore after the list is repopulated. */
     QString lastSelectedServerId_;
+
+    /** @brief Where the last selection is persisted. */
     static constexpr auto kLastServerSettingsKey = "ui/lastSelectedServer";
 
+    /** @brief Re-selects @ref lastSelectedServerId_ if it is still in the list. */
     void restoreServerSelection();
 };
 

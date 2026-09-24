@@ -70,10 +70,8 @@ QHash<QString, QString> EmojiShortcodeMap::load(const QString &jsonResourcePath)
         if (glyph.isEmpty())
             continue;
 
-        // If the dataset provides multiple aliases per emoji (our own
-        // "slugs" array, or emojibase's "shortcodes" array), register all
-        // of them so ":smile:", ":grinning:", ":+1:", etc. can all resolve
-        // to the same glyph.
+        // Every alias the dataset lists is registered, so ":smile:" and ":grinning:"
+        // can resolve to the same glyph.
         const QJsonArray aliasArray = firstArray(obj, {"slugs", "shortcodes"});
         if (!aliasArray.isEmpty()) {
             for (const QJsonValue &sc : aliasArray) {

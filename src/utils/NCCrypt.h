@@ -1,39 +1,24 @@
 /**
  * @file NCCrypt.h
- * @brief Multi-layer Unicode text obfuscation (NOT a security boundary on its own).
+ * @brief Multi-layer Unicode text obfuscation, not a security boundary on its own.
  * @author SashexSRB
  *
- * All operations are reversible and support full Unicode text, expressed as UTF-8
- * encoded std::string. Rotor seeds, positions, steps, and Caesar shift are all derived
- * from a shared key AND the per-message nonce (see v6 notes below). The per-message
- * nonce is generated using libsodium's CSPRNG.
+ * Reversible, full-Unicode, operating on UTF-8 std::string. Rotor seeds,
+ * positions, steps and the Caesar shift are all derived from a shared key and
+ * a per-message nonce drawn from libsodium's CSPRNG.
  *
- * v7 (masked header): previously the 32-bit nonce was written as 8 literal ASCII
- * hex characters ("689556D8...") at the front of every ciphertext -- trivially
- * recognizable as a fixed-width nonce field on sight, independent of whether the rest
- * of the algorithm was known. The nonce is now masked with a key-only keystream
- * (DeterministicRng seeded `rotorKey ^ HEADER_DOMAIN`, split into two 16-bit halves,
- * each added mod 0x10000 with its mask) and emitted as two ordinary code points at
- * the front of the SAME utf8Encode() call that produces the rest of the ciphertext --
- * there's no separate ASCII field left at all, and the whole message is decoded as one
- * vector<char32_t> on the receiving side. Necessarily key-only (the nonce isn't known
- * yet when this mask is derived, so there's nothing else to key it on) -- this hides
- * the nonce from casual/structural inspection but, like any key-only derivation, a
- * full reverse-engineer of the algorithm plus the key still recovers it. It is not a
- * substitute for the nonce being allowed to be public in the first place; it just
- * stops it from looking like one. NOT wire-compatible with v6 or earlier (no more
- * fixed-width 8-char header).
+ * @warning This is obfuscation, not authenticated encryption. It has no MAC of
+ *          its own and relies on the AEAD and X25519 layers around it for
+ *          confidentiality and integrity.
  *
- * IMPORTANT: this is still an obfuscation layer, not authenticated encryption. It has
- * no MAC of its own and relies on being wrapped by the AEAD + X25519 layers elsewhere
- * in the pipeline for actual confidentiality/integrity.
- */
-
-/**
- * Implementation detail (the dense-index helpers, the SplitMix64 rotor PRNG,
- * and the Unicode range constants) lives in NCCrypt.cpp. None of it was ever
- * referenced outside that one translation unit, and as file-scope `static`
- * declarations in this header every includer got a private copy.
+ * v7 masks the nonce with a key-only keystream and emits it as two ordinary
+ * code points at the front of the ciphertext, rather than the eight literal
+ * ASCII hex characters earlier versions used. That only stops the nonce from
+ * looking like a nonce; anyone with the algorithm and the key still recovers
+ * it. Not wire-compatible with v6 or earlier.
+ *
+ * The dense-index helpers, the SplitMix64 rotor PRNG and the Unicode range
+ * constants live in NCCrypt.cpp, since nothing outside that file uses them.
  */
 
 #pragma once
@@ -44,143 +29,162 @@
 
 /**
  * @class NCCrypt
- * @brief Handles multi-layer obfuscation and de-obfuscation of UTF-8 std::string messages.
+ * @brief Obfuscates and de-obfuscates UTF-8 messages under a shared 32-bit key.
  *
- * NCCrypt applies three layers of transformation, keyed from a shared 32-bit key AND
- * a fresh per-message nonce:
- * 1. Simple reversible scrambling (key-independent)
- * 2. Enigma-like rotor transform, rotor start positions derived from key ^ nonce
- * 3. Caesar cipher Unicode shift, ALSO derived from key ^ nonce (v6)
- *
- * The key must be shared between sender and receiver out-of-band (e.g. server-issued
- * channel key, never transmitted alongside the ciphertext).
- *
- * NOT wire-compatible with the v5/QString version -- the Caesar shift is now nonce
- * dependent instead of being a fixed function of the key alone.
+ * Three layers: a key-independent scramble, an Enigma-style rotor transform,
+ * and a Caesar shift, the last two keyed on the key and the per-message nonce.
+ * The key must be shared out of band and never travels with the ciphertext.
  */
 class NCCrypt {
 public:
     /**
-     * Constructs an NCCrypt instance with a shared key.
-     * @param key 32-bit shared secret. Both sender and receiver must use same key. Defaults to 0 (no key = insecure)
+     * @brief Constructs an instance bound to one shared key.
+     * @param key 32-bit shared secret. Both sides must use the same one.
+     *        Defaults to 0, which is no key at all.
      */
     explicit NCCrypt(uint32_t key = 0);
 
     /**
      * @brief Encrypts a message using all three layers.
-     * @param msg Plaintext message (UTF-8).
-     * @return Encrypted ciphertext as UTF-8 std::string. The nonce is masked and
-     *         carried as the first two code points, not a separate ASCII field.
+     * @param msg Plaintext message, UTF-8.
+     * @return Ciphertext as UTF-8, the masked nonce carried as its first two
+     *         code points.
      */
     std::string msgEncrypt(const std::string& msg);
 
     /**
      * @brief Decrypts a message using all three layers in reverse.
-     * @param msg Ciphertext message (UTF-8), masked nonce as first two code points.
-     * @return Decrypted plaintext as UTF-8 std::string.
+     * @param msg Ciphertext, UTF-8, masked nonce as its first two code points.
+     * @return The recovered plaintext.
      */
     std::string msgDecrypt(const std::string& msg);
 
 private:
+    /** @brief The shared key every derivation starts from. */
     uint32_t rotorKey;
 
-    /** @brief Per-message parameters, all derived from a single rotorKey^nonce seed. */
+    /**
+     * @struct MsgParams
+     * @brief Per-message parameters, all from one rotorKey ^ nonce seed.
+     */
     struct MsgParams {
-        uint32_t p1, p2, p3; // rotor start positions
-        int shift;           // Caesar shift
+        uint32_t p1, p2, p3; ///< Rotor start positions.
+        int shift;           ///< Caesar shift.
     };
 
-    /**
-     * @brief Fixed domain-separation constant for the header mask stream, so it can
-     *        never collide with the rotor-seed streams (which are keyed 1/2/3) or the
-     *        per-message stream (keyed rotorKey ^ nonce).
-     */
-    // constexpr rather than const: a constexpr static member is implicitly
-    // inline in C++17, so it needs no out-of-line definition now that the
-    // function using it lives in the .cpp.
+    /** @brief Domain separator keeping the header mask stream off every other stream. */
     static constexpr uint32_t HEADER_DOMAIN = 0xA53C9F17u;
 
-    /** @brief Two 16-bit masks used to hide the nonce itself in the ciphertext header. */
-    struct HeaderMask {
-        uint32_t maskHi, maskLo;
-    };
     /**
-     * @brief Derives the header mask from the channel key ALONE (rotorKey ^
-     *        HEADER_DOMAIN) -- necessarily key-only, since the nonce isn't known yet
-     *        when the receiver needs to unmask it. This hides the nonce from casual
-     *        inspection (it no longer looks like an 8-char ASCII hex field) but does
-     *        not add per-message unpredictability to the mask itself; that's an
-     *        unavoidable property of masking the one value everything else is keyed
-     *        on.
+     * @struct HeaderMask
+     * @brief The two 16-bit masks that hide the nonce in the ciphertext header.
+     */
+    struct HeaderMask {
+        uint32_t maskHi, maskLo; ///< High and low halves of the mask.
+    };
+
+    /**
+     * @brief Derives the header mask from the key alone.
+     *
+     * Necessarily key-only: the receiver needs it before it knows the nonce.
+     *
+     * @return The two mask halves.
      */
     HeaderMask deriveHeaderMask() const;
 
     /**
-     * @brief Derives every per-message parameter (rotor positions + Caesar shift) from
-     *        one DeterministicRng stream seeded with rotorKey ^ nonce. Drawing the
-     *        shift from the SAME stream (right after p1/p2/p3) means there's no extra
-     *        static, key-only computation left anywhere in the pipeline for an
-     *        attacker to precompute once and reuse.
+     * @brief Derives the rotor positions and Caesar shift for one message.
      *
-     *        Drawn from VALID_RANGE, not UNICODE_MAX, to match the dense
-     *        (surrogate-hole-removed) domain that enigmaProcess/caesarShift
-     *        now operate in - see toDenseIndex/fromDenseIndex.
+     * All four come from one stream, so nothing is left that an attacker could
+     * precompute once from the key and reuse.
+     *
+     * @param nonce This message's nonce.
+     * @return The rotor start positions and the shift.
      */
     MsgParams deriveParams(uint32_t nonce) const;
 
-    // -------------------------------------------------------------------------
-    // UTF-8 <-> code point helpers
-    // -------------------------------------------------------------------------
+    /**
+     * @brief Splits UTF-8 input into code points.
+     * @param input The UTF-8 text.
+     * @return One entry per code point.
+     */
     static std::vector<char32_t> utf8Decode(const std::string& input);
+
+    /**
+     * @brief Joins code points back into UTF-8.
+     * @param input The code points.
+     * @return The encoded text.
+     */
     static std::string           utf8Encode(const std::vector<char32_t>& input);
 
-    // -------------------------------------------------------------------------
-    // Layer 1: Scramble — key-independent, symmetric (operates on code points)
-    // -------------------------------------------------------------------------
+    /**
+     * @brief Layer 1: key-independent reversible reordering.
+     * @param input The code points to scramble.
+     * @return The scrambled code points.
+     */
     static std::vector<char32_t> scramble(std::vector<char32_t> input);
+
+    /**
+     * @brief Reverses @ref scramble.
+     * @param input The scrambled code points.
+     * @return The original order.
+     */
     static std::vector<char32_t> unscramble(const std::vector<char32_t>& input);
 
-    // -------------------------------------------------------------------------
-    // Layer 2: Enigma-style rotor transform — fully keyed
-    // -------------------------------------------------------------------------
-
-    struct Rotor {
-        int offset;
-        int notch;
-        int step;   // how far position jumps per activation
-        uint32_t position;
-    };
     /**
-     * @brief Creates a rotor whose offset, notch, and step are derived from key ^ seed.
-     * @param seed  Per-rotor constant (1, 2, or 3).
-     * @param position Initial rotor position derived from key ^ nonce.
-     * @return Configured Rotor.
+     * @struct Rotor
+     * @brief One rotor of the Enigma-style layer.
+     */
+    struct Rotor {
+        int offset;        ///< Fixed offset applied by this rotor.
+        int notch;         ///< Position at which it advances the next rotor.
+        int step;          ///< How far the position jumps per activation.
+        uint32_t position; ///< Current position.
+    };
+
+    /**
+     * @brief Creates a rotor whose offset, notch and step come from key ^ seed.
+     * @param seed Per-rotor constant, 1, 2 or 3.
+     * @param position Initial position, derived from key ^ nonce.
+     * @return The configured rotor.
      */
     Rotor makeRotor(int seed, uint32_t position) const;
 
+    /**
+     * @brief Advances the rotors by one activation.
+     * @param r1 First rotor, edited in place.
+     * @param r2 Second rotor, edited in place.
+     * @param r3 Third rotor, edited in place.
+     */
     void stepRotors(Rotor& r1, Rotor& r2, Rotor& r3) const;
 
+    /**
+     * @brief The self-inverse reflector step.
+     * @param v The value to reflect.
+     * @return The reflected value.
+     */
     uint64_t reflect(uint64_t v) const;
 
     /**
-     * @brief Self-inverse rotor transform (Enigma-style reflector), given the same
-     *        p1/p2/p3 start positions it will decrypt whatever it encrypted.
+     * @brief Layer 2: self-inverse rotor transform.
      *
-     *        Operates in the dense (surrogate-hole-removed) index space: every
-     *        input code point is mapped via toDenseIndex before the modular
-     *        arithmetic (mod VALID_RANGE, not UNICODE_MAX) and mapped back via
-     *        fromDenseIndex before being returned, so the output can never be
-     *        a lone surrogate.
+     * Works in the dense index space, with the surrogate hole removed, so the
+     * output can never be a lone surrogate.
+     *
+     * @param input The code points to transform.
+     * @param p1 First rotor's start position.
+     * @param p2 Second rotor's start position.
+     * @param p3 Third rotor's start position.
+     * @return The transformed code points.
      */
     std::vector<char32_t> enigmaProcess(const std::vector<char32_t>& input,
                                          uint32_t p1, uint32_t p2, uint32_t p3) const;
 
-    // --- Layer 3: Caesar cipher shift ---
-
     /**
-     * @brief Same dense-index mapping as enigmaProcess (see above) - shifts within
-     *        VALID_RANGE and maps back through fromDenseIndex, so the output can
-     *        never land in the surrogate hole either.
+     * @brief Layer 3: Caesar shift in the same dense index space.
+     * @param input The code points to shift.
+     * @param shift How far to shift, negative to shift back.
+     * @return The shifted code points.
      */
     std::vector<char32_t> caesarShift(const std::vector<char32_t>& input, int shift) const;
 };
