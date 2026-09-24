@@ -127,12 +127,6 @@ namespace synapsys::network {
         bool isConnected() const;
 
         /**
-         * @brief Whether a request can be sent right now.
-         * @return true if the socket is open and the session key is agreed.
-         */
-        bool ensureConnected() const;
-
-        /**
          * @brief Sends a backup-code recovery request.
          * @param accountId The account to recover.
          * @param code The backup code the user supplied.
@@ -225,6 +219,14 @@ namespace synapsys::network {
          * @param hashes The content hashes the local store does not hold.
          */
         void requestAvatars(const QStringList& hashes);
+
+        /**
+         * @brief Whether a login has succeeded on this connection.
+         *
+         * Registration leaves the connection open but unauthenticated, so
+         * anything the server guards behind a login has to wait for this.
+         */
+        bool loggedIn_ = false;
 
         /**
          * @brief Sends one sealed direct message.

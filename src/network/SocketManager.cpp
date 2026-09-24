@@ -350,6 +350,7 @@ void SocketManager::onLoginSucceeded() {
 
     // Only now. Arming any earlier would retry a connection that never got a
     // session, which is a failure to log in and belongs in front of the user.
+    loggedIn_ = true;
     reconnectArmed_   = true;
     reconnectAttempt_ = 0;
     if (reconnectTimer_) reconnectTimer_->stop();
@@ -448,6 +449,7 @@ void SocketManager::disconnectFromServer() {
 }
 
 void SocketManager::teardownSocket() {
+    loggedIn_ = false;
     if (socket) {
         // Disconnected first, or closing the socket re-enters the handler that
         // decides whether to retry - and reports a drop we asked for.
@@ -461,7 +463,15 @@ void SocketManager::teardownSocket() {
 }
 
 void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 /*layerFlags*/) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) {
+        // The one place a refused send is reported. Every caller used to check
+        // as well, so the user saw the same failure twice.
+        qWarning().nospace()
+            << "Refusing to send magic 0x" << Qt::hex << magic << Qt::dec
+            << ": socket is " << (socket ? "not connected" : "gone");
+        messageController->processMessage("ERROR: Not connected to the server", MAGIC_ERROR);
+        return;
+    }
     if (!sessionReady) {
         qWarning() << "sendSecureRequest called before session key is ready";
         return;
@@ -475,7 +485,7 @@ void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody
 }
 
 void SocketManager::sendLogin(const QString& username, const QString& passwordHash) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["username"] = username;
     obj["password"] = passwordHash;
@@ -483,7 +493,7 @@ void SocketManager::sendLogin(const QString& username, const QString& passwordHa
 }
 
 void SocketManager::sendRegister(const QString& username, const QString& passwordHash) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
 
     QStringList mnemonic;
     QByteArray pubKey, privKey;
@@ -524,7 +534,7 @@ void SocketManager::sendUpdateProfile(
     const QString& currentHash, const QString& newHash,
     const QString& email, const QString& base64Image)
 {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["userId"]   = userId;
     obj["username"] = username;
@@ -536,7 +546,7 @@ void SocketManager::sendUpdateProfile(
 }
 
 void SocketManager::sendBackupCodeRegenerate() {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     sendSecureRequest(MAGIC_BACKUP_REGENERATE, QByteArrayLiteral("{}"));
 }
 
@@ -565,14 +575,6 @@ void SocketManager::drainPendingFrames() {
 
 bool SocketManager::isConnected() const {
     return socket && socket->state() == QTcpSocket::ConnectedState;
-}
-
-bool SocketManager::ensureConnected() const {
-    if (!isConnected()) {
-        messageController->processMessage("ERROR: Not connected to the server", MAGIC_ERROR);
-        return false;
-    }
-    return true;
 }
 
 void SocketManager::sendBackupCodeRecovery(
@@ -611,7 +613,7 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
     connectAndAuthenticate(currentServerId, currentHost, currentPort, PostHandshakeAction::SeedPhraseRecovery);}
 
 void SocketManager::sendUserManagementAction(const QString& action, const QString& userId) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["action"] = action;
     obj["userId"] = userId;
@@ -623,7 +625,7 @@ void SocketManager::forgetServerIdentity(const QString &serverId) {
 }
 
 void SocketManager::sendTypingStatus(const QString& channelId, bool isTyping) {
-    if (!ensureConnected() || !sessionReady) return;
+    if (!isConnected() || !sessionReady) return;
     QJsonObject obj;
     obj["channelId"] = channelId;
     sendSecureRequest(isTyping ? MAGIC_TYPING_START : MAGIC_TYPING_STOP, QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -638,6 +640,15 @@ void SocketManager::uploadDmPublicKey(const QString& publicKeyHex) {
 
 void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey) {
     if (!isConnected() || !sessionReady) return;
+
+    if (!loggedIn_) {
+        // Registration leaves the connection open but unauthenticated, and the
+        // server refuses this with NOT_CONNECTED. The next login provisions
+        // again and uploads for real.
+        qDebug() << "Not uploading DM identity keys yet: no login on this connection";
+        return;
+    }
+
     QJsonObject obj;
     obj["publicKey"] = dhPublicKeyHex;
     obj["signPublicKey"] = QString::fromLatin1(signPublicKey.toBase64());
@@ -647,6 +658,11 @@ void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QB
 void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
                                    const QVector<PrekeyService::OneTimePrekey>& opks) {
     if (!isConnected() || !sessionReady) return;
+
+    if (!loggedIn_) {
+        qDebug() << "Not uploading prekeys yet: no login on this connection";
+        return;
+    }
 
     QJsonObject spkObj;
     spkObj["keyId"]     = QString::number(spk.keyId);
@@ -669,7 +685,7 @@ void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
 }
 
 void SocketManager::requestPrekeyBundle(const QString& userId) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["userId"] = userId;
     sendSecureRequest(MAGIC_PREKEY_BUNDLE_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -677,14 +693,14 @@ void SocketManager::requestPrekeyBundle(const QString& userId) {
 
 // SocketManager.cpp
 void SocketManager::requestDmIdentity(const QString& userId) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["userId"] = userId;
     sendSecureRequest(MAGIC_DM_IDENTITY_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::requestAvatars(const QStringList& hashes) {
-    if (hashes.isEmpty() || !ensureConnected()) return;
+    if (hashes.isEmpty() || !isConnected()) return;
 
     static constexpr int kMaxAvatarRequest = 64;
 
@@ -706,7 +722,7 @@ QByteArray SocketManager::currentServerIdentityKey() const {
 void SocketManager::sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce,
                                   qint64 timestampMs, const crypto::DmRatchet::Header& header)
 {
-    if (!ensureConnected() || !sessionReady) return;
+    if (!isConnected() || !sessionReady) return;
     QJsonObject obj;
     obj["toUserId"]   = toUserId;
     obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
@@ -719,7 +735,7 @@ void SocketManager::sendDmMessage(const QString& toUserId, const QByteArray& cip
 }
 
 void SocketManager::sendDmMailboxPreference(bool enabled) {
-    if (!ensureConnected() || !sessionReady) return;
+    if (!isConnected() || !sessionReady) return;
     QJsonObject obj;
     obj["enabled"] = enabled;
     sendSecureRequest(MAGIC_DM_MAILBOX_PREF_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -727,7 +743,7 @@ void SocketManager::sendDmMailboxPreference(bool enabled) {
 
 void SocketManager::sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
                                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"]           = toUserId;
     obj["ephemeralPublicKey"] = QString::fromLatin1(ephemeralPublicKey.toBase64());
@@ -738,21 +754,21 @@ void SocketManager::sendDmRequest(const QString& toUserId, const QByteArray& eph
 }
 
 void SocketManager::sendDmRequestAccept(const QString& toUserId) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
     sendSecureRequest(MAGIC_DM_REQUEST_ACCEPT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendDmRequestReject(const QString& toUserId) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
     sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendDmSessionEnd(const QString& toUserId) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
     sendSecureRequest(MAGIC_DM_SESSION_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -762,7 +778,7 @@ void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& me
                                       const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs,
                                       const crypto::DmRatchet::Header& header)
 {
-    if (!ensureConnected() || !sessionReady) return;
+    if (!isConnected() || !sessionReady) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
     obj["messageId"]  = messageId;
@@ -776,7 +792,7 @@ void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& me
 }
 
 void SocketManager::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
-    if (!ensureConnected()) return;
+    if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
     obj["messageId"]  = messageId;
