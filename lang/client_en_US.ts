@@ -249,6 +249,10 @@
         </message>
 
         <message>
+            <source>messageBox.requestRefused.title</source>
+            <translation>Request refused</translation>
+        </message>
+        <message>
             <source>messageBox.disconnected.title</source>
             <translation>Disconnected</translation>
         </message>
@@ -435,6 +439,10 @@
             <translation>%1 has connected</translation>
         </message>
 
+        <message>
+            <source>messageBox.notLoggedIn.error</source>
+            <translation>You need to be logged in to do that.</translation>
+        </message>
         <message>
             <source>messageBox.serverBusy.error</source>
             <translation>The server is busy right now. Please try again in a moment.</translation>

@@ -112,6 +112,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ACTION_FAILED",      "messageBox.actionFailed.error"},
         {"WRONG_PASSWORD",     "messageBox.invalidCredentials.error"},
         {"AVATAR_TOO_LARGE",   "messageBox.avatarTooLarge.error"},
+        {"NOT_CONNECTED",      "messageBox.notLoggedIn.error"},
         {"SERVER_BUSY",        "messageBox.serverBusy.error"},
         {"SERVER_ERROR",       "messageBox.serverError.error"},
     };

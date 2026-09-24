@@ -1020,8 +1020,11 @@ private slots:
 
         client.send(MAGIC_BACKUP_REGENERATE, {});
 
+        // On the request's own response channel, so a client waiting for that
+        // response hears the refusal rather than timing out.
         Frame f;
-        QVERIFY2(client.await(MAGIC_ERROR, &f), "an unauthenticated request was not refused");
+        QVERIFY2(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f),
+                 "an unauthenticated request was not refused");
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));
     }
 
@@ -1172,14 +1175,23 @@ private slots:
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
         // Every authenticated magic goes through the same guard; a sample of
-        // clusters is enough to show the guard is on the shared path.
-        for (quint32 magic : { MAGIC_CHAT_SEND, MAGIC_CHANNEL_HISTORY, MAGIC_USER_MGMT_ACTION,
-                                MAGIC_AVATAR_REQUEST, MAGIC_DM_MESSAGE_SEND }) {
+        // clusters is enough to show the guard is on the shared path. The
+        // refusal arrives on the request's own response channel where it has
+        // one, and on MAGIC_ERROR where it has none.
+        const QVector<QPair<quint32, quint32>> cases = {
+            { MAGIC_CHAT_SEND,         MAGIC_ERROR },
+            { MAGIC_CHANNEL_HISTORY,   MAGIC_ERROR },
+            { MAGIC_USER_MGMT_ACTION,  MAGIC_USER_MGMT_ACTION_RESPONSE },
+            { MAGIC_AVATAR_REQUEST,    MAGIC_AVATAR_RESPONSE },
+            { MAGIC_DM_MESSAGE_SEND,   MAGIC_DM_MESSAGE_SEND_RESPONSE },
+        };
+
+        for (const auto& [magic, refusal] : cases) {
             client.forget();
             client.send(magic, { {"channelId", QStringLiteral("1")}, {"toUserId", idB_} });
 
             Frame f;
-            QVERIFY2(client.await(MAGIC_ERROR, &f, 3000),
+            QVERIFY2(client.await(refusal, &f, 3000),
                      qPrintable(QStringLiteral("magic 0x%1 was not refused before login")
                                     .arg(magic, 8, 16, QLatin1Char('0'))));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));

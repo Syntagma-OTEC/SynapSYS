@@ -149,9 +149,17 @@ void EventController::onRegisterSuccessful(
     const QStringList& mnemonic)
 {
     Q_UNUSED(user)
-    RegistrationSuccessDialog dialog(accountId, backupCodes, mnemonic, mainWindow);
-    dialog.exec();
-    uiController->showAuthUI();
+
+    // Deferred by one turn of the event loop. registerSuccessful has more than
+    // one slot on it, and exec() blocks here until the user closes the dialog,
+    // so everything wired after this one used to run minutes late. It is also
+    // the readyRead trap: a modal opened inside that handler stops the client
+    // reading the socket.
+    QMetaObject::invokeMethod(this, [this, accountId, backupCodes, mnemonic] {
+        RegistrationSuccessDialog dialog(accountId, backupCodes, mnemonic, mainWindow);
+        dialog.exec();
+        uiController->showAuthUI();
+    }, Qt::QueuedConnection);
 }
 
 void EventController::onBackupCodesRegenerated(const QStringList& backupCodes) {
@@ -445,15 +453,28 @@ void EventController::onUserManagementActionResult(bool success, const QString& 
 }
 
 void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
+    // MAGIC_ERROR is the server's generic error channel, not only its kick
+    // channel. Only these three actually end the session; anything else is an
+    // ordinary refusal and saying "Disconnected" about it is a lie.
+    const bool sessionOver = reasonCode == "KICKED_BY_ADMIN"
+                          || reasonCode == "BANNED_BY_ADMIN"
+                          || reasonCode == "ACCOUNT_DELETED";
+
+    if (!sessionOver) {
+        prompts_->warn(
+            QCoreApplication::translate("EventController", "messageBox.requestRefused.title"),
+            messageController->getErrorMessage(reasonCode)
+        );
+        return;
+    }
+
     QString text;
     if (reasonCode == "KICKED_BY_ADMIN")
         text = QCoreApplication::translate("EventController", "messageBox.kickedMessage.text");
     else if (reasonCode == "BANNED_BY_ADMIN")
         text = QCoreApplication::translate("EventController", "messageBox.bannedMessage.text");
-    else if (reasonCode == "ACCOUNT_DELETED")
-        text = QCoreApplication::translate("EventController", "messageBox.accountDisabled.text");
     else
-        text = reasonCode;
+        text = QCoreApplication::translate("EventController", "messageBox.accountDisabled.text");
 
     prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.disconnected.title"),

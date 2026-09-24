@@ -249,6 +249,10 @@
         </message>
 
         <message>
+            <source>messageBox.requestRefused.title</source>
+            <translation>Anfrage abgelehnt</translation>
+        </message>
+        <message>
             <source>messageBox.disconnected.title</source>
             <translation>Verbindung getrennt</translation>
         </message>
@@ -435,6 +439,10 @@
             <translation>%1 hat sich verbunden</translation>
         </message>
 
+        <message>
+            <source>messageBox.notLoggedIn.error</source>
+            <translation>Dafür musst du angemeldet sein.</translation>
+        </message>
         <message>
             <source>messageBox.serverBusy.error</source>
             <translation>Der Server ist zurzeit ausgelastet. Bitte versuche es gleich noch einmal.</translation>
