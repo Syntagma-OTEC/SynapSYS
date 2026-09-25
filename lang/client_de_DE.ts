@@ -872,6 +872,14 @@
             <source>label.undecodableMessage</source>
             <translation>[diese Nachricht konnte nicht dekodiert werden]</translation>
         </message>
+        <message>
+            <source>messageBox.noDmSession.error</source>
+            <translation>Mit dieser Person besteht keine angenommene Direktnachricht-Sitzung. Sende zuerst eine neue Anfrage.</translation>
+        </message>
+        <message>
+            <source>messageBox.passwordChangeRequired.error</source>
+            <translation>Du musst zuerst ein eigenes Passwort festlegen.</translation>
+        </message>
     </context>
     <context>
         <name>QtUserPrompts</name>
@@ -987,10 +995,6 @@
             <translation>Seed-Phrase ☢</translation>
         </message>
         <message>
-            <source>label.usernameInput</source>
-            <translation>Benutzername:</translation>
-        </message>
-        <message>
             <source>placeholder.accountId</source>
             <translation>32-stellige Konto-ID</translation>
         </message>
@@ -1001,10 +1005,6 @@
         <message>
             <source>placeholder.seedPhrase</source>
             <translation>Gib deine 10 Wiederherstellungswörter durch Leerzeichen getrennt ein</translation>
-        </message>
-        <message>
-            <source>placeholder.username</source>
-            <translation>Dein Benutzername</translation>
         </message>
     </context>
     <context>
@@ -1256,4 +1256,47 @@
         </message>
     </context>
 
+    <context>
+        <name>ForcePasswordChangeDialog</name>
+        <message>
+            <source>dialog.forcePasswordChange.title</source>
+            <translation>Passwort festlegen</translation>
+        </message>
+        <message>
+            <source>label.forcePasswordChangeIntro</source>
+            <translation>Dieses Konto wurde mit einem Einmalpasswort angelegt. Lege zuerst ein eigenes fest; vorher funktioniert nichts anderes.</translation>
+        </message>
+        <message>
+            <source>label.currentPasswordInput</source>
+            <translation>Aktuelles Passwort</translation>
+        </message>
+        <message>
+            <source>label.newPasswordInput</source>
+            <translation>Neues Passwort</translation>
+        </message>
+        <message>
+            <source>label.confirmPasswordInput</source>
+            <translation>Neues Passwort bestätigen</translation>
+        </message>
+        <message>
+            <source>button.setPassword</source>
+            <translation>Passwort festlegen</translation>
+        </message>
+        <message>
+            <source>label.submitting</source>
+            <translation>Wird gespeichert...</translation>
+        </message>
+        <message>
+            <source>errorMsg.missingPasswordFields</source>
+            <translation>Fülle alle drei Felder aus.</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordMismatch</source>
+            <translation>Die neuen Passwörter stimmen nicht überein.</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordUnchanged</source>
+            <translation>Das neue Passwort muss sich vom Einmalpasswort unterscheiden.</translation>
+        </message>
+    </context>
 </TS>

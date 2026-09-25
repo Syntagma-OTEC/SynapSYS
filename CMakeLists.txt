@@ -58,6 +58,13 @@ endif()
 # Dependencies
 # ---------------------------------------------------------------------------
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent LinguistTools)
+
+# The remembered login lives in the OS credential store: the Secret Service
+# over D-Bus on Linux, DPAPI on Windows. Optional on Linux so a build without
+# D-Bus still works; CredentialStore then falls back to the settings file.
+if(UNIX AND NOT APPLE)
+    find_package(Qt6 COMPONENTS DBus)
+endif()
 find_package(Sodium REQUIRED)
 
 qt_standard_project_setup()
@@ -104,6 +111,14 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Concurrent
         Sodium::sodium
 )
+
+if(TARGET Qt6::DBus)
+    target_link_libraries(SynapSYS_Client PRIVATE Qt6::DBus)
+    target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
+endif()
+if(WIN32)
+    target_link_libraries(SynapSYS_Client PRIVATE crypt32)
+endif()
 
 include(GNUInstallDirs)
 

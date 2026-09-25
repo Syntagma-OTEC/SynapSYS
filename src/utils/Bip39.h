@@ -48,11 +48,37 @@ QStringList generateMnemonic();
  * @throws std::runtime_error if derivation fails.
  */
 void deriveKeypairFromMnemonic(
-    const QStringList& words,
-    const QString& username,
-    QByteArray& pubKeyOut,
-    QByteArray& privKeyOut
-);
+        const QStringList& words,
+        const QString& username,
+        QByteArray& pubKeyOut,
+        QByteArray& privKeyOut
+    );
+
+    /**
+     * @brief Derives the recovery keypair from a phrase and an explicit salt.
+     *
+     * The salt is chosen at registration and stored by the server, so it does
+     * not move when the username does.
+     *
+     * @param words The mnemonic.
+     * @param salt Exactly crypto_pwhash_SALTBYTES bytes.
+     * @param pubKeyOut Receives the Ed25519 public key.
+     * @param privKeyOut Receives the Ed25519 secret key.
+     * @throws std::runtime_error on a wrong-sized salt or a derivation failure.
+     */
+    void deriveKeypairFromMnemonic(
+        const QStringList& words,
+        const QByteArray& salt,
+        QByteArray& pubKeyOut,
+        QByteArray& privKeyOut
+    );
+
+    /**
+     * @brief The salt accounts registered before explicit salts were derived with.
+     * @param username The username at registration.
+     * @return Its UTF-8 bytes, cut or zero-padded to the salt length.
+     */
+    QByteArray legacyRecoverySalt(const QString& username);
 
 /**
  * @brief Signs a recovery challenge with a phrase-derived private key.

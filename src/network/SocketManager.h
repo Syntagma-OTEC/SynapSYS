@@ -147,7 +147,6 @@ namespace synapsys::network {
          */
         void sendSeedPhraseRecoveryRequest(
             const QString& accountId,
-            const QString& username,
             const QStringList& phrase,
             const QString& newPasswordHash
         );
@@ -490,6 +489,9 @@ namespace synapsys::network {
 
         /** @brief Key derived from the seed phrase, used to sign the challenge. */
         QByteArray pendingRecoveryPrivKey;
+
+        /** @brief The phrase to derive the recovery key from once the challenge brings its salt. */
+        QStringList pendingRecoveryPhrase;
 
         /** @brief Seed phrase generated during registration, shown once it succeeds. */
         QStringList pendingMnemonic;

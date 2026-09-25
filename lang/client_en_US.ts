@@ -872,6 +872,14 @@
             <source>label.undecodableMessage</source>
             <translation>[this message could not be decoded]</translation>
         </message>
+        <message>
+            <source>messageBox.noDmSession.error</source>
+            <translation>There is no accepted direct message session with that person. Send a new request first.</translation>
+        </message>
+        <message>
+            <source>messageBox.passwordChangeRequired.error</source>
+            <translation>You have to set your own password before you can do that.</translation>
+        </message>
     </context>
     <context>
         <name>QtUserPrompts</name>
@@ -987,10 +995,6 @@
             <translation>Seed Phrase ☢</translation>
         </message>
         <message>
-            <source>label.usernameInput</source>
-            <translation>Username:</translation>
-        </message>
-        <message>
             <source>placeholder.accountId</source>
             <translation>32-character account ID</translation>
         </message>
@@ -1001,10 +1005,6 @@
         <message>
             <source>placeholder.seedPhrase</source>
             <translation>Enter your 10 recovery words separated by spaces</translation>
-        </message>
-        <message>
-            <source>placeholder.username</source>
-            <translation>Your username</translation>
         </message>
     </context>
     <context>
@@ -1256,4 +1256,47 @@
         </message>
     </context>
 
+    <context>
+        <name>ForcePasswordChangeDialog</name>
+        <message>
+            <source>dialog.forcePasswordChange.title</source>
+            <translation>Set your password</translation>
+        </message>
+        <message>
+            <source>label.forcePasswordChangeIntro</source>
+            <translation>This account was created with a one-time password. Choose your own before continuing; nothing else works until you do.</translation>
+        </message>
+        <message>
+            <source>label.currentPasswordInput</source>
+            <translation>Current password</translation>
+        </message>
+        <message>
+            <source>label.newPasswordInput</source>
+            <translation>New password</translation>
+        </message>
+        <message>
+            <source>label.confirmPasswordInput</source>
+            <translation>Confirm new password</translation>
+        </message>
+        <message>
+            <source>button.setPassword</source>
+            <translation>Set password</translation>
+        </message>
+        <message>
+            <source>label.submitting</source>
+            <translation>Saving...</translation>
+        </message>
+        <message>
+            <source>errorMsg.missingPasswordFields</source>
+            <translation>Fill in all three fields.</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordMismatch</source>
+            <translation>The new passwords do not match.</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordUnchanged</source>
+            <translation>The new password has to differ from the one-time password.</translation>
+        </message>
+    </context>
 </TS>

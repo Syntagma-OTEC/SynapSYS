@@ -48,9 +48,11 @@ void DmIdentityController::connectSignals() {
 
 // --- Password changes ---
 
-void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret) {
-    pendingOldSecret_ = oldSecret;
-    pendingNewSecret_ = newSecret;
+void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret,
+                                                     const QString& legacyOldSecret) {
+    pendingOldSecret_       = oldSecret;
+    pendingNewSecret_       = newSecret;
+    pendingLegacyOldSecret_ = legacyOldSecret;
 }
 
 void DmIdentityController::onProfileUpdateSucceeded() {
@@ -65,7 +67,7 @@ void DmIdentityController::onProfileUpdateSucceeded() {
     }
 
     try {
-        LocalVault::rekey(accountId, pendingOldSecret_, pendingNewSecret_);
+        LocalVault::rekey(accountId, pendingOldSecret_, pendingNewSecret_, pendingLegacyOldSecret_);
     } catch (const std::exception& e) {
         // The master key itself is untouched, so this session keeps working;
         // the next login is the one that would fail.
@@ -84,6 +86,8 @@ void DmIdentityController::forgetPendingPasswordChange() {
     pendingOldSecret_.clear();
     pendingNewSecret_.fill(QChar(u'0'));
     pendingNewSecret_.clear();
+    pendingLegacyOldSecret_.fill(QChar(u'0'));
+    pendingLegacyOldSecret_.clear();
 }
 
 // --- Backup-code wraps ---

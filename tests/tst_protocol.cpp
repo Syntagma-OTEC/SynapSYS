@@ -18,6 +18,7 @@
  */
 
 #include <QtTest>
+#include <QRegularExpression>
 
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
@@ -91,6 +92,24 @@ private:
         }
         client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass} });
         return client.await(MAGIC_LOGIN_RESPONSE, out);
+    }
+
+    /**
+     * @brief Runs a request from @p a to @p b and b's acceptance, so the pair
+     * has an accepted session on the server.
+     */
+    bool establishDmSession(ProtocolClient& a, ProtocolClient& b, const QString& idOfA, const QString& idOfB) {
+        a.send(MAGIC_DM_REQUEST, {
+            {"toUserId", idOfB},
+            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"spkKeyId", QStringLiteral("42")},
+            {"ephemeral", false}
+        });
+        Frame req;
+        if (!b.await(MAGIC_DM_REQUEST, &req)) return false;
+        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idOfA} });
+        Frame accept;
+        return a.await(MAGIC_DM_REQUEST_ACCEPT, &accept);
     }
 
 private slots:
@@ -965,15 +984,31 @@ private slots:
         a.collect(500); a.forget();
         b.collect(500); b.forget();
 
-        a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
-        Frame end;
-        QVERIFY2(b.await(MAGIC_DM_SESSION_END, &end), "session end was never relayed");
-        QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
+        // Nothing is pending, so there is nothing to reject and nothing is relayed.
+        b.send(MAGIC_DM_REQUEST_REJECT, { {"toUserId", idA_} });
+        Frame stray;
+        QVERIFY2(!a.await(MAGIC_DM_REQUEST_REJECT, &stray, 1500), "a rejection with no request was relayed");
+
+        a.send(MAGIC_DM_REQUEST, {
+            {"toUserId", idB_},
+            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"spkKeyId", QStringLiteral("42")},
+            {"ephemeral", false}
+        });
+        Frame req;
+        QVERIFY(b.await(MAGIC_DM_REQUEST, &req));
 
         b.send(MAGIC_DM_REQUEST_REJECT, { {"toUserId", idA_} });
         Frame reject;
         QVERIFY2(a.await(MAGIC_DM_REQUEST_REJECT, &reject), "rejection was never relayed");
         QCOMPARE(reject.payload.value("fromUserId").toString(), idB_);
+
+        QVERIFY(establishDmSession(a, b, idA_, idB_));
+
+        a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
+        Frame end;
+        QVERIFY2(b.await(MAGIC_DM_SESSION_END, &end), "session end was never relayed");
+        QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
     }
 
     // --- MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox ---
@@ -981,17 +1016,18 @@ private slots:
     void mailboxHoldsAMessageForAnOfflineUser() {
         REQUIRE_SERVER();
 
-        ProtocolClient b;
+        ProtocolClient a, b;
         Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
         QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
         b.collect(500); b.forget();
+
+        // The mailbox only holds messages for an accepted session.
+        QVERIFY(establishDmSession(a, b, idA_, idB_));
         b.send(MAGIC_DM_MAILBOX_PREF_UPDATE, { {"enabled", true} });
         b.collect(300);
         b.close();
-
-        ProtocolClient a;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        a.collect(500); a.forget();
 
         const QString ratchetKey = randomB64Key(crypto_scalarmult_BYTES);
         a.send(MAGIC_DM_MESSAGE_SEND, {
@@ -1081,6 +1117,119 @@ private slots:
         header.append(QByteArray(AEAD_NONCE_SIZE, 0));
         client.sendRaw(header);
         QVERIFY2(client.awaitDisconnect(), "a frame declaring a 2 GiB body was tolerated");
+    }
+
+    void junkBeforeTheHandshakeEndsTheConnection() {
+        REQUIRE_SERVER();
+
+        // Eight kilobytes of not-a-handshake. The pre-handshake buffer is a few
+        // kilobytes, not the ten megabytes the frame buffer allows after login.
+        QTcpSocket raw;
+        raw.connectToHost(QHostAddress::LocalHost, server_.port());
+        QVERIFY(raw.waitForConnected(5000));
+        raw.write(QByteArray(8 * 1024, 'x'));
+        raw.flush();
+
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 5000 && raw.state() == QAbstractSocket::ConnectedState)
+            raw.waitForReadyRead(100);
+        QVERIFY2(raw.state() != QAbstractSocket::ConnectedState, "junk before the handshake was buffered rather than refused");
+    }
+
+    void theBootstrappedOwnerMustSetAPasswordFirst() {
+        REQUIRE_SERVER();
+
+        // The server created the owner on its first run and printed the
+        // one-time password to its console, which the fixture captured.
+        static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
+        const QRegularExpressionMatch m = pattern.match(server_.serverOutput());
+        QVERIFY2(m.hasMatch(), "no owner one-time password in the server output");
+        const QString oneTime = m.captured(1);
+
+        ProtocolClient owner;
+        Frame login;
+        QVERIFY(this->login(owner, QStringLiteral("admin"), sha256Hex(oneTime), &login));
+        QCOMPARE(login.status, quint8(0));
+        QVERIFY2(login.payload.value("user").toObject().value("mustChangePassword").toBool(),
+                 "the owner was not told to change its password");
+        QCOMPARE(login.payload.value("user").toObject().value("role").toString(), QStringLiteral("administrator"));
+        owner.collect(400); owner.forget();
+
+        // Nothing else works yet.
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("hello there")}, {"channelId", QStringLiteral("1")} });
+        Frame refused;
+        QVERIFY2(owner.await(MAGIC_ERROR, &refused), "the owner was allowed to chat before setting a password");
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("PASSWORD_CHANGE_REQUIRED"));
+
+        // Choosing a password clears the requirement.
+        owner.send(MAGIC_UPDATE, { {"current", sha256Hex(oneTime)}, {"new", sha256Hex("owner-chose-this")} });
+        Frame updated;
+        QVERIFY(owner.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QVERIFY(!updated.payload.value("user").toObject().value("mustChangePassword").toBool());
+        owner.collect(300); owner.forget();
+
+        owner.send(MAGIC_TYPING_START, { {"channelId", QStringLiteral("1")} });
+        for (const Frame& f : owner.collect(500))
+            QVERIFY2(!(f.magic == MAGIC_ERROR && f.payload.value("error").toString() == QLatin1String("PASSWORD_CHANGE_REQUIRED")),
+                     "still gated after the password was set");
+    }
+
+    void dmMessageWithoutAnAcceptedSessionIsRefused() {
+        REQUIRE_SERVER();
+        if (idA_.isEmpty()) QSKIP("registration case did not run");
+
+        ProtocolClient b;
+        Frame ignored;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        b.collect(400); b.forget();
+
+        // Earlier cases left an accepted session behind; end it first.
+        b.send(MAGIC_DM_SESSION_END, { {"toUserId", idA_} });
+        b.collect(400); b.forget();
+
+        // Nobody asked, nobody accepted: the server must not carry this.
+        b.send(MAGIC_DM_MESSAGE_SEND, {
+            {"toUserId", idA_}, {"ciphertext", QStringLiteral("AAAA")}, {"nonce", QStringLiteral("AAAA")},
+            {"timestamp", QStringLiteral("1")}, {"ratchetKey", QStringLiteral("AAAA")},
+            {"prevChain", QStringLiteral("0")}, {"msgNum", QStringLiteral("0")}
+        });
+
+        Frame f;
+        QVERIFY2(b.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f), "no answer to a DM outside any session");
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_DM_SESSION"));
+    }
+
+    void recoveryChallengeCarriesASalt() {
+        REQUIRE_SERVER();
+        if (accountA_.isEmpty()) QSKIP("registration case did not run");
+
+        static const QRegularExpression hex32(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountA_} });
+        Frame real;
+        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &real));
+        QVERIFY2(hex32.match(real.payload.value("salt").toString()).hasMatch(), "no salt with the challenge");
+
+        // An account that does not exist gets a challenge and a salt too, and
+        // the same salt each time, so the endpoint does not say which ids are real.
+        const QString nobody = QStringLiteral("00000000000000000000000000000BAD");
+        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", nobody} });
+        Frame fake1;
+        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &fake1));
+        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", nobody} });
+        Frame fake2;
+        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &fake2));
+
+        QVERIFY(hex32.match(fake1.payload.value("salt").toString()).hasMatch());
+        QCOMPARE(fake1.payload.value("salt").toString(), fake2.payload.value("salt").toString());
+        QVERIFY(fake1.payload.value("salt").toString() != real.payload.value("salt").toString());
     }
 
     // --- Input policy ---

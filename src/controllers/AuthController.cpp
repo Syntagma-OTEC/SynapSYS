@@ -11,6 +11,10 @@
 #include "src/model/User.h"
 #include "ui_mainwindow.h"
 
+#include "src/utils/CredentialStore.h"
+
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
 #include <QCoreApplication>
 
@@ -187,13 +191,11 @@ void AuthController::openRecoveryDialog() {
 
     connect(&dialog, &RecoveryDialog::seedPhraseRecoveryRequested,
         this, [this](const QString& accountId,
-                     const QString& username,
                      const QStringList& phrase,
                      const QString& newPassword) {
             const QString newHash = QString::fromStdString(hashPassword(newPassword.toStdString()));
             emit seedPhraseRecoverySubmitted(accountId);
-            socketManager_->sendSeedPhraseRecoveryRequest(
-                accountId, username, phrase, newHash);
+            socketManager_->sendSeedPhraseRecoveryRequest(accountId, phrase, newHash);
         });
 
     dialog.exec();
@@ -215,19 +217,42 @@ void AuthController::confirmRememberedLogin() {
     pendingRememberServerId_.clear();
 }
 
+namespace {
+    constexpr auto kRememberedLoginKey = "remembered-login";
+
+    QByteArray packSecrets(const QString& passwordHash, const QString& storageSecret) {
+        QJsonObject o;
+        o["passwordHash"]  = passwordHash;
+        o["storageSecret"] = storageSecret;
+        return QJsonDocument(o).toJson(QJsonDocument::Compact);
+    }
+}
+
 void AuthController::persistRememberedCredentials(
     const QString& serverId, const QString& username,
     const QString& passwordHash, const QString& storageSecret)
 {
+    // The secrets go to the OS credential store; only the non-secret half
+    // stays in the settings file. If there is no store, CredentialStore keeps
+    // them in the settings file itself and says so on the log.
+    if (!utils::CredentialStore::store(QLatin1String(kRememberedLoginKey),
+                                       packSecrets(passwordHash, storageSecret),
+                                       QStringLiteral("SynapSYS remembered login"))) {
+        qWarning() << "Could not save the remembered login to the credential store; not remembering it.";
+        clearRememberedCredentials();
+        return;
+    }
+
     QSettings settings;
     settings.setValue("auth/autoLoginEnabled", true);
     settings.setValue("auth/rememberedServerId", serverId);
     settings.setValue("auth/rememberedUsername", username);
-    settings.setValue("auth/rememberedPasswordHash", passwordHash);
-    settings.setValue("auth/rememberedStorageSecret", storageSecret);
+    settings.remove("auth/rememberedPasswordHash");
+    settings.remove("auth/rememberedStorageSecret");
 }
 
 void AuthController::clearRememberedCredentials() {
+    utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
     QSettings settings;
     settings.remove("auth/autoLoginEnabled");
     settings.remove("auth/rememberedServerId");
@@ -243,10 +268,28 @@ void AuthController::tryAutoLogin() {
     QSettings settings;
     if (!settings.value("auth/autoLoginEnabled", false).toBool()) return;
 
-    const QString serverId      = settings.value("auth/rememberedServerId").toString();
-    const QString username      = settings.value("auth/rememberedUsername").toString();
-    const QString passwordHash  = settings.value("auth/rememberedPasswordHash").toString();
-    const QString storageSecret = settings.value("auth/rememberedStorageSecret").toString();
+    const QString serverId = settings.value("auth/rememberedServerId").toString();
+    const QString username = settings.value("auth/rememberedUsername").toString();
+
+    QString passwordHash, storageSecret;
+    QByteArray packed;
+    if (utils::CredentialStore::load(QLatin1String(kRememberedLoginKey), packed)) {
+        const QJsonObject o = QJsonDocument::fromJson(packed).object();
+        passwordHash  = o.value("passwordHash").toString();
+        storageSecret = o.value("storageSecret").toString();
+    } else {
+        // A login remembered before the credential store: read it from the
+        // settings file once, move it, and clear it from there.
+        passwordHash  = settings.value("auth/rememberedPasswordHash").toString();
+        storageSecret = settings.value("auth/rememberedStorageSecret").toString();
+        if (!passwordHash.isEmpty()
+            && utils::CredentialStore::store(QLatin1String(kRememberedLoginKey),
+                                             packSecrets(passwordHash, storageSecret),
+                                             QStringLiteral("SynapSYS remembered login"))) {
+            settings.remove("auth/rememberedPasswordHash");
+            settings.remove("auth/rememberedStorageSecret");
+        }
+    }
 
     if (serverId.isEmpty() || username.isEmpty() || passwordHash.isEmpty()) return;
 

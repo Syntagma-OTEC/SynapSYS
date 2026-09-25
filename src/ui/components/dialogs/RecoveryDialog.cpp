@@ -56,13 +56,11 @@ RecoveryDialog::RecoveryDialog(QWidget* parent)
     QFormLayout* spForm = new QFormLayout(spTab);
 
     spAccountIdInput       = new QLineEdit(spTab);
-    spUsernameInput        = new QLineEdit(spTab);
     spPhraseInput          = new QTextEdit(spTab);
     spNewPasswordInput     = new QLineEdit(spTab);
     spConfirmPasswordInput = new QLineEdit(spTab);
 
     spAccountIdInput->setPlaceholderText(tr("placeholder.accountId"));
-    spUsernameInput->setPlaceholderText(tr("placeholder.username"));
     spPhraseInput->setPlaceholderText(
         tr("placeholder.seedPhrase")
     );
@@ -71,7 +69,6 @@ RecoveryDialog::RecoveryDialog(QWidget* parent)
     spConfirmPasswordInput->setEchoMode(QLineEdit::Password);
 
     spForm->addRow(tr("label.accountIdInput"),       spAccountIdInput);
-    spForm->addRow(tr("label.usernameInput"),         spUsernameInput);
     spForm->addRow(tr("label.seedPhraseInput"),       spPhraseInput);
     spForm->addRow(tr("label.newPasswordInput"),      spNewPasswordInput);
     spForm->addRow(tr("label.confirmPasswordInput"),  spConfirmPasswordInput);
@@ -116,12 +113,11 @@ void RecoveryDialog::onConfirmClicked() {
     } else {
         // Seed phrase flow
         QString accId    = spAccountIdInput->text().trimmed().toUpper();
-        QString username = spUsernameInput->text().trimmed();
         QString phraseRaw = spPhraseInput->toPlainText().trimmed().toLower();
         QString newPwd   = spNewPasswordInput->text();
         QString confPwd  = spConfirmPasswordInput->text();
 
-        if (accId.isEmpty() || username.isEmpty() || phraseRaw.isEmpty() ||
+        if (accId.isEmpty() || phraseRaw.isEmpty() ||
             newPwd.isEmpty() || confPwd.isEmpty()) {
             QMessageBox::warning(this, tr("label.missingFieldsTitle"), tr("errorMsg.missingFields"));
             return;
@@ -139,7 +135,7 @@ void RecoveryDialog::onConfirmClicked() {
             return;
         }
 
-        emit seedPhraseRecoveryRequested(accId, username, words, newPwd);
+        emit seedPhraseRecoveryRequested(accId, words, newPwd);
         accept();
     }
 }
@@ -148,7 +144,6 @@ void RecoveryDialog::onConfirmClicked() {
 QString     RecoveryDialog::accountId()   const { return tabs->currentIndex() == 0 ? bcAccountIdInput->text().trimmed().toUpper() : spAccountIdInput->text().trimmed().toUpper(); }
 QString     RecoveryDialog::newPassword() const { return tabs->currentIndex() == 0 ? bcNewPasswordInput->text() : spNewPasswordInput->text(); }
 QString     RecoveryDialog::backupCode()  const { return bcCodeInput->text().trimmed().toUpper(); }
-QString     RecoveryDialog::username()    const { return spUsernameInput->text().trimmed(); }
 QStringList RecoveryDialog::phrase()      const {
     return spPhraseInput->toPlainText().trimmed().toLower()
         .split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);

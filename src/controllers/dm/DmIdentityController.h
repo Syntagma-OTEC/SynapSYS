@@ -113,7 +113,7 @@ public slots:
      * @param oldSecret The storage secret currently on the vault.
      * @param newSecret The storage secret to wrap under if it is accepted.
      */
-    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
+    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& legacyOldSecret);
 
     /**
      * @brief Supplies this account's plaintext backup codes so wraps can be written.
@@ -224,6 +224,9 @@ private:
 
     /** @brief Storage secret to wrap under if that change is accepted. */
     QString pendingNewSecret_;
+
+    /** @brief The pre-domain secret, offered if the vault was never re-wrapped. */
+    QString pendingLegacyOldSecret_;
 
     /** @brief Account the pending backup codes belong to. */
     QString     pendingCodesAccountId_;

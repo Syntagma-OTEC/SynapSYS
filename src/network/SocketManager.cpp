@@ -222,20 +222,25 @@ void SocketManager::beginConnection(
                         QByteArray challenge = QByteArray::fromHex(
                             doc.object()["challenge"].toString().toLatin1()
                         );
+                        const QByteArray salt = QByteArray::fromHex(doc.object()["salt"].toString().toLatin1());
+
+                        // Derived here, from the phrase and the salt the server
+                        // holds for this account, and discarded straight after.
                         QByteArray signature;
                         try {
-                            signature = signChallenge(challenge, pendingRecoveryPrivKey);
+                            QByteArray pubKey, privKey;
+                            deriveKeypairFromMnemonic(pendingRecoveryPhrase, salt, pubKey, privKey);
+                            signature = signChallenge(challenge, privKey);
+                            sodium_memzero(privKey.data(), privKey.size());
                         } catch (const std::exception& e) {
                             qWarning() << "Challenge signing failed:" << e.what();
-                            sodium_memzero(pendingRecoveryPrivKey.data(), pendingRecoveryPrivKey.size());
-                            pendingRecoveryPrivKey.clear();
+                            pendingRecoveryPhrase.clear();
                             QJsonObject err;
                             err["error"] = "Signing failed";
                             queueFrame(MAGIC_RECOVERY_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
                             continue;
                         }
-                        sodium_memzero(pendingRecoveryPrivKey.data(), pendingRecoveryPrivKey.size());
-                        pendingRecoveryPrivKey.clear();
+                        pendingRecoveryPhrase.clear();
 
                         QJsonObject verify;
                         verify["accountId"]   = pendingRecoveryAccountId;
@@ -504,9 +509,13 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
 
     QStringList mnemonic;
     QByteArray pubKey, privKey;
+    // A random salt, sent with the key and stored by the server, so the
+    // derivation no longer depends on a username that can change.
+    QByteArray recoverySalt(crypto_pwhash_SALTBYTES, 0);
+    randombytes_buf(recoverySalt.data(), static_cast<size_t>(recoverySalt.size()));
     try {
         mnemonic = generateMnemonic();
-        deriveKeypairFromMnemonic(mnemonic, username, pubKey, privKey);
+        deriveKeypairFromMnemonic(mnemonic, recoverySalt, pubKey, privKey);
     } catch (const std::exception& e) {
         qWarning() << "Keypair generation failed:" << e.what();
         messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
@@ -519,8 +528,9 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
     QJsonObject obj;
     obj["username"]    = username;
     obj["password"]    = passwordHash;
-    obj["recoveryKey"] = QString::fromLatin1(pubKey.toHex());
-    obj["inviteCode"]  = pendingInviteCode;
+    obj["recoveryKey"]  = QString::fromLatin1(pubKey.toHex());
+    obj["recoverySalt"] = QString::fromLatin1(recoverySalt.toHex());
+    obj["inviteCode"]   = pendingInviteCode;
     sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -596,27 +606,13 @@ void SocketManager::sendBackupCodeRecovery(
 
 void SocketManager::sendSeedPhraseRecoveryRequest(
     const QString& accountId,
-    const QString& username,
     const QStringList& phrase,
     const QString& newPasswordHash)
 {
-    QByteArray pubKey, privKey;
-    try {
-        deriveKeypairFromMnemonic(phrase, username, pubKey, privKey);
-    } catch (const std::exception& e) {
-        qWarning() << "Keypair derivation failed:" << e.what();
-        QJsonObject err;
-        err["error"] = "Keypair derivation failed";
-        messageController->processMessage(
-            QJsonDocument(err).toJson(QJsonDocument::Compact),
-            MAGIC_RECOVERY_RESPONSE
-        );
-        return;
-    }
-
+    // Nothing is derived yet: the salt arrives with the challenge.
     pendingRecoveryAccountId   = accountId;
     pendingRecoveryNewPassword = newPasswordHash;
-    pendingRecoveryPrivKey     = privKey;
+    pendingRecoveryPhrase      = phrase;
     connectAndAuthenticate(currentServerId, currentHost, currentPort, PostHandshakeAction::SeedPhraseRecovery);}
 
 void SocketManager::sendUserManagementAction(const QString& action, const QString& userId) {

@@ -20,6 +20,7 @@ AppController::AppController(
     : QObject(parent),
       ui(ui),
       uiController(uiController),
+      messageController(messageController),
       socketManager(socketManager),
       session_(session),
       mainWindow(mainWindow)
@@ -62,6 +63,14 @@ void AppController::connectSignals() {
             this, &AppController::disconnectFromServer, Qt::DirectConnection);
     connect(authController_, &AuthController::dmIdentityProvisioningNeeded,
             dmIdentityController_, &DmIdentityController::ensureDmIdentity);
+
+    // A bootstrapped account (the owner, on the server's first run) can do
+    // nothing until it has chosen a password. Queued, so identity provisioning
+    // from the same signal has already run by the time the dialog blocks.
+    connect(messageController, &MessageController::loginSuccessful, this, [this](const User& user) {
+        if (user.mustChangePassword())
+            QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
+    });
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onBackupCodeRecoverySubmitted);
     connect(authController_, &AuthController::seedPhraseRecoverySubmitted,
@@ -166,6 +175,24 @@ void AppController::onChangeProfileTriggered() {
     editProfileDialog->show();
     editProfileDialog->raise();
     editProfileDialog->activateWindow();
+}
+
+void AppController::showForcedPasswordChange(const User& user) {
+    auto* dialog = new ForcePasswordChangeDialog(QString::number(user.userId()), *socketManager, mainWindow);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+
+    connect(dialog, &ForcePasswordChangeDialog::passwordChangeSubmitted,
+            dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
+    connect(messageController, &MessageController::updateSuccessful,
+            dialog, [dialog](const User&) { dialog->onUpdateSucceeded(); });
+    connect(messageController, &MessageController::updateFailed,
+            dialog, &ForcePasswordChangeDialog::onUpdateFailed);
+    // Walking away from it is walking away from the session: the server will
+    // refuse everything else anyway.
+    connect(dialog, &ForcePasswordChangeDialog::abandoned,
+            this, &AppController::disconnectFromServer);
+
+    dialog->exec();
 }
 
 // --- DM conversation switch (cross-cutting: resets composer + typing first) ---

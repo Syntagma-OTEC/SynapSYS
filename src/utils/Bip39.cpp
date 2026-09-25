@@ -236,22 +236,32 @@ namespace synapsys::crypto {
         return words;
     }
 
+    QByteArray legacyRecoverySalt(const QString& username) {
+        return username.toUtf8().leftJustified(crypto_pwhash_SALTBYTES, '\0', true);
+    }
+
     void deriveKeypairFromMnemonic(
         const QStringList& words,
         const QString& username,
         QByteArray& pubKeyOut,
         QByteArray& privKeyOut
     ) {
+        deriveKeypairFromMnemonic(words, legacyRecoverySalt(username), pubKeyOut, privKeyOut);
+    }
+
+    void deriveKeypairFromMnemonic(
+        const QStringList& words,
+        const QByteArray& salt,
+        QByteArray& pubKeyOut,
+        QByteArray& privKeyOut
+    ) {
         if (sodium_init() < 0)
             throw std::runtime_error("libsodium init failed");
+        if (salt.size() != crypto_pwhash_SALTBYTES)
+            throw std::runtime_error("Recovery salt has the wrong length");
 
         // Join words into a single passphrase string
         std::string passphrase = words.join(" ").toStdString();
-
-        // Use username as Argon2 salt, must be exactly crypto_pwhash_SALTBYTES (16)
-        // Pad or truncate username to fit
-        std::string saltStr = username.toStdString();
-        saltStr.resize(crypto_pwhash_SALTBYTES, '\0');
 
         // Derive 32-byte seed via Argon2id
         QByteArray seed(crypto_sign_SEEDBYTES, 0);
@@ -259,7 +269,7 @@ namespace synapsys::crypto {
                 reinterpret_cast<unsigned char*>(seed.data()),
                 seed.size(),
                 passphrase.c_str(), passphrase.size(),
-                reinterpret_cast<const unsigned char*>(saltStr.data()),
+                reinterpret_cast<const unsigned char*>(salt.constData()),
                 crypto_pwhash_OPSLIMIT_MODERATE,
                 crypto_pwhash_MEMLIMIT_MODERATE,
                 crypto_pwhash_ALG_ARGON2ID13

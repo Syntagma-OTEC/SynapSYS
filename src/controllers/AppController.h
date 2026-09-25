@@ -20,6 +20,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/dialogs/EditProfileDialog.h"
+#include "src/ui/components/dialogs/ForcePasswordChangeDialog.h"
 #include "src/controllers/dm/DmIdentityController.h"
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/controllers/dm/DmMessageController.h"
@@ -96,6 +97,9 @@ private:
     /** @brief Manages page switching and the UI models. */
     UiController*      uiController;
 
+    /** @brief Parses server frames into application events. */
+    MessageController* messageController;
+
     /** @brief The connection to the server. */
     SocketManager*     socketManager;
 
@@ -107,6 +111,12 @@ private:
 
     /** @brief Profile editor dialog, owned here rather than by MainWindow. */
     EditProfileDialog* editProfileDialog = nullptr;
+
+    /**
+     * @brief Opens the password change the server insists on before anything else.
+     * @param user The account that just logged in.
+     */
+    void showForcedPasswordChange(const User& user);
 
     /** @brief Provisions the account's DM identity and prekeys. */
     DmIdentityController*     dmIdentityController_     = nullptr;

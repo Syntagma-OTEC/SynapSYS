@@ -102,7 +102,8 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     return result;
 }
 
-void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const QString& newSecret) {
+void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const QString& newSecret,
+                       const QString& legacyOldSecret) {
     const QString path = vaultPathFor(accountId);
     if (!QFile::exists(path))
         throw std::runtime_error("No vault to re-key for this account");
@@ -110,6 +111,8 @@ void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const
     QJsonObject vault = readJson(path);
 
     QByteArray masterKey = openWrapOfType(vault, kWrapPassword, oldSecret);
+    if (masterKey.size() != crypto_secretbox_KEYBYTES && !legacyOldSecret.isEmpty())
+        masterKey = openWrapOfType(vault, kWrapPassword, legacyOldSecret);
     if (masterKey.size() != crypto_secretbox_KEYBYTES)
         throw std::runtime_error("Current password does not open the local vault");
 

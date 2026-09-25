@@ -51,7 +51,6 @@ public:
      * @brief The username entered on the seed-phrase tab.
      * @return The text, trimmed.
      */
-    QString username()     const;
 
     /**
      * @brief The seed phrase entered on the second tab.
@@ -77,19 +76,20 @@ signals:
         const QString& code,
         const QString& newPasswordHash
     );
-
     /**
      * @brief The user confirmed recovery by seed phrase.
+     *
+     * The salt comes back from the server with the challenge, so no username
+     * is needed here and a rename cannot break the derivation.
+     *
      * @param accountId The account to recover.
-     * @param username The account's username, which salts the derivation.
      * @param phrase The 10-word mnemonic.
-     * @param newPasswordHash SHA-256 of the new password.
+     * @param newPassword The new password, plain text.
      */
     void seedPhraseRecoveryRequested(
         const QString& accountId,
-        const QString& username,
         const QStringList& phrase,
-        const QString& newPasswordHash
+        const QString& newPassword
     );
 
 private slots:
@@ -116,7 +116,6 @@ private:
     QLineEdit* spAccountIdInput;
 
     /** @brief Username input, which salts the key derivation. */
-    QLineEdit* spUsernameInput;
 
     /** @brief Seed phrase input. */
     QTextEdit* spPhraseInput;

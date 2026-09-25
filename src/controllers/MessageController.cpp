@@ -127,6 +127,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CONTENT_INVALID",    "messageBox.contentInvalid.error"},
         {"PASSWORD_CHANGED",   "messageBox.passwordChanged.error"},
         {"FORBIDDEN",          "messageBox.forbidden.error"},
+        {"NO_DM_SESSION",      "messageBox.noDmSession.error"},
+        {"PASSWORD_CHANGE_REQUIRED", "messageBox.passwordChangeRequired.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;

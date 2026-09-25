@@ -135,7 +135,12 @@ void EditProfileDialog::onSavePasswordButtonClicked() {
         "", currentHash, newHash, "", ""
     );
 
-    emit passwordChangeSubmitted(currentHash, newHash);
+    // The vault is sealed under the domain-separated storage secret, not the
+    // transport hash the server sees; the old hash is offered as a fallback
+    // for a vault that has not been re-wrapped yet.
+    const QString oldSecret = QString::fromStdString(storageSecretFor(trim_copy(ui->currentPasswordLineEdit->text().toStdString())));
+    const QString newSecret = QString::fromStdString(storageSecretFor(trim_copy(ui->newPasswordLineEdit->text().toStdString())));
+    emit passwordChangeSubmitted(oldSecret, newSecret, currentHash);
 }
 
 void EditProfileDialog::onRegenerateBackupCodesClicked() {

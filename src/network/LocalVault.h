@@ -101,7 +101,8 @@ namespace synapsys::network {
          */
         static void rekey(const QString& accountId,
                           const QString& oldSecret,
-                          const QString& newSecret);
+                          const QString& newSecret,
+                          const QString& legacyOldSecret = QString());
 
         /**
          * @brief Whether this account already has a vault on this device.
