@@ -1,6 +1,6 @@
-=== Features, after #9-#11 ===
+=== Features ===
 
-Mentions (@user).
+Mentions (@user), channels only.
 
 Wire format matters more than the UI here. Store the mentioned userId,
 not the name — usernames are mutable, and a mention rendered from a
@@ -8,16 +8,29 @@ stored string goes stale the moment someone renames, which is exactly
 the class of bug UiMessageModel::displayNameFor was added to kill.
 Render the current name at paint time from the same map.
 
-Note the asymmetry: channel messages are server-readable, so the server
-can parse mentions and drive notification and offline delivery. Direct
-messages are end-to-end encrypted and the server cannot see them, so
-mention handling in DMs has to be entirely client-side. Any design that
-assumes the server can find mentions will quietly work in channels and
-silently do nothing in DMs.
+Deliberately not in DMs: with one person on the other end there is
+nobody to disambiguate. That also keeps this a single server-side
+feature — the server cannot read DM content, so DM mentions would have
+meant a second, client-side implementation of the same thing, plus a
+decision about the mailbox queue for offline delivery.
 
-Needs: a mentions array on the message, highlight rendering, an unread
-or badge signal, and a decision on whether a mention notifies when the
-recipient is offline (which for DMs means the mailbox queue).
+Needs: a mentions array on the message, highlight rendering, and an
+unread or badge signal for channels. The last one does not exist yet —
+only DM conversations track unread today — so it comes along with this
+whether or not it was wanted.
+
+Two things make it cheaper than it looks. Message::fromJsonObject
+defaults every missing field, so the new field is additive and old and
+new clients interoperate. And EmojiTextUtils::layoutText already hands
+QTextLayout::setFormats a list of ranges for the emoji, so styled runs
+inside a message are a solved problem; mentions are more ranges.
+
+The composer is shared with DMs, so the autocomplete has to know not to
+offer itself there. UiMessageDelegate already carries isDmContext_, so
+there is a precedent for threading that through.
+
+Smallest useful slice: model field, server parse, highlight rendering,
+autocomplete. Badging after.
 
 
 Replies to messages.
@@ -30,10 +43,19 @@ Edge cases worth deciding up front rather than discovering:
 - parent moved by bulk move — the reply and its parent end up in
   different channels unless replies move with the parent
 - parent outside the loaded history window — the preview needs the
-  parent's content stored on the reply, or a fetch by id
+  parent's content stored on the reply, or a fetch by id. Storing it
+  means the preview goes stale when the parent is edited
 - DMs need the same field in DmHistoryStore, which is a local format
-  change and therefore a migration
+  change and therefore a migration. The concrete reason: those records
+  have no id at all. DmHistoryStore keys everything on timestampMs,
+  which is how editMessageRecord and deleteMessageRecord find rows, so
+  there is nothing stable for a parentMessageId to point at until one
+  is added
 
+Larger than mentions, and more of the cost is in the decisions above
+than in the code. Worth doing after mentions: that lands "reference a
+message by id and render it from current data", which is most of what a
+reply preview needs.
 
 
 === Housekeeping ===
@@ -43,3 +65,11 @@ TRADEMARKS.md and CLA.md still have [LEGAL NAME OF LICENSOR] and
 does not exist has the same problem the EULA did.
 
 Gitea act_runner still to be set up.
+
+ThemeManager applies a stylesheet but exposes no way to read an
+individual colour, so anything painted by hand — the message hover
+wash, the action pill, the bulk-select tint — derives its colours from
+alpha blends of the palette rather than from the theme's own
+hover-surface and border values. It matches closely enough in both
+themes. A colour accessor would let those use the real values, if the
+approximation ever stops being good enough.
