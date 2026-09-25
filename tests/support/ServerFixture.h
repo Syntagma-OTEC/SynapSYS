@@ -78,6 +78,38 @@ namespace synapsys::test {
             return index >= 0 && index < invites_.size() ? invites_.at(index) : QString();
         }
 
+        /**
+         * @brief Sets a user's role directly in the database.
+         *
+         * The server has no way to mint its first administrator, and channel
+         * management is administrator-only, so the grant has to happen here.
+         *
+         * @param username Whose role to set.
+         * @param role The role name, as the server stores it.
+         * @return false if the update did not reach exactly one row.
+         */
+        bool setRole(const QString& username, const QString& role) {
+            bool ok = false;
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase("QMYSQL", "synapsys_fixture_role");
+                db.setHostName(env_.value("USR_DB_HOST", "127.0.0.1"));
+                db.setPort(env_.value("USR_DB_PORT", "3306").toInt());
+                db.setUserName(env_.value("USR_DB_USER"));
+                db.setPassword(env_.value("USR_DB_PASS"));
+                db.setDatabaseName(dbName_);
+                if (db.open()) {
+                    QSqlQuery q(db);
+                    q.prepare(QStringLiteral("UPDATE users SET role = :role WHERE username = :name"));
+                    q.bindValue(":role", role);
+                    q.bindValue(":name", username);
+                    ok = q.exec() && q.numRowsAffected() == 1;
+                    db.close();
+                }
+            }
+            QSqlDatabase::removeDatabase("synapsys_fixture_role");
+            return ok;
+        }
+
         /** @brief Everything the server printed, for diagnosing a failure. */
         QString serverOutput() {
             QFile f(logPath());

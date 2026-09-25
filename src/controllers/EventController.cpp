@@ -411,7 +411,14 @@ void EventController::onOlderMessagesReceived(
         if (!m.deleted()) {
             uint32_t key = messageController->getChannelKey(m.channelId());
             NCCrypt crypt(key);
-            m.setContent(QString::fromStdString(crypt.msgDecrypt(m.content().toStdString())));
+            // A message that will not decode is shown as such. Letting the
+            // exception out of a slot would end the process, on every client,
+            // on every login, until someone deleted the message.
+            try {
+                m.setContent(QString::fromStdString(crypt.msgDecrypt(m.content().toStdString())));
+            } catch (const std::exception&) {
+                m.setContent(QCoreApplication::translate("MessageController", "label.undecodableMessage"));
+            }
         }
         decrypted.append(m);
     }
@@ -428,7 +435,12 @@ void EventController::onMessageEdited(
     // Decrypt content before displaying
     uint32_t key = messageController->getChannelKey(channelId);
     NCCrypt crypt(key);
-    QString plain = QString::fromStdString(crypt.msgDecrypt(newContent.toStdString()));
+    QString plain;
+    try {
+        plain = QString::fromStdString(crypt.msgDecrypt(newContent.toStdString()));
+    } catch (const std::exception&) {
+        plain = QCoreApplication::translate("MessageController", "label.undecodableMessage");
+    }
     uiController->getMessageModel()->editMessage(messageId, plain);
 }
 
@@ -458,7 +470,8 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
     // ordinary refusal and saying "Disconnected" about it is a lie.
     const bool sessionOver = reasonCode == "KICKED_BY_ADMIN"
                           || reasonCode == "BANNED_BY_ADMIN"
-                          || reasonCode == "ACCOUNT_DELETED";
+                          || reasonCode == "ACCOUNT_DELETED"
+                          || reasonCode == "PASSWORD_CHANGED";
 
     if (!sessionOver) {
         prompts_->warn(
@@ -473,6 +486,8 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
         text = QCoreApplication::translate("EventController", "messageBox.kickedMessage.text");
     else if (reasonCode == "BANNED_BY_ADMIN")
         text = QCoreApplication::translate("EventController", "messageBox.bannedMessage.text");
+    else if (reasonCode == "PASSWORD_CHANGED")
+        text = QCoreApplication::translate("EventController", "messageBox.passwordChanged.text");
     else
         text = QCoreApplication::translate("EventController", "messageBox.accountDisabled.text");
 

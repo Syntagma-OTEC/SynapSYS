@@ -93,13 +93,16 @@ signals:
     /**
      * @brief The server accepted an account; DM identity can be provisioned.
      *
-     * The secret is the SHA-256 of the password, derived identically by login,
-     * registration and auto-login so all three seal the stores the same way.
+     * The secret is derived from the password under its own domain, identically
+     * by login, registration and auto-login, so all three seal the stores the
+     * same way. It is not the value the server receives.
      *
      * @param accountId The account that was accepted.
      * @param storageSecret The secret the local DM stores are sealed under.
+     * @param legacySecret The pre-domain secret, offered once to open an older
+     *        vault, or empty.
      */
-    void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret);
+    void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret, QString legacySecret);
 
     /**
      * @brief A backup-code recovery was submitted to the server.
@@ -155,9 +158,14 @@ private:
      * @brief Saves credentials for auto-login.
      * @param serverId The server they belong to.
      * @param username The account name.
-     * @param passwordHash The SHA-256 of the password.
+     * @param passwordHash The transport hash of the password.
+     * @param storageSecret The local vault secret derived from the password.
      */
-    void persistRememberedCredentials(const QString& serverId, const QString& username, const QString& passwordHash);
+    void persistRememberedCredentials(const QString& serverId, const QString& username,
+                                      const QString& passwordHash, const QString& storageSecret);
+
+    /** @brief Zeroes and drops both pending vault secrets. */
+    void clearPendingSecrets();
 
     /** @brief Forgets any saved credentials. */
     void clearRememberedCredentials();
@@ -177,8 +185,14 @@ private:
     /** @brief Server of the pending login, saved if it succeeds. */
     QString pendingRememberServerId_;
 
+    /** @brief Storage secret of the pending login, saved if it succeeds. */
+    QString pendingRememberStorageSecret_;
+
     /** @brief Storage secret of the pending login, emitted once it succeeds. */
     QString pendingStorageSecret_;
+
+    /** @brief The pre-domain secret, offered once to open an older vault. */
+    QString pendingLegacySecret_;
 };
 
 } // namespace synapsys::controller

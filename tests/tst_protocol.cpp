@@ -289,10 +289,12 @@ private slots:
 
         client.send(MAGIC_LOGIN, { {"username", QStringLiteral("nosuchuser")}, {"password", sha256Hex("x")} });
 
+        // The same answer as a wrong password: telling the two apart is what
+        // an attacker enumerating usernames is after.
         Frame f;
         QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
         QVERIFY(f.status != 0);
-        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("USER_NOT_FOUND"));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
     }
 
     void loginSucceedsAndCarriesTheChannelTree() {
@@ -495,8 +497,30 @@ private slots:
 
     // --- MAGIC_CHANNEL_UPDATE / MAGIC_CHANNEL_RESPONSE ---
 
+    void channelBatchIsRefusedForAMember() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Nope"}, {"client_id", "temp-cat-0"} });
+        client.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+
+        // The client hides channel management from members; the server is
+        // where that has to hold.
+        Frame f;
+        QVERIFY(client.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
     void channelBatchCreatesACategoryAndChannel() {
         REQUIRE_SERVER();
+        QVERIFY2(server_.setRole(userA_, QStringLiteral("administrator")),
+                 "could not grant administrator to the test account");
 
         ProtocolClient client;
         Frame ignored;
@@ -537,6 +561,9 @@ private slots:
         Frame f;
         QVERIFY(client.await(MAGIC_CHANNEL_RESPONSE, &f));
         QVERIFY(!f.payload.value("success").toBool());
+
+        // Back to a member, so nothing after this runs with more than it had.
+        QVERIFY(server_.setRole(userA_, QStringLiteral("member")));
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
@@ -985,6 +1012,121 @@ private slots:
         Frame f;
         QVERIFY2(bAgain.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the mailboxed message was never delivered");
         QCOMPARE(f.payload.value("ratchetKey").toString(), ratchetKey);
+    }
+
+    // --- Transport: a bad peer is disconnected, never tolerated ---
+
+    void aReplayedFrameEndsTheConnection() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userB_, passB_, &ignored));
+        client.collect(400); client.forget();
+
+        client.send(MAGIC_TYPING_START, { {"channelId", channelId_.isEmpty() ? QStringLiteral("1") : channelId_} });
+        client.collect(200); client.forget();
+
+        // Byte for byte the frame the server just accepted. Its sequence
+        // number has been used, so the server must refuse it and hang up.
+        client.sendRaw(client.lastSent());
+        QVERIFY2(client.awaitDisconnect(), "a replayed frame was tolerated");
+    }
+
+    void aTamperedHeaderEndsTheConnection() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userB_, passB_, &ignored));
+        client.collect(400); client.forget();
+
+        // A frame the server has not seen yet, with one header byte changed.
+        // The sealed body is intact; the header is what the tag has to cover.
+        QByteArray frame = client.layerSealForTest(MAGIC_TYPING_STOP,
+            QJsonDocument(QJsonObject{ {"channelId", QStringLiteral("1")} }).toJson(QJsonDocument::Compact));
+        frame[0] = static_cast<char>(frame[0] ^ 0x10);   // MAGIC_TYPING_STOP -> a different magic
+        client.sendRaw(frame);
+        QVERIFY2(client.awaitDisconnect(), "a frame with a relabelled header was tolerated");
+    }
+
+    void anUnsealedFrameEndsTheConnection() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userB_, passB_, &ignored));
+        client.collect(400); client.forget();
+
+        synapsys::network::SecureRequest plain;
+        plain.header.magic  = MAGIC_TYPING_START;
+        plain.header.status = 0;
+        plain.header.flags  = LAYER_NONE;
+        plain.body = QByteArrayLiteral("{\"channelId\":\"1\"}");
+        client.sendRaw(plain.serialize());
+        QVERIFY2(client.awaitDisconnect(), "a frame that was never sealed was tolerated");
+    }
+
+    void anImpossibleBodySizeEndsTheConnection() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userB_, passB_, &ignored));
+        client.collect(400); client.forget();
+
+        // 0x80000000 is INT_MIN once cast to int, which used to walk the parser
+        // backwards off the front of its buffer.
+        QByteArray header = synapsys::network::SecureRequest::headerBytes(MAGIC_TYPING_START, 0, 0x80000000u, LAYER_AEAD);
+        header.append(QByteArray(AEAD_NONCE_SIZE, 0));
+        client.sendRaw(header);
+        QVERIFY2(client.awaitDisconnect(), "a frame declaring a 2 GiB body was tolerated");
+    }
+
+    // --- Input policy ---
+
+    void aMessageTheClientsCannotDecodeIsRefused() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+
+        // One code point cannot be a channel ciphertext, and every client that
+        // received it used to terminate on it.
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("a")}, {"channelId", channelId_} });
+
+        Frame f;
+        QVERIFY2(a.await(MAGIC_ERROR, &f), "a one-character message was accepted");
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CONTENT_INVALID"));
+    }
+
+    void registrationRefusesUsernamesOutsideThePolicy() {
+        REQUIRE_SERVER();
+
+        const QStringList bad = {
+            QStringLiteral("ab"),                                   // too short
+            QStringLiteral("has space"),
+            QStringLiteral("trailing."),
+            QStringLiteral("0123456789ABCDEF0123456789ABCDEF"),     // the shape of an account id
+            QString(33, QLatin1Char('x')),                          // too long
+        };
+
+        for (const QString& name : bad) {
+            ProtocolClient client;
+            QString error;
+            QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+            client.send(MAGIC_REGISTER, {
+                {"username", name}, {"password", sha256Hex("pw")},
+                {"inviteCode", server_.inviteCode(20)}
+            });
+            Frame f;
+            QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+            QVERIFY2(f.status != 0, qPrintable(QStringLiteral("accepted '%1'").arg(name)));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_USERNAME"));
+        }
     }
 
     // --- MAGIC_BACKUP_REGENERATE / _RESPONSE ---

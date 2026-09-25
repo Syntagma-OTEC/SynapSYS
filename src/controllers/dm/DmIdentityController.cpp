@@ -186,16 +186,19 @@ void DmIdentityController::forgetPendingRecovery() {
     pendingRecoveryNewSecret_.clear();
 }
 
-void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret) {
+void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret, QString legacySecret) {
     if (accountId.isEmpty() || storageSecret.isEmpty()) {
         storageSecret.fill(QChar(u'0'));
+        legacySecret.fill(QChar(u'0'));
         return;
     }
 
     try {
-        const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret);
+        const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, legacySecret);
         storageSecret.fill(QChar(u'0'));
         storageSecret.clear();
+        legacySecret.fill(QChar(u'0'));
+        legacySecret.clear();
 
         if (vault.reset) {
             qWarning() << "DM: local key material for this account could not be unlocked and was"
@@ -229,6 +232,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         emit identityReady();
     } catch (const std::exception& e) {
         storageSecret.fill(QChar(u'0'));
+        legacySecret.fill(QChar(u'0'));
         qWarning() << "DM identity setup failed:" << e.what();
         emit identityFailed(QString::fromUtf8(e.what()));
     }

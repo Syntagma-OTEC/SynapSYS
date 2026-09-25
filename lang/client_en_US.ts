@@ -628,6 +628,10 @@
             <source>placeholder.messageInputNoChannel.text</source>
             <translation>Select a channel to start chatting...</translation>
         </message>
+        <message>
+            <source>messageBox.passwordChanged.text</source>
+            <translation>Your password was changed elsewhere. This session has been ended; log in again with the new password.</translation>
+        </message>
     </context>
     <context>
         <name>ImageCropDialog</name>
@@ -831,6 +835,42 @@
         <message>
             <source>messageBox.userNotFound.error</source>
             <translation>This user does not exist.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidUsername.error</source>
+            <translation>Usernames are 3 to 32 characters: letters, digits, dots, underscores and hyphens, starting and ending with a letter or digit.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyLoggedIn.error</source>
+            <translation>This connection is already logged in.</translation>
+        </message>
+        <message>
+            <source>messageBox.mailboxFull.error</source>
+            <translation>That person's offline mailbox is full. Try again once they have been online.</translation>
+        </message>
+        <message>
+            <source>messageBox.avatarInvalid.error</source>
+            <translation>The server could not read that image as a PNG.</translation>
+        </message>
+        <message>
+            <source>messageBox.messageTooLong.error</source>
+            <translation>That message is too long to send.</translation>
+        </message>
+        <message>
+            <source>messageBox.contentInvalid.error</source>
+            <translation>That message could not be sent.</translation>
+        </message>
+        <message>
+            <source>messageBox.passwordChanged.error</source>
+            <translation>The password was changed elsewhere, so this session has ended.</translation>
+        </message>
+        <message>
+            <source>messageBox.forbidden.error</source>
+            <translation>You do not have permission to do that.</translation>
+        </message>
+        <message>
+            <source>label.undecodableMessage</source>
+            <translation>[this message could not be decoded]</translation>
         </message>
     </context>
     <context>

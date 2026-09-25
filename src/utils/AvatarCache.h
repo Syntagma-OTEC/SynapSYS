@@ -91,6 +91,21 @@ private:
      */
     static QImage decodeAndMask(const QString& base64Source, int size);
 
+public:
+    /**
+     * @brief Decodes image bytes that came from the network, and nothing else.
+     *
+     * PNG only, format sniffing off, an allocation ceiling and a size ceiling.
+     * Avatars and server icons are bytes another party chose, and this is the
+     * one place they meet a codec.
+     *
+     * @param bytes The image data.
+     * @return The image, null if it is not a PNG within limits.
+     */
+    static QImage decodeUntrusted(const QByteArray& bytes);
+
+private:
+
     /** @brief Decoded pixmaps, keyed by avatar key and size. */
     QCache<QString, Entry> m_cache;
 

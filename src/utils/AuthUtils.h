@@ -27,6 +27,23 @@ inline std::string hashPassword(const std::string& password) {
 }
 
 /**
+ * @brief Derives the secret the local DM vault is sealed under.
+ *
+ * Under its own domain, so it is not the value the server receives as the
+ * login credential. Before this the two were the same string, which meant an
+ * operator held the key to every user's local DM history.
+ *
+ * @param password The plain text password.
+ * @return Hexadecimal SHA-256 of the domain tag and the password.
+ */
+inline std::string storageSecretFor(const std::string& password) {
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    hash.addData(QByteArrayLiteral("synapsys-storage-secret-v1\0"));
+    hash.addData(QByteArray::fromStdString(password));
+    return hash.result().toHex().toStdString();
+}
+
+/**
  * @brief Trims whitespace from a password and hashes it.
  * @param password The plain text password to process.
  * @return Hexadecimal string of the SHA-256 hash of the trimmed password.

@@ -39,7 +39,9 @@ RegisterDialog::RegisterDialog(QWidget* parent)
 QString RegisterDialog::getUsername() const { return usernameLineEdit->text(); }
 
 QString RegisterDialog::getPassword() const {
-    return QString::fromStdString(hashPassword(passwordLineEdit->text().toStdString()));
+    // Plain text. AuthController derives both the transport hash and the
+    // storage secret from it, which it cannot do from a hash.
+    return passwordLineEdit->text();
 }
 
 QString RegisterDialog::getInviteCode() const {

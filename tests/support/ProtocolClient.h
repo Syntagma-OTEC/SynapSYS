@@ -135,20 +135,35 @@ namespace synapsys::test {
         /** @brief Encrypts and sends one request. */
         void send(quint32 magic, const QJsonObject& payload) {
             const QByteArray plain = QJsonDocument(payload).toJson(QJsonDocument::Compact);
-
-            QByteArray nonce;
-            const QByteArray cipher = layer_.encrypt(QString::fromUtf8(plain), nonce);
-
-            network::SecureRequest req;
-            req.header.magic    = magic;
-            req.header.status   = 0;
-            req.header.flags    = LAYER_AEAD;
-            req.header.bodySize = cipher.size();
-            memcpy(req.header.nonce, nonce.constData(), AEAD_NONCE_SIZE);
-            req.body = cipher;
-
-            const QByteArray packet = req.serialize();
+            const QByteArray packet = layer_.sealFrame(magic, 0, plain);
+            lastSent_ = packet;
             socket_.write(packet);
+            socket_.flush();
+        }
+
+        /** @brief The last frame send() put on the wire, for replay and tamper tests. */
+        QByteArray lastSent() const { return lastSent_; }
+
+        /**
+         * @brief Seals a frame without sending it, so a test can alter it first.
+         * @param magic Protocol identifier.
+         * @param plain Body to seal.
+         * @return The frame as send() would have written it.
+         */
+        QByteArray layerSealForTest(quint32 magic, const QByteArray& plain) {
+            return layer_.sealFrame(magic, 0, plain);
+        }
+
+        /**
+         * @brief Writes bytes to the socket exactly as given, bypassing the layer.
+         *
+         * For tests that need to be a bad peer: a replayed frame, a tampered
+         * header, a frame that was never sealed.
+         *
+         * @param bytes What to write.
+         */
+        void sendRaw(const QByteArray& bytes) {
+            socket_.write(bytes);
             socket_.flush();
         }
 
@@ -246,7 +261,8 @@ namespace synapsys::test {
                                    iconBytes.size(), nullptr, 0);
             }
 
-            const QByteArray signed_ = nonce_ + serverPub_ + serverName_.toUtf8() + iconHash;
+            const QByteArray signed_ = network::handshakeTranscript(
+                nonce_, layer_.getPublicKey(), serverPub_, serverName_.toUtf8(), iconHash);
             return identityKey_.size() == crypto_sign_PUBLICKEYBYTES
                 && signature.size() == crypto_sign_BYTES
                 && crypto_sign_verify_detached(
@@ -266,14 +282,11 @@ namespace synapsys::test {
             while (network::SecureRequest::deserializeAt(rx_, offset, req, consumed)) {
                 offset += consumed;
 
-                const QByteArray nonce = QByteArray(
-                    reinterpret_cast<const char*>(req.header.nonce), AEAD_NONCE_SIZE);
-
                 Frame frame;
                 frame.magic  = req.header.magic;
                 frame.status = req.header.status;
                 try {
-                    const QByteArray plain = layer_.decrypt(req.body, nonce).toUtf8();
+                    const QByteArray plain = layer_.openFrame(req);
                     frame.payload = QJsonDocument::fromJson(plain).object();
                 } catch (const std::exception&) {
                     // Kept with an empty payload rather than dropped: a frame
@@ -294,6 +307,7 @@ namespace synapsys::test {
         QString    serverName_;
         QString    iconB64_;
         QByteArray rx_;
+        QByteArray lastSent_;
         QVector<Frame> received_;
     };
 

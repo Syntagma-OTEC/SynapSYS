@@ -1,4 +1,5 @@
 #include "UsersItemDelegate.h"
+#include "src/utils/AvatarCache.h"
 
 #include <QApplication>
 #include <QCryptographicHash>
@@ -85,8 +86,9 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
 
     QPixmap pix;
     if (!base64.isEmpty()) {
-        QByteArray bytes = QByteArray::fromBase64(base64.toLatin1());
-        pix.loadFromData(bytes);
+        // Through the one strict decoder, never straight into the codecs.
+        const QImage decoded = AvatarCache::decodeUntrusted(QByteArray::fromBase64(base64.toLatin1()));
+        if (!decoded.isNull()) pix = QPixmap::fromImage(decoded);
     }
 
     if (pix.isNull()) {

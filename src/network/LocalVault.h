@@ -84,7 +84,8 @@ namespace synapsys::network {
          *         secret resets the vault rather than throwing, because the
          *         caller has no way to ask for a different one.
          */
-        static Unlocked unlock(const QString& accountId, const QString& storageSecret);
+        static Unlocked unlock(const QString& accountId, const QString& storageSecret,
+                               const QString& legacySecret = QString());
 
         /**
          * @brief Re-wraps the master key under @p newSecret.

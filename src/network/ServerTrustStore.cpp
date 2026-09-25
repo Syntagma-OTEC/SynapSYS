@@ -57,8 +57,12 @@ namespace synapsys::network {
         for (auto it = entries.constBegin(); it != entries.constEnd(); ++it)
             obj[it.key()] = QString::fromLatin1(it.value().toBase64());
         QFile f(path);
-        if (f.open(QIODevice::WriteOnly))
+        if (f.open(QIODevice::WriteOnly)) {
             f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+            // Anyone who can rewrite this file can re-pin a server to their own
+            // key, so it is nobody else's to write.
+            f.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+        }
     }
 
 } // namespace synapsys::network

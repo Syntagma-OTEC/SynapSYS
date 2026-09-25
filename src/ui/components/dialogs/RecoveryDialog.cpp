@@ -110,8 +110,7 @@ void RecoveryDialog::onConfirmClicked() {
             return;
         }
 
-        QString newHash = QString::fromStdString(hashPassword(newPwd.toStdString()));
-        emit backupCodeRecoveryRequested(accId, code, newHash);
+        emit backupCodeRecoveryRequested(accId, code, newPwd);
         accept();
 
     } else {
@@ -140,8 +139,7 @@ void RecoveryDialog::onConfirmClicked() {
             return;
         }
 
-        QString newHash = QString::fromStdString(hashPassword(newPwd.toStdString()));
-        emit seedPhraseRecoveryRequested(accId, username, words, newHash);
+        emit seedPhraseRecoveryRequested(accId, username, words, newPwd);
         accept();
     }
 }

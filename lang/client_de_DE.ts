@@ -628,6 +628,10 @@
             <source>placeholder.messageInputNoChannel.text</source>
             <translation>Wähle einen Kanal aus, um zu chatten...</translation>
         </message>
+        <message>
+            <source>messageBox.passwordChanged.text</source>
+            <translation>Dein Passwort wurde an anderer Stelle geändert. Diese Sitzung wurde beendet; melde dich mit dem neuen Passwort erneut an.</translation>
+        </message>
     </context>
     <context>
         <name>ImageCropDialog</name>
@@ -831,6 +835,42 @@
         <message>
             <source>messageBox.userNotFound.error</source>
             <translation>Dieser Benutzer existiert nicht.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidUsername.error</source>
+            <translation>Benutzernamen haben 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkte, Unterstriche und Bindestriche, am Anfang und Ende ein Buchstabe oder eine Ziffer.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyLoggedIn.error</source>
+            <translation>Diese Verbindung ist bereits angemeldet.</translation>
+        </message>
+        <message>
+            <source>messageBox.mailboxFull.error</source>
+            <translation>Das Offline-Postfach dieser Person ist voll. Versuche es erneut, sobald sie online war.</translation>
+        </message>
+        <message>
+            <source>messageBox.avatarInvalid.error</source>
+            <translation>Der Server konnte dieses Bild nicht als PNG lesen.</translation>
+        </message>
+        <message>
+            <source>messageBox.messageTooLong.error</source>
+            <translation>Diese Nachricht ist zu lang zum Senden.</translation>
+        </message>
+        <message>
+            <source>messageBox.contentInvalid.error</source>
+            <translation>Diese Nachricht konnte nicht gesendet werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.passwordChanged.error</source>
+            <translation>Das Passwort wurde an anderer Stelle geändert, daher wurde diese Sitzung beendet.</translation>
+        </message>
+        <message>
+            <source>messageBox.forbidden.error</source>
+            <translation>Dafür fehlt dir die Berechtigung.</translation>
+        </message>
+        <message>
+            <source>label.undecodableMessage</source>
+            <translation>[diese Nachricht konnte nicht dekodiert werden]</translation>
         </message>
     </context>
     <context>

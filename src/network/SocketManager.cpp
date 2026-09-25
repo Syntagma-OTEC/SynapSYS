@@ -150,7 +150,10 @@ void SocketManager::beginConnection(
                         );
                     }
 
-                    QByteArray signedMessage = clientNonce + serverPub + serverName.toUtf8() + iconHash;
+                    // Our own ephemeral key is in the transcript too, so a relay
+                    // that swapped it toward the server fails here.
+                    QByteArray signedMessage = handshakeTranscript(
+                        clientNonce, secureLayer->getPublicKey(), serverPub, serverName.toUtf8(), iconHash);
                     bool sigValid = identityKey.size() == crypto_sign_PUBLICKEYBYTES
                         && signature.size() == crypto_sign_BYTES
                         && crypto_sign_verify_detached(
@@ -200,20 +203,17 @@ void SocketManager::beginConnection(
             while (SecureRequest::deserializeAt(rxBuffer, offset, req, consumed)) {
                 offset += consumed;
 
+                // Every frame after the handshake is sealed, header-bound and
+                // sequenced. One that is not is not the server talking, and
+                // the connection ends rather than act on it.
                 QByteArray plain;
-                if (req.header.flags & LAYER_AEAD) {
-                    try {
-                        QString decrypted = secureLayer->decrypt(
-                            req.body,
-                            QByteArray(reinterpret_cast<const char*>(req.header.nonce), AEAD_NONCE_SIZE)
-                        );
-                        plain = decrypted.toUtf8();
-                    } catch (const std::exception& e) {
-                        qWarning() << "Decryption failed:" << e.what();
-                        continue;
-                    }
-                } else {
-                    plain = req.body;
+                try {
+                    plain = secureLayer->openFrame(req);
+                } catch (const std::exception& e) {
+                    qWarning() << "Dropping the connection - frame rejected:" << e.what();
+                    rxBuffer.clear();
+                    disconnectFromServer();
+                    return;
                 }
 
                 if (req.header.magic == MAGIC_RECOVERY_CHALLENGE) {
@@ -249,6 +249,13 @@ void SocketManager::beginConnection(
                     continue;
                 }
                 queueFrame(req.header.magic, plain);            }
+
+            if (consumed < 0) {
+                qWarning() << "Dropping the connection - frame header declares an impossible body size";
+                rxBuffer.clear();
+                disconnectFromServer();
+                return;
+            }
 
             if (offset > 0) rxBuffer.remove(0, offset);
         }

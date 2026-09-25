@@ -36,18 +36,35 @@ namespace {
 
 // --- Unlocking ---
 
-LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret) {
+LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret,
+                                        const QString& legacySecret) {
     Unlocked result;
     const QString path = vaultPathFor(accountId);
 
     if (QFile::exists(path)) {
-        const QJsonObject vault = readJson(path);
+        QJsonObject vault = readJson(path);
 
         result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret);
+
+        // Vaults from before the storage secret had its own domain are wrapped
+        // under the old one. Opened once with it, then re-wrapped under the new
+        // secret, so the old value stops being useful from here on.
+        if (result.masterKey.size() != crypto_secretbox_KEYBYTES && !legacySecret.isEmpty()) {
+            result.masterKey = openWrapOfType(vault, kWrapPassword, legacySecret);
+            if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
+                replacePasswordWrap(vault, result.masterKey, storageSecret);
+                writeJsonAtomically(path, vault);
+                qInfo() << "LocalVault: re-wrapped the vault for account" << accountId
+                        << "under the domain-separated storage secret.";
+            }
+        }
+
         if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
             // Idempotent, so running it on every unlock lets an interrupted first run
             // finish itself.
             result.discarded = migrateLegacyFiles(accountId, storageSecret, result.masterKey);
+            if (!legacySecret.isEmpty())
+                result.discarded += migrateLegacyFiles(accountId, legacySecret, result.masterKey);
             return result;
         }
 
@@ -79,6 +96,8 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
 
     if (!result.reset) {
         result.discarded = migrateLegacyFiles(accountId, storageSecret, result.masterKey);
+        if (!legacySecret.isEmpty())
+            result.discarded += migrateLegacyFiles(accountId, legacySecret, result.masterKey);
     }
     return result;
 }
@@ -262,6 +281,9 @@ void LocalVault::writeJsonAtomically(const QString& path, const QJsonObject& obj
     f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
     if (!f.commit())
         throw std::runtime_error("Failed to write: " + path.toStdString());
+
+    // Sealed or not, nothing under the data directory is anyone else's to read.
+    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
 }
 
 QStringList LocalVault::storeFilesFor(const QString& accountId) {

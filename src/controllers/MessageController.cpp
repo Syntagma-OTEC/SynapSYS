@@ -72,7 +72,11 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
     if (!displayMsg.deleted()) {
         uint32_t key = getChannelKey(displayMsg.channelId());
         NCCrypt crypt(key);
-        displayMsg.setContent(QString::fromStdString(crypt.msgDecrypt(displayMsg.content().toStdString())));
+        try {
+            displayMsg.setContent(QString::fromStdString(crypt.msgDecrypt(displayMsg.content().toStdString())));
+        } catch (const std::exception&) {
+            displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
+        }
     }
     return displayMsg;
 }
@@ -115,6 +119,14 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"NOT_CONNECTED",      "messageBox.notLoggedIn.error"},
         {"SERVER_BUSY",        "messageBox.serverBusy.error"},
         {"SERVER_ERROR",       "messageBox.serverError.error"},
+        {"INVALID_USERNAME",   "messageBox.invalidUsername.error"},
+        {"ALREADY_LOGGED_IN",  "messageBox.alreadyLoggedIn.error"},
+        {"MAILBOX_FULL",       "messageBox.mailboxFull.error"},
+        {"AVATAR_INVALID",     "messageBox.avatarInvalid.error"},
+        {"MESSAGE_TOO_LONG",   "messageBox.messageTooLong.error"},
+        {"CONTENT_INVALID",    "messageBox.contentInvalid.error"},
+        {"PASSWORD_CHANGED",   "messageBox.passwordChanged.error"},
+        {"FORBIDDEN",          "messageBox.forbidden.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;

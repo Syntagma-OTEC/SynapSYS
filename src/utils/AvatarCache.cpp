@@ -1,5 +1,8 @@
 #include "AvatarCache.h"
 
+#include <QBuffer>
+#include <QImageReader>
+
 #include <QByteArray>
 #include <QFutureWatcher>
 #include <QPainter>
@@ -54,9 +57,29 @@ void AvatarCache::requestDecode(const QString& cacheKey, const QString& key,
     }));
 }
 
+QImage AvatarCache::decodeUntrusted(const QByteArray& bytes) {
+    if (bytes.isEmpty()) return QImage();
+
+    QImageReader::setAllocationLimit(64);
+
+    QByteArray copy = bytes;
+    QBuffer buffer(&copy);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    reader.setAutoDetectImageFormat(false);
+    reader.setFormat("png");
+    reader.setAutoTransform(false);
+
+    constexpr int kMaxEdge = 2048;
+    const QSize size = reader.size();
+    if (!size.isValid() || size.width() <= 0 || size.height() <= 0) return QImage();
+    if (size.width() > kMaxEdge || size.height() > kMaxEdge) return QImage();
+
+    return reader.read();
+}
+
 QImage AvatarCache::decodeAndMask(const QString& base64Source, int size) {
-    QImage img;
-    img.loadFromData(QByteArray::fromBase64(base64Source.toUtf8()));
+    QImage img = decodeUntrusted(QByteArray::fromBase64(base64Source.toUtf8()));
     if (img.isNull()) return QImage();
 
     // KeepAspectRatioByExpanding then stretched to exactly size x size, matching

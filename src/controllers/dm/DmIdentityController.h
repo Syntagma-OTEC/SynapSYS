@@ -65,7 +65,7 @@ public slots:
      * @param storageSecret The account's storage secret, derived identically by
      *        login, registration and auto-login.
      */
-    void ensureDmIdentity(const QString& accountId, QString storageSecret);
+    void ensureDmIdentity(const QString& accountId, QString storageSecret, QString legacySecret = QString());
 
     /**
      * @brief The private half of one signed prekey.

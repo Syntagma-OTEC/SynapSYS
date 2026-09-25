@@ -53,17 +53,15 @@ void AuthController::connectSignals() {
     connect(messageController_, &MessageController::loginSuccessful,
         this, [this](const User& user) {
             confirmRememberedLogin();
-            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_);
-            pendingStorageSecret_.fill(QChar(u'0'));
-            pendingStorageSecret_.clear();
+            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_, pendingLegacySecret_);
+            clearPendingSecrets();
         });
 
     connect(messageController_, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
             Q_UNUSED(user);
-            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_);
-            pendingStorageSecret_.fill(QChar(u'0'));
-            pendingStorageSecret_.clear();
+            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_, pendingLegacySecret_);
+            clearPendingSecrets();
         });
 
     connect(messageController_, &MessageController::loginFailed,
@@ -74,10 +72,18 @@ void AuthController::connectSignals() {
             pendingRememberFlag_ = false;
             pendingRememberUsername_.clear();
             pendingRememberPasswordHash_.clear();
+            pendingRememberStorageSecret_.fill(QChar(u'0'));
+            pendingRememberStorageSecret_.clear();
             pendingRememberServerId_.clear();
-            pendingStorageSecret_.fill(QChar(u'0'));
-            pendingStorageSecret_.clear();
+            clearPendingSecrets();
         });
+}
+
+void AuthController::clearPendingSecrets() {
+    pendingStorageSecret_.fill(QChar(u'0'));
+    pendingStorageSecret_.clear();
+    pendingLegacySecret_.fill(QChar(u'0'));
+    pendingLegacySecret_.clear();
 }
 
 void AuthController::handleLogin() {
@@ -104,16 +110,21 @@ void AuthController::handleLogin() {
         return;
     }
 
-    const QString passwordHash = QString::fromStdString(hashPassword(password.toStdString()));
+    const QString passwordHash  = QString::fromStdString(hashPassword(password.toStdString()));
+    const QString storageSecret = QString::fromStdString(storageSecretFor(password.toStdString()));
 
     // stash intent, written to qsettings once login is confirmed
     // successful via confirmRememberedLogin(), so a wrong password is never persisted,
-    pendingRememberFlag_         = ui_->chkAutoLogin->isChecked();
-    pendingRememberUsername_     = username;
-    pendingRememberPasswordHash_ = passwordHash;
-    pendingRememberServerId_     = serverId;
+    pendingRememberFlag_          = ui_->chkAutoLogin->isChecked();
+    pendingRememberUsername_      = username;
+    pendingRememberPasswordHash_  = passwordHash;
+    pendingRememberStorageSecret_ = storageSecret;
+    pendingRememberServerId_      = serverId;
 
-    pendingStorageSecret_ = passwordHash;
+    // The transport hash was the storage secret until now, so it is offered as
+    // the fallback that opens an older vault exactly once.
+    pendingStorageSecret_ = storageSecret;
+    pendingLegacySecret_  = passwordHash;
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
@@ -142,14 +153,14 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         return;
     }
 
-    // RegisterDialog::getPassword() already hashes, so this is the storage
-    // secret rather than the typed password.
-    pendingStorageSecret_ = password;
+    const QString passwordHash  = QString::fromStdString(hashPassword(password.toStdString()));
+    pendingStorageSecret_ = QString::fromStdString(storageSecretFor(password.toStdString()));
+    pendingLegacySecret_.clear();
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
         network::PostHandshakeAction::Register,
-        username, password, inviteCode
+        username, passwordHash, inviteCode
     );
 }
 
@@ -165,10 +176,12 @@ void AuthController::openRecoveryDialog() {
     connect(&dialog, &RecoveryDialog::backupCodeRecoveryRequested,
         this, [this](const QString& accountId,
                      const QString& code,
-                     const QString& newHash) {
+                     const QString& newPassword) {
+            const QString newHash   = QString::fromStdString(hashPassword(newPassword.toStdString()));
+            const QString newSecret = QString::fromStdString(storageSecretFor(newPassword.toStdString()));
             // Emitted before the request goes out, so the handler is holding the code by
             // the time the server answers.
-            emit backupCodeRecoverySubmitted(accountId, code, newHash);
+            emit backupCodeRecoverySubmitted(accountId, code, newSecret);
             socketManager_->sendBackupCodeRecovery(accountId, code, newHash);
         });
 
@@ -176,7 +189,8 @@ void AuthController::openRecoveryDialog() {
         this, [this](const QString& accountId,
                      const QString& username,
                      const QStringList& phrase,
-                     const QString& newHash) {
+                     const QString& newPassword) {
+            const QString newHash = QString::fromStdString(hashPassword(newPassword.toStdString()));
             emit seedPhraseRecoverySubmitted(accountId);
             socketManager_->sendSeedPhraseRecoveryRequest(
                 accountId, username, phrase, newHash);
@@ -188,24 +202,29 @@ void AuthController::openRecoveryDialog() {
 void AuthController::confirmRememberedLogin() {
     if (pendingRememberFlag_) {
         persistRememberedCredentials(
-            pendingRememberServerId_, pendingRememberUsername_, pendingRememberPasswordHash_
+            pendingRememberServerId_, pendingRememberUsername_,
+            pendingRememberPasswordHash_, pendingRememberStorageSecret_
         );
     } else {
         clearRememberedCredentials();
     }
     pendingRememberUsername_.clear();
     pendingRememberPasswordHash_.clear();
+    pendingRememberStorageSecret_.fill(QChar(u'0'));
+    pendingRememberStorageSecret_.clear();
     pendingRememberServerId_.clear();
 }
 
 void AuthController::persistRememberedCredentials(
-    const QString& serverId, const QString& username, const QString& passwordHash)
+    const QString& serverId, const QString& username,
+    const QString& passwordHash, const QString& storageSecret)
 {
     QSettings settings;
     settings.setValue("auth/autoLoginEnabled", true);
     settings.setValue("auth/rememberedServerId", serverId);
     settings.setValue("auth/rememberedUsername", username);
     settings.setValue("auth/rememberedPasswordHash", passwordHash);
+    settings.setValue("auth/rememberedStorageSecret", storageSecret);
 }
 
 void AuthController::clearRememberedCredentials() {
@@ -214,6 +233,7 @@ void AuthController::clearRememberedCredentials() {
     settings.remove("auth/rememberedServerId");
     settings.remove("auth/rememberedUsername");
     settings.remove("auth/rememberedPasswordHash");
+    settings.remove("auth/rememberedStorageSecret");
 }
 
 void AuthController::tryAutoLogin() {
@@ -223,9 +243,10 @@ void AuthController::tryAutoLogin() {
     QSettings settings;
     if (!settings.value("auth/autoLoginEnabled", false).toBool()) return;
 
-    const QString serverId     = settings.value("auth/rememberedServerId").toString();
-    const QString username     = settings.value("auth/rememberedUsername").toString();
-    const QString passwordHash = settings.value("auth/rememberedPasswordHash").toString();
+    const QString serverId      = settings.value("auth/rememberedServerId").toString();
+    const QString username      = settings.value("auth/rememberedUsername").toString();
+    const QString passwordHash  = settings.value("auth/rememberedPasswordHash").toString();
+    const QString storageSecret = settings.value("auth/rememberedStorageSecret").toString();
 
     if (serverId.isEmpty() || username.isEmpty() || passwordHash.isEmpty()) return;
 
@@ -235,14 +256,17 @@ void AuthController::tryAutoLogin() {
     ui_->chkAutoLogin->setChecked(true);
     ui_->inputUname->setText(username); // cosmetic, so the field isn't blank if this silently fails
 
-    pendingRememberFlag_         = true;
-    pendingRememberUsername_     = username;
-    pendingRememberPasswordHash_ = passwordHash;
-    pendingRememberServerId_     = serverId;
+    pendingRememberFlag_          = true;
+    pendingRememberUsername_      = username;
+    pendingRememberPasswordHash_  = passwordHash;
+    pendingRememberStorageSecret_ = storageSecret.isEmpty() ? passwordHash : storageSecret;
+    pendingRememberServerId_      = serverId;
 
-    // The remembered hash is the storage secret. Without it ensureDmIdentity sees
-    // an empty secret and auto-login comes up with no DM identity.
-    pendingStorageSecret_ = passwordHash;
+    // A login remembered before the storage secret had its own domain has only
+    // the transport hash, which was the secret then. It opens the vault once as
+    // the legacy secret and is replaced by the real one on the way through.
+    pendingStorageSecret_ = storageSecret.isEmpty() ? passwordHash : storageSecret;
+    pendingLegacySecret_  = passwordHash;
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
