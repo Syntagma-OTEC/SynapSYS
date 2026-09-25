@@ -14,4 +14,8 @@
     <qresource prefix="/emojiIcon">
         <file>assets/smile.svg</file>
     </qresource>
+    <qresource prefix="/icons">
+        <file>assets/pencil.svg</file>
+        <file>assets/trashbin.svg</file>
+    </qresource>
 </RCC>

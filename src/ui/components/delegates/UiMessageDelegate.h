@@ -60,6 +60,12 @@ public:
     void setHoveredIndex(const QModelIndex& index) { hoveredIndex_ = index; }
 
     /**
+     * @brief Tells the delegate where the pointer is, for per-button hover.
+     * @param pos Cursor position in viewport coordinates.
+     */
+    void setHoveredPos(const QPoint& pos) { hoveredPos_ = pos; }
+
+    /**
      * @brief Tells the delegate whether it is drawing a DM or a channel.
      * @param isDm true when the view is showing a direct message conversation.
      */
@@ -125,6 +131,9 @@ private:
     /** @brief The row the cursor is over. */
     QModelIndex hoveredIndex_;
 
+    /** @brief Cursor position in viewport coordinates, for per-button hover. */
+    QPoint hoveredPos_;
+
     /**
      * @brief The text width available for content in a row.
      *
@@ -176,14 +185,39 @@ private:
      * @param itemRect The row's rectangle.
      * @return The button's rectangle.
      */
-    QRect editButtonRect(const QRect& itemRect) const;
+    QRect editButtonRect(const QRect& itemRect, const QModelIndex& index) const;
 
     /**
      * @brief Where the delete button sits in a row.
      * @param itemRect The row's rectangle.
      * @return The button's rectangle.
      */
-    QRect deleteButtonRect(const QRect& itemRect) const;
+    QRect deleteButtonRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
+     * @brief Where the pill holding the hover actions sits.
+     * @param itemRect The row's rectangle.
+     * @param index The message the actions belong to.
+     * @return The pill's rectangle.
+     */
+    QRect actionBarRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
+     * @brief One action button's slot, counted from the right-hand end.
+     * @param itemRect The row's rectangle.
+     * @param slotFromRight 0 for the rightmost button.
+     * @return That slot's rectangle.
+     */
+    QRect actionSlotRect(const QRect& itemRect, int slotFromRight) const;
+
+    /**
+     * @brief An SVG recoloured to @p colour, cached per size and colour.
+     * @param path Resource path of the SVG.
+     * @param size Edge length in logical pixels.
+     * @param colour Colour to paint it in.
+     * @return The recoloured pixmap.
+     */
+    static QPixmap tintedIcon(const QString& path, int size, const QColor& colour);
 
     /**
      * @brief Whether the logged-in account may edit a message.
@@ -212,7 +246,7 @@ private:
      * @brief How far rows shift right to make room for the checkboxes.
      * @return The offset in pixels, zero when multi-select is off.
      */
-    int leftOffset() const { return bulkModeActive_ ? 30 : 0; }
+    int leftOffset() const { return bulkModeActive_ ? 34 : 0; }
 
     /**
      * @brief Where the multi-select checkbox sits in a row.

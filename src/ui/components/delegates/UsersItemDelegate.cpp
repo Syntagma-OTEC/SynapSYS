@@ -1,8 +1,10 @@
 #include "UsersItemDelegate.h"
 
+#include <QApplication>
 #include <QCryptographicHash>
 #include <QPainter>
 #include <QPainterPath>
+#include <QStyle>
 
 void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     if (!index.parent().isValid()) {
@@ -17,16 +19,22 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     const QRect rect = option.rect;
 
-    if (option.state & QStyle::State_Selected)
-        painter->fillRect(rect, option.palette.highlight());
-    else if (option.state & QStyle::State_MouseOver)
-        painter->fillRect(rect, QColor(36, 40, 48)); // matches qss hover tone
+    // Drawn through the style rather than by hand, so the stylesheet's
+    // QTreeView::item rules apply here: same rounded corners, same inset and
+    // the same hover colour the channel tree gets, in whichever theme is on.
+    QStyleOptionViewItem background(option);
+    initStyleOption(&background, index);
+    background.text.clear();
+    background.icon = QIcon();
+    const QWidget* host = option.widget;
+    (host ? host->style() : QApplication::style())
+        ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
 
     const int avatarDiameter = rect.height() - 12;
     const int avatarY = rect.top() + (rect.height() - avatarDiameter) / 2;
     QRect avatarRect(rect.left() + 10, avatarY, avatarDiameter, avatarDiameter);
 
-    QPixmap avatar = avatarFor(index, avatarDiameter);
+    QPixmap avatar = avatarFor(index, avatarDiameter, option.palette);
     painter->save();
     QPainterPath clip;
     clip.addEllipse(avatarRect);
@@ -36,7 +44,9 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     const QString username = index.data(UsersTreeModel::UsernameRole).toString();
     const int textX = avatarRect.right() + 10;
-    QRect textRect(textX, rect.top() - 2, rect.width() - textX - 24, rect.height());
+    // right(), not width(): the row does not necessarily start at x = 0, and
+    // subtracting an absolute x from a width collapses the rectangle when it does not.
+    QRect textRect(textX, rect.top() - 2, rect.right() - textX - 24, rect.height());
     painter->setPen(option.state & QStyle::State_Selected
         ? option.palette.highlightedText().color()
         : option.palette.text().color());
@@ -57,7 +67,8 @@ QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
     return QSize(option.rect.width(), 44);
 }
 
-QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) const {
+QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
+                                     const QPalette& palette) const {
     const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
 
     // Keyed on the roster's content hash: cheaper than hashing the base64 per
@@ -85,7 +96,9 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter) con
         pix.fill(Qt::transparent);
         QPainter p(&pix);
         p.setRenderHint(QPainter::Antialiasing);
-        p.setBrush(QColor(60, 64, 72));
+        QColor placeholder = palette.text().color();
+        placeholder.setAlpha(45);
+        p.setBrush(placeholder);
         p.setPen(Qt::NoPen);
         p.drawEllipse(0, 0, diameter, diameter);
         return pix;

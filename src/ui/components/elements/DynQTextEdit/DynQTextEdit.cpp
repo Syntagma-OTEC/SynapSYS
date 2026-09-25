@@ -56,7 +56,6 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     }
 
     emojiButton->setIcon(QIcon(pixmap));
-    setViewportMargins(0, 0, 0, 0);
 
     connect(emojiButton, &QPushButton::clicked, this, [this] {
         emit emojiButtonClicked(this);
@@ -74,27 +73,45 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     });
 
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::checkForShortcodeCompletion);
+
+    layoutOverlays();
 }
 
 QSize DynQTextEdit::sizeHint() const {
-    int h = document()->size().height() + 12;
-    if (editBanner->isVisible())
-        h += kEditBannerHeight;
-    return QSize(width(), qBound(48, h, 300 + (editBanner->isVisible() ? kEditBannerHeight : 0)));
+    // The banner is added to every bound, the floor included. Leaving it out of
+    // the floor let the text area collapse to a fraction of a line while an edit
+    // was in progress, which is the one time the box has the least room anyway.
+    const int banner = editing_ ? kEditBannerHeight : 0;
+    const int h = document()->size().height() + 12 + banner;
+    return QSize(width(), qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
 void DynQTextEdit::resizeEvent(QResizeEvent* e) {
     QTextEdit::resizeEvent(e);
+    layoutOverlays();
+}
 
-    constexpr int offsetFromEdge = 0;
+void DynQTextEdit::layoutOverlays() {
+    const int top = editing_ ? kEditBannerHeight : 0;
 
-    int x = viewport()->geometry().right() - emojiButton->width() - offsetFromEdge;
-    int y = editBanner->isVisible()
-        ? kEditBannerHeight + (height() - kEditBannerHeight - emojiButton->height()) / 2
-        : (height() - emojiButton->height()) / 2;
+    // Compared before setting: setViewportMargins relays out the scroll area,
+    // and this runs from resizeEvent, so setting it unconditionally recurses.
+    const QMargins wanted(0, top, emojiButton->width() + kEmojiGap * 2, 0);
+    if (viewportMargins() != wanted)
+        setViewportMargins(wanted);
 
-    emojiButton->move(x, y);
+    // Centred in the first line's worth of box, not in the whole of it. At one
+    // line those are the same thing, so it sits centred; once the message wraps
+    // the band stops growing and the button stays level with the first line
+    // instead of drifting down the middle of what is being typed.
+    const QRect inner  = contentsRect();
+    const int areaTop  = inner.top() + top;
+    const int oneLine  = kCollapsedHeight - (height() - inner.height());
+    const int band     = qMin(inner.height() - top, oneLine);
 
-    if (editBanner->isVisible())
+    emojiButton->move(inner.right() - emojiButton->width() - kEmojiGap + 1,
+                      areaTop + qMax(0, (band - emojiButton->height()) / 2));
+
+    if (editing_)
         editBanner->setGeometry(1, 1, width() - 2, kEditBannerHeight - 1);
 }
 void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
@@ -179,14 +196,10 @@ void DynQTextEdit::checkForShortcodeCompletion() {
 }
 
 void DynQTextEdit::setEditingIndicatorVisible(bool visible) {
-    if (visible) {
-        setViewportMargins(0, kEditBannerHeight, 0, 0);
-        editBanner->setGeometry(1, 1, width() - 2, kEditBannerHeight - 1);
-        editBanner->show();
-    } else {
-        setViewportMargins(0, 0, 0, 0);
-        editBanner->hide();
-    }
+    editing_ = visible;
+    editBanner->setVisible(visible);
+
+    layoutOverlays();
     updateGeometry();
     emit geometryAdjusted();
 }

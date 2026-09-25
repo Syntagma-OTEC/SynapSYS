@@ -55,7 +55,8 @@ private:
      * @param diameter Edge length in pixels.
      * @return The masked pixmap, null if the row has no avatar yet.
      */
-    QPixmap avatarFor(const QModelIndex& index, int diameter) const;
+    QPixmap avatarFor(const QModelIndex& index, int diameter,
+                      const QPalette& palette) const;
 
     /**
      * @brief The colour of one row's status dot.

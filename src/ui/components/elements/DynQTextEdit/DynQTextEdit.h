@@ -115,8 +115,31 @@ private:
     /** @brief The "editing a message" banner above the input. */
     QLabel* editBanner = nullptr;
 
+    /**
+     * @brief Whether an edit is in progress.
+     *
+     * Tracked rather than read back from the banner: a child of a widget that
+     * has not been shown yet reports itself invisible, so asking the banner
+     * gives the wrong answer during construction.
+     */
+    bool editing_ = false;
+
     /** @brief Height reserved for the edit banner, in pixels. */
     static constexpr int kEditBannerHeight = 22;
+
+    /** @brief Breathing room between the emoji button and the right-hand edge. */
+    static constexpr int kEmojiGap = 4;
+
+    /** @brief The box's height before any text makes it grow. */
+    static constexpr int kCollapsedHeight = 48;
+
+    /**
+     * @brief Places the emoji button and banner, and reserves room for them.
+     *
+     * The right-hand viewport margin is what stops text wrapping underneath the
+     * button, so the two have to be set together or they drift apart.
+     */
+    void layoutOverlays();
 
     /** @brief Guards against re-entrant textChanged firing during our own edits. */
     bool suppressShortcodeCheck = false;

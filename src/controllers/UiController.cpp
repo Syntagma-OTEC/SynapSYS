@@ -8,6 +8,7 @@
 #include <QActionGroup>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QMouseEvent>
 
 
 #include <QTimer>
@@ -398,14 +399,31 @@ void UiController::setBulkSelectModeActive(bool active) {
 }
 
 bool UiController::eventFilter(QObject* obj, QEvent* event) {
-    if (obj == ui->listMessages->viewport() && event->type() == QEvent::Leave) {
+    if (obj == ui->listMessages->viewport()) {
         auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
-        const QModelIndex prev = delegate->hoveredIndex();
 
-        // Repaint just the row that lost hover: a full viewport update would repaint
-        // every visible row for a change to one.
-        if (prev.isValid())
-            ui->listMessages->viewport()->update(ui->listMessages->visualRect(prev));
+        // The hover actions light up individually, which needs the pointer's
+        // position and not just which row it is over.
+        if (event->type() == QEvent::MouseMove) {
+            const QModelIndex hovered = delegate->hoveredIndex();
+            delegate->setHoveredPos(static_cast<QMouseEvent*>(event)->pos());
+            if (hovered.isValid())
+                ui->listMessages->viewport()->update(ui->listMessages->visualRect(hovered));
+        }
+
+        if (event->type() == QEvent::Leave) {
+            const QModelIndex prev = delegate->hoveredIndex();
+
+            // Clearing it matters: leaving the list otherwise leaves the action
+            // bar drawn on whichever row the pointer left from.
+            delegate->setHoveredIndex(QModelIndex());
+            delegate->setHoveredPos(QPoint(-1, -1));
+
+            // Repaint just the row that lost hover: a full viewport update would repaint
+            // every visible row for a change to one.
+            if (prev.isValid())
+                ui->listMessages->viewport()->update(ui->listMessages->visualRect(prev));
+        }
     }
     return QObject::eventFilter(obj, event);
 }
