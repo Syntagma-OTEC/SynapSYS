@@ -35,11 +35,11 @@ bool QtUserPrompts::confirmNewServerIdentity(const QString& serverName,
 
 std::optional<DmMode> QtUserPrompts::askDmMode(const QString& peerDisplayName) {
     QMessageBox box(parent());
-    box.setWindowTitle(tr("Send Direct Message"));
-    box.setText(tr("Send messages to %1 in ephemeral or normal mode?").arg(peerDisplayName));
+    box.setWindowTitle(tr("messageBox.dmMode.title"));
+    box.setText(tr("messageBox.dmMode.body").arg(peerDisplayName));
 
-    QPushButton* ephemeralBtn = box.addButton(tr("Ephemeral"), QMessageBox::AcceptRole);
-    QPushButton* normalBtn    = box.addButton(tr("Normal"),    QMessageBox::AcceptRole);
+    QPushButton* ephemeralBtn = box.addButton(tr("label.ephemeralMode"), QMessageBox::AcceptRole);
+    QPushButton* normalBtn    = box.addButton(tr("label.normalMode"),    QMessageBox::AcceptRole);
     box.addButton(QMessageBox::Cancel);
     box.exec();
 
@@ -52,13 +52,13 @@ std::optional<DmMode> QtUserPrompts::askDmMode(const QString& peerDisplayName) {
 
 bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName, DmMode mode) {
     QMessageBox box(parent());
-    box.setWindowTitle(tr("Direct Message Request"));
-    box.setText(tr("%1 has requested to send you messages in %2 mode. Accept?")
+    box.setWindowTitle(tr("messageBox.dmRequest.title"));
+    box.setText(tr("messageBox.dmRequest.body")
         .arg(peerDisplayName,
-             mode == DmMode::Ephemeral ? tr("ephemeral") : tr("normal")));
+             mode == DmMode::Ephemeral ? tr("label.ephemeralModeInline") : tr("label.normalModeInline")));
 
-    QPushButton* acceptBtn = box.addButton(tr("Accept"), QMessageBox::AcceptRole);
-    box.addButton(tr("Reject"), QMessageBox::RejectRole);
+    QPushButton* acceptBtn = box.addButton(tr("label.accept"), QMessageBox::AcceptRole);
+    box.addButton(tr("label.reject"), QMessageBox::RejectRole);
     box.exec();
 
     return box.clickedButton() == acceptBtn;

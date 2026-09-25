@@ -124,7 +124,7 @@ void SocketManager::beginConnection(
                 // Pre-handshake refusal, so plain JSON: no session key exists yet.
                 if (obj.value("type").toString() == "SERVER_FULL") {
                     emit serverUnreachable(
-                        tr("This server is at capacity right now. Please try again in a moment."));
+                        QCoreApplication::translate("SocketManager", "errorMsg.serverFull"));
                     disconnectFromServer();
                     return;
                 }

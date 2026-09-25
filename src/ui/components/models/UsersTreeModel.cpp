@@ -5,9 +5,9 @@
 UsersTreeModel::UsersTreeModel(QObject* parent) : QStandardItemModel(parent) {
     setColumnCount(1);
 
-    adminLabel_ = tr("Administrator");
-    modLabel_ = tr("Moderator");
-    memberLabel_ = tr("Member");
+    adminLabel_ = tr("label.roleAdministrator");
+    modLabel_ = tr("label.roleModerator");
+    memberLabel_ = tr("label.roleMember");
 
     adminCategory_ = makeCategory(adminLabel_);
     modCategory_ = makeCategory(modLabel_);

@@ -140,7 +140,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     if (ephemeral) {
         if (!session_->ephemeralDividerShown(peerUserId)) {
-            insertDivider(tr("── Ephemeral session — nothing here is saved ──"));
+            insertDivider(QCoreApplication::translate("DmConversationController", "label.ephemeralSessionDivider"));
             session_->markEphemeralDividerShown(peerUserId);
         }
         for (const auto& m : session_->ephemeralMessages(peerUserId))
@@ -163,7 +163,8 @@ void DmConversationController::refreshDmComposerState() {
     PeerPresence presence = presenceForUserId(session_->currentDmPeerId());
     if (presence.found && !presence.online && !presence.mailboxEnabled) {
         ui_->inputMessage->setEnabled(false);
-        ui_->inputMessage->setPlaceholderText(tr("This person isn't accepting messages while offline"));
+        ui_->inputMessage->setPlaceholderText(
+            QCoreApplication::translate("DmConversationController", "placeholder.messageInput.peerOffline"));
         return;
     }
 
@@ -215,7 +216,7 @@ void DmConversationController::onDmSessionEstablished(const QString& peerUserId,
     if (peerUserId != session_->currentDmPeerId()) return;
 
     if (ephemeral && !session_->ephemeralDividerShown(peerUserId)) {
-        insertDivider(tr("── Ephemeral session — nothing here is saved ──"));
+        insertDivider(QCoreApplication::translate("DmConversationController", "label.ephemeralSessionDivider"));
         session_->markEphemeralDividerShown(peerUserId);
     }
 

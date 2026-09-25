@@ -121,30 +121,14 @@ void UiController::setupUiComponents() {
     setupThemeMenu();
     setupLanguageMenu();
 
-    QMenu* help = ui->menubar->addMenu(tr("menu.help.text"));
-    QAction* about = help->addAction(tr("action.about.text"));
+    QMenu* help = ui->menubar->addMenu(QCoreApplication::translate("UiController", "menu.help.text"));
+    QAction* about = help->addAction(QCoreApplication::translate("UiController", "action.about.text"));
 
     connect(about, &QAction::triggered, this, [this] {
-        QMessageBox::about(mainWindow, tr("About SynapSYS"), tr(
-            "<h3>SynapSYS Client %1</h3>"
-            "<p>Self-hosted encrypted chat.</p>"
-            "<p>Copyright &copy; 2026 Syntagma</p>"
-            "<p>This program is free software under the GNU Affero General "
-            "Public License, version 3 or later. You may redistribute it "
-            "under those terms. It comes with <b>NO WARRANTY</b>, to the "
-            "extent permitted by law.</p>"
-            "<p>Source: <a href=\"https://git.syntagma.site/sashex/SynapSYS-Client\">"
-            "git.syntagma.site/sashex/SynapSYS-Client</a><br>"
-            "The full licence is in LICENSE, installed alongside this "
-            "application, and at "
-            "<a href=\"https://www.gnu.org/licenses/agpl-3.0.html\">gnu.org</a>.</p>"
-            "<p><b>Third-party components</b><br>"
-            "Qt 6 &mdash; LGPL v3, dynamically linked and replaceable<br>"
-            "libsodium &mdash; ISC License<br>"
-            "IBM Plex Sans &mdash; SIL Open Font License 1.1</p>"
-            "<p>Full license texts are installed alongside this application "
-            "and listed in THIRD_PARTY_LICENSES.md.</p>"
-        ).arg(QStringLiteral(SYNAPSYS_VERSION)));
+        QMessageBox::about(mainWindow,
+            QCoreApplication::translate("UiController", "messageBox.about.title"),
+            QCoreApplication::translate("UiController", "messageBox.about.body")
+                .arg(QStringLiteral(SYNAPSYS_VERSION)));
     });
 }
 
@@ -284,15 +268,17 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
     bool isModOrAbove = (currentRole_ == "administrator" || currentRole_ == "moderator");
     if (isModOrAbove) {
         menu.addSeparator();
-        menu.addAction(bulkModeActive_ ? tr("contextAction.exitSelectMode.text") : tr("contextAction.selectMessages.text"),
+        menu.addAction(bulkModeActive_
+                ? QCoreApplication::translate("UiController", "contextAction.exitSelectMode.text")
+                : QCoreApplication::translate("UiController", "contextAction.selectMessages.text"),
             [this]{ setBulkSelectModeActive(!bulkModeActive_); });
 
         if (bulkModeActive_ && !bulkSelectedIds_.isEmpty()) {
-            menu.addAction(tr("contextAction.deleteSelected.text"), [this]{
+            menu.addAction(QCoreApplication::translate("UiController", "contextAction.deleteSelected.text"), [this]{
                 emit bulkDeleteMessagesRequested(bulkSelectedIds_.values());
                 setBulkSelectModeActive(false);
             });
-            menu.addAction(tr("contextAction.moveSelected.text"), [this]{
+            menu.addAction(QCoreApplication::translate("UiController", "contextAction.moveSelected.text"), [this]{
                 QString target = promptForTargetChannel();
                 if (!target.isEmpty()) {
                     emit bulkMoveMessagesRequested(bulkSelectedIds_.values(), target);
@@ -449,7 +435,9 @@ QString UiController::promptForTargetChannel() {
     if (names.isEmpty()) return {};
 
     bool ok = false;
-    QString picked = QInputDialog::getItem(mainWindow, tr("label.moveToChannelTitle"),
-        tr("label.moveToChannelPrompt"), names, 0, false, &ok);
+    QString picked = QInputDialog::getItem(mainWindow,
+        QCoreApplication::translate("UiController", "label.moveToChannelTitle"),
+        QCoreApplication::translate("UiController", "label.moveToChannelPrompt"),
+        names, 0, false, &ok);
     return (ok && !picked.isEmpty()) ? nameToId.value(picked) : QString();
 }

@@ -111,8 +111,8 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
         }
     } catch (const std::exception& e) {
         qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
-        prompts_->warn(tr("Message Not Sent"),
-            tr("No active session with this user — right-click their conversation to send a new request."));
+        prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
+            QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
     }
 }
 
@@ -203,7 +203,8 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
             uiController_->getMessageModel()->editMessage(messageId, newPlaintext);
     } catch (const std::exception& e) {
         qWarning() << "Failed to send DM edit to" << toUserId << ":" << e.what();
-        prompts_->warn(tr("Edit Not Sent"), tr("No active session with this user."));
+        prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmEditNotSent.title"),
+            QCoreApplication::translate("DmMessageController", "messageBox.dmEditNotSent.body"));
     }
 }
 

@@ -4,10 +4,10 @@
 QVariant AdminUserModel::headerData(int section, Qt::Orientation orientation, int role) const {
     if (orientation != Qt::Horizontal || role != Qt::DisplayRole) return {};
     switch (section) {
-        case 0: return tr("Username");
-        case 1: return tr("Role");
-        case 2: return tr("Status");
-        case 3: return tr("Account ID");
+        case 0: return tr("label.columnUsername");
+        case 1: return tr("label.columnRole");
+        case 2: return tr("label.columnStatus");
+        case 3: return tr("label.columnAccountId");
     }
     return {};
 }
@@ -20,7 +20,7 @@ QVariant AdminUserModel::data(const QModelIndex &index, int role) const {
         switch (index.column()) {
             case 0: return e.username;
             case 1: return roleToString(e.role);
-            case 2: return e.banned ? tr("Banned") : (e.online ? tr("Online") : tr("Offline"));
+            case 2: return e.banned ? tr("label.statusBanned") : (e.online ? tr("label.statusOnline") : tr("label.statusOffline"));
             case 3: return e.accountId.isEmpty() ? QStringLiteral("—") : e.accountId;
         }
     }

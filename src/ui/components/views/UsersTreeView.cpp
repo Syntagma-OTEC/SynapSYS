@@ -42,7 +42,7 @@ void UsersTreeView::onContextMenuRequested(const QPoint& pos) {
     if (userId <= 0) return; // roster entry hasn't got an accountId yet, nothing to do
 
     QMenu menu(this);
-    QAction* dmAction = menu.addAction(tr("Send Direct Message"));
+    QAction* dmAction = menu.addAction(tr("contextAction.sendDirectMessage.text"));
 
     QAction* chosen = menu.exec(viewport()->mapToGlobal(pos));
     if (chosen == dmAction) {

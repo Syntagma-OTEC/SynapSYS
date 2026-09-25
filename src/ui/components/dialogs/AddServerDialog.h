@@ -36,8 +36,8 @@ namespace synapsys::ui {
             portSpin->setValue(1644);
 
             auto* form = new QFormLayout;
-            form->addRow(tr("Host: "), hostEdit);
-            form->addRow(tr("Port: "), portSpin);
+            form->addRow(QCoreApplication::translate("AddServerDialog", "label.host"), hostEdit);
+            form->addRow(QCoreApplication::translate("AddServerDialog", "label.port"), portSpin);
 
             auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
             connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);

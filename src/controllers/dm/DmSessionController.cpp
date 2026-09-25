@@ -258,9 +258,9 @@ void DmSessionController::onPrekeyBundleFailed(const QString& userId, const QStr
     emit conversationRemoved(userId);
 
     QString reason = (error == "RATE_LIMITED")
-        ? tr("Too many requests — please wait a moment and try again.")
-        : tr("Couldn't start a DM with this user right now.");
-    prompts_->warn(tr("Direct Message Request Failed"), reason);
+        ? QCoreApplication::translate("DmSessionController", "messageBox.dmRequestFailed.rateLimited")
+        : QCoreApplication::translate("DmSessionController", "messageBox.dmRequestFailed.body");
+    prompts_->warn(QCoreApplication::translate("DmSessionController", "messageBox.dmRequestFailed.title"), reason);
 }
 
 void DmSessionController::onDmRequestReceived(
@@ -381,8 +381,8 @@ void DmSessionController::onDmRequestRejected(const QString& fromUserId) {
     emit conversationDismissed(fromUserId);
 
     QString displayName = usernameForUserId(fromUserId);
-    prompts_->info(tr("Request Declined"),
-        tr("%1 declined your direct message request.").arg(displayName));
+    prompts_->info(QCoreApplication::translate("DmSessionController", "messageBox.dmRequestDeclined.title"),
+        QCoreApplication::translate("DmSessionController", "messageBox.dmRequestDeclined.body").arg(displayName));
 }
 
 void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
@@ -391,8 +391,8 @@ void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
 
     QString displayName = usernameForUserId(fromUserId);
     prompts_->info(
-        tr("Direct Message Session Ended"),
-        tr("%1 has ended the direct message session with you.").arg(displayName)
+        QCoreApplication::translate("DmSessionController", "messageBox.dmSessionEnded.title"),
+        QCoreApplication::translate("DmSessionController", "messageBox.dmSessionEnded.body").arg(displayName)
     );
 }
 
