@@ -112,11 +112,21 @@ private:
     /** @brief Profile editor dialog, owned here rather than by MainWindow. */
     EditProfileDialog* editProfileDialog = nullptr;
 
+    /** @brief How the user is asked questions and warned. */
+    ui::IUserPrompts*  prompts_;
+
     /**
      * @brief Opens the password change the server insists on before anything else.
      * @param user The account that just logged in.
      */
     void showForcedPasswordChange(const User& user);
+
+    /**
+     * @brief Shows a freshly issued seed phrase and backup codes, and wraps the vault with the codes.
+     * @param backupCodes The plaintext codes.
+     * @param mnemonic The seed phrase.
+     */
+    void onRecoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic);
 
     /** @brief Provisions the account's DM identity and prekeys. */
     DmIdentityController*     dmIdentityController_     = nullptr;

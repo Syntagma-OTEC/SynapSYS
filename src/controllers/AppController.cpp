@@ -2,6 +2,7 @@
 
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "ui_mainwindow.h"
 
@@ -23,7 +24,8 @@ AppController::AppController(
       messageController(messageController),
       socketManager(socketManager),
       session_(session),
-      mainWindow(mainWindow)
+      mainWindow(mainWindow),
+      prompts_(prompts)
 {
     Q_ASSERT(session);
     Q_ASSERT(prompts);
@@ -70,6 +72,11 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User& user) {
         if (user.mustChangePassword())
             QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
+    });
+    connect(socketManager, &SocketManager::recoveryProvisioned,
+            this, &AppController::onRecoveryProvisioned);
+    connect(messageController, &MessageController::recoveryProvisionFailed, this, [this](const QString& error) {
+        prompts_->warn(tr("messageBox.recoveryProvisionFailed.title"), error);
     });
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onBackupCodeRecoverySubmitted);
@@ -168,6 +175,8 @@ void AppController::onChangeProfileTriggered() {
                 dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
         connect(editProfileDialog, &EditProfileDialog::backupCodeRegenerationRequested,
                 socketManager, &SocketManager::sendBackupCodeRegenerate);
+        connect(editProfileDialog, &EditProfileDialog::recoveryProvisionRequested,
+                socketManager, &SocketManager::sendRecoveryProvision);
         connect(editProfileDialog, &QDialog::destroyed, this, [this]() {
                 editProfileDialog = nullptr;
         });
@@ -183,6 +192,11 @@ void AppController::showForcedPasswordChange(const User& user) {
 
     connect(dialog, &ForcePasswordChangeDialog::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
+    // The server made this account without a seed phrase or backup codes,
+    // since only the client can hold either. Issued now, under the password
+    // just chosen, and shown once like after a registration.
+    connect(dialog, &ForcePasswordChangeDialog::passwordSet,
+            socketManager, &SocketManager::sendRecoveryProvision);
     connect(messageController, &MessageController::updateSuccessful,
             dialog, [dialog](const User&) { dialog->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,
@@ -193,6 +207,14 @@ void AppController::showForcedPasswordChange(const User& user) {
             this, &AppController::disconnectFromServer);
 
     dialog->exec();
+}
+
+void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic) {
+    const QString accountId = session_->dmAccountId();
+    dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
+
+    RegistrationSuccessDialog dialog(accountId, backupCodes, mnemonic, mainWindow);
+    dialog.exec();
 }
 
 // --- DM conversation switch (cross-cutting: resets composer + typing first) ---

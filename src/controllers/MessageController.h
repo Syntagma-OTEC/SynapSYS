@@ -240,6 +240,18 @@ namespace synapsys::controller {
         void backupCodeRegenerationFailed(const QString& error);
 
         /**
+         * @brief The server stored a new recovery key and issued fresh backup codes.
+         * @param backupCodes The plaintext codes, shown once.
+         */
+        void recoveryProvisioned(const QStringList& backupCodes);
+
+        /**
+         * @brief Recovery provisioning was refused; nothing changed.
+         * @param error What the server said, translated where possible.
+         */
+        void recoveryProvisionFailed(const QString& error);
+
+        /**
          * @brief A channel message was edited.
          * @param messageId The message that changed.
          * @param newContent Its new text.
@@ -456,6 +468,9 @@ namespace synapsys::controller {
          * @param obj The parsed payload.
          */
         void handleBackupRegenerateResponse(const QJsonObject& obj);
+
+        /** @brief Handles the recovery provisioning response. */
+        void handleRecoveryProvisionResponse(const QJsonObject& obj);
 
         /**
          * @brief Reads one incoming channel message.

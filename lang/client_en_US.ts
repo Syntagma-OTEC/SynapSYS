@@ -50,6 +50,10 @@
     <context>
         <name>AppController</name>
         <message>
+            <source>messageBox.recoveryProvisionFailed.title</source>
+            <translation>Recovery setup failed</translation>
+        </message>
+        <message>
             <source>contextAction.clearTrust.text</source>
             <translation>Clear trust</translation>
         </message>
@@ -424,6 +428,26 @@
     </context>
     <context>
         <name>EditProfileDialog</name>
+        <message>
+            <source>label.regenerateRecoveryPhraseInfo</source>
+            <translation>Your recovery phrase is the other way back into your account. Generating a new one replaces the old phrase and all eight backup codes; you will need your current password.</translation>
+        </message>
+        <message>
+            <source>label.regenerateRecoveryPhraseButton</source>
+            <translation>Generate new recovery phrase</translation>
+        </message>
+        <message>
+            <source>label.regenerateRecoveryPhraseConfirmTitle</source>
+            <translation>Generate a new recovery phrase?</translation>
+        </message>
+        <message>
+            <source>label.regenerateRecoveryPhraseConfirmBody</source>
+            <translation>Your current recovery phrase and all eight backup codes will stop working immediately. The new ones are shown once; write them down.</translation>
+        </message>
+        <message>
+            <source>errorMsg.currentPasswordRequired</source>
+            <translation>Enter your current password first.</translation>
+        </message>
         <message>
             <source>errorMsg.invalidImage</source>
             <translation>That file could not be read as an image.</translation>

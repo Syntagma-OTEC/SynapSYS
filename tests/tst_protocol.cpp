@@ -1176,6 +1176,69 @@ private slots:
                      "still gated after the password was set");
     }
 
+    void theOwnerProvisionsRecoveryAfterThePasswordChange() {
+        REQUIRE_SERVER();
+
+        // The server made the account without a seed phrase or backup codes;
+        // the client supplies both once it holds a password of its own.
+        ProtocolClient owner;
+        Frame login;
+        QVERIFY(this->login(owner, QStringLiteral("admin"), sha256Hex("owner-chose-this"), &login));
+        QCOMPARE(login.status, quint8(0));
+        const QString accountId = login.payload.value("user").toObject().value("accountId").toString();
+        QVERIFY2(!accountId.isEmpty(), "no account id in the owner's login response");
+        owner.collect(300); owner.forget();
+
+        QByteArray pub(crypto_sign_PUBLICKEYBYTES, '\0'), priv(crypto_sign_SECRETKEYBYTES, '\0');
+        crypto_sign_keypair(reinterpret_cast<unsigned char*>(pub.data()), reinterpret_cast<unsigned char*>(priv.data()));
+        QByteArray salt(crypto_pwhash_SALTBYTES, '\0');
+        randombytes_buf(salt.data(), static_cast<size_t>(salt.size()));
+        const QString keyHex  = QString::fromLatin1(pub.toHex());
+        const QString saltHex = QString::fromLatin1(salt.toHex());
+
+        // A session alone is not enough: the password has to come with it.
+        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", sha256Hex("not it")}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
+        Frame refused;
+        QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &refused));
+        QVERIFY(refused.status != 0);
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+
+        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", sha256Hex("owner-chose-this")}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
+        Frame issued;
+        QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &issued));
+        QCOMPARE(issued.status, quint8(0));
+        QCOMPARE(issued.payload.value("backupCodes").toArray().size(), 8);
+
+        // The key answers a recovery challenge, and the password it sets logs in.
+        ProtocolClient recover;
+        QString error;
+        QVERIFY2(recover.open(server_.port(), &error), qPrintable(error));
+        recover.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountId} });
+        Frame challenge;
+        QVERIFY(recover.await(MAGIC_RECOVERY_CHALLENGE, &challenge));
+        QCOMPARE(challenge.payload.value("salt").toString(), saltHex);
+
+        const QByteArray challengeBytes = QByteArray::fromHex(challenge.payload.value("challenge").toString().toLatin1());
+        QByteArray signature(crypto_sign_BYTES, '\0');
+        crypto_sign_detached(reinterpret_cast<unsigned char*>(signature.data()), nullptr,
+                             reinterpret_cast<const unsigned char*>(challengeBytes.constData()),
+                             static_cast<unsigned long long>(challengeBytes.size()),
+                             reinterpret_cast<const unsigned char*>(priv.constData()));
+        recover.send(MAGIC_RECOVERY_VERIFY, {
+            {"accountId", accountId},
+            {"signature", QString::fromLatin1(signature.toHex())},
+            {"newPassword", sha256Hex("owner-recovered")}
+        });
+        Frame recovered;
+        QVERIFY(recover.await(MAGIC_RECOVERY_RESPONSE, &recovered));
+        QCOMPARE(recovered.status, quint8(0));
+
+        ProtocolClient again;
+        Frame relogin;
+        QVERIFY(this->login(again, QStringLiteral("admin"), sha256Hex("owner-recovered"), &relogin));
+        QCOMPARE(relogin.status, quint8(0));
+    }
+
     void dmMessageWithoutAnAcceptedSessionIsRefused() {
         REQUIRE_SERVER();
         if (idA_.isEmpty()) QSKIP("registration case did not run");

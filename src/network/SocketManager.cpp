@@ -31,6 +31,15 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
         }
     );
 
+    connect(messageController, &MessageController::recoveryProvisioned, this,
+        [this](const QStringList& backupCodes) {
+            emit recoveryProvisioned(backupCodes, pendingMnemonic);
+            pendingMnemonic.clear();
+        }
+    );
+    connect(messageController, &MessageController::recoveryProvisionFailed, this,
+            [this](const QString&) { pendingMnemonic.clear(); });
+
     connect(messageController, &MessageController::loginSuccessful, this,
             [this](const User&) { onLoginSucceeded(); });
 
@@ -565,6 +574,33 @@ void SocketManager::sendUpdateProfile(
 void SocketManager::sendBackupCodeRegenerate() {
     if (!isConnected()) return;
     sendSecureRequest(MAGIC_BACKUP_REGENERATE, QByteArrayLiteral("{}"));
+}
+
+void SocketManager::sendRecoveryProvision(const QString& currentHash) {
+    if (!isConnected()) return;
+
+    QStringList mnemonic;
+    QByteArray pubKey, privKey;
+    QByteArray recoverySalt(crypto_pwhash_SALTBYTES, 0);
+    randombytes_buf(recoverySalt.data(), static_cast<size_t>(recoverySalt.size()));
+    try {
+        mnemonic = generateMnemonic();
+        deriveKeypairFromMnemonic(mnemonic, recoverySalt, pubKey, privKey);
+    } catch (const std::exception& e) {
+        qWarning() << "Keypair generation failed:" << e.what();
+        messageController->processMessage(
+            QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_RECOVERY_PROVISION_RESPONSE);
+        return;
+    }
+
+    pendingMnemonic = mnemonic;
+    sodium_memzero(privKey.data(), privKey.size());
+
+    QJsonObject obj;
+    obj["current"]      = currentHash;
+    obj["recoveryKey"]  = QString::fromLatin1(pubKey.toHex());
+    obj["recoverySalt"] = QString::fromLatin1(recoverySalt.toHex());
+    sendSecureRequest(MAGIC_RECOVERY_PROVISION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::queueFrame(quint32 magic, const QByteArray& body) {

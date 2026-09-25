@@ -60,6 +60,12 @@ signals:
 
     /** @brief The user confirmed they want a fresh set of backup codes. */
     void backupCodeRegenerationRequested();
+
+    /**
+     * @brief The user asked for a new seed phrase, with the current password to prove it is them.
+     * @param currentHash The SHA-256 of the current password.
+     */
+    void recoveryProvisionRequested(const QString& currentHash);
 private slots:
     /**
      * @brief Picks an image file, then crops it into the preview.
@@ -85,6 +91,9 @@ private slots:
      * including ones already written down.
      */
     void onRegenerateBackupCodesClicked();
+
+    /** @brief Confirms, then asks for a new seed phrase. */
+    void onRegenerateRecoveryPhraseClicked();
 
 private:
     /** @brief Auto-generated UI pointer. */

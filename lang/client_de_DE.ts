@@ -50,6 +50,10 @@
     <context>
         <name>AppController</name>
         <message>
+            <source>messageBox.recoveryProvisionFailed.title</source>
+            <translation>Wiederherstellung konnte nicht eingerichtet werden</translation>
+        </message>
+        <message>
             <source>contextAction.clearTrust.text</source>
             <translation>Vertrauen zurücksetzen</translation>
         </message>
@@ -424,6 +428,26 @@
     </context>
     <context>
         <name>EditProfileDialog</name>
+        <message>
+            <source>label.regenerateRecoveryPhraseInfo</source>
+            <translation>Die Wiederherstellungsphrase ist der zweite Weg zurück in dein Konto. Eine neue Phrase ersetzt die alte und alle acht Backup-Codes; dafür brauchst du dein aktuelles Passwort.</translation>
+        </message>
+        <message>
+            <source>label.regenerateRecoveryPhraseButton</source>
+            <translation>Neue Wiederherstellungsphrase erzeugen</translation>
+        </message>
+        <message>
+            <source>label.regenerateRecoveryPhraseConfirmTitle</source>
+            <translation>Neue Wiederherstellungsphrase erzeugen?</translation>
+        </message>
+        <message>
+            <source>label.regenerateRecoveryPhraseConfirmBody</source>
+            <translation>Deine aktuelle Wiederherstellungsphrase und alle acht Backup-Codes werden sofort ungültig. Die neuen werden nur einmal angezeigt; schreib sie auf.</translation>
+        </message>
+        <message>
+            <source>errorMsg.currentPasswordRequired</source>
+            <translation>Gib zuerst dein aktuelles Passwort ein.</translation>
+        </message>
         <message>
             <source>errorMsg.invalidImage</source>
             <translation>Diese Datei konnte nicht als Bild gelesen werden.</translation>

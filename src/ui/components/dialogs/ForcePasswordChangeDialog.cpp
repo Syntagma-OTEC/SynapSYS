@@ -75,6 +75,7 @@ void ForcePasswordChangeDialog::onSubmit() {
     const QString newSecret   = QString::fromStdString(storageSecretFor(next));
 
     pending_ = true;
+    pendingNewHash_ = newHash;
     submit_->setEnabled(false);
     status_->setText(tr("label.submitting"));
 
@@ -85,11 +86,14 @@ void ForcePasswordChangeDialog::onSubmit() {
 void ForcePasswordChangeDialog::onUpdateSucceeded() {
     pending_ = false;
     done_ = true;
+    emit passwordSet(pendingNewHash_);
+    pendingNewHash_.clear();
     accept();
 }
 
 void ForcePasswordChangeDialog::onUpdateFailed(const QString& error) {
     pending_ = false;
+    pendingNewHash_.clear();
     submit_->setEnabled(true);
     status_->setText(error);
 }

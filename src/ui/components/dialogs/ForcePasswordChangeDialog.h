@@ -54,6 +54,12 @@ signals:
      */
     void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& legacyOldSecret);
 
+    /**
+     * @brief The server accepted the new password.
+     * @param newHash The SHA-256 of the password now in force, for what has to follow.
+     */
+    void passwordSet(const QString& newHash);
+
     /** @brief The user closed the dialog instead of setting a password. */
     void abandoned();
 
@@ -83,6 +89,9 @@ private:
 
     /** @brief True once the server accepted. */
     bool done_ = false;
+
+    /** @brief The hash of the password being set, until the server answers. */
+    QString pendingNewHash_;
 
     QLineEdit*   currentPassword_;
     QLineEdit*   newPassword_;

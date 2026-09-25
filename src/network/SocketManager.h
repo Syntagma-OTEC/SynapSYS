@@ -141,7 +141,6 @@ namespace synapsys::network {
         /**
          * @brief Starts seed-phrase recovery by asking for a challenge.
          * @param accountId The account to recover.
-         * @param username The account name.
          * @param phrase The seed phrase, used to sign the challenge when it arrives.
          * @param newPasswordHash The SHA-256 of the new password.
          */
@@ -303,6 +302,20 @@ namespace synapsys::network {
         void sendBackupCodeRegenerate();
 
         /**
+         * @brief Gives the account a new seed phrase and a fresh set of backup codes.
+         *
+         * Generates the phrase and a random salt here, derives the recovery
+         * keypair, and sends the public half with the salt. The server checks
+         * the password, stores both, and answers with new backup codes; the
+         * phrase is then emitted with them through recoveryProvisioned().
+         * The owner account the server creates on its first run has neither
+         * until this runs; any account can use it to replace its phrase.
+         *
+         * @param currentHash The SHA-256 of the current password.
+         */
+        void sendRecoveryProvision(const QString& currentHash);
+
+        /**
          * @brief The identity key of the server currently connected to.
          * @return The key, or an empty array if there is no session.
          */
@@ -321,6 +334,13 @@ namespace synapsys::network {
             const QStringList& backupCodes,
             const QStringList& mnemonic
         );
+
+        /**
+         * @brief A new seed phrase and backup codes are in force for this account.
+         * @param backupCodes The plaintext backup codes, shown once.
+         * @param mnemonic The seed phrase, shown once.
+         */
+        void recoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic);
 
         /**
          * @brief The server could not be reached, or dropped before login.

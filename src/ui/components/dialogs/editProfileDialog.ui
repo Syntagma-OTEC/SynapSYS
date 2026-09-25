@@ -265,6 +265,35 @@
          </property>
         </widget>
        </item>
+       <item row="6" column="0" colspan="2">
+        <widget class="QLabel" name="labelRecoveryPhraseInfo">
+         <property name="text">
+          <string>label.regenerateRecoveryPhraseInfo</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item row="7" column="1">
+        <widget class="QPushButton" name="regenerateRecoveryPhraseButton">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>200</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>label.regenerateRecoveryPhraseButton</string>
+         </property>
+        </widget>
+       </item>
        <item row="3" column="1">
         <widget class="QPushButton" name="savePasswordButton">
          <property name="sizePolicy">

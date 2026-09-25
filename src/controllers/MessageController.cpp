@@ -250,6 +250,22 @@ void MessageController::handleBackupRegenerateResponse(const QJsonObject& obj) {
     emit backupCodeRegenerationFailed(getErrorMessage(errorMsg));
 }
 
+void MessageController::handleRecoveryProvisionResponse(const QJsonObject& obj) {
+    if (isSuccessStatus(obj)) {
+        QStringList codes;
+        for (const auto& v : obj["backupCodes"].toArray())
+            codes << v.toString();
+
+        if (!codes.isEmpty()) {
+            emit recoveryProvisioned(codes);
+            return;
+        }
+    }
+
+    const QString errorMsg = obj["error"].toString("Recovery setup failed");
+    emit recoveryProvisionFailed(getErrorMessage(errorMsg));
+}
+
 void MessageController::handleChatMessage(const QJsonObject& obj) {
     if (obj.contains("message") && obj["message"].isObject()) {
         QJsonObject msgObj = obj["message"].toObject();
@@ -678,6 +694,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_BACKUP_RECOVERY_RESPONSE:
     case MAGIC_RECOVERY_RESPONSE:           handleRecoveryResponse(obj); break;
     case MAGIC_BACKUP_REGENERATE_RESPONSE:  handleBackupRegenerateResponse(obj); break;
+    case MAGIC_RECOVERY_PROVISION_RESPONSE: handleRecoveryProvisionResponse(obj); break;
     case MAGIC_CHAT_MESSAGE:
     case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;
     case MAGIC_MSG_EDIT_BROADCAST:          handleMessageEditBroadcast(obj); break;

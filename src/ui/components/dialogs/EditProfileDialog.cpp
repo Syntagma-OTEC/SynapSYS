@@ -34,6 +34,8 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
 
     connect(ui->regenerateBackupCodesButton, &QPushButton::clicked,
             this, &EditProfileDialog::onRegenerateBackupCodesClicked);
+    connect(ui->regenerateRecoveryPhraseButton, &QPushButton::clicked,
+            this, &EditProfileDialog::onRegenerateRecoveryPhraseClicked);
 }
 
 EditProfileDialog::~EditProfileDialog() {
@@ -154,6 +156,25 @@ void EditProfileDialog::onRegenerateBackupCodesClicked() {
     if (answer != QMessageBox::Yes) return;
 
     emit backupCodeRegenerationRequested();
+}
+
+void EditProfileDialog::onRegenerateRecoveryPhraseClicked() {
+    const std::string current = trim_copy(ui->currentPasswordLineEdit->text().toStdString());
+    if (current.empty()) {
+        QMessageBox::warning(this, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        return;
+    }
+
+    const auto answer = QMessageBox::question(
+        this,
+        tr("label.regenerateRecoveryPhraseConfirmTitle"),
+        tr("label.regenerateRecoveryPhraseConfirmBody"),
+        QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::No
+    );
+    if (answer != QMessageBox::Yes) return;
+
+    emit recoveryProvisionRequested(QString::fromStdString(hashPassword(current)));
 }
 
 void EditProfileDialog::onDmMailboxToggled(bool checked) {
