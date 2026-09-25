@@ -212,7 +212,7 @@ private:
      * @brief How far rows shift right to make room for the checkboxes.
      * @return The offset in pixels, zero when multi-select is off.
      */
-    int leftOffset() const { return bulkModeActive_ ? 28 : 0; }
+    int leftOffset() const { return bulkModeActive_ ? 30 : 0; }
 
     /**
      * @brief Where the multi-select checkbox sits in a row.

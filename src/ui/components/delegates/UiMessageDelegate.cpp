@@ -14,7 +14,7 @@ using namespace synapsys::model;
 static const int BTN_SIZE    = 20;
 static const int BTN_MARGIN  = 4;
 static const int BTN_SPACING = 4;
-static const int CB_SIZE     = 18;
+static const int CB_SIZE     = 20;
 
 // --- Helpers ---
 
@@ -47,7 +47,12 @@ QRect UiMessageDelegate::deleteButtonRect(const QRect& r) const {
 }
 
 QRect UiMessageDelegate::checkboxRect(const QRect& r) const {
-    return QRect(r.left() + 6, r.top() + 6, CB_SIZE, CB_SIZE);
+    // Centred against the avatar, not the top edge, so it stays level with the
+    // row instead of floating above a tall message.
+    constexpr int avatarTop  = 8;
+    constexpr int avatarSize = 40;
+    return QRect(r.left() + 8, r.top() + avatarTop + (avatarSize - CB_SIZE) / 2,
+                 CB_SIZE, CB_SIZE);
 }
 
 int UiMessageDelegate::availableContentWidth(const QRect& rect) const {
@@ -147,16 +152,49 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     int avatarY = rect.top() + padding;
 
     if (bulkModeActive_) {
-        QRect cb = checkboxRect(rect);
-        bool checked = checkedIds_ && checkedIds_->contains(messageId);
-        painter->setPen(QColor(150, 150, 150));
-        painter->setBrush(checked ? option.palette.highlight() : Qt::NoBrush);
-        painter->drawRect(cb);
-        if (checked) {
-            painter->setPen(QPen(option.palette.highlightedText().color(), 2));
-            painter->drawLine(cb.left() + 3, cb.center().y(), cb.center().x(), cb.bottom() - 3);
-            painter->drawLine(cb.center().x(), cb.bottom() - 3, cb.right() - 3, cb.top() + 3);
+        const bool checked = checkedIds_ && checkedIds_->contains(messageId);
+        const bool hovered = (index == hoveredIndex_);
+
+        painter->setRenderHint(QPainter::Antialiasing, true);
+
+        // The row carries the selection, so glancing down the list shows what
+        // is picked without hunting for tick marks.
+        if (checked || hovered) {
+            QColor tint = option.palette.highlight().color();
+            tint.setAlpha(checked ? 38 : 24);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(tint);
+            painter->drawRoundedRect(rect.adjusted(4, 1, -4, -1), 6, 6);
         }
+
+        const QRectF box = QRectF(checkboxRect(rect)).adjusted(0.5, 0.5, -0.5, -0.5);
+
+        if (checked) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(option.palette.highlight());
+            painter->drawRoundedRect(box, 5, 5);
+
+            QPen tick(option.palette.highlightedText().color(), 2.0);
+            tick.setCapStyle(Qt::RoundCap);
+            tick.setJoinStyle(Qt::RoundJoin);
+            painter->setPen(tick);
+            painter->setBrush(Qt::NoBrush);
+
+            const qreal w = box.width();
+            QPolygonF check;
+            check << box.topLeft() + QPointF(w * 0.26, w * 0.52)
+                  << box.topLeft() + QPointF(w * 0.43, w * 0.70)
+                  << box.topLeft() + QPointF(w * 0.76, w * 0.32);
+            painter->drawPolyline(check);
+        } else {
+            QColor border = option.palette.text().color();
+            border.setAlpha(hovered ? 170 : 90);
+            painter->setPen(QPen(border, 1.5));
+            painter->setBrush(Qt::NoBrush);
+            painter->drawRoundedRect(box, 5, 5);
+        }
+
+        painter->setRenderHint(QPainter::Antialiasing, false);
     }
 
     if (!profileB64.isEmpty()) {
@@ -190,7 +228,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     layout->layout.draw(painter, contentDrawRect.topLeft());
 
-    if (index == hoveredIndex_) {
+    if (index == hoveredIndex_ && !bulkModeActive_) {
         auto drawBtn = [&](const QRect& r, const QString& icon, bool enabled) {
             if (!enabled) return;
             painter->setPen(Qt::NoPen);
@@ -254,7 +292,9 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
     if (event->type() == QEvent::MouseButtonRelease) {
         auto* me = static_cast<QMouseEvent*>(event);
         if (me->button() == Qt::LeftButton) {
-            if (bulkModeActive_ && checkboxRect(option.rect).contains(me->pos())) {
+            // The whole row toggles while selecting: picking twenty messages
+            // should not mean hitting a twenty pixel box twenty times.
+            if (bulkModeActive_) {
                 emit checkToggled(index);
                 return true;
             }
