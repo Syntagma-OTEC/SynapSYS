@@ -75,6 +75,19 @@ namespace synapsys::controller {
         }
 
         /**
+         * @brief Whether the key for a channel is known.
+         *
+         * Checked before anything is encrypted: falling back to key 0 wrote
+         * text that no one could read once the real key arrived.
+         *
+         * @param channelId The channel to look up.
+         * @return true if it arrived with the channel tree.
+         */
+        bool hasChannelKey(const QString& channelId) const {
+            return channelKeys.contains(channelId);
+        }
+
+        /**
          * @brief Decrypts and displays one message, scrolling the view to it.
          * @param msg The message to display.
          */
@@ -525,6 +538,18 @@ namespace synapsys::controller {
          * @param obj The parsed payload.
          */
         void handleChannelHistory(const QJsonObject& obj);
+
+        /**
+         * @brief Replaces the channel keys with the ones in a channel tree.
+         * @param structure Categories with their channels, as the server sent them.
+         */
+        void loadChannelKeys(const QJsonArray& structure);
+
+        /**
+         * @brief Reads the channel tree the server sends after it changed.
+         * @param obj The parsed payload.
+         */
+        void handleChannelStructure(const QJsonObject& obj);
 
         /**
          * @brief Reads the answer to an unread query.

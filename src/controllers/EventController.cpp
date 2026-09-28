@@ -3,6 +3,7 @@
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/dialogs/BackupCodesDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include <QSignalBlocker>
 #include <QDebug>
 #include <QStandardItem>
 
@@ -301,6 +302,12 @@ void EventController::onChannelMappingsReceived(const QHash<QString, uint64_t>& 
 }
 
 void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
+    // The tree now also arrives whenever an administrator changes it. Rebuilt
+    // with the selection's signals held, so the channel being read stays open
+    // instead of being closed and reloaded.
+    const quint64 open = session_->currentChannelId();
+    QSignalBlocker holdSelection(ui->channelTree->selectionModel());
+
     uiController->getChannelModel()->clear();
 
     for (const auto& catVal : channelsArray) {
@@ -324,6 +331,11 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     }
 
     ui->channelTree->expandAll();
+
+    // A channel deleted while open is left unselected here; ChannelController
+    // notices once the tree is in and moves on to another.
+    if (open != 0) selectChannelById(open);
+    holdSelection.unblock();
 
     // A reconnect re-sends the whole tree, so this is the first moment the
     // channel the user was reading exists again to be selected.

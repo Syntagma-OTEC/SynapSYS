@@ -108,6 +108,20 @@ void ChannelController::connectSignals() {
     auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
     connect(delegate, &UiMessageDelegate::replyPreviewClicked,
             this, &ChannelController::jumpToReplyParent);
+
+    // Queued, so the rebuilt tree is in place: if the open channel was deleted
+    // by an administrator, move to one that still exists.
+    connect(messageController_, &MessageController::channelsLoaded, this, [this](const QJsonArray&) {
+        if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+        const QString open = QString::number(session_->currentChannelId());
+        QStandardItemModel* channels = uiController_->getChannelModel();
+        for (int cat = 0; cat < channels->rowCount(); ++cat) {
+            QStandardItem* category = channels->item(cat);
+            for (int r = 0; r < category->rowCount(); ++r)
+                if (category->child(r)->data(PersistentIdRole).toString() == open) return;
+        }
+        switchToFirstAvailableChannel();
+    }, Qt::QueuedConnection);
 }
 
 void ChannelController::onChannelSelected(
@@ -217,12 +231,20 @@ void ChannelController::requestMoreMessages() {
     );
 }
 
+bool ChannelController::canEncryptFor(const QString& channelId) const {
+    return messageController_->hasChannelKey(channelId);
+}
+
 void ChannelController::sendMessageEdit(
     const QString& messageId,
     const QString& channelId,
     const QString& newContent)
 {
     if (!socketManager_->isConnected()) return;
+    if (!canEncryptFor(channelId)) {
+        qWarning() << "Not editing a message in channel" << channelId << "- its key is not known";
+        return;
+    }
 
     // Re-encrypt with NCCrypt before sending
     uint32_t key = messageController_->getChannelKey(channelId);
@@ -268,6 +290,10 @@ void ChannelController::handleBulkDeleteMessages(const QStringList& messageIds) 
 
 void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId) {
     if (messageIds.isEmpty() || targetChannelId.isEmpty() || session_->currentChannelId() == 0) return;
+    if (!canEncryptFor(targetChannelId)) {
+        qWarning() << "Not moving messages to channel" << targetChannelId << "- its key is not known";
+        return;
+    }
 
     uint32_t targetKey = messageController_->getChannelKey(targetChannelId);
     NCCrypt crypt(targetKey);
@@ -424,7 +450,8 @@ void ChannelController::switchToFirstAvailableChannel() {
             return;
         }
     }
-    // No channels at all, DM view just stays cleared, nothing to switch to.
+    // No channels at all: nothing to switch to, so nothing stays open.
+    resetToNoChannelState();
 }
 
 } // namespace synapsys::controller

@@ -118,6 +118,16 @@ public slots:
      */
     void jumpToReplyParent(const QModelIndex& index);
 
+public:
+    /**
+     * @brief Whether text can be encrypted for a channel.
+     * @param channelId The channel.
+     * @return true once its key has arrived with the channel tree.
+     */
+    bool canEncryptFor(const QString& channelId) const;
+
+public slots:
+
 signals:
     /** @brief Ask the composer to cancel any in-progress message edit. */
     void composerResetRequested();

@@ -67,9 +67,35 @@ void MessageController::updateProfilePictureCache(const User& user) {
     }
 }
 
+void MessageController::loadChannelKeys(const QJsonArray& structure) {
+    // Replaced, not merged: a deleted channel's key has no business lingering,
+    // and neither does one from the last server logged into.
+    channelKeys.clear();
+    for (const auto& val : structure) {
+        for (const auto& chVal : val.toObject()["channels"].toArray()) {
+            const QJsonObject chObj = chVal.toObject();
+            const QString chId   = chObj["id"].toString();
+            const QString keyStr = chObj["key"].toString();
+            if (chId.isEmpty() || keyStr.isEmpty()) continue;
+            bool ok = false;
+            const uint32_t key = static_cast<uint32_t>(keyStr.toLongLong(&ok));
+            if (ok) channelKeys[chId] = key;
+        }
+    }
+}
+
+void MessageController::handleChannelStructure(const QJsonObject& obj) {
+    if (!obj["channels"].isArray()) return;
+    const QJsonArray structure = obj["channels"].toArray();
+    loadChannelKeys(structure);
+    emit channelsLoaded(structure);
+}
+
 Message MessageController::decryptForDisplay(const Message& msg) const {
     Message displayMsg = msg;
-    if (!displayMsg.deleted()) {
+    if (!displayMsg.deleted() && !hasChannelKey(displayMsg.channelId())) {
+        displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
+    } else if (!displayMsg.deleted()) {
         uint32_t key = getChannelKey(displayMsg.channelId());
         NCCrypt crypt(key);
         try {
@@ -152,24 +178,9 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
 
                 if (obj.contains("channels") && obj["channels"].isArray()) {
                     QJsonArray channelsArray = obj["channels"].toArray();
+                    // Keys first: whatever reacts to the tree may decrypt.
+                    loadChannelKeys(channelsArray);
                     emit channelsLoaded(channelsArray);
-
-                    for (const auto& val : channelsArray) {
-                        if (!val.isObject()) continue;
-                        QJsonObject catObj = val.toObject();
-                        if (!catObj.contains("channels") || !catObj["channels"].isArray()) continue;
-                        for (const auto& chVal : catObj["channels"].toArray()) {
-                            if (!chVal.isObject()) continue;
-                            QJsonObject chObj = chVal.toObject();
-                            QString chId = chObj["id"].toString();
-                            QString keyStr = chObj["key"].toString();
-                            if (!chId.isEmpty() && !keyStr.isEmpty()) {
-                                bool ok = false;
-                                uint32_t key = static_cast<uint32_t>(keyStr.toLongLong(&ok));
-                                if (ok) channelKeys[chId] = key;
-                            }
-                        }
-                    }
                 } else {
                     qWarning() << "Login success but no channels array in payload";
                 }
@@ -729,6 +740,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_MSG_DELETE_BROADCAST:        handleMessageDeleteBroadcast(obj); break;
     case MAGIC_CHANNEL_HISTORY:             handleChannelHistory(obj); break;
     case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
+    case MAGIC_CHANNEL_STRUCTURE:           handleChannelStructure(obj); break;
     case MAGIC_MSG_LOOKUP_RESPONSE:         handleLookupResponse(obj); break;
     case MAGIC_USER_STATUS_UPDATE:          handleUserStatusUpdate(obj); break;
     case MAGIC_USER_LIST_UPDATE:            handleUserListUpdate(obj); break;

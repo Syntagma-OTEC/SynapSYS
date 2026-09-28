@@ -541,10 +541,18 @@ private slots:
         QVERIFY2(server_.setRole(userA_, QStringLiteral("administrator")),
                  "could not grant administrator to the test account");
 
-        ProtocolClient client;
+        // Someone who only completed the handshake, and a member who logged in.
+        ProtocolClient stranger;
+        QString error;
+        QVERIFY2(stranger.open(server_.port(), &error), qPrintable(error));
+
+        ProtocolClient client, member;
         Frame ignored;
         QVERIFY(login(client, userA_, passA_, &ignored));
+        QVERIFY(login(member, userB_, passB_, &ignored));
         client.collect(400); client.forget();
+        member.collect(400); member.forget();
+        stranger.collect(200); stranger.forget();
 
         QJsonArray ops;
         ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Test Category"}, {"client_id", "temp-cat-1"} });
@@ -563,6 +571,24 @@ private slots:
         const QJsonObject mappings = f.payload.value("mappings").toObject();
         if (mappings.contains("temp-ch-1")) channelId_ = mappings.value("temp-ch-1").toString();
         QVERIFY2(!channelId_.isEmpty(), "no real id came back for the created channel");
+
+        // Every logged-in client, the creator included, gets the new tree with
+        // the channel's key, so nothing is ever encrypted without it.
+        auto keyIn = [this](const Frame& tree) {
+            for (const QJsonValue& cat : tree.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == channelId_)
+                        return ch.toObject().value("key").toString();
+            return QString();
+        };
+        Frame creatorTree, memberTree;
+        QVERIFY2(client.await(MAGIC_CHANNEL_STRUCTURE, &creatorTree), "the creator never got the new tree");
+        QVERIFY2(member.await(MAGIC_CHANNEL_STRUCTURE, &memberTree), "a member never got the new tree");
+        QVERIFY2(!keyIn(creatorTree).isEmpty(), "the new channel came without its key");
+        QCOMPARE(keyIn(memberTree), keyIn(creatorTree));
+
+        for (const Frame& f : stranger.collect(1000))
+            QVERIFY2(f.magic != MAGIC_CHANNEL_STRUCTURE, "channel keys went to a connection that never logged in");
     }
 
     void channelBatchRejectsAnUnknownOperation() {
@@ -608,6 +634,34 @@ private slots:
         QCOMPARE(msg.value("channelId").toString(), channelId_);
         messageId_ = msg.value("id").toString();
         QVERIFY(!messageId_.isEmpty());
+    }
+
+    void broadcastsNeverReachAConnectionThatHasNotLoggedIn() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        // Connected first, so the logins below would reach it if anything did.
+        ProtocolClient stranger;
+        QString error;
+        QVERIFY2(stranger.open(server_.port(), &error), qPrintable(error));
+        stranger.collect(200); stranger.forget();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("members only")}, {"channelId", channelId_} });
+        Frame relayed;
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+        a.send(MAGIC_TYPING_START, { {"channelId", channelId_} });
+
+        const auto frames = stranger.collect(1500);
+        for (const Frame& f : frames)
+            QVERIFY2(false, qPrintable(QStringLiteral("a connection that never logged in received magic 0x%1")
+                                           .arg(f.magic, 8, 16, QLatin1Char('0'))));
     }
 
     void channelHistoryReturnsWhatWasSent() {

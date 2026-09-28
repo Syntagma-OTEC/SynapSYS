@@ -184,6 +184,14 @@ void ComposerController::sendMessage() {
         return;
     }
 
+    if (!channelController_->canEncryptFor(QString::number(session_->currentChannelId()))) {
+        prompts_->warn(
+            QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.title"),
+            QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.body")
+        );
+        return;
+    }
+
     socketManager_->sendMessage(
         Message(session_->user().username(), content, QString::number(session_->currentChannelId()))
     );

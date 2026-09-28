@@ -50,6 +50,14 @@
     <context>
         <name>AppController</name>
         <message>
+            <source>messageBox.channelKeyMissing.title</source>
+            <translation>Nachricht nicht gesendet</translation>
+        </message>
+        <message>
+            <source>messageBox.channelKeyMissing.body</source>
+            <translation>Dieser Kanal ist noch nicht bereit. Bitte neu verbinden und erneut versuchen.</translation>
+        </message>
+        <message>
             <source>messageBox.recoveryProvisionFailed.title</source>
             <translation>Wiederherstellung konnte nicht eingerichtet werden</translation>
         </message>

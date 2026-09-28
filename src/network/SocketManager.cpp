@@ -545,6 +545,10 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
 
 void SocketManager::sendMessage(const Message& msg) {
     if (!isConnected() || msg.content().isEmpty()) return;
+    if (!messageController->hasChannelKey(msg.channelId())) {
+        qWarning() << "Not sending to channel" << msg.channelId() << "- its key is not known";
+        return;
+    }
     uint32_t key = messageController->getChannelKey(msg.channelId());
     NCCrypt crypt(key);
     Message wireMsg(

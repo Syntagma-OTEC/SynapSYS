@@ -50,6 +50,14 @@
     <context>
         <name>AppController</name>
         <message>
+            <source>messageBox.channelKeyMissing.title</source>
+            <translation>Message not sent</translation>
+        </message>
+        <message>
+            <source>messageBox.channelKeyMissing.body</source>
+            <translation>This channel is not ready yet. Reconnect and try again.</translation>
+        </message>
+        <message>
             <source>messageBox.recoveryProvisionFailed.title</source>
             <translation>Recovery setup failed</translation>
         </message>
