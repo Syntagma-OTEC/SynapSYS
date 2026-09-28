@@ -104,10 +104,30 @@ private slots:
         QCOMPARE(ids, (QSet<quint64>{ 11, 22 }));
     }
 
-    void excerptIsOneLineWithoutTheHeader() {
-        const QString text = QStringLiteral("<reply:5>first line\nsecond <@11> line");
-        QCOMPARE(MessageMarkup::excerpt(text, nameFor, 0), QStringLiteral("first line second @alice line"));
-        QCOMPARE(MessageMarkup::excerpt(text, nameFor, 10), QStringLiteral("first line") + QChar(0x2026));
+    void lineBreaksBecomeHardButCodeIsLeftAlone() {
+        QCOMPARE(MessageMarkup::withHardLineBreaks(QStringLiteral("one\ntwo\n\nthree")),
+                 QStringLiteral("one  \ntwo  \n\nthree  "));
+        QCOMPARE(MessageMarkup::withHardLineBreaks(QStringLiteral("a\n```\ncode\nmore\n```\nb")),
+                 QStringLiteral("a  \n```\ncode\nmore\n```\nb  "));
+        QCOMPARE(MessageMarkup::withHardLineBreaks(QStringLiteral("> quoted\n> more\nafter")),
+                 QStringLiteral("> quoted  \n> more  \n\nafter  "));
+    }
+
+    void tasksAreCountedAndToggledOutsideCode() {
+        const QString text = QStringLiteral(
+            "<reply:1>plan\n- [ ] first\n* [x] second\n```\n- [ ] not a task\n```\n> 1. [ ] quoted\n- [] nope");
+        QCOMPARE(MessageMarkup::taskCount(text), 3);
+
+        const QString once = MessageMarkup::toggleTask(text, 0);
+        QVERIFY(once.contains(QStringLiteral("- [x] first")));
+        QVERIFY(once.startsWith(QStringLiteral("<reply:1>")));
+        QCOMPARE(MessageMarkup::toggleTask(once, 0), text);
+
+        QVERIFY(MessageMarkup::toggleTask(text, 1).contains(QStringLiteral("* [ ] second")));
+        QVERIFY(MessageMarkup::toggleTask(text, 2).contains(QStringLiteral("> 1. [x] quoted")));
+        QVERIFY(MessageMarkup::toggleTask(text, 2).contains(QStringLiteral("- [ ] not a task")));
+        QCOMPARE(MessageMarkup::toggleTask(text, 3), text);
+        QCOMPARE(MessageMarkup::toggleTask(text, -1), text);
     }
 };
 

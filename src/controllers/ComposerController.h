@@ -88,6 +88,17 @@ public slots:
     void resetComposerMode();
 
     /**
+     * @brief Ticks or unticks a checkbox in one of your own messages, by editing it.
+     *
+     * The tick is part of the text, so everyone else sees it the way they see
+     * any edit, and the server never needs to know what a checkbox is.
+     *
+     * @param index The message.
+     * @param taskIndex Which task, in order, counting from 0.
+     */
+    void toggleTask(const QModelIndex& index, int taskIndex);
+
+    /**
      * @brief Confirms with the user, then deletes a message.
      * @param index The message to delete.
      */

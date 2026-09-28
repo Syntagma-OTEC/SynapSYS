@@ -1,5 +1,6 @@
 #include "UiMessageModel.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
 
 #include <QPoint>
 
@@ -59,7 +60,7 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) 
     // Mentions and reply previews name people too, so they are redone with the rest.
     markupCache_.clear();
     emit dataChanged(index(0), index(rowCount() - 1),
-                     {UsernameRole, ProfilePictureRole, DisplayContentRole, MentionSpansRole, ReplyPreviewRole});
+                     {UsernameRole, ProfilePictureRole, BodyRole, ReplyPreviewRole});
 }
 
 void UiMessageModel::setOwnUserId(quint64 userId) {
@@ -83,19 +84,13 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     Markup m;
     m.replyRef = MessageMarkup::replyRef(msg.content());
     m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
-    const QString body = MessageMarkup::body(msg.content());
-    const auto rendered = MessageMarkup::render(body, [this](quint64 id) { return nameForUserId(id); });
-    m.display = rendered.text;
-    const bool broadcasts = MessageMarkup::mayMentionEveryone(msg.authorRole());
-    for (const auto& mention : rendered.mentions) {
+    m.body = MessageMarkup::body(msg.content());
+    if (ownUserId_ != 0) {
         // From anyone below moderator, @everyone and @here are plain words.
-        if (mention.kind != MessageMarkup::Mention::Kind::User) {
-            if (!broadcasts) continue;
-            m.mentionsMe = m.mentionsMe || ownUserId_ != 0;
-        } else if (ownUserId_ != 0 && mention.userId == ownUserId_) {
-            m.mentionsMe = true;
-        }
-        m.spans.append(QPoint(mention.start, mention.length));
+        const bool broadcasts = MessageMarkup::mayMentionEveryone(msg.authorRole());
+        m.mentionsMe = m.mentionsMe
+            || MessageMarkup::mentionedUsers(m.body).contains(ownUserId_)
+            || (broadcasts && (MessageMarkup::mentionsEveryone(m.body) || MessageMarkup::mentionsHere(m.body)));
     }
     return *markupCache_.insert(key, m);
 }
@@ -127,7 +122,7 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
     const QString author = displayNameFor(*parent);
     preview["state"]   = QStringLiteral("ready");
     preview["author"]  = author;
-    preview["excerpt"] = MessageMarkup::excerpt(parent->content(),
+    preview["excerpt"] = MessageDocument::plainExcerpt(parent->content(),
                                                 [this](quint64 id) { return nameForUserId(id); }, 120);
     preview["avatar"]  = profilePictureCache.value(author);
 
@@ -235,8 +230,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case DeletedRole:    return msg.deleted();
     case AuthorRoleRole: return msg.authorRole();
     case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
-    case DisplayContentRole: return markupFor(msg).display;
-    case MentionSpansRole:   return markupFor(msg).spans;
+    case BodyRole:           return markupFor(msg).body;
     case MentionsMeRole:     return markupFor(msg).mentionsMe;
     case ReplyRefRole:       return markupFor(msg).replyRef;
     case ReplyPreviewRole: {
@@ -329,7 +323,7 @@ void UiMessageModel::editMessage(const QString& messageId, const QString& newCon
             m_messages[i].setEdited(true);
             m_messages[i].setEditedAt(QDateTime::currentDateTime());
             QModelIndex idx = index(i);
-            emit dataChanged(idx, idx, {ContentRole, EditedRole, DisplayContentRole, MentionSpansRole,
+            emit dataChanged(idx, idx, {ContentRole, EditedRole, BodyRole,
                                         MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
             notifyReplyPreviewsChanged();
             return;
@@ -356,7 +350,7 @@ void UiMessageModel::deleteMessage(const QString& messageId, bool hard) {
                 m_messages[i].setDeleted(true);
                 m_messages[i].setContent(QString());
                 QModelIndex idx = index(i);
-                emit dataChanged(idx, idx, {ContentRole, DeletedRole, DisplayContentRole, MentionSpansRole,
+                emit dataChanged(idx, idx, {ContentRole, DeletedRole, BodyRole,
                                             MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
             }
             notifyReplyPreviewsChanged();

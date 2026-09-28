@@ -137,11 +137,80 @@ bool mayMentionEveryone(const QString& authorRole) {
     return roleAtLeast(roleFromString(authorRole), Role::Moderator);
 }
 
-QString excerpt(const QString& text, const NameForId& nameForId, int maxChars) {
-    QString shown = render(body(text), nameForId).text.simplified();
-    if (maxChars > 0 && shown.size() > maxChars)
-        shown = shown.left(maxChars).trimmed() + QChar(0x2026);
-    return shown;
+namespace {
+    // A fence opens with three or more backticks or tildes and closes with the
+    // same character, at least as many times.
+    const QRegularExpression& fenceLine() {
+        static const QRegularExpression re(QStringLiteral("\\A {0,3}(`{3,}|~{3,})"));
+        return re;
+    }
+
+    // "- [ ] ", "* [x] ", "1. [X] ", also inside quotes.
+    const QRegularExpression& taskLine() {
+        static const QRegularExpression re(QStringLiteral("\\A(\\s*(?:>\\s*)*(?:[-*+]|[0-9]{1,9}[.)])\\s+\\[)([ xX])(\\](?:\\s|\\z))"));
+        return re;
+    }
+
+    // Calls visit(line, inFence) for every line; returns the lines, possibly changed.
+    template <typename F>
+    QStringList eachLine(const QString& text, F&& visit) {
+        QStringList lines = text.split(QLatin1Char('\n'));
+        QString fence;
+        for (QString& line : lines) {
+            const QRegularExpressionMatch m = fenceLine().match(line);
+            if (m.hasMatch()) {
+                const QString marker = m.captured(1);
+                if (fence.isEmpty())                                           fence = marker;
+                else if (marker[0] == fence[0] && marker.size() >= fence.size()) fence.clear();
+                continue;
+            }
+            visit(line, !fence.isEmpty());
+        }
+        return lines;
+    }
+}
+
+QString withHardLineBreaks(const QString& body) {
+    static const QRegularExpression quoted(QStringLiteral("\\A {0,3}>"));
+
+    bool previousQuoted = false;
+    QStringList lines = eachLine(body, [&previousQuoted](QString& line, bool inFence) {
+        const bool isQuoted = !inFence && quoted.match(line).hasMatch();
+        const bool blank = line.trimmed().isEmpty();
+
+        // Chat quotes what starts with '>', and only that: a blank line after
+        // the quote stops Markdown's lazy continuation pulling the next line in.
+        if (previousQuoted && !isQuoted && !blank) line.prepend(QLatin1Char('\n'));
+        previousQuoted = isQuoted;
+
+        if (inFence || blank || line.endsWith(QLatin1String("  "))) return;
+        line += QLatin1String("  ");
+    });
+    return lines.join(QLatin1Char('\n'));
+}
+
+int taskCount(const QString& text) {
+    int count = 0;
+    eachLine(text, [&count](QString& line, bool inFence) {
+        if (!inFence && taskLine().match(line).hasMatch()) ++count;
+    });
+    return count;
+}
+
+QString toggleTask(const QString& text, int taskIndex) {
+    if (taskIndex < 0) return text;
+    int seen = 0;
+    bool changed = false;
+    QStringList lines = eachLine(text, [&](QString& line, bool inFence) {
+        if (inFence || changed) return;
+        const QRegularExpressionMatch m = taskLine().match(line);
+        if (!m.hasMatch()) return;
+        if (seen++ != taskIndex) return;
+        const bool ticked = m.captured(2) != QLatin1String(" ");
+        line.replace(m.capturedStart(2), 1, ticked ? QStringLiteral(" ") : QStringLiteral("x"));
+        changed = true;
+    });
+    return changed ? lines.join(QLatin1Char('\n')) : text;
 }
 
 }

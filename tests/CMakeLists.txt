@@ -39,6 +39,12 @@ synapsys_add_test(tst_dmmessagecrypto  ${CMAKE_SOURCE_DIR}/src/utils/DmMessageCr
 synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp)
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
+# Rich text needs a GUI context; the test runs it on the offscreen platform.
+find_package(Qt6 REQUIRED COMPONENTS Gui)
+synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp)
+target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault
 # needs it too.
 synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp

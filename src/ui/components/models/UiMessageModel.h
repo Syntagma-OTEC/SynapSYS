@@ -47,8 +47,7 @@ public:
         DeletedRole,                        ///< Whether it is a tombstone.
         AuthorRoleRole,                     ///< The sender's role name.
         UserIdRole,                         ///< The sender's user id.
-        DisplayContentRole,                 ///< The text as shown: no reply header, mentions named.
-        MentionSpansRole,                   ///< Where the mentions sit in DisplayContentRole, as QPoint(start, length).
+        BodyRole,                           ///< The Markdown as typed, reply header removed.
         MentionsMeRole,                     ///< Whether the message mentions the logged-in account.
         ReplyRefRole,                       ///< The parent's id, empty if this is not a reply.
         ReplyPreviewRole                    ///< The parent as a reply preview shows it, as a QVariantMap.
@@ -232,10 +231,9 @@ private:
      * @brief One message's markup, worked out once and reused by every role.
      */
     struct Markup {
-        QString      replyRef;           ///< The parent's id, empty if not a reply.
-        QString      display;            ///< The text as shown.
-        QVariantList spans;              ///< Mention spans in display, as QPoint(start, length).
-        bool         mentionsMe = false; ///< Whether it mentions ownUserId_.
+        QString replyRef;           ///< The parent's id, empty if not a reply.
+        QString body;               ///< The text after the reply header.
+        bool    mentionsMe = false; ///< Whether it mentions ownUserId_.
     };
 
     /** @brief Markup per message, keyed by id and content so an edit cannot hit a stale entry. */

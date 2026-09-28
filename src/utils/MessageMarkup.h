@@ -159,12 +159,31 @@ namespace synapsys::utils::MessageMarkup {
     bool mayMentionEveryone(const QString& authorRole);
 
     /**
-     * @brief A one-line excerpt, for a reply preview or a conversation list.
-     * @param text The message text, markup included.
-     * @param nameForId Id lookup.
-     * @param maxChars Longest excerpt returned, before the ellipsis.
-     * @return The excerpt, with line breaks folded to spaces.
+     * @brief Makes every line break in a body a hard break, the way chat expects.
+     *
+     * Markdown joins consecutive lines into one paragraph; in a message a
+     * new line should stay one. Code fences are left alone, and so are blank
+     * lines, which still separate paragraphs. A quote also ends with the last
+     * line that starts with '>', where Markdown would carry on into the next.
+     *
+     * @param body The body, as typed.
+     * @return The same body with each non-blank line outside code ending in a hard break.
      */
-    QString excerpt(const QString& text, const NameForId& nameForId, int maxChars);
+    QString withHardLineBreaks(const QString& body);
+
+    /**
+     * @brief How many task list items ("- [ ]", "- [x]") a text has, outside code fences.
+     * @param text The message text.
+     * @return The count.
+     */
+    int taskCount(const QString& text);
+
+    /**
+     * @brief Ticks or unticks one task list item.
+     * @param text The message text, markup included.
+     * @param taskIndex Which item, in order, counting from 0.
+     * @return The text with that item flipped, or unchanged if there is no such item.
+     */
+    QString toggleTask(const QString& text, int taskIndex);
 
 }

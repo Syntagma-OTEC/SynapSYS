@@ -9,6 +9,18 @@ same way @everyone and @here are: the server cannot read content, so
 it cannot enforce who may ping a role.
 
 
+LaTeX in messages.
+
+Next after Markdown, as its own change. MicroTeX (C++, MIT) draws through
+QPainter, so no browser engine; it is not packaged for Arch, so it would
+be vendored with a math font and has to build on Windows too. Syntax as
+GitHub has it: $$...$$ for display math, $...$ inline only with no space
+just inside the dollars, so "$5 and $10" stays text. The parser takes
+untrusted input: a length cap, a nesting cap, and a formula that fails to
+parse is shown as code. MessageDocument is where it plugs in: formulas
+found after import, like spoilers, and drawn as inline objects.
+
+
 === Housekeeping ===
 Gitea act_runner still to be set up.
 

@@ -2,8 +2,6 @@
 #include "EmojiFont.h"
 
 #include <QTextCharFormat>
-#include <QTextOption>
-#include <cmath>
 
 namespace {
 
@@ -67,32 +65,4 @@ QVector<QTextLayout::FormatRange> EmojiTextUtils::emojiFormatRanges(
     flush(i);
 
     return ranges;
-}
-
-QSize EmojiTextUtils::layoutText(QTextLayout &layout, const QString &text,
-                                  const QFont &baseFont, int width, qreal scale, qreal overridePointSize,
-                                  const QVector<QTextLayout::FormatRange> &extraFormats) {
-    layout.setText(text);
-    layout.setFont(baseFont);
-    layout.setFormats(emojiFormatRanges(text, baseFont, scale, overridePointSize) + extraFormats);
-
-    QTextOption opt;
-    opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    opt.setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    layout.setTextOption(opt);
-
-    qreal height = 0;
-
-    layout.beginLayout();
-    while (true) {
-        QTextLine line = layout.createLine();
-        if (!line.isValid())
-            break;
-        line.setLineWidth(width);
-        line.setPosition(QPointF(0, height));
-        height += line.height();
-    }
-    layout.endLayout();
-
-    return QSize(width, static_cast<int>(std::ceil(height)));
 }

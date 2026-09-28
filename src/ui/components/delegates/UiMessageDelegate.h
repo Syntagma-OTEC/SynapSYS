@@ -12,8 +12,11 @@
 #include <QPoint>
 #include <QCache>
 #include <QFont>
+#include <QHash>
 #include <QSet>
 #include <memory>
+
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
 
 /**
  * @class UiMessageDelegate
@@ -95,6 +98,15 @@ public:
      */
     QModelIndex hoveredIndex() const {return hoveredIndex_;}
 
+    /**
+     * @brief Whether the pointer is over something in a message that reacts to a click.
+     * @param itemRect The row's rectangle.
+     * @param index The message.
+     * @param pos The pointer, in viewport coordinates.
+     * @return true over a link, a spoiler, or one of your own checkboxes.
+     */
+    bool isClickableAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
+
     signals:
     /**
      * @brief The edit button was clicked.
@@ -121,12 +133,37 @@ public:
     void replyPreviewClicked(const QModelIndex& index);
 
     /**
+     * @brief The author clicked one of their own task list checkboxes.
+     * @param index The message.
+     * @param taskIndex Which task, in order, counting from 0.
+     */
+    void taskToggleRequested(const QModelIndex& index, int taskIndex);
+
+    /**
+     * @brief A link in a message was clicked.
+     * @param href Where it goes.
+     * @param text What it says, which for a masked link is something else.
+     */
+    void linkActivated(const QString& href, const QString& text);
+
+    /**
      * @brief A multi-select checkbox was clicked.
      * @param index The message whose checkbox changed.
      */
     void checkToggled(const QModelIndex& index);
 
 protected:
+    /**
+     * @brief Shows where a link goes when the pointer rests on it.
+     * @param event The help event.
+     * @param view The view.
+     * @param option Style options for the row.
+     * @param index The message.
+     * @return true if a tooltip was shown.
+     */
+    bool helpEvent(QHelpEvent* event, QAbstractItemView* view,
+                   const QStyleOptionViewItem& option, const QModelIndex& index) override;
+
     /**
      * @brief Handles clicks on the hover buttons and the checkbox.
      * @param event The event being delivered.
@@ -179,32 +216,43 @@ private:
      * keeps a layout alive across the repeated repaints of scrolling.
      */
     struct CachedLayout {
-        QString content;    ///< The text this layout was built from.
-        QString signature;  ///< The mention spans and colour it was styled with.
-        QFont font;         ///< The font it was built with.
-        QSize size;         ///< Its measured size.
-        QTextLayout layout; ///< The positioned lines themselves.
+        QString signature;              ///< Everything the document was built from.
+        QSize size;                     ///< Its measured size.
+        MessageDocument::Built built;   ///< The laid-out document.
+        MessageDocument::Style style;   ///< What it was built and is painted with.
     };
 
     /**
-     * @brief The cached layout for a row, building it if it is not there.
+     * @brief The cached document for a row, building it if it is not there.
      * @param index The message being laid out.
-     * @param content Its text, as shown.
-     * @param font The font to lay it out in.
+     * @param option Style options for the row, for fonts and colours.
      * @param availableWidth The width to wrap to.
-     * @param mentionColour The accent mentions are marked with.
-     * @param textColour The ordinary text colour, which mention text is mixed from.
      * @return The cached layout, owned by the cache.
      */
-    CachedLayout* ensureContentLayout(const QModelIndex& index, const QString& content, const QFont& font,
-                                      int availableWidth, const QColor& mentionColour, const QColor& textColour) const;
+    CachedLayout* ensureContentLayout(const QModelIndex& index, const QStyleOptionViewItem& option,
+                                      int availableWidth) const;
 
     /**
-     * @brief The text a row shows as its content.
-     * @param index The message.
-     * @return The rendered text, or the deleted-message label for a tombstone.
+     * @brief The fonts and colours a message is drawn with, from the row's palette.
+     * @param option Style options for the row.
+     * @param isDeleted Whether the message is a tombstone.
+     * @return The style.
      */
-    QString displayedContent(const QModelIndex& index) const;
+    MessageDocument::Style documentStyleFor(const QStyleOptionViewItem& option, bool isDeleted) const;
+
+    /**
+     * @brief Where a row's content starts.
+     * @param option Style options for the row.
+     * @param index The message.
+     * @return The top-left corner of the content, in viewport coordinates.
+     */
+    QPoint contentOrigin(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief Revealed spoilers per message id, by index. */
+    QHash<QString, QSet<int>> revealedSpoilers_;
+
+    /** @brief The row font from the last paint, for hit tests that have no style option. */
+    mutable QFont lastFont_;
 
     /** @brief Laid-out messages, by message id and width. */
     mutable QCache<QString, CachedLayout> m_layoutCache{300};

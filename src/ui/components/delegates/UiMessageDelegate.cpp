@@ -3,6 +3,11 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QApplication>
 #include <QPainter>
+#include "src/utils/MessageMarkup.h"
+#include <cmath>
+#include <QAbstractItemView>
+#include <QHelpEvent>
+#include <QToolTip>
 #include <QPainterPath>
 #include <QEvent>
 #include <QMouseEvent>
@@ -155,75 +160,115 @@ int UiMessageDelegate::availableContentWidth(const QRect& rect) const {
            - (BAR_PAD * 2 + BTN_SIZE * MAX_ACTIONS + BTN_SPACING * (MAX_ACTIONS - 1) + BTN_MARGIN + 8);
 }
 
-QString UiMessageDelegate::displayedContent(const QModelIndex& index) const {
-    return index.data(UiMessageModel::DeletedRole).toBool()
-        ? tr("label.messageDeleted")
-        : index.data(UiMessageModel::DisplayContentRole).toString();
-}
-
 QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const {
     QFont f = option.font;
     if (isDeleted) f.setItalic(true);
     return f;
 }
 
-UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QModelIndex& index, const QString& content,
-                                             const QFont& font, int availableWidth, const QColor& mentionColour,
-                                             const QColor& textColour) const
-{
-    const QColor mentionTextColour = QColor::fromRgbF(
-        textColour.redF()   * 0.65f + mentionColour.redF()   * 0.35f,
-        textColour.greenF() * 0.65f + mentionColour.greenF() * 0.35f,
-        textColour.blueF()  * 0.65f + mentionColour.blueF()  * 0.35f);
+MessageDocument::Style UiMessageDelegate::documentStyleFor(const QStyleOptionViewItem& option, bool isDeleted) const {
+    const QColor text   = option.palette.text().color();
+    const QColor accent = option.palette.highlight().color();
+    auto mix = [](const QColor& a, const QColor& b, float t) {
+        return QColor::fromRgbF(a.redF() * (1 - t) + b.redF() * t, a.greenF() * (1 - t) + b.greenF() * t,
+                                a.blueF() * (1 - t) + b.blueF() * t);
+    };
 
+    MessageDocument::Style s;
+    s.font = contentFontFor(option, isDeleted);
+    s.text = isDeleted ? QColor(114, 118, 125) : text;
+    // Mention text is the text colour pulled towards the accent rather than
+    // the accent outright: on a red accent, red on red does not read.
+    s.mention     = accent;
+    s.mentionText = mix(text, accent, 0.35f);
+    // The themes define no link colour, and Qt's default blue does not read on
+    // a dark background; Discord's two blues, picked by the background.
+    s.link = option.palette.base().color().lightness() < 128 ? QColor(0, 168, 252) : QColor(0, 103, 224);
+    QColor tint = text;
+    tint.setAlpha(26);
+    s.codeBackground = tint;
+    QColor rule = text;
+    rule.setAlpha(70);
+    s.rule    = rule;
+    s.spoiler = mix(option.palette.base().color(), text, 0.3f);
+    return s;
+}
+
+UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QModelIndex& index,
+                                             const QStyleOptionViewItem& option, int availableWidth) const
+{
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
     const QString key = messageId + QLatin1Char('|') + QString::number(availableWidth);
 
-    // A tombstone shows a label, not its old mentions.
-    const QVariantList spans = index.data(UiMessageModel::DeletedRole).toBool()
-        ? QVariantList() : index.data(UiMessageModel::MentionSpansRole).toList();
+    const bool deleted = index.data(UiMessageModel::DeletedRole).toBool();
+    const QString body = deleted ? tr("label.messageDeleted") : index.data(UiMessageModel::BodyRole).toString();
+    const bool everyone = synapsys::utils::MessageMarkup::mayMentionEveryone(index.data(UiMessageModel::AuthorRoleRole).toString());
+    const MessageDocument::Style style = documentStyleFor(option, deleted);
 
-    QString signature = mentionColour.name(QColor::HexArgb) + textColour.name(QColor::HexArgb);
-    for (const QVariant& v : spans) {
-        const QPoint p = v.toPoint();
-        signature += QLatin1Char(',') + QString::number(p.x()) + QLatin1Char(':') + QString::number(p.y());
-    }
+    const auto* model = qobject_cast<const UiMessageModel*>(index.model());
+    const MessageDocument::NameForId nameFor = [model](quint64 id) {
+        return model ? model->nameForUserId(id) : QString();
+    };
+
+    // Rebuilt when anything it was built from changes, the names it shows included.
+    const QString signature = body + QChar(0) + synapsys::utils::MessageMarkup::render(body, nameFor).text
+        + QChar(0) + style.font.toString() + style.text.name(QColor::HexArgb) + style.mention.name()
+        + style.link.name() + style.spoiler.name() + (everyone ? QLatin1Char('e') : QLatin1Char('-'));
 
     if (CachedLayout* cached = m_layoutCache.object(key)) {
-        if (cached->content == content && cached->font == font && cached->signature == signature)
-            return cached;
-    }
-
-    // A mention is drawn on a wash of the accent colour, the way Discord marks
-    // one. The text itself is the text colour pulled towards the accent rather
-    // than the accent outright: on a red accent, red on red does not read.
-    QVector<QTextLayout::FormatRange> mentionFormats;
-    for (const QVariant& v : spans) {
-        const QPoint p = v.toPoint();
-        if (p.x() < 0 || p.y() <= 0 || p.x() + p.y() > content.size()) continue;
-        QColor wash = mentionColour;
-        wash.setAlpha(80);
-        QTextLayout::FormatRange fr;
-        fr.start  = p.x();
-        fr.length = p.y();
-        fr.format.setForeground(mentionTextColour);
-        fr.format.setBackground(wash);
-        fr.format.setFontWeight(QFont::DemiBold);
-        mentionFormats.append(fr);
+        if (cached->signature == signature) return cached;
     }
 
     auto* entry = new CachedLayout;
-    entry->content = content;
     entry->signature = signature;
-    entry->font = font;
-    entry->size = EmojiTextUtils::layoutText(
-        entry->layout, content, font, availableWidth,
-        1.35,
-        16.0,
-        mentionFormats
-    );
+    entry->style = style;
+    entry->built = deleted ? MessageDocument::buildPlain(body, style, availableWidth)
+                           : MessageDocument::build(body, nameFor, everyone, style, availableWidth);
+    const QSizeF size = entry->built.doc->size();
+    entry->size = QSize(availableWidth, static_cast<int>(std::ceil(size.height())));
     m_layoutCache.insert(key, entry);
     return entry;
+}
+
+QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    constexpr int padding       = 8;
+    constexpr int avatarSize    = 40;
+    constexpr int avatarSpacing = 12;
+    QFont boldFont = option.font;
+    boldFont.setBold(true);
+    const int replyHeight = replyStripRect(option.rect, index).isNull() ? 0 : REPLY_SPACE;
+    return QPoint(option.rect.left() + leftOffset() + padding + avatarSize + avatarSpacing,
+                  option.rect.top() + padding + replyHeight + QFontMetrics(boldFont).height());
+}
+
+bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+    if (!index.isValid() || bulkModeActive_) return false;
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.font = lastFont_;
+    const int width = availableContentWidth(itemRect);
+    CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
+                                                + QLatin1Char('|') + QString::number(width));
+    if (!layout || !layout->built.doc) return false;
+
+    const QPointF local = pos - contentOrigin(option, index);
+    if (!MessageDocument::linkAt(layout->built, local).href.isEmpty()) return true;
+    if (MessageDocument::spoilerAt(layout->built, local) >= 0) return true;
+    return canEdit(index) && MessageDocument::taskAt(layout->built, local) >= 0;
+}
+
+bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
+                                  const QStyleOptionViewItem& option, const QModelIndex& index)
+{
+    if (event && index.isValid() && !bulkModeActive_) {
+        CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect));
+        const auto link = MessageDocument::linkAt(layout->built, event->pos() - contentOrigin(option, index));
+        if (!link.href.isEmpty()) {
+            QToolTip::showText(event->globalPos(), link.href, view);
+            return true;
+        }
+    }
+    return QStyledItemDelegate::helpEvent(event, view, option, index);
 }
 
 void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionViewItem& option, const QRect& strip,
@@ -348,7 +393,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const bool    isEdited    = index.data(UiMessageModel::EditedRole).toBool();
     const QString profileB64  = index.data(UiMessageModel::ProfilePictureRole).toString();
     const bool    mentionsMe  = !isDeleted && index.data(UiMessageModel::MentionsMeRole).toBool();
-    const QString content     = displayedContent(index);
+    lastFont_ = option.font;
 
     const QRect rect = option.rect;
 
@@ -360,9 +405,6 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     QFont boldFont = option.font; boldFont.setBold(true);
     QFontMetrics boldMetrics(boldFont);
 
-    QFont contentFont = contentFontFor(option, isDeleted);
-    QFontMetrics contentMetrics(contentFont);
-
     QFont smallFont = option.font;
     smallFont.setPointSize(10);
     QFontMetrics smallMetrics(smallFont);
@@ -370,10 +412,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     int textX          = rect.left() + leftOffset() + padding + avatarSize + avatarSpacing;
     int availableWidth = availableContentWidth(rect);
 
-    const QColor mentionColour = option.palette.highlight().color();
-    CachedLayout* layout = ensureContentLayout(index, content, contentFont, availableWidth, mentionColour,
-                                               option.palette.text().color());
-    const QSize& contentSize = layout->size;
+    CachedLayout* layout = ensureContentLayout(index, option, availableWidth);
 
     const QRect replyStrip = replyStripRect(rect, index);
     const int replyHeight  = replyStrip.isNull() ? 0 : REPLY_SPACE;
@@ -485,13 +524,8 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         painter->drawText(editedX, headerBaselineY, tr("label.editedIndicator"));
     }
 
-    y += boldMetrics.height();
-    QRect contentDrawRect(textX, y, availableWidth, contentSize.height());
-    painter->setPen(isDeleted
-        ? QColor(114, 118, 125)
-        : option.palette.text().color());
-
-    layout->layout.draw(painter, contentDrawRect.topLeft());
+    MessageDocument::paint(painter, layout->built, contentOrigin(option, index), layout->style,
+                           revealedSpoilers_.value(messageId));
 
     const QRect bar = (index == hoveredIndex_ && !bulkModeActive_)
         ? actionBarRect(rect, index)
@@ -550,8 +584,6 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
         return QSize(option.rect.width(), 28);
     }
 
-    const QString content = displayedContent(index);
-
     constexpr int padding     = 8;
     constexpr int spacing     = 6;
     constexpr int avatarSize  = 40;
@@ -559,15 +591,11 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
     QFont boldFont = option.font; boldFont.setBold(true);
     QFontMetrics boldMetrics(boldFont);
 
-    const bool isDeleted = index.data(UiMessageModel::DeletedRole).toBool();
-    QFont contentFont = contentFontFor(option, isDeleted);
-
     int available = option.rect.width() > 0
         ? availableContentWidth(option.rect)
         : 300;
 
-    CachedLayout* layout = ensureContentLayout(index, content, contentFont, available,
-                                               option.palette.highlight().color(), option.palette.text().color());
+    CachedLayout* layout = ensureContentLayout(index, option, available);
     const QSize& contentSize = layout->size;
 
     const int replyHeight = index.data(UiMessageModel::ReplyRefRole).toString().isEmpty() ? 0 : REPLY_SPACE;
@@ -606,6 +634,37 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
             if (deleteButtonRect(option.rect, index).contains(me->pos())) {
                 emit deleteRequested(index);
+                return true;
+            }
+
+            // Inside the content: a checkbox of your own, a spoiler, a link.
+            CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect));
+            const QPointF local = me->pos() - contentOrigin(option, index);
+
+            if (canEdit(index)) {
+                // Only when the text and the rendering agree on how many tasks
+                // there are, so a click can never flip the wrong line.
+                const int task = MessageDocument::taskAt(layout->built, local);
+                const QString raw = index.data(UiMessageModel::ContentRole).toString();
+                if (task >= 0 && layout->built.tasks == synapsys::utils::MessageMarkup::taskCount(raw)) {
+                    emit taskToggleRequested(index, task);
+                    return true;
+                }
+            }
+
+            const int spoiler = MessageDocument::spoilerAt(layout->built, local);
+            if (spoiler >= 0) {
+                QSet<int>& shown = revealedSpoilers_[index.data(UiMessageModel::MessageIdRole).toString()];
+                if (shown.contains(spoiler)) shown.remove(spoiler);
+                else                         shown.insert(spoiler);
+                if (auto* view = qobject_cast<const QAbstractItemView*>(option.widget))
+                    view->viewport()->update(option.rect);
+                return true;
+            }
+
+            const auto link = MessageDocument::linkAt(layout->built, local);
+            if (!link.href.isEmpty()) {
+                emit linkActivated(link.href, link.text);
                 return true;
             }
         }

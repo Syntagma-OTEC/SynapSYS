@@ -13,7 +13,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/ui/components/models/UiMessageModel.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/utils/DmMessageCrypto.h"
 #include "src/model/Message.h"
@@ -72,7 +72,7 @@ QString DmMessageController::usernameForUserId(const QString& userId) const {
 }
 
 QString DmMessageController::previewOf(const QString& plaintext) const {
-    return synapsys::utils::MessageMarkup::excerpt(plaintext, [this](quint64 id) {
+    return MessageDocument::plainExcerpt(plaintext, [this](quint64 id) {
         return uiController_->getMessageModel()->nameForUserId(id);
     }, 60);
 }

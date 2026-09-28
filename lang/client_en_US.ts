@@ -1222,6 +1222,28 @@
     <context>
         <name>UiController</name>
         <message>
+            <source>messageBox.openLink.title</source>
+            <translation>Open link?</translation>
+        </message>
+        <message>
+            <source>messageBox.openLink.body</source>
+            <translation>This link goes to:
+
+%1
+
+Open it in your browser?</translation>
+        </message>
+        <message>
+            <source>messageBox.linkRefused.title</source>
+            <translation>Link not opened</translation>
+        </message>
+        <message>
+            <source>messageBox.linkRefused.body</source>
+            <translation>Only web and mail links can be opened from a message:
+
+%1</translation>
+        </message>
+        <message>
             <source>contextAction.replyMessage.text</source>
             <translation>Reply</translation>
         </message>

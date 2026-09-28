@@ -4,6 +4,8 @@
 #include "ui_mainwindow.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
 #include <QClipboard>
+#include <QUrl>
+#include <QDesktopServices>
 #include <QDebug>
 #include <QActionGroup>
 #include <QInputDialog>
@@ -68,6 +70,7 @@ void UiController::setupUiComponents() {
     });
 
     connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
+    connect(msgDelegate, &UiMessageDelegate::linkActivated, this, &UiController::openMessageLink);
 
     channelModel = new QStandardItemModel(this);
     ui->channelTree->setModel(channelModel);
@@ -405,6 +408,34 @@ void UiController::setBulkSelectModeActive(bool active) {
     ui->listMessages->viewport()->update();
 }
 
+void UiController::openMessageLink(const QString& href, const QString& text) {
+    const QUrl url(href);
+
+    // Only the web and mail. Anything else (file:, a custom handler, a bare
+    // path) is not opened from someone else's message at all.
+    const QString scheme = url.scheme().toLower();
+    if (!url.isValid() || (scheme != QLatin1String("http") && scheme != QLatin1String("https")
+                           && scheme != QLatin1String("mailto"))) {
+        QMessageBox::information(mainWindow,
+            QCoreApplication::translate("UiController", "messageBox.linkRefused.title"),
+            QCoreApplication::translate("UiController", "messageBox.linkRefused.body").arg(href));
+        return;
+    }
+
+    // A link whose text is not its address is the classic disguise, so it
+    // shows where it really goes before anything opens.
+    const bool masked = text.trimmed() != href && text.trimmed() != url.toDisplayString();
+    if (masked) {
+        const auto answer = QMessageBox::question(mainWindow,
+            QCoreApplication::translate("UiController", "messageBox.openLink.title"),
+            QCoreApplication::translate("UiController", "messageBox.openLink.body").arg(url.toDisplayString()),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (answer != QMessageBox::Yes) return;
+    }
+
+    QDesktopServices::openUrl(url);
+}
+
 bool UiController::eventFilter(QObject* obj, QEvent* event) {
     if (obj == ui->listMessages->viewport()) {
         auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
@@ -413,7 +444,13 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
         // position and not just which row it is over.
         if (event->type() == QEvent::MouseMove) {
             const QModelIndex hovered = delegate->hoveredIndex();
-            delegate->setHoveredPos(static_cast<QMouseEvent*>(event)->pos());
+            const QPoint pos = static_cast<QMouseEvent*>(event)->pos();
+            delegate->setHoveredPos(pos);
+
+            const QModelIndex under = ui->listMessages->indexAt(pos);
+            const bool clickable = under.isValid()
+                && delegate->isClickableAt(ui->listMessages->visualRect(under), under, pos);
+            ui->listMessages->viewport()->setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
             if (hovered.isValid())
                 ui->listMessages->viewport()->update(ui->listMessages->visualRect(hovered));
         }

@@ -138,6 +138,13 @@ namespace synapsys::controller {
         void updateAdminMenu(const User& user);
 
     public slots:
+        /**
+         * @brief Opens a link from a message, asking first when it is not what it says.
+         * @param href Where it goes.
+         * @param text What the message showed.
+         */
+        void openMessageLink(const QString& href, const QString& text);
+
         /** @brief Switches to the chat page and enables its controls. */
         void showChatUI();
 

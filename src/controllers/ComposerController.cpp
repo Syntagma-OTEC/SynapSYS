@@ -86,6 +86,8 @@ void ComposerController::connectSignals() {
             this, &ComposerController::confirmAndDeleteMessage);
     connect(delegate, &UiMessageDelegate::replyRequested,
             this, &ComposerController::beginReply);
+    connect(delegate, &UiMessageDelegate::taskToggleRequested,
+            this, &ComposerController::toggleTask);
     connect(uiController_, &UiController::replyMessageRequested,
             this, &ComposerController::beginReply);
 
@@ -284,6 +286,21 @@ void ComposerController::cancelReply() {
     replyingToId_.clear();
     replyingToAuthor_ = 0;
     ui_->inputMessage->setReplyIndicator(QString());
+}
+
+void ComposerController::toggleTask(const QModelIndex& index, int taskIndex) {
+    if (!index.isValid() || index.data(UiMessageModel::DeletedRole).toBool()) return;
+    if (!socketManager_->isConnected()) return;
+
+    const QString raw = index.data(UiMessageModel::ContentRole).toString();
+    const QString toggled = MessageMarkup::toggleTask(raw, taskIndex);
+    if (toggled == raw) return;
+
+    const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+    if (!session_->currentDmPeerId().isEmpty())
+        dmMessageController_->sendDmMessageEdit(session_->currentDmPeerId(), messageId, toggled);
+    else
+        channelController_->sendMessageEdit(messageId, QString::number(session_->currentChannelId()), toggled);
 }
 
 void ComposerController::resetComposerMode() {
