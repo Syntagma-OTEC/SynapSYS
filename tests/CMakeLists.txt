@@ -38,9 +38,15 @@ synapsys_add_test(tst_dmmessagecrypto  ${CMAKE_SOURCE_DIR}/src/utils/DmMessageCr
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp)
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
+synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault
 # needs it too.
 synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadStateStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)

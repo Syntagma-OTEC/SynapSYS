@@ -53,6 +53,15 @@ signals:
      */
     void verifyIdentityRequested(const QString& peerUserId);
 
+protected:
+    /**
+     * @brief Draws one conversation, in bold with a count pill while it has unseen messages.
+     * @param painter The painter to draw with.
+     * @param options Style options for the row.
+     * @param index The row being drawn.
+     */
+    void drawRow(QPainter* painter, const QStyleOptionViewItem& options, const QModelIndex& index) const override;
+
 private slots:
     /**
      * @brief Builds and shows the context menu for the row under the cursor.

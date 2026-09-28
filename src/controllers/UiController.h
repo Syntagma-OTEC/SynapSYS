@@ -188,6 +188,12 @@ namespace synapsys::controller {
         void editMessageRequested(const QModelIndex& index);
 
         /**
+         * @brief The user asked to reply to a message.
+         * @param index The message to reply to.
+         */
+        void replyMessageRequested(const QModelIndex& index);
+
+        /**
          * @brief The user asked to delete a message.
          * @param index The message to delete.
          */

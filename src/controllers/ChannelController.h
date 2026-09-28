@@ -13,6 +13,12 @@
 #include <QObject>
 #include <QString>
 #include <QModelIndex>
+#include <QSet>
+#include <QVector>
+
+#include "src/model/Message.h"
+
+class QTimer;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -102,6 +108,16 @@ public slots:
      */
     void sendMessageDelete(const QString& messageId, const QString& channelId);
 
+    /**
+     * @brief Scrolls to the message a reply answers, fetching or switching to it if needed.
+     *
+     * A parent further back than the loaded history is paged in, up to twenty
+     * pages; one that was moved to another channel is followed there.
+     *
+     * @param index The reply whose preview was clicked.
+     */
+    void jumpToReplyParent(const QModelIndex& index);
+
 signals:
     /** @brief Ask the composer to cancel any in-progress message edit. */
     void composerResetRequested();
@@ -133,6 +149,49 @@ private:
 
     /** @brief Clears the message view and disables the composer. */
     void resetToNoChannelState();
+
+    /** @brief Asks the server for reply parents that are neither loaded nor already asked for. */
+    void requestMissingReplyParents();
+
+    /**
+     * @brief Takes in reply parents the server looked up.
+     * @param messages The ones that exist, still encrypted.
+     * @param missing The ids that do not.
+     */
+    void onMessagesLookedUp(const QVector<synapsys::model::Message>& messages, const QStringList& missing);
+
+    /**
+     * @brief Tries the pending jump again after a page of history arrived.
+     * @param hasMore Whether there is older history still to page in.
+     */
+    void continuePendingJump(bool hasMore);
+
+    /**
+     * @brief Scrolls a loaded message into the middle of the view and highlights it.
+     * @param row Its row in the message model.
+     */
+    void scrollToAndFlash(int row);
+
+    /** @brief Reply parents already asked for in this channel. */
+    QSet<QString> requestedRefs_;
+
+    /** @brief The message a jump is still looking for, empty when none is. */
+    QString pendingJumpId_;
+
+    /** @brief The channel that jump is looking in. */
+    QString pendingJumpChannelId_;
+
+    /** @brief Pages of history the jump may still load before giving up. */
+    int jumpPagesLeft_ = 0;
+
+    /** @brief True while a page of older history is on its way; one at a time. */
+    bool loadingOlder_ = false;
+
+    /** @brief True while a lookup of missing parents is queued for the next turn of the event loop. */
+    bool lookupScheduled_ = false;
+
+    /** @brief Ends the highlight on a message jumped to. */
+    QTimer* flashTimer_ = nullptr;
 };
 
 } // namespace synapsys::controller

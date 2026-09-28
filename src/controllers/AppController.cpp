@@ -35,6 +35,7 @@ AppController::AppController(
                                                 serverListController_, prompts, mainWindow, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
+    channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
 
     dmIdentityController_ = new DmIdentityController(session_, messageController, socketManager, this);
     dmSessionController_  = new DmSessionController(session_, messageController, uiController, socketManager,
@@ -135,6 +136,7 @@ void AppController::connectSignals() {
     serverListController_->connectSignals();
     channelController_->connectSignals();
     typingController_->connectSignals();
+    channelUnreadController_->connectSignals();
     composerController_->connectSignals();
 
     dmIdentityController_->connectSignals();
@@ -149,8 +151,10 @@ void AppController::connectSignals() {
 // --- Session teardown, the one operation that has to reach every controller ---
 
 void AppController::disconnectFromServer() {
-    composerController_->cancelMessageEdit();
+    composerController_->resetComposerMode();
     typingController_->resetAll();
+    channelUnreadController_->reset();
+    uiController->getMessageModel()->setOwnUserId(0);
 
     dmIdentityController_->clearLocalPrekeys();
     dmSessionController_->clearPendingRequests();
@@ -220,7 +224,7 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
 // --- DM conversation switch (cross-cutting: resets composer + typing first) ---
 
 void AppController::switchToDmConversation(const QString& peerUserId) {
-    composerController_->cancelMessageEdit();
+    composerController_->resetComposerMode();
     typingController_->clearTypingIndicators();
     dmConversationController_->switchToDmConversation(peerUserId);
 }

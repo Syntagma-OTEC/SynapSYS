@@ -1,4 +1,5 @@
 #include "DmConversationsView.h"
+#include "UnreadBadge.h"
 
 #include <QMenu>
 #include <QCoreApplication>
@@ -23,6 +24,18 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
 
 void DmConversationsView::setConversationsModel(DmConversationsModel* model) {
     setModel(model);
+}
+
+void DmConversationsView::drawRow(QPainter* painter, const QStyleOptionViewItem& options, const QModelIndex& index) const {
+    QStyleOptionViewItem opt = options;
+    const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
+    if (unread > 0) {
+        opt.font.setBold(true);
+        opt.fontMetrics = QFontMetrics(opt.font);
+    }
+
+    QTreeView::drawRow(painter, opt, index);
+    UnreadBadge::paint(painter, opt.rect, unread, opt.font);
 }
 
 void DmConversationsView::onContextMenuRequested(const QPoint& pos) {

@@ -103,6 +103,13 @@ namespace synapsys::controller {
          */
         QString getErrorMessage(const QString& codeOrMsg);
 
+        /**
+         * @brief The decrypt step every display path shares.
+         * @param msg The message as it arrived.
+         * @return The same message with its content decrypted.
+         */
+        Message decryptForDisplay(const Message& msg) const;
+
     public slots:
         /**
          * @brief Parses one incoming frame and emits the signal for it.
@@ -167,6 +174,29 @@ namespace synapsys::controller {
          * @param message The message received.
          */
         void chatMessageReceived(const Message& message);
+
+        /**
+         * @brief A channel message arrived, in whichever channel.
+         *
+         * chatMessageReceived only carries the open channel's; this carries
+         * every one, still encrypted, for unread and mention tracking.
+         *
+         * @param message The message as it arrived.
+         */
+        void channelMessageArrived(const Message& message);
+
+        /**
+         * @brief What arrived in each channel after the positions the client sent.
+         * @param channels One object per channel: channelId, newestId, messages, more.
+         */
+        void unreadStateReceived(const QJsonArray& channels);
+
+        /**
+         * @brief Messages fetched by id, for reply previews.
+         * @param messages The ones that exist, still encrypted.
+         * @param missing The ids that do not.
+         */
+        void messagesLookedUp(const QVector<Message>& messages, const QStringList& missing);
 
         /**
          * @brief A page of channel history arrived.
@@ -497,6 +527,18 @@ namespace synapsys::controller {
         void handleChannelHistory(const QJsonObject& obj);
 
         /**
+         * @brief Reads the answer to an unread query.
+         * @param obj The parsed payload.
+         */
+        void handleUnreadResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads the answer to a message lookup.
+         * @param obj The parsed payload.
+         */
+        void handleLookupResponse(const QJsonObject& obj);
+
+        /**
          * @brief Reads a single user's presence change.
          * @param obj The parsed payload.
          */
@@ -657,13 +699,6 @@ namespace synapsys::controller {
          */
         void handleBulkMessagesBroadcast(const QJsonObject& obj);
 
-
-        /**
-         * @brief The decrypt step both display paths share.
-         * @param msg The message as it arrived.
-         * @return The same message with its content decrypted.
-         */
-        Message decryptForDisplay(const Message& msg) const;
 
         /** @brief Model storing chat messages displayed in the UI. */
         UiMessageModel* messageModel;

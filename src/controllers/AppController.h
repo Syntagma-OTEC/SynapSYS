@@ -30,6 +30,7 @@
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/TypingController.h"
 #include "src/controllers/ComposerController.h"
+#include "src/controllers/ChannelUnreadController.h"
 
 using synapsys::controller::UiController;
 using synapsys::controller::MessageController;
@@ -151,6 +152,9 @@ private:
 
     /** @brief Broadcasts and displays typing state. */
     TypingController*     typingController_     = nullptr;
+
+    /** @brief Keeps the channel list's unread and mention badges. */
+    ChannelUnreadController* channelUnreadController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;

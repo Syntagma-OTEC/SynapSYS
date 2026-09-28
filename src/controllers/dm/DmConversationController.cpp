@@ -1,5 +1,6 @@
 #include "DmConversationController.h"
 
+#include <QGuiApplication>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
@@ -50,6 +51,13 @@ void DmConversationController::connectSignals() {
         this, &DmConversationController::onDeleteHistoryRequested);
     connect(uiController_->getUsersTreeModel(), &UsersTreeModel::treeRebuilt,
         this, &DmConversationController::onUsersRosterChanged);
+
+    // A conversation left open behind another window piles up a count; coming
+    // back to it is reading it.
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive && !session_->currentDmPeerId().isEmpty())
+            model_->clearUnread(session_->currentDmPeerId());
+    });
 }
 
 QString DmConversationController::usernameForUserId(const QString& userId) const {
@@ -103,6 +111,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     model_->clearUnread(peerUserId);
     uiController_->getMessageModel()->clear();
+    uiController_->getMessageModel()->setRepliesResolveLocally(true);
 
     refreshDmComposerState();
 

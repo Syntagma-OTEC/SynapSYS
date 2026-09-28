@@ -10,6 +10,8 @@
 #include <QFile>
 #include <QDir>
 #include <QTimer>
+#include <QSet>
+#include <QVariantList>
 #include "src/model/Message.h"
 
 using synapsys::model::Message;
@@ -43,7 +45,13 @@ public:
         MessageIdRole,                      ///< The message's snowflake id.
         EditedRole,                         ///< Whether it has been edited.
         DeletedRole,                        ///< Whether it is a tombstone.
-        AuthorRoleRole                      ///< The sender's role name.
+        AuthorRoleRole,                     ///< The sender's role name.
+        UserIdRole,                         ///< The sender's user id.
+        DisplayContentRole,                 ///< The text as shown: no reply header, mentions named.
+        MentionSpansRole,                   ///< Where the mentions sit in DisplayContentRole, as QPoint(start, length).
+        MentionsMeRole,                     ///< Whether the message mentions the logged-in account.
+        ReplyRefRole,                       ///< The parent's id, empty if this is not a reply.
+        ReplyPreviewRole                    ///< The parent as a reply preview shows it, as a QVariantMap.
     };
 
     /**
@@ -76,6 +84,67 @@ public:
      * @param namesByUserId Current display name per user id.
      */
     void setUserNames(const QHash<quint64, QString>& namesByUserId);
+
+    /**
+     * @brief Records who is logged in, so a mention of them can be told apart.
+     * @param userId The logged-in account's user id, 0 when logged out.
+     */
+    void setOwnUserId(quint64 userId);
+
+    /**
+     * @brief The name to show for an account in a mention.
+     * @param userId The account.
+     * @return Its current name, or a placeholder if it is unknown.
+     */
+    QString nameForUserId(quint64 userId) const;
+
+    /**
+     * @brief Says whether every reply parent that exists is already loaded.
+     *
+     * True for a DM, whose whole history is local: a parent that is not
+     * there is gone, not waiting to be fetched.
+     *
+     * @param local true in a DM, false in a channel.
+     */
+    void setRepliesResolveLocally(bool local);
+
+    /**
+     * @brief Supplies reply parents that are not among the loaded messages.
+     * @param messages The parents, already decrypted.
+     */
+    void addReferencedMessages(const QList<Message>& messages);
+
+    /**
+     * @brief Which channel a supplied reply parent is in.
+     * @param messageId The parent.
+     * @return Its channel, empty if it was not supplied.
+     */
+    QString referencedChannelId(const QString& messageId) const;
+
+    /**
+     * @brief Records reply parents that no longer exist.
+     * @param ids Their ids.
+     */
+    void markReferencesMissing(const QStringList& ids);
+
+    /**
+     * @brief Reply parents that are neither loaded, supplied nor known to be gone.
+     * @return Their ids, once each.
+     */
+    QStringList unresolvedReplyRefs() const;
+
+    /**
+     * @brief Where a message sits in the model.
+     * @param messageId The message.
+     * @return Its row, or -1 if it is not loaded.
+     */
+    int rowForMessageId(const QString& messageId) const;
+
+    /**
+     * @brief The newest real message loaded, for read tracking.
+     * @return Its id, empty if there is none.
+     */
+    QString newestMessageId() const;
 
     /**
      * @brief The data for one message and role.
@@ -148,6 +217,55 @@ private:
 
     /** @brief Current display name per user id; see setUserNames(). */
     QHash<quint64, QString> currentNameByUserId_;
+
+    /** @brief The logged-in account; see setOwnUserId(). */
+    quint64 ownUserId_ = 0;
+
+    /**
+     * @struct Markup
+     * @brief One message's markup, worked out once and reused by every role.
+     */
+    struct Markup {
+        QString      replyRef;           ///< The parent's id, empty if not a reply.
+        QString      display;            ///< The text as shown.
+        QVariantList spans;              ///< Mention spans in display, as QPoint(start, length).
+        bool         mentionsMe = false; ///< Whether it mentions ownUserId_.
+    };
+
+    /** @brief Markup per message, keyed by id and content so an edit cannot hit a stale entry. */
+    mutable QHash<QString, Markup> markupCache_;
+
+    /**
+     * @brief The markup of one message, from the cache or worked out now.
+     * @param msg The message.
+     * @return Its markup.
+     */
+    const Markup& markupFor(const Message& msg) const;
+
+    /** @brief Reply parents supplied from outside the loaded page, by id. */
+    QHash<QString, Message> referenced_;
+
+    /** @brief Reply parents known not to exist any more. */
+    QSet<QString> missingRefs_;
+
+    /** @brief See setRepliesResolveLocally(). */
+    bool repliesResolveLocally_ = false;
+
+    /** @brief Row per message id; rebuilt when rowIndexDirty_ is set. */
+    mutable QHash<QString, int> rowById_;
+
+    /** @brief Set whenever rows are added, removed or reordered. */
+    mutable bool rowIndexDirty_ = true;
+
+    /**
+     * @brief The preview of a reply's parent.
+     * @param ref The parent's id.
+     * @return Keys: state ("ready", "deleted" or "pending"), author, excerpt, avatar.
+     */
+    QVariantMap replyPreviewFor(const QString& ref) const;
+
+    /** @brief Tells the views every reply preview may have changed. */
+    void notifyReplyPreviewsChanged();
 
     /**
      * @brief The name to show for one message.

@@ -46,6 +46,7 @@ void TestNCCrypt::roundTrip_data() {
     QTest::newRow("key max")      << 4294967295u << QByteArray("boundary key");
     QTest::newRow("newlines")     << 3u          << QByteArray("line one\nline two\ttabbed");
     QTest::newRow("json-ish")     << 8u          << QByteArray("{\"a\":[1,2],\"b\":\"c\"}");
+    QTest::newRow("markup")       << 77u         << QByteArray("<reply:1234567890123456789>hi <@42>, see <@7>");
 }
 
 void TestNCCrypt::roundTrip() {

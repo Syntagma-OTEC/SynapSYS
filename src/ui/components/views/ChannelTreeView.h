@@ -15,6 +15,9 @@ class QModelIndex;
 /**
  * @class ChannelTreeView
  * @brief Draws categories flush and indents the channels beneath them.
+ *
+ * A channel with something unread is drawn in bold, and one that mentions
+ * the logged-in account carries a count pill; see UnreadBadge.
  */
 class ChannelTreeView : public QTreeView {
 public:
@@ -26,7 +29,7 @@ public:
 
 protected:
     /**
-     * @brief Draws one row, indented by its depth in the tree.
+     * @brief Draws one row, in bold if it is a category or unread, with its mention count.
      * @param painter The painter to draw with.
      * @param options Style options for the row.
      * @param index The row being drawn.

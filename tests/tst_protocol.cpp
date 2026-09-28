@@ -627,6 +627,151 @@ private slots:
         QVERIFY(f.payload.contains("messages"));
     }
 
+    void channelHistoryReturnsTheNewestPageInOrder() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        QStringList ids;
+        for (int i = 0; i < 3; ++i) {
+            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("order %1").arg(i)}, {"channelId", channelId_} });
+            Frame relayed;
+            QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+            ids << relayed.payload.value("message").toObject().value("id").toString();
+        }
+
+        // The page nearest the cursor, oldest first: not the channel's first messages.
+        a.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 2} });
+        Frame latest;
+        QVERIFY(a.await(MAGIC_CHANNEL_HISTORY, &latest));
+        const QJsonArray page = latest.payload.value("messages").toArray();
+        QCOMPARE(page.size(), 2);
+        QCOMPARE(page.at(0).toObject().value("id").toString(), ids.at(1));
+        QCOMPARE(page.at(1).toObject().value("id").toString(), ids.at(2));
+
+        a.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 2}, {"before", ids.at(2)} });
+        Frame older;
+        QVERIFY(a.await(MAGIC_CHANNEL_HISTORY, &older));
+        const QJsonArray olderPage = older.payload.value("messages").toArray();
+        QCOMPARE(olderPage.size(), 2);
+        QCOMPARE(olderPage.at(1).toObject().value("id").toString(), ids.at(1));
+    }
+
+    // --- MAGIC_CHANNEL_UNREAD_QUERY / MAGIC_MSG_LOOKUP ---
+
+    void unreadQueryReturnsWhatCameAfterThePosition() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        QStringList ids;
+        for (int i = 0; i < 2; ++i) {
+            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("unread %1").arg(i)}, {"channelId", channelId_} });
+            Frame relayed;
+            QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+            ids << relayed.payload.value("message").toObject().value("id").toString();
+        }
+
+        const QString nowhere = QStringLiteral("999999999999");
+        b.send(MAGIC_CHANNEL_UNREAD_QUERY, { {"channels", QJsonArray{
+            QJsonObject{ {"channelId", channelId_}, {"after", ids.at(0)} },
+            QJsonObject{ {"channelId", channelId_}, {"after", QString()} },
+            QJsonObject{ {"channelId", nowhere},    {"after", ids.at(0)} },
+        }} });
+
+        Frame f;
+        QVERIFY(b.await(MAGIC_CHANNEL_UNREAD_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QJsonArray channels = f.payload.value("channels").toArray();
+        QCOMPARE(channels.size(), 3);
+
+        const QJsonObject afterFirst = channels.at(0).toObject();
+        QCOMPARE(afterFirst.value("newestId").toString(), ids.at(1));
+        const QJsonArray arrived = afterFirst.value("messages").toArray();
+        QCOMPARE(arrived.size(), 1);
+        QCOMPARE(arrived.at(0).toObject().value("id").toString(), ids.at(1));
+        QCOMPARE(afterFirst.value("more").toBool(), false);
+
+        // Never read: only where to start from.
+        const QJsonObject neverRead = channels.at(1).toObject();
+        QCOMPARE(neverRead.value("newestId").toString(), ids.at(1));
+        QVERIFY(neverRead.value("messages").toArray().isEmpty());
+
+        const QJsonObject empty = channels.at(2).toObject();
+        QVERIFY(empty.value("newestId").toString().isEmpty());
+        QVERIFY(empty.value("messages").toArray().isEmpty());
+    }
+
+    void unreadQueryRefusesTooManyChannels() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+
+        QJsonArray tooMany;
+        for (int i = 0; i < 201; ++i)
+            tooMany.append(QJsonObject{ {"channelId", QString::number(1000 + i)}, {"after", QStringLiteral("1")} });
+        a.send(MAGIC_CHANNEL_UNREAD_QUERY, { {"channels", tooMany} });
+
+        Frame f;
+        QVERIFY(a.await(MAGIC_CHANNEL_UNREAD_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_MANY_CHANNELS"));
+    }
+
+    void messageLookupReturnsWhatExistsAndNamesWhatDoesNot() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("look me up")}, {"channelId", channelId_} });
+        Frame relayed;
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+        const QString id = relayed.payload.value("message").toObject().value("id").toString();
+
+        const QString bogus = QStringLiteral("123");
+        b.send(MAGIC_MSG_LOOKUP, { {"ids", QJsonArray{ id, bogus, QStringLiteral("not a number") }} });
+
+        Frame f;
+        QVERIFY(b.await(MAGIC_MSG_LOOKUP_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QJsonArray found = f.payload.value("messages").toArray();
+        QCOMPARE(found.size(), 1);
+        const QJsonObject msg = found.at(0).toObject();
+        QCOMPARE(msg.value("id").toString(), id);
+        QCOMPARE(msg.value("channelId").toString(), channelId_);
+        QCOMPARE(msg.value("content").toString(), QStringLiteral("look me up"));
+        QCOMPARE(msg.value("username").toString(), userA_);
+        QCOMPARE(f.payload.value("missing").toArray(), QJsonArray{ bogus });
+
+        QJsonArray tooMany;
+        for (int i = 0; i < 51; ++i) tooMany.append(QString::number(1000 + i));
+        b.send(MAGIC_MSG_LOOKUP, { {"ids", tooMany} });
+        Frame refused;
+        QVERIFY(b.await(MAGIC_MSG_LOOKUP_RESPONSE, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("TOO_MANY_IDS"));
+    }
+
     // --- MAGIC_MSG_EDIT / MAGIC_MSG_DELETE and their broadcasts ---
 
     void editingAMessageIsBroadcast() {
@@ -1538,6 +1683,8 @@ private slots:
             { MAGIC_USER_MGMT_ACTION,  MAGIC_USER_MGMT_ACTION_RESPONSE },
             { MAGIC_AVATAR_REQUEST,    MAGIC_AVATAR_RESPONSE },
             { MAGIC_DM_MESSAGE_SEND,   MAGIC_DM_MESSAGE_SEND_RESPONSE },
+            { MAGIC_CHANNEL_UNREAD_QUERY, MAGIC_CHANNEL_UNREAD_RESPONSE },
+            { MAGIC_MSG_LOOKUP,        MAGIC_MSG_LOOKUP_RESPONSE },
         };
 
         for (const auto& [magic, refusal] : cases) {

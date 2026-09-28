@@ -17,6 +17,7 @@
 #include <QScrollBar>
 #include <QCoreApplication>
 #include <QStandardItem>
+#include <QTimer>
 
 namespace synapsys::controller {
 
@@ -40,6 +41,13 @@ ChannelController::ChannelController(
     Q_ASSERT(messageController_);
     Q_ASSERT(socketManager_);
     Q_ASSERT(session_);
+
+    flashTimer_ = new QTimer(this);
+    flashTimer_->setSingleShot(true);
+    connect(flashTimer_, &QTimer::timeout, this, [this] {
+        static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setFlashedMessageId(QString());
+        ui_->listMessages->viewport()->update();
+    });
 }
 
 void ChannelController::connectSignals() {
@@ -68,6 +76,38 @@ void ChannelController::connectSignals() {
             loadMessagesForChannel(session_->currentChannelId());
         }
     });
+
+    // Whenever messages land, some of them may answer parents that are not
+    // loaded. Coalesced, so a history page costs one lookup and not fifty.
+    UiMessageModel* model = uiController_->getMessageModel();
+    auto scheduleLookup = [this] {
+        if (lookupScheduled_) return;
+        lookupScheduled_ = true;
+        QMetaObject::invokeMethod(this, [this] {
+            lookupScheduled_ = false;
+            requestMissingReplyParents();
+        }, Qt::QueuedConnection);
+    };
+    connect(model, &QAbstractItemModel::modelReset, this, scheduleLookup);
+    connect(model, &QAbstractItemModel::rowsInserted, this, scheduleLookup);
+
+    connect(messageController_, &MessageController::messagesLookedUp,
+            this, &ChannelController::onMessagesLookedUp);
+
+    // Queued, so the page is in the model by the time the jump looks for its target.
+    connect(messageController_, &MessageController::olderMessagesReceived, this,
+        [this](const QString&, const QVector<synapsys::model::Message>&, bool hasMore) {
+            loadingOlder_ = false;
+            continuePendingJump(hasMore);
+        }, Qt::QueuedConnection);
+    connect(messageController_, &MessageController::channelHistoryReceived, this,
+        [this](const QString&, const QVector<synapsys::model::Message>& messages) {
+            continuePendingJump(!messages.isEmpty());
+        }, Qt::QueuedConnection);
+
+    auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    connect(delegate, &UiMessageDelegate::replyPreviewClicked,
+            this, &ChannelController::jumpToReplyParent);
 }
 
 void ChannelController::onChannelSelected(
@@ -107,6 +147,13 @@ void ChannelController::onChannelSelected(
     if (newId == 0 || newId == session_->currentChannelId()) return;
 
     session_->setCurrentChannelId(newId);
+    requestedRefs_.clear();
+    loadingOlder_ = false;
+    if (pendingJumpChannelId_ != QString::number(newId)) {
+        pendingJumpId_.clear();
+        pendingJumpChannelId_.clear();
+    }
+    uiController_->getMessageModel()->setRepliesResolveLocally(false);
     emit typingResetRequested();
     ui_->inputMessage->setEnabled(true);
     ui_->inputMessage->setPlaceholderText(
@@ -153,9 +200,11 @@ void ChannelController::loadMessagesForChannel(uint64_t channelId) {
 
 void ChannelController::requestMoreMessages() {
     if (!socketManager_->isConnected() || session_->currentChannelId() == 0) return;
+    if (loadingOlder_) return;
 
     QString oldest = uiController_->getMessageModel()->oldestMessageId();
     if (oldest.isEmpty()) return;
+    loadingOlder_ = true;
 
     QJsonObject req;
     req["channelId"] = QString::number(session_->currentChannelId());
@@ -249,6 +298,111 @@ void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, co
     obj["targetChannelId"] = targetChannelId;
     obj["items"] = itemsArray;
     socketManager_->sendSecureRequest(MAGIC_MSG_BULK_MOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void ChannelController::requestMissingReplyParents() {
+    if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+    if (!socketManager_->isConnected()) return;
+
+    QJsonArray batch;
+    auto flush = [&] {
+        if (batch.isEmpty()) return;
+        socketManager_->sendSecureRequest(MAGIC_MSG_LOOKUP,
+            QJsonDocument(QJsonObject{ {"ids", batch} }).toJson(QJsonDocument::Compact));
+        batch = QJsonArray();
+    };
+
+    for (const QString& ref : uiController_->getMessageModel()->unresolvedReplyRefs()) {
+        if (requestedRefs_.contains(ref)) continue;
+        requestedRefs_.insert(ref);
+        batch.append(ref);
+        if (batch.size() == 50) flush();
+    }
+    flush();
+}
+
+void ChannelController::onMessagesLookedUp(const QVector<synapsys::model::Message>& messages, const QStringList& missing) {
+    if (!session_->currentDmPeerId().isEmpty()) return;
+
+    // Each is decrypted under its own channel's key: a parent that was moved
+    // lives somewhere else now.
+    QList<synapsys::model::Message> plain;
+    plain.reserve(messages.size());
+    for (const auto& m : messages) plain.append(messageController_->decryptForDisplay(m));
+
+    UiMessageModel* model = uiController_->getMessageModel();
+    model->addReferencedMessages(plain);
+    model->markReferencesMissing(missing);
+}
+
+void ChannelController::jumpToReplyParent(const QModelIndex& index) {
+    const QString ref = index.data(UiMessageModel::ReplyRefRole).toString();
+    if (ref.isEmpty()) return;
+
+    UiMessageModel* model = uiController_->getMessageModel();
+    const int row = model->rowForMessageId(ref);
+    if (row >= 0) { scrollToAndFlash(row); return; }
+
+    // A DM's history is all loaded already; a channel's parent may be further
+    // back, or somewhere else.
+    if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+    if (index.data(UiMessageModel::ReplyPreviewRole).toMap().value("state").toString() == QLatin1String("deleted")) return;
+
+    pendingJumpId_ = ref;
+    jumpPagesLeft_ = 20;
+
+    const QString current = QString::number(session_->currentChannelId());
+    const QString elsewhere = model->referencedChannelId(ref);
+    if (!elsewhere.isEmpty() && elsewhere != current) {
+        pendingJumpChannelId_ = elsewhere;
+        QStandardItemModel* channels = uiController_->getChannelModel();
+        for (int cat = 0; cat < channels->rowCount(); ++cat) {
+            QStandardItem* category = channels->item(cat);
+            for (int r = 0; r < category->rowCount(); ++r) {
+                QStandardItem* item = category->child(r);
+                if (item->data(PersistentIdRole).toString() != elsewhere) continue;
+                ui_->channelTree->setCurrentIndex(item->index());
+                return;
+            }
+        }
+        pendingJumpId_.clear();
+        pendingJumpChannelId_.clear();
+        return;
+    }
+
+    pendingJumpChannelId_ = current;
+    requestMoreMessages();
+}
+
+void ChannelController::continuePendingJump(bool hasMore) {
+    if (pendingJumpId_.isEmpty()) return;
+    if (pendingJumpChannelId_ != QString::number(session_->currentChannelId())) return;
+
+    const int row = uiController_->getMessageModel()->rowForMessageId(pendingJumpId_);
+    if (row >= 0) {
+        pendingJumpId_.clear();
+        pendingJumpChannelId_.clear();
+        scrollToAndFlash(row);
+        return;
+    }
+
+    if (hasMore && --jumpPagesLeft_ > 0) {
+        requestMoreMessages();
+        return;
+    }
+    pendingJumpId_.clear();
+    pendingJumpChannelId_.clear();
+}
+
+void ChannelController::scrollToAndFlash(int row) {
+    UiMessageModel* model = uiController_->getMessageModel();
+    const QModelIndex idx = model->index(row);
+    ui_->listMessages->scrollTo(idx, QAbstractItemView::PositionAtCenter);
+
+    auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    delegate->setFlashedMessageId(idx.data(UiMessageModel::MessageIdRole).toString());
+    ui_->listMessages->viewport()->update();
+    flashTimer_->start(1600);
 }
 
 void ChannelController::switchToFirstAvailableChannel() {

@@ -84,6 +84,12 @@ public:
     void setCheckedIds(const QSet<QString>* checkedIds) { checkedIds_ = checkedIds; }
 
     /**
+     * @brief Briefly highlights one message, after a jump to it.
+     * @param messageId The message to highlight, empty to stop.
+     */
+    void setFlashedMessageId(const QString& messageId) { flashedMessageId_ = messageId; }
+
+    /**
      * @brief The row the cursor is over.
      * @return Its index, so callers can repaint just the old and new rows.
      */
@@ -101,6 +107,18 @@ public:
      * @param index The message to delete.
      */
     void deleteRequested(const QModelIndex& index);
+
+    /**
+     * @brief The reply button was clicked.
+     * @param index The message to reply to.
+     */
+    void replyRequested(const QModelIndex& index);
+
+    /**
+     * @brief A reply's preview of its parent was clicked.
+     * @param index The reply, whose ReplyRefRole names the parent.
+     */
+    void replyPreviewClicked(const QModelIndex& index);
 
     /**
      * @brief A multi-select checkbox was clicked.
@@ -162,6 +180,7 @@ private:
      */
     struct CachedLayout {
         QString content;    ///< The text this layout was built from.
+        QString signature;  ///< The mention spans and colour it was styled with.
         QFont font;         ///< The font it was built with.
         QSize size;         ///< Its measured size.
         QTextLayout layout; ///< The positioned lines themselves.
@@ -170,12 +189,22 @@ private:
     /**
      * @brief The cached layout for a row, building it if it is not there.
      * @param index The message being laid out.
-     * @param content Its text.
+     * @param content Its text, as shown.
      * @param font The font to lay it out in.
      * @param availableWidth The width to wrap to.
+     * @param mentionColour The accent mentions are marked with.
+     * @param textColour The ordinary text colour, which mention text is mixed from.
      * @return The cached layout, owned by the cache.
      */
-    CachedLayout* ensureContentLayout(const QModelIndex& index, const QString& content, const QFont& font, int availableWidth) const;
+    CachedLayout* ensureContentLayout(const QModelIndex& index, const QString& content, const QFont& font,
+                                      int availableWidth, const QColor& mentionColour, const QColor& textColour) const;
+
+    /**
+     * @brief The text a row shows as its content.
+     * @param index The message.
+     * @return The rendered text, or the deleted-message label for a tombstone.
+     */
+    QString displayedContent(const QModelIndex& index) const;
 
     /** @brief Laid-out messages, by message id and width. */
     mutable QCache<QString, CachedLayout> m_layoutCache{300};
@@ -193,6 +222,51 @@ private:
      * @return The button's rectangle.
      */
     QRect deleteButtonRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
+     * @brief Where the reply button sits in a row.
+     * @param itemRect The row's rectangle.
+     * @param index The message it belongs to.
+     * @return The button's rectangle.
+     */
+    QRect replyButtonRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
+     * @brief Where a reply's preview of its parent sits.
+     * @param itemRect The row's rectangle.
+     * @param index The message.
+     * @return The strip's rectangle, null if the message is not a reply.
+     */
+    QRect replyStripRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
+     * @brief Paints a reply's preview of its parent.
+     * @param painter The painter.
+     * @param option Style options for the row.
+     * @param strip Where the preview goes.
+     * @param avatarCentreX The horizontal centre of the row's avatar, where the connector starts.
+     * @param preview The parent, as UiMessageModel::ReplyPreviewRole gives it.
+     */
+    void paintReplyStrip(QPainter* painter, const QStyleOptionViewItem& option, const QRect& strip,
+                         int avatarCentreX, const QVariantMap& preview) const;
+
+    /**
+     * @brief Whether a message can be replied to.
+     * @param index The message.
+     * @return false for tombstones and dividers.
+     */
+    bool canReply(const QModelIndex& index) const;
+
+    /**
+     * @brief Which slot, counted from the right, an action takes in a row.
+     * @param index The message.
+     * @param action 0 reply, 1 edit, 2 delete.
+     * @return The slot, or -1 if the action is not offered.
+     */
+    int slotFor(const QModelIndex& index, int action) const;
+
+    /** @brief The message to highlight after a jump, empty for none. */
+    QString flashedMessageId_;
 
     /**
      * @brief Where the pill holding the hover actions sits.

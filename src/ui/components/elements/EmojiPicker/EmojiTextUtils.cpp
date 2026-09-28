@@ -70,10 +70,11 @@ QVector<QTextLayout::FormatRange> EmojiTextUtils::emojiFormatRanges(
 }
 
 QSize EmojiTextUtils::layoutText(QTextLayout &layout, const QString &text,
-                                  const QFont &baseFont, int width, qreal scale, qreal overridePointSize) {
+                                  const QFont &baseFont, int width, qreal scale, qreal overridePointSize,
+                                  const QVector<QTextLayout::FormatRange> &extraFormats) {
     layout.setText(text);
     layout.setFont(baseFont);
-    layout.setFormats(emojiFormatRanges(text, baseFont, scale, overridePointSize));
+    layout.setFormats(emojiFormatRanges(text, baseFont, scale, overridePointSize) + extraFormats);
 
     QTextOption opt;
     opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);

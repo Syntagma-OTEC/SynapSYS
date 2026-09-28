@@ -12,8 +12,11 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTextCursor>
+#include <QToolButton>
+#include <functional>
 
 class EmojiPicker;
+class QListWidget;
 
 /**
  * @class DynQTextEdit
@@ -45,6 +48,32 @@ public:
      */
     void setEditingIndicatorVisible(bool visible);
 
+    /**
+     * @brief Shows or hides the "replying to" banner.
+     *
+     * Each new reply starts with the mention switched on, as Discord's does.
+     *
+     * @param author Who is being replied to; empty to hide it.
+     * @param offerMention Whether to show the switch for mentioning them.
+     */
+    void setReplyIndicator(const QString& author, bool offerMention = false);
+
+    /**
+     * @brief Whether the reply being written should mention the parent's author.
+     * @return true if the switch is offered and on.
+     */
+    bool replyMentionEnabled() const;
+
+    /**
+     * @brief Supplies the names the @ autocomplete offers.
+     *
+     * Asked each time the popup opens, so the list is never stale. Returning
+     * nothing, as in a DM, keeps the popup closed.
+     *
+     * @param provider Returns the names to offer.
+     */
+    void setMentionCandidateProvider(std::function<QStringList()> provider);
+
 signals:
     /** @brief Return was pressed without a modifier, meaning send. */
     void enterPressed();
@@ -60,6 +89,9 @@ signals:
 
     /** @brief Escape was pressed, meaning cancel an in-progress edit. */
     void escapePressed();
+
+    /** @brief The banner's close button was clicked. */
+    void bannerDismissed();
 
 protected:
     /**
@@ -92,6 +124,9 @@ private slots:
      */
     void checkForShortcodeCompletion();
 
+    /** @brief Opens, filters or closes the @ autocomplete for the word at the cursor. */
+    void updateMentionPopup();
+
 private:
     /**
      * @brief Inserts an emoji at a given cursor position.
@@ -114,6 +149,45 @@ private:
 
     /** @brief The "editing a message" banner above the input. */
     QLabel* editBanner = nullptr;
+
+    /** @brief Closes the banner, cancelling the edit or reply it announces. */
+    QToolButton* bannerClose = nullptr;
+
+    /** @brief Who is being replied to, empty when not replying. */
+    QString replyAuthor_;
+
+    /** @brief The banner's "@ ON / @ OFF" switch for mentioning the parent's author. */
+    QToolButton* replyMentionToggle = nullptr;
+
+    /** @brief Whether the switch is offered for the current reply. */
+    bool replyMentionOffered_ = false;
+
+    /**
+     * @brief Whether the banner is showing, for an edit or a reply.
+     * @return true if it takes up room.
+     */
+    bool bannerShown() const { return editing_ || !replyAuthor_.isEmpty(); }
+
+    /** @brief Puts the banner's text and visibility in line with the current state. */
+    void refreshBanner();
+
+    /** @brief The @ autocomplete list, a child of the window so it can sit above the composer. */
+    QListWidget* mentionPopup_ = nullptr;
+
+    /** @brief Where the '@' being completed sits in the document, -1 when none. */
+    int mentionStart_ = -1;
+
+    /** @brief Supplies the names to offer; see setMentionCandidateProvider(). */
+    std::function<QStringList()> mentionCandidates_;
+
+    /** @brief Replaces the word being completed with the chosen name. */
+    void acceptMention();
+
+    /** @brief Closes the autocomplete. */
+    void hideMentionPopup();
+
+    /** @brief Places the autocomplete just above the composer's top-left corner. */
+    void positionMentionPopup();
 
     /**
      * @brief Whether an edit is in progress.

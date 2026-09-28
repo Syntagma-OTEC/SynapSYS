@@ -1,0 +1,96 @@
+#include <QtTest>
+
+#include "src/utils/MessageMarkup.h"
+
+using namespace synapsys::utils;
+
+class TestMessageMarkup : public QObject {
+    Q_OBJECT
+
+    static quint64 idFor(const QString& name) {
+        static const QHash<QString, quint64> ids = {
+            { QStringLiteral("alice"), 11 }, { QStringLiteral("bob.smith"), 22 }, { QStringLiteral("x-9"), 33 } };
+        return ids.value(name.toLower(), 0);
+    }
+
+    static QString nameFor(quint64 id) {
+        static const QHash<quint64, QString> names = {
+            { 11, QStringLiteral("alice") }, { 22, QStringLiteral("bob.smith") }, { 33, QStringLiteral("x-9") } };
+        return names.value(id, QStringLiteral("unknown"));
+    }
+
+private slots:
+    void replyHeaderRoundTrips() {
+        const QString text = MessageMarkup::withReply(QStringLiteral("123456789"), QStringLiteral("hi there"));
+        QCOMPARE(text, QStringLiteral("<reply:123456789>hi there"));
+        QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("123456789"));
+        QCOMPARE(MessageMarkup::body(text), QStringLiteral("hi there"));
+    }
+
+    void aReplyCanMentionItsParentsAuthor() {
+        const QString text = MessageMarkup::withReply(QStringLiteral("123"), QStringLiteral("sure"), 11);
+        QCOMPARE(text, QStringLiteral("<reply:123@11>sure"));
+        QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("123"));
+        QCOMPARE(MessageMarkup::replyPing(text), quint64(11));
+        QCOMPARE(MessageMarkup::body(text), QStringLiteral("sure"));
+        QVERIFY(MessageMarkup::mentions(text, 11));
+        QVERIFY(!MessageMarkup::mentions(text, 22));
+
+        const QString quiet = MessageMarkup::withReply(QStringLiteral("123"), QStringLiteral("sure"), 0);
+        QCOMPARE(quiet, QStringLiteral("<reply:123>sure"));
+        QCOMPARE(MessageMarkup::replyPing(quiet), quint64(0));
+        QVERIFY(!MessageMarkup::mentions(quiet, 11));
+        QVERIFY(MessageMarkup::mentions(QStringLiteral("<reply:1>hi <@22>"), 22));
+    }
+
+    void onlyALeadingHeaderIsAReply() {
+        QVERIFY(MessageMarkup::replyRef(QStringLiteral(" <reply:1>x")).isEmpty());
+        QVERIFY(MessageMarkup::replyRef(QStringLiteral("x<reply:1>")).isEmpty());
+        QVERIFY(MessageMarkup::replyRef(QStringLiteral("<reply:abc>x")).isEmpty());
+        QCOMPARE(MessageMarkup::body(QStringLiteral("plain")), QStringLiteral("plain"));
+        QCOMPARE(MessageMarkup::withReply(QString(), QStringLiteral("plain")), QStringLiteral("plain"));
+    }
+
+    void typedNamesBecomeTokens() {
+        QCOMPARE(MessageMarkup::encodeMentions(QStringLiteral("hey @alice and @Bob.Smith."), idFor),
+                 QStringLiteral("hey <@11> and <@22>."));
+        QCOMPARE(MessageMarkup::encodeMentions(QStringLiteral("@x-9!"), idFor), QStringLiteral("<@33>!"));
+    }
+
+    void unknownNamesAndAddressesStayAsTyped() {
+        QCOMPARE(MessageMarkup::encodeMentions(QStringLiteral("@nobody here"), idFor), QStringLiteral("@nobody here"));
+        QCOMPARE(MessageMarkup::encodeMentions(QStringLiteral("mail alice@alice.org"), idFor),
+                 QStringLiteral("mail alice@alice.org"));
+        QCOMPARE(MessageMarkup::encodeMentions(QStringLiteral("@@alice"), idFor), QStringLiteral("@@alice"));
+    }
+
+    void renderingNamesTheAccountAndMarksTheSpan() {
+        const auto r = MessageMarkup::render(QStringLiteral("hi <@11>, see <@99>"), nameFor);
+        QCOMPARE(r.text, QStringLiteral("hi @alice, see @unknown"));
+        QCOMPARE(r.mentions.size(), 2);
+        QCOMPARE(r.mentions[0].start, 3);
+        QCOMPARE(r.mentions[0].length, 6);
+        QCOMPARE(r.mentions[0].userId, quint64(11));
+        QCOMPARE(r.text.mid(r.mentions[1].start, r.mentions[1].length), QStringLiteral("@unknown"));
+    }
+
+    void editingRestoresWhatWasTyped() {
+        const QString typed = QStringLiteral("ping @alice about @bob.smith");
+        const QString encoded = MessageMarkup::encodeMentions(typed, idFor);
+        QCOMPARE(MessageMarkup::decodeMentions(encoded, nameFor), typed);
+    }
+
+    void mentionedUsersAreCollectedOnce() {
+        const QSet<quint64> ids = MessageMarkup::mentionedUsers(QStringLiteral("<@11> <@22> <@11> <@0> <@x>"));
+        QCOMPARE(ids, (QSet<quint64>{ 11, 22 }));
+    }
+
+    void excerptIsOneLineWithoutTheHeader() {
+        const QString text = QStringLiteral("<reply:5>first line\nsecond <@11> line");
+        QCOMPARE(MessageMarkup::excerpt(text, nameFor, 0), QStringLiteral("first line second @alice line"));
+        QCOMPARE(MessageMarkup::excerpt(text, nameFor, 10), QStringLiteral("first line") + QChar(0x2026));
+    }
+};
+
+QTEST_APPLESS_MAIN(TestMessageMarkup)
+#include "tst_messagemarkup.moc"

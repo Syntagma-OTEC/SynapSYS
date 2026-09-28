@@ -422,6 +422,26 @@
     <context>
         <name>DynQTextEdit</name>
         <message>
+            <source>label.replyMentionOn</source>
+            <translation>@ AN</translation>
+        </message>
+        <message>
+            <source>label.replyMentionOff</source>
+            <translation>@ AUS</translation>
+        </message>
+        <message>
+            <source>tooltip.replyMention</source>
+            <translation>Autor erwähnen, damit die Antwort ihn benachrichtigt</translation>
+        </message>
+        <message>
+            <source>label.replyingTo</source>
+            <translation>Antwort an %1 — Esc zum Abbrechen</translation>
+        </message>
+        <message>
+            <source>tooltip.cancelBanner</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
             <source>label.editingIndicatorText</source>
             <translation>Nachricht wird bearbeitet — Esc zum Abbrechen</translation>
         </message>
@@ -1194,6 +1214,10 @@
     <context>
         <name>UiController</name>
         <message>
+            <source>contextAction.replyMessage.text</source>
+            <translation>Antworten</translation>
+        </message>
+        <message>
             <source>action.about.text</source>
             <translation>Über</translation>
         </message>
@@ -1249,12 +1273,27 @@
     <context>
         <name>UiMessageDelegate</name>
         <message>
+            <source>label.replyParentDeleted</source>
+            <translation>Ursprüngliche Nachricht wurde gelöscht</translation>
+        </message>
+        <message>
+            <source>label.replyParentLoading</source>
+            <translation>Nachricht wird geladen…</translation>
+        </message>
+        <message>
             <source>label.editedIndicator</source>
             <translation>(bearbeitet)</translation>
         </message>
         <message>
             <source>label.messageDeleted</source>
             <translation>Nachricht gelöscht</translation>
+        </message>
+    </context>
+    <context>
+        <name>UiMessageModel</name>
+        <message>
+            <source>label.unknownUser</source>
+            <translation>unbekannt</translation>
         </message>
     </context>
     <context>

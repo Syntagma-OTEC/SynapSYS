@@ -1,0 +1,56 @@
+#include "ReadStateStore.h"
+#include "LocalVault.h"
+
+#include <QDebug>
+#include <QFile>
+#include <QJsonObject>
+
+namespace synapsys::network {
+
+ReadStateStore::ReadStateStore(const QString& accountId)
+    : path_(LocalVault::dataDir() + "/read_state_" + accountId + ".json")
+{
+    if (!QFile::exists(path_)) return;
+
+    const QJsonObject channels = LocalVault::readJson(path_).value("channels").toObject();
+    for (auto it = channels.constBegin(); it != channels.constEnd(); ++it) {
+        const QString id = it.value().toString();
+        if (!id.isEmpty()) positions_.insert(it.key(), id);
+    }
+}
+
+QString ReadStateStore::lastRead(const QString& channelId) const {
+    return positions_.value(channelId);
+}
+
+bool ReadStateStore::setLastRead(const QString& channelId, const QString& messageId) {
+    bool ok = false;
+    const quint64 next = messageId.toULongLong(&ok);
+    if (channelId.isEmpty() || !ok || next == 0) return false;
+
+    // Snowflakes grow with time, so the larger id is the later message.
+    const QString current = positions_.value(channelId);
+    if (!current.isEmpty() && current.toULongLong() >= next) return false;
+
+    positions_.insert(channelId, messageId);
+    return true;
+}
+
+void ReadStateStore::save() const {
+    QJsonObject channels;
+    for (auto it = positions_.constBegin(); it != positions_.constEnd(); ++it)
+        channels.insert(it.key(), it.value());
+
+    QJsonObject root;
+    root["version"]  = 1;
+    root["channels"] = channels;
+
+    // Losing a save costs a badge that comes back, not data, so it is not fatal.
+    try {
+        LocalVault::writeJsonAtomically(path_, root);
+    } catch (const std::exception& e) {
+        qWarning() << "ReadStateStore: could not save read positions:" << e.what();
+    }
+}
+
+}

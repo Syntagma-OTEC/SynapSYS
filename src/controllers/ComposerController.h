@@ -76,6 +76,18 @@ public slots:
     void cancelMessageEdit();
 
     /**
+     * @brief Starts a reply: the next message sent answers this one.
+     * @param index The message being replied to.
+     */
+    void beginReply(const QModelIndex& index);
+
+    /** @brief Drops the reply in progress, keeping whatever has been typed. */
+    void cancelReply();
+
+    /** @brief Ends any edit or reply, for a change of channel, conversation or session. */
+    void resetComposerMode();
+
+    /**
      * @brief Confirms with the user, then deletes a message.
      * @param index The message to delete.
      */
@@ -111,6 +123,39 @@ private:
 
     /** @brief True while an edit is in progress. */
     bool    isEditingMessage_ = false;
+
+    /** @brief The reply header of the message being edited, kept so the edit does not drop it. */
+    QString editingReplyRef_;
+
+    /** @brief The message being replied to, empty when not replying. */
+    QString replyingToId_;
+
+    /** @brief Its author, whom the reply mentions if the banner's switch is on. */
+    quint64 replyingToAuthor_ = 0;
+
+    /** @brief The mention an edited reply carried, kept like its header. */
+    quint64 editingReplyPing_ = 0;
+
+    /**
+     * @brief Whether the composer is writing into a channel rather than a DM.
+     * @return true in a channel; mentions exist only there.
+     */
+    bool inChannel() const;
+
+    /**
+     * @brief Everyone on the roster, for the @ autocomplete.
+     * @return Their names; empty in a DM.
+     */
+    QStringList mentionCandidates() const;
+
+    /**
+     * @brief Turns what was typed into what is sent: mentions encoded, reply header added.
+     * @param typed The composer's text.
+     * @param replyRef The parent's id, empty if this is not a reply.
+     * @param replyPing The parent's author to mention, 0 for none.
+     * @return The message text, markup included.
+     */
+    QString composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing) const;
 };
 
 } // namespace synapsys::controller

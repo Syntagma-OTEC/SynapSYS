@@ -16,7 +16,7 @@ void DmConversationsModel::upsertConversation(const QString& peerUserId, const Q
     row->setData(peerUserId, PeerUserIdRole);
     row->setData(peerUsername, PeerUsernameRole);
     row->setData(QString(), LastMessagePreviewRole);
-    row->setData(false, UnreadRole);
+    row->setData(0, UnreadCountRole);
     row->setData(static_cast<int>(state), SessionStateRole);
     row->setData(ephemeral, EphemeralRole);
     row->setData(false, VerifiedRole);
@@ -37,7 +37,7 @@ void DmConversationsModel::setLastMessagePreview(const QString &peerUserId, cons
         auto* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
         row->setData(preview, LastMessagePreviewRole);
-        row->setData(markUnread, UnreadRole);
+        row->setData(markUnread ? row->data(UnreadCountRole).toInt() + 1 : 0, UnreadCountRole);
         break;
     }
 }
@@ -46,7 +46,7 @@ void DmConversationsModel::clearUnread(const QString &peerUserId) {
     for (int i = 0; i < rowCount(); ++i) {
         auto* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
-        row->setData(false, UnreadRole);
+        row->setData(0, UnreadCountRole);
         break;
     }
 }

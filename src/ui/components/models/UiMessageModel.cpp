@@ -1,4 +1,9 @@
 #include "UiMessageModel.h"
+#include "src/utils/MessageMarkup.h"
+
+#include <QPoint>
+
+namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
 UiMessageModel::UiMessageModel(QObject *parent)
     : QAbstractListModel(parent)
@@ -51,8 +56,130 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) 
 
     if (!changed || rowCount() == 0) return;
 
-    // The avatar is looked up by the resolved name, so both roles move together.
-    emit dataChanged(index(0), index(rowCount() - 1), {UsernameRole, ProfilePictureRole});
+    // Mentions and reply previews name people too, so they are redone with the rest.
+    markupCache_.clear();
+    emit dataChanged(index(0), index(rowCount() - 1),
+                     {UsernameRole, ProfilePictureRole, DisplayContentRole, MentionSpansRole, ReplyPreviewRole});
+}
+
+void UiMessageModel::setOwnUserId(quint64 userId) {
+    if (ownUserId_ == userId) return;
+    ownUserId_ = userId;
+    markupCache_.clear();
+    if (rowCount() > 0)
+        emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
+}
+
+QString UiMessageModel::nameForUserId(quint64 userId) const {
+    const QString name = currentNameByUserId_.value(userId);
+    return name.isEmpty() ? tr("label.unknownUser") : name;
+}
+
+const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) const {
+    const QString key = msg.id() + QChar(0) + msg.content();
+    auto it = markupCache_.constFind(key);
+    if (it != markupCache_.constEnd()) return *it;
+
+    Markup m;
+    m.replyRef = MessageMarkup::replyRef(msg.content());
+    m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
+    const QString body = MessageMarkup::body(msg.content());
+    const auto rendered = MessageMarkup::render(body, [this](quint64 id) { return nameForUserId(id); });
+    m.display = rendered.text;
+    for (const auto& mention : rendered.mentions) {
+        m.spans.append(QPoint(mention.start, mention.length));
+        if (ownUserId_ != 0 && mention.userId == ownUserId_) m.mentionsMe = true;
+    }
+    return *markupCache_.insert(key, m);
+}
+
+QVariantMap UiMessageModel::replyPreviewFor(const QString& ref) const {
+    QVariantMap preview;
+
+    const Message* parent = nullptr;
+    const int row = rowForMessageId(ref);
+    if (row >= 0) parent = &m_messages[row];
+    else if (auto it = referenced_.constFind(ref); it != referenced_.constEnd()) parent = &it.value();
+
+    if (!parent) {
+        const bool gone = repliesResolveLocally_ || missingRefs_.contains(ref);
+        preview["state"] = gone ? QStringLiteral("deleted") : QStringLiteral("pending");
+        return preview;
+    }
+    if (parent->deleted()) {
+        preview["state"] = QStringLiteral("deleted");
+        return preview;
+    }
+
+    const QString author = displayNameFor(*parent);
+    preview["state"]   = QStringLiteral("ready");
+    preview["author"]  = author;
+    preview["excerpt"] = MessageMarkup::excerpt(parent->content(),
+                                                [this](quint64 id) { return nameForUserId(id); }, 120);
+    preview["avatar"]  = profilePictureCache.value(author);
+    return preview;
+}
+
+void UiMessageModel::notifyReplyPreviewsChanged() {
+    if (rowCount() > 0)
+        emit dataChanged(index(0), index(rowCount() - 1), {ReplyPreviewRole});
+}
+
+void UiMessageModel::setRepliesResolveLocally(bool local) {
+    if (repliesResolveLocally_ == local) return;
+    repliesResolveLocally_ = local;
+    notifyReplyPreviewsChanged();
+}
+
+void UiMessageModel::addReferencedMessages(const QList<Message>& messages) {
+    if (messages.isEmpty()) return;
+    for (const Message& m : messages) {
+        if (m.id().isEmpty()) continue;
+        referenced_.insert(m.id(), m);
+        missingRefs_.remove(m.id());
+    }
+    notifyReplyPreviewsChanged();
+}
+
+QString UiMessageModel::referencedChannelId(const QString& messageId) const {
+    auto it = referenced_.constFind(messageId);
+    return it == referenced_.constEnd() ? QString() : it->channelId();
+}
+
+void UiMessageModel::markReferencesMissing(const QStringList& ids) {
+    if (ids.isEmpty()) return;
+    for (const QString& id : ids) missingRefs_.insert(id);
+    notifyReplyPreviewsChanged();
+}
+
+QStringList UiMessageModel::unresolvedReplyRefs() const {
+    QSet<QString> wanted;
+    for (const Message& msg : m_messages) {
+        const QString ref = markupFor(msg).replyRef;
+        if (ref.isEmpty() || wanted.contains(ref)) continue;
+        if (rowForMessageId(ref) >= 0 || referenced_.contains(ref) || missingRefs_.contains(ref)) continue;
+        wanted.insert(ref);
+    }
+    return wanted.values();
+}
+
+int UiMessageModel::rowForMessageId(const QString& messageId) const {
+    if (messageId.isEmpty()) return -1;
+    if (rowIndexDirty_) {
+        rowById_.clear();
+        for (int i = 0; i < m_messages.size(); ++i)
+            if (!m_messages[i].id().isEmpty()) rowById_.insert(m_messages[i].id(), i);
+        rowIndexDirty_ = false;
+    }
+    return rowById_.value(messageId, -1);
+}
+
+QString UiMessageModel::newestMessageId() const {
+    for (int i = m_messages.size() - 1; i >= 0; --i) {
+        const QString id = m_messages[i].id();
+        if (!id.isEmpty() && !id.startsWith(QStringLiteral("divider-"))) return id;
+    }
+    return {};
 }
 
 void UiMessageModel::setProfilePictureCache(const QMap<QString, QString>& cache) {
@@ -88,6 +215,15 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case EditedRole:     return msg.edited();
     case DeletedRole:    return msg.deleted();
     case AuthorRoleRole: return msg.authorRole();
+    case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
+    case DisplayContentRole: return markupFor(msg).display;
+    case MentionSpansRole:   return markupFor(msg).spans;
+    case MentionsMeRole:     return markupFor(msg).mentionsMe;
+    case ReplyRefRole:       return markupFor(msg).replyRef;
+    case ReplyPreviewRole: {
+        const QString ref = markupFor(msg).replyRef;
+        return ref.isEmpty() ? QVariant() : QVariant(replyPreviewFor(ref));
+    }
     default: return QVariant();
     }
 }
@@ -95,18 +231,25 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 void UiMessageModel::addMessage(const Message &msg) {
     beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size());
     m_messages.append(msg);
+    rowIndexDirty_ = true;
     endInsertRows();
 }
 
 void UiMessageModel::setMessages(const QList<Message> &messages) {
     beginResetModel();
     m_messages = messages;
+    rowIndexDirty_ = true;
+    markupCache_.clear();
     endResetModel();
 }
 
 void UiMessageModel::clear() {
     beginResetModel();
     m_messages.clear();
+    rowIndexDirty_ = true;
+    markupCache_.clear();
+    referenced_.clear();
+    missingRefs_.clear();
     endResetModel();
 }
 
@@ -153,7 +296,11 @@ void UiMessageModel::prependMessages(const QList<Message>& messages) {
     if (messages.isEmpty()) return;
     beginInsertRows(QModelIndex(), 0, messages.size() - 1);
     m_messages = messages + m_messages;
+    rowIndexDirty_ = true;
     endInsertRows();
+
+    // An older page can hold the parent of a reply already on screen.
+    notifyReplyPreviewsChanged();
 }
 
 void UiMessageModel::editMessage(const QString& messageId, const QString& newContent) {
@@ -163,9 +310,17 @@ void UiMessageModel::editMessage(const QString& messageId, const QString& newCon
             m_messages[i].setEdited(true);
             m_messages[i].setEditedAt(QDateTime::currentDateTime());
             QModelIndex idx = index(i);
-            emit dataChanged(idx, idx, {ContentRole, EditedRole});
+            emit dataChanged(idx, idx, {ContentRole, EditedRole, DisplayContentRole, MentionSpansRole,
+                                        MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
+            notifyReplyPreviewsChanged();
             return;
         }
+    }
+
+    if (auto it = referenced_.find(messageId); it != referenced_.end()) {
+        it->setContent(newContent);
+        it->setEdited(true);
+        notifyReplyPreviewsChanged();
     }
 }
 
@@ -175,15 +330,30 @@ void UiMessageModel::deleteMessage(const QString& messageId, bool hard) {
             if (hard) {
                 beginRemoveRows(QModelIndex(), i, i);
                 m_messages.removeAt(i);
+                rowIndexDirty_ = true;
+                missingRefs_.insert(messageId);
                 endRemoveRows();
             } else {
                 m_messages[i].setDeleted(true);
                 m_messages[i].setContent(QString());
                 QModelIndex idx = index(i);
-                emit dataChanged(idx, idx, {ContentRole, DeletedRole});
+                emit dataChanged(idx, idx, {ContentRole, DeletedRole, DisplayContentRole, MentionSpansRole,
+                                            MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
             }
+            notifyReplyPreviewsChanged();
             return;
         }
+    }
+
+    if (auto it = referenced_.find(messageId); it != referenced_.end()) {
+        if (hard) {
+            referenced_.erase(it);
+            missingRefs_.insert(messageId);
+        } else {
+            it->setDeleted(true);
+            it->setContent(QString());
+        }
+        notifyReplyPreviewsChanged();
     }
 }
 

@@ -42,9 +42,11 @@ namespace EmojiTextUtils {
      * @param width Wrap width in pixels.
      * @param scale Multiplier applied to the base point size for emoji runs.
      * @param overridePointSize An exact point size for emoji runs, or -1 to use @p scale.
+     * @param extraFormats Further styled runs, such as mentions, applied after the emoji ones.
      * @return The bounding size: the width, and the summed line heights.
      */
     QSize layoutText(QTextLayout &layout, const QString &text, const QFont &baseFont,
-                      int width, qreal scale = 1.5, qreal overridePointSize = -1.0);
+                      int width, qreal scale = 1.5, qreal overridePointSize = -1.0,
+                      const QVector<QTextLayout::FormatRange> &extraFormats = {});
 
 } // namespace EmojiTextUtils

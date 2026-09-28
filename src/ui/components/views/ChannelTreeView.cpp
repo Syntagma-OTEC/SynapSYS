@@ -1,4 +1,5 @@
 #include "ChannelTreeView.h"
+#include "UnreadBadge.h"
 
 #include <QPainter>
 #include <QStyleOptionViewItem>
@@ -24,10 +25,16 @@ void ChannelTreeView::drawRow(QPainter* painter,
 {
     QStyleOptionViewItem opt = options;
 
-    if (!index.parent().isValid()) {
+    const bool isCategory = !index.parent().isValid();
+    const int  mentions   = isCategory ? 0 : index.data(UnreadBadge::ChannelMentionCountRole).toInt();
+    const bool unread     = !isCategory && (mentions > 0 || index.data(UnreadBadge::ChannelUnreadRole).toBool());
+
+    if (isCategory || unread) {
         opt.font.setBold(true);
         opt.fontMetrics = QFontMetrics(opt.font);
     }
 
     QTreeView::drawRow(painter, opt, index);
+
+    UnreadBadge::paint(painter, opt.rect, mentions, opt.font);
 }

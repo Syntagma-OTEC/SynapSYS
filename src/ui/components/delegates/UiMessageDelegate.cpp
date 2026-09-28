@@ -3,6 +3,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QApplication>
 #include <QPainter>
+#include <QPainterPath>
 #include <QEvent>
 #include <QMouseEvent>
 #include <QSvgRenderer>
@@ -19,9 +20,18 @@ static const int BTN_SPACING = 2;
 static const int BAR_PAD     = 3;
 static const int ICON_SIZE   = 14;
 static const int CB_SIZE     = 20;
+static const int REPLY_STRIP = 20;   // the preview line itself
+static const int REPLY_SPACE = 28;   // what a reply reserves above its header, gap included
+static const int MAX_ACTIONS = 3;
 
 static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
 static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
+static const QLatin1String kReplyIcon(":/icons/assets/reply.svg");
+
+// Discord's mention yellow: a warm wash that reads in both themes.
+static const QColor kMentionWash(250, 168, 26);
+
+enum Action { ReplyAction = 0, EditAction = 1, DeleteAction = 2 };
 
 // --- Helpers ---
 
@@ -42,6 +52,22 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
     return roleCanTarget(roleFromString(currentRole_), roleFromString(authorRoleStr));
 }
 
+bool UiMessageDelegate::canReply(const QModelIndex& index) const {
+    if (index.data(UiMessageModel::DeletedRole).toBool()) return false;
+    return !index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
+}
+
+int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
+    // Right to left: reply, edit, delete. A missing action takes no slot, so the
+    // pill never has a gap in it.
+    const bool offered[MAX_ACTIONS] = { canReply(index), canEdit(index), canDelete(index) };
+    if (!offered[action]) return -1;
+    int slot = 0;
+    for (int a = 0; a < action; ++a)
+        if (offered[a]) ++slot;
+    return slot;
+}
+
 QRect UiMessageDelegate::actionSlotRect(const QRect& r, int slotFromRight) const {
     const int right = r.right() - BTN_MARGIN - BAR_PAD;
     const int x = right - (slotFromRight + 1) * BTN_SIZE - slotFromRight * BTN_SPACING;
@@ -49,19 +75,31 @@ QRect UiMessageDelegate::actionSlotRect(const QRect& r, int slotFromRight) const
 }
 
 QRect UiMessageDelegate::editButtonRect(const QRect& r, const QModelIndex& index) const {
-    if (!canEdit(index)) return {};
-    return actionSlotRect(r, 0);
+    const int slot = slotFor(index, EditAction);
+    return slot < 0 ? QRect() : actionSlotRect(r, slot);
 }
 
 QRect UiMessageDelegate::deleteButtonRect(const QRect& r, const QModelIndex& index) const {
-    if (!canDelete(index)) return {};
-    // Takes the outer slot only when there is no edit button to sit beside, so
-    // a row offering one action does not leave a gap where the other would be.
-    return actionSlotRect(r, canEdit(index) ? 1 : 0);
+    const int slot = slotFor(index, DeleteAction);
+    return slot < 0 ? QRect() : actionSlotRect(r, slot);
+}
+
+QRect UiMessageDelegate::replyButtonRect(const QRect& r, const QModelIndex& index) const {
+    const int slot = slotFor(index, ReplyAction);
+    return slot < 0 ? QRect() : actionSlotRect(r, slot);
+}
+
+QRect UiMessageDelegate::replyStripRect(const QRect& r, const QModelIndex& index) const {
+    if (index.data(UiMessageModel::ReplyRefRole).toString().isEmpty()) return {};
+    constexpr int padding       = 8;
+    constexpr int avatarSize    = 40;
+    constexpr int avatarSpacing = 12;
+    const int textX = r.left() + leftOffset() + padding + avatarSize + avatarSpacing;
+    return QRect(textX, r.top() + padding - 2, availableContentWidth(r), REPLY_STRIP);
 }
 
 QRect UiMessageDelegate::actionBarRect(const QRect& r, const QModelIndex& index) const {
-    const int buttons = (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
+    const int buttons = (canReply(index) ? 1 : 0) + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
     if (buttons == 0) return {};
 
     const int w = BAR_PAD * 2 + buttons * BTN_SIZE + (buttons - 1) * BTN_SPACING;
@@ -114,7 +152,13 @@ int UiMessageDelegate::availableContentWidth(const QRect& rect) const {
 
     int textX = rect.left() + leftOffset() + padding + avatarSize + avatarSpacing;
     return rect.width() - textX - padding
-           - (BAR_PAD * 2 + BTN_SIZE * 2 + BTN_SPACING + BTN_MARGIN + 8);
+           - (BAR_PAD * 2 + BTN_SIZE * MAX_ACTIONS + BTN_SPACING * (MAX_ACTIONS - 1) + BTN_MARGIN + 8);
+}
+
+QString UiMessageDelegate::displayedContent(const QModelIndex& index) const {
+    return index.data(UiMessageModel::DeletedRole).toBool()
+        ? tr("label.messageDeleted")
+        : index.data(UiMessageModel::DisplayContentRole).toString();
 }
 
 QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const {
@@ -124,26 +168,131 @@ QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool
 }
 
 UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QModelIndex& index, const QString& content,
-                                             const QFont& font, int availableWidth) const
+                                             const QFont& font, int availableWidth, const QColor& mentionColour,
+                                             const QColor& textColour) const
 {
+    const QColor mentionTextColour = QColor::fromRgbF(
+        textColour.redF()   * 0.65f + mentionColour.redF()   * 0.35f,
+        textColour.greenF() * 0.65f + mentionColour.greenF() * 0.35f,
+        textColour.blueF()  * 0.65f + mentionColour.blueF()  * 0.35f);
+
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
     const QString key = messageId + QLatin1Char('|') + QString::number(availableWidth);
 
+    // A tombstone shows a label, not its old mentions.
+    const QVariantList spans = index.data(UiMessageModel::DeletedRole).toBool()
+        ? QVariantList() : index.data(UiMessageModel::MentionSpansRole).toList();
+
+    QString signature = mentionColour.name(QColor::HexArgb) + textColour.name(QColor::HexArgb);
+    for (const QVariant& v : spans) {
+        const QPoint p = v.toPoint();
+        signature += QLatin1Char(',') + QString::number(p.x()) + QLatin1Char(':') + QString::number(p.y());
+    }
+
     if (CachedLayout* cached = m_layoutCache.object(key)) {
-        if (cached->content == content && cached->font == font)
+        if (cached->content == content && cached->font == font && cached->signature == signature)
             return cached;
+    }
+
+    // A mention is drawn on a wash of the accent colour, the way Discord marks
+    // one. The text itself is the text colour pulled towards the accent rather
+    // than the accent outright: on a red accent, red on red does not read.
+    QVector<QTextLayout::FormatRange> mentionFormats;
+    for (const QVariant& v : spans) {
+        const QPoint p = v.toPoint();
+        if (p.x() < 0 || p.y() <= 0 || p.x() + p.y() > content.size()) continue;
+        QColor wash = mentionColour;
+        wash.setAlpha(80);
+        QTextLayout::FormatRange fr;
+        fr.start  = p.x();
+        fr.length = p.y();
+        fr.format.setForeground(mentionTextColour);
+        fr.format.setBackground(wash);
+        fr.format.setFontWeight(QFont::DemiBold);
+        mentionFormats.append(fr);
     }
 
     auto* entry = new CachedLayout;
     entry->content = content;
+    entry->signature = signature;
     entry->font = font;
     entry->size = EmojiTextUtils::layoutText(
         entry->layout, content, font, availableWidth,
         1.35,
-        16.0
+        16.0,
+        mentionFormats
     );
     m_layoutCache.insert(key, entry);
     return entry;
+}
+
+void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionViewItem& option, const QRect& strip,
+                                        int avatarCentreX, const QVariantMap& preview) const
+{
+    const QColor text = option.palette.text().color();
+    QColor muted = text;
+    muted.setAlpha(150);
+    QColor line = text;
+    line.setAlpha(70);
+
+    const bool hovered = strip.contains(hoveredPos_);
+    const int midY = strip.center().y();
+
+    // The elbow Discord draws: up out of the avatar column, then across to the
+    // parent's name, so the eye follows it back to what is being answered.
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    QPainterPath elbow;
+    elbow.moveTo(avatarCentreX, strip.top() + REPLY_SPACE + 2);
+    elbow.lineTo(avatarCentreX, midY + 6);
+    elbow.quadTo(avatarCentreX, midY, avatarCentreX + 6, midY);
+    elbow.lineTo(strip.left() - 6, midY);
+    painter->setPen(QPen(line, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->setBrush(Qt::NoBrush);
+    painter->drawPath(elbow);
+    painter->restore();
+
+    QFont smallFont = option.font;
+    smallFont.setPointSize(std::max(7, option.font.pointSize() - 1));
+    QFont smallBold = smallFont;
+    smallBold.setBold(true);
+    QFont smallItalic = smallFont;
+    smallItalic.setItalic(true);
+
+    const QString state = preview.value(QStringLiteral("state")).toString();
+    int x = strip.left();
+
+    if (state != QLatin1String("ready")) {
+        painter->setFont(smallItalic);
+        painter->setPen(muted);
+        const QString label = state == QLatin1String("deleted")
+            ? tr("label.replyParentDeleted") : tr("label.replyParentLoading");
+        painter->drawText(QRect(x, strip.top(), strip.width(), strip.height()), Qt::AlignVCenter | Qt::AlignLeft, label);
+        return;
+    }
+
+    constexpr int miniAvatar = 16;
+    const QString author = preview.value(QStringLiteral("author")).toString();
+    const QString avatarB64 = preview.value(QStringLiteral("avatar")).toString();
+    if (!avatarB64.isEmpty()) {
+        const QPixmap pm = AvatarCache::instance().get(author, avatarB64, miniAvatar);
+        if (!pm.isNull())
+            painter->drawPixmap(QRect(x, midY - miniAvatar / 2, miniAvatar, miniAvatar), pm);
+    }
+    x += miniAvatar + 6;
+
+    painter->setFont(smallBold);
+    painter->setPen(hovered ? text : muted);
+    const QFontMetrics boldMetrics(smallBold);
+    const QString shownAuthor = boldMetrics.elidedText(author, Qt::ElideRight, strip.width() / 3);
+    painter->drawText(QRect(x, strip.top(), strip.right() - x, strip.height()), Qt::AlignVCenter | Qt::AlignLeft, shownAuthor);
+    x += boldMetrics.horizontalAdvance(shownAuthor) + 6;
+
+    painter->setFont(smallFont);
+    const QFontMetrics metrics(smallFont);
+    const QString excerpt = metrics.elidedText(preview.value(QStringLiteral("excerpt")).toString(),
+                                               Qt::ElideRight, std::max(0, strip.right() - x));
+    painter->drawText(QRect(x, strip.top(), strip.right() - x, strip.height()), Qt::AlignVCenter | Qt::AlignLeft, excerpt);
 }
 
 // --- Paint ---
@@ -173,9 +322,8 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const bool    isDeleted   = index.data(UiMessageModel::DeletedRole).toBool();
     const bool    isEdited    = index.data(UiMessageModel::EditedRole).toBool();
     const QString profileB64  = index.data(UiMessageModel::ProfilePictureRole).toString();
-    QString content = isDeleted
-        ? tr("label.messageDeleted")
-        : index.data(UiMessageModel::ContentRole).toString();
+    const bool    mentionsMe  = !isDeleted && index.data(UiMessageModel::MentionsMeRole).toBool();
+    const QString content     = displayedContent(index);
 
     const QRect rect = option.rect;
 
@@ -197,11 +345,35 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     int textX          = rect.left() + leftOffset() + padding + avatarSize + avatarSpacing;
     int availableWidth = availableContentWidth(rect);
 
-    CachedLayout* layout = ensureContentLayout(index, content, contentFont, availableWidth);
+    const QColor mentionColour = option.palette.highlight().color();
+    CachedLayout* layout = ensureContentLayout(index, content, contentFont, availableWidth, mentionColour,
+                                               option.palette.text().color());
     const QSize& contentSize = layout->size;
 
+    const QRect replyStrip = replyStripRect(rect, index);
+    const int replyHeight  = replyStrip.isNull() ? 0 : REPLY_SPACE;
+
     int avatarX = rect.left() + leftOffset() + padding;
-    int avatarY = rect.top() + padding;
+    int avatarY = rect.top() + padding + replyHeight;
+
+    // A message that names you is marked the whole way across, with a bar down
+    // its left edge, so it can be found again by scrolling past it.
+    if (mentionsMe) {
+        QColor wash = kMentionWash;
+        wash.setAlpha(30);
+        painter->fillRect(rect.adjusted(0, 1, 0, -1), wash);
+        painter->fillRect(QRect(rect.left(), rect.top() + 1, 3, rect.height() - 2), kMentionWash);
+    }
+
+    if (!flashedMessageId_.isEmpty() && flashedMessageId_ == messageId) {
+        QColor flash = option.palette.highlight().color();
+        flash.setAlpha(50);
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(flash);
+        painter->drawRoundedRect(rect.adjusted(4, 1, -4, -1), 6, 6);
+        painter->setRenderHint(QPainter::Antialiasing, false);
+    }
 
     // A faint wash under the row being pointed at, so the hover actions do not
     // float over nothing.
@@ -268,7 +440,11 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         }
     }
 
-    int y = rect.top() + padding;
+    if (!replyStrip.isNull())
+        paintReplyStrip(painter, option, replyStrip, avatarX + avatarSize / 2,
+                        index.data(UiMessageModel::ReplyPreviewRole).toMap());
+
+    int y = rect.top() + padding + replyHeight;
     int headerBaselineY = y + boldMetrics.capHeight();
     painter->setFont(boldFont);
     painter->setPen(option.palette.text().color());
@@ -331,6 +507,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
         drawBtn(deleteButtonRect(rect, index), kTrashIcon,  true);
         drawBtn(editButtonRect(rect, index),   kPencilIcon, false);
+        drawBtn(replyButtonRect(rect, index),  kReplyIcon,  false);
 
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
@@ -348,9 +525,7 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
         return QSize(option.rect.width(), 28);
     }
 
-    const QString content = index.data(UiMessageModel::DeletedRole).toBool()
-        ? tr("label.messageDeleted")
-        : index.data(UiMessageModel::ContentRole).toString();
+    const QString content = displayedContent(index);
 
     constexpr int padding     = 8;
     constexpr int spacing     = 6;
@@ -366,11 +541,13 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
         ? availableContentWidth(option.rect)
         : 300;
 
-    CachedLayout* layout = ensureContentLayout(index, content, contentFont, available);
+    CachedLayout* layout = ensureContentLayout(index, content, contentFont, available,
+                                               option.palette.highlight().color(), option.palette.text().color());
     const QSize& contentSize = layout->size;
 
-    int textHeight    = boldMetrics.height() + spacing + contentSize.height();
-    int messageHeight = std::max(avatarSize, textHeight) + 2 * padding;
+    const int replyHeight = index.data(UiMessageModel::ReplyRefRole).toString().isEmpty() ? 0 : REPLY_SPACE;
+    int textHeight    = replyHeight + boldMetrics.height() + spacing + contentSize.height();
+    int messageHeight = std::max(avatarSize + replyHeight, textHeight) + 2 * padding;
 
     return QSize(option.rect.width(), messageHeight - 4);
 }
@@ -388,6 +565,14 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             // should not mean hitting a twenty pixel box twenty times.
             if (bulkModeActive_) {
                 emit checkToggled(index);
+                return true;
+            }
+            if (replyButtonRect(option.rect, index).contains(me->pos())) {
+                emit replyRequested(index);
+                return true;
+            }
+            if (replyStripRect(option.rect, index).contains(me->pos())) {
+                emit replyPreviewClicked(index);
                 return true;
             }
             if (editButtonRect(option.rect, index).contains(me->pos())) {

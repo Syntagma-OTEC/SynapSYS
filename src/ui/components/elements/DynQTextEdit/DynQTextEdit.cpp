@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 #include <QDebug>
 #include <QTextBlock>
+#include <QListWidget>
 
 DynQTextEdit::DynQTextEdit(QWidget* parent)
     : QTextEdit(parent), emojiButton(new QPushButton(this)) {
@@ -67,12 +68,51 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     editBanner->setObjectName("editBanner");
     editBanner->hide();
 
+    bannerClose = new QToolButton(this);
+    bannerClose->setObjectName("bannerClose");
+    bannerClose->setText(QStringLiteral("\u2715"));
+    bannerClose->setToolTip(tr("tooltip.cancelBanner"));
+    bannerClose->setAutoRaise(true);
+    bannerClose->setFocusPolicy(Qt::NoFocus);
+    bannerClose->setCursor(Qt::PointingHandCursor);
+    // The banner sits on the accent colour in every theme, so the cross takes
+    // the accent's own foreground rather than the ordinary text colour.
+    bannerClose->setStyleSheet(
+        "QToolButton { color: palette(highlighted-text); background: transparent; border: none; }"
+        "QToolButton:hover { background: rgba(255, 255, 255, 40); border-radius: 3px; }");
+    bannerClose->hide();
+    connect(bannerClose, &QToolButton::clicked, this, &DynQTextEdit::bannerDismissed);
+
+    replyMentionToggle = new QToolButton(this);
+    replyMentionToggle->setObjectName("replyMentionToggle");
+    replyMentionToggle->setCheckable(true);
+    replyMentionToggle->setChecked(true);
+    replyMentionToggle->setAutoRaise(true);
+    replyMentionToggle->setFocusPolicy(Qt::NoFocus);
+    replyMentionToggle->setCursor(Qt::PointingHandCursor);
+    replyMentionToggle->setToolTip(tr("tooltip.replyMention"));
+    replyMentionToggle->setStyleSheet(
+        "QToolButton { color: palette(highlighted-text); background: transparent; border: none;"
+        "              font-weight: bold; padding: 0 4px; }"
+        "QToolButton:!checked { color: rgba(255, 255, 255, 140); font-weight: normal; }"
+        "QToolButton:hover { background: rgba(255, 255, 255, 40); border-radius: 3px; }");
+    replyMentionToggle->hide();
+    auto updateToggleText = [this] {
+        replyMentionToggle->setText(replyMentionToggle->isChecked() ? tr("label.replyMentionOn")
+                                                                    : tr("label.replyMentionOff"));
+        layoutOverlays();
+    };
+    connect(replyMentionToggle, &QToolButton::toggled, this, updateToggleText);
+    updateToggleText();
+
     connect(this, &QTextEdit::textChanged, this, [this] {
         updateGeometry();
         emit geometryAdjusted();
     });
 
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::checkForShortcodeCompletion);
+    connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::updateMentionPopup);
+    connect(this, &QTextEdit::cursorPositionChanged, this, &DynQTextEdit::updateMentionPopup);
 
     layoutOverlays();
 }
@@ -81,17 +121,18 @@ QSize DynQTextEdit::sizeHint() const {
     // The banner is added to every bound, the floor included. Leaving it out of
     // the floor let the text area collapse to a fraction of a line while an edit
     // was in progress, which is the one time the box has the least room anyway.
-    const int banner = editing_ ? kEditBannerHeight : 0;
+    const int banner = bannerShown() ? kEditBannerHeight : 0;
     const int h = document()->size().height() + 12 + banner;
     return QSize(width(), qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
 void DynQTextEdit::resizeEvent(QResizeEvent* e) {
     QTextEdit::resizeEvent(e);
     layoutOverlays();
+    positionMentionPopup();
 }
 
 void DynQTextEdit::layoutOverlays() {
-    const int top = editing_ ? kEditBannerHeight : 0;
+    const int top = bannerShown() ? kEditBannerHeight : 0;
 
     // Compared before setting: setViewportMargins relays out the scroll area,
     // and this runs from resizeEvent, so setting it unconditionally recurses.
@@ -111,10 +152,47 @@ void DynQTextEdit::layoutOverlays() {
     emojiButton->move(inner.right() - emojiButton->width() - kEmojiGap + 1,
                       areaTop + qMax(0, (band - emojiButton->height()) / 2));
 
-    if (editing_)
+    if (bannerShown()) {
+        const int closeSize = kEditBannerHeight - 4;
         editBanner->setGeometry(1, 1, width() - 2, kEditBannerHeight - 1);
+        bannerClose->setGeometry(width() - closeSize - 4, 2, closeSize, closeSize);
+        bannerClose->raise();
+
+        if (replyMentionToggle->isVisible()) {
+            const int w = replyMentionToggle->sizeHint().width();
+            replyMentionToggle->setGeometry(width() - closeSize - 4 - w - 6, 2, w, closeSize);
+            replyMentionToggle->raise();
+        }
+    }
 }
 void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
+    // While the autocomplete is open it owns the navigation keys, so Return
+    // picks a name rather than sending half a message.
+    if (mentionPopup_ && mentionPopup_->isVisible()) {
+        switch (e->key()) {
+            case Qt::Key_Up:
+            case Qt::Key_Down: {
+                const int step  = e->key() == Qt::Key_Down ? 1 : -1;
+                const int count = mentionPopup_->count();
+                mentionPopup_->setCurrentRow((mentionPopup_->currentRow() + step + count) % count);
+                e->accept();
+                return;
+            }
+            case Qt::Key_Tab:
+            case Qt::Key_Return:
+            case Qt::Key_Enter:
+                acceptMention();
+                e->accept();
+                return;
+            case Qt::Key_Escape:
+                hideMentionPopup();
+                e->accept();
+                return;
+            default:
+                break;
+        }
+    }
+
     if (e->key() == Qt::Key_Return && !(e->modifiers() & Qt::ShiftModifier)) {
         emit enterPressed();
         e->accept();
@@ -197,11 +275,103 @@ void DynQTextEdit::checkForShortcodeCompletion() {
 
 void DynQTextEdit::setEditingIndicatorVisible(bool visible) {
     editing_ = visible;
-    editBanner->setVisible(visible);
+    refreshBanner();
+}
+
+void DynQTextEdit::setReplyIndicator(const QString& author, bool offerMention) {
+    replyAuthor_ = author;
+    replyMentionOffered_ = !author.isEmpty() && offerMention;
+    replyMentionToggle->setChecked(true);
+    refreshBanner();
+}
+
+bool DynQTextEdit::replyMentionEnabled() const {
+    return replyMentionOffered_ && replyMentionToggle->isChecked();
+}
+
+void DynQTextEdit::refreshBanner() {
+    // An edit and a reply never overlap: starting one ends the other.
+    editBanner->setText(editing_ ? tr("label.editingIndicatorText")
+                                 : tr("label.replyingTo").arg(replyAuthor_));
+    editBanner->setVisible(bannerShown());
+    bannerClose->setVisible(bannerShown());
+    replyMentionToggle->setVisible(!editing_ && replyMentionOffered_);
 
     layoutOverlays();
     updateGeometry();
     emit geometryAdjusted();
+}
+
+void DynQTextEdit::setMentionCandidateProvider(std::function<QStringList()> provider) {
+    mentionCandidates_ = std::move(provider);
+}
+
+void DynQTextEdit::updateMentionPopup() {
+    if (!mentionCandidates_ || !hasFocus()) { hideMentionPopup(); return; }
+
+    const QTextCursor cursor = textCursor();
+    if (cursor.hasSelection()) { hideMentionPopup(); return; }
+
+    const QString before = cursor.block().text().left(cursor.positionInBlock());
+    static const QRegularExpression partial(QStringLiteral("(?:^|(?<=\\s))@([A-Za-z0-9._-]{0,32})$"));
+    const QRegularExpressionMatch m = partial.match(before);
+    if (!m.hasMatch()) { hideMentionPopup(); return; }
+
+    const QString typed = m.captured(1);
+    QStringList matches;
+    for (const QString& name : mentionCandidates_())
+        if (name.startsWith(typed, Qt::CaseInsensitive)) matches << name;
+    if (matches.isEmpty()) { hideMentionPopup(); return; }
+
+    matches.sort(Qt::CaseInsensitive);
+    if (matches.size() > 8) matches = matches.mid(0, 8);
+
+    if (!mentionPopup_) {
+        mentionPopup_ = new QListWidget(window());
+        mentionPopup_->setObjectName("mentionPopup");
+        mentionPopup_->setFocusPolicy(Qt::NoFocus);
+        mentionPopup_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        mentionPopup_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        connect(mentionPopup_, &QListWidget::itemClicked, this, [this] { acceptMention(); });
+    }
+
+    const QString previous = mentionPopup_->currentItem() ? mentionPopup_->currentItem()->text() : QString();
+    mentionPopup_->clear();
+    mentionPopup_->addItems(matches);
+    const int keep = matches.indexOf(previous);
+    mentionPopup_->setCurrentRow(keep >= 0 ? keep : 0);
+
+    // The lookbehind takes no width, so the match starts on the '@' itself.
+    mentionStart_ = cursor.block().position() + m.capturedStart(0);
+    positionMentionPopup();
+    mentionPopup_->show();
+    mentionPopup_->raise();
+}
+
+void DynQTextEdit::positionMentionPopup() {
+    if (!mentionPopup_) return;
+    const int rowHeight = mentionPopup_->count() > 0 ? mentionPopup_->sizeHintForRow(0) : fontMetrics().height() + 8;
+    const int rows = std::max(1, mentionPopup_->count());
+    const QSize size(240, rows * rowHeight + 4);
+    const QPoint topLeft = mapTo(window(), QPoint(0, 0));
+    mentionPopup_->setGeometry(topLeft.x(), topLeft.y() - size.height() - 2, size.width(), size.height());
+}
+
+void DynQTextEdit::acceptMention() {
+    if (!mentionPopup_ || !mentionPopup_->currentItem() || mentionStart_ < 0) { hideMentionPopup(); return; }
+
+    const QString name = mentionPopup_->currentItem()->text();
+    QTextCursor cursor = textCursor();
+    cursor.setPosition(mentionStart_);
+    cursor.setPosition(textCursor().position(), QTextCursor::KeepAnchor);
+    cursor.insertText(QLatin1Char('@') + name + QLatin1Char(' '), normalCharFormat());
+    setTextCursor(cursor);
+    hideMentionPopup();
+}
+
+void DynQTextEdit::hideMentionPopup() {
+    mentionStart_ = -1;
+    if (mentionPopup_) mentionPopup_->hide();
 }
 
 QSize DynQTextEdit::minimumSizeHint() const {

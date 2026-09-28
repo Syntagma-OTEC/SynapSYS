@@ -1,5 +1,6 @@
 #include "DmMessageController.h"
 
+#include <QGuiApplication>
 #include <QDateTime>
 #include <QDebug>
 #include <QStandardItem>
@@ -12,6 +13,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/utils/MessageMarkup.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/utils/DmMessageCrypto.h"
 #include "src/model/Message.h"
@@ -69,6 +71,12 @@ QString DmMessageController::usernameForUserId(const QString& userId) const {
     return userId;
 }
 
+QString DmMessageController::previewOf(const QString& plaintext) const {
+    return synapsys::utils::MessageMarkup::excerpt(plaintext, [this](quint64 id) {
+        return uiController_->getMessageModel()->nameForUserId(id);
+    }, 60);
+}
+
 void DmMessageController::sendDmMessage(const QString& toUserId, const QString& plaintext) {
     if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return;
 
@@ -104,7 +112,7 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
                 { ownUserId, toUserId, plaintext, timestampMs });
         }
 
-        emit lastMessagePreviewChanged(toUserId, plaintext.left(60), false);
+        emit lastMessagePreviewChanged(toUserId, previewOf(plaintext), false);
 
         if (toUserId == session_->currentDmPeerId()) {
             uiController_->getMessageModel()->addMessage(msg);
@@ -150,8 +158,11 @@ void DmMessageController::onDmMessageReceived(
                 { fromUserId, QString::number(session_->user().userId()), plaintext, timestampMs });
         }
 
-        bool isActive = (fromUserId == session_->currentDmPeerId());
-        emit lastMessagePreviewChanged(fromUserId, plaintext.left(60), !isActive);
+        // Open and in front: a conversation left open behind another window
+        // is not being read.
+        const bool isActive = (fromUserId == session_->currentDmPeerId());
+        const bool seen = isActive && QGuiApplication::applicationState() == Qt::ApplicationActive;
+        emit lastMessagePreviewChanged(fromUserId, previewOf(plaintext), !seen);
 
         if (isActive) {
             uiController_->getMessageModel()->addMessage(msg);

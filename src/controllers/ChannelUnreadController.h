@@ -1,0 +1,158 @@
+/**
+ * @file ChannelUnreadController.h
+ * @brief Which channels have something new, and how often they name you.
+ * @author SashexSRB
+ *
+ * The positions are kept by ReadStateStore on this machine. At login they go
+ * to the server in one query it answers and forgets; the answer is decrypted
+ * and counted here, which is the only place mentions can be seen at all.
+ * While logged in, every channel message that arrives updates the counts,
+ * and the open channel is marked read as long as the window is in front.
+ */
+
+#pragma once
+
+#include <QHash>
+#include <QJsonArray>
+#include <QObject>
+#include <QString>
+#include <memory>
+
+#include "src/model/Message.h"
+#include "src/model/User.h"
+
+class QTimer;
+
+namespace synapsys::session { class ClientSession; }
+namespace synapsys::network { class SocketManager; class ReadStateStore; }
+
+QT_BEGIN_NAMESPACE
+namespace Ui { class MainWindow; }
+QT_END_NAMESPACE
+
+namespace synapsys::controller {
+
+    class MessageController;
+    class UiController;
+
+    /**
+     * @class ChannelUnreadController
+     * @brief Keeps the channel list's bold names and mention pills up to date.
+     */
+    class ChannelUnreadController : public QObject {
+        Q_OBJECT
+    public:
+        /**
+         * @brief Builds the controller.
+         * @param ui Qt Designer UI pointer for direct widget access.
+         * @param uiController Owns the channel and message models.
+         * @param messageController Parses server frames and emits application events.
+         * @param socketManager The connection to the server.
+         * @param session The per-login session state.
+         * @param parent Qt parent object.
+         */
+        ChannelUnreadController(Ui::MainWindow*         ui,
+                                UiController*           uiController,
+                                MessageController*      messageController,
+                                network::SocketManager* socketManager,
+                                session::ClientSession* session,
+                                QObject*                parent = nullptr);
+
+        /** @brief Destroys the controller, saving any position not yet written. */
+        ~ChannelUnreadController() override;
+
+        /** @brief Connects to the models and the message controller. Call once. */
+        void connectSignals();
+
+    public slots:
+        /** @brief Saves and forgets everything, at logout. */
+        void reset();
+
+        /** @brief Marks the open channel read up to its newest loaded message. */
+        void markCurrentChannelRead();
+
+    private slots:
+        /**
+         * @brief Opens the positions saved for the account that logged in.
+         * @param user The account.
+         */
+        void onLoggedIn(const synapsys::model::User& user);
+
+        /**
+         * @brief Asks what arrived in every channel since it was last read.
+         * @param structure Categories with their channels, as the server sent them.
+         */
+        void onChannelsLoaded(const QJsonArray& structure);
+
+        /**
+         * @brief Counts what the unread query found.
+         * @param channels Per channel: channelId, newestId, messages, more.
+         */
+        void onUnreadStateReceived(const QJsonArray& channels);
+
+        /**
+         * @brief Counts one live message, or marks it read if its channel is on screen.
+         * @param message The message, still encrypted.
+         */
+        void onChannelMessageArrived(const synapsys::model::Message& message);
+
+    private:
+        /**
+         * @struct Unread
+         * @brief One channel's state.
+         */
+        struct Unread {
+            bool unread   = false; ///< Something arrived since the last read.
+            int  mentions = 0;     ///< How many of those name the logged-in account.
+        };
+
+        /**
+         * @brief Whether a channel is being looked at right now.
+         * @param channelId The channel.
+         * @return true if it is open and the window is in front.
+         */
+        bool isBeingRead(const QString& channelId) const;
+
+        /**
+         * @brief Whether a message names the logged-in account.
+         * @param message The message, still encrypted.
+         * @return true if it does.
+         */
+        bool mentionsMe(const synapsys::model::Message& message) const;
+
+        /**
+         * @brief Clears a channel and moves its position.
+         * @param channelId The channel.
+         * @param messageId The newest message now read, empty to only clear the badge.
+         */
+        void markRead(const QString& channelId, const QString& messageId);
+
+        /**
+         * @brief Copies one channel's state onto its row in the channel list.
+         * @param channelId The channel.
+         */
+        void applyToTree(const QString& channelId);
+
+        /** @brief Copies every channel's state onto the channel list, after it is rebuilt. */
+        void applyAllToTree();
+
+        /** @brief Writes the positions shortly, once a burst of reads has settled. */
+        void scheduleSave();
+
+        Ui::MainWindow*         ui_;
+        UiController*           uiController_;
+        MessageController*      messageController_;
+        network::SocketManager* socketManager_;
+        session::ClientSession* session_;
+
+        /** @brief State per channel id; a channel with no entry has nothing new. */
+        QHash<QString, Unread> unread_;
+
+        /** @brief This account's positions, open while logged in. */
+        std::unique_ptr<network::ReadStateStore> store_;
+
+        /** @brief Debounces writes of the positions. */
+        QTimer* saveTimer_ = nullptr;
+    };
+
+}

@@ -271,6 +271,9 @@ void MessageController::handleChatMessage(const QJsonObject& obj) {
         QJsonObject msgObj = obj["message"].toObject();
         Message msg = Message::fromJsonObject(msgObj);
 
+        if (!msg.channelId().isEmpty())
+            emit channelMessageArrived(msg);
+
         if (msg.channelId() == currentChannelId || msg.channelId().isEmpty()) {
             emit chatMessageReceived(msg);
         }
@@ -317,6 +320,31 @@ void MessageController::handleChannelHistory(const QJsonObject& obj) {
         emit olderMessagesReceived(channelId, messages, hasMore);
     else
         emit channelHistoryReceived(channelId, messages);
+}
+
+void MessageController::handleUnreadResponse(const QJsonObject& obj) {
+    if (obj.contains("error")) {
+        qWarning() << "Unread query refused:" << obj["error"].toString();
+        return;
+    }
+    emit unreadStateReceived(obj["channels"].toArray());
+}
+
+void MessageController::handleLookupResponse(const QJsonObject& obj) {
+    if (obj.contains("error")) {
+        qWarning() << "Message lookup refused:" << obj["error"].toString();
+        return;
+    }
+
+    QVector<Message> messages;
+    for (const auto& v : obj["messages"].toArray())
+        if (v.isObject()) messages.append(Message::fromJsonObject(v.toObject()));
+
+    QStringList missing;
+    for (const auto& v : obj["missing"].toArray())
+        missing << v.toString();
+
+    emit messagesLookedUp(messages, missing);
 }
 
 void MessageController::handleUserStatusUpdate(const QJsonObject& obj) {
@@ -700,6 +728,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_MSG_EDIT_BROADCAST:          handleMessageEditBroadcast(obj); break;
     case MAGIC_MSG_DELETE_BROADCAST:        handleMessageDeleteBroadcast(obj); break;
     case MAGIC_CHANNEL_HISTORY:             handleChannelHistory(obj); break;
+    case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
+    case MAGIC_MSG_LOOKUP_RESPONSE:         handleLookupResponse(obj); break;
     case MAGIC_USER_STATUS_UPDATE:          handleUserStatusUpdate(obj); break;
     case MAGIC_USER_LIST_UPDATE:            handleUserListUpdate(obj); break;
     case MAGIC_AVATAR_RESPONSE:             handleAvatarResponse(obj); break;

@@ -1,0 +1,134 @@
+/**
+ * @file MessageMarkup.h
+ * @brief The small markup a message's text carries for mentions and replies.
+ * @author SashexSRB
+ *
+ * Both live inside the text itself, so they are encrypted with it: NCCrypt in
+ * a channel, the ratchet in a DM. The server stores and relays nothing it
+ * could read about who mentioned or replied to whom.
+ *
+ * A mention is `<@userId>`. It names the account, not the name, so a rename
+ * shows up in every message at once and a mention cannot go stale. A reply is
+ * one `<reply:id>` header at the very start of the text, where id is the
+ * parent's message id in a channel and its timestamp in a DM. A reply that
+ * notifies the parent's author says so in the header, `<reply:id@userId>`,
+ * the way Discord's "mention on reply" does. A client that predates this
+ * shows all of it as it is, which is readable.
+ */
+
+#pragma once
+
+#include <QSet>
+#include <QString>
+#include <QVector>
+#include <functional>
+
+namespace synapsys::utils::MessageMarkup {
+
+    /**
+     * @struct Mention
+     * @brief One mention in rendered text.
+     */
+    struct Mention {
+        int     start  = 0; ///< Offset of the '@' in the rendered text.
+        int     length = 0; ///< Length of "@name".
+        quint64 userId = 0; ///< The account mentioned.
+    };
+
+    /**
+     * @struct Rendered
+     * @brief Text as it is shown, with where its mentions are.
+     */
+    struct Rendered {
+        QString          text;     ///< Mentions replaced by "@name".
+        QVector<Mention> mentions; ///< One entry per mention, in order.
+    };
+
+    /** @brief Resolves a user id to the name to show; the caller supplies any fallback. */
+    using NameForId = std::function<QString(quint64)>;
+
+    /** @brief Resolves a typed name to a user id, 0 if there is no such user. */
+    using IdForName = std::function<quint64(const QString&)>;
+
+    /**
+     * @brief The reply reference at the start of a message.
+     * @param text The message text, markup included.
+     * @return The parent's id, empty if this is not a reply.
+     */
+    QString replyRef(const QString& text);
+
+    /**
+     * @brief Who a reply notifies, if anyone.
+     * @param text The message text, markup included.
+     * @return The parent's author when the reply mentions them, otherwise 0.
+     */
+    quint64 replyPing(const QString& text);
+
+    /**
+     * @brief The message text without its reply header.
+     * @param text The message text, markup included.
+     * @return Everything after the header, or @p text if there is none.
+     */
+    QString body(const QString& text);
+
+    /**
+     * @brief Puts a reply header in front of a body.
+     * @param ref The parent's id; empty for no header.
+     * @param body The text after it.
+     * @param pingUserId The parent's author to notify, 0 for a quiet reply.
+     * @return The combined text.
+     */
+    QString withReply(const QString& ref, const QString& body, quint64 pingUserId = 0);
+
+    /**
+     * @brief Whether a message names an account, in its body or by replying with a mention.
+     * @param text The message text, markup included.
+     * @param userId The account.
+     * @return true if it does.
+     */
+    bool mentions(const QString& text, quint64 userId);
+
+    /**
+     * @brief Turns typed "@name" into mention tokens.
+     *
+     * Only names that resolve are turned; anything else is left as typed.
+     *
+     * @param text What the user typed.
+     * @param idForName Name lookup.
+     * @return The text with tokens in place of the names that resolved.
+     */
+    QString encodeMentions(const QString& text, const IdForName& idForName);
+
+    /**
+     * @brief Turns mention tokens back into "@name", for editing.
+     * @param body The body, without a reply header.
+     * @param nameForId Id lookup.
+     * @return The text as the user would have typed it.
+     */
+    QString decodeMentions(const QString& body, const NameForId& nameForId);
+
+    /**
+     * @brief The text to show, and where its mentions are.
+     * @param body The body, without a reply header.
+     * @param nameForId Id lookup.
+     * @return The rendered text and its mention spans.
+     */
+    Rendered render(const QString& body, const NameForId& nameForId);
+
+    /**
+     * @brief Every account a body mentions.
+     * @param body The body, without a reply header.
+     * @return The user ids, once each.
+     */
+    QSet<quint64> mentionedUsers(const QString& body);
+
+    /**
+     * @brief A one-line excerpt, for a reply preview or a conversation list.
+     * @param text The message text, markup included.
+     * @param nameForId Id lookup.
+     * @param maxChars Longest excerpt returned, before the ellipsis.
+     * @return The excerpt, with line breaks folded to spaces.
+     */
+    QString excerpt(const QString& text, const NameForId& nameForId, int maxChars);
+
+}

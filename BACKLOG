@@ -1,61 +1,15 @@
 === Features ===
 
-Mentions (@user), channels only.
+Mention follow-ups.
 
-Wire format matters more than the UI here. Store the mentioned userId,
-not the name — usernames are mutable, and a mention rendered from a
-stored string goes stale the moment someone renames, which is exactly
-the class of bug UiMessageModel::displayNameFor was added to kill.
-Render the current name at paint time from the same map.
-
-Deliberately not in DMs: with one person on the other end there is
-nobody to disambiguate. That also keeps this a single server-side
-feature — the server cannot read DM content, so DM mentions would have
-meant a second, client-side implementation of the same thing, plus a
-decision about the mailbox queue for offline delivery.
-
-Needs: a mentions array on the message, highlight rendering, and an
-unread or badge signal for channels. The last one does not exist yet —
-only DM conversations track unread today — so it comes along with this
-whether or not it was wanted.
-
-Two things make it cheaper than it looks. Message::fromJsonObject
-defaults every missing field, so the new field is additive and old and
-new clients interoperate. And EmojiTextUtils::layoutText already hands
-QTextLayout::setFormats a list of ranges for the emoji, so styled runs
-inside a message are a solved problem; mentions are more ranges.
-
-The composer is shared with DMs, so the autocomplete has to know not to
-offer itself there. UiMessageDelegate already carries isDmContext_, so
-there is a precedent for threading that through.
-
-Smallest useful slice: model field, server parse, highlight rendering,
-autocomplete. Badging after.
-
-
-Replies to messages.
-
-A parentMessageId on the message, a quoted preview above the body, and
-click-to-jump to the parent.
-
-Edge cases worth deciding up front rather than discovering:
-- parent deleted — keep the reply and show "message deleted", or orphan it
-- parent moved by bulk move — the reply and its parent end up in
-  different channels unless replies move with the parent
-- parent outside the loaded history window — the preview needs the
-  parent's content stored on the reply, or a fetch by id. Storing it
-  means the preview goes stale when the parent is edited
-- DMs need the same field in DmHistoryStore, which is a local format
-  change and therefore a migration. The concrete reason: those records
-  have no id at all. DmHistoryStore keys everything on timestampMs,
-  which is how editMessageRecord and deleteMessageRecord find rows, so
-  there is nothing stable for a parentMessageId to point at until one
-  is added
-
-Larger than mentions, and more of the cost is in the decisions above
-than in the code. Worth doing after mentions: that lands "reference a
-message by id and render it from current data", which is most of what a
-reply preview needs.
+Mentions and replies live inside the encrypted text (<@userId>, and a
+leading <reply:id>), so the server holds no plaintext record of who
+mentioned or replied to whom. Left out of the first cut:
+- @everyone / @here, and role mentions once the role system exists.
+- DM unread counts are per session plus whatever the mailbox delivers at
+  login; a count left unread at quit is gone after a restart. Persisting
+  it would be one more local file, sealed like the DM history.
+- mention and reply tokens show raw in clients older than this change.
 
 
 === Housekeeping ===

@@ -152,6 +152,13 @@ private:
      * @return Their username, or the id itself if the roster has no entry.
      */
     QString usernameForUserId(const QString& userId) const;
+
+    /**
+     * @brief The conversation-list preview for a message.
+     * @param plaintext The message text, markup included.
+     * @return One line, reply header removed and mentions named.
+     */
+    QString previewOf(const QString& plaintext) const;
 };
 
 } // namespace synapsys::controller

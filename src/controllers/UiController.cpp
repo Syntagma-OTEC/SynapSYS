@@ -243,6 +243,13 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
         bool isAdmin  = currentRole_ == "administrator";
         bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
+        bool divider  = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
+
+        if (!deleted && !divider && ui->inputMessage->isEnabled())
+            menu.addAction(
+                QCoreApplication::translate("UiController", "contextAction.replyMessage.text"),
+                [=]{ emit replyMessageRequested(index); }
+            );
 
         if (!deleted && isOwn)
             menu.addAction(

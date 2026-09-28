@@ -20,7 +20,7 @@ public:
         PeerUserIdRole = Qt::UserRole + 1, ///< The peer's user id.
         PeerUsernameRole,                  ///< The peer's display name.
         LastMessagePreviewRole,            ///< Text shown under the name.
-        UnreadRole,                        ///< Whether the row is marked unread.
+        UnreadCountRole,                   ///< How many messages arrived unseen, as an int.
         SessionStateRole,                  ///< Whether the session is pending or active.
         EphemeralRole,                     ///< Whether the conversation keeps no history.
         VerifiedRole                       ///< Whether the safety number was confirmed.
@@ -58,12 +58,13 @@ public:
      * @brief Updates the preview line under a conversation's name.
      * @param peerUserId The conversation to update.
      * @param preview The text to show.
-     * @param markUnread Whether to mark the row unread as well.
+     * @param markUnread true to count the message as unseen; false, for one you
+     *        sent or are looking at, clears the count.
      */
     void setLastMessagePreview(const QString& peerUserId, const QString& preview, bool markUnread);
 
     /**
-     * @brief Clears a conversation's unread mark.
+     * @brief Clears a conversation's unread count.
      * @param peerUserId The conversation to clear.
      */
     void clearUnread(const QString& peerUserId);
