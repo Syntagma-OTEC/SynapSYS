@@ -1,4 +1,5 @@
 #include "MessageMarkup.h"
+#include "src/model/Role.h"
 
 #include <QRegularExpression>
 
@@ -11,7 +12,7 @@ namespace {
     }
 
     const QRegularExpression& mentionToken() {
-        static const QRegularExpression re(QStringLiteral("<@([0-9]{1,20})>"));
+        static const QRegularExpression re(QStringLiteral("<@([0-9]{1,20}|everyone|here)>"));
         return re;
     }
 
@@ -52,16 +53,25 @@ bool mentions(const QString& text, quint64 userId) {
     return replyPing(text) == userId || mentionedUsers(body(text)).contains(userId);
 }
 
-QString encodeMentions(const QString& text, const IdForName& idForName) {
+QString encodeMentions(const QString& text, const IdForName& idForName, bool allowEveryone) {
     QString out;
     int last = 0;
     auto it = typedMention().globalMatch(text);
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
-        const quint64 id = idForName ? idForName(m.captured(1)) : 0;
-        if (id == 0) continue;
+        const QString word = m.captured(1);
+
+        QString token;
+        if (allowEveryone && (word == QLatin1String("everyone") || word == QLatin1String("here"))) {
+            token = QStringLiteral("<@") + word + QLatin1Char('>');
+        } else {
+            const quint64 id = idForName ? idForName(word) : 0;
+            if (id == 0) continue;
+            token = QStringLiteral("<@") + QString::number(id) + QLatin1Char('>');
+        }
+
         out += text.mid(last, m.capturedStart(0) - last);
-        out += QStringLiteral("<@") + QString::number(id) + QLatin1Char('>');
+        out += token;
         last = m.capturedEnd(0);
     }
     out += text.mid(last);
@@ -78,13 +88,24 @@ Rendered render(const QString& body, const NameForId& nameForId) {
     auto it = mentionToken().globalMatch(body);
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
-        bool ok = false;
-        const quint64 id = m.captured(1).toULongLong(&ok);
-        if (!ok || id == 0) continue;
+        const QString target = m.captured(1);
+
+        Mention mention;
+        QString shown;
+        if (target == QLatin1String("everyone") || target == QLatin1String("here")) {
+            mention.kind = target == QLatin1String("everyone") ? Mention::Kind::Everyone : Mention::Kind::Here;
+            shown = QLatin1Char('@') + target;
+        } else {
+            bool ok = false;
+            mention.userId = target.toULongLong(&ok);
+            if (!ok || mention.userId == 0) continue;
+            shown = QLatin1Char('@') + (nameForId ? nameForId(mention.userId) : QString());
+        }
 
         r.text += body.mid(last, m.capturedStart(0) - last);
-        const QString shown = QLatin1Char('@') + (nameForId ? nameForId(id) : QString());
-        r.mentions.append({ static_cast<int>(r.text.size()), static_cast<int>(shown.size()), id });
+        mention.start  = static_cast<int>(r.text.size());
+        mention.length = static_cast<int>(shown.size());
+        r.mentions.append(mention);
         r.text += shown;
         last = m.capturedEnd(0);
     }
@@ -101,6 +122,19 @@ QSet<quint64> mentionedUsers(const QString& body) {
         if (ok && id != 0) ids.insert(id);
     }
     return ids;
+}
+
+bool mentionsEveryone(const QString& body) {
+    return body.contains(QLatin1String("<@everyone>"));
+}
+
+bool mentionsHere(const QString& body) {
+    return body.contains(QLatin1String("<@here>"));
+}
+
+bool mayMentionEveryone(const QString& authorRole) {
+    using namespace synapsys::model;
+    return roleAtLeast(roleFromString(authorRole), Role::Moderator);
 }
 
 QString excerpt(const QString& text, const NameForId& nameForId, int maxChars) {

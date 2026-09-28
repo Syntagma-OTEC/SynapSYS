@@ -86,6 +86,12 @@ public:
     void setUserNames(const QHash<quint64, QString>& namesByUserId);
 
     /**
+     * @brief Supplies channel names, for a reply whose parent now lives in another channel.
+     * @param namesById Channel name per channel id.
+     */
+    void setChannelNames(const QHash<QString, QString>& namesById);
+
+    /**
      * @brief Records who is logged in, so a mention of them can be told apart.
      * @param userId The logged-in account's user id, 0 when logged out.
      */
@@ -260,9 +266,14 @@ private:
     /**
      * @brief The preview of a reply's parent.
      * @param ref The parent's id.
-     * @return Keys: state ("ready", "deleted" or "pending"), author, excerpt, avatar.
+     * @param replyChannelId The channel the reply itself is in.
+     * @return Keys: state ("ready", "deleted" or "pending"), author, excerpt, avatar,
+     *         and channel when the parent is somewhere other than the reply.
      */
-    QVariantMap replyPreviewFor(const QString& ref) const;
+    QVariantMap replyPreviewFor(const QString& ref, const QString& replyChannelId) const;
+
+    /** @brief Channel name per id; see setChannelNames(). */
+    QHash<QString, QString> channelNames_;
 
     /** @brief Tells the views every reply preview may have changed. */
     void notifyReplyPreviewsChanged();

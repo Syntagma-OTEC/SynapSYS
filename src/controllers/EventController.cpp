@@ -332,6 +332,12 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
     ui->channelTree->expandAll();
 
+    QHash<QString, QString> channelNames;
+    for (const auto& catVal : channelsArray)
+        for (const auto& chVal : catVal.toObject()["channels"].toArray())
+            channelNames.insert(chVal.toObject()["id"].toString(), chVal.toObject()["name"].toString());
+    uiController->getMessageModel()->setChannelNames(channelNames);
+
     // A channel deleted while open is left unselected here; ChannelController
     // notices once the tree is in and moves on to another.
     if (open != 0) selectChannelById(open);

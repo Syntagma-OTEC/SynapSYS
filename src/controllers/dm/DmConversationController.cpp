@@ -1,6 +1,8 @@
 #include "DmConversationController.h"
 
 #include <QGuiApplication>
+#include <QTimer>
+#include "src/network/DmUnreadStore.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
@@ -21,6 +23,7 @@
 using synapsys::model::Message;
 using synapsys::network::DmSessionStore;
 using synapsys::network::DmHistoryStore;
+using synapsys::network::DmUnreadStore;
 
 namespace synapsys::controller {
 
@@ -44,6 +47,52 @@ DmConversationController::DmConversationController(
     Q_ASSERT(ui_);
 
     ui_->dmConversationsView->setConversationsModel(model_);
+
+    unreadSaveTimer_ = new QTimer(this);
+    unreadSaveTimer_->setSingleShot(true);
+    connect(unreadSaveTimer_, &QTimer::timeout, this, [this] {
+        if (unreadLoaded_) DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_);
+    });
+}
+
+void DmConversationController::ensureUnreadLoaded() {
+    if (unreadLoaded_ || session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
+    unread_ = DmUnreadStore::load(session_->dmAccountId(), session_->dmMasterKey());
+    unreadLoaded_ = true;
+}
+
+void DmConversationController::syncUnread(const QString& peerUserId) {
+    ensureUnreadLoaded();
+    if (!unreadLoaded_) return;
+    const int count = model_->unreadCount(peerUserId);
+    if (unread_.value(peerUserId) == count) return;
+    if (count > 0) unread_.insert(peerUserId, count);
+    else           unread_.remove(peerUserId);
+    unreadSaveTimer_->start(1000);
+}
+
+bool DmConversationController::ensureRow(const QString& peerUserId) {
+    if (model_->hasConversation(peerUserId)) return true;
+    if (!DmSessionStore::exists(session_->dmAccountId(), peerUserId)) return false;
+
+    bool ephemeral = false;
+    try {
+        ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral;
+    } catch (const std::exception&) {
+        return false;
+    }
+    onConversationUpsertRequested(peerUserId, usernameForUserId(peerUserId),
+                                  DmConversationsModel::SessionState::Active, ephemeral);
+    return true;
+}
+
+void DmConversationController::resetUnreadState() {
+    if (unreadLoaded_ && unreadSaveTimer_->isActive()) {
+        unreadSaveTimer_->stop();
+        DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_);
+    }
+    unread_.clear();
+    unreadLoaded_ = false;
 }
 
 void DmConversationController::connectSignals() {
@@ -55,8 +104,10 @@ void DmConversationController::connectSignals() {
     // A conversation left open behind another window piles up a count; coming
     // back to it is reading it.
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
-        if (state == Qt::ApplicationActive && !session_->currentDmPeerId().isEmpty())
+        if (state == Qt::ApplicationActive && !session_->currentDmPeerId().isEmpty()) {
             model_->clearUnread(session_->currentDmPeerId());
+            syncUnread(session_->currentDmPeerId());
+        }
     });
 }
 
@@ -109,7 +160,16 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     session_->setCurrentDmPeerId(peerUserId);
     messageController_->setCurrentChannelId(QString());
 
+    // Opened from the users list, a stored conversation may have no row yet.
+    ensureRow(peerUserId);
+    for (int i = 0; i < model_->rowCount(); ++i) {
+        if (model_->item(i)->data(DmConversationsModel::PeerUserIdRole).toString() != peerUserId) continue;
+        ui_->dmConversationsView->setCurrentIndex(model_->index(i, 0));
+        break;
+    }
+
     model_->clearUnread(peerUserId);
+    syncUnread(peerUserId);
     uiController_->getMessageModel()->clear();
     uiController_->getMessageModel()->setRepliesResolveLocally(true);
 
@@ -185,7 +245,12 @@ void DmConversationController::refreshDmComposerState() {
 
 void DmConversationController::onConversationUpsertRequested(const QString& peerUserId, const QString& displayName,
                                                                DmConversationsModel::SessionState state, bool ephemeral) {
+    const bool isNew = !model_->hasConversation(peerUserId);
     model_->upsertConversation(peerUserId, displayName, state, ephemeral);
+
+    ensureUnreadLoaded();
+    if (isNew && unread_.value(peerUserId) > 0)
+        model_->setUnreadCount(peerUserId, unread_.value(peerUserId));
 }
 
 void DmConversationController::onConversationSessionStateChanged(const QString& peerUserId, DmConversationsModel::SessionState state) {
@@ -198,6 +263,7 @@ void DmConversationController::onConversationVerifiedChanged(const QString& peer
     
 void DmConversationController::onConversationRemoved(const QString& peerUserId) {
     model_->removeConversation(peerUserId);
+    if (unread_.remove(peerUserId) > 0) unreadSaveTimer_->start(1000);
     session_->clearEphemeralMessages(peerUserId);
     session_->clearEphemeralDividerShown(peerUserId);
     session_->clearPendingOutgoingDmMode(peerUserId);
@@ -210,6 +276,7 @@ void DmConversationController::onConversationRemoved(const QString& peerUserId) 
 
 void DmConversationController::onConversationDismissed(const QString& peerUserId) {
     model_->removeConversation(peerUserId);
+    if (unread_.remove(peerUserId) > 0) unreadSaveTimer_->start(1000);
     session_->clearEphemeralMessages(peerUserId);
     session_->clearEphemeralDividerShown(peerUserId);
     session_->clearPendingOutgoingDmMode(peerUserId);
@@ -236,7 +303,11 @@ void DmConversationController::onDmSessionEstablished(const QString& peerUserId,
 }
 
 void DmConversationController::onLastMessagePreviewChanged(const QString& peerUserId, const QString& preview, bool markUnread) {
+    // A message in a stored conversation with no row, from the mailbox at
+    // login for one, has to show up somewhere.
+    ensureRow(peerUserId);
     model_->setLastMessagePreview(peerUserId, preview, markUnread);
+    syncUnread(peerUserId);
 }
 
 void DmConversationController::onComposerRefreshNeeded(const QString& peerUserId) {
@@ -256,6 +327,9 @@ void DmConversationController::onDeleteHistoryRequested(const QString& peerUserI
 }
 
 void DmConversationController::onUsersRosterChanged() {
+    // Rows restored before the roster arrived were named by id.
+    for (const QString& peer : model_->peers())
+        model_->setPeerName(peer, usernameForUserId(peer));
     refreshDmComposerState();
 }
 

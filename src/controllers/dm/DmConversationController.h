@@ -14,6 +14,9 @@
 #include <QString>
 
 #include "src/ui/components/models/DmConversationsModel.h"
+#include <QHash>
+
+class QTimer;
 
 namespace synapsys::session { class ClientSession; }
 
@@ -59,6 +62,9 @@ public:
     DmConversationsModel* model() const { return model_; }
 
 public slots:
+    /** @brief Saves the unread counts and forgets them, at logout. */
+    void resetUnreadState();
+
     /**
      * @brief Shows a DM conversation in the message view.
      * @param peerUserId The conversation to open.
@@ -168,6 +174,31 @@ private:
 
     /** @brief Model backing the conversation list, owned here. */
     DmConversationsModel* model_;
+
+    /** @brief Unread count per peer, mirrored from the model so it outlives its rows. */
+    QHash<QString, int> unread_;
+
+    /** @brief Whether unread_ has been read from disk for this login. */
+    bool unreadLoaded_ = false;
+
+    /** @brief Debounces writes of the counts. */
+    QTimer* unreadSaveTimer_ = nullptr;
+
+    /** @brief Reads the saved counts once the vault is open, the first time they are needed. */
+    void ensureUnreadLoaded();
+
+    /**
+     * @brief Copies one conversation's count from the model and schedules a save.
+     * @param peerUserId The conversation.
+     */
+    void syncUnread(const QString& peerUserId);
+
+    /**
+     * @brief Adds a row for a stored conversation that has none yet.
+     * @param peerUserId The conversation.
+     * @return true if a row exists afterwards.
+     */
+    bool ensureRow(const QString& peerUserId);
 
     /**
      * @brief Appends a divider row to the message view.

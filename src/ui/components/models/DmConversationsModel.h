@@ -70,6 +70,40 @@ public:
     void clearUnread(const QString& peerUserId);
 
     /**
+     * @brief Whether a conversation has a row.
+     * @param peerUserId The conversation.
+     * @return true if it is in the list.
+     */
+    bool hasConversation(const QString& peerUserId) const;
+
+    /**
+     * @brief A conversation's unread count.
+     * @param peerUserId The conversation.
+     * @return The count, 0 if it has no row.
+     */
+    int unreadCount(const QString& peerUserId) const;
+
+    /**
+     * @brief Sets a conversation's unread count outright, as restored at login.
+     * @param peerUserId The conversation.
+     * @param count The count.
+     */
+    void setUnreadCount(const QString& peerUserId, int count);
+
+    /**
+     * @brief Renames a conversation, once the roster knows the peer's name.
+     * @param peerUserId The conversation.
+     * @param name The name to show.
+     */
+    void setPeerName(const QString& peerUserId, const QString& name);
+
+    /**
+     * @brief Every conversation in the list.
+     * @return Their peer user ids.
+     */
+    QStringList peers() const;
+
+    /**
      * @brief Drops a conversation's row.
      * @param peerUserId The conversation to remove.
      */

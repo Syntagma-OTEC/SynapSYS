@@ -117,6 +117,9 @@ QStringList ComposerController::mentionCandidates() const {
         }
     }
     names.removeDuplicates();
+
+    if (MessageMarkup::mayMentionEveryone(session_->user().role()))
+        names = QStringList{ QStringLiteral("everyone"), QStringLiteral("here") } + names;
     return names;
 }
 
@@ -137,7 +140,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
 
     const QString encoded = MessageMarkup::encodeMentions(typed, [&idByName](const QString& name) {
         return idByName.value(name.toLower(), 0);
-    });
+    }, MessageMarkup::mayMentionEveryone(session_->user().role()));
     return MessageMarkup::withReply(replyRef, encoded, replyPing);
 }
 

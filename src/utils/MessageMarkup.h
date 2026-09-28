@@ -12,8 +12,11 @@
  * one `<reply:id>` header at the very start of the text, where id is the
  * parent's message id in a channel and its timestamp in a DM. A reply that
  * notifies the parent's author says so in the header, `<reply:id@userId>`,
- * the way Discord's "mention on reply" does. A client that predates this
- * shows all of it as it is, which is readable.
+ * the way Discord's "mention on reply" does. `<@everyone>` and `<@here>`
+ * name everybody and everybody online. Whether those notify is decided by
+ * whoever reads them, from the author's role: the server cannot see them to
+ * enforce anything. A client that predates this shows all of it as it is,
+ * which is readable.
  */
 
 #pragma once
@@ -30,9 +33,13 @@ namespace synapsys::utils::MessageMarkup {
      * @brief One mention in rendered text.
      */
     struct Mention {
-        int     start  = 0; ///< Offset of the '@' in the rendered text.
-        int     length = 0; ///< Length of "@name".
-        quint64 userId = 0; ///< The account mentioned.
+        /** @brief What a mention names. */
+        enum class Kind { User, Everyone, Here };
+
+        int     start  = 0;          ///< Offset of the '@' in the rendered text.
+        int     length = 0;          ///< Length of "@name".
+        quint64 userId = 0;          ///< The account mentioned; 0 for everyone and here.
+        Kind    kind   = Kind::User; ///< Whom it names.
     };
 
     /**
@@ -92,12 +99,15 @@ namespace synapsys::utils::MessageMarkup {
      * @brief Turns typed "@name" into mention tokens.
      *
      * Only names that resolve are turned; anything else is left as typed.
+     * "@everyone" and "@here" are turned only for someone allowed to use them,
+     * and otherwise go through the name lookup like any other word.
      *
      * @param text What the user typed.
      * @param idForName Name lookup.
+     * @param allowEveryone Whether "@everyone" and "@here" become tokens.
      * @return The text with tokens in place of the names that resolved.
      */
-    QString encodeMentions(const QString& text, const IdForName& idForName);
+    QString encodeMentions(const QString& text, const IdForName& idForName, bool allowEveryone = false);
 
     /**
      * @brief Turns mention tokens back into "@name", for editing.
@@ -121,6 +131,32 @@ namespace synapsys::utils::MessageMarkup {
      * @return The user ids, once each.
      */
     QSet<quint64> mentionedUsers(const QString& body);
+
+    /**
+     * @brief Whether a body contains @everyone.
+     * @param body The body, without a reply header.
+     * @return true if it does.
+     */
+    bool mentionsEveryone(const QString& body);
+
+    /**
+     * @brief Whether a body contains @here.
+     * @param body The body, without a reply header.
+     * @return true if it does.
+     */
+    bool mentionsHere(const QString& body);
+
+    /**
+     * @brief Whether an author's @everyone and @here notify anyone.
+     *
+     * Moderators and administrators only. For anyone else they are ordinary
+     * words. The role is the one the server stamps on the message, so an
+     * author cannot claim a better one.
+     *
+     * @param authorRole The author's role name.
+     * @return true if theirs count.
+     */
+    bool mayMentionEveryone(const QString& authorRole);
 
     /**
      * @brief A one-line excerpt, for a reply preview or a conversation list.

@@ -1,0 +1,95 @@
+#include <QtTest>
+#include <sodium.h>
+
+#include "src/network/DmSessionStore.h"
+#include "src/network/DmUnreadStore.h"
+#include "src/network/LocalVault.h"
+#include "src/utils/DmRatchet.h"
+
+using synapsys::network::DmSessionStore;
+using synapsys::network::DmUnreadStore;
+using synapsys::network::LocalVault;
+
+class TestDmUnreadStore : public QObject {
+    Q_OBJECT
+
+    const QString kAccount = QStringLiteral("00112233445566778899AABBCCDDEEFF");
+
+    static QByteArray randomKey() {
+        QByteArray k(32, '\0');
+        randombytes_buf(k.data(), static_cast<size_t>(k.size()));
+        return k;
+    }
+
+    static synapsys::crypto::DmRatchet::State freshRatchetState() {
+        QByteArray secret(32, '\0');
+        randombytes_buf(secret.data(), 32);
+        QByteArray spkPub(crypto_scalarmult_BYTES, '\0'), spkPriv(crypto_scalarmult_SCALARBYTES, '\0');
+        randombytes_buf(spkPriv.data(), static_cast<size_t>(spkPriv.size()));
+        crypto_scalarmult_base(reinterpret_cast<unsigned char*>(spkPub.data()),
+                               reinterpret_cast<const unsigned char*>(spkPriv.constData()));
+        return synapsys::crypto::DmRatchet::initiator(secret, spkPub);
+    }
+
+    QString unreadPath() const { return LocalVault::dataDir() + "/dm_unread_" + kAccount + ".json"; }
+
+    void wipe() { LocalVault::purge(kAccount); }
+
+private slots:
+    void initTestCase() {
+        QVERIFY(sodium_init() >= 0);
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
+        QCoreApplication::setApplicationName(QStringLiteral("tst_dmunreadstore"));
+        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+    }
+
+    void init() { wipe(); }
+    void cleanupTestCase() { wipe(); }
+
+    void countsSurviveARestart() {
+        const QByteArray key = randomKey();
+        DmUnreadStore::save(kAccount, key, { {"11", 3}, {"12", 0}, {"13", 120} });
+        const QHash<QString, int> back = DmUnreadStore::load(kAccount, key);
+        QCOMPARE(back.value("11"), 3);
+        QCOMPARE(back.value("13"), 120);
+        QVERIFY(!back.contains("12"));
+    }
+
+    void theFileIsSealedAndOwnerOnly() {
+        const QByteArray key = randomKey();
+        DmUnreadStore::save(kAccount, key, { {"424242", 7} });
+
+        QFile f(unreadPath());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray raw = f.readAll();
+        QVERIFY2(!raw.contains("424242"), "a peer id is readable on disk");
+
+        const QFile::Permissions perms = QFile::permissions(unreadPath());
+        QVERIFY(!(perms & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteGroup | QFile::WriteOther)));
+
+        QVERIFY(DmUnreadStore::load(kAccount, randomKey()).isEmpty());
+        QVERIFY(DmUnreadStore::load(kAccount, QByteArray()).isEmpty());
+    }
+
+    void purgingTheAccountRemovesTheCounts() {
+        DmUnreadStore::save(kAccount, randomKey(), { {"11", 1} });
+        QVERIFY(QFile::exists(unreadPath()));
+        LocalVault::purge(kAccount);
+        QVERIFY2(!QFile::exists(unreadPath()), "the counts outlived the account's other local data");
+    }
+
+    void storedSessionsAreListedByPeer() {
+        const QByteArray key = randomKey();
+        QVERIFY(DmSessionStore::peers(kAccount).isEmpty());
+        DmSessionStore::store(kAccount, QStringLiteral("555"), key, freshRatchetState(), false);
+        DmSessionStore::store(kAccount, QStringLiteral("777"), key, freshRatchetState(), true);
+        QStringList peers = DmSessionStore::peers(kAccount);
+        peers.sort();
+        QCOMPARE(peers, (QStringList{ "555", "777" }));
+        QVERIFY(DmSessionStore::peers(QStringLiteral("FFEEDDCCBBAA99887766554433221100")).isEmpty());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestDmUnreadStore)
+#include "tst_dmunreadstore.moc"

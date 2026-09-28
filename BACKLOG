@@ -1,15 +1,12 @@
 === Features ===
 
-Mention follow-ups.
+Role mentions.
 
-Mentions and replies live inside the encrypted text (<@userId>, and a
-leading <reply:id>), so the server holds no plaintext record of who
-mentioned or replied to whom. Left out of the first cut:
-- @everyone / @here, and role mentions once the role system exists.
-- DM unread counts are per session plus whatever the mailbox delivers at
-  login; a count left unread at quit is gone after a restart. Persisting
-  it would be one more local file, sealed like the DM history.
-- mention and reply tokens show raw in clients older than this change.
+Waits for the role system. A role mention would be one more token,
+<@&roleId>, inside the encrypted text like the rest, and whether it
+notifies would be decided by the reader from the author's role, the
+same way @everyone and @here are: the server cannot read content, so
+it cannot enforce who may ping a role.
 
 
 === Housekeeping ===

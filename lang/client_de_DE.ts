@@ -1300,6 +1300,10 @@
     <context>
         <name>UiMessageModel</name>
         <message>
+            <source>label.unknownChannel</source>
+            <translation>gelöschter-kanal</translation>
+        </message>
+        <message>
             <source>label.unknownUser</source>
             <translation>unbekannt</translation>
         </message>

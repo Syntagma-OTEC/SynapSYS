@@ -50,6 +50,22 @@ DmSessionController::DmSessionController(
     Q_ASSERT(ui_);
 }
 
+void DmSessionController::restoreConversations() {
+    if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
+
+    for (const QString& peer : DmSessionStore::peers(session_->dmAccountId())) {
+        bool ephemeral = false;
+        try {
+            ephemeral = DmSessionStore::load(session_->dmAccountId(), peer, session_->dmMasterKey()).ephemeral;
+        } catch (const std::exception& e) {
+            qWarning() << "DM: not restoring the conversation with" << peer << "-" << e.what();
+            continue;
+        }
+        emit conversationUpsertRequested(peer, usernameForUserId(peer), DmConversationsModel::SessionState::Active, ephemeral);
+        refreshVerifiedBadge(peer);
+    }
+}
+
 void DmSessionController::connectSignals() {
     connect(messageController_, &MessageController::prekeyBundleReceived,
         this, &DmSessionController::onPrekeyBundleReceived);

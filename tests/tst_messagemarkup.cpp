@@ -74,6 +74,25 @@ private slots:
         QCOMPARE(r.text.mid(r.mentions[1].start, r.mentions[1].length), QStringLiteral("@unknown"));
     }
 
+    void everyoneAndHereNeedPermission() {
+        const QString typed = QStringLiteral("@everyone and @here, ping @alice");
+        QCOMPARE(MessageMarkup::encodeMentions(typed, idFor, true),
+                 QStringLiteral("<@everyone> and <@here>, ping <@11>"));
+        QCOMPARE(MessageMarkup::encodeMentions(typed, idFor, false),
+                 QStringLiteral("@everyone and @here, ping <@11>"));
+
+        const auto r = MessageMarkup::render(QStringLiteral("<@everyone> <@here>"), nameFor);
+        QCOMPARE(r.text, QStringLiteral("@everyone @here"));
+        QCOMPARE(r.mentions.size(), 2);
+        QVERIFY(r.mentions[0].kind == MessageMarkup::Mention::Kind::Everyone);
+        QVERIFY(r.mentions[1].kind == MessageMarkup::Mention::Kind::Here);
+        QCOMPARE(r.mentions[1].start, 10);
+        QVERIFY(MessageMarkup::mentionsEveryone(QStringLiteral("hi <@everyone>")));
+        QVERIFY(MessageMarkup::mentionsHere(QStringLiteral("hi <@here>")));
+        QVERIFY(!MessageMarkup::mentionsHere(QStringLiteral("hi @here")));
+        QVERIFY(MessageMarkup::mentionedUsers(QStringLiteral("<@everyone>")).isEmpty());
+    }
+
     void editingRestoresWhatWasTyped() {
         const QString typed = QStringLiteral("ping @alice about @bob.smith");
         const QString encoded = MessageMarkup::encodeMentions(typed, idFor);

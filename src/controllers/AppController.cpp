@@ -126,6 +126,9 @@ void AppController::connectSignals() {
     connect(dmMessageController_, &DmMessageController::composerRefreshNeeded,
             dmConversationController_, &DmConversationController::onComposerRefreshNeeded);
 
+    connect(dmIdentityController_, &DmIdentityController::identityReady,
+            dmSessionController_, &DmSessionController::restoreConversations);
+
     connect(dmConversationController_, &DmConversationController::needsChannelFallback,
             channelController_, &ChannelController::switchToFirstAvailableChannel);
 
@@ -158,6 +161,8 @@ void AppController::disconnectFromServer() {
 
     dmIdentityController_->clearLocalPrekeys();
     dmSessionController_->clearPendingRequests();
+    // Before the rows go: the counts are saved from them.
+    dmConversationController_->resetUnreadState();
     dmConversationController_->model()->removeRows(0, dmConversationController_->model()->rowCount());
 
     socketManager->disconnectFromServer();

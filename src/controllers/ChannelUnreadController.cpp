@@ -147,7 +147,7 @@ void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) 
             const Message msg = Message::fromJsonObject(m.toObject());
             if (msg.deleted() || msg.userId() == me) continue;
             u.unread = true;
-            if (mentionsMe(msg)) ++u.mentions;
+            if (mentionsMe(msg, false)) ++u.mentions;
         }
 
         if (u.unread) unread_.insert(channelId, u);
@@ -170,7 +170,7 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
 
     Unread& u = unread_[channelId];
     u.unread = true;
-    if (mentionsMe(message)) ++u.mentions;
+    if (mentionsMe(message, true)) ++u.mentions;
     applyToTree(channelId);
 }
 
@@ -190,11 +190,15 @@ bool ChannelUnreadController::isBeingRead(const QString& channelId) const {
         && QGuiApplication::applicationState() == Qt::ApplicationActive;
 }
 
-bool ChannelUnreadController::mentionsMe(const Message& message) const {
+bool ChannelUnreadController::mentionsMe(const Message& message, bool live) const {
     const quint64 me = static_cast<quint64>(session_->user().userId());
     if (me == 0 || message.deleted()) return false;
     const Message plain = messageController_->decryptForDisplay(message);
-    return MessageMarkup::mentions(plain.content(), me);
+    if (MessageMarkup::mentions(plain.content(), me)) return true;
+
+    if (!MessageMarkup::mayMentionEveryone(message.authorRole())) return false;
+    const QString body = MessageMarkup::body(plain.content());
+    return MessageMarkup::mentionsEveryone(body) || (live && MessageMarkup::mentionsHere(body));
 }
 
 void ChannelUnreadController::markRead(const QString& channelId, const QString& messageId) {

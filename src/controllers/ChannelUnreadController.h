@@ -116,9 +116,11 @@ namespace synapsys::controller {
         /**
          * @brief Whether a message names the logged-in account.
          * @param message The message, still encrypted.
+         * @param live true for a message arriving now; @here only reaches
+         *        those who were online for it, not the catch-up at login.
          * @return true if it does.
          */
-        bool mentionsMe(const synapsys::model::Message& message) const;
+        bool mentionsMe(const synapsys::model::Message& message, bool live) const;
 
         /**
          * @brief Clears a channel and moves its position.

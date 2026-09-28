@@ -86,14 +86,27 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     const QString body = MessageMarkup::body(msg.content());
     const auto rendered = MessageMarkup::render(body, [this](quint64 id) { return nameForUserId(id); });
     m.display = rendered.text;
+    const bool broadcasts = MessageMarkup::mayMentionEveryone(msg.authorRole());
     for (const auto& mention : rendered.mentions) {
+        // From anyone below moderator, @everyone and @here are plain words.
+        if (mention.kind != MessageMarkup::Mention::Kind::User) {
+            if (!broadcasts) continue;
+            m.mentionsMe = m.mentionsMe || ownUserId_ != 0;
+        } else if (ownUserId_ != 0 && mention.userId == ownUserId_) {
+            m.mentionsMe = true;
+        }
         m.spans.append(QPoint(mention.start, mention.length));
-        if (ownUserId_ != 0 && mention.userId == ownUserId_) m.mentionsMe = true;
     }
     return *markupCache_.insert(key, m);
 }
 
-QVariantMap UiMessageModel::replyPreviewFor(const QString& ref) const {
+void UiMessageModel::setChannelNames(const QHash<QString, QString>& namesById) {
+    if (channelNames_ == namesById) return;
+    channelNames_ = namesById;
+    notifyReplyPreviewsChanged();
+}
+
+QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& replyChannelId) const {
     QVariantMap preview;
 
     const Message* parent = nullptr;
@@ -117,6 +130,12 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref) const {
     preview["excerpt"] = MessageMarkup::excerpt(parent->content(),
                                                 [this](quint64 id) { return nameForUserId(id); }, 120);
     preview["avatar"]  = profilePictureCache.value(author);
+
+    // Moved apart, by a bulk move of either one: say where the parent is now.
+    if (!parent->channelId().isEmpty() && !replyChannelId.isEmpty() && parent->channelId() != replyChannelId) {
+        const QString name = channelNames_.value(parent->channelId());
+        preview["channel"] = name.isEmpty() ? tr("label.unknownChannel") : name;
+    }
     return preview;
 }
 
@@ -222,7 +241,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case ReplyRefRole:       return markupFor(msg).replyRef;
     case ReplyPreviewRole: {
         const QString ref = markupFor(msg).replyRef;
-        return ref.isEmpty() ? QVariant() : QVariant(replyPreviewFor(ref));
+        return ref.isEmpty() ? QVariant() : QVariant(replyPreviewFor(ref, msg.channelId()));
     }
     default: return QVariant();
     }

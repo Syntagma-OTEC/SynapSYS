@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <QStringList>
+
 #include "src/utils/DmRatchet.h"
 
 #include <QByteArray>
@@ -41,6 +43,13 @@ namespace synapsys::network {
          * @return true if a session in the current format exists.
          */
         static bool exists(const QString& ownAccountId, const QString& peerUserId);
+
+        /**
+         * @brief Everyone the local account has a stored session with.
+         * @param ownAccountId The local account.
+         * @return Their user ids.
+         */
+        static QStringList peers(const QString& ownAccountId);
 
         /**
          * @brief Unseals the stored session.

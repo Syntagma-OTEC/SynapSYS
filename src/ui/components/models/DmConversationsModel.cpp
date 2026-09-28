@@ -2,6 +2,7 @@
 #include <QPixmap>
 #include <QPainter>
 #include <QIcon>
+#include <algorithm>
 
 DmConversationsModel::DmConversationsModel(QObject* parent) : QStandardItemModel(parent) {
     setColumnCount(1);
@@ -49,6 +50,44 @@ void DmConversationsModel::clearUnread(const QString &peerUserId) {
         row->setData(0, UnreadCountRole);
         break;
     }
+}
+
+bool DmConversationsModel::hasConversation(const QString& peerUserId) const {
+    for (int i = 0; i < rowCount(); ++i)
+        if (item(i)->data(PeerUserIdRole).toString() == peerUserId) return true;
+    return false;
+}
+
+int DmConversationsModel::unreadCount(const QString& peerUserId) const {
+    for (int i = 0; i < rowCount(); ++i)
+        if (item(i)->data(PeerUserIdRole).toString() == peerUserId) return item(i)->data(UnreadCountRole).toInt();
+    return 0;
+}
+
+void DmConversationsModel::setUnreadCount(const QString& peerUserId, int count) {
+    for (int i = 0; i < rowCount(); ++i) {
+        if (item(i)->data(PeerUserIdRole).toString() != peerUserId) continue;
+        item(i)->setData(std::max(0, count), UnreadCountRole);
+        return;
+    }
+}
+
+void DmConversationsModel::setPeerName(const QString& peerUserId, const QString& name) {
+    for (int i = 0; i < rowCount(); ++i) {
+        QStandardItem* row = item(i);
+        if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+        if (row->text() != name) {
+            row->setText(name);
+            row->setData(name, PeerUsernameRole);
+        }
+        return;
+    }
+}
+
+QStringList DmConversationsModel::peers() const {
+    QStringList out;
+    for (int i = 0; i < rowCount(); ++i) out << item(i)->data(PeerUserIdRole).toString();
+    return out;
 }
 
 void DmConversationsModel::removeConversation(const QString& peerUserId) {

@@ -290,6 +290,31 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
 
     painter->setFont(smallFont);
     const QFontMetrics metrics(smallFont);
+
+    // A parent that now lives in another channel says which, as a small chip,
+    // so the preview is not mistaken for something said here.
+    const QString channel = preview.value(QStringLiteral("channel")).toString();
+    if (!channel.isEmpty()) {
+        const QString label = metrics.elidedText(QStringLiteral("# ") + channel, Qt::ElideRight, strip.width() / 4);
+        const int chipW = metrics.horizontalAdvance(label) + 10;
+        const int chipH = metrics.height() + 2;
+        const QRect chip(x, midY - chipH / 2, chipW, chipH);
+
+        QColor chipFill = text;
+        chipFill.setAlpha(28);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(chipFill);
+        painter->drawRoundedRect(chip, chipH / 2.0, chipH / 2.0);
+        painter->restore();
+
+        painter->setPen(hovered ? text : muted);
+        painter->drawText(chip, Qt::AlignCenter, label);
+        x += chipW + 6;
+    }
+
+    painter->setPen(hovered ? text : muted);
     const QString excerpt = metrics.elidedText(preview.value(QStringLiteral("excerpt")).toString(),
                                                Qt::ElideRight, std::max(0, strip.right() - x));
     painter->drawText(QRect(x, strip.top(), strip.right() - x, strip.height()), Qt::AlignVCenter | Qt::AlignLeft, excerpt);

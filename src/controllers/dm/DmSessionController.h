@@ -122,6 +122,14 @@ public slots:
     /** @brief Scrubs and drops all in-flight handshake state. Call on logout. */
     void clearPendingRequests();
 
+    /**
+     * @brief Puts every stored conversation back in the list, once the vault is open.
+     *
+     * The sessions outlive a restart; without this their rows did not, and a
+     * message arriving in one had nowhere to show that it had arrived.
+     */
+    void restoreConversations();
+
 signals:
     /**
      * @brief A conversation's verified state changed.
