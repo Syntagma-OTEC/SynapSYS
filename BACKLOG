@@ -59,11 +59,6 @@ reply preview needs.
 
 
 === Housekeeping ===
-
-TRADEMARKS.md and CLA.md still have [LEGAL NAME OF LICENSOR] and
-[contact address] placeholders. A CLA granting rights to an entity that
-does not exist has the same problem the EULA did.
-
 Gitea act_runner still to be set up.
 
 ThemeManager applies a stylesheet but exposes no way to read an
