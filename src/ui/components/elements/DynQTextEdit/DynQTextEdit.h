@@ -17,6 +17,7 @@
 
 class EmojiPicker;
 class QListWidget;
+class MarkdownHighlighter;
 
 /**
  * @class DynQTextEdit
@@ -107,6 +108,12 @@ protected:
     void resizeEvent(QResizeEvent* e) override;
 
     /**
+     * @brief Re-colours the Markdown styling when the theme changes.
+     * @param e The change event.
+     */
+    void changeEvent(QEvent* e) override;
+
+    /**
      * @brief The height the current content needs.
      * @return The suggested size.
      */
@@ -179,6 +186,12 @@ private:
 
     /** @brief Supplies the names to offer; see setMentionCandidateProvider(). */
     std::function<QStringList()> mentionCandidates_;
+
+    /** @brief Styles the Markdown as it is typed; owned by the document. */
+    MarkdownHighlighter* highlighter_ = nullptr;
+
+    /** @brief Hands the current palette's colours to the highlighter. */
+    void applyHighlighterColours();
 
     /** @brief Replaces the word being completed with the chosen name. */
     void acceptMention();

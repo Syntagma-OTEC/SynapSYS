@@ -1,6 +1,7 @@
 #include "DynQTextEdit.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
+#include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
 
 #include <QTextCursor>
 #include <QTextCharFormat>
@@ -109,6 +110,9 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
         updateGeometry();
         emit geometryAdjusted();
     });
+
+    highlighter_ = new MarkdownHighlighter(document());
+    applyHighlighterColours();
 
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::checkForShortcodeCompletion);
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::updateMentionPopup);
@@ -304,6 +308,18 @@ void DynQTextEdit::refreshBanner() {
 
 void DynQTextEdit::setMentionCandidateProvider(std::function<QStringList()> provider) {
     mentionCandidates_ = std::move(provider);
+    highlighter_->setMentionNames(mentionCandidates_);
+}
+
+void DynQTextEdit::applyHighlighterColours() {
+    const QPalette pal = palette();
+    highlighter_->setColours(pal.text().color(), pal.highlight().color(), pal.base().color().lightness() < 128);
+}
+
+void DynQTextEdit::changeEvent(QEvent* e) {
+    QTextEdit::changeEvent(e);
+    if (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange)
+        applyHighlighterColours();
 }
 
 void DynQTextEdit::updateMentionPopup() {
