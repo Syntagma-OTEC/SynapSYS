@@ -2,10 +2,15 @@
 #include "ui_editProfileDialog.h"
 #include "ImageCropDialog.h"
 #include "src/utils/AuthUtils.h"
+#include "src/utils/DateTimeFormat.h"
 
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QBuffer>
+#include <QComboBox>
+#include <QFormLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 
 EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketManager, QWidget *parent)
     : QDialog(parent)
@@ -36,6 +41,72 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
             this, &EditProfileDialog::onRegenerateBackupCodesClicked);
     connect(ui->regenerateRecoveryPhraseButton, &QPushButton::clicked,
             this, &EditProfileDialog::onRegenerateRecoveryPhraseClicked);
+
+    addDisplayTab();
+}
+
+void EditProfileDialog::addDisplayTab() {
+    auto* tab = new QWidget(this);
+    auto* outer = new QVBoxLayout(tab);
+    auto* form = new QFormLayout;
+    outer->addLayout(form);
+
+    DateTimeFormat& fmt = DateTimeFormat::instance();
+    using DS = DateTimeFormat::DateStyle;
+    using TS = DateTimeFormat::TimeStyle;
+
+    // Each choice shows today's date in that style, which says more than a pattern.
+    const QDate today = QDate::currentDate();
+    auto* dateBox = new QComboBox(tab);
+    const QVector<QPair<DS, QString>> dates = {
+        { DS::DayMonthYearDots,    QStringLiteral("DD.MM.YYYY") },
+        { DS::DayMonthYearSlashes, QStringLiteral("DD/MM/YYYY") },
+        { DS::MonthDayYearSlashes, QStringLiteral("MM/DD/YYYY") },
+        { DS::YearMonthDay,        QStringLiteral("YYYY-MM-DD") },
+    };
+    for (const auto& [style, pattern] : dates) {
+        dateBox->addItem(DateTimeFormat::formatDate(today, style) + QStringLiteral("  (") + pattern + QLatin1Char(')'),
+                         static_cast<int>(style));
+        if (style == fmt.dateStyle()) dateBox->setCurrentIndex(dateBox->count() - 1);
+    }
+
+    auto* timeBox = new QComboBox(tab);
+    timeBox->addItem(tr("label.time24h"), static_cast<int>(TS::TwentyFourHour));
+    timeBox->addItem(tr("label.time12h"), static_cast<int>(TS::TwelveHour));
+    timeBox->setCurrentIndex(fmt.timeStyle() == TS::TwelveHour ? 1 : 0);
+
+    form->addRow(tr("label.dateFormat"), dateBox);
+    form->addRow(tr("label.timeFormat"), timeBox);
+
+    auto* preview = new QLabel(tab);
+    preview->setObjectName(QStringLiteral("displayPreview"));
+    auto* note = new QLabel(tr("label.displayDeviceOnly"), tab);
+    note->setWordWrap(true);
+    outer->addSpacing(8);
+    outer->addWidget(preview);
+    outer->addWidget(note);
+    outer->addStretch(1);
+
+    auto refreshPreview = [preview] {
+        const DateTimeFormat& f = DateTimeFormat::instance();
+        const QDateTime now = QDateTime::currentDateTime();
+        preview->setText(tr("label.displayPreview").arg(
+            f.daySeparator(now.date().addDays(-3)),
+            f.messageTimestamp(now.addDays(-3)),
+            f.messageTimestamp(now)));
+    };
+    refreshPreview();
+
+    connect(dateBox, &QComboBox::currentIndexChanged, this, [dateBox, refreshPreview](int) {
+        DateTimeFormat::instance().setDateStyle(static_cast<DS>(dateBox->currentData().toInt()));
+        refreshPreview();
+    });
+    connect(timeBox, &QComboBox::currentIndexChanged, this, [timeBox, refreshPreview](int) {
+        DateTimeFormat::instance().setTimeStyle(static_cast<TS>(timeBox->currentData().toInt()));
+        refreshPreview();
+    });
+
+    ui->tabWidget->addTab(tab, tr("label.tabDisplay"));
 }
 
 EditProfileDialog::~EditProfileDialog() {

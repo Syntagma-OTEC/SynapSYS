@@ -139,6 +139,14 @@ private:
     void updateProfilePicturePreview();
 
     /**
+     * @brief Adds the Display tab: date and time formats, applied as they are picked.
+     *
+     * A preference of this device, not of the account, so it takes effect at
+     * once and needs no save button or server round trip.
+     */
+    void addDisplayTab();
+
+    /**
      * @brief Encodes a pixmap as base64 PNG, ready to send.
      * @param pixmap The image to encode.
      * @return The base64 text.

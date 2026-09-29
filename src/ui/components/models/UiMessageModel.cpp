@@ -3,6 +3,7 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 
 #include <QPoint>
+#include "src/utils/DateTimeFormat.h"
 
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
@@ -10,6 +11,12 @@ UiMessageModel::UiMessageModel(QObject *parent)
     : QAbstractListModel(parent)
 {
     loadProfilePictureCache();
+
+    // A new format, or midnight turning "Today" into "Yesterday", rewrites
+    // every timestamp and separator.
+    connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, [this] {
+        if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {TimestampRole, DaySeparatorRole});
+    });
 
     m_saveTimer = new QTimer(this);
     m_saveTimer->setSingleShot(true);
@@ -223,7 +230,18 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     switch(role) {
         case UsernameRole: return displayNameFor(msg);
     case ContentRole: return msg.content();
-    case TimestampRole: return msg.timestamp().toString("dd.MM.yyyy HH:mm");
+    case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
+    case DaySeparatorRole: {
+        // Above the first message of each day, dividers aside, as Discord does.
+        if (msg.id().startsWith(QStringLiteral("divider-"))) return QString();
+        const QDate day = msg.timestamp().toLocalTime().date();
+        for (int i = index.row() - 1; i >= 0; --i) {
+            if (m_messages[i].id().startsWith(QStringLiteral("divider-"))) continue;
+            if (m_messages[i].timestamp().toLocalTime().date() == day) return QString();
+            break;
+        }
+        return DateTimeFormat::instance().daySeparator(day);
+    }
     case ProfilePictureRole: return profilePictureCache.value(displayNameFor(msg), QString());
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
@@ -311,6 +329,11 @@ void UiMessageModel::prependMessages(const QList<Message>& messages) {
     m_messages = messages + m_messages;
     rowIndexDirty_ = true;
     endInsertRows();
+
+    // The message that used to open the list may share its day with the page
+    // above it now, and lose its separator.
+    const QModelIndex formerFirst = index(static_cast<int>(messages.size()));
+    emit dataChanged(formerFirst, formerFirst, {DaySeparatorRole});
 
     // An older page can hold the parent of a reply already on screen.
     notifyReplyPreviewsChanged();

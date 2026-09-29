@@ -190,6 +190,21 @@
         </message>
     </context>
     <context>
+        <name>DateTimeFormat</name>
+        <message>
+            <source>label.today</source>
+            <translation>Today</translation>
+        </message>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Yesterday</translation>
+        </message>
+        <message>
+            <source>label.yesterdayAt</source>
+            <translation>Yesterday at %1</translation>
+        </message>
+    </context>
+    <context>
         <name>BackupCodesDialog</name>
         <message>
             <source>errorMsg.fileWriteFailed</source>
@@ -456,6 +471,34 @@
     </context>
     <context>
         <name>EditProfileDialog</name>
+        <message>
+            <source>label.tabDisplay</source>
+            <translation>Display</translation>
+        </message>
+        <message>
+            <source>label.dateFormat</source>
+            <translation>Date format</translation>
+        </message>
+        <message>
+            <source>label.timeFormat</source>
+            <translation>Time format</translation>
+        </message>
+        <message>
+            <source>label.time24h</source>
+            <translation>24-hour (14:32)</translation>
+        </message>
+        <message>
+            <source>label.time12h</source>
+            <translation>12-hour (2:32 PM)</translation>
+        </message>
+        <message>
+            <source>label.displayPreview</source>
+            <translation>Preview: a message from %1 shows %2, one from today %3.</translation>
+        </message>
+        <message>
+            <source>label.displayDeviceOnly</source>
+            <translation>These apply to this device only and take effect immediately.</translation>
+        </message>
         <message>
             <source>label.regenerateRecoveryPhraseInfo</source>
             <translation>Your recovery phrase is the other way back into your account. Generating a new one replaces the old phrase and all eight backup codes; you will need your current password.</translation>

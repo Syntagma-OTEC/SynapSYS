@@ -39,6 +39,7 @@ synapsys_add_test(tst_dmmessagecrypto  ${CMAKE_SOURCE_DIR}/src/utils/DmMessageCr
 synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp)
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
+synapsys_add_test(tst_datetimeformat   ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
 # Rich text needs a GUI context; the test runs it on the offscreen platform.
 find_package(Qt6 REQUIRED COMPONENTS Gui)
 synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp

@@ -83,6 +83,9 @@ bool TranslationManager::setLanguage(const QString& languageCode) {
     translator_ = newTranslator;
     QApplication::installTranslator(translator_);
 
+    // Day and month names in dates follow the interface language, not the system's.
+    QLocale::setDefault(QLocale(languageCode));
+
     // Qt's own built-in strings (QDialogButtonBox "OK"/"Cancel", etc.)
     if (qtTranslator_) {
         QApplication::removeTranslator(qtTranslator_);

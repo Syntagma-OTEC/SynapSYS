@@ -633,6 +633,13 @@ private slots:
         const QJsonObject msg = relayed.payload.value("message").toObject();
         QCOMPARE(msg.value("channelId").toString(), channelId_);
         messageId_ = msg.value("id").toString();
+
+        // An instant, not a wall-clock time: UTC, marked as such, and now.
+        const QString stamp = msg.value("timestamp").toString();
+        QVERIFY2(stamp.endsWith(QLatin1Char('Z')), qPrintable(QStringLiteral("no zone on the timestamp: ") + stamp));
+        const QDateTime sent = QDateTime::fromString(stamp, Qt::ISODateWithMs);
+        QVERIFY(sent.isValid());
+        QVERIFY2(qAbs(sent.secsTo(QDateTime::currentDateTimeUtc())) < 120, qPrintable(stamp));
         QVERIFY(!messageId_.isEmpty());
     }
 

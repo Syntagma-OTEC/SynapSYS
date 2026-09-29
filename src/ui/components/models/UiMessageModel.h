@@ -50,7 +50,8 @@ public:
         BodyRole,                           ///< The Markdown as typed, reply header removed.
         MentionsMeRole,                     ///< Whether the message mentions the logged-in account.
         ReplyRefRole,                       ///< The parent's id, empty if this is not a reply.
-        ReplyPreviewRole                    ///< The parent as a reply preview shows it, as a QVariantMap.
+        ReplyPreviewRole,                   ///< The parent as a reply preview shows it, as a QVariantMap.
+        DaySeparatorRole                    ///< The label above the first message of a day, empty for the rest.
     };
 
     /**

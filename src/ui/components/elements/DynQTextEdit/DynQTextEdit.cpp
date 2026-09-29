@@ -76,11 +76,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     bannerClose->setAutoRaise(true);
     bannerClose->setFocusPolicy(Qt::NoFocus);
     bannerClose->setCursor(Qt::PointingHandCursor);
-    // The banner sits on the accent colour in every theme, so the cross takes
-    // the accent's own foreground rather than the ordinary text colour.
-    bannerClose->setStyleSheet(
-        "QToolButton { color: palette(highlighted-text); background: transparent; border: none; }"
-        "QToolButton:hover { background: rgba(255, 255, 255, 40); border-radius: 3px; }");
+    // Coloured by the theme (QToolButton#bannerClose), like the banner it sits on.
     bannerClose->hide();
     connect(bannerClose, &QToolButton::clicked, this, &DynQTextEdit::bannerDismissed);
 
@@ -92,11 +88,6 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     replyMentionToggle->setFocusPolicy(Qt::NoFocus);
     replyMentionToggle->setCursor(Qt::PointingHandCursor);
     replyMentionToggle->setToolTip(tr("tooltip.replyMention"));
-    replyMentionToggle->setStyleSheet(
-        "QToolButton { color: palette(highlighted-text); background: transparent; border: none;"
-        "              font-weight: bold; padding: 0 4px; }"
-        "QToolButton:!checked { color: rgba(255, 255, 255, 140); font-weight: normal; }"
-        "QToolButton:hover { background: rgba(255, 255, 255, 40); border-radius: 3px; }");
     replyMentionToggle->hide();
     auto updateToggleText = [this] {
         replyMentionToggle->setText(replyMentionToggle->isChecked() ? tr("label.replyMentionOn")
@@ -162,7 +153,9 @@ void DynQTextEdit::layoutOverlays() {
         bannerClose->setGeometry(width() - closeSize - 4, 2, closeSize, closeSize);
         bannerClose->raise();
 
-        if (replyMentionToggle->isVisible()) {
+        // isHidden, not isVisible: before the window is first shown every child
+        // reports itself invisible, and the switch would never be placed.
+        if (!replyMentionToggle->isHidden()) {
             const int w = replyMentionToggle->sizeHint().width();
             replyMentionToggle->setGeometry(width() - closeSize - 4 - w - 6, 2, w, closeSize);
             replyMentionToggle->raise();

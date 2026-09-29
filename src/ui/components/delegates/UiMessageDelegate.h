@@ -248,6 +248,45 @@ private:
      */
     QPoint contentOrigin(const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
+    /**
+     * @brief Paints a message without its day separator.
+     * @param painter The painter.
+     * @param option Style options, with the rectangle below any separator.
+     * @param index The message.
+     */
+    void paintMessage(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /**
+     * @brief The size a message needs without its day separator.
+     * @param option Style options for the row.
+     * @param index The message.
+     * @return The size.
+     */
+    QSize messageSizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /**
+     * @brief The height of the day separator above a row.
+     * @param index The message.
+     * @return The height, 0 if the row does not start a day.
+     */
+    int daySeparatorHeight(const QModelIndex& index) const;
+
+    /**
+     * @brief The row's options with its rectangle shortened to below the separator.
+     * @param option Style options for the whole row.
+     * @param index The message.
+     * @return The options for the message itself.
+     */
+    QStyleOptionViewItem bodyOption(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /**
+     * @brief Paints the "Today" / "Yesterday" / date rule above a day's first message.
+     * @param painter The painter.
+     * @param option Style options for the whole row.
+     * @param label What the rule says.
+     */
+    void paintDaySeparator(QPainter* painter, const QStyleOptionViewItem& option, const QString& label) const;
+
     /** @brief Revealed spoilers per message id, by index. */
     QHash<QString, QSet<int>> revealedSpoilers_;
 

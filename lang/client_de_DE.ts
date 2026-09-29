@@ -190,6 +190,21 @@
         </message>
     </context>
     <context>
+        <name>DateTimeFormat</name>
+        <message>
+            <source>label.today</source>
+            <translation>Heute</translation>
+        </message>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Gestern</translation>
+        </message>
+        <message>
+            <source>label.yesterdayAt</source>
+            <translation>Gestern um %1</translation>
+        </message>
+    </context>
+    <context>
         <name>BackupCodesDialog</name>
         <message>
             <source>errorMsg.fileWriteFailed</source>
@@ -456,6 +471,34 @@
     </context>
     <context>
         <name>EditProfileDialog</name>
+        <message>
+            <source>label.tabDisplay</source>
+            <translation>Anzeige</translation>
+        </message>
+        <message>
+            <source>label.dateFormat</source>
+            <translation>Datumsformat</translation>
+        </message>
+        <message>
+            <source>label.timeFormat</source>
+            <translation>Zeitformat</translation>
+        </message>
+        <message>
+            <source>label.time24h</source>
+            <translation>24 Stunden (14:32)</translation>
+        </message>
+        <message>
+            <source>label.time12h</source>
+            <translation>12 Stunden (2:32 PM)</translation>
+        </message>
+        <message>
+            <source>label.displayPreview</source>
+            <translation>Vorschau: Eine Nachricht vom %1 zeigt %2, eine von heute %3.</translation>
+        </message>
+        <message>
+            <source>label.displayDeviceOnly</source>
+            <translation>Gilt nur für dieses Gerät und wirkt sofort.</translation>
+        </message>
         <message>
             <source>label.regenerateRecoveryPhraseInfo</source>
             <translation>Die Wiederherstellungsphrase ist der zweite Weg zurück in dein Konto. Eine neue Phrase ersetzt die alte und alle acht Backup-Codes; dafür brauchst du dein aktuelles Passwort.</translation>

@@ -853,6 +853,26 @@ QLabel#editBanner {
     border-top-right-radius: 7px;
 }
 
+/* The banner's buttons sit on the accent and take its text colour. */
+QToolButton#bannerClose,
+QToolButton#replyMentionToggle {
+    color: #ffffff;
+    background: transparent;
+    border: none;
+    padding: 0 4px;
+    font-size: 11px;
+}
+
+QToolButton#replyMentionToggle:checked {
+    font-weight: bold;
+}
+
+QToolButton#bannerClose:hover,
+QToolButton#replyMentionToggle:hover {
+    background: rgba(255, 255, 255, 40);
+    border-radius: 3px;
+}
+
 /* =====================
    Presence / Status Dots
    ===================== */

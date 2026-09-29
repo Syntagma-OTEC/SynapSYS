@@ -28,6 +28,7 @@ static const int CB_SIZE     = 20;
 static const int REPLY_STRIP = 20;   // the preview line itself
 static const int REPLY_SPACE = 28;   // what a reply reserves above its header, gap included
 static const int MAX_ACTIONS = 3;
+static const int DAY_SEPARATOR = 34;
 
 static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
 static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
@@ -245,10 +246,49 @@ QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, cons
                   option.rect.top() + padding + replyHeight + QFontMetrics(boldFont).height());
 }
 
+int UiMessageDelegate::daySeparatorHeight(const QModelIndex& index) const {
+    return index.data(UiMessageModel::DaySeparatorRole).toString().isEmpty() ? 0 : DAY_SEPARATOR;
+}
+
+QStyleOptionViewItem UiMessageDelegate::bodyOption(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    QStyleOptionViewItem body = option;
+    body.rect.setTop(option.rect.top() + daySeparatorHeight(index));
+    return body;
+}
+
+void UiMessageDelegate::paintDaySeparator(QPainter* painter, const QStyleOptionViewItem& option, const QString& label) const {
+    const QRect band(option.rect.left(), option.rect.top(), option.rect.width(), DAY_SEPARATOR);
+
+    QFont f = option.font;
+    f.setBold(true);
+    f.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    const QFontMetrics fm(f);
+
+    QColor text = option.palette.text().color();
+    text.setAlpha(150);
+    QColor line = option.palette.text().color();
+    line.setAlpha(45);
+
+    // A rule across the list with the day in a gap in the middle.
+    const int textW = fm.horizontalAdvance(label);
+    const int cx = band.center().x();
+    const int y  = band.center().y() + 1;
+    constexpr int gap = 10, inset = 14;
+    painter->save();
+    painter->setPen(QPen(line, 1));
+    painter->drawLine(band.left() + inset, y, cx - textW / 2 - gap, y);
+    painter->drawLine(cx + textW / 2 + gap, y, band.right() - inset, y);
+    painter->setFont(f);
+    painter->setPen(text);
+    painter->drawText(QRect(cx - textW / 2 - 2, band.top(), textW + 4, band.height()), Qt::AlignCenter, label);
+    painter->restore();
+}
+
 bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
     if (!index.isValid() || bulkModeActive_) return false;
     QStyleOptionViewItem option;
     option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + daySeparatorHeight(index));
     option.font = lastFont_;
     const int width = availableContentWidth(itemRect);
     CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
@@ -262,8 +302,9 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
 }
 
 bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
-                                  const QStyleOptionViewItem& option, const QModelIndex& index)
+                                  const QStyleOptionViewItem& rowOption, const QModelIndex& index)
 {
+    const QStyleOptionViewItem option = bodyOption(rowOption, index);
     if (event && index.isValid() && !bulkModeActive_) {
         CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect));
         const auto link = MessageDocument::linkAt(layout->built, event->pos() - contentOrigin(option, index));
@@ -373,6 +414,14 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
 
 void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                                const QModelIndex& index) const
+{
+    const QString day = index.data(UiMessageModel::DaySeparatorRole).toString();
+    if (!day.isEmpty()) paintDaySeparator(painter, option, day);
+    paintMessage(painter, bodyOption(option, index), index);
+}
+
+void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewItem& option,
+                                     const QModelIndex& index) const
 {
     painter->save();
 
@@ -583,6 +632,13 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
                                    const QModelIndex& index) const
 {
+    const QSize body = messageSizeHint(option, index);
+    return QSize(body.width(), body.height() + daySeparatorHeight(index));
+}
+
+QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
+                                         const QModelIndex& index) const
+{
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
     if (messageId.startsWith(QStringLiteral("divider-"))) {
         return QSize(option.rect.width(), 28);
@@ -612,9 +668,11 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
 // --- Mouse events ---
 
 bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/,
-                                     const QStyleOptionViewItem& option,
+                                     const QStyleOptionViewItem& rowOption,
                                      const QModelIndex& index)
 {
+    // Everything below the day separator, which itself does nothing on a click.
+    const QStyleOptionViewItem option = bodyOption(rowOption, index);
     if (event->type() == QEvent::MouseButtonRelease) {
         auto* me = static_cast<QMouseEvent*>(event);
         if (me->button() == Qt::LeftButton) {
