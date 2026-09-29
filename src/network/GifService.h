@@ -82,6 +82,15 @@ namespace synapsys::network {
         /** @brief Forgets what is in flight, as when the connection went. */
         void reset();
 
+        /** @return Whether the server searches GIFs at all, as it said at login. */
+        bool available() const { return available_; }
+
+        /**
+         * @brief Records whether the server searches GIFs.
+         * @param available What its login answer said.
+         */
+        void setAvailable(bool available);
+
     public slots:
         /**
          * @brief Takes an answer from the server.
@@ -107,6 +116,9 @@ namespace synapsys::network {
          */
         void searchFailed(const QString& ref, const QString& error);
 
+        /** @brief The server turned out to search GIFs, or not. */
+        void availabilityChanged();
+
         /** @brief A preview arrived. */
         void previewReady(const QString& id);
 
@@ -130,6 +142,7 @@ namespace synapsys::network {
         QSet<QString> previewsPending_;
         QSet<QString> fullPending_;
         quint64 nextRef_ = 0;
+        bool available_ = false;
     };
 
 }

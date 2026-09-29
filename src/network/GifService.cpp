@@ -49,6 +49,12 @@ QByteArray GifService::preview(const QString& id) const {
     return {};
 }
 
+void GifService::setAvailable(bool available) {
+    if (available_ == available) return;
+    available_ = available;
+    emit availabilityChanged();
+}
+
 void GifService::reset() {
     previewsPending_.clear();
     const QSet<QString> full = fullPending_;

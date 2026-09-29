@@ -83,6 +83,9 @@ private:
     /** @brief Shows a line in place of the grid, or hides it when empty. */
     void setStatus(const QString& text);
 
+    /** @brief Credits KLIPY, in the search box and below the grid, only when the server uses it. */
+    void applyAvailability();
+
     /** @brief Stars or unstars a GIF; a search result is fetched whole first. */
     void toggleFavorite(int tile);
 
@@ -93,6 +96,7 @@ private:
     QScrollArea* scroll_ = nullptr;
     GifGrid* grid_ = nullptr;
     QLabel* status_ = nullptr;
+    QLabel* attribution_ = nullptr;
     QTimer* debounce_ = nullptr;
 
     Mode mode_ = Mode::Favorites;

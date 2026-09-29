@@ -1785,5 +1785,9 @@ Open it in your browser?</translation>
             <source>label.favoritesEmpty</source>
             <translation>Star a GIF to keep it here. You can also right-click a GIF in a message to star it.</translation>
         </message>
+        <message>
+            <source>placeholder.searchGifs</source>
+            <translation>Search GIFs</translation>
+        </message>
     </context>
 </TS>

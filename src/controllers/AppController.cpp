@@ -108,6 +108,8 @@ void AppController::connectSignals() {
     // what failed for that reason goes again.
     connect(messageController, &MessageController::gifFrameReceived,
             gifService_, &network::GifService::handleFrame);
+    connect(messageController, &MessageController::gifSearchAvailable,
+            gifService_, &network::GifService::setAvailable);
     connect(socketManager, &SocketManager::reconnecting, attachmentTransfer_,
             [this](int, int, int) { attachmentTransfer_->reset(); gifService_->reset(); });
     connect(socketManager, &SocketManager::reconnected, this, [this] {
@@ -195,6 +197,7 @@ void AppController::disconnectFromServer() {
     socketManager->disconnectFromServer();
     attachmentTransfer_->reset();
     gifService_->reset();
+    gifService_->setAvailable(false);
     synapsys::utils::AttachmentImages::instance().clear();
     network::GifFavorites::instance().close();
     uiController->getMessageModel()->clear();

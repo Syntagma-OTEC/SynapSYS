@@ -285,8 +285,6 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
 
     search_ = new QLineEdit(this);
     search_->setObjectName("gifSearchEdit");
-    // KLIPY's wording, which its terms ask every app to show.
-    search_->setPlaceholderText(tr("placeholder.searchKlipy"));
     search_->setClearButtonEnabled(true);
 
     favoritesChip_ = new QPushButton(tr("label.favorites"), this);
@@ -312,9 +310,9 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
     status_->setWordWrap(true);
     status_->hide();
 
-    auto* attribution = new QLabel(tr("label.poweredByKlipy"), this);
-    attribution->setObjectName("gifAttribution");
-    attribution->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    attribution_ = new QLabel(tr("label.poweredByKlipy"), this);
+    attribution_->setObjectName("gifAttribution");
+    attribution_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
     auto* chips = new QHBoxLayout;
     chips->setSpacing(6);
@@ -329,7 +327,7 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
     layout->addLayout(chips);
     layout->addWidget(status_);
     layout->addWidget(scroll_, 1);
-    layout->addWidget(attribution);
+    layout->addWidget(attribution_);
 
     grid_->bytesFor = [this](const GifGrid::Tile& t) {
         return t.favorite ? GifFavorites::instance().file(t.key) : gifs_->preview(t.key);
@@ -351,7 +349,7 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
     connect(debounce_, &QTimer::timeout, this, [this] {
         query_ = search_->text().simplified();
         if (!query_.isEmpty()) setMode(Mode::Search);
-        else setMode(GifFavorites::instance().entries().isEmpty() ? Mode::Trending : Mode::Favorites);
+        else setMode(GifFavorites::instance().entries().isEmpty() && gifs_->available() ? Mode::Trending : Mode::Favorites);
     });
     connect(favoritesChip_, &QPushButton::clicked, this, [this] { search_->clear(); debounce_->stop(); setMode(Mode::Favorites); });
     connect(trendingChip_, &QPushButton::clicked, this, [this] { search_->clear(); debounce_->stop(); setMode(Mode::Trending); });
@@ -393,6 +391,8 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
             if (t.key == id) GifFavorites::instance().add(file, t.name, t.size, id);
     });
     connect(gifs_, &GifService::fullFailed, this, [this](const QString& id, const QString&) { favoriting_.removeOne(id); });
+    connect(gifs_, &GifService::availabilityChanged, this, &GifPicker::applyAvailability);
+    applyAvailability();
     connect(&GifFavorites::instance(), &GifFavorites::changed, this, [this] {
         if (mode_ == Mode::Favorites && isVisible()) showFavorites();
         else grid_->update();
@@ -410,9 +410,18 @@ void GifPicker::popUp(QWidget* anchor) {
     show();
     raise();
     search_->setFocus();
-    // Favourites first when there are any, the way Discord opens.
+    // Favourites first when there are any, the way Discord opens, and
+    // always when the server has no search to show instead.
     if (search_->text().isEmpty())
-        setMode(GifFavorites::instance().entries().isEmpty() ? Mode::Trending : Mode::Favorites);
+        setMode(GifFavorites::instance().entries().isEmpty() && gifs_->available() ? Mode::Trending : Mode::Favorites);
+}
+
+void GifPicker::applyAvailability() {
+    const bool klipy = gifs_->available();
+    // KLIPY's wording, which its terms ask every app that shows its results
+    // to use; without KLIPY there is nothing to credit.
+    search_->setPlaceholderText(klipy ? tr("placeholder.searchKlipy") : tr("placeholder.searchGifs"));
+    attribution_->setVisible(klipy);
 }
 
 void GifPicker::keyPressEvent(QKeyEvent* e) {

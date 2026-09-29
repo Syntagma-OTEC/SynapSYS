@@ -1785,5 +1785,9 @@ Im Browser öffnen?</translation>
             <source>label.favoritesEmpty</source>
             <translation>Markiere ein GIF mit dem Stern, um es hier zu behalten. GIFs in Nachrichten lassen sich auch per Rechtsklick markieren.</translation>
         </message>
+        <message>
+            <source>placeholder.searchGifs</source>
+            <translation>GIFs durchsuchen</translation>
+        </message>
     </context>
 </TS>

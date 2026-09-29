@@ -175,6 +175,8 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 lastUserList = QJsonObject();
 
                 updateProfilePictureCache(user);
+                // Absent from a server that predates GIF search, which is the same as off.
+                emit gifSearchAvailable(obj["gifSearch"].toBool(false));
                 emit loginSuccessful(user);
 
                 if (obj.contains("channels") && obj["channels"].isArray()) {

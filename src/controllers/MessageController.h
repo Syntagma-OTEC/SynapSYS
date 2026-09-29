@@ -153,6 +153,12 @@ namespace synapsys::controller {
         void loginSuccessful(const User& user);
 
         /**
+         * @brief Whether the server just logged into searches GIFs.
+         * @param available true when it has a KLIPY key.
+         */
+        void gifSearchAvailable(bool available);
+
+        /**
          * @brief Authentication failed.
          * @param error What the server said.
          */

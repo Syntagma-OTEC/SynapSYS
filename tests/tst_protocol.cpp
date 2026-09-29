@@ -378,6 +378,8 @@ private slots:
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
         QVERIFY(f.payload.contains("channels"));
+        // The fixture points the server at FakeKlipy, so search is on.
+        QCOMPARE(f.payload.value("gifSearch").toBool(), true);
 
         const QJsonObject user = f.payload.value("user").toObject();
         QCOMPARE(user.value("username").toString(), userA_);
