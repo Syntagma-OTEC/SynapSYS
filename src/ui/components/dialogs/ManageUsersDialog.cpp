@@ -1,137 +1,421 @@
 #include "ManageUsersDialog.h"
+
 #include "src/model/Role.h"
-#include <QVBoxLayout>
+#include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/utils/AvatarCache.h"
+#include "src/utils/DateTimeFormat.h"
+
+#include <QApplication>
+#include <QButtonGroup>
+#include <QClipboard>
 #include <QHBoxLayout>
-#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListView>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QSortFilterProxyModel>
+#include <QStackedWidget>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+using namespace synapsys::model;
+
+/**
+ * @class MemberFilterProxy
+ * @brief Search by name, one filter chip, and staff first.
+ */
+class MemberFilterProxy : public QSortFilterProxyModel {
+public:
+    /** @brief The filter chips. */
+    enum class Filter { All, Online, Staff, Banned };
+
+    using QSortFilterProxyModel::QSortFilterProxyModel;
+
+    /**
+     * @brief Sets the text names must contain.
+     * @param text The search, any case.
+     */
+    void setSearch(const QString& text) {
+        beginFilterChange();
+        search_ = text.trimmed();
+        endFilterChange(Direction::Rows);
+    }
+
+    /**
+     * @brief Sets the chip in force.
+     * @param filter The chip.
+     */
+    void setFilter(Filter filter) {
+        beginFilterChange();
+        filter_ = filter;
+        endFilterChange(Direction::Rows);
+    }
+
+    /**
+     * @brief Whether a row passes a chip, search aside; for the counts.
+     * @param index The row, in the source model.
+     * @param filter The chip.
+     * @return true if it passes.
+     */
+    static bool passes(const QModelIndex& index, Filter filter) {
+        switch (filter) {
+            case Filter::All:    return true;
+            case Filter::Online: return index.data(AdminUserModel::OnlineRole).toBool() && !index.data(AdminUserModel::BannedRole).toBool();
+            case Filter::Staff:  return index.data(AdminUserModel::RankRole).toInt() > static_cast<int>(Role::Member);
+            case Filter::Banned: return index.data(AdminUserModel::BannedRole).toBool();
+        }
+        return true;
+    }
+
+protected:
+    bool filterAcceptsRow(int row, const QModelIndex& parent) const override {
+        const QModelIndex index = sourceModel()->index(row, 0, parent);
+        if (!passes(index, filter_)) return false;
+        return search_.isEmpty() || index.data(Qt::DisplayRole).toString().contains(search_, Qt::CaseInsensitive);
+    }
+
+    // Staff first, then who is online, banned last, and by name within that.
+    bool lessThan(const QModelIndex& a, const QModelIndex& b) const override {
+        const bool bannedA = a.data(AdminUserModel::BannedRole).toBool(), bannedB = b.data(AdminUserModel::BannedRole).toBool();
+        if (bannedA != bannedB) return bannedB;
+        const int rankA = a.data(AdminUserModel::RankRole).toInt(), rankB = b.data(AdminUserModel::RankRole).toInt();
+        if (rankA != rankB) return rankA > rankB;
+        const bool onA = a.data(AdminUserModel::OnlineRole).toBool(), onB = b.data(AdminUserModel::OnlineRole).toBool();
+        if (onA != onB) return onA;
+        return QString::localeAwareCompare(a.data().toString(), b.data().toString()) < 0;
+    }
+
+private:
+    QString search_;
+    Filter  filter_ = Filter::All;
+};
+
+namespace {
+    QLabel* sectionLabel(const QString& text, QWidget* parent, bool danger = false) {
+        auto* l = new QLabel(text, parent);
+        l->setObjectName(danger ? QStringLiteral("memberSectionDanger") : QStringLiteral("memberSection"));
+        return l;
+    }
+
+    QPushButton* actionButton(const QString& text, QWidget* parent, const char* cls = "secondary") {
+        auto* b = new QPushButton(text, parent);
+        b->setProperty("class", cls);
+        b->setMinimumHeight(30);
+        return b;
+    }
+}
 
 ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, qint64 currentUserId, const QString& currentUserRole, QWidget* parent)
     : QDialog(parent), model_(model), currentUserId_(currentUserId), currentUserRole_(currentUserRole)
 {
     setObjectName("manageUsersDialog");
     setWindowTitle(tr("dialog.manageUsers.title"));
-    setMinimumSize(720, 480);
-    resize(760, 520);
+    setMinimumSize(760, 500);
+    resize(820, 540);
 
     isAdmin_ = (currentUserRole_ == "administrator");
 
-    table_ = new QTableView(this);
-    table_->setObjectName("userManagementTable");
-    table_->setModel(model_);
-    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table_->setSelectionMode(QAbstractItemView::SingleSelection);
-    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    table_->verticalHeader()->setVisible(false);
-    table_->setAlternatingRowColors(true);
-    if (!isAdmin_) table_->hideColumn(3);
+    proxy_ = new MemberFilterProxy(this);
+    proxy_->setSourceModel(model_);
+    proxy_->setDynamicSortFilter(true);
+    proxy_->sort(0);
 
-    btnPromote_ = new QPushButton(tr("dialog.manageUsers.promote.button"), this);
-    btnDemote_  = new QPushButton(tr("dialog.manageUsers.demote.button"), this);
-    btnKick_    = new QPushButton(tr("dialog.manageUsers.kick.button"), this);
-    btnBan_     = new QPushButton(tr("dialog.manageUsers.ban.button"), this);
-    btnUnban_   = new QPushButton(tr("dialog.manageUsers.unban.button"), this);
-    btnDelete_  = new QPushButton(tr("dialog.manageUsers.deleteAccount.button"), this);
+    auto* root = new QHBoxLayout(this);
+    root->setSpacing(12);
+    root->addWidget(buildListPane(), 5);
+    root->addWidget(buildDetailPane(), 6);
 
-    btnPromote_->setVisible(isAdmin_);
-    btnDemote_->setVisible(isAdmin_);
-    btnDelete_->setVisible(isAdmin_);
+    // A roster update resets the model; the member being looked at stays selected.
+    connect(proxy_, &QAbstractItemModel::modelAboutToBeReset, this, [this] { restoringSelection_ = true; });
+    connect(proxy_, &QAbstractItemModel::modelReset, this, [this] {
+        restoreSelection();
+        updateChipCounts();
+    });
+    connect(proxy_, &QAbstractItemModel::layoutChanged, this, &ManageUsersDialog::restoreSelection);
 
-    auto* btnLayout = new QHBoxLayout();
-    for (auto* b : {btnPromote_, btnDemote_, btnKick_, btnBan_, btnUnban_, btnDelete_}) {
-        b->setMinimumHeight(32);
-        btnLayout->addWidget(b);
+    // Avatars decode off the paint thread and arrive later.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) {
+        list_->viewport()->update();
+        refreshDetail();
+    });
+    connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, &ManageUsersDialog::refreshDetail);
+
+    updateChipCounts();
+    refreshDetail();
+}
+
+QWidget* ManageUsersDialog::buildListPane() {
+    auto* pane = new QWidget(this);
+    auto* layout = new QVBoxLayout(pane);
+    layout->setContentsMargins(0, 0, 0, 0);
+
+    search_ = new QLineEdit(pane);
+    search_->setPlaceholderText(tr("placeholder.searchMembers"));
+    search_->setClearButtonEnabled(true);
+    layout->addWidget(search_);
+    connect(search_, &QLineEdit::textChanged, this, [this](const QString& text) { proxy_->setSearch(text); });
+
+    auto* chipRow = new QHBoxLayout;
+    chipRow->setSpacing(6);
+    chips_ = new QButtonGroup(this);
+    chips_->setExclusive(true);
+    const QVector<MemberFilterProxy::Filter> filters = {
+        MemberFilterProxy::Filter::All, MemberFilterProxy::Filter::Online,
+        MemberFilterProxy::Filter::Staff, MemberFilterProxy::Filter::Banned };
+    for (auto f : filters) {
+        auto* chip = new QPushButton(pane);
+        chip->setProperty("class", "chip");
+        chip->setCheckable(true);
+        chip->setCursor(Qt::PointingHandCursor);
+        chips_->addButton(chip, static_cast<int>(f));
+        chipRow->addWidget(chip);
     }
+    chipRow->addStretch(1);
+    chips_->button(static_cast<int>(MemberFilterProxy::Filter::All))->setChecked(true);
+    connect(chips_, &QButtonGroup::idClicked, this, [this](int id) {
+        proxy_->setFilter(static_cast<MemberFilterProxy::Filter>(id));
+        restoreSelection();
+    });
+    layout->addLayout(chipRow);
 
-    auto* mainLayout = new QVBoxLayout(this);
-    mainLayout->addWidget(table_, 1);
-    mainLayout->addLayout(btnLayout, 0);
+    list_ = new QListView(pane);
+    list_->setObjectName("memberList");
+    list_->setModel(proxy_);
+    list_->setItemDelegate(new MemberItemDelegate(currentUserId_, list_));
+    list_->setMouseTracking(true);
+    list_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    list_->setSelectionMode(QAbstractItemView::SingleSelection);
+    list_->setUniformItemSizes(true);
+    layout->addWidget(list_, 1);
 
-    connect(table_->selectionModel(), &QItemSelectionModel::selectionChanged,
-            this, &ManageUsersDialog::updateButtonStates);
-    connect(model_, &QAbstractItemModel::modelReset,
-            this, &ManageUsersDialog::updateButtonStates);
-
-    connect(btnPromote_, &QPushButton::clicked, this, &ManageUsersDialog::onPromote);
-    connect(btnDemote_,  &QPushButton::clicked, this, &ManageUsersDialog::onDemote);
-    connect(btnKick_,    &QPushButton::clicked, this, &ManageUsersDialog::onKick);
-    connect(btnBan_,     &QPushButton::clicked, this, &ManageUsersDialog::onBan);
-    connect(btnUnban_,   &QPushButton::clicked, this, &ManageUsersDialog::onUnban);
-    connect(btnDelete_,  &QPushButton::clicked, this, &ManageUsersDialog::onDelete);
-
-    updateButtonStates();
+    connect(list_->selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& current) {
+        if (restoringSelection_) return;
+        selectedUserId_ = current.isValid() ? current.data(AdminUserModel::UserIdRole).toLongLong() : 0;
+        refreshDetail();
+    });
+    return pane;
 }
 
-QString ManageUsersDialog::selectedUserId() const {
-    auto rows = table_->selectionModel()->selectedRows();
-    if (rows.isEmpty()) return {};
-    return QString::number(model_->data(rows.first(), AdminUserModel::UserIdRole).toLongLong());
+QWidget* ManageUsersDialog::buildDetailPane() {
+    auto* frame = new QWidget(this);
+    frame->setObjectName("memberDetail");
+    frame->setAttribute(Qt::WA_StyledBackground, true);
+    auto* frameLayout = new QVBoxLayout(frame);
+    detailPages_ = new QStackedWidget(frame);
+    detailPages_->setObjectName("memberDetailPages");
+    frameLayout->addWidget(detailPages_);
+
+    auto* empty = new QLabel(tr("label.selectMember"), detailPages_);
+    empty->setAlignment(Qt::AlignCenter);
+    empty->setWordWrap(true);
+    empty->setObjectName("memberEmpty");
+    detailPages_->addWidget(empty);
+
+    auto* page = new QWidget(detailPages_);
+    page->setObjectName("memberDetailPage");
+    auto* v = new QVBoxLayout(page);
+    v->setContentsMargins(8, 8, 8, 8);
+    v->setSpacing(6);
+
+    auto* header = new QHBoxLayout;
+    header->setSpacing(14);
+    avatar_ = new QLabel(page);
+    avatar_->setFixedSize(64, 64);
+    header->addWidget(avatar_);
+    auto* nameCol = new QVBoxLayout;
+    nameCol->setSpacing(4);
+    name_ = new QLabel(page);
+    QFont nameFont = name_->font();
+    nameFont.setPointSizeF(nameFont.pointSizeF() * 1.35);
+    nameFont.setBold(true);
+    name_->setFont(nameFont);
+    rolePill_ = new QLabel(page);
+    nameCol->addStretch(1);
+    nameCol->addWidget(name_);
+    nameCol->addWidget(rolePill_, 0, Qt::AlignLeft);
+    nameCol->addStretch(1);
+    header->addLayout(nameCol, 1);
+    v->addLayout(header);
+    v->addSpacing(6);
+
+    joined_ = new QLabel(page);
+    status_ = new QLabel(page);
+    v->addWidget(joined_);
+    v->addWidget(status_);
+
+    accountRow_ = new QWidget(page);
+    accountRow_->setObjectName("memberAccountRow");
+    auto* acc = new QHBoxLayout(accountRow_);
+    acc->setContentsMargins(0, 0, 0, 0);
+    accountId_ = new QLabel(accountRow_);
+    accountId_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    QFont mono(QStringLiteral("monospace"));
+    mono.setStyleHint(QFont::Monospace);
+    accountId_->setFont(mono);
+    copyAccountId_ = new QToolButton(accountRow_);
+    copyAccountId_->setText(tr("button.copy"));
+    copyAccountId_->setToolTip(tr("tooltip.copyAccountId"));
+    connect(copyAccountId_, &QToolButton::clicked, this, [this] {
+        if (const AdminUserEntry* e = selectedEntry()) QApplication::clipboard()->setText(e->accountId);
+    });
+    acc->addWidget(accountId_);
+    acc->addWidget(copyAccountId_);
+    acc->addStretch(1);
+    v->addWidget(accountRow_);
+
+    // Role: administrators only, one button that matches the member's role.
+    roleSection_ = new QWidget(page);
+    roleSection_->setObjectName("memberRoleSection");
+    auto* roleLayout = new QVBoxLayout(roleSection_);
+    roleLayout->setContentsMargins(0, 10, 0, 0);
+    roleLayout->addWidget(sectionLabel(tr("label.sectionRole"), roleSection_));
+    auto* roleButtons = new QHBoxLayout;
+    btnPromote_ = actionButton(tr("dialog.manageUsers.promote.button"), roleSection_);
+    btnDemote_  = actionButton(tr("dialog.manageUsers.demote.button"), roleSection_);
+    roleNote_   = new QLabel(tr("label.highestRole"), roleSection_);
+    roleNote_->setObjectName("memberNote");
+    roleButtons->addWidget(btnPromote_);
+    roleButtons->addWidget(btnDemote_);
+    roleButtons->addWidget(roleNote_);
+    roleButtons->addStretch(1);
+    roleLayout->addLayout(roleButtons);
+    v->addWidget(roleSection_);
+
+    auto* modLayout = new QVBoxLayout;
+    modLayout->setContentsMargins(0, 10, 0, 0);
+    modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), page));
+    auto* modButtons = new QHBoxLayout;
+    btnKick_  = actionButton(tr("dialog.manageUsers.kick.button"), page);
+    btnBan_   = actionButton(tr("dialog.manageUsers.ban.button"), page);
+    btnUnban_ = actionButton(tr("dialog.manageUsers.unban.button"), page);
+    modButtons->addWidget(btnKick_);
+    modButtons->addWidget(btnBan_);
+    modButtons->addWidget(btnUnban_);
+    modButtons->addStretch(1);
+    modLayout->addLayout(modButtons);
+    v->addLayout(modLayout);
+
+    // Deleting an account stands apart from everything else, as it cannot be undone.
+    dangerSection_ = new QWidget(page);
+    dangerSection_->setObjectName("memberDangerSection");
+    auto* dangerLayout = new QVBoxLayout(dangerSection_);
+    dangerLayout->setContentsMargins(0, 10, 0, 0);
+    dangerLayout->addWidget(sectionLabel(tr("label.sectionDanger"), dangerSection_, true));
+    auto* dangerButtons = new QHBoxLayout;
+    btnDelete_ = actionButton(tr("dialog.manageUsers.deleteAccount.button"), dangerSection_, "destructive");
+    dangerButtons->addWidget(btnDelete_);
+    dangerButtons->addStretch(1);
+    dangerLayout->addLayout(dangerButtons);
+    v->addWidget(dangerSection_);
+    v->addStretch(1);
+
+    detailPages_->addWidget(page);
+
+    connect(btnPromote_, &QPushButton::clicked, this, [this] { act(QStringLiteral("promote")); });
+    connect(btnDemote_,  &QPushButton::clicked, this, [this] { act(QStringLiteral("demote")); });
+    connect(btnKick_,    &QPushButton::clicked, this, [this] { act(QStringLiteral("kick")); });
+    connect(btnBan_,     &QPushButton::clicked, this, [this] { act(QStringLiteral("ban")); });
+    connect(btnUnban_,   &QPushButton::clicked, this, [this] { act(QStringLiteral("unban")); });
+    connect(btnDelete_,  &QPushButton::clicked, this, [this] {
+        const AdminUserEntry* e = selectedEntry();
+        if (!e) return;
+        // Named, so a wrong selection is caught before it is too late.
+        if (QMessageBox::question(this, tr("messageBox.accountDelete.title"),
+                                  tr("messageBox.accountDeleteNamed.body").arg(e->username),
+                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+            act(QStringLiteral("delete"));
+    });
+    return frame;
 }
 
-bool ManageUsersDialog::selectedIsSelf() const {
-    auto rows = table_->selectionModel()->selectedRows();
-    if (rows.isEmpty()) return false;
-    return model_->data(rows.first(), AdminUserModel::UserIdRole).toLongLong() == currentUserId_;
-}
-
-bool ManageUsersDialog::selectedIsBanned() const {
-    auto rows = table_->selectionModel()->selectedRows();
-    if (rows.isEmpty()) return false;
-    return model_->data(rows.first(), AdminUserModel::BannedRole).toBool();
-}
-
-void ManageUsersDialog::updateButtonStates() {
-    auto rows = table_->selectionModel()->selectedRows();
-    bool hasSelection = !rows.isEmpty();
-    bool self = selectedIsSelf();
-    bool banned = selectedIsBanned();
-    bool outranked = selectedOutranksActor();
-
-    const QString targetRole = hasSelection
-        ? model_->data(rows.first(), AdminUserModel::RoleFieldRole).toString()
-        : QString();
-
-    const bool isModerator = (targetRole == "moderator");
-    const bool isMember    = (targetRole == "member");
-    // Administrators (or any other role outside the two-tier toggle) show neither.
-
-    // Promote/Demote: only one is ever shown, matching the target's current role.
-    btnPromote_->setVisible(isAdmin_ && (!hasSelection || isMember));
-    btnDemote_->setVisible(isAdmin_ && hasSelection && isModerator);
-
-    btnPromote_->setEnabled(hasSelection && !self && !outranked && isMember);
-    btnDemote_->setEnabled(hasSelection && !self && !outranked && isModerator);
-
-    // Ban/Unban: only one is ever shown, matching the target's banned state.
-    btnBan_->setVisible(!hasSelection || !banned);
-    btnUnban_->setVisible(hasSelection && banned);
-
-    btnBan_->setEnabled(hasSelection && !self && !outranked && !banned);
-    btnUnban_->setEnabled(hasSelection && !outranked && banned);
-
-    btnKick_->setEnabled(hasSelection && !self && !outranked);
-    btnDelete_->setEnabled(hasSelection && !self && !outranked);
-}
-
-void ManageUsersDialog::onPromote() { emit requestUserAction("promote", selectedUserId()); }
-void ManageUsersDialog::onDemote()  { emit requestUserAction("demote", selectedUserId()); }
-void ManageUsersDialog::onKick()    { emit requestUserAction("kick", selectedUserId()); }
-void ManageUsersDialog::onBan()     { emit requestUserAction("ban", selectedUserId()); }
-void ManageUsersDialog::onUnban()   { emit requestUserAction("unban", selectedUserId()); }
-
-void ManageUsersDialog::onDelete() {
-    if (QMessageBox::question(this, tr("messageBox.accountDelete.title"),
-            tr("messageBox.accountDelete.body")) == QMessageBox::Yes) {
-        emit requestUserAction("delete", selectedUserId());
+void ManageUsersDialog::updateChipCounts() {
+    const QStringList labels = { tr("label.filterAll"), tr("label.filterOnline"), tr("label.filterStaff"), tr("label.filterBanned") };
+    for (int id = 0; id < labels.size(); ++id) {
+        int count = 0;
+        for (int row = 0; row < model_->rowCount(); ++row)
+            if (MemberFilterProxy::passes(model_->index(row), static_cast<MemberFilterProxy::Filter>(id))) ++count;
+        chips_->button(id)->setText(QStringLiteral("%1 · %2").arg(labels[id]).arg(count));
     }
 }
 
-bool ManageUsersDialog::selectedOutranksActor() const {
-    using namespace synapsys::model;
-    auto rows = table_->selectionModel()->selectedRows();
-    if (rows.isEmpty()) return false;
+void ManageUsersDialog::restoreSelection() {
+    restoringSelection_ = true;
+    QModelIndex found;
+    for (int row = 0; row < proxy_->rowCount(); ++row) {
+        const QModelIndex i = proxy_->index(row, 0);
+        if (i.data(AdminUserModel::UserIdRole).toLongLong() == selectedUserId_) { found = i; break; }
+    }
+    if (found.isValid()) list_->setCurrentIndex(found);
+    else                 list_->clearSelection();
+    restoringSelection_ = false;
+    refreshDetail();
+}
 
-    Role actorRole  = roleFromString(currentUserRole_);
-    Role targetRole = roleFromString(model_->data(rows.first(), AdminUserModel::RoleFieldRole).toString());
-    return !roleCanTarget(actorRole, targetRole);
+const AdminUserEntry* ManageUsersDialog::selectedEntry() const {
+    if (selectedUserId_ == 0) return nullptr;
+    for (int row = 0; row < model_->rowCount(); ++row)
+        if (const AdminUserEntry* e = model_->entryAt(row); e && e->userId == selectedUserId_) return e;
+    return nullptr;
+}
+
+void ManageUsersDialog::offer(QPushButton* button, bool allowed, const QString& reason) {
+    button->setEnabled(allowed);
+    button->setToolTip(allowed ? QString() : reason);
+}
+
+void ManageUsersDialog::act(const QString& action) {
+    if (const AdminUserEntry* e = selectedEntry())
+        emit requestUserAction(action, QString::number(e->userId));
+}
+
+void ManageUsersDialog::refreshDetail() {
+    const AdminUserEntry* e = selectedEntry();
+    detailPages_->setCurrentIndex(e ? 1 : 0);
+    if (!e) return;
+
+    const QPalette pal = palette();
+    const QColor presence = e->banned ? QColor(0xe2, 0x4b, 0x4a) : e->online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
+    avatar_->setPixmap(MemberItemDelegate::avatarFor(e->username, e->avatar, 64, presence, pal.window().color()));
+
+    name_->setText(e->username + (e->userId == currentUserId_ ? QStringLiteral("  ") + tr("label.you") : QString()));
+
+    const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(e->role, pal);
+    rolePill_->setText(MemberItemDelegate::roleName(e->role));
+    rolePill_->setStyleSheet(QStringLiteral("QLabel { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
+                                            " padding: 2px 10px; font-weight: bold; }")
+        .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
+        .arg(pill.text.name()));
+
+    joined_->setText(e->createdAt.isValid()
+        ? tr("label.joinedOn").arg(DateTimeFormat::instance().formatDate(e->createdAt.toLocalTime().date()))
+        : QString());
+    joined_->setVisible(e->createdAt.isValid());
+    status_->setText(e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline"));
+
+    accountRow_->setVisible(isAdmin_ && !e->accountId.isEmpty());
+    accountId_->setText(e->accountId);
+
+    // The same rules the server applies: never yourself, never someone of your
+    // rank or above. Everything else is up to what the role allows.
+    const bool self = e->userId == currentUserId_;
+    const bool outranked = !roleCanTarget(roleFromString(currentUserRole_), e->role);
+    const QString why = self ? tr("reason.thatsYou") : tr("reason.outranked");
+    const bool allowed = !self && !outranked;
+
+    roleSection_->setVisible(isAdmin_);
+    btnPromote_->setVisible(e->role == Role::Member);
+    btnDemote_->setVisible(e->role == Role::Moderator);
+    roleNote_->setVisible(e->role == Role::Administrator);
+    offer(btnPromote_, allowed, why);
+    offer(btnDemote_, allowed, why);
+
+    btnBan_->setVisible(!e->banned);
+    btnUnban_->setVisible(e->banned);
+    offer(btnKick_, allowed && !e->banned, e->banned ? tr("reason.alreadyBanned") : why);
+    offer(btnBan_, allowed, why);
+    offer(btnUnban_, !outranked, tr("reason.outranked"));
+
+    dangerSection_->setVisible(isAdmin_);
+    offer(btnDelete_, allowed, why);
 }

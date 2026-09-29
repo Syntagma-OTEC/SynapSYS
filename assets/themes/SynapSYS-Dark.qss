@@ -178,7 +178,7 @@ QPushButton[class="secondary"]:disabled {
 /* Destructive button style — apply via setProperty("class","destructive") */
 QPushButton[class="destructive"] {
     background-color: transparent;
-    color: #b01e23;
+    color: #f0625d;
     border: 1px solid #2a2e36;
 }
 
@@ -907,26 +907,65 @@ QDialog#manageUsersDialog {
     background-color: #0f1115;
 }
 
-QTableView#userManagementTable {
+QListView#memberList {
     background-color: #16191f;
-    alternate-background-color: #1c2027;
     border: 1px solid #2a2e36;
     border-radius: 8px;
-    gridline-color: #2a2e36;
     outline: none;
+    padding: 4px;
 }
 
-QTableView#userManagementTable::item {
-    padding: 6px 10px;
+QWidget#memberDetail {
+    background-color: #16191f;
+    border: 1px solid #2a2e36;
+    border-radius: 8px;
 }
 
-QTableView#userManagementTable::item:selected {
-    background-color: #8c1418;
-    color: #ffffff;
+/* Everything inside the panel shows the panel, not the base colour. */
+QStackedWidget#memberDetailPages,
+QWidget#memberDetailPage,
+QWidget#memberDetailPage QLabel,
+QWidget#memberAccountRow,
+QWidget#memberRoleSection,
+QWidget#memberDangerSection {
+    background: transparent;
 }
 
-QTableView#userManagementTable::item:hover {
+QLabel#memberSection {
+    color: #a0a4ac;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+QLabel#memberSectionDanger {
+    color: #f0625d;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+QLabel#memberNote,
+QLabel#memberEmpty {
+    color: #72767d;
+}
+
+QPushButton[class="chip"] {
+    background-color: transparent;
+    color: #a0a4ac;
+    border: 1px solid #2a2e36;
+    border-radius: 10px;
+    padding: 3px 12px;
+    min-height: 16px;
+    font-size: 11px;
+}
+
+QPushButton[class="chip"]:hover {
     background-color: #242830;
+}
+
+QPushButton[class="chip"]:checked {
+    background-color: #8c1418;
+    border-color: #8c1418;
+    color: #ffffff;
 }
 
 QHeaderView::section {

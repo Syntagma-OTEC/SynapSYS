@@ -906,26 +906,65 @@ QDialog#manageUsersDialog {
     background-color: #dfe1e5;
 }
 
-QTableView#userManagementTable {
+QListView#memberList {
     background-color: #ebedef;
-    alternate-background-color: #e5e7ea;
     border: 1px solid #c9ccd2;
     border-radius: 8px;
-    gridline-color: #c9ccd2;
     outline: none;
+    padding: 4px;
 }
 
-QTableView#userManagementTable::item {
-    padding: 6px 10px;
+QWidget#memberDetail {
+    background-color: #ebedef;
+    border: 1px solid #c9ccd2;
+    border-radius: 8px;
 }
 
-QTableView#userManagementTable::item:selected {
-    background-color: #a3181d;
-    color: #ffffff;
+/* Everything inside the panel shows the panel, not the base colour. */
+QStackedWidget#memberDetailPages,
+QWidget#memberDetailPage,
+QWidget#memberDetailPage QLabel,
+QWidget#memberAccountRow,
+QWidget#memberRoleSection,
+QWidget#memberDangerSection {
+    background: transparent;
 }
 
-QTableView#userManagementTable::item:hover {
+QLabel#memberSection {
+    color: #565c68;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+QLabel#memberSectionDanger {
+    color: #c22128;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+QLabel#memberNote,
+QLabel#memberEmpty {
+    color: #72767d;
+}
+
+QPushButton[class="chip"] {
+    background-color: transparent;
+    color: #565c68;
+    border: 1px solid #c9ccd2;
+    border-radius: 10px;
+    padding: 3px 12px;
+    min-height: 16px;
+    font-size: 11px;
+}
+
+QPushButton[class="chip"]:hover {
     background-color: #dcdfe3;
+}
+
+QPushButton[class="chip"]:checked {
+    background-color: #a3181d;
+    border-color: #a3181d;
+    color: #ffffff;
 }
 
 QHeaderView::section {

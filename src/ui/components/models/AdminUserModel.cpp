@@ -1,34 +1,21 @@
 #include "AdminUserModel.h"
 #include <QJsonDocument>
 
-QVariant AdminUserModel::headerData(int section, Qt::Orientation orientation, int role) const {
-    if (orientation != Qt::Horizontal || role != Qt::DisplayRole) return {};
-    switch (section) {
-        case 0: return tr("label.columnUsername");
-        case 1: return tr("label.columnRole");
-        case 2: return tr("label.columnStatus");
-        case 3: return tr("label.columnAccountId");
-    }
-    return {};
-}
-
 QVariant AdminUserModel::data(const QModelIndex &index, int role) const {
     if (!index.isValid() || index.row() >= entries_.size()) return {};
     const AdminUserEntry& e = entries_.at(index.row());
 
-    if (role == Qt::DisplayRole) {
-        switch (index.column()) {
-            case 0: return e.username;
-            case 1: return roleToString(e.role);
-            case 2: return e.banned ? tr("label.statusBanned") : (e.online ? tr("label.statusOnline") : tr("label.statusOffline"));
-            case 3: return e.accountId.isEmpty() ? QStringLiteral("—") : e.accountId;
-        }
+    switch (role) {
+        case Qt::DisplayRole: return e.username;
+        case UserIdRole:      return e.userId;
+        case AccountIdRole:   return e.accountId;
+        case RoleFieldRole:   return roleToString(e.role);
+        case OnlineRole:      return e.online;
+        case BannedRole:      return e.banned;
+        case CreatedAtRole:   return e.createdAt;
+        case AvatarRole:      return e.avatar;
+        case RankRole:        return static_cast<int>(e.role);
     }
-    if (role == UserIdRole)    return e.userId;
-    if (role == AccountIdRole) return e.accountId;
-    if (role == RoleFieldRole) return roleToString(e.role);
-    if (role == OnlineRole)    return e.online;
-    if (role == BannedRole)    return e.banned;
     return {};
 }
 
@@ -53,6 +40,7 @@ void AdminUserModel::updateFromJson(const QJsonObject& obj) {
             e.userId    = u["userId"].toString().toLongLong();
             e.accountId = u["accountId"].toString(); // absent (redacted) → empty
             e.username  = u["username"].toString();
+            e.avatar    = u["profilePicture"].toString();
             e.role      = roleFromString(u["role"].toString());
             e.createdAt = QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate);
             e.online    = online;

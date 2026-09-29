@@ -17,37 +17,6 @@
         </message>
     </context>
     <context>
-        <name>AdminUserModel</name>
-        <message>
-            <source>label.columnAccountId</source>
-            <translation>Account ID</translation>
-        </message>
-        <message>
-            <source>label.columnRole</source>
-            <translation>Role</translation>
-        </message>
-        <message>
-            <source>label.columnStatus</source>
-            <translation>Status</translation>
-        </message>
-        <message>
-            <source>label.columnUsername</source>
-            <translation>Username</translation>
-        </message>
-        <message>
-            <source>label.statusBanned</source>
-            <translation>Banned</translation>
-        </message>
-        <message>
-            <source>label.statusOffline</source>
-            <translation>Offline</translation>
-        </message>
-        <message>
-            <source>label.statusOnline</source>
-            <translation>Online</translation>
-        </message>
-    </context>
-    <context>
         <name>AppController</name>
         <message>
             <source>messageBox.channelKeyMissing.title</source>
@@ -829,6 +798,90 @@
     <context>
         <name>ManageUsersDialog</name>
         <message>
+            <source>placeholder.searchMembers</source>
+            <translation>Search members</translation>
+        </message>
+        <message>
+            <source>label.filterAll</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>label.filterOnline</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>label.filterStaff</source>
+            <translation>Staff</translation>
+        </message>
+        <message>
+            <source>label.filterBanned</source>
+            <translation>Banned</translation>
+        </message>
+        <message>
+            <source>label.selectMember</source>
+            <translation>Select a member to see their details and what you can do.</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>tooltip.copyAccountId</source>
+            <translation>Copy the account id</translation>
+        </message>
+        <message>
+            <source>label.sectionRole</source>
+            <translation>Role</translation>
+        </message>
+        <message>
+            <source>label.sectionModeration</source>
+            <translation>Moderation</translation>
+        </message>
+        <message>
+            <source>label.sectionDanger</source>
+            <translation>Danger zone</translation>
+        </message>
+        <message>
+            <source>label.highestRole</source>
+            <translation>Administrator is the highest role.</translation>
+        </message>
+        <message>
+            <source>label.you</source>
+            <translation>(you)</translation>
+        </message>
+        <message>
+            <source>label.joinedOn</source>
+            <translation>Joined %1</translation>
+        </message>
+        <message>
+            <source>label.statusBanned</source>
+            <translation>Banned</translation>
+        </message>
+        <message>
+            <source>label.statusOnlineNow</source>
+            <translation>Online now</translation>
+        </message>
+        <message>
+            <source>label.statusOffline</source>
+            <translation>Offline</translation>
+        </message>
+        <message>
+            <source>reason.thatsYou</source>
+            <translation>That's you</translation>
+        </message>
+        <message>
+            <source>reason.outranked</source>
+            <translation>Same or higher rank than you</translation>
+        </message>
+        <message>
+            <source>reason.alreadyBanned</source>
+            <translation>Already banned, so not connected</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDeleteNamed.body</source>
+            <translation>Delete %1's account? This can't be undone.</translation>
+        </message>
+        <message>
             <source>dialog.manageUsers.ban.button</source>
             <translation>Ban</translation>
         </message>
@@ -857,12 +910,39 @@
             <translation>Unban</translation>
         </message>
         <message>
-            <source>messageBox.accountDelete.body</source>
-            <translation>Are you sure you want to delete this account? This action is not reversible.</translation>
-        </message>
-        <message>
             <source>messageBox.accountDelete.title</source>
             <translation>Account Deletion Confirmation</translation>
+        </message>
+    </context>
+    <context>
+        <name>MemberItemDelegate</name>
+        <message>
+            <source>label.roleAdministrator</source>
+            <translation>Administrator</translation>
+        </message>
+        <message>
+            <source>label.roleModerator</source>
+            <translation>Moderator</translation>
+        </message>
+        <message>
+            <source>label.roleMember</source>
+            <translation>Member</translation>
+        </message>
+        <message>
+            <source>label.you</source>
+            <translation>(you)</translation>
+        </message>
+        <message>
+            <source>label.statusBanned</source>
+            <translation>Banned</translation>
+        </message>
+        <message>
+            <source>label.statusOnline</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>label.statusOffline</source>
+            <translation>Offline</translation>
         </message>
     </context>
     <context>
