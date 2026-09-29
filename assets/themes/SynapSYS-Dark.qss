@@ -793,6 +793,13 @@ QGroupBox::title {
     font-weight: 600;
 }
 
+/* What sits inside a group box shows the box, not the base colour. */
+QGroupBox QLabel,
+QGroupBox QCheckBox,
+QGroupBox QWidget#memberNote {
+    background: transparent;
+}
+
 /* =====================
    Emoji Picker
    ===================== */

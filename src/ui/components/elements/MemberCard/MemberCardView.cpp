@@ -31,8 +31,6 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     : QFrame(parent), session_(session)
 {
     setObjectName("memberCard");
-    setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_StyledBackground, true);
     setFixedWidth(kWidth);
 
