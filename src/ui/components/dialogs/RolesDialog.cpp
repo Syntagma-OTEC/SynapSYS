@@ -28,20 +28,20 @@ namespace {
     /** @brief What a permission is called in the editor. */
     QString permissionLabel(Permission p) {
         switch (p) {
-            case Administrator:     return QCoreApplication::translate("RolesDialog", "permission.administrator");
-            case ManageRoles:       return QCoreApplication::translate("RolesDialog", "permission.manageRoles");
-            case ManageChannels:    return QCoreApplication::translate("RolesDialog", "permission.manageChannels");
-            case ManagePermissions: return QCoreApplication::translate("RolesDialog", "permission.managePermissions");
-            case CreateInvites:     return QCoreApplication::translate("RolesDialog", "permission.createInvites");
-            case KickMembers:       return QCoreApplication::translate("RolesDialog", "permission.kickMembers");
-            case BanMembers:        return QCoreApplication::translate("RolesDialog", "permission.banMembers");
-            case DeleteAccounts:    return QCoreApplication::translate("RolesDialog", "permission.deleteAccounts");
-            case ViewAccountIds:    return QCoreApplication::translate("RolesDialog", "permission.viewAccountIds");
-            case ViewChannel:       return QCoreApplication::translate("RolesDialog", "permission.viewChannel");
-            case SendMessages:      return QCoreApplication::translate("RolesDialog", "permission.sendMessages");
-            case AttachFiles:       return QCoreApplication::translate("RolesDialog", "permission.attachFiles");
-            case MentionEveryone:   return QCoreApplication::translate("RolesDialog", "permission.mentionEveryone");
-            case ManageMessages:    return QCoreApplication::translate("RolesDialog", "permission.manageMessages");
+            case Administrator:     return QCoreApplication::translate("RolesDialog", "label.permissionAdministrator");
+            case ManageRoles:       return QCoreApplication::translate("RolesDialog", "label.permissionManageRoles");
+            case ManageChannels:    return QCoreApplication::translate("RolesDialog", "label.permissionManageChannels");
+            case ManagePermissions: return QCoreApplication::translate("RolesDialog", "label.permissionManagePermissions");
+            case CreateInvites:     return QCoreApplication::translate("RolesDialog", "label.permissionCreateInvites");
+            case KickMembers:       return QCoreApplication::translate("RolesDialog", "label.permissionKickMembers");
+            case BanMembers:        return QCoreApplication::translate("RolesDialog", "label.permissionBanMembers");
+            case DeleteAccounts:    return QCoreApplication::translate("RolesDialog", "label.permissionDeleteAccounts");
+            case ViewAccountIds:    return QCoreApplication::translate("RolesDialog", "label.permissionViewAccountIds");
+            case ViewChannel:       return QCoreApplication::translate("RolesDialog", "label.permissionViewChannel");
+            case SendMessages:      return QCoreApplication::translate("RolesDialog", "label.permissionSendMessages");
+            case AttachFiles:       return QCoreApplication::translate("RolesDialog", "label.permissionAttachFiles");
+            case MentionEveryone:   return QCoreApplication::translate("RolesDialog", "label.permissionMentionEveryone");
+            case ManageMessages:    return QCoreApplication::translate("RolesDialog", "label.permissionManageMessages");
         }
         return QString();
     }
@@ -49,20 +49,20 @@ namespace {
     /** @brief What a permission lets one do, shown on hover. */
     QString permissionHint(Permission p) {
         switch (p) {
-            case Administrator:     return QCoreApplication::translate("RolesDialog", "permissionHint.administrator");
-            case ManageRoles:       return QCoreApplication::translate("RolesDialog", "permissionHint.manageRoles");
-            case ManageChannels:    return QCoreApplication::translate("RolesDialog", "permissionHint.manageChannels");
-            case ManagePermissions: return QCoreApplication::translate("RolesDialog", "permissionHint.managePermissions");
-            case CreateInvites:     return QCoreApplication::translate("RolesDialog", "permissionHint.createInvites");
-            case KickMembers:       return QCoreApplication::translate("RolesDialog", "permissionHint.kickMembers");
-            case BanMembers:        return QCoreApplication::translate("RolesDialog", "permissionHint.banMembers");
-            case DeleteAccounts:    return QCoreApplication::translate("RolesDialog", "permissionHint.deleteAccounts");
-            case ViewAccountIds:    return QCoreApplication::translate("RolesDialog", "permissionHint.viewAccountIds");
-            case ViewChannel:       return QCoreApplication::translate("RolesDialog", "permissionHint.viewChannel");
-            case SendMessages:      return QCoreApplication::translate("RolesDialog", "permissionHint.sendMessages");
-            case AttachFiles:       return QCoreApplication::translate("RolesDialog", "permissionHint.attachFiles");
-            case MentionEveryone:   return QCoreApplication::translate("RolesDialog", "permissionHint.mentionEveryone");
-            case ManageMessages:    return QCoreApplication::translate("RolesDialog", "permissionHint.manageMessages");
+            case Administrator:     return QCoreApplication::translate("RolesDialog", "tooltip.permissionAdministrator");
+            case ManageRoles:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionManageRoles");
+            case ManageChannels:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionManageChannels");
+            case ManagePermissions: return QCoreApplication::translate("RolesDialog", "tooltip.permissionManagePermissions");
+            case CreateInvites:     return QCoreApplication::translate("RolesDialog", "tooltip.permissionCreateInvites");
+            case KickMembers:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionKickMembers");
+            case BanMembers:        return QCoreApplication::translate("RolesDialog", "tooltip.permissionBanMembers");
+            case DeleteAccounts:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionDeleteAccounts");
+            case ViewAccountIds:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionViewAccountIds");
+            case ViewChannel:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionViewChannel");
+            case SendMessages:      return QCoreApplication::translate("RolesDialog", "tooltip.permissionSendMessages");
+            case AttachFiles:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionAttachFiles");
+            case MentionEveryone:   return QCoreApplication::translate("RolesDialog", "tooltip.permissionMentionEveryone");
+            case ManageMessages:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionManageMessages");
         }
         return QString();
     }

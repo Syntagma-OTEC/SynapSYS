@@ -80,9 +80,6 @@ private:
     /** @brief The group each hoisted role fills, by role id; kEveryoneRoleId for the members group. */
     QHash<quint64, QStandardItem*> groups_;
 
-    /** @brief Untranslated label for the members group. */
-    QString memberLabel_;
-
     /**
      * @brief Signature of the last roster and role list applied.
      *

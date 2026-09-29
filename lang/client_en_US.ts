@@ -1415,7 +1415,7 @@
         </message>
         <message>
             <source>label.safetyNumberIntro</source>
-            <translation>Read this number to %1 over something the server does not control — in person, or a phone call you recognise their voice on. If you both see the same number, nobody is reading this conversation.</translation>
+            <translation>Read this number to %1 over something the server does not control — in person, or a phone call you recognize their voice on. If you both see the same number, nobody is reading this conversation.</translation>
         </message>
         <message>
             <source>label.safetyNumberIsVerified</source>
@@ -1519,7 +1519,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>messageBox.about.body</source>
-            <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Self-hosted encrypted chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;This program is free software under the GNU Affero General Public License, version 3 or later. You may redistribute it under those terms. It comes with &lt;b&gt;NO WARRANTY&lt;/b&gt;, to the extent permitted by law.&lt;/p&gt;&lt;p&gt;Source: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;The full licence is in LICENSE, installed alongside this application, and at &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Third-party components&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamically linked and replaceable&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Full license texts are installed alongside this application and listed in THIRD_PARTY_LICENSES.md.&lt;/p&gt;</translation>
+            <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Self-hosted encrypted chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;This program is free software under the GNU Affero General Public License, version 3 or later. You may redistribute it under those terms. It comes with &lt;b&gt;NO WARRANTY&lt;/b&gt;, to the extent permitted by law.&lt;/p&gt;&lt;p&gt;Source: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;The full license is in LICENSE, installed alongside this application, and at &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Third-party components&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamically linked and replaceable&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Full license texts are installed alongside this application and listed in THIRD_PARTY_LICENSES.md.&lt;/p&gt;</translation>
         </message>
         <message>
             <source>messageBox.about.title</source>
@@ -1550,11 +1550,11 @@ Open it in your browser?</translation>
             <translation>That channel no longer exists.</translation>
         </message>
         <message>
-            <source>action.manageRoles.text</source>
+            <source>label.actionManageRoles</source>
             <translation>Manage roles</translation>
         </message>
         <message>
-            <source>action.createInvite.text</source>
+            <source>label.actionCreateInvite</source>
             <translation>Create invite</translation>
         </message>
         <message>
@@ -1882,7 +1882,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>dialog.roleColor.title</source>
-            <translation>Role colour</translation>
+            <translation>Role color</translation>
         </message>
         <message>
             <source>label.roleName</source>
@@ -1890,11 +1890,11 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>label.roleColor</source>
-            <translation>Colour</translation>
+            <translation>Color</translation>
         </message>
         <message>
             <source>label.noColor</source>
-            <translation>No colour</translation>
+            <translation>No color</translation>
         </message>
         <message>
             <source>label.roleHoist</source>
@@ -1965,115 +1965,115 @@ Open it in your browser?</translation>
             <translation>Role change failed</translation>
         </message>
         <message>
-            <source>permission.administrator</source>
+            <source>label.permissionAdministrator</source>
             <translation>Administrator</translation>
         </message>
         <message>
-            <source>permission.manageRoles</source>
+            <source>label.permissionManageRoles</source>
             <translation>Manage roles</translation>
         </message>
         <message>
-            <source>permission.manageChannels</source>
+            <source>label.permissionManageChannels</source>
             <translation>Manage channels</translation>
         </message>
         <message>
-            <source>permission.managePermissions</source>
+            <source>label.permissionManagePermissions</source>
             <translation>Manage permissions</translation>
         </message>
         <message>
-            <source>permission.createInvites</source>
+            <source>label.permissionCreateInvites</source>
             <translation>Create invites</translation>
         </message>
         <message>
-            <source>permission.kickMembers</source>
+            <source>label.permissionKickMembers</source>
             <translation>Kick members</translation>
         </message>
         <message>
-            <source>permission.banMembers</source>
+            <source>label.permissionBanMembers</source>
             <translation>Ban members</translation>
         </message>
         <message>
-            <source>permission.deleteAccounts</source>
+            <source>label.permissionDeleteAccounts</source>
             <translation>Delete accounts</translation>
         </message>
         <message>
-            <source>permission.viewAccountIds</source>
+            <source>label.permissionViewAccountIds</source>
             <translation>View account ids</translation>
         </message>
         <message>
-            <source>permission.viewChannel</source>
-            <translation>View channels</translation>
+            <source>label.permissionViewChannel</source>
+            <translation>View channel</translation>
         </message>
         <message>
-            <source>permission.sendMessages</source>
+            <source>label.permissionSendMessages</source>
             <translation>Send messages</translation>
         </message>
         <message>
-            <source>permission.attachFiles</source>
+            <source>label.permissionAttachFiles</source>
             <translation>Attach files</translation>
         </message>
         <message>
-            <source>permission.mentionEveryone</source>
+            <source>label.permissionMentionEveryone</source>
             <translation>Mention @everyone</translation>
         </message>
         <message>
-            <source>permission.manageMessages</source>
+            <source>label.permissionManageMessages</source>
             <translation>Manage messages</translation>
         </message>
         <message>
-            <source>permissionHint.administrator</source>
+            <source>tooltip.permissionAdministrator</source>
             <translation>Every permission, and channel overwrites do not apply.</translation>
         </message>
         <message>
-            <source>permissionHint.manageRoles</source>
+            <source>tooltip.permissionManageRoles</source>
             <translation>Create, edit and delete roles below their own, and give them to members.</translation>
         </message>
         <message>
-            <source>permissionHint.manageChannels</source>
+            <source>tooltip.permissionManageChannels</source>
             <translation>Create, rename and delete categories and channels.</translation>
         </message>
         <message>
-            <source>permissionHint.managePermissions</source>
+            <source>tooltip.permissionManagePermissions</source>
             <translation>Set who may do what in each channel and category.</translation>
         </message>
         <message>
-            <source>permissionHint.createInvites</source>
+            <source>tooltip.permissionCreateInvites</source>
             <translation>Mint invite codes for new members.</translation>
         </message>
         <message>
-            <source>permissionHint.kickMembers</source>
+            <source>tooltip.permissionKickMembers</source>
             <translation>Disconnect members below their own rank.</translation>
         </message>
         <message>
-            <source>permissionHint.banMembers</source>
+            <source>tooltip.permissionBanMembers</source>
             <translation>Ban and unban members below their own rank.</translation>
         </message>
         <message>
-            <source>permissionHint.deleteAccounts</source>
+            <source>tooltip.permissionDeleteAccounts</source>
             <translation>Delete the accounts of members below their own rank.</translation>
         </message>
         <message>
-            <source>permissionHint.viewAccountIds</source>
+            <source>tooltip.permissionViewAccountIds</source>
             <translation>See account ids in the member list.</translation>
         </message>
         <message>
-            <source>permissionHint.viewChannel</source>
+            <source>tooltip.permissionViewChannel</source>
             <translation>See the channel and read its history.</translation>
         </message>
         <message>
-            <source>permissionHint.sendMessages</source>
+            <source>tooltip.permissionSendMessages</source>
             <translation>Write in the channel.</translation>
         </message>
         <message>
-            <source>permissionHint.attachFiles</source>
+            <source>tooltip.permissionAttachFiles</source>
             <translation>Send images and files.</translation>
         </message>
         <message>
-            <source>permissionHint.mentionEveryone</source>
+            <source>tooltip.permissionMentionEveryone</source>
             <translation>Ping everyone with @everyone and @here.</translation>
         </message>
         <message>
-            <source>permissionHint.manageMessages</source>
+            <source>tooltip.permissionManageMessages</source>
             <translation>Delete and move other members' messages.</translation>
         </message>
     </context>
@@ -2100,23 +2100,23 @@ Open it in your browser?</translation>
             <translation>Inherit keeps what the role has on the server. A channel setting outweighs the category, and a role outweighs @everyone.</translation>
         </message>
         <message>
-            <source>permission.viewChannel</source>
+            <source>label.permissionViewChannel</source>
             <translation>View channel</translation>
         </message>
         <message>
-            <source>permission.sendMessages</source>
+            <source>label.permissionSendMessages</source>
             <translation>Send messages</translation>
         </message>
         <message>
-            <source>permission.attachFiles</source>
+            <source>label.permissionAttachFiles</source>
             <translation>Attach files</translation>
         </message>
         <message>
-            <source>permission.mentionEveryone</source>
+            <source>label.permissionMentionEveryone</source>
             <translation>Mention @everyone</translation>
         </message>
         <message>
-            <source>permission.manageMessages</source>
+            <source>label.permissionManageMessages</source>
             <translation>Manage messages</translation>
         </message>
         <message>
@@ -2143,7 +2143,7 @@ Open it in your browser?</translation>
             <translation>Valid for</translation>
         </message>
         <message>
-            <source>suffix.hours</source>
+            <source>label.hoursSuffix</source>
             <translation> h</translation>
         </message>
         <message>

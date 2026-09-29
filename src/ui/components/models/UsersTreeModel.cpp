@@ -6,7 +6,6 @@ using namespace synapsys::model;
 
 UsersTreeModel::UsersTreeModel(QObject* parent) : QStandardItemModel(parent) {
     setColumnCount(1);
-    memberLabel_ = tr("label.roleMember");
     rebuild();
 }
 
@@ -63,7 +62,7 @@ void UsersTreeModel::rebuild() {
         groups_.insert(r.id, group);
         appendRow(group);
     }
-    QStandardItem* members = makeCategory(memberLabel_);
+    QStandardItem* members = makeCategory(tr("label.roleMember"));
     groups_.insert(kEveryoneRoleId, members);
     appendRow(members);
 
@@ -144,7 +143,7 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
         sortCategoryChildren(it.value());
-        QString label = memberLabel_;
+        QString label = tr("label.roleMember");
         for (const RoleDef& r : roles_) if (r.id == it.key()) label = r.name;
         updateCategoryLabel(it.value(), label);
     }

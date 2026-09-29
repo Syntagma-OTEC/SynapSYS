@@ -22,11 +22,11 @@ namespace {
 
     QString permissionLabel(Permission p) {
         switch (p) {
-            case ViewChannel:     return QCoreApplication::translate("ChannelPermissionsDialog", "permission.viewChannel");
-            case SendMessages:    return QCoreApplication::translate("ChannelPermissionsDialog", "permission.sendMessages");
-            case AttachFiles:     return QCoreApplication::translate("ChannelPermissionsDialog", "permission.attachFiles");
-            case MentionEveryone: return QCoreApplication::translate("ChannelPermissionsDialog", "permission.mentionEveryone");
-            case ManageMessages:  return QCoreApplication::translate("ChannelPermissionsDialog", "permission.manageMessages");
+            case ViewChannel:     return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionViewChannel");
+            case SendMessages:    return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionSendMessages");
+            case AttachFiles:     return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionAttachFiles");
+            case MentionEveryone: return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionMentionEveryone");
+            case ManageMessages:  return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionManageMessages");
             default: return QString();
         }
     }

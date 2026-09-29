@@ -24,7 +24,7 @@ InviteDialog::InviteDialog(QWidget* parent) : QDialog(parent) {
     hours_ = new QSpinBox(this);
     hours_->setRange(1, 720);
     hours_->setValue(72);
-    hours_->setSuffix(tr("suffix.hours"));
+    hours_->setSuffix(tr("label.hoursSuffix"));
     form->addRow(tr("label.inviteValidFor"), hours_);
     v->addLayout(form);
 

@@ -124,8 +124,8 @@ void UiController::setupUiComponents() {
 
     // Not in the .ui: the two newer administration actions are added here so
     // the form stays as Designer left it.
-    actionManageRoles_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "action.manageRoles.text"));
-    actionCreateInvite_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "action.createInvite.text"));
+    actionManageRoles_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "label.actionManageRoles"));
+    actionCreateInvite_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "label.actionCreateInvite"));
     connect(actionManageRoles_, &QAction::triggered, this, &UiController::openRolesDialog);
     connect(actionCreateInvite_, &QAction::triggered, this, &UiController::openInviteDialog);
 
@@ -162,10 +162,10 @@ void UiController::setupUiComponents() {
     setupThemeMenu();
     setupLanguageMenu();
 
-    QMenu* help = ui->menubar->addMenu(QCoreApplication::translate("UiController", "menu.help.text"));
-    QAction* about = help->addAction(QCoreApplication::translate("UiController", "action.about.text"));
+    helpMenu_ = ui->menubar->addMenu(QCoreApplication::translate("UiController", "menu.help.text"));
+    aboutAction_ = helpMenu_->addAction(QCoreApplication::translate("UiController", "action.about.text"));
 
-    connect(about, &QAction::triggered, this, [this] {
+    connect(aboutAction_, &QAction::triggered, this, [this] {
         QMessageBox::about(mainWindow,
             QCoreApplication::translate("UiController", "messageBox.about.title"),
             QCoreApplication::translate("UiController", "messageBox.about.body")
@@ -536,6 +536,12 @@ void UiController::onActiveLanguageChanged(const QString& code) {
     for (QAction* action : ui->menuLanguage->actions()) {
         action->setChecked(action->data().toString() == code);
     }
+    // retranslateUi covers what Designer made; the actions added in code
+    // are re-read here so a language switch reaches the whole menu.
+    actionManageRoles_->setText(QCoreApplication::translate("UiController", "label.actionManageRoles"));
+    actionCreateInvite_->setText(QCoreApplication::translate("UiController", "label.actionCreateInvite"));
+    helpMenu_->setTitle(QCoreApplication::translate("UiController", "menu.help.text"));
+    aboutAction_->setText(QCoreApplication::translate("UiController", "action.about.text"));
 }
 
 void UiController::setBulkSelectModeActive(bool active) {

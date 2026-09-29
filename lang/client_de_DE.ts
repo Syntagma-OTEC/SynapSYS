@@ -1550,11 +1550,11 @@ Im Browser öffnen?</translation>
             <translation>Diesen Kanal gibt es nicht mehr.</translation>
         </message>
         <message>
-            <source>action.manageRoles.text</source>
+            <source>label.actionManageRoles</source>
             <translation>Rollen verwalten</translation>
         </message>
         <message>
-            <source>action.createInvite.text</source>
+            <source>label.actionCreateInvite</source>
             <translation>Einladung erstellen</translation>
         </message>
         <message>
@@ -1823,7 +1823,7 @@ Im Browser öffnen?</translation>
         </message>
         <message>
             <source>label.poweredByKlipy</source>
-            <translation>Powered by KLIPY</translation>
+            <translation>Unterstützt von KLIPY</translation>
         </message>
         <message>
             <source>label.noGifsFound</source>
@@ -1965,115 +1965,115 @@ Im Browser öffnen?</translation>
             <translation>Rollenänderung fehlgeschlagen</translation>
         </message>
         <message>
-            <source>permission.administrator</source>
+            <source>label.permissionAdministrator</source>
             <translation>Administrator</translation>
         </message>
         <message>
-            <source>permission.manageRoles</source>
+            <source>label.permissionManageRoles</source>
             <translation>Rollen verwalten</translation>
         </message>
         <message>
-            <source>permission.manageChannels</source>
+            <source>label.permissionManageChannels</source>
             <translation>Kanäle verwalten</translation>
         </message>
         <message>
-            <source>permission.managePermissions</source>
+            <source>label.permissionManagePermissions</source>
             <translation>Berechtigungen verwalten</translation>
         </message>
         <message>
-            <source>permission.createInvites</source>
+            <source>label.permissionCreateInvites</source>
             <translation>Einladungen erstellen</translation>
         </message>
         <message>
-            <source>permission.kickMembers</source>
+            <source>label.permissionKickMembers</source>
             <translation>Mitglieder kicken</translation>
         </message>
         <message>
-            <source>permission.banMembers</source>
+            <source>label.permissionBanMembers</source>
             <translation>Mitglieder bannen</translation>
         </message>
         <message>
-            <source>permission.deleteAccounts</source>
+            <source>label.permissionDeleteAccounts</source>
             <translation>Konten löschen</translation>
         </message>
         <message>
-            <source>permission.viewAccountIds</source>
+            <source>label.permissionViewAccountIds</source>
             <translation>Konto-IDs sehen</translation>
         </message>
         <message>
-            <source>permission.viewChannel</source>
-            <translation>Kanäle sehen</translation>
+            <source>label.permissionViewChannel</source>
+            <translation>Kanal sehen</translation>
         </message>
         <message>
-            <source>permission.sendMessages</source>
+            <source>label.permissionSendMessages</source>
             <translation>Nachrichten senden</translation>
         </message>
         <message>
-            <source>permission.attachFiles</source>
+            <source>label.permissionAttachFiles</source>
             <translation>Dateien anhängen</translation>
         </message>
         <message>
-            <source>permission.mentionEveryone</source>
+            <source>label.permissionMentionEveryone</source>
             <translation>@everyone erwähnen</translation>
         </message>
         <message>
-            <source>permission.manageMessages</source>
+            <source>label.permissionManageMessages</source>
             <translation>Nachrichten verwalten</translation>
         </message>
         <message>
-            <source>permissionHint.administrator</source>
+            <source>tooltip.permissionAdministrator</source>
             <translation>Alle Berechtigungen; Kanalüberschreibungen gelten nicht.</translation>
         </message>
         <message>
-            <source>permissionHint.manageRoles</source>
+            <source>tooltip.permissionManageRoles</source>
             <translation>Rollen unterhalb der eigenen anlegen, bearbeiten, löschen und an Mitglieder vergeben.</translation>
         </message>
         <message>
-            <source>permissionHint.manageChannels</source>
+            <source>tooltip.permissionManageChannels</source>
             <translation>Kategorien und Kanäle anlegen, umbenennen und löschen.</translation>
         </message>
         <message>
-            <source>permissionHint.managePermissions</source>
+            <source>tooltip.permissionManagePermissions</source>
             <translation>Festlegen, wer in jedem Kanal und jeder Kategorie was darf.</translation>
         </message>
         <message>
-            <source>permissionHint.createInvites</source>
+            <source>tooltip.permissionCreateInvites</source>
             <translation>Einladungscodes für neue Mitglieder erzeugen.</translation>
         </message>
         <message>
-            <source>permissionHint.kickMembers</source>
+            <source>tooltip.permissionKickMembers</source>
             <translation>Mitglieder unterhalb des eigenen Rangs trennen.</translation>
         </message>
         <message>
-            <source>permissionHint.banMembers</source>
+            <source>tooltip.permissionBanMembers</source>
             <translation>Mitglieder unterhalb des eigenen Rangs bannen und entbannen.</translation>
         </message>
         <message>
-            <source>permissionHint.deleteAccounts</source>
+            <source>tooltip.permissionDeleteAccounts</source>
             <translation>Konten von Mitgliedern unterhalb des eigenen Rangs löschen.</translation>
         </message>
         <message>
-            <source>permissionHint.viewAccountIds</source>
+            <source>tooltip.permissionViewAccountIds</source>
             <translation>Konto-IDs in der Mitgliederliste sehen.</translation>
         </message>
         <message>
-            <source>permissionHint.viewChannel</source>
+            <source>tooltip.permissionViewChannel</source>
             <translation>Den Kanal sehen und seinen Verlauf lesen.</translation>
         </message>
         <message>
-            <source>permissionHint.sendMessages</source>
+            <source>tooltip.permissionSendMessages</source>
             <translation>Im Kanal schreiben.</translation>
         </message>
         <message>
-            <source>permissionHint.attachFiles</source>
+            <source>tooltip.permissionAttachFiles</source>
             <translation>Bilder und Dateien senden.</translation>
         </message>
         <message>
-            <source>permissionHint.mentionEveryone</source>
+            <source>tooltip.permissionMentionEveryone</source>
             <translation>Alle mit @everyone und @here anpingen.</translation>
         </message>
         <message>
-            <source>permissionHint.manageMessages</source>
+            <source>tooltip.permissionManageMessages</source>
             <translation>Nachrichten anderer Mitglieder löschen und verschieben.</translation>
         </message>
     </context>
@@ -2100,23 +2100,23 @@ Im Browser öffnen?</translation>
             <translation>Erben behält, was die Rolle auf dem Server hat. Eine Kanaleinstellung wiegt schwerer als die Kategorie, eine Rolle schwerer als @everyone.</translation>
         </message>
         <message>
-            <source>permission.viewChannel</source>
+            <source>label.permissionViewChannel</source>
             <translation>Kanal sehen</translation>
         </message>
         <message>
-            <source>permission.sendMessages</source>
+            <source>label.permissionSendMessages</source>
             <translation>Nachrichten senden</translation>
         </message>
         <message>
-            <source>permission.attachFiles</source>
+            <source>label.permissionAttachFiles</source>
             <translation>Dateien anhängen</translation>
         </message>
         <message>
-            <source>permission.mentionEveryone</source>
+            <source>label.permissionMentionEveryone</source>
             <translation>@everyone erwähnen</translation>
         </message>
         <message>
-            <source>permission.manageMessages</source>
+            <source>label.permissionManageMessages</source>
             <translation>Nachrichten verwalten</translation>
         </message>
         <message>
@@ -2143,7 +2143,7 @@ Im Browser öffnen?</translation>
             <translation>Gültig für</translation>
         </message>
         <message>
-            <source>suffix.hours</source>
+            <source>label.hoursSuffix</source>
             <translation> h</translation>
         </message>
         <message>
