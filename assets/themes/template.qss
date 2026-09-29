@@ -926,7 +926,8 @@ QFrame#memberCard {
     border: 1px solid @border@;
 }
 
-QFrame#memberCard QLabel {
+QFrame#memberCard QLabel,
+QWidget#memberCardPills {
     background: transparent;
 }
 
@@ -948,6 +949,8 @@ QWidget#memberDetailPage,
 QWidget#memberDetailPage QLabel,
 QWidget#memberAccountRow,
 QWidget#memberRoleSection,
+QWidget#memberRoleChips,
+QWidget#memberModerationSection,
 QWidget#memberDangerSection {
     background: transparent;
 }

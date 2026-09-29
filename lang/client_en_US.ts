@@ -628,11 +628,11 @@
         </message>
         <message>
             <source>label.changeBannerButton</source>
-            <translation>Change banner</translation>
+            <translation>Change Banner</translation>
         </message>
         <message>
             <source>label.removeBannerButton</source>
-            <translation>Remove banner</translation>
+            <translation>Remove Banner</translation>
         </message>
         <message>
             <source>label.noBanner</source>
@@ -955,7 +955,7 @@
         </message>
         <message>
             <source>dialog.manageUsers.addRole.button</source>
-            <translation>Add role</translation>
+            <translation>Add Role</translation>
         </message>
         <message>
             <source>label.noRoles</source>
@@ -1599,11 +1599,11 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>label.actionManageRoles</source>
-            <translation>Manage roles</translation>
+            <translation>Manage Roles</translation>
         </message>
         <message>
             <source>label.actionCreateInvite</source>
-            <translation>Create invite</translation>
+            <translation>Create Invite</translation>
         </message>
         <message>
             <source>messageBox.roleChangeFailed.title</source>
@@ -1910,7 +1910,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>dialog.roles.create.button</source>
-            <translation>New role</translation>
+            <translation>New Role</translation>
         </message>
         <message>
             <source>dialog.roles.delete.button</source>
@@ -1926,7 +1926,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>dialog.roleColor.title</source>
-            <translation>Role color</translation>
+            <translation>Role Color</translation>
         </message>
         <message>
             <source>label.roleName</source>
@@ -2176,11 +2176,11 @@ Open it in your browser?</translation>
         <name>InviteDialog</name>
         <message>
             <source>dialog.invite.title</source>
-            <translation>Create invite</translation>
+            <translation>Create Invite</translation>
         </message>
         <message>
             <source>dialog.invite.create.button</source>
-            <translation>Create code</translation>
+            <translation>Create Code</translation>
         </message>
         <message>
             <source>button.copy</source>
@@ -2215,7 +2215,7 @@ Open it in your browser?</translation>
         <name>MemberCard</name>
         <message>
             <source>button.sendDirectMessage</source>
-            <translation>Send direct message</translation>
+            <translation>Send Direct Message</translation>
         </message>
         <message>
             <source>label.memberSince</source>

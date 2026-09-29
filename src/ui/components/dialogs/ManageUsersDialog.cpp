@@ -276,6 +276,7 @@ QWidget* ManageUsersDialog::buildDetailPane() {
     roleLayout->setContentsMargins(0, 10, 0, 0);
     roleLayout->addWidget(sectionLabel(tr("label.sectionRoles"), roleSection_));
     roleChips_ = new QWidget(roleSection_);
+    roleChips_->setObjectName("memberRoleChips");
     auto* chipsLayout = new QHBoxLayout(roleChips_);
     chipsLayout->setContentsMargins(0, 0, 0, 0);
     chipsLayout->setSpacing(6);
@@ -290,6 +291,7 @@ QWidget* ManageUsersDialog::buildDetailPane() {
     v->addWidget(roleSection_);
 
     modSection_ = new QWidget(page);
+    modSection_->setObjectName("memberModerationSection");
     auto* modLayout = new QVBoxLayout(modSection_);
     modLayout->setContentsMargins(0, 10, 0, 0);
     modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), modSection_));

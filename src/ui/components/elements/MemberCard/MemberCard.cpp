@@ -51,6 +51,7 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
     v->addWidget(name_);
 
     pills_ = new QWidget(this);
+    pills_->setObjectName("memberCardPills");
     auto* pillRow = new QHBoxLayout(pills_);
     pillRow->setContentsMargins(0, 0, 0, 0);
     pillRow->setSpacing(6);
