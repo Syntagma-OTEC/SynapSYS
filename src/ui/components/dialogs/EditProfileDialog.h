@@ -15,6 +15,9 @@
 
 #include "src/network/SocketManager.h"
 #include "src/model/User.h"
+#include "src/ui/components/elements/MemberCard/MemberCardView.h"
+
+namespace synapsys::session { class ClientSession; }
 
 using synapsys::model::User;
 using synapsys::network::SocketManager;
@@ -41,7 +44,8 @@ public:
      * @param socketManager The connection updates are sent over.
      * @param parent Parent widget.
      */
-    explicit EditProfileDialog(const User& user, SocketManager& socketManager, QWidget *parent = nullptr);
+    explicit EditProfileDialog(const User& user, SocketManager& socketManager,
+                               synapsys::session::ClientSession* session, QWidget *parent = nullptr);
 
     /** @brief Releases the generated UI. */
     ~EditProfileDialog();
@@ -146,7 +150,11 @@ private:
     /** @brief True once a banner was picked here, so it is sent. */
     bool bannerChanged_ = false;
 
-    QLabel*         bannerPreview_ = nullptr;
+    /** @brief The login, for the card preview's role list. */
+    synapsys::session::ClientSession* session_;
+
+    /** @brief A live card showing the profile as it is being edited. */
+    MemberCardView* preview_ = nullptr;
     QPushButton*    changeBannerButton_ = nullptr;
     QPushButton*    removeBannerButton_ = nullptr;
     QPlainTextEdit* bioEdit_ = nullptr;
@@ -155,8 +163,11 @@ private:
     /** @brief Adds the banner and bio rows to the profile form. */
     void addMemberCardRows();
 
-    /** @brief Paints the banner preview from banner_, or the placeholder. */
+    /** @brief Pushes the banner as chosen here into the preview. */
     void updateBannerPreview();
+
+    /** @brief Fills the preview from the account, before any edit. */
+    void seedPreview();
 
     /** @brief Picks an image file and crops it to the banner's shape. */
     void onChangeBannerClicked();

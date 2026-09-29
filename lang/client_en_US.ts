@@ -635,10 +635,6 @@
             <translation>Remove Banner</translation>
         </message>
         <message>
-            <source>label.noBanner</source>
-            <translation>No banner</translation>
-        </message>
-        <message>
             <source>label.selectBannerTitle</source>
             <translation>Select a banner</translation>
         </message>
@@ -653,6 +649,10 @@
         <message>
             <source>label.bioCounter</source>
             <translation>%1/%2</translation>
+        </message>
+        <message>
+            <source>label.previewLabel</source>
+            <translation>Preview:</translation>
         </message>
     </context>
     <context>

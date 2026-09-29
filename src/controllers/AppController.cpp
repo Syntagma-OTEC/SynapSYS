@@ -217,7 +217,7 @@ void AppController::disconnectFromServer() {
 
 void AppController::onChangeProfileTriggered() {
     if (!editProfileDialog) {
-        editProfileDialog = new EditProfileDialog(session_->user(), *socketManager, mainWindow);
+        editProfileDialog = new EditProfileDialog(session_->user(), *socketManager, session_, mainWindow);
         connect(editProfileDialog, &EditProfileDialog::passwordChangeSubmitted,
                 dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
         connect(editProfileDialog, &EditProfileDialog::backupCodeRegenerationRequested,

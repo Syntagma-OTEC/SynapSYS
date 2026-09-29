@@ -954,12 +954,6 @@ QLabel#memberCardMeta {
     font-size: 11px;
 }
 
-QLabel#bannerPreview {
-    background-color: #16191f;
-    border: 1px dashed #2a2e36;
-    border-radius: 6px;
-    color: #72767d;
-}
 
 /* Everything inside the panel shows the panel, not the base colour. */
 QStackedWidget#memberDetailPages,

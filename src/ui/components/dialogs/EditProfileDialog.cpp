@@ -14,18 +14,23 @@
 #include <QLabel>
 #include <QVBoxLayout>
 
-EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketManager, QWidget *parent)
+EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketManager,
+                                     synapsys::session::ClientSession* session, QWidget *parent)
     : QDialog(parent)
     , ui(new Ui::EditProfileDialog)
     , currentUser(user)
-    , socketManager(socketManager) {
+    , socketManager(socketManager)
+    , session_(session) {
     ui->setupUi(this);
-    setMinimumSize(800,525);
-    resize(800,525);
+    setMinimumSize(860,560);
+    resize(860,560);
 
-    profilePicturePath = currentUser.profilePicture();
-    profilePicture.load(profilePicturePath);
-    updateProfilePicturePreview();
+    // The picture the server holds is base64, not a file; decoded through
+    // the one strict decoder, like every picture from the roster.
+    if (!currentUser.profilePicture().isEmpty()) {
+        const QImage decoded = AvatarCache::decodeUntrusted(QByteArray::fromBase64(currentUser.profilePicture().toLatin1()));
+        if (!decoded.isNull()) profilePicture = QPixmap::fromImage(decoded);
+    }
 
     connect(ui->changePicButton, &QPushButton::clicked,
             this, &EditProfileDialog::onChangePictureButtonClicked);
@@ -46,6 +51,26 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
 
     addMemberCardRows();
     addDisplayTab();
+    seedPreview();
+    updateProfilePicturePreview();
+
+    connect(ui->usernameLineEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
+        preview_->setUsername(text.trimmed().isEmpty() ? currentUser.username() : text.trimmed());
+    });
+}
+
+void EditProfileDialog::seedPreview() {
+    MemberCardView::Info info;
+    info.userId       = static_cast<quint64>(currentUser.userId());
+    info.username     = currentUser.username();
+    info.avatarBase64 = currentUser.profilePicture();
+    info.bannerHash   = currentUser.bannerHash();
+    info.bio          = currentUser.bio();
+    info.roles        = currentUser.roles();
+    info.createdAt    = currentUser.createdAt();
+    info.online       = true;
+    preview_->setMessageButtonEnabled(false);
+    preview_->setInfo(info);
 }
 
 namespace {
@@ -53,16 +78,18 @@ namespace {
     constexpr int kBannerWidth  = 600;
     constexpr int kBannerHeight = 240;
 
-    /** @brief Scales and centre-crops a picture to the banner's shape. */
-    QPixmap cropToBanner(const QPixmap& source) {
-        if (source.isNull()) return {};
-        const QPixmap filled = source.scaled(kBannerWidth, kBannerHeight, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-        const QRect crop((filled.width() - kBannerWidth) / 2, (filled.height() - kBannerHeight) / 2, kBannerWidth, kBannerHeight);
-        return filled.copy(crop);
-    }
 }
 
 void EditProfileDialog::addMemberCardRows() {
+    // The card itself is the preview: it takes the place of the picture
+    // label and follows every edit made below it.
+    preview_ = new MemberCardView(session_, this);
+    ui->profilePicLabel->hide();
+    if (QBoxLayout* pictureRow = qobject_cast<QBoxLayout*>(ui->profilePicLabel->parentWidget()->layout()))
+        pictureRow->insertWidget(pictureRow->indexOf(ui->profilePicLabel), preview_, 0, Qt::AlignTop);
+    else
+        ui->formLayoutProfile->insertRow(0, tr("label.previewLabel"), preview_);
+
     // Inserted ahead of the mailbox row, so the form reads name, picture,
     // banner, bio, then the settings.
     const int row = ui->formLayoutProfile->rowCount() - 1;
@@ -70,19 +97,12 @@ void EditProfileDialog::addMemberCardRows() {
     auto* bannerBox = new QWidget(this);
     auto* bannerLayout = new QHBoxLayout(bannerBox);
     bannerLayout->setContentsMargins(0, 0, 0, 0);
-    bannerPreview_ = new QLabel(bannerBox);
-    bannerPreview_->setObjectName("bannerPreview");
-    bannerPreview_->setFixedSize(kBannerWidth / 2, kBannerHeight / 2);
-    bannerPreview_->setAlignment(Qt::AlignCenter);
-    bannerPreview_->setScaledContents(true);
-    bannerLayout->addWidget(bannerPreview_);
     auto* bannerButtons = new QVBoxLayout;
     changeBannerButton_ = new QPushButton(tr("label.changeBannerButton"), bannerBox);
     removeBannerButton_ = new QPushButton(tr("label.removeBannerButton"), bannerBox);
     removeBannerButton_->setProperty("class", "secondary");
     bannerButtons->addWidget(changeBannerButton_);
     bannerButtons->addWidget(removeBannerButton_);
-    bannerButtons->addStretch(1);
     bannerLayout->addLayout(bannerButtons);
     bannerLayout->addStretch(1);
     ui->formLayoutProfile->insertRow(row, tr("label.bannerLabel"), bannerBox);
@@ -131,19 +151,20 @@ void EditProfileDialog::addMemberCardRows() {
             bioEdit_->setTextCursor(cursor);
         }
         bioCounter_->setText(tr("label.bioCounter").arg(text.size()).arg(User::kBioMaxLength));
+        if (preview_) preview_->setBio(text.trimmed());
     };
     connect(bioEdit_, &QPlainTextEdit::textChanged, this, refreshCounter);
     refreshCounter();
 }
 
 void EditProfileDialog::updateBannerPreview() {
-    if (banner_.isNull()) {
-        bannerPreview_->setPixmap(QPixmap());
-        bannerPreview_->setText(tr("label.noBanner"));
-    } else {
-        bannerPreview_->setText(QString());
-        bannerPreview_->setPixmap(banner_);
+    // Removed: the preview drops back to the colour band, not to the old banner.
+    if (bannerCleared_) {
+        MemberCardView::Info info = preview_->info();
+        info.bannerHash.clear();
+        preview_->setInfo(info);
     }
+    preview_->setBannerOverride(banner_);
     removeBannerButton_->setEnabled(!banner_.isNull());
 }
 
@@ -156,7 +177,9 @@ void EditProfileDialog::onChangeBannerClicked() {
         QMessageBox::warning(this, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
-    banner_ = cropToBanner(selected);
+    ImageCropDialog cropDialog(selected, QSize(kBannerWidth, kBannerHeight), this);
+    if (cropDialog.exec() != QDialog::Accepted) return;
+    banner_ = cropDialog.croppedPixmap();
     bannerChanged_ = true;
     bannerCleared_ = false;
     updateBannerPreview();
@@ -258,10 +281,7 @@ void EditProfileDialog::onChangePictureButtonClicked() {
 }
 
 void EditProfileDialog::updateProfilePicturePreview() {
-    if (!profilePicture.isNull()) {
-        QPixmap scaled = profilePicture.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        ui->profilePicLabel->setPixmap(scaled);
-    }
+    if (preview_) preview_->setAvatarOverride(profilePicture);
 }
 
 QString EditProfileDialog::pixmapToBase64(const QPixmap& pixmap) const {

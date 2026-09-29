@@ -7,13 +7,14 @@
 #include <QSlider>
 #include <QLabel>
 #include <QDialogButtonBox>
+#include <algorithm>
 #include <cmath>
 
 // --- CropCanvas ---
 
-CropCanvas::CropCanvas(QWidget* parent)
-    : QWidget(parent) {
-    setFixedSize(kViewportSize, kViewportSize);
+CropCanvas::CropCanvas(const QSize& viewport, Shape shape, QWidget* parent)
+    : QWidget(parent), viewport_(viewport), shape_(shape) {
+    setFixedSize(viewport_);
     setCursor(Qt::OpenHandCursor);
     setMouseTracking(false);
 }
@@ -32,8 +33,8 @@ void CropCanvas::recomputeBaseScale() {
         baseScale_ = 1.0;
         return;
     }
-    const qreal sx = qreal(kViewportSize) / sourceImage_.width();
-    const qreal sy = qreal(kViewportSize) / sourceImage_.height();
+    const qreal sx = qreal(viewport_.width())  / sourceImage_.width();
+    const qreal sy = qreal(viewport_.height()) / sourceImage_.height();
     baseScale_ = std::max(sx, sy); // "KeepAspectRatioByExpanding" scale
 }
 
@@ -44,8 +45,8 @@ QRectF CropCanvas::drawnImageRect() const {
     const qreal scale = baseScale_ * zoomFactor_;
     const qreal w = sourceImage_.width()  * scale;
     const qreal h = sourceImage_.height() * scale;
-    const qreal cx = kViewportSize / 2.0 + panOffset_.x();
-    const qreal cy = kViewportSize / 2.0 + panOffset_.y();
+    const qreal cx = viewport_.width()  / 2.0 + panOffset_.x();
+    const qreal cy = viewport_.height() / 2.0 + panOffset_.y();
     return QRectF(cx - w / 2.0, cy - h / 2.0, w, h);
 }
 
@@ -57,8 +58,8 @@ void CropCanvas::clampPan() {
     const qreal w = sourceImage_.width()  * scale;
     const qreal h = sourceImage_.height() * scale;
 
-    const qreal maxPanX = std::max(0.0, (w - kViewportSize) / 2.0);
-    const qreal maxPanY = std::max(0.0, (h - kViewportSize) / 2.0);
+    const qreal maxPanX = std::max(0.0, (w - viewport_.width())  / 2.0);
+    const qreal maxPanY = std::max(0.0, (h - viewport_.height()) / 2.0);
 
     panOffset_.setX(std::clamp(panOffset_.x(), -maxPanX, maxPanX));
     panOffset_.setY(std::clamp(panOffset_.y(), -maxPanY, maxPanY));
@@ -76,6 +77,10 @@ void CropCanvas::setZoomPercent(int percent) {
 }
 
 QPixmap CropCanvas::croppedImage(int outputSize) const {
+    return croppedImage(QSize(outputSize, outputSize));
+}
+
+QPixmap CropCanvas::croppedImage(const QSize& outputSize) const {
     if (sourceImage_.isNull()) {
         return QPixmap();
     }
@@ -83,23 +88,24 @@ QPixmap CropCanvas::croppedImage(int outputSize) const {
     const qreal scale = baseScale_ * zoomFactor_;
     const QRectF drawn = drawnImageRect();
 
-    // Map the viewport rect (0,0,V,V) back into source-image pixel coordinates.
+    // Map the viewport rect back into source-image pixel coordinates.
     QRectF srcRect(
         (0.0 - drawn.left()) / scale,
         (0.0 - drawn.top())  / scale,
-        kViewportSize / scale,
-        kViewportSize / scale
+        viewport_.width()  / scale,
+        viewport_.height() / scale
     );
+
     // Guard against floating point drift pushing us a hair outside the image.
     srcRect = srcRect.intersected(QRectF(sourceImage_.rect()));
 
-    QPixmap out(outputSize, outputSize);
+    QPixmap out(outputSize);
     out.fill(Qt::transparent);
 
     QPainter painter(&out);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.drawPixmap(QRectF(0, 0, outputSize, outputSize), sourceImage_, srcRect);
+    painter.drawPixmap(QRectF(QPointF(0, 0), QSizeF(outputSize)), sourceImage_, srcRect);
     painter.end();
 
     return out;
@@ -173,9 +179,25 @@ void CropCanvas::mouseReleaseEvent(QMouseEvent* event) {
 
 ImageCropDialog::ImageCropDialog(const QPixmap& sourceImage, QWidget* parent)
     : QDialog(parent)
-    , canvas_(new CropCanvas(this))
+    , canvas_(new CropCanvas(QSize(CropCanvas::kViewportSize, CropCanvas::kViewportSize), CropCanvas::Shape::Circle, this))
     , zoomSlider_(new QSlider(Qt::Horizontal, this))
     , hintLabel_(new QLabel(this)) {
+    build(sourceImage);
+}
+
+ImageCropDialog::ImageCropDialog(const QPixmap& sourceImage, const QSize& outputSize, QWidget* parent)
+    : QDialog(parent)
+    , zoomSlider_(new QSlider(Qt::Horizontal, this))
+    , hintLabel_(new QLabel(this))
+    , outputSize_(outputSize) {
+    // The window keeps the output's ratio, scaled to the avatar window's width.
+    const int width = std::max(CropCanvas::kViewportSize, 480);
+    const int height = std::max(1, width * outputSize.height() / std::max(1, outputSize.width()));
+    canvas_ = new CropCanvas(QSize(width, height), CropCanvas::Shape::Rectangle, this);
+    build(sourceImage);
+}
+
+void ImageCropDialog::build(const QPixmap& sourceImage) {
     setWindowTitle(tr("label.cropImageDialogTitle"));
     setModal(true);
 
@@ -211,7 +233,6 @@ ImageCropDialog::ImageCropDialog(const QPixmap& sourceImage, QWidget* parent)
         QSignalBlocker blocker(zoomSlider_); // avoid feedback loop while dragging/scrolling
         zoomSlider_->setValue(percent);
     });
-
     connect(buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
@@ -219,5 +240,5 @@ ImageCropDialog::ImageCropDialog(const QPixmap& sourceImage, QWidget* parent)
 }
 
 QPixmap ImageCropDialog::croppedPixmap() const {
-    return canvas_->croppedImage();
+    return outputSize_.isEmpty() ? canvas_->croppedImage() : canvas_->croppedImage(outputSize_);
 }

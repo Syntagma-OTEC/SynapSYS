@@ -34,7 +34,19 @@ public:
      * @brief Builds an empty canvas.
      * @param parent Parent widget.
      */
-    explicit CropCanvas(QWidget* parent = nullptr);
+    /** @brief Edge of the square avatar crop window, in logical pixels. */
+    static constexpr int kViewportSize = 360;
+
+    /** @brief What the crop is for: a round avatar or a rectangular banner. */
+    enum class Shape { Circle, Rectangle };
+
+    /**
+     * @brief Builds the canvas.
+     * @param viewport The crop window, in logical pixels; its ratio is the output's.
+     * @param shape How the window is drawn.
+     * @param parent Qt parent widget.
+     */
+    explicit CropCanvas(const QSize& viewport = QSize(kViewportSize, kViewportSize), Shape shape = Shape::Circle, QWidget* parent = nullptr);
 
     /**
      * @brief Sets the source image and resets zoom and pan.
@@ -50,10 +62,17 @@ public:
     QPixmap croppedImage(int outputSize = 512) const;
 
     /**
+     * @brief The crop rendered at a given size, in the viewport's ratio.
+     * @param outputSize Width and height of the returned pixmap.
+     * @return The pixmap.
+     */
+    QPixmap croppedImage(const QSize& outputSize) const;
+
+    /**
      * @brief The canvas's fixed size.
      * @return A square of the viewport's edge length.
      */
-    QSize sizeHint() const override { return QSize(kViewportSize, kViewportSize); }
+    QSize sizeHint() const override { return viewport_; }
 
     /**
      * @brief The smallest the canvas may become.
@@ -109,7 +128,11 @@ protected:
 
 private:
     /** @brief Edge length of the square viewport, in pixels. */
-    static constexpr int kViewportSize   = 360;
+    /** @brief The crop window. */
+    QSize viewport_;
+
+    /** @brief How the window is drawn. */
+    Shape shape_;
 
     /** @brief How far past the covering scale the user may zoom in. */
     static constexpr qreal kMaxZoom      = 4.0;
@@ -168,6 +191,14 @@ public:
     explicit ImageCropDialog(const QPixmap& sourceImage, QWidget* parent = nullptr);
 
     /**
+     * @brief Builds a dialog that crops to a rectangle of a given size.
+     * @param sourceImage The picture to crop.
+     * @param outputSize The size of the result; the crop window keeps its ratio.
+     * @param parent Parent widget.
+     */
+    ImageCropDialog(const QPixmap& sourceImage, const QSize& outputSize, QWidget* parent = nullptr);
+
+    /**
      * @brief The cropped, square result.
      * @return The pixmap, only meaningful if the dialog was accepted.
      */
@@ -182,4 +213,10 @@ private:
 
     /** @brief The line explaining that the image can be dragged. */
     QLabel*     hintLabel_;
+
+    /** @brief The size of the result; empty for the square avatar. */
+    QSize outputSize_;
+
+    /** @brief Lays out the canvas, the slider and the buttons. */
+    void build(const QPixmap& sourceImage);
 };
