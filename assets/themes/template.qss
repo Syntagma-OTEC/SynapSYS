@@ -271,7 +271,7 @@ QLineEdit#txtSrvBc:focus {
    Combo Boxes
    ===================== */
 QComboBox {
-    combobox-popup: 1;
+    combobox-popup: 0;
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -313,9 +313,13 @@ QComboBox QAbstractItemView {
     border: 1px solid @border@;
     border-radius: 8px;
     outline: none;
-    padding: 4px;
     selection-background-color: @accent@;
     selection-color: @selected-text@;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: 26px;
+    padding: 0 8px;s
 }
 
 /* =====================
