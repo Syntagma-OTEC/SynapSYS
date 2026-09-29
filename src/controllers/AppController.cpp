@@ -218,6 +218,9 @@ void AppController::disconnectFromServer() {
 void AppController::onChangeProfileTriggered() {
     if (!editProfileDialog) {
         editProfileDialog = new EditProfileDialog(session_->user(), *socketManager, session_, mainWindow);
+        // Rebuilt on every open: a dialog kept from an earlier open stays in
+        // the language it was built in and shows the profile as it was then.
+        editProfileDialog->setAttribute(Qt::WA_DeleteOnClose);
         connect(editProfileDialog, &EditProfileDialog::passwordChangeSubmitted,
                 dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
         connect(editProfileDialog, &EditProfileDialog::backupCodeRegenerationRequested,
