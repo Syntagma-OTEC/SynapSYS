@@ -5,16 +5,20 @@
 #include "src/ui/components/models/EmojiModel.h"
 
 #include <QPainter>
+#include <QEvent>
 #include <QScrollBar>
 
 EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     : QWidget(parent) {
 
     setObjectName("emojiPicker");
+    // Without this a plain QWidget ignores the theme's background, border and
+    // corners, and the picker showed as a bare square.
+    setAttribute(Qt::WA_StyledBackground, true);
 
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(6, 6, 6, 6);
-    layout->setSpacing(4);
+    layout->setContentsMargins(10, 10, 10, 10);
+    layout->setSpacing(8);
 
     searchEdit = new QLineEdit(this);
     searchEdit->setObjectName("emojiSearchEdit");
@@ -52,16 +56,15 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     view->setFrameShape(QFrame::NoFrame);
     view->setMouseTracking(true); // needed for hover highlight in the delegate
     view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    view->setFixedHeight(360);
-    view->setMinimumWidth(320);
-
-    layout->addWidget(view);
+    layout->addWidget(view, 1);
 
     buildTabBar();
     if (!categories.isEmpty()) {
         tabBar->setCurrentIndex(0);
         proxy->setCategory(categories.first());
     }
+
+    fitToCategories();
 
     connect(searchEdit, &QLineEdit::textChanged, this, &EmojiPicker::onSearchTextChanged);
     connect(tabBar, &QTabBar::currentChanged, this, &EmojiPicker::onTabChanged);
@@ -129,4 +132,18 @@ void EmojiPicker::onItemClicked(const QModelIndex &index) {
     if (!index.isValid())
         return;
     emit emojiSelected(index.data(EmojiModel::GlyphRole).toString());
+}
+
+void EmojiPicker::fitToCategories() {
+    // As wide as the row of categories, so they span the picker instead of
+    // stopping short of its edge; measured with the theme applied, since the
+    // theme sets the tabs' size. The GIF picker's height, so the two pair up.
+    tabBar->ensurePolished();
+    const QMargins m = layout()->contentsMargins();
+    setFixedSize(tabBar->sizeHint().width() + m.left() + m.right(), 480);
+}
+
+void EmojiPicker::changeEvent(QEvent *event) {
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::StyleChange) fitToCategories();
 }

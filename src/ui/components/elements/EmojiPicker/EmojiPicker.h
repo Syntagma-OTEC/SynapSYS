@@ -63,7 +63,17 @@ private slots:
      */
     void onItemClicked(const QModelIndex &index);
 
+protected:
+    /**
+     * @brief Refits the width when the theme changes, which can resize the tabs.
+     * @param event The change event.
+     */
+    void changeEvent(QEvent *event) override;
+
 private:
+    /** @brief Makes the picker exactly as wide as its row of category tabs. */
+    void fitToCategories();
+
     /** @brief Builds one tab per category, each with a representative glyph. */
     void buildTabBar();
 

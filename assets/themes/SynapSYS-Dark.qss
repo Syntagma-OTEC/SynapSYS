@@ -820,6 +820,10 @@ QLineEdit#gifSearchEdit:focus {
     padding: 5px 9px;
 }
 
+QTabBar#emojiCategoryTabBar {
+    background: transparent;
+}
+
 QTabBar#emojiCategoryTabBar::tab {
     width: 32px;
     height: 30px;
