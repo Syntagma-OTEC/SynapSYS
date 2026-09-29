@@ -18,7 +18,7 @@ and read the letter inside — it relays ciphertext, nothing more.
 - Everyone gets a second, separate keypair (on top of the login stuff),
   specifically for messaging — generated and stored locally the first time
   a user logs in. The private half never leaves the device; it's stored
-  encrypted at rest, sealed with the account password.
+  encrypted at rest, under a master key the account password unlocks.
 - When you DM someone for the first time, your client and their client do
   an X3DH-style handshake, using the target's identity key, signed prekey,
   and (when available) a one-time prekey. Both sides derive the same
@@ -31,16 +31,13 @@ and read the letter inside — it relays ciphertext, nothing more.
   One-time prekeys are uploaded in batches and replenished once the
   server-reported count drops low, so a user doesn't run out while
   offline.
-- An optional way to verify you're actually talking to the real person
-  (out-of-band fingerprint comparison, guarding against a shady server
-  admin handing out a substituted key) is **still planned, not yet
-  implemented.**
-- Forward secrecy (the Signal-style "ratchet," where the key changes
-  message to message) is **still planned, not yet implemented.** Right
-  now each conversation uses one fixed session key for its lifetime, so
-  if that key were ever compromised, everything encrypted under it back
-  to session start would be exposed. Ratcheting is the fix for that,
-  scoped as a later upgrade.
+- Verifying you're actually talking to the real person is **done**: each
+  peer's DM key is pinned on first contact, and every conversation has a
+  safety number to compare out of band, which catches a shady server admin
+  handing out a substituted key.
+- Forward secrecy is **done**: the agreed key seeds a Double Ratchet, so
+  every message gets its own key and a key taken off a device today does
+  not open yesterday's messages.
 
 ### Where the actual messages get stored
 
@@ -93,6 +90,25 @@ wipe.
 
 ---
 
+## Roles: done
+
+The fixed administrator / moderator / member split is gone. Roles work like
+Discord's now: any number of them, each with a colour and a set of
+permissions, ordered in a hierarchy. Channels and categories take per-role
+allow/deny overwrites, which is how private channels happen. An **Owner**
+role replaces the old administrator: exactly one account holds it, it holds
+everything, and nobody can act on it. The server bootstraps it on first run
+the same way it used to bootstrap the admin.
+
+Everything is checked server-side; the client just stops offering what your
+roles don't allow. Roles are edited from the client (Administration → Manage
+Roles), channel permissions from the channel manager.
+
+Profiles came along with it: a bio and a banner next to the avatar, shown on
+a member card when you click someone in the member list.
+
+---
+
 ## The bigger dream: messaging across servers
 
 This is the one where someone inevitably asks "okay but what about
@@ -121,16 +137,17 @@ a near-term roadmap item.
 
 ---
 
-*That's the roadmap as it stands. Group chat is properly encrypted end to
-end at the transport level, DMs now have real E2E encryption too (with
-the ratchet, identity verification, export, and mid-conversation mode
-switching still to come), federation is the fun long-term dream but not
-something that's being rushed into. Feedback and yelling about crypto
-tradeoffs welcome as always.*
+*That's the roadmap as it stands. Group chat is encrypted in transit (and
+readable by the server operator, by design), DMs have real E2E encryption
+with the ratchet and identity verification (export and mid-conversation
+mode switching still to come), roles are in, and federation is the fun
+long-term dream but not something that's being rushed into. Feedback and
+yelling about crypto tradeoffs welcome as always.*
 
 ---
 
 Backlog:
-- Mentions & Replies (Notifications)
-- Embeds
+- Notifications (desktop) for mentions and replies
+- Role mentions (@Moderator)
+- Link previews
 - Background images

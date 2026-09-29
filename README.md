@@ -12,13 +12,19 @@ either.
 
 ## What it does
 
-- Servers, categories and channels, with role-based moderation
-- Direct messages with X3DH key agreement and per-message AEAD
+- Servers, categories and channels, with Discord-style roles: permissions per
+  role, allow/deny overwrites per channel and category, private channels, and a
+  hierarchy the server enforces
+- Members grouped and coloured by role; a click on one opens their card with
+  banner, avatar, roles, bio and a button to message them
+- Replies, mentions, image attachments and GIF search
+- Direct messages with X3DH key agreement and a Double Ratchet
 - Per-conversation **ephemeral mode** — nothing written to disk
 - Trust-on-first-use server identity pinning with fingerprint confirmation
 - Message editing, deletion and bulk moderation
 - Account recovery by BIP39 seed phrase or single-use backup codes
-- Light/dark themes plus user-defined palettes; English and German
+- Light/dark themes plus user-defined palettes; English and German; date and
+  time formats — all under Settings → Profile & Settings → Display
 
 ## Building
 
@@ -61,7 +67,8 @@ Everything is under your platform's application data directory:
 | Linux | `~/.local/share/Syntagma/SynapSYS/` |
 | Windows | `%APPDATA%\Syntagma\SynapSYS\` |
 
-Settings (remembered login, selected server, theme, language) are stored
+Settings (remembered login, selected server, theme, language, date and time
+format) are stored
 separately: `~/.config/Syntagma/SynapSYS.conf` on Linux, and under
 `HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows.
 
@@ -84,10 +91,16 @@ src/
 tests/             Qt Test suite, run via ctest.
 ```
 
-`src/network/SecureProtocol.h`, `src/network/IdentityFingerprint.h` and
-`src/utils/CoreUtils.h` are kept **byte-identical** to their copies in the
-server repository. Change one, change the other — `tests/tst_secureprotocol.cpp`
-pins the wire format and will fail if the layout drifts.
+These are kept **byte-identical** to their copies in the server repository:
+
+- `src/network/SecureProtocol.h`, `SecureLayer.h`, `SocketCompat.h`,
+  `IdentityFingerprint.h`
+- `src/model/Role.h`, `src/model/Message.h`
+- `src/utils/CoreUtils.h`
+
+Change one, change the other — `tests/tst_secureprotocol.cpp` pins the wire
+format and `tests/tst_role.cpp` the permission rules, in both repositories. `src/model/User.h` is mirrored too, differing only in how
+`createdAt` is serialised.
 
 ## Licence
 

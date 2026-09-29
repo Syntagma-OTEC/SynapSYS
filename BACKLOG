@@ -1,14 +1,5 @@
 === Features ===
 
-Role mentions.
-
-Waits for the role system. A role mention would be one more token,
-<@&roleId>, inside the encrypted text like the rest, and whether it
-notifies would be decided by the reader from the author's role, the
-same way @everyone and @here are: the server cannot read content, so
-it cannot enforce who may ping a role.
-
-
 Math in messages.
 
 GitHub's syntax: a ```math fence for display math, and $`...`$ inline.
