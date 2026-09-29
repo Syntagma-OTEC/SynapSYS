@@ -17,5 +17,6 @@
         <file>assets/reply.svg</file>
         <file>assets/attach.svg</file>
         <file>assets/emoji.svg</file>
+        <file>assets/chevron-down.svg</file>
     </qresource>
 </RCC>

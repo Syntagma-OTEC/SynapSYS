@@ -542,7 +542,7 @@
         </message>
         <message>
             <source>label.imagesFilter</source>
-            <translation>Images (*.png *.jpg *.jpeg)</translation>
+            <translation>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
         </message>
         <message>
             <source>label.invalidImageTitle</source>
@@ -553,20 +553,12 @@
             <translation>Receive direct messages while I'm offline</translation>
         </message>
         <message>
-            <source>label.maxSizeInfo</source>
-            <translation>Maximum Size: 64KB</translation>
-        </message>
-        <message>
             <source>label.missingInfoTitle</source>
             <translation>Missing Info</translation>
         </message>
         <message>
             <source>label.newPasswordInput</source>
             <translation>New Password:</translation>
-        </message>
-        <message>
-            <source>label.previewPlaceholder</source>
-            <translation>Preview</translation>
         </message>
         <message>
             <source>label.profilePictureLabel</source>
@@ -597,10 +589,6 @@
         <message>
             <source>label.selectProfilePictureTitle</source>
             <translation>Select Profile Picture</translation>
-        </message>
-        <message>
-            <source>label.supportedFormats</source>
-            <translation>Supported Formats: PNG, JPG, WEBP</translation>
         </message>
         <message>
             <source>label.tabProfile</source>
@@ -651,8 +639,32 @@
             <translation>%1/%2</translation>
         </message>
         <message>
-            <source>label.previewLabel</source>
-            <translation>Preview:</translation>
+            <source>label.groupIdentity</source>
+            <translation>Identity</translation>
+        </message>
+        <message>
+            <source>label.groupPictures</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>label.groupAbout</source>
+            <translation>About you</translation>
+        </message>
+        <message>
+            <source>label.groupPassword</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>label.groupRecovery</source>
+            <translation>Recovery</translation>
+        </message>
+        <message>
+            <source>label.pictureSpec</source>
+            <translation>PNG, JPEG, WebP, GIF or BMP. Cropped to a circle and stored at 256×256.</translation>
+        </message>
+        <message>
+            <source>label.bannerSpec</source>
+            <translation>PNG, JPEG, WebP, GIF or BMP. Cropped and stored at 600×240.</translation>
         </message>
     </context>
     <context>
@@ -2212,7 +2224,7 @@ Open it in your browser?</translation>
         </message>
     </context>
     <context>
-        <name>MemberCard</name>
+        <name>MemberCardView</name>
         <message>
             <source>button.sendDirectMessage</source>
             <translation>Send Direct Message</translation>

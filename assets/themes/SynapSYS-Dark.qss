@@ -289,6 +289,7 @@ QLineEdit#txtSrvBc:focus {
    Combo Boxes
    ===================== */
 QComboBox {
+    combobox-popup: 1;
     background-color: #16191f;
     border: 1px solid #2a2e36;
     border-radius: 8px;
@@ -319,12 +320,9 @@ QComboBox::drop-down {
 }
 
 QComboBox::down-arrow {
-    width: 10px;
-    height: 10px;
-    image: none;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 5px solid #a0a4ac;
+    width: 12px;
+    height: 12px;
+    image: url(:/icons/assets/chevron-down.svg);
     margin-right: 8px;
 }
 

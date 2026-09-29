@@ -22,8 +22,6 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
     , socketManager(socketManager)
     , session_(session) {
     ui->setupUi(this);
-    setMinimumSize(860,560);
-    resize(860,560);
 
     // The picture the server holds is base64, not a file; decoded through
     // the one strict decoder, like every picture from the roster.
@@ -54,6 +52,12 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
     seedPreview();
     updateProfilePicturePreview();
 
+    // Sized to what the profile tab needs, so nothing has to scroll to be seen.
+    ui->usernameLineEdit->setPlaceholderText(currentUser.username());
+    adjustSize();
+    setMinimumSize(sizeHint().expandedTo(QSize(900, 620)));
+    resize(minimumSize());
+
     connect(ui->usernameLineEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
         preview_->setUsername(text.trimmed().isEmpty() ? currentUser.username() : text.trimmed());
     });
@@ -81,31 +85,18 @@ namespace {
 }
 
 void EditProfileDialog::addMemberCardRows() {
-    // The card itself is the preview: it takes the place of the picture
-    // label and follows every edit made below it.
+    // The card itself is the preview, in its own column beside the form,
+    // following every edit made there.
     preview_ = new MemberCardView(session_, this);
-    ui->profilePicLabel->hide();
-    if (QBoxLayout* pictureRow = qobject_cast<QBoxLayout*>(ui->profilePicLabel->parentWidget()->layout()))
-        pictureRow->insertWidget(pictureRow->indexOf(ui->profilePicLabel), preview_, 0, Qt::AlignTop);
-    else
-        ui->formLayoutProfile->insertRow(0, tr("label.previewLabel"), preview_);
+    ui->previewColumn->addWidget(preview_, 0, Qt::AlignTop);
+    ui->previewColumn->addStretch(1);
 
-    // Inserted ahead of the mailbox row, so the form reads name, picture,
-    // banner, bio, then the settings.
-    const int row = ui->formLayoutProfile->rowCount() - 1;
-
-    auto* bannerBox = new QWidget(this);
-    auto* bannerLayout = new QHBoxLayout(bannerBox);
-    bannerLayout->setContentsMargins(0, 0, 0, 0);
-    auto* bannerButtons = new QVBoxLayout;
-    changeBannerButton_ = new QPushButton(tr("label.changeBannerButton"), bannerBox);
-    removeBannerButton_ = new QPushButton(tr("label.removeBannerButton"), bannerBox);
+    changeBannerButton_ = new QPushButton(tr("label.changeBannerButton"), this);
+    removeBannerButton_ = new QPushButton(tr("label.removeBannerButton"), this);
     removeBannerButton_->setProperty("class", "secondary");
-    bannerButtons->addWidget(changeBannerButton_);
-    bannerButtons->addWidget(removeBannerButton_);
-    bannerLayout->addLayout(bannerButtons);
-    bannerLayout->addStretch(1);
-    ui->formLayoutProfile->insertRow(row, tr("label.bannerLabel"), bannerBox);
+    ui->bannerButtonsLayout->addWidget(changeBannerButton_);
+    ui->bannerButtonsLayout->addWidget(removeBannerButton_);
+    ui->bannerButtonsLayout->addStretch(1);
 
     connect(changeBannerButton_, &QPushButton::clicked, this, &EditProfileDialog::onChangeBannerClicked);
     connect(removeBannerButton_, &QPushButton::clicked, this, [this] {
@@ -123,21 +114,16 @@ void EditProfileDialog::addMemberCardRows() {
             if (!decoded.isNull()) banner_ = QPixmap::fromImage(decoded);
         }
     }
-    updateBannerPreview();
+    removeBannerButton_->setEnabled(!banner_.isNull());
 
-    auto* bioBox = new QWidget(this);
-    auto* bioLayout = new QVBoxLayout(bioBox);
-    bioLayout->setContentsMargins(0, 0, 0, 0);
-    bioLayout->setSpacing(2);
-    bioEdit_ = new QPlainTextEdit(bioBox);
+    bioEdit_ = new QPlainTextEdit(this);
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioEdit_->setFixedHeight(72);
     bioEdit_->setPlainText(currentUser.bio());
-    bioCounter_ = new QLabel(bioBox);
+    bioCounter_ = new QLabel(this);
     bioCounter_->setObjectName("memberNote");
-    bioLayout->addWidget(bioEdit_);
-    bioLayout->addWidget(bioCounter_, 0, Qt::AlignRight);
-    ui->formLayoutProfile->insertRow(row + 1, tr("label.bioLabel"), bioBox);
+    ui->bioLayout->addWidget(bioEdit_);
+    ui->bioLayout->addWidget(bioCounter_, 0, Qt::AlignRight);
 
     auto refreshCounter = [this] {
         // Cut at the limit rather than refused later: the counter says why.
