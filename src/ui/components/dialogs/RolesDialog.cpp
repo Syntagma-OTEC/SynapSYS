@@ -278,10 +278,13 @@ void RolesDialog::showSelected() {
 void RolesDialog::updateControls() {
     const auto role = selected();
     const bool mayManage = session_->can(ManageRoles);
-    const bool editable = role && mayManage && (role->isEveryone() || session_->canManage(*role));
+    // The owner role is fixed for everyone but its holder, who may name and colour it.
+    const bool ownerOwn = role && role->isOwner() && session_->isOwner();
+    const bool editable = role && ((mayManage && (role->isEveryone() || session_->canManage(*role))) || ownerOwn);
     const quint64 mine = session_->serverPermissions();
 
     if (!role) readOnly_->setText(tr("label.selectRole"));
+    else if (ownerOwn) readOnly_->setText(tr("label.ownerRoleNoteOwner"));
     else if (role->isOwner()) readOnly_->setText(tr("label.ownerRoleNote"));
     else if (role->isEveryone()) readOnly_->setText(tr("label.everyoneRoleNote"));
     else if (!mayManage) readOnly_->setText(tr("reason.noPermission"));
@@ -293,12 +296,12 @@ void RolesDialog::updateControls() {
     const bool identity = editable && role && !role->isEveryone();
     name_->setEnabled(identity);
     colorButton_->setEnabled(identity);
-    hoist_->setEnabled(identity);
-    mentionable_->setEnabled(identity);
+    hoist_->setEnabled(identity && !ownerOwn);
+    mentionable_->setEnabled(identity && !ownerOwn);
 
     for (auto it = permissionBoxes_.constBegin(); it != permissionBoxes_.constEnd(); ++it) {
         const quint64 bit = it.key();
-        bool allowed = editable;
+        bool allowed = editable && !ownerOwn;
         // Only what the actor holds can be handed out; what the role already
         // has may stay or go either way.
         if (allowed && !(mine & bit) && !hasPermission(mine, Administrator) && !(role->permissions & bit)) allowed = false;
@@ -310,6 +313,7 @@ void RolesDialog::updateControls() {
     btnRevert_->setEnabled(editable && dirty_);
     btnCreate_->setEnabled(mayManage);
     btnDelete_->setEnabled(identity && !role->isOwner());
+    if (ownerOwn) { btnUp_->setEnabled(false); btnDown_->setEnabled(false); return; }
 
     // Reordering swaps with the neighbour, so both have to be within reach.
     const int row = list_->currentRow();
@@ -335,6 +339,13 @@ void RolesDialog::save() {
     QJsonObject body;
     body["action"] = QStringLiteral("update");
     body["roleId"] = QString::number(role->id);
+    if (role->isOwner()) {
+        // Only what the server lets change on it.
+        body["name"] = name_->text().trimmed();
+        body["color"] = static_cast<qint64>(color_);
+        emit requestRoleManage(body);
+        return;
+    }
     body["permissions"] = QString::number(editedPermissions());
     if (!role->isEveryone()) {
         body["name"] = name_->text().trimmed();

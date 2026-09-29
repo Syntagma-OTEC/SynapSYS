@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include <QTcpSocket>
 #include <QObject>
 #include <QList>
@@ -125,6 +127,9 @@ namespace synapsys::network {
          * @param newHash The SHA-256 of the new password, empty to keep it.
          * @param email The new email address.
          * @param base64Image The new avatar, empty to keep the current one.
+         * @param bio The new bio, or nothing to leave it; empty clears it.
+         * @param bannerBase64 The new banner, empty to keep the current one.
+         * @param clearBanner true to remove the banner.
          */
         void sendUpdateProfile(
             const QString& userId,
@@ -132,8 +137,10 @@ namespace synapsys::network {
             const QString& currentHash,
             const QString& newHash,
             const QString& email,
-            const QString& base64Image
-        );
+            const QString& base64Image,
+            const std::optional<QString>& bio = std::nullopt,
+            const QString& bannerBase64 = {},
+            bool clearBanner = false);
 
         /**
          * @brief Whether the socket is open.

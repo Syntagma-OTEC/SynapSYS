@@ -1,6 +1,10 @@
 #include "QtUserPrompts.h"
 
 #include <QMessageBox>
+#include <QVBoxLayout>
+#include <QLabel>
+#include <QHBoxLayout>
+#include <QDialog>
 #include <QPushButton>
 
 namespace synapsys::ui {
@@ -34,20 +38,34 @@ bool QtUserPrompts::confirmNewServerIdentity(const QString& serverName,
 }
 
 std::optional<DmMode> QtUserPrompts::askDmMode(const QString& peerDisplayName) {
-    QMessageBox box(parent());
+    // A plain dialog rather than a QMessageBox: the style lays message-box
+    // buttons out by role, which put Cancel between the two choices.
+    QDialog box(parent());
     box.setWindowTitle(tr("messageBox.dmMode.title"));
-    box.setText(tr("messageBox.dmMode.body").arg(peerDisplayName));
+    auto* layout = new QVBoxLayout(&box);
+    auto* text = new QLabel(tr("messageBox.dmMode.body").arg(peerDisplayName), &box);
+    text->setWordWrap(true);
+    layout->addWidget(text);
+    auto* buttons = new QHBoxLayout;
+    buttons->addStretch(1);
+    auto* normalBtn    = new QPushButton(tr("label.normalMode"), &box);
+    auto* ephemeralBtn = new QPushButton(tr("label.ephemeralMode"), &box);
+    auto* cancelBtn    = new QPushButton(tr("label.cancelButton"), &box);
+    normalBtn->setDefault(true);
+    buttons->addWidget(normalBtn);
+    buttons->addWidget(ephemeralBtn);
+    buttons->addWidget(cancelBtn);
+    layout->addLayout(buttons);
 
-    QPushButton* ephemeralBtn = box.addButton(tr("label.ephemeralMode"), QMessageBox::AcceptRole);
-    QPushButton* normalBtn    = box.addButton(tr("label.normalMode"),    QMessageBox::AcceptRole);
-    box.addButton(QMessageBox::Cancel);
+    std::optional<DmMode> chosen;
+    QObject::connect(normalBtn,    &QPushButton::clicked, &box, [&] { chosen = DmMode::Normal;    box.accept(); });
+    QObject::connect(ephemeralBtn, &QPushButton::clicked, &box, [&] { chosen = DmMode::Ephemeral; box.accept(); });
+    QObject::connect(cancelBtn,    &QPushButton::clicked, &box, &QDialog::reject);
     box.exec();
 
     // Dismissing cancels rather than falling through to Normal and silently
     // sending a request.
-    if (box.clickedButton() == ephemeralBtn) return DmMode::Ephemeral;
-    if (box.clickedButton() == normalBtn)    return DmMode::Normal;
-    return std::nullopt;
+    return chosen;
 }
 
 bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName, DmMode mode) {

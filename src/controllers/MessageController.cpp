@@ -170,6 +170,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"RATE_LIMITED",       "messageBox.rateLimited.error"},
         {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
         {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
+        {"BIO_TOO_LONG",       "messageBox.bioTooLong.error"},
+        {"BANNER_TOO_LARGE",   "messageBox.bannerTooLarge.error"},
+        {"BANNER_INVALID",     "messageBox.bannerInvalid.error"},
         {"CANNOT_GRANT",       "messageBox.cannotGrant.error"},
         {"ROLE_NOT_FOUND",     "messageBox.roleNotFound.error"},
         {"NAME_TAKEN",         "messageBox.roleNameTaken.error"},
@@ -418,6 +421,11 @@ void MessageController::emitResolvedUserList() {
                 else
                     u["profilePicture"] = image;
             }
+            // Banners are named the same way and fetched by the same request;
+            // they are read from the store when a card opens, never inlined.
+            const QString banner = u["bannerHash"].toString();
+            if (!banner.isEmpty() && AvatarStore::instance().get(banner).isEmpty())
+                unheld.insert(banner);
 
             arr[i] = u;
         }
@@ -483,6 +491,7 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
     // Re-emit rather than patch, so exactly one path turns hashes into pictures.
     if (stored && !lastUserList.isEmpty())
         emitResolvedUserList();
+    if (stored) emit imagesStored();
 }
 
 void MessageController::handleChannelResponse(const QJsonObject& obj) {

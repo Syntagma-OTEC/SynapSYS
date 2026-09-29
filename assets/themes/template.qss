@@ -919,6 +919,29 @@ QWidget#memberDetail {
     border-radius: 8px;
 }
 
+/* Member card: the popover a click on a member opens. Painted with the
+   window colour and the mid colour as its border. */
+QFrame#memberCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+}
+
+QFrame#memberCard QLabel {
+    background: transparent;
+}
+
+QLabel#memberCardMeta {
+    color: @text-faint@;
+    font-size: 11px;
+}
+
+QLabel#bannerPreview {
+    background-color: @bg-panel@;
+    border: 1px dashed @border@;
+    border-radius: 6px;
+    color: @text-faint@;
+}
+
 /* Everything inside the panel shows the panel, not the base colour. */
 QStackedWidget#memberDetailPages,
 QWidget#memberDetailPage,

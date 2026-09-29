@@ -10,6 +10,8 @@
 #include <QDialog>
 #include <QPixmap>
 #include <QLabel>
+#include <QPlainTextEdit>
+#include <QPushButton>
 
 #include "src/network/SocketManager.h"
 #include "src/model/User.h"
@@ -134,6 +136,30 @@ private:
 
     /** @brief Path the avatar was chosen from, kept for reference only. */
     QString profilePicturePath;
+
+    /** @brief The banner as chosen here; null when none or removed. */
+    QPixmap banner_;
+
+    /** @brief True once the user asked for the banner to go. */
+    bool bannerCleared_ = false;
+
+    /** @brief True once a banner was picked here, so it is sent. */
+    bool bannerChanged_ = false;
+
+    QLabel*         bannerPreview_ = nullptr;
+    QPushButton*    changeBannerButton_ = nullptr;
+    QPushButton*    removeBannerButton_ = nullptr;
+    QPlainTextEdit* bioEdit_ = nullptr;
+    QLabel*         bioCounter_ = nullptr;
+
+    /** @brief Adds the banner and bio rows to the profile form. */
+    void addMemberCardRows();
+
+    /** @brief Paints the banner preview from banner_, or the placeholder. */
+    void updateBannerPreview();
+
+    /** @brief Picks an image file and crops it to the banner's shape. */
+    void onChangeBannerClicked();
 
     /** @brief Redraws the preview label from @ref profilePicture. */
     void updateProfilePicturePreview();

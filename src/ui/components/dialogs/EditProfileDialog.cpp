@@ -2,6 +2,8 @@
 #include "ui_editProfileDialog.h"
 #include "ImageCropDialog.h"
 #include "src/utils/AuthUtils.h"
+#include "src/utils/AvatarCache.h"
+#include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
 
 #include <QFileDialog>
@@ -42,7 +44,122 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
     connect(ui->regenerateRecoveryPhraseButton, &QPushButton::clicked,
             this, &EditProfileDialog::onRegenerateRecoveryPhraseClicked);
 
+    addMemberCardRows();
     addDisplayTab();
+}
+
+namespace {
+    /** @brief The banner's shape, as the server stores it. */
+    constexpr int kBannerWidth  = 600;
+    constexpr int kBannerHeight = 240;
+
+    /** @brief Scales and centre-crops a picture to the banner's shape. */
+    QPixmap cropToBanner(const QPixmap& source) {
+        if (source.isNull()) return {};
+        const QPixmap filled = source.scaled(kBannerWidth, kBannerHeight, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        const QRect crop((filled.width() - kBannerWidth) / 2, (filled.height() - kBannerHeight) / 2, kBannerWidth, kBannerHeight);
+        return filled.copy(crop);
+    }
+}
+
+void EditProfileDialog::addMemberCardRows() {
+    // Inserted ahead of the mailbox row, so the form reads name, picture,
+    // banner, bio, then the settings.
+    const int row = ui->formLayoutProfile->rowCount() - 1;
+
+    auto* bannerBox = new QWidget(this);
+    auto* bannerLayout = new QHBoxLayout(bannerBox);
+    bannerLayout->setContentsMargins(0, 0, 0, 0);
+    bannerPreview_ = new QLabel(bannerBox);
+    bannerPreview_->setObjectName("bannerPreview");
+    bannerPreview_->setFixedSize(kBannerWidth / 2, kBannerHeight / 2);
+    bannerPreview_->setAlignment(Qt::AlignCenter);
+    bannerPreview_->setScaledContents(true);
+    bannerLayout->addWidget(bannerPreview_);
+    auto* bannerButtons = new QVBoxLayout;
+    changeBannerButton_ = new QPushButton(tr("label.changeBannerButton"), bannerBox);
+    removeBannerButton_ = new QPushButton(tr("label.removeBannerButton"), bannerBox);
+    removeBannerButton_->setProperty("class", "secondary");
+    bannerButtons->addWidget(changeBannerButton_);
+    bannerButtons->addWidget(removeBannerButton_);
+    bannerButtons->addStretch(1);
+    bannerLayout->addLayout(bannerButtons);
+    bannerLayout->addStretch(1);
+    ui->formLayoutProfile->insertRow(row, tr("label.bannerLabel"), bannerBox);
+
+    connect(changeBannerButton_, &QPushButton::clicked, this, &EditProfileDialog::onChangeBannerClicked);
+    connect(removeBannerButton_, &QPushButton::clicked, this, [this] {
+        banner_ = QPixmap();
+        bannerCleared_ = true;
+        bannerChanged_ = false;
+        updateBannerPreview();
+    });
+
+    // The banner already on the server, if the store has it.
+    if (!currentUser.bannerHash().isEmpty()) {
+        const QString stored = synapsys::utils::AvatarStore::instance().get(currentUser.bannerHash());
+        if (!stored.isEmpty()) {
+            const QImage decoded = AvatarCache::decodeUntrusted(QByteArray::fromBase64(stored.toLatin1()));
+            if (!decoded.isNull()) banner_ = QPixmap::fromImage(decoded);
+        }
+    }
+    updateBannerPreview();
+
+    auto* bioBox = new QWidget(this);
+    auto* bioLayout = new QVBoxLayout(bioBox);
+    bioLayout->setContentsMargins(0, 0, 0, 0);
+    bioLayout->setSpacing(2);
+    bioEdit_ = new QPlainTextEdit(bioBox);
+    bioEdit_->setPlaceholderText(tr("placeholder.bio"));
+    bioEdit_->setFixedHeight(72);
+    bioEdit_->setPlainText(currentUser.bio());
+    bioCounter_ = new QLabel(bioBox);
+    bioCounter_->setObjectName("memberNote");
+    bioLayout->addWidget(bioEdit_);
+    bioLayout->addWidget(bioCounter_, 0, Qt::AlignRight);
+    ui->formLayoutProfile->insertRow(row + 1, tr("label.bioLabel"), bioBox);
+
+    auto refreshCounter = [this] {
+        // Cut at the limit rather than refused later: the counter says why.
+        QString text = bioEdit_->toPlainText();
+        if (text.size() > User::kBioMaxLength) {
+            text.truncate(User::kBioMaxLength);
+            const QSignalBlocker hold(bioEdit_);
+            bioEdit_->setPlainText(text);
+            QTextCursor cursor = bioEdit_->textCursor();
+            cursor.movePosition(QTextCursor::End);
+            bioEdit_->setTextCursor(cursor);
+        }
+        bioCounter_->setText(tr("label.bioCounter").arg(text.size()).arg(User::kBioMaxLength));
+    };
+    connect(bioEdit_, &QPlainTextEdit::textChanged, this, refreshCounter);
+    refreshCounter();
+}
+
+void EditProfileDialog::updateBannerPreview() {
+    if (banner_.isNull()) {
+        bannerPreview_->setPixmap(QPixmap());
+        bannerPreview_->setText(tr("label.noBanner"));
+    } else {
+        bannerPreview_->setText(QString());
+        bannerPreview_->setPixmap(banner_);
+    }
+    removeBannerButton_->setEnabled(!banner_.isNull());
+}
+
+void EditProfileDialog::onChangeBannerClicked() {
+    const QString filePath = QFileDialog::getOpenFileName(this, tr("label.selectBannerTitle"), QString(), tr("label.imagesFilter"));
+    if (filePath.isEmpty()) return;
+
+    const QPixmap selected(filePath);
+    if (selected.isNull()) {
+        QMessageBox::warning(this, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        return;
+    }
+    banner_ = cropToBanner(selected);
+    bannerChanged_ = true;
+    bannerCleared_ = false;
+    updateBannerPreview();
 }
 
 void EditProfileDialog::addDisplayTab() {
@@ -178,11 +295,26 @@ void EditProfileDialog::onSaveProfileButtonClicked() {
     // file, the original on disk is uncropped and may not even be square.
     QString base64Image = pixmapToBase64(profilePicture);
 
+    // The banner goes as the PNG it was cropped to; the server bounds it again.
+    QString bannerBase64;
+    if (bannerChanged_ && !banner_.isNull()) {
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        buffer.open(QIODevice::WriteOnly);
+        banner_.save(&buffer, "PNG");
+        bannerBase64 = QString::fromLatin1(bytes.toBase64());
+    }
+    const QString bio = bioEdit_->toPlainText().trimmed();
+    const std::optional<QString> bioChange = bio != currentUser.bio() ? std::optional<QString>(bio) : std::nullopt;
+
     socketManager.sendUpdateProfile(
         userId,
         username,
         "", "", "",
-        base64Image
+        base64Image,
+        bioChange,
+        bannerBase64,
+        bannerCleared_
     );
 }
 

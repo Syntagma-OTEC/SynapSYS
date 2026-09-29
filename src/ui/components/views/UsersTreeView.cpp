@@ -1,7 +1,5 @@
 #include "UsersTreeView.h"
 
-#include <QMenu>
-
 #include "src/ui/components/delegates/UsersItemDelegate.h"
 
 UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
@@ -14,8 +12,12 @@ UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
     setItemDelegate(new UsersItemDelegate(this));
     setExpandsOnDoubleClick(false);
 
-    setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(this, &QTreeView::customContextMenuRequested, this, &UsersTreeView::onContextMenuRequested);
+    // A click on a member opens their card; the categories only fold.
+    connect(this, &QAbstractItemView::clicked, this, [this](const QModelIndex& idx) {
+        if (!idx.isValid() || !idx.parent().isValid()) return;
+        const QRect row = visualRect(idx);
+        emit memberClicked(idx, QRect(viewport()->mapToGlobal(row.topLeft()), row.size()));
+    });
 }
 
 void UsersTreeView::setUsersModel(UsersTreeModel* model) {
@@ -30,22 +32,5 @@ void UsersTreeView::refreshCategoryVisibility() {
     for (int i = 0; i < model_->rowCount(); ++i) {
         bool empty = model_->rowCount(model_->index(i, 0)) == 0;
         setRowHidden(i, QModelIndex(), empty);
-    }
-}
-
-void UsersTreeView::onContextMenuRequested(const QPoint& pos) {
-    QModelIndex idx = indexAt(pos);
-    if (!idx.isValid() || !idx.parent().isValid()) return; // category row, not a user
-
-    const qint64 userId = idx.data(UsersTreeModel::UserIdRole).toLongLong();
-    const QString username  = idx.data(UsersTreeModel::UsernameRole).toString();
-    if (userId <= 0) return; // roster entry hasn't got an accountId yet, nothing to do
-
-    QMenu menu(this);
-    QAction* dmAction = menu.addAction(tr("contextAction.sendDirectMessage.text"));
-
-    QAction* chosen = menu.exec(viewport()->mapToGlobal(pos));
-    if (chosen == dmAction) {
-        emit startDmRequested(QString::number(userId), username);
     }
 }

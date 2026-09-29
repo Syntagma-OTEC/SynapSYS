@@ -622,6 +622,38 @@
             <source>label.validationFailedTitle</source>
             <translation>Validation Failed</translation>
         </message>
+        <message>
+            <source>label.bannerLabel</source>
+            <translation>Banner:</translation>
+        </message>
+        <message>
+            <source>label.changeBannerButton</source>
+            <translation>Change banner</translation>
+        </message>
+        <message>
+            <source>label.removeBannerButton</source>
+            <translation>Remove banner</translation>
+        </message>
+        <message>
+            <source>label.noBanner</source>
+            <translation>No banner</translation>
+        </message>
+        <message>
+            <source>label.selectBannerTitle</source>
+            <translation>Select a banner</translation>
+        </message>
+        <message>
+            <source>label.bioLabel</source>
+            <translation>Bio:</translation>
+        </message>
+        <message>
+            <source>placeholder.bio</source>
+            <translation>A few words about yourself</translation>
+        </message>
+        <message>
+            <source>label.bioCounter</source>
+            <translation>%1/%2</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1127,6 +1159,18 @@
             <source>messageBox.rolePermissionsInvalid.error</source>
             <translation>Those permissions cannot be set on this role.</translation>
         </message>
+        <message>
+            <source>messageBox.bioTooLong.error</source>
+            <translation>That bio is too long.</translation>
+        </message>
+        <message>
+            <source>messageBox.bannerTooLarge.error</source>
+            <translation>That banner is too large.</translation>
+        </message>
+        <message>
+            <source>messageBox.bannerInvalid.error</source>
+            <translation>That banner could not be read as an image.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1200,6 +1244,10 @@
         <message>
             <source>messageBox.dmRequest.title</source>
             <translation>Direct Message Request</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Cancel</translation>
         </message>
     </context>
     <context>
@@ -1551,11 +1599,11 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>label.actionManageRoles</source>
-            <translation>Manage Roles</translation>
+            <translation>Manage roles</translation>
         </message>
         <message>
             <source>label.actionCreateInvite</source>
-            <translation>Create Invite</translation>
+            <translation>Create invite</translation>
         </message>
         <message>
             <source>messageBox.roleChangeFailed.title</source>
@@ -1617,10 +1665,6 @@ Open it in your browser?</translation>
     </context>
     <context>
         <name>UsersTreeView</name>
-        <message>
-            <source>contextAction.sendDirectMessage.text</source>
-            <translation>Send Direct Message</translation>
-        </message>
     </context>
 
     <context>
@@ -1635,19 +1679,19 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>label.currentPasswordInput</source>
-            <translation>Current Password</translation>
+            <translation>Current password</translation>
         </message>
         <message>
             <source>label.newPasswordInput</source>
-            <translation>New Password</translation>
+            <translation>New password</translation>
         </message>
         <message>
             <source>label.confirmPasswordInput</source>
-            <translation>Confirm New Password</translation>
+            <translation>Confirm new password</translation>
         </message>
         <message>
             <source>button.setPassword</source>
-            <translation>Set Password</translation>
+            <translation>Set password</translation>
         </message>
         <message>
             <source>label.submitting</source>
@@ -1866,7 +1910,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>dialog.roles.create.button</source>
-            <translation>New Role</translation>
+            <translation>New role</translation>
         </message>
         <message>
             <source>dialog.roles.delete.button</source>
@@ -2076,6 +2120,10 @@ Open it in your browser?</translation>
             <source>tooltip.permissionManageMessages</source>
             <translation>Delete and move other members' messages.</translation>
         </message>
+        <message>
+            <source>label.ownerRoleNoteOwner</source>
+            <translation>This is your owner role. You can name and color it; its permissions and place stay as they are.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -2161,6 +2209,17 @@ Open it in your browser?</translation>
         <message>
             <source>messageBox.inviteFailed.title</source>
             <translation>Could not create an invite</translation>
+        </message>
+    </context>
+    <context>
+        <name>MemberCard</name>
+        <message>
+            <source>button.sendDirectMessage</source>
+            <translation>Send direct message</translation>
+        </message>
+        <message>
+            <source>label.memberSince</source>
+            <translation>Member since %1</translation>
         </message>
     </context>
 </TS>

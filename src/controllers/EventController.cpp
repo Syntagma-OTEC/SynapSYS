@@ -65,6 +65,8 @@ void EventController::connectSignals() {
             uiController, &UiController::onInviteCreated);
     connect(messageController, &MessageController::inviteCreateFailed,
             uiController, &UiController::onInviteCreateFailed);
+    connect(messageController, &MessageController::imagesStored,
+            uiController, &UiController::onImagesStored);
     uiController->setSession(session_);
     connect(messageController, &MessageController::avatarsNeeded,
             socketManager, &SocketManager::requestAvatars);

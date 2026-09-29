@@ -26,6 +26,7 @@
 
 #include "src/network/SecureProtocol.h"
 #include "src/model/Role.h"
+#include "src/model/User.h"
 #include "src/utils/DmRatchet.h"
 
 #include <sodium.h>
@@ -579,6 +580,64 @@ private slots:
         QVERIFY2(sawRename, "the roster still had the old username");
 
         userA_ = renamed;
+    }
+
+    void profileUpdateCarriesABioAndABanner() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        // A one-pixel PNG: the server re-encodes it, so only the shape matters.
+        static const QString png = QStringLiteral(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+        a.send(MAGIC_UPDATE, { {"bio", QStringLiteral("  hello\x01 there  ")}, {"banner", png} });
+        Frame updated;
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        const QJsonObject me = updated.payload.value("user").toObject();
+        // Trimmed and stripped of control characters.
+        QCOMPARE(me.value("bio").toString(), QStringLiteral("hello there"));
+        const QString bannerHash = me.value("bannerHash").toString();
+        QCOMPARE(bannerHash.size(), 64);
+
+        // The roster carries both to everyone, and the banner comes through
+        // the avatar fetch like any other picture.
+        Frame roster;
+        QVERIFY(b.await(MAGIC_USER_LIST_UPDATE, &roster));
+        bool seen = false;
+        for (const QJsonValue& v : roster.payload.value("activeUsers").toArray()) {
+            const QJsonObject u = v.toObject();
+            if (u.value("userId").toString() != idA_) continue;
+            seen = true;
+            QCOMPARE(u.value("bio").toString(), QStringLiteral("hello there"));
+            QCOMPARE(u.value("bannerHash").toString(), bannerHash);
+        }
+        QVERIFY2(seen, "Alice is not in the roster Bob got");
+        b.collect(200); b.forget();
+        b.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ bannerHash }} });
+        Frame pictures;
+        QVERIFY(b.await(MAGIC_AVATAR_RESPONSE, &pictures));
+        QVERIFY2(!pictures.payload.value("avatars").toObject().value(bannerHash).toString().isEmpty(),
+                 "the banner did not come back by its hash");
+
+        // Too long is refused; junk is not a banner; removal empties the hash.
+        a.send(MAGIC_UPDATE, { {"bio", QString(synapsys::model::User::kBioMaxLength + 1, QLatin1Char('x'))} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("BIO_TOO_LONG"));
+        a.send(MAGIC_UPDATE, { {"banner", QStringLiteral("bm90IGEgcG5n")} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("BANNER_INVALID"));
+        a.send(MAGIC_UPDATE, { {"clearBanner", true}, {"bio", QString()} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QVERIFY(updated.payload.value("user").toObject().value("bannerHash").toString().isEmpty());
+        QVERIFY(updated.payload.value("user").toObject().value("bio").toString().isEmpty());
     }
 
     void profileUpdateRefusesAnOversizedAvatar() {
@@ -1397,6 +1456,55 @@ private slots:
         QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &fromAlice));
         QVERIFY(fromAlice.payload.value("message").toObject().value("mentionEveryone").toBool());
         QCOMPARE(fromAlice.payload.value("message").toObject().value("authorRole").toString(), QStringLiteral("Administrator"));
+    }
+
+    void theOwnerMayNameAndColourItsOwnRole() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a;
+        Frame ignored;
+        QVERIFY(loginOwner(owner, &ignored));
+        QVERIFY(this->login(a, userA_, passA_, &ignored));
+        owner.collect(400); owner.forget();
+        a.collect(400); a.forget();
+
+        // Even an administrator cannot touch it.
+        const QString ownerRole = QString::number(kOwnerRoleId);
+        a.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("Pwned")} });
+        Frame f;
+        QVERIFY(a.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // The owner may, but the name and colour are all that change.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole},
+                                        {"name", QStringLiteral("Captain")}, {"color", 0x123456},
+                                        {"permissions", QString::number(0)}, {"hoist", false} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        Frame list;
+        QVERIFY(a.await(MAGIC_ROLE_LIST, &list));
+        bool seen = false;
+        for (const QJsonValue& v : list.payload.value("roles").toArray()) {
+            const QJsonObject r = v.toObject();
+            if (r.value("id").toString() != ownerRole) continue;
+            seen = true;
+            QCOMPARE(r.value("name").toString(), QStringLiteral("Captain"));
+            QCOMPARE(r.value("color").toInt(), 0x123456);
+            QCOMPARE(r.value("permissions").toString(), QString::number(kAllPermissions));
+            QCOMPARE(r.value("position").toInt(), kOwnerPosition);
+            QVERIFY(r.value("hoist").toBool());
+        }
+        QVERIFY(seen);
+
+        // A taken name is still a taken name; then back to what it was.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("administrator")} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("Owner")} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
     }
 
     void aliceIsAMemberAgain() {

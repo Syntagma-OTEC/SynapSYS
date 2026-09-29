@@ -34,7 +34,12 @@ signals:
      * @param userId The peer to message.
      * @param username Their display name.
      */
-    void startDmRequested(const QString& userId, const QString& username);
+    /**
+     * @brief A member row was clicked.
+     * @param index The row, in the users model.
+     * @param rowRect Where the row is on screen, in global coordinates.
+     */
+    void memberClicked(const QModelIndex& index, const QRect& rowRect);
 
 private slots:
     /** @brief Hides the categories that have no users in them. */
@@ -44,7 +49,6 @@ private slots:
      * @brief Builds and shows the context menu for the row under the cursor.
      * @param pos Where the menu was asked for, in view coordinates.
      */
-    void onContextMenuRequested(const QPoint& pos);
 
 private:
     /** @brief The roster being shown, null until setUsersModel(). */

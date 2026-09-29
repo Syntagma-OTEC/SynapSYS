@@ -1,5 +1,6 @@
 #include "UsersTreeModel.h"
 #include <algorithm>
+#include <QDateTime>
 #include <QJsonDocument>
 
 using namespace synapsys::model;
@@ -98,6 +99,9 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     item->setData(u["dmMailboxOn"].toBool(true), MailboxEnabledRole);
     item->setData(colorFor(held), RoleColorRole);
     item->setData(QVariant::fromValue(held), RoleIdsRole);
+    item->setData(u["bio"].toString(), BioRole);
+    item->setData(u["bannerHash"].toString(), BannerHashRole);
+    item->setData(QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate), CreatedAtRole);
 
     groupFor(held)->appendRow(item);
 }

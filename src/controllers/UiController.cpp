@@ -116,8 +116,8 @@ void UiController::setupUiComponents() {
     usersTreeModel = new UsersTreeModel(this);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
 
-    connect(static_cast<UsersTreeView*>(ui->usrTreeView), &UsersTreeView::startDmRequested,
-            this, &UiController::requestStartDm);
+    connect(static_cast<UsersTreeView*>(ui->usrTreeView), &UsersTreeView::memberClicked,
+            this, &UiController::onMemberClicked);
 
     adminUserModel = new AdminUserModel(this);
     connect(ui->actionManageUsers, &QAction::triggered, this, &UiController::openManageUsersDialog);
@@ -220,6 +220,30 @@ void UiController::onInviteCreateFailed(const QString& error) {
     if (inviteDialog_) inviteDialog_->onInviteFailed(error);
 }
 
+void UiController::onImagesStored() {
+    if (memberCard_ && memberCard_->isVisible()) memberCard_->refreshImages();
+}
+
+void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {
+    if (!session_) return;
+    if (!memberCard_) {
+        memberCard_ = new MemberCard(session_, mainWindow);
+        connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
+    }
+    MemberCard::Info info;
+    info.userId       = index.data(UsersTreeModel::UserIdRole).toULongLong();
+    info.username     = index.data(UsersTreeModel::UsernameRole).toString();
+    info.avatarBase64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
+    info.bannerHash   = index.data(UsersTreeModel::BannerHashRole).toString();
+    info.bio          = index.data(UsersTreeModel::BioRole).toString();
+    info.roles        = index.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>();
+    info.createdAt    = index.data(UsersTreeModel::CreatedAtRole).toDateTime();
+    const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
+    info.online = status == UsersTreeModel::UserStatus::Online;
+    info.banned = status == UsersTreeModel::UserStatus::Banned;
+    memberCard_->showFor(info, rowRect);
+}
+
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
 QWidget* UiController::getLoginPage() const { return pgLogin; }
 QWidget* UiController::getChatPage() const { return pgChat; }
@@ -251,6 +275,7 @@ void UiController::showAuthUI() {
     // Dialogs that act on the server are for this login only.
     for (QDialog* d : std::initializer_list<QDialog*>{ manageUsersDialog, rolesDialog_, inviteDialog_, channelManagerDialog })
         if (d) d->close();
+    if (memberCard_) memberCard_->hide();
 
     stackedWidget->setCurrentWidget(pgLogin);
     ui->actionDisconnect->setEnabled(false);

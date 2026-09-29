@@ -24,6 +24,7 @@
 #include "src/ui/components/dialogs/ManageUsersDialog.h"
 #include "src/ui/components/dialogs/RolesDialog.h"
 #include "src/ui/components/dialogs/InviteDialog.h"
+#include "src/ui/components/elements/MemberCard/MemberCard.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/theme/ThemeManager.h"
@@ -161,6 +162,9 @@ namespace synapsys::controller {
          * @param error The translated reason.
          */
         void onInviteCreateFailed(const QString& error);
+
+        /** @brief Pictures arrived by hash; an open member card re-reads its banner. */
+        void onImagesStored();
 
     public slots:
         /**
@@ -344,6 +348,9 @@ namespace synapsys::controller {
         /** @brief The invite dialog, created on first use. */
         InviteDialog* inviteDialog_ = nullptr;
 
+        /** @brief The member card, created on first use. */
+        MemberCard* memberCard_ = nullptr;
+
         /** @brief Model backing the manage-users dialog. */
         AdminUserModel* adminUserModel = nullptr;
 
@@ -397,6 +404,13 @@ namespace synapsys::controller {
 
         /** @brief Opens the roles dialog. */
         void openRolesDialog();
+
+        /**
+         * @brief Shows the card of a clicked member beside the members list.
+         * @param index The member's row.
+         * @param rowRect Where the row is on screen.
+         */
+        void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
 
         /** @brief Opens the invite dialog. */
         void openInviteDialog();

@@ -32,6 +32,9 @@ public:
         MailboxEnabledRole,              ///< Whether they accept offline messages.
         RoleColorRole,                   ///< Their highest coloured role's colour, invalid for none.
         RoleIdsRole,                     ///< The roles they hold, as a QVector<quint64>.
+        BioRole,                         ///< Their bio, for the member card.
+        BannerHashRole,                  ///< The hash naming their banner, empty for none.
+        CreatedAtRole,                   ///< When they joined, as a QDateTime.
     };
 
     /** @brief How a user is shown in the tree. */

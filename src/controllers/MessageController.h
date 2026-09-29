@@ -158,6 +158,9 @@ namespace synapsys::controller {
          */
         void gifSearchAvailable(bool available);
 
+        /** @brief Pictures fetched by hash were stored; whatever shows one by hash can re-read it. */
+        void imagesStored();
+
         /**
          * @brief The server sent its role list, at login or because it changed.
          * @param roles Every role, as RoleDef::toJson wrote them.

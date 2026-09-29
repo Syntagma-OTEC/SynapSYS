@@ -622,6 +622,38 @@
             <source>label.validationFailedTitle</source>
             <translation>Überprüfung fehlgeschlagen</translation>
         </message>
+        <message>
+            <source>label.bannerLabel</source>
+            <translation>Banner:</translation>
+        </message>
+        <message>
+            <source>label.changeBannerButton</source>
+            <translation>Banner ändern</translation>
+        </message>
+        <message>
+            <source>label.removeBannerButton</source>
+            <translation>Banner entfernen</translation>
+        </message>
+        <message>
+            <source>label.noBanner</source>
+            <translation>Kein Banner</translation>
+        </message>
+        <message>
+            <source>label.selectBannerTitle</source>
+            <translation>Banner auswählen</translation>
+        </message>
+        <message>
+            <source>label.bioLabel</source>
+            <translation>Bio:</translation>
+        </message>
+        <message>
+            <source>placeholder.bio</source>
+            <translation>Ein paar Worte über dich</translation>
+        </message>
+        <message>
+            <source>label.bioCounter</source>
+            <translation>%1/%2</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1127,6 +1159,18 @@
             <source>messageBox.rolePermissionsInvalid.error</source>
             <translation>Diese Berechtigungen lassen sich auf dieser Rolle nicht setzen.</translation>
         </message>
+        <message>
+            <source>messageBox.bioTooLong.error</source>
+            <translation>Diese Bio ist zu lang.</translation>
+        </message>
+        <message>
+            <source>messageBox.bannerTooLarge.error</source>
+            <translation>Dieses Banner ist zu groß.</translation>
+        </message>
+        <message>
+            <source>messageBox.bannerInvalid.error</source>
+            <translation>Dieses Banner ließ sich nicht als Bild lesen.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1200,6 +1244,10 @@
         <message>
             <source>messageBox.dmRequest.title</source>
             <translation>Anfrage für Direktnachrichten</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
         </message>
     </context>
     <context>
@@ -1617,10 +1665,6 @@ Im Browser öffnen?</translation>
     </context>
     <context>
         <name>UsersTreeView</name>
-        <message>
-            <source>contextAction.sendDirectMessage.text</source>
-            <translation>Direktnachricht senden</translation>
-        </message>
     </context>
 
     <context>
@@ -2076,6 +2120,10 @@ Im Browser öffnen?</translation>
             <source>tooltip.permissionManageMessages</source>
             <translation>Nachrichten anderer Mitglieder löschen und verschieben.</translation>
         </message>
+        <message>
+            <source>label.ownerRoleNoteOwner</source>
+            <translation>Das ist deine Besitzerrolle. Name und Farbe kannst du ändern; Berechtigungen und Position bleiben, wie sie sind.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -2161,6 +2209,17 @@ Im Browser öffnen?</translation>
         <message>
             <source>messageBox.inviteFailed.title</source>
             <translation>Einladung konnte nicht erstellt werden</translation>
+        </message>
+    </context>
+    <context>
+        <name>MemberCard</name>
+        <message>
+            <source>button.sendDirectMessage</source>
+            <translation>Direktnachricht senden</translation>
+        </message>
+        <message>
+            <source>label.memberSince</source>
+            <translation>Mitglied seit %1</translation>
         </message>
     </context>
 </TS>
