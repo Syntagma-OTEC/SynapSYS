@@ -1,5 +1,7 @@
 #include "MarkdownHighlighter.h"
 
+#include <QHash>
+#include <QPair>
 #include <QRegularExpression>
 #include <QTextDocument>
 
@@ -42,6 +44,7 @@ void MarkdownHighlighter::setColours(const QColor& text, const QColor& accent, b
     muted.setAlpha(190);
     quote_ = QTextCharFormat();
     quote_.setForeground(muted);
+    dark_ = darkBackground;
 
     rehighlight();
 }
@@ -115,6 +118,25 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
         addFormat(q.capturedEnd(0), text.size() - q.capturedEnd(0), quote_);
         addFormat(0, q.capturedLength(0), marker_);
         bodyStart = q.capturedEnd(0);
+
+        // An alert marker, in the alert's own colour, as the message will show it.
+        static const QRegularExpression alert(QStringLiteral("\\A\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\]\\s*\\z"),
+                                              QRegularExpression::CaseInsensitiveOption);
+        if (const auto a = alert.match(text.mid(bodyStart)); a.hasMatch()) {
+            static const QHash<QString, QPair<QColor, QColor>> colours = {
+                { "NOTE",      { QColor(0x44, 0x93, 0xf8), QColor(0x09, 0x69, 0xda) } },
+                { "TIP",       { QColor(0x3f, 0xb9, 0x50), QColor(0x1a, 0x7f, 0x37) } },
+                { "IMPORTANT", { QColor(0xab, 0x7d, 0xf8), QColor(0x82, 0x50, 0xdf) } },
+                { "WARNING",   { QColor(0xd2, 0x99, 0x22), QColor(0x9a, 0x67, 0x00) } },
+                { "CAUTION",   { QColor(0xf8, 0x51, 0x49), QColor(0xd1, 0x24, 0x2f) } },
+            };
+            const auto pair = colours.value(a.captured(1).toUpper());
+            QTextCharFormat f;
+            f.setForeground(dark_ ? pair.first : pair.second);
+            f.setFontWeight(QFont::DemiBold);
+            addFormat(bodyStart, a.capturedLength(0), f);
+            return;
+        }
     }
     if (const auto l = listMarker.match(text, bodyStart); l.hasMatch() && l.capturedStart(0) == bodyStart) {
         addFormat(l.capturedStart(0), l.capturedLength(0), marker_);

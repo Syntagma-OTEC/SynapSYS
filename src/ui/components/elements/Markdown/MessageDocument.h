@@ -5,7 +5,8 @@
  *
  * GitHub-flavoured Markdown through Qt's own importer: emphasis, headings,
  * lists and task lists, quotes, code, tables, links. On top of it, the
- * message markup (mentions) and Discord's ||spoilers||, and the emoji
+ * message markup (mentions), Discord's ||spoilers||, GitHub's alerts
+ * (> [!NOTE] and the rest), syntax colouring in fenced code, and the emoji
  * enlargement plain messages always had.
  *
  * The text comes from other people, so three things are refused outright:
@@ -45,9 +46,24 @@ namespace MessageDocument {
         QColor mention;               ///< Mention wash.
         QColor mentionText;           ///< Mention text.
         QColor codeBackground;        ///< Behind inline code and code blocks.
+        QColor codeBorder;            ///< Around them.
         QColor rule;                  ///< Quote bars and table borders.
         QColor spoiler;               ///< What covers a hidden spoiler.
         qreal  emojiPointSize = 16.0; ///< Emoji are drawn at this size.
+        bool   dark = true;           ///< Picks the dark or light code and alert colours.
+    };
+
+    /** @brief GitHub's alert kinds, as in "> [!NOTE]". */
+    enum class Alert { Note = 1, Tip, Important, Warning, Caution };
+
+    /**
+     * @struct BlockRun
+     * @brief A run of consecutive blocks drawn as one unit: a code block, an alert.
+     */
+    struct BlockRun {
+        int   first = 0;          ///< Number of the first block.
+        int   last  = 0;          ///< Number of the last block.
+        Alert alert = Alert::Note; ///< Which alert, for an alert run.
     };
 
     /**
@@ -66,6 +82,9 @@ namespace MessageDocument {
     struct Built {
         std::unique_ptr<QTextDocument> doc; ///< The document, width already set.
         QVector<Spoiler> spoilers;          ///< In document order.
+        QVector<Spoiler> inlineCode;        ///< Inline code runs, drawn as pills.
+        QVector<BlockRun> codeBlocks;       ///< Fenced code, drawn in a box.
+        QVector<BlockRun> alerts;           ///< GitHub alerts.
         int tasks = 0;                      ///< Task list items, in document order.
     };
 

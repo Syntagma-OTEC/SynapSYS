@@ -1,9 +1,12 @@
 #include "MessageDocument.h"
 
 #include "src/ui/components/elements/EmojiPicker/EmojiTextUtils.h"
+#include "CodeHighlighter.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QAbstractTextDocumentLayout>
+#include <QCoreApplication>
+#include <QPainterPath>
 #include <QPainter>
 #include <QRegularExpression>
 #include <QTextBlock>
@@ -12,6 +15,7 @@
 #include <QTextLayout>
 #include <QTextList>
 #include <QTextTable>
+#include <cmath>
 
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
@@ -41,6 +45,10 @@ namespace {
         doc->setIndentWidth(20);
         QTextOption opt = doc->defaultTextOption();
         opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        QFont mono(QStringLiteral("monospace"));
+        mono.setStyleHint(QFont::Monospace);
+        mono.setPointSizeF(style.font.pointSizeF() * 0.87);
+        opt.setTabStopDistance(QFontMetricsF(mono).horizontalAdvance(QLatin1Char(' ')) * 4);
         doc->setDefaultTextOption(opt);
         doc->setTextWidth(std::max(1, width));
         return doc;
@@ -54,6 +62,7 @@ namespace {
 
     /** @brief Whether a position in the document is inside code, where markup stays literal. */
     bool codeAt(QTextDocument* doc, int pos) {
+        if (isCodeBlock(doc->findBlock(pos))) return true;
         QTextCursor c(doc);
         c.setPosition(pos + 1);
         return isCode(c.charFormat());
@@ -121,26 +130,45 @@ namespace {
                 c.setBlockFormat(q);
             }
 
+            // The box behind a code block is painted; here it only gets room,
+            // and long lines wrap inside it instead of running off the edge.
             if (isCodeBlock(b)) {
                 QTextBlockFormat code = bf;
-                code.setBackground(style.codeBackground);
-                code.setLeftMargin(6);
-                code.setRightMargin(6);
+                code.clearBackground();
+                code.setLeftMargin(10);
+                code.setRightMargin(10);
+                code.setNonBreakableLines(false);
                 c.setBlockFormat(code);
+
+                // The importer gives block text its font some other way than
+                // per character; set it per character, so everything that asks
+                // "is this code?" gets the same answer for blocks and inline.
+                QTextCharFormat mono;
+                mono.setFontFixedPitch(true);
+                mono.setFontFamilies({ QStringLiteral("monospace") });
+                mono.setFontPointSize(style.font.pointSizeF() * 0.87);
+                QTextCursor whole(b);
+                whole.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+                whole.mergeCharFormat(mono);
+                QTextCharFormat blockChar = b.charFormat();
+                blockChar.merge(mono);
+                whole.setBlockCharFormat(blockChar);
             }
 
         }
 
-        // Links in the theme's colour, inline code on a tinted background.
-        const auto spans = fragments(doc, [&style](const QTextBlock& b, QTextCharFormat& cf) {
+        // Links in the theme's colour; code a size down from the text, the
+        // way it reads comfortably next to proportional type.
+        const auto spans = fragments(doc, [&style](const QTextBlock&, QTextCharFormat& cf) {
             bool touched = false;
             if (cf.isAnchor()) {
                 cf.setForeground(style.link);
                 cf.setFontUnderline(true);
                 touched = true;
             }
-            if (isCode(cf) && !isCodeBlock(b)) {
-                cf.setBackground(style.codeBackground);
+            if (isCode(cf)) {
+                cf.setFontPointSize(style.font.pointSizeF() * 0.87);
+                cf.clearBackground();
                 touched = true;
             }
             return touched;
@@ -175,6 +203,269 @@ namespace {
                 cc.mergeCharFormat(bold);
             }
         }
+    }
+
+    /** @brief How far a code box reaches beyond its text, above and below. */
+    constexpr qreal kCodePad = 8;
+
+    /** @brief The margin that reserves it, plus a gap to what is outside. */
+    constexpr qreal kCodeMargin = 14;
+
+    /** @brief Room either side of inline code, so its pill does not touch the text. */
+    constexpr qreal kInlinePad = 5;
+
+    /** @brief Runs of consecutive code blocks that share a language. */
+    QVector<BlockRun> codeRuns(QTextDocument* doc) {
+        QVector<BlockRun> runs;
+        QString language;
+        for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+            if (!isCodeBlock(b)) continue;
+            const QString lang = b.blockFormat().stringProperty(QTextFormat::BlockCodeLanguage);
+            const QTextBlock prev = b.previous();
+            if (!runs.isEmpty() && prev.isValid() && isCodeBlock(prev) && prev.blockNumber() == runs.last().last
+                && lang == language) {
+                runs.last().last = b.blockNumber();
+            } else {
+                runs.append({ b.blockNumber(), b.blockNumber(), Alert::Note });
+                language = lang;
+            }
+        }
+        return runs;
+    }
+
+    void padCodeRuns(QTextDocument* doc, const QVector<BlockRun>& runs) {
+        // A margin on the document's first or last block does not count, so a
+        // box there would reach past the document into the row's header.
+        if (!runs.isEmpty()) {
+            QTextFrameFormat frame = doc->rootFrame()->frameFormat();
+            if (runs.first().first == 0) frame.setTopMargin(kCodePad);
+            if (runs.last().last == doc->blockCount() - 1) frame.setBottomMargin(kCodePad);
+            doc->rootFrame()->setFrameFormat(frame);
+        }
+        for (const BlockRun& run : runs) {
+            QTextBlock first = doc->findBlockByNumber(run.first);
+            // Margins sit outside the block's rectangle, and neighbours'
+            // margins collapse; the box is drawn kCodePad beyond the text,
+            // so this leaves that as padding and the rest as a gap outside.
+            QTextBlockFormat f = first.blockFormat();
+            f.setTopMargin(kCodeMargin);
+            QTextCursor(first).setBlockFormat(f);
+            QTextBlock last = doc->findBlockByNumber(run.last);
+            QTextBlockFormat l = last.blockFormat();
+            l.setBottomMargin(kCodeMargin);
+            QTextCursor(last).setBlockFormat(l);
+        }
+    }
+
+    QColor tokenColour(CodeHighlighter::Kind kind, bool dark) {
+        using K = CodeHighlighter::Kind;
+        // GitHub's own colours, dark and light.
+        switch (kind) {
+            case K::Keyword:
+            case K::Preprocessor: return dark ? QColor(0xff, 0x7b, 0x72) : QColor(0xcf, 0x22, 0x2e);
+            case K::Type:         return dark ? QColor(0xff, 0xa6, 0x57) : QColor(0x95, 0x38, 0x00);
+            case K::String:       return dark ? QColor(0xa5, 0xd6, 0xff) : QColor(0x0a, 0x30, 0x69);
+            case K::Comment:      return dark ? QColor(0x8b, 0x94, 0x9e) : QColor(0x6e, 0x77, 0x81);
+            case K::Number:
+            case K::Literal:      return dark ? QColor(0x79, 0xc0, 0xff) : QColor(0x05, 0x50, 0xae);
+            case K::Function:     return dark ? QColor(0xd2, 0xa8, 0xff) : QColor(0x82, 0x50, 0xdf);
+            case K::Inserted:     return dark ? QColor(0x7e, 0xe7, 0x87) : QColor(0x11, 0x63, 0x29);
+            case K::Deleted:      return dark ? QColor(0xff, 0xa1, 0x98) : QColor(0x82, 0x07, 0x1e);
+        }
+        return {};
+    }
+
+    void highlightCode(QTextDocument* doc, const QVector<BlockRun>& runs, const Style& style) {
+        for (const BlockRun& run : runs) {
+            const QTextBlock first = doc->findBlockByNumber(run.first);
+            const QString language = first.blockFormat().stringProperty(QTextFormat::BlockCodeLanguage);
+            if (!CodeHighlighter::supports(language)) continue;
+
+            // One string for the whole block, so a comment or string can span
+            // lines; block separators are one position each, like the newline.
+            QStringList lines;
+            for (QTextBlock b = first; b.isValid() && b.blockNumber() <= run.last; b = b.next()) lines << b.text();
+            const QString code = lines.join(QLatin1Char('\n'));
+
+            for (const auto& token : CodeHighlighter::tokenize(code, language)) {
+                QTextCharFormat f;
+                f.setForeground(tokenColour(token.kind, style.dark));
+                if (token.kind == CodeHighlighter::Kind::Comment) f.setFontItalic(true);
+                QTextCursor c(doc);
+                c.setPosition(first.position() + token.start);
+                c.setPosition(first.position() + token.start + token.length, QTextCursor::KeepAnchor);
+                c.mergeCharFormat(f);
+            }
+        }
+    }
+
+    QColor alertColour(Alert alert, bool dark) {
+        switch (alert) {
+            case Alert::Note:      return dark ? QColor(0x44, 0x93, 0xf8) : QColor(0x09, 0x69, 0xda);
+            case Alert::Tip:       return dark ? QColor(0x3f, 0xb9, 0x50) : QColor(0x1a, 0x7f, 0x37);
+            case Alert::Important: return dark ? QColor(0xab, 0x7d, 0xf8) : QColor(0x82, 0x50, 0xdf);
+            case Alert::Warning:   return dark ? QColor(0xd2, 0x99, 0x22) : QColor(0x9a, 0x67, 0x00);
+            case Alert::Caution:   return dark ? QColor(0xf8, 0x51, 0x49) : QColor(0xd1, 0x24, 0x2f);
+        }
+        return {};
+    }
+
+    QString alertTitle(Alert alert) {
+        switch (alert) {
+            case Alert::Note:      return QCoreApplication::translate("MessageDocument", "label.alertNote");
+            case Alert::Tip:       return QCoreApplication::translate("MessageDocument", "label.alertTip");
+            case Alert::Important: return QCoreApplication::translate("MessageDocument", "label.alertImportant");
+            case Alert::Warning:   return QCoreApplication::translate("MessageDocument", "label.alertWarning");
+            case Alert::Caution:   return QCoreApplication::translate("MessageDocument", "label.alertCaution");
+        }
+        return {};
+    }
+
+    const QRegularExpression& alertMarker() {
+        static const QRegularExpression re(QStringLiteral("\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\]"),
+                                           QRegularExpression::CaseInsensitiveOption);
+        return re;
+    }
+
+    Alert alertFrom(const QString& word) {
+        const QString w = word.toUpper();
+        if (w == QLatin1String("TIP"))       return Alert::Tip;
+        if (w == QLatin1String("IMPORTANT")) return Alert::Important;
+        if (w == QLatin1String("WARNING"))   return Alert::Warning;
+        if (w == QLatin1String("CAUTION"))   return Alert::Caution;
+        return Alert::Note;
+    }
+
+    // A quote whose first line is exactly [!NOTE] (or another kind) is an
+    // alert: that line becomes the title, and paint() draws its colour and icon.
+    QVector<BlockRun> styleAlerts(QTextDocument* doc, const Style& style) {
+        QVector<BlockRun> alerts;
+        for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+            if (b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) <= 0) continue;
+            const QTextBlock prev = b.previous();
+            if (prev.isValid() && prev.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) > 0) continue;
+
+            const QString line = b.text().trimmed();
+            const QRegularExpressionMatch m = alertMarker().match(line);
+            if (!m.hasMatch() || m.capturedStart(0) != 0 || m.capturedLength(0) != line.size()) continue;
+
+            BlockRun run{ b.blockNumber(), b.blockNumber(), alertFrom(m.captured(1)) };
+            for (QTextBlock n = b.next(); n.isValid() && n.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) > 0; n = n.next())
+                run.last = n.blockNumber();
+
+            QTextCharFormat title;
+            title.setFontWeight(QFont::DemiBold);
+            title.setForeground(alertColour(run.alert, style.dark));
+            QTextCursor c(b);
+            c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            c.insertText(alertTitle(run.alert), title);
+
+            QTextBlockFormat bf = b.blockFormat();
+            bf.setTextIndent(20);   // room for the icon
+            QTextCursor(b).setBlockFormat(bf);
+            alerts.append(run);
+        }
+        return alerts;
+    }
+
+    // The zero-width paragraph that keeps two quotes apart should separate
+    // them, not open a blank line between them.
+    void shrinkQuoteSeparators(QTextDocument* doc) {
+        for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+            if (b.text() != QString(QChar(0x200B))) continue;
+            QTextBlockFormat bf = b.blockFormat();
+            bf.setTopMargin(0);
+            bf.setBottomMargin(0);
+            bf.setLineHeight(2, QTextBlockFormat::FixedHeight);
+            QTextCursor(b).setBlockFormat(bf);
+        }
+    }
+
+    QVector<Spoiler> inlineCodeRanges(QTextDocument* doc) {
+        QVector<Spoiler> ranges;
+        const auto spans = fragments(doc, [](const QTextBlock& b, QTextCharFormat& cf) { return isCode(cf) && !isCodeBlock(b); });
+        for (const auto& s : spans) {
+            if (!ranges.isEmpty() && ranges.last().end == s.pos) ranges.last().end += s.len;
+            else ranges.append({ s.pos, s.pos + s.len });
+        }
+
+        // Room for the pill without touching the text: extra spacing after the
+        // character before the code and after the code's last character.
+        QTextCharFormat spaced;
+        spaced.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+        spaced.setFontLetterSpacing(kInlinePad);
+        auto widen = [doc, &spaced](int pos) {
+            if (pos < 0 || doc->characterAt(pos) == QChar::ParagraphSeparator) return;
+            QTextCursor c(doc);
+            c.setPosition(pos);
+            c.setPosition(pos + 1, QTextCursor::KeepAnchor);
+            c.mergeCharFormat(spaced);
+        };
+        for (const Spoiler& r : ranges) {
+            if (r.start > doc->findBlock(r.start).position()) widen(r.start - 1);
+            widen(r.end - 1);
+        }
+        return ranges;
+    }
+
+    void drawAlertIcon(QPainter* p, Alert alert, const QRectF& box, const QColor& colour) {
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing, true);
+        p->setPen(QPen(colour, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p->setBrush(Qt::NoBrush);
+        const QRectF r = box.adjusted(1.5, 1.5, -1.5, -1.5);
+        const qreal cx = r.center().x();
+
+        auto bang = [&](qreal top, qreal bottom) {
+            p->drawLine(QPointF(cx, top), QPointF(cx, bottom));
+            p->drawPoint(QPointF(cx, bottom + r.height() * 0.2));
+        };
+
+        switch (alert) {
+            case Alert::Note:
+                p->drawEllipse(r);
+                p->drawLine(QPointF(cx, r.top() + r.height() * 0.45), QPointF(cx, r.bottom() - r.height() * 0.25));
+                p->drawPoint(QPointF(cx, r.top() + r.height() * 0.28));
+                break;
+            case Alert::Tip: {
+                const QRectF bulb(r.left() + r.width() * 0.18, r.top(), r.width() * 0.64, r.height() * 0.62);
+                p->drawArc(bulb, -30 * 16, 240 * 16);
+                p->drawLine(QPointF(cx - r.width() * 0.16, r.bottom() - r.height() * 0.2),
+                            QPointF(cx + r.width() * 0.16, r.bottom() - r.height() * 0.2));
+                p->drawLine(QPointF(cx - r.width() * 0.1, r.bottom()), QPointF(cx + r.width() * 0.1, r.bottom()));
+                break;
+            }
+            case Alert::Important: {
+                const QRectF body(r.left(), r.top(), r.width(), r.height() * 0.78);
+                QPainterPath bubble;
+                bubble.addRoundedRect(body, 2, 2);
+                p->drawPath(bubble);
+                p->drawLine(QPointF(r.left() + r.width() * 0.25, body.bottom()), QPointF(r.left() + r.width() * 0.2, r.bottom()));
+                bang(body.top() + body.height() * 0.22, body.top() + body.height() * 0.5);
+                break;
+            }
+            case Alert::Warning: {
+                QPainterPath tri;
+                tri.moveTo(cx, r.top());
+                tri.lineTo(r.right(), r.bottom());
+                tri.lineTo(r.left(), r.bottom());
+                tri.closeSubpath();
+                p->drawPath(tri);
+                bang(r.top() + r.height() * 0.38, r.top() + r.height() * 0.6);
+                break;
+            }
+            case Alert::Caution: {
+                QPolygonF oct;
+                for (int i = 0; i < 8; ++i) {
+                    const qreal a = (22.5 + 45.0 * i) * M_PI / 180.0;
+                    oct << QPointF(cx + std::cos(a) * r.width() / 2, r.center().y() + std::sin(a) * r.height() / 2);
+                }
+                p->drawPolygon(oct);
+                bang(r.top() + r.height() * 0.25, r.top() + r.height() * 0.5);
+                break;
+            }
+        }
+        p->restore();
     }
 
     // Mentions are literal "<@id>" text after import; each becomes "@name",
@@ -295,9 +586,16 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
 
     replaceImages(built.doc.get(), style);
     styleBlocks(built.doc.get(), style);
+    // Before anything records positions: a title is shorter than its marker.
+    built.alerts = styleAlerts(built.doc.get(), style);
+    shrinkQuoteSeparators(built.doc.get());
     styleMentions(built.doc.get(), nameForId, allowEveryone, style);
     built.spoilers = extractSpoilers(built.doc.get());
+    built.codeBlocks = codeRuns(built.doc.get());
+    padCodeRuns(built.doc.get(), built.codeBlocks);
+    highlightCode(built.doc.get(), built.codeBlocks, style);
     enlargeEmoji(built.doc.get(), style);
+    built.inlineCode = inlineCodeRanges(built.doc.get());
     built.tasks = countTasks(built.doc.get());
 
     built.doc->setTextWidth(std::max(1, width));
@@ -317,10 +615,49 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
     painter->save();
     painter->translate(topLeft);
 
-    // A quote is drawn indented; the bar down its left edge is drawn here.
+    QAbstractTextDocumentLayout* layout = built.doc->documentLayout();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // Code blocks sit in a rounded box across the full width.
+    for (const BlockRun& run : built.codeBlocks) {
+        const QRectF top    = layout->blockBoundingRect(built.doc->findBlockByNumber(run.first));
+        const QRectF bottom = layout->blockBoundingRect(built.doc->findBlockByNumber(run.last));
+        const QRectF box(0.5, top.top() - kCodePad + 0.5, built.doc->textWidth() - 1,
+                         bottom.bottom() - top.top() + 2 * kCodePad - 1);
+        painter->setPen(QPen(style.codeBorder, 1));
+        painter->setBrush(style.codeBackground);
+        painter->drawRoundedRect(box, 6, 6);
+    }
+
+    // Inline code is a small pill, a little wider than its text.
+    for (const Spoiler& code : built.inlineCode) {
+        for (const QRectF& r : rectsFor(built.doc.get(), code.start, code.end)) {
+            painter->setPen(QPen(style.codeBorder, 1));
+            painter->setBrush(style.codeBackground);
+            painter->drawRoundedRect(r.adjusted(-kInlinePad + 1, 1.5, -1, -1.5), 4, 4);
+        }
+    }
+
+    // A quote is drawn indented; the bar down its left edge is drawn here, in
+    // an alert's colour for an alert, with its icon beside the title.
+    QSet<int> alertBlocks;
+    for (const BlockRun& run : built.alerts) {
+        const QColor colour = alertColour(run.alert, style.dark);
+        const QTextBlock first = built.doc->findBlockByNumber(run.first);
+        const QRectF top    = layout->blockBoundingRect(first);
+        const QRectF bottom = layout->blockBoundingRect(built.doc->findBlockByNumber(run.last));
+        painter->fillRect(QRectF(0, top.top(), 3, bottom.bottom() - top.top()), colour);
+
+        const QTextLine line = first.layout()->lineAt(0);
+        const qreal size = std::min<qreal>(14, line.height() - 2);
+        drawAlertIcon(painter, run.alert,
+                      QRectF(top.left() + first.blockFormat().leftMargin(), top.top() + line.y() + (line.height() - size) / 2,
+                             size, size), colour);
+        for (int n = run.first; n <= run.last; ++n) alertBlocks.insert(n);
+    }
     for (QTextBlock b = built.doc->begin(); b.isValid(); b = b.next()) {
-        if (b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) <= 0) continue;
-        const QRectF r = built.doc->documentLayout()->blockBoundingRect(b);
+        if (b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) <= 0 || alertBlocks.contains(b.blockNumber())) continue;
+        const QRectF r = layout->blockBoundingRect(b);
         painter->fillRect(QRectF(0, r.top(), 3, r.height()), style.rule);
     }
 
@@ -331,7 +668,6 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
 
     // Covered, not recoloured: colour emoji ignore the text colour, so a
     // recoloured spoiler would still show them.
-    painter->setRenderHint(QPainter::Antialiasing, true);
     for (int i = 0; i < built.spoilers.size(); ++i) {
         const auto rects = rectsFor(built.doc.get(), built.spoilers[i].start, built.spoilers[i].end);
         for (const QRectF& r : rects) {
@@ -397,9 +733,14 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
     doc.setMarkdown(MessageMarkup::withHardLineBreaks(MessageMarkup::body(text)), kFeatures);
     QString plain = doc.toPlainText();
     plain.remove(QChar::ObjectReplacementCharacter);
+    plain.remove(QChar(0x200B));
 
     static const QRegularExpression spoiler(QStringLiteral("\\|\\|(.+?)\\|\\|"));
     plain.replace(spoiler, QStringLiteral("████"));
+
+    // An alert's marker reads as its title.
+    for (QRegularExpressionMatch m = alertMarker().match(plain); m.hasMatch(); m = alertMarker().match(plain))
+        plain.replace(m.capturedStart(0), m.capturedLength(0), alertTitle(alertFrom(m.captured(1))) + QLatin1Char(':'));
     plain = MessageMarkup::render(plain, nameForId).text.simplified();
 
     if (maxChars > 0 && plain.size() > maxChars)

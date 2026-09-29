@@ -122,6 +122,64 @@ private slots:
         QCOMPARE(link.text, QStringLiteral("your bank"));
     }
 
+    void alertsBecomeTitledRuns() {
+        const auto b = build(QStringLiteral("> [!WARNING]\n> careful now\n\nafter"));
+        QCOMPARE(b.alerts.size(), 1);
+        QVERIFY(b.alerts[0].alert == MessageDocument::Alert::Warning);
+        QCOMPARE(b.alerts[0].last - b.alerts[0].first, 1);
+        QVERIFY(!b.doc->toPlainText().contains(QStringLiteral("[!WARNING]")));
+        QVERIFY(b.doc->toPlainText().startsWith(QStringLiteral("label.alertWarning")));
+    }
+
+    void severalAlertsInOneMessageAreSeparate() {
+        const auto b = build(QStringLiteral("> [!NOTE]\n> a\n\n> [!TIP]\n> b\n\n> plain"));
+        QCOMPARE(b.alerts.size(), 2);
+        QVERIFY(b.alerts[0].alert == MessageDocument::Alert::Note);
+        QVERIFY(b.alerts[1].alert == MessageDocument::Alert::Tip);
+        QCOMPARE(b.alerts[1].last - b.alerts[1].first, 1);
+        QVERIFY(!b.doc->toPlainText().contains(QStringLiteral("[!TIP]")));
+    }
+
+    void onlyAWholeFirstLineMakesAnAlert() {
+        QVERIFY(build(QStringLiteral("> just a quote")).alerts.isEmpty());
+        QVERIFY(build(QStringLiteral("> [!NOTE] with text after")).alerts.isEmpty());
+        QVERIFY(build(QStringLiteral("> first\n> [!NOTE]")).alerts.isEmpty());
+        QVERIFY(build(QStringLiteral("[!NOTE] not quoted")).alerts.isEmpty());
+        QCOMPARE(build(QStringLiteral("> [!tip]\n> lower case works")).alerts.size(), 1);
+    }
+
+    void codeBlocksAreRunsAndColoured() {
+        const auto b = build(QStringLiteral("```cpp\nint x = 1;\n// note\n```\n\n```\nint plain;\n```"));
+        QCOMPARE(b.codeBlocks.size(), 2);
+        QCOMPARE(b.codeBlocks[0].last - b.codeBlocks[0].first, 1);
+        const QColor typeColour = formatAt(b.doc.get(), "int x").foreground().color();
+        QVERIFY2(typeColour.isValid() && typeColour != style().text, "cpp was not coloured");
+        QVERIFY(formatAt(b.doc.get(), "note").fontItalic());
+        QVERIFY(formatAt(b.doc.get(), "plain").foreground().style() == Qt::NoBrush
+                || formatAt(b.doc.get(), "plain").foreground().color() != typeColour);
+        QVERIFY(formatAt(b.doc.get(), "int x").fontPointSize() < style().font.pointSizeF());
+    }
+
+    void markupInsideACodeBlockStaysLiteral() {
+        const auto b = build(QStringLiteral("```\nping <@11> ||x||\n```"));
+        QVERIFY(b.doc->toPlainText().contains(QStringLiteral("ping <@11> ||x||")));
+        QVERIFY(b.spoilers.isEmpty());
+    }
+
+    void inlineCodeIsAPillInASmallerFont() {
+        const auto b = build(QStringLiteral("run `make install` now"));
+        QCOMPARE(b.inlineCode.size(), 1);
+        QCOMPARE(b.doc->toPlainText().mid(b.inlineCode[0].start, b.inlineCode[0].end - b.inlineCode[0].start),
+                 QStringLiteral("make install"));
+        QVERIFY(formatAt(b.doc.get(), "make").fontPointSize() < style().font.pointSizeF());
+        QCOMPARE(formatAt(b.doc.get(), "make").background().style(), Qt::NoBrush);
+    }
+
+    void anAlertExcerptReadsAsItsTitle() {
+        QCOMPARE(MessageDocument::plainExcerpt(QStringLiteral("> [!TIP]\n> drink water"), nameFor, 0),
+                 QStringLiteral("label.alertTip: drink water"));
+    }
+
     void excerptsHaveNoSyntaxAndHideSpoilers() {
         QCOMPARE(MessageDocument::plainExcerpt(QStringLiteral("<reply:1>**bold** <@11>\n||secret||"), nameFor, 0),
                  QStringLiteral("bold @alice ") + QString(4, QChar(0x2588)));

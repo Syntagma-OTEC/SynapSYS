@@ -42,9 +42,11 @@ synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMark
 # Rich text needs a GUI context; the test runs it on the offscreen platform.
 find_package(Qt6 REQUIRED COMPONENTS Gui)
 synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp)
 target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui)
+synapsys_add_test(tst_codehighlighter  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp)
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault

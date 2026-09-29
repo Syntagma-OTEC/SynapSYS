@@ -111,6 +111,8 @@ private slots:
                  QStringLiteral("a  \n```\ncode\nmore\n```\nb  "));
         QCOMPARE(MessageMarkup::withHardLineBreaks(QStringLiteral("> quoted\n> more\nafter")),
                  QStringLiteral("> quoted  \n> more  \n\nafter  "));
+        QCOMPARE(MessageMarkup::withHardLineBreaks(QStringLiteral("> one\n\n> two")),
+                 QStringLiteral("> one  \n\n\u200B\n\n> two  "));
     }
 
     void tasksAreCountedAndToggledOutsideCode() {

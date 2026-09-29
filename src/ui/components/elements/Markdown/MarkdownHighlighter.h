@@ -62,6 +62,9 @@ private:
     QTextCharFormat spoiler_;  ///< Spoiler text.
     QTextCharFormat quote_;    ///< The text of a quoted line.
 
+    /** @brief Whether the colours are the dark set, for the alert markers. */
+    bool dark_ = false;
+
     /** @brief See setMentionNames(). */
     std::function<QStringList()> mentionNames_;
 

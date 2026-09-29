@@ -9,16 +9,17 @@ same way @everyone and @here are: the server cannot read content, so
 it cannot enforce who may ping a role.
 
 
-LaTeX in messages.
+Math in messages.
 
-Next after Markdown, as its own change. MicroTeX (C++, MIT) draws through
-QPainter, so no browser engine; it is not packaged for Arch, so it would
-be vendored with a math font and has to build on Windows too. Syntax as
-GitHub has it: $$...$$ for display math, $...$ inline only with no space
-just inside the dollars, so "$5 and $10" stays text. The parser takes
-untrusted input: a length cap, a nesting cap, and a formula that fails to
-parse is shown as code. MessageDocument is where it plugs in: formulas
-found after import, like spoilers, and drawn as inline objects.
+GitHub's syntax: a ```math fence for display math, and $`...`$ inline.
+The fence is already parsed (it is a code block with language "math")
+and shows as plain code until there is a renderer. The content is still
+LaTeX, so it needs one: MicroTeX (C++, MIT) draws through QPainter with
+no browser engine, is not packaged for Arch, and would be vendored with a
+math font; it has to build on Windows too. The parser takes untrusted
+input, so a length cap and a nesting cap, and a formula that fails to
+parse stays code. It plugs into MessageDocument next to the code blocks:
+a math run is drawn by MicroTeX instead of as text.
 
 
 === Housekeeping ===

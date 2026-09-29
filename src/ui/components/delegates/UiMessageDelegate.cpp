@@ -184,9 +184,13 @@ MessageDocument::Style UiMessageDelegate::documentStyleFor(const QStyleOptionVie
     // The themes define no link colour, and Qt's default blue does not read on
     // a dark background; Discord's two blues, picked by the background.
     s.link = option.palette.base().color().lightness() < 128 ? QColor(0, 168, 252) : QColor(0, 103, 224);
+    s.dark = option.palette.base().color().lightness() < 128;
     QColor tint = text;
-    tint.setAlpha(26);
+    tint.setAlpha(s.dark ? 14 : 12);
     s.codeBackground = tint;
+    QColor border = text;
+    border.setAlpha(40);
+    s.codeBorder = border;
     QColor rule = text;
     rule.setAlpha(70);
     s.rule    = rule;

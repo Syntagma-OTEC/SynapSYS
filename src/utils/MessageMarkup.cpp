@@ -181,6 +181,9 @@ QString withHardLineBreaks(const QString& body) {
         // Chat quotes what starts with '>', and only that: a blank line after
         // the quote stops Markdown's lazy continuation pulling the next line in.
         if (previousQuoted && !isQuoted && !blank) line.prepend(QLatin1Char('\n'));
+        // The importer puts two quotes' paragraphs side by side with nothing
+        // between; a paragraph holding a zero-width space keeps them apart.
+        if (previousQuoted && blank && !inFence) line = QStringLiteral("\n\u200B\n");
         previousQuoted = isQuoted;
 
         if (inFence || blank || line.endsWith(QLatin1String("  "))) return;

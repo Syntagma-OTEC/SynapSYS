@@ -164,7 +164,9 @@ namespace synapsys::utils::MessageMarkup {
      * Markdown joins consecutive lines into one paragraph; in a message a
      * new line should stay one. Code fences are left alone, and so are blank
      * lines, which still separate paragraphs. A quote also ends with the last
-     * line that starts with '>', where Markdown would carry on into the next.
+     * line that starts with '>', where Markdown would carry on into the next,
+     * and a blank line after a quote becomes an invisible paragraph, so two
+     * quotes one after the other stay two.
      *
      * @param body The body, as typed.
      * @return The same body with each non-blank line outside code ending in a hard break.

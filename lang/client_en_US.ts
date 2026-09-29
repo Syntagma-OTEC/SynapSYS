@@ -934,6 +934,29 @@
         </message>
     </context>
     <context>
+        <name>MessageDocument</name>
+        <message>
+            <source>label.alertNote</source>
+            <translation>Note</translation>
+        </message>
+        <message>
+            <source>label.alertTip</source>
+            <translation>Tip</translation>
+        </message>
+        <message>
+            <source>label.alertImportant</source>
+            <translation>Important</translation>
+        </message>
+        <message>
+            <source>label.alertWarning</source>
+            <translation>Warning</translation>
+        </message>
+        <message>
+            <source>label.alertCaution</source>
+            <translation>Caution</translation>
+        </message>
+    </context>
+    <context>
         <name>QtUserPrompts</name>
         <message>
             <source>label.accept</source>
