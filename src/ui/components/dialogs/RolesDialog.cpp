@@ -226,9 +226,13 @@ void RolesDialog::reload() {
     QSignalBlocker hold(list_);
     list_->clear();
     int selectRow = -1;
+    // The theme pads list rows in QSS, which the default delegate does not
+    // count in its size hint, so the height is set here or the rows overlap.
+    const int rowHeight = list_->fontMetrics().height() + 14;
     for (const RoleDef& r : roles) {
         auto* item = new QListWidgetItem(r.name, list_);
         item->setData(kRoleIdRole, QString::number(r.id));
+        item->setSizeHint(QSize(0, rowHeight));
         if (r.color) item->setForeground(QColor::fromRgb(r.color));
         if (!session_->canManage(r) && !r.isEveryone()) item->setToolTip(tr("reason.roleAboveYou"));
         if (r.id == selectedId_) selectRow = list_->count() - 1;
