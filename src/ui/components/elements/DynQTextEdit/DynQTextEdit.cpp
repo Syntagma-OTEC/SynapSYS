@@ -45,25 +45,13 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
         "}"
     );
 
-    const int iconSize = 26;
-    const int buttonSize = iconSize + 4;
+    const int buttonSize = 30;
 
     emojiButton->setFixedSize(buttonSize, buttonSize);
-    emojiButton->setIconSize(QSize(iconSize, iconSize));
+    emojiButton->setIconSize(QSize(kGlyphSize, kGlyphSize));
     emojiButton->setFocusPolicy(Qt::NoFocus);
-
-    QPixmap pixmap(iconSize, iconSize);
-    pixmap.fill(Qt::transparent);
-
-    QSvgRenderer renderer(QLatin1String(":/emojiIcon/assets/smile.svg"));
-    if (renderer.isValid()) {
-        QPainter painter(&pixmap);
-        renderer.render(&painter, pixmap.rect());
-    } else {
-        qWarning() << "Failed to load SVG emoji icon";
-    }
-
-    emojiButton->setIcon(QIcon(pixmap));
+    emojiButton->setToolTip(tr("tooltip.emojiPicker"));
+    emojiButton->setIcon(glyphIcon(QStringLiteral(":/icons/assets/emoji.svg")));
 
     connect(emojiButton, &QPushButton::clicked, this, [this] {
         emit emojiButtonClicked(this);
@@ -76,9 +64,9 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     attachButton_->setCursor(Qt::PointingHandCursor);
     attachButton_->setToolTip(tr("tooltip.attachImage"));
     attachButton_->setFixedSize(buttonSize, buttonSize);
-    attachButton_->setIconSize(QSize(22, 22));
+    attachButton_->setIconSize(QSize(kGlyphSize, kGlyphSize));
     attachButton_->setStyleSheet(emojiButton->styleSheet().replace(QLatin1String("QPushButton"), QLatin1String("QToolButton")));
-    applyAttachIcon();
+    attachButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/attach.svg")));
     connect(attachButton_, &QToolButton::clicked, this, &DynQTextEdit::attachButtonClicked);
 
     tray_ = new AttachmentTray(this);
@@ -360,14 +348,13 @@ void DynQTextEdit::setAttachmentsEnabled(bool enabled) {
     layoutOverlays();
 }
 
-void DynQTextEdit::applyAttachIcon() {
-    constexpr int size = 22;
+QIcon DynQTextEdit::glyphIcon(const QString& resource) const {
     const qreal ratio = devicePixelRatioF();
-    QPixmap pm(QSize(size, size) * ratio);
+    QPixmap pm(QSize(kGlyphSize, kGlyphSize) * ratio);
     pm.fill(Qt::transparent);
     {
         QPainter painter(&pm);
-        QSvgRenderer renderer(QLatin1String(":/icons/assets/attach.svg"));
+        QSvgRenderer renderer(resource);
         renderer.render(&painter, QRectF(0, 0, pm.width(), pm.height()));
         // The glyph in the text colour, softened, so it sits with the theme.
         painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
@@ -376,7 +363,7 @@ void DynQTextEdit::applyAttachIcon() {
         painter.fillRect(pm.rect(), tint);
     }
     pm.setDevicePixelRatio(ratio);
-    attachButton_->setIcon(QIcon(pm));
+    return QIcon(pm);
 }
 
 void DynQTextEdit::applyGifIcon() {
@@ -390,13 +377,17 @@ void DynQTextEdit::applyGifIcon() {
         painter.setRenderHint(QPainter::Antialiasing, true);
         QColor ink = palette().text().color();
         ink.setAlpha(170);
-        painter.setPen(QPen(ink, 1.6));
+        // Solid, with the letters cut out, like the other glyphs beside it.
         const QRectF badge = QRectF(0, 0, size.width(), size.height()).adjusted(2, 3, -2, -3);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(ink);
         painter.drawRoundedRect(badge, 4, 4);
         QFont f = font();
         f.setBold(true);
-        f.setPixelSize(int(badge.height() * 0.62));
+        f.setPixelSize(int(badge.height() * 0.66));
         painter.setFont(f);
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.setPen(Qt::black);
         painter.drawText(badge, Qt::AlignCenter, QStringLiteral("GIF"));
     }
     gifButton_->setIcon(QIcon(pm));
@@ -451,7 +442,8 @@ void DynQTextEdit::changeEvent(QEvent* e) {
     QTextEdit::changeEvent(e);
     if (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange) {
         applyHighlighterColours();
-        if (attachButton_) applyAttachIcon();
+        if (attachButton_) attachButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/attach.svg")));
+        if (emojiButton) emojiButton->setIcon(glyphIcon(QStringLiteral(":/icons/assets/emoji.svg")));
         if (gifButton_) applyGifIcon();
     }
 }

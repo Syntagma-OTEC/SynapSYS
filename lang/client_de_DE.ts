@@ -449,6 +449,10 @@
             <source>tooltip.gifPicker</source>
             <translation>GIFs</translation>
         </message>
+        <message>
+            <source>tooltip.emojiPicker</source>
+            <translation>Emoji</translation>
+        </message>
     </context>
     <context>
         <name>EditProfileDialog</name>

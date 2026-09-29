@@ -11,13 +11,11 @@
     <qresource prefix="/jsonResources">
         <file>assets/emojis.json</file>
     </qresource>
-    <qresource prefix="/emojiIcon">
-        <file>assets/smile.svg</file>
-    </qresource>
     <qresource prefix="/icons">
         <file>assets/pencil.svg</file>
         <file>assets/trashbin.svg</file>
         <file>assets/reply.svg</file>
         <file>assets/attach.svg</file>
+        <file>assets/emoji.svg</file>
     </qresource>
 </RCC>

@@ -224,8 +224,15 @@ private:
     /** @brief Whether the tray is showing, and so takes up room. */
     bool trayShown() const;
 
-    /** @brief Recolours the attach icon from the palette. */
-    void applyAttachIcon();
+    /**
+     * @brief One of the composer's glyphs, in the palette's text colour.
+     * @param resource The SVG, drawn in one colour that this replaces.
+     * @return The icon, redone whenever the palette changes.
+     */
+    QIcon glyphIcon(const QString& resource) const;
+
+    /** @brief Edge of the composer's glyph icons, emoji and attach alike. */
+    static constexpr int kGlyphSize = 22;
 
     /** @brief The "editing a message" banner above the input. */
     QLabel* editBanner = nullptr;

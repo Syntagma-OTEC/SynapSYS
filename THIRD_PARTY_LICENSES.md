@@ -47,20 +47,6 @@ the application resources. Used unmodified and not renamed.
 - Homepage: https://github.com/IBM/plex
 - License text: `licenses/OFL-IBM-Plex.txt`
 
-## Noto Emoji — Apache License 2.0
-
-Copyright (c) Google LLC.
-
-`assets/smile.svg`, used as the emoji picker button icon, is derived from the
-Noto Emoji image assets. In that project the fonts are licensed under the SIL
-OFL 1.1 while the SVG and PNG image resources are licensed under the Apache
-License 2.0; this file comes from the image resources.
-
-The file has been re-exported and may differ from the original.
-
-- Homepage: https://github.com/googlefonts/noto-emoji
-- License text: `licenses/Apache-2.0.txt`
-
 ## Emoji data — Unicode Standard
 
 `assets/emojis.json` contains Unicode emoji code points with their names and
