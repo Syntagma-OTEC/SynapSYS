@@ -1551,11 +1551,11 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>label.actionManageRoles</source>
-            <translation>Manage roles</translation>
+            <translation>Manage Roles</translation>
         </message>
         <message>
             <source>label.actionCreateInvite</source>
-            <translation>Create invite</translation>
+            <translation>Create Invite</translation>
         </message>
         <message>
             <source>messageBox.roleChangeFailed.title</source>
@@ -1635,19 +1635,19 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>label.currentPasswordInput</source>
-            <translation>Current password</translation>
+            <translation>Current Password</translation>
         </message>
         <message>
             <source>label.newPasswordInput</source>
-            <translation>New password</translation>
+            <translation>New Password</translation>
         </message>
         <message>
             <source>label.confirmPasswordInput</source>
-            <translation>Confirm new password</translation>
+            <translation>Confirm New Password</translation>
         </message>
         <message>
             <source>button.setPassword</source>
-            <translation>Set password</translation>
+            <translation>Set Password</translation>
         </message>
         <message>
             <source>label.submitting</source>
@@ -1866,7 +1866,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>dialog.roles.create.button</source>
-            <translation>New role</translation>
+            <translation>New Role</translation>
         </message>
         <message>
             <source>dialog.roles.delete.button</source>
