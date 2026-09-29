@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QUrl>
 
 #include "src/utils/MessageMarkup.h"
 
@@ -130,6 +131,46 @@ private slots:
         QVERIFY(MessageMarkup::toggleTask(text, 2).contains(QStringLiteral("- [ ] not a task")));
         QCOMPARE(MessageMarkup::toggleTask(text, 3), text);
         QCOMPARE(MessageMarkup::toggleTask(text, -1), text);
+    }
+
+    void typedChannelsBecomeTokens() {
+        const QVector<QPair<QString, quint64>> channels = { {"general", 7}, {"Off Topic", 8}, {"Off", 9} };
+        // Longest name first, ignoring case, so a name with a space wins over its first word.
+        QCOMPARE(MessageMarkup::encodeChannelMentions(QStringLiteral("look in #general, #off topic and #Off."), channels),
+                 QStringLiteral("look in <#7>, <#8> and <#9>."));
+        // Colours, entities, a hash inside a word and unknown channels stay as typed.
+        QCOMPARE(MessageMarkup::encodeChannelMentions(QStringLiteral("#ff0000 &#39; a#general #generalized #nowhere"), channels),
+                 QStringLiteral("#ff0000 &#39; a#general #generalized #nowhere"));
+    }
+
+    void channelTokensShowTheCurrentName() {
+        auto nameForChannel = [](quint64 id) { return id == 7 ? QStringLiteral("General Chat") : QString(); };
+        const auto r = MessageMarkup::render(QStringLiteral("<@11> see <#7>"), nameFor, nameForChannel);
+        QCOMPARE(r.text, QStringLiteral("@alice see #General Chat"));
+        QCOMPARE(r.mentions.size(), 1);
+        // Without a way to name channels, the token stays.
+        QCOMPARE(MessageMarkup::render(QStringLiteral("see <#7>"), nameFor).text, QStringLiteral("see <#7>"));
+        QCOMPARE(MessageMarkup::decodeMentions(QStringLiteral("<#7>!"), nameFor, nameForChannel), QStringLiteral("#General Chat!"));
+    }
+
+    void anAttachmentNameIsAFileNameAndNothingMore() {
+        // Written by whoever sent the message, and put in front of the saver
+        // as the suggested name: no directories, nothing hidden or special.
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("../../.config/autostart/x.desktop")), QStringLiteral("x.desktop"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("C:\\Users\\me\\..\\.bashrc")), QStringLiteral("bashrc"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("-rf important.png")), QStringLiteral("rf important.png"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("cat\x01\x02.png")), QStringLiteral("cat.png"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("holiday photo.jpg")), QStringLiteral("holiday photo.jpg"));
+        QVERIFY(MessageMarkup::safeFileName(QString(200, QLatin1Char('a'))).size() <= 64);
+        QVERIFY(MessageMarkup::safeFileName(QStringLiteral("...")).isEmpty());
+
+        // Applied where the token is read, so nothing downstream sees the raw name.
+        const QString token = QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:4x4:10:%2>")
+            .arg(QString::fromLatin1(QByteArray(32, 'k').toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)),
+                 QString::fromLatin1(QUrl::toPercentEncoding(QStringLiteral("../evil.png"))));
+        const auto images = MessageMarkup::attachments(token);
+        QCOMPARE(images.size(), 1);
+        QCOMPARE(images[0].name, QStringLiteral("evil.png"));
     }
 
     void aTaskRightAfterTheHeaderIsStillATask() {

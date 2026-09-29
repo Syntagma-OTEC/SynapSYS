@@ -217,6 +217,12 @@ void EditProfileDialog::onSavePasswordButtonClicked() {
 }
 
 void EditProfileDialog::onRegenerateBackupCodesClicked() {
+    const std::string current = trim_copy(ui->currentPasswordLineEdit->text().toStdString());
+    if (current.empty()) {
+        QMessageBox::warning(this, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        return;
+    }
+
     const auto answer = QMessageBox::question(
         this,
         tr("label.regenerateBackupCodesConfirmTitle"),
@@ -226,7 +232,7 @@ void EditProfileDialog::onRegenerateBackupCodesClicked() {
     );
     if (answer != QMessageBox::Yes) return;
 
-    emit backupCodeRegenerationRequested();
+    emit backupCodeRegenerationRequested(QString::fromStdString(hashPassword(current)));
 }
 
 void EditProfileDialog::onRegenerateRecoveryPhraseClicked() {

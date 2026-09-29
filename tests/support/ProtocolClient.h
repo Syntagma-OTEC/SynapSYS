@@ -220,7 +220,30 @@ namespace synapsys::test {
 
         void forget() { received_.clear(); }
 
+
         bool connected() const { return socket_.state() == QAbstractSocket::ConnectedState; }
+
+        /**
+         * @brief Pins the kernel's receive buffer for this socket.
+         *
+         * For the case that plays a peer which has stopped reading. Left to
+         * itself the kernel grows the buffer as the socket is read, by
+         * megabytes on loopback, so how much a silent peer can absorb before
+         * the server notices would depend on what it read before falling
+         * silent. Pinned, it is a known amount. Kept above the loopback
+         * segment size, or the window would never reopen once it closed.
+         *
+         * @param bytes The buffer to ask for; the kernel doubles it.
+         */
+        void pinReceiveBuffer(int bytes) {
+            socket_.setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, bytes);
+        }
+
+        /** @brief What the socket looks like right now, for a failing case to report. */
+        QString describe() const {
+            return QStringLiteral("state %1, %2 bytes buffered, %3 frames received, %4 bytes unparsed")
+                .arg(int(socket_.state())).arg(socket_.bytesAvailable()).arg(received_.size()).arg(rx_.size());
+        }
 
         /** @brief Waits for the server to hang up. Used by the kick and ban cases. */
         bool awaitDisconnect(int timeoutMs = 8000) {

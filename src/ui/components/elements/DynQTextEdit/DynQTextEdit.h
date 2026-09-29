@@ -77,6 +77,18 @@ public:
     void setMentionCandidateProvider(std::function<QStringList()> provider);
 
     /**
+     * @brief Supplies the channel names the # autocomplete offers.
+     * @param provider Returns every channel's name.
+     */
+    void setChannelCandidateProvider(std::function<QStringList()> provider);
+
+    /**
+     * @brief Supplies the small avatar shown beside each name the @ autocomplete offers.
+     * @param provider Returns a name's avatar, or a null pixmap for none.
+     */
+    void setMentionAvatarProvider(std::function<QPixmap(const QString&)> provider);
+
+    /**
      * @brief The row of images waiting to be sent, above the text.
      * @return The tray, owned by the composer.
      */
@@ -167,6 +179,17 @@ protected:
      * @param source What was pasted or dropped.
      */
     void insertFromMimeData(const QMimeData* source) override;
+
+    /**
+     * @brief Keeps Tab in the composer while the autocomplete is open, so it picks a name.
+     *
+     * Tab otherwise moves focus, and Qt does that before the key reaches the
+     * popup's handling.
+     *
+     * @param next Direction of the move.
+     * @return false while the popup is open.
+     */
+    bool focusNextPrevChild(bool next) override;
 
     /**
      * @brief The height the current content needs.
@@ -261,8 +284,17 @@ private:
     /** @brief The @ autocomplete list, a child of the window so it can sit above the composer. */
     QListWidget* mentionPopup_ = nullptr;
 
-    /** @brief Where the '@' being completed sits in the document, -1 when none. */
+    /** @brief Where the '@' or '#' being completed sits in the document, -1 when none. */
     int mentionStart_ = -1;
+
+    /** @brief Which is being completed: '@' for a person, '#' for a channel. */
+    QChar mentionTrigger_;
+
+    /** @brief See setChannelCandidateProvider(). */
+    std::function<QStringList()> channelCandidates_;
+
+    /** @brief See setMentionAvatarProvider(). */
+    std::function<QPixmap(const QString&)> mentionAvatar_;
 
     /** @brief Supplies the names to offer; see setMentionCandidateProvider(). */
     std::function<QStringList()> mentionCandidates_;

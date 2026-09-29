@@ -21,6 +21,15 @@ void DmHandshakeService::verifyBundle(
     qint64 timestampMs,
     const QByteArray& serverSignature)
 {
+    // Lengths first: every verify and every DH below reads a fixed number of
+    // bytes from where it is pointed, and none of these came from this side.
+    if (dhPublicKey.size() != crypto_scalarmult_BYTES || signPublicKey.size() != crypto_sign_PUBLICKEYBYTES
+        || spkPublicKey.size() != crypto_scalarmult_BYTES || spkSignature.size() != crypto_sign_BYTES
+        || serverSignature.size() != crypto_sign_BYTES || serverIdentityPublicKey.size() != crypto_sign_PUBLICKEYBYTES
+        || (hasOpk && opkPublicKey.size() != crypto_scalarmult_BYTES)) {
+        throw std::runtime_error("Bundle has key material of the wrong length");
+    }
+
     if (crypto_sign_verify_detached(
             reinterpret_cast<const unsigned char*>(spkSignature.constData()),
             reinterpret_cast<const unsigned char*>(spkPublicKey.constData()), spkPublicKey.size(),
@@ -100,6 +109,9 @@ QByteArray DmHandshakeService::completeAsResponder(
 // --- Primitives ---
 
 QByteArray DmHandshakeService::dh(const QByteArray& privateKey, const QByteArray& publicKey) {
+    if (privateKey.size() != crypto_scalarmult_SCALARBYTES || publicKey.size() != crypto_scalarmult_BYTES)
+        throw std::runtime_error("X3DH: key of the wrong length");
+
     QByteArray shared(crypto_scalarmult_BYTES, 0);
     if (crypto_scalarmult(
             reinterpret_cast<unsigned char*>(shared.data()),

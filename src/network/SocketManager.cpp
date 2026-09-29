@@ -17,6 +17,11 @@ using synapsys::model::Message;
 using synapsys::network::SocketManager;
 using namespace synapsys::crypto;
 
+namespace {
+    /** @brief Most bytes held from a server that has not yet proved who it is. */
+    constexpr int kMaxHandshakeBytes = 4 * 1024 * 1024;
+}
+
 SocketManager::~SocketManager() {
     disconnectFromServer();
 }
@@ -132,6 +137,16 @@ void SocketManager::beginConnection(
         rxBuffer.append(socket->readAll());
 
         if (!handshakeCompleted) {
+            // Before the identity is checked the peer is nobody in particular,
+            // and what it may make this side hold is bounded: a handshake with
+            // an icon is well under this, and anything larger is not one.
+            if (rxBuffer.size() > kMaxHandshakeBytes) {
+                qWarning() << "Dropping the connection - too much data before a handshake";
+                rxBuffer.clear();
+                disconnectFromServer();
+                emit serverUnreachable("The server did not complete the handshake.");
+                return;
+            }
             QJsonDocument doc = QJsonDocument::fromJson(rxBuffer);
             if (!doc.isNull() && doc.isObject()) {
                 auto obj = doc.object();
@@ -588,9 +603,11 @@ void SocketManager::sendUpdateProfile(
     sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendBackupCodeRegenerate() {
+void SocketManager::sendBackupCodeRegenerate(const QString& currentHash) {
     if (!isConnected()) return;
-    sendSecureRequest(MAGIC_BACKUP_REGENERATE, QByteArrayLiteral("{}"));
+    QJsonObject obj;
+    obj["current"] = currentHash;
+    sendSecureRequest(MAGIC_BACKUP_REGENERATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendRecoveryProvision(const QString& currentHash) {

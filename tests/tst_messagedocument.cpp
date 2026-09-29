@@ -57,6 +57,29 @@ private slots:
         QCOMPARE(formatAt(b.doc.get(), "a cat").anchorHref(), QStringLiteral("/etc/hosts"));
     }
 
+    void mentionsArePillsOneEach() {
+        const auto b = build(QStringLiteral("hi <@11><@11> and <@everyone>"), true);
+        const QString text = b.doc->toPlainText();
+        QCOMPARE(b.mentions.size(), 3);
+        QCOMPARE(text.mid(b.mentions[0].start, b.mentions[0].end - b.mentions[0].start), QStringLiteral("@alice"));
+        QCOMPARE(text.mid(b.mentions[1].start, b.mentions[1].end - b.mentions[1].start), QStringLiteral("@alice"));
+        QCOMPARE(text.mid(b.mentions[2].start, b.mentions[2].end - b.mentions[2].start), QStringLiteral("@everyone"));
+        // No flat wash behind them any more; the pill is painted instead.
+        QCOMPARE(formatAt(b.doc.get(), "@alice").background().style(), Qt::NoBrush);
+        // Somebody not allowed to ping everyone gets no pill for it.
+        QCOMPARE(build(QStringLiteral("<@everyone>"), false).mentions.size(), 0);
+    }
+
+    void aChannelIsALinkByItsCurrentName() {
+        const auto nameForChannel = [](quint64 id) { return id == 7 ? QStringLiteral("Off Topic") : QString(); };
+        const auto b = MessageDocument::build(QStringLiteral("look in <#7> or `<#7>`"), nameFor, false, style(), 400, nameForChannel);
+        const QString text = b.doc->toPlainText();
+        QVERIFY(text.startsWith(QStringLiteral("look in #Off Topic or <#7>")));
+        QCOMPARE(b.mentions.size(), 1);
+        QCOMPARE(formatAt(b.doc.get(), "#Off Topic").anchorHref(), QStringLiteral("synapsys-channel:7"));
+        QCOMPARE(MessageDocument::plainExcerpt(QStringLiteral("see <#7>"), nameFor, 0, nameForChannel), QStringLiteral("see #Off Topic"));
+    }
+
     void mentionsAreNamedButNotInsideCode() {
         const auto b = build(QStringLiteral("hi <@11> and `<@11>`"));
         const QString text = b.doc->toPlainText();

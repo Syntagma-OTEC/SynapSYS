@@ -223,9 +223,12 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     const MessageDocument::NameForId nameFor = [model](quint64 id) {
         return model ? model->nameForUserId(id) : QString();
     };
+    const MessageDocument::NameForId channelFor = [model](quint64 id) {
+        return model ? model->nameForChannelId(id) : QString();
+    };
 
     // Rebuilt when anything it was built from changes, the names it shows included.
-    const QString signature = body + QChar(0) + synapsys::utils::MessageMarkup::render(body, nameFor).text
+    const QString signature = body + QChar(0) + synapsys::utils::MessageMarkup::render(body, nameFor, channelFor).text
         + QChar(0) + style.font.toString() + style.text.name(QColor::HexArgb) + style.mention.name()
         + style.link.name() + style.spoiler.name() + (everyone ? QLatin1Char('e') : QLatin1Char('-'));
 
@@ -237,7 +240,7 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     entry->signature = signature;
     entry->style = style;
     entry->built = deleted ? MessageDocument::buildPlain(body, style, availableWidth)
-                           : MessageDocument::build(body, nameFor, everyone, style, availableWidth);
+                           : MessageDocument::build(body, nameFor, everyone, style, availableWidth, channelFor);
     const QSizeF size = entry->built.doc->size();
     entry->size = QSize(availableWidth, static_cast<int>(std::ceil(size.height())));
     m_layoutCache.insert(key, entry);
@@ -326,7 +329,9 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect));
         const auto link = MessageDocument::linkAt(layout->built, event->pos() - contentOrigin(option, index));
         if (!link.href.isEmpty()) {
-            QToolTip::showText(event->globalPos(), link.href, view);
+            // A channel link's address means nothing to a person; its name says it all.
+            const bool channel = link.href.startsWith(QLatin1String(MessageDocument::kChannelLinkScheme));
+            QToolTip::showText(event->globalPos(), channel ? tr("tooltip.openChannel") : link.href, view);
             return true;
         }
     }
@@ -398,26 +403,31 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
     painter->setFont(smallFont);
     const QFontMetrics metrics(smallFont);
 
-    // A parent that now lives in another channel says which, as a small chip,
-    // so the preview is not mistaken for something said here.
+    // A parent that now lives in another channel says which, in the same
+    // pill a channel link in a message gets, so it reads as a link to it.
     const QString channel = preview.value(QStringLiteral("channel")).toString();
     if (!channel.isEmpty()) {
-        const QString label = metrics.elidedText(QStringLiteral("# ") + channel, Qt::ElideRight, strip.width() / 4);
-        const int chipW = metrics.horizontalAdvance(label) + 10;
-        const int chipH = metrics.height() + 2;
+        const MessageDocument::Style pillStyle = documentStyleFor(option, false);
+        QFont pillFont = smallFont;
+        pillFont.setWeight(QFont::DemiBold);
+        const QFontMetrics pillMetrics(pillFont);
+        const QString label = pillMetrics.elidedText(QStringLiteral("#") + channel, Qt::ElideRight, strip.width() / 4);
+        const int chipW = pillMetrics.horizontalAdvance(label) + 10;
+        const int chipH = pillMetrics.height() + 2;
         const QRect chip(x, midY - chipH / 2, chipW, chipH);
 
-        QColor chipFill = text;
-        chipFill.setAlpha(28);
+        QColor pill = pillStyle.mention;
+        pill.setAlpha(pillStyle.dark ? 105 : 60);
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
-        painter->setBrush(chipFill);
-        painter->drawRoundedRect(chip, chipH / 2.0, chipH / 2.0);
-        painter->restore();
-
-        painter->setPen(hovered ? text : muted);
+        painter->setBrush(pill);
+        painter->drawRoundedRect(chip, 4, 4);
+        painter->setFont(pillFont);
+        painter->setPen(pillStyle.mentionText);
         painter->drawText(chip, Qt::AlignCenter, label);
+        painter->restore();
+        painter->setFont(smallFont);
         x += chipW + 6;
     }
 

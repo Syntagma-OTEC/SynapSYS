@@ -8,11 +8,22 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QListView>
+#include <sodium.h>
 
 using synapsys::controller::MessageController;
 using synapsys::utils::AvatarStore;
 
 namespace {
+    /**
+     * @brief Whether a decoded key or signature is exactly the length libsodium will read.
+     *
+     * Everything here is handed to functions that read a fixed number of
+     * bytes from wherever they are pointed, so a short buffer from the wire
+     * would be read past its end. The check is one place, before any of it
+     * is used.
+     */
+    bool sized(const QByteArray& bytes, int expected) { return bytes.size() == expected; }
+
     // Appends a "(Ns)" retry hint when the server sent a TOO_MANY_ATTEMPTS error
     // with a retryAfterSeconds field.
     QString appendRetryInfo(QString message, const QString& code, const QJsonObject& obj) {
@@ -156,6 +167,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"FORBIDDEN",          "messageBox.forbidden.error"},
         {"NO_DM_SESSION",      "messageBox.noDmSession.error"},
         {"PASSWORD_CHANGE_REQUIRED", "messageBox.passwordChangeRequired.error"},
+        {"RATE_LIMITED",       "messageBox.rateLimited.error"},
+        {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;
@@ -587,8 +600,10 @@ void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
     qint64 timestampMs = obj["timestamp"].toString().toLongLong();
     QByteArray serverSignature = QByteArray::fromBase64(obj["serverSignature"].toString().toLatin1());
 
-    if (dhPublicKey.isEmpty() || signPublicKey.isEmpty() || spkPublicKey.isEmpty() ||
-        spkSignature.isEmpty() || serverSignature.isEmpty()) {
+    if (!sized(dhPublicKey, crypto_scalarmult_BYTES) || !sized(signPublicKey, crypto_sign_PUBLICKEYBYTES)
+        || !sized(spkPublicKey, crypto_scalarmult_BYTES) || !sized(spkSignature, crypto_sign_BYTES)
+        || !sized(serverSignature, crypto_sign_BYTES)
+        || (hasOpk && !sized(opkPublicKey, crypto_scalarmult_BYTES))) {
         emit prekeyBundleFailed(userId, "Bundle response had malformed key material");
         return;
     }
@@ -614,7 +629,8 @@ void MessageController::handleDmIdentityResponse(const QJsonObject& obj) {
     qint64 timestampMs          = obj["timestamp"].toString().toLongLong();
     QByteArray serverSignature  = QByteArray::fromBase64(obj["serverSignature"].toString().toLatin1());
 
-    if (userId.isEmpty() || dhPublicKey.isEmpty() || signPublicKey.isEmpty() || serverSignature.isEmpty()) {
+    if (userId.isEmpty() || !sized(dhPublicKey, crypto_scalarmult_BYTES)
+        || !sized(signPublicKey, crypto_sign_PUBLICKEYBYTES) || !sized(serverSignature, crypto_sign_BYTES)) {
         emit dmIdentityFailed(userId, "Identity response had malformed key material");
         return;
     }
@@ -637,11 +653,12 @@ void MessageController::handleDmMessageReceive(const QJsonObject& obj) {
     header.previousChainLength = obj["prevChain"].toString().toUInt();
     header.messageNumber       = obj["msgNum"].toString().toUInt();
 
-    if (fromUserId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty() ||
-        header.ratchetPublicKey.isEmpty()) {
+    if (fromUserId.isEmpty() || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
+        || !sized(nonce, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES)
+        || !sized(header.ratchetPublicKey, crypto_scalarmult_BYTES)) {
         qWarning() << "Malformed DM message received, ignoring";
         return;
-        }
+    }
 
     emit dmMessageReceived(fromUserId, header, ciphertext, nonce, timestampMs);
 }
@@ -659,7 +676,7 @@ void MessageController::handleDmRequest(const QJsonObject& obj) {
     qint64 opkKeyId = hasOpk ? obj["opkKeyId"].toString().toLongLong() : 0;
     bool ephemeral = obj["ephemeral"].toBool(false);
 
-    if (fromUserId.isEmpty() || ephemeralPublicKey.isEmpty()) {
+    if (fromUserId.isEmpty() || !sized(ephemeralPublicKey, crypto_scalarmult_BYTES)) {
         qWarning() << "Malformed DM request received, ignoring";
         return;
     }
@@ -696,11 +713,12 @@ void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
     header.previousChainLength = obj["prevChain"].toString().toUInt();
     header.messageNumber       = obj["msgNum"].toString().toUInt();
 
-    if (fromUserId.isEmpty() || messageId.isEmpty() || ciphertext.isEmpty() || nonce.isEmpty() ||
-        header.ratchetPublicKey.isEmpty()) {
+    if (fromUserId.isEmpty() || messageId.isEmpty() || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
+        || !sized(nonce, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES)
+        || !sized(header.ratchetPublicKey, crypto_scalarmult_BYTES)) {
         qWarning() << "Malformed DM edit received, ignoring";
         return;
-        }
+    }
     emit dmMessageEditReceived(fromUserId, messageId, header, ciphertext, nonce, timestampMs);
 }
 

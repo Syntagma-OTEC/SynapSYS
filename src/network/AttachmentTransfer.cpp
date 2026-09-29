@@ -5,6 +5,14 @@
 
 namespace synapsys::network {
 
+namespace {
+    /** @brief Largest chunk the server sends; anything bigger is not a chunk. */
+    constexpr qint64 kMaxChunkBytes = 256 * 1024;
+
+    /** @brief Most chunks a file may have: ten megabytes in chunks of that size, and one over. */
+    constexpr int kMaxChunksPerFile = 41;
+}
+
 AttachmentTransfer::AttachmentTransfer(SocketManager* socket, QObject* parent)
     : QObject(parent), socket_(socket) {}
 
@@ -178,7 +186,10 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
         const int index = obj["index"].toInt(-1);
         const int count = obj["chunkCount"].toInt();
         if (it->chunkCount < 0) {
-            if (count <= 0 || count > 1024) {
+            // The size is only a hint for the buffer; it still has to fit the
+            // chunks it claims, or the reservation would be whatever was said.
+            const qint64 size = obj["size"].toInteger();
+            if (count <= 0 || count > kMaxChunksPerFile || size < 0 || size > qint64(count) * kMaxChunkBytes) {
                 fetches_.erase(it);
                 emit fetchFailed(id, QStringLiteral("SERVER_ERROR"));
                 startFetches();
@@ -186,7 +197,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
             }
             it->chunkCount = count;
             it->chunks.resize(count);
-            it->size = obj["size"].toInteger();
+            it->size = size;
         }
         if (index >= 0 && index < it->chunkCount && it->chunks[index].isEmpty()) {
             it->chunks[index] = QByteArray::fromBase64(obj["data"].toString().toLatin1());

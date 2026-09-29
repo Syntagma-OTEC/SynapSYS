@@ -3,6 +3,7 @@
 
 #include <QRegularExpression>
 #include <QUrl>
+#include <algorithm>
 
 namespace synapsys::utils::MessageMarkup {
 
@@ -38,6 +39,12 @@ namespace {
         }
     }
 
+    // A mention or a channel: one pass over both keeps their spans in order.
+    const QRegularExpression& anyToken() {
+        static const QRegularExpression re(QStringLiteral("<@([0-9]{1,20}|everyone|here)>|<#([0-9]{1,20})>"));
+        return re;
+    }
+
     const QRegularExpression& mentionToken() {
         static const QRegularExpression re(QStringLiteral("<@([0-9]{1,20}|everyone|here)>"));
         return re;
@@ -67,6 +74,19 @@ QString body(const QString& text) {
     return text.mid(eachImageToken(text, [](const QRegularExpressionMatch&) {}));
 }
 
+QString safeFileName(const QString& name) {
+    // The last path component only, so a name cannot reach outside whatever
+    // folder it is saved into; and nothing a shell or a file browser treats
+    // specially at the front.
+    QString out = name;
+    out.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    out = out.section(QLatin1Char('/'), -1);
+    out.remove(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")));
+    while (out.startsWith(QLatin1Char('.')) || out.startsWith(QLatin1Char('-')) || out.startsWith(QLatin1Char('~')))
+        out.remove(0, 1);
+    return out.trimmed().left(64);
+}
+
 QVector<Attachment> attachments(const QString& text) {
     QVector<Attachment> out;
     eachImageToken(text, [&out](const QRegularExpressionMatch& m) {
@@ -77,7 +97,7 @@ QVector<Attachment> attachments(const QString& text) {
         a.width  = m.captured(4).toInt();
         a.height = m.captured(5).toInt();
         a.bytes  = m.captured(6).toLongLong();
-        a.name   = QUrl::fromPercentEncoding(m.captured(7).toLatin1());
+        a.name   = safeFileName(QUrl::fromPercentEncoding(m.captured(7).toLatin1()));
         if (a.key.size() == 32 && a.width > 0 && a.height > 0) out.append(a);
     });
     return out;
@@ -133,20 +153,30 @@ QString encodeMentions(const QString& text, const IdForName& idForName, bool all
     return out;
 }
 
-QString decodeMentions(const QString& body, const NameForId& nameForId) {
-    return render(body, nameForId).text;
+QString decodeMentions(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel) {
+    return render(body, nameForId, nameForChannel).text;
 }
 
-Rendered render(const QString& body, const NameForId& nameForId) {
+Rendered render(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel) {
     Rendered r;
     int last = 0;
-    auto it = mentionToken().globalMatch(body);
+    auto it = anyToken().globalMatch(body);
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
-        const QString target = m.captured(1);
-
-        Mention mention;
         QString shown;
+
+        if (m.capturedLength(2) > 0) {
+            // A channel, shown only when it can be named; otherwise as it is.
+            if (!nameForChannel) continue;
+            shown = QLatin1Char('#') + nameForChannel(m.captured(2).toULongLong());
+            r.text += body.mid(last, m.capturedStart(0) - last);
+            r.text += shown;
+            last = m.capturedEnd(0);
+            continue;
+        }
+
+        const QString target = m.captured(1);
+        Mention mention;
         if (target == QLatin1String("everyone") || target == QLatin1String("here")) {
             mention.kind = target == QLatin1String("everyone") ? Mention::Kind::Everyone : Mention::Kind::Here;
             shown = QLatin1Char('@') + target;
@@ -166,6 +196,34 @@ Rendered render(const QString& body, const NameForId& nameForId) {
     }
     r.text += body.mid(last);
     return r;
+}
+
+QString encodeChannelMentions(const QString& text, const QVector<QPair<QString, quint64>>& channels) {
+    QVector<QPair<QString, quint64>> byLength = channels;
+    std::sort(byLength.begin(), byLength.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
+    auto isNameChar = [](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-'); };
+
+    QString out;
+    int last = 0;
+    for (int pos = text.indexOf(QLatin1Char('#')); pos >= 0; pos = text.indexOf(QLatin1Char('#'), pos + 1)) {
+        // Not in the middle of a word, a token ("<#1>") or an entity ("&#39;").
+        if (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('&')
+                        || text[pos - 1] == QLatin1Char('<') || text[pos - 1] == QLatin1Char('#')))
+            continue;
+        for (const auto& [name, id] : byLength) {
+            if (name.isEmpty() || id == 0) continue;
+            if (text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
+            const int end = pos + 1 + static_cast<int>(name.size());
+            if (end < text.size() && isNameChar(text[end])) continue;
+            out += text.mid(last, pos - last);
+            out += QStringLiteral("<#") + QString::number(id) + QLatin1Char('>');
+            last = end;
+            pos = end - 1;
+            break;
+        }
+    }
+    out += text.mid(last);
+    return out;
 }
 
 QSet<quint64> mentionedUsers(const QString& body) {

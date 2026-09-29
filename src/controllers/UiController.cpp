@@ -1,4 +1,5 @@
 #include "UiController.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/network/GifFavorites.h"
@@ -475,6 +476,23 @@ void UiController::setBulkSelectModeActive(bool active) {
 }
 
 void UiController::openMessageLink(const QString& href, const QString& text) {
+    // A channel link opens the channel, here, and never leaves the app.
+    if (href.startsWith(QLatin1String(MessageDocument::kChannelLinkScheme))) {
+        const QString id = href.mid(int(qstrlen(MessageDocument::kChannelLinkScheme)));
+        for (int cat = 0; cat < channelModel->rowCount(); ++cat) {
+            QStandardItem* category = channelModel->item(cat);
+            for (int row = 0; row < category->rowCount(); ++row) {
+                if (category->child(row)->data(PersistentIdRole).toString() != id) continue;
+                ui->channelTree->setCurrentIndex(category->child(row)->index());
+                return;
+            }
+        }
+        QMessageBox::information(mainWindow,
+            QCoreApplication::translate("UiController", "messageBox.channelGone.title"),
+            QCoreApplication::translate("UiController", "messageBox.channelGone.body"));
+        return;
+    }
+
     const QUrl url(href);
 
     // Only the web and mail. Anything else (file:, a custom handler, a bare

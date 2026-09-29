@@ -83,6 +83,18 @@ QString UiMessageModel::nameForUserId(quint64 userId) const {
     return name.isEmpty() ? tr("label.unknownUser") : name;
 }
 
+QString UiMessageModel::nameForChannelId(quint64 channelId) const {
+    const QString name = channelNames_.value(QString::number(channelId));
+    return name.isEmpty() ? tr("label.unknownChannel") : name;
+}
+
+QVector<QPair<QString, quint64>> UiMessageModel::channelList() const {
+    QVector<QPair<QString, quint64>> out;
+    for (auto it = channelNames_.constBegin(); it != channelNames_.constEnd(); ++it)
+        out.append({ it.value(), it.key().toULongLong() });
+    return out;
+}
+
 const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) const {
     const QString key = msg.id() + QChar(0) + msg.content();
     auto it = markupCache_.constFind(key);
@@ -131,7 +143,8 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
     preview["state"]   = QStringLiteral("ready");
     preview["author"]  = author;
     preview["excerpt"] = MessageDocument::plainExcerpt(parent->content(),
-                                                [this](quint64 id) { return nameForUserId(id); }, 120);
+                                                [this](quint64 id) { return nameForUserId(id); }, 120,
+                                                [this](quint64 id) { return nameForChannelId(id); });
     preview["avatar"]  = profilePictureCache.value(author);
 
     // Moved apart, by a bulk move of either one: say where the parent is now.

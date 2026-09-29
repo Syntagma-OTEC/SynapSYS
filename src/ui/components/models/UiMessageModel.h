@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QTimer>
 #include <QSet>
+#include <QPair>
 #include <QVariantList>
 #include "src/model/Message.h"
 #include "src/utils/MessageMarkup.h"
@@ -105,6 +106,16 @@ public:
      * @return Its current name, or a placeholder if it is unknown.
      */
     QString nameForUserId(quint64 userId) const;
+
+    /**
+     * @brief The name a channel link shows.
+     * @param channelId The channel.
+     * @return Its current name, or a placeholder for a channel that is gone.
+     */
+    QString nameForChannelId(quint64 channelId) const;
+
+    /** @return Every channel's name and id, for turning typed "#name" into links. */
+    QVector<QPair<QString, quint64>> channelList() const;
 
     /**
      * @brief Says whether every reply parent that exists is already loaded.

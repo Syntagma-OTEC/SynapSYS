@@ -2,6 +2,7 @@
 
 #include "src/utils/AttachmentImages.h"
 #include "src/utils/ImagePrep.h"
+#include "src/utils/MessageMarkup.h"
 
 #include <QApplication>
 #include <QBuffer>
@@ -25,6 +26,7 @@
 
 using synapsys::utils::AttachmentImages;
 namespace ImagePrep = synapsys::utils::ImagePrep;
+namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
 /**
  * @class ImageCanvas
@@ -280,7 +282,9 @@ void ImageViewerDialog::saveAs(const Attachment& image, QWidget* parent) {
     const QString dir = settings.value(QStringLiteral("viewer/saveDir"),
         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
     const QString ext = image.type == QLatin1String("jpeg") ? QStringLiteral("jpg") : image.type;
-    const QString name = image.name.isEmpty() ? QStringLiteral("image.") + ext : image.name;
+    // Somebody else chose this name; only a plain file name is put in front of the user.
+    const QString safe = MessageMarkup::safeFileName(image.name);
+    const QString name = safe.isEmpty() ? QStringLiteral("image.") + ext : safe;
 
     const QString path = QFileDialog::getSaveFileName(parent, tr("dialog.saveImage.title"),
         dir + QLatin1Char('/') + name, QStringLiteral("*.") + ext);

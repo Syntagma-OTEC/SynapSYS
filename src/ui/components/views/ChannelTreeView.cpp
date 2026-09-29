@@ -1,5 +1,6 @@
 #include "ChannelTreeView.h"
 #include "UnreadBadge.h"
+#include "src/ui/components/delegates/ChannelItemDelegate.h"
 
 #include <QPainter>
 #include <QStyleOptionViewItem>
@@ -12,6 +13,7 @@ ChannelTreeView::ChannelTreeView(QWidget* parent)
     setUniformRowHeights(true);
     setIndentation(0);
     setExpandsOnDoubleClick(false);
+    setItemDelegate(new ChannelItemDelegate(this));
 
     connect(this, &QTreeView::clicked, this, [this](const QModelIndex& index) {
         if (!index.parent().isValid()) // category row

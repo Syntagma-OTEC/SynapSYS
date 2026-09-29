@@ -50,6 +50,14 @@ DmConversationController::DmConversationController(
 
     ui_->dmConversationsView->setConversationsModel(model_);
 
+    // Only there when there is a conversation to show; otherwise the
+    // channels have the whole column.
+    auto showWhenNotEmpty = [this] { ui_->dmConversationsView->setVisible(model_->rowCount() > 0); };
+    connect(model_, &QAbstractItemModel::rowsInserted, this, showWhenNotEmpty);
+    connect(model_, &QAbstractItemModel::rowsRemoved, this, showWhenNotEmpty);
+    connect(model_, &QAbstractItemModel::modelReset, this, showWhenNotEmpty);
+    showWhenNotEmpty();
+
     unreadSaveTimer_ = new QTimer(this);
     unreadSaveTimer_->setSingleShot(true);
     connect(unreadSaveTimer_, &QTimer::timeout, this, [this] {

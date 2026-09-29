@@ -76,7 +76,7 @@ QString DmMessageController::usernameForUserId(const QString& userId) const {
 QString DmMessageController::previewOf(const QString& plaintext) const {
     return MessageDocument::plainExcerpt(plaintext, [this](quint64 id) {
         return uiController_->getMessageModel()->nameForUserId(id);
-    }, 60);
+    }, 60, [this](quint64 id) { return uiController_->getMessageModel()->nameForChannelId(id); });
 }
 
 bool DmMessageController::isEphemeral(const QString& peerUserId) const {
@@ -274,10 +274,31 @@ void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QSt
         uiController_->getMessageModel()->deleteMessage(messageId, false);
 }
 
+bool DmMessageController::peerAuthored(const QString& peerUserId, const QString& messageId) const {
+    if (isEphemeral(peerUserId)) {
+        for (const Message& m : session_->ephemeralMessages(peerUserId))
+            if (m.id() == messageId) return m.userId() == peerUserId.toULongLong();
+        return false;
+    }
+    try {
+        for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()))
+            if (QString::number(record.timestampMs) == messageId) return record.fromUserId == peerUserId;
+    } catch (const std::exception& e) {
+        qWarning() << "Could not read DM history to check a message's author:" << e.what();
+    }
+    return false;
+}
+
 void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
                                                    const crypto::DmRatchet::Header& header,
                                                    const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
     if (session_->dmAccountId().isEmpty()) return;
+    // Theirs to change, not ours: the other side of a conversation cannot
+    // rewrite what this side said.
+    if (!peerAuthored(fromUserId, messageId)) {
+        qWarning() << "Ignoring a DM edit from" << fromUserId << "of a message it did not write";
+        return;
+    }
     try {
         DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
 
@@ -309,6 +330,10 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
 
 void DmMessageController::onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId) {
     if (session_->dmAccountId().isEmpty()) return;
+    if (!peerAuthored(fromUserId, messageId)) {
+        qWarning() << "Ignoring a DM delete from" << fromUserId << "of a message it did not write";
+        return;
+    }
 
     bool ephemeral = false;
     if (DmSessionStore::exists(session_->dmAccountId(), fromUserId)) {

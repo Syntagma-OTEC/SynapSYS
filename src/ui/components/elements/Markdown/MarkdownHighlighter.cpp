@@ -1,5 +1,7 @@
 #include "MarkdownHighlighter.h"
 
+#include <algorithm>
+
 #include <QHash>
 #include <QPair>
 #include <QRegularExpression>
@@ -46,6 +48,11 @@ void MarkdownHighlighter::setColours(const QColor& text, const QColor& accent, b
     quote_.setForeground(muted);
     dark_ = darkBackground;
 
+    rehighlight();
+}
+
+void MarkdownHighlighter::setChannelNames(std::function<QStringList()> provider) {
+    channelNames_ = std::move(provider);
     rehighlight();
 }
 
@@ -182,6 +189,23 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
     for (auto it = bareUrl.globalMatch(text, bodyStart); it.hasNext();) {
         const auto m = it.next();
         if (!isLiteral(m.capturedStart(0))) addFormat(m.capturedStart(0), m.capturedLength(0), link_);
+    }
+
+    // A typed #name likewise, when it is a channel: the longest name that
+    // follows the '#', the same rule the message is sent by.
+    QStringList channels = channelNames_ ? channelNames_() : QStringList();
+    std::sort(channels.begin(), channels.end(), [](const QString& a, const QString& b) { return a.size() > b.size(); });
+    auto isNameChar = [](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-'); };
+    for (int pos = text.indexOf(QLatin1Char('#'), bodyStart); !channels.isEmpty() && pos >= 0;
+         pos = text.indexOf(QLatin1Char('#'), pos + 1)) {
+        if (isLiteral(pos) || (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('&')))) continue;
+        for (const QString& name : channels) {
+            if (name.isEmpty() || text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
+            const int end = pos + 1 + int(name.size());
+            if (end < text.size() && isNameChar(text[end])) continue;
+            addFormat(pos, end - pos, mention_);
+            break;
+        }
     }
 
     // A typed @name is marked only if it is someone on the roster, which is

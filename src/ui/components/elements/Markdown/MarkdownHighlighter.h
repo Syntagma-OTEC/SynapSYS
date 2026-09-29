@@ -44,6 +44,12 @@ public:
      */
     void setMentionNames(std::function<QStringList()> provider);
 
+    /**
+     * @brief Supplies the channel names that count as links when typed after '#'.
+     * @param provider Returns the names.
+     */
+    void setChannelNames(std::function<QStringList()> provider);
+
 protected:
     /**
      * @brief Styles one line.
@@ -67,6 +73,9 @@ private:
 
     /** @brief See setMentionNames(). */
     std::function<QStringList()> mentionNames_;
+
+    /** @brief See setChannelNames(). */
+    std::function<QStringList()> channelNames_;
 
     /**
      * @brief Merges a format into a range, on top of what is already there.

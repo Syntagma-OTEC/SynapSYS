@@ -59,7 +59,7 @@ signals:
     void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& legacyOldSecret);
 
     /** @brief The user confirmed they want a fresh set of backup codes. */
-    void backupCodeRegenerationRequested();
+    void backupCodeRegenerationRequested(const QString& currentHash);
 
     /**
      * @brief The user asked for a new seed phrase, with the current password to prove it is them.

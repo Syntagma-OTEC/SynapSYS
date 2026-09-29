@@ -17,6 +17,9 @@
  * whoever reads them, from the author's role: the server cannot see them to
  * enforce anything.
  *
+ * A channel is `<#channelId>`, typed as "#" and its name, and shown by the
+ * channel's current name, so it follows a rename.
+ *
  * Images follow the reply header, one `<img:...>` each, before the text. A
  * token carries everything needed to show the image without asking anyone:
  * the server's id for the encrypted blob, the key it is encrypted under,
@@ -28,6 +31,7 @@
 
 #pragma once
 
+#include <QPair>
 #include <QSet>
 #include <QString>
 #include <QVector>
@@ -113,6 +117,13 @@ namespace synapsys::utils::MessageMarkup {
     QVector<Attachment> attachments(const QString& text);
 
     /**
+     * @brief A file name fit to suggest for saving: one component, nothing hidden or special.
+     * @param name The name as it came, from a message somebody else wrote.
+     * @return The name reduced to its last path component and trimmed, possibly empty.
+     */
+    QString safeFileName(const QString& name);
+
+    /**
      * @brief Puts image tokens in front of a body.
      *
      * Goes inside withReply(), so the reply header stays first.
@@ -155,20 +166,35 @@ namespace synapsys::utils::MessageMarkup {
     QString encodeMentions(const QString& text, const IdForName& idForName, bool allowEveryone = false);
 
     /**
-     * @brief Turns mention tokens back into "@name", for editing.
+     * @brief Turns typed "#name" into channel tokens.
+     *
+     * Names may have spaces, so each '#' takes the longest channel name that
+     * follows it, ignoring case. Anything that names no channel, a colour
+     * code or any other hash, stays as typed.
+     *
+     * @param text What the user typed.
+     * @param channels Every channel's name and id.
+     * @return The text with tokens in place of the channels that resolved.
+     */
+    QString encodeChannelMentions(const QString& text, const QVector<QPair<QString, quint64>>& channels);
+
+    /**
+     * @brief Turns mention and channel tokens back into "@name" and "#name", for editing.
      * @param body The body, without a reply header.
      * @param nameForId Id lookup.
+     * @param nameForChannel Channel name lookup; channel tokens are left alone without it.
      * @return The text as the user would have typed it.
      */
-    QString decodeMentions(const QString& body, const NameForId& nameForId);
+    QString decodeMentions(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {});
 
     /**
      * @brief The text to show, and where its mentions are.
      * @param body The body, without a reply header.
      * @param nameForId Id lookup.
+     * @param nameForChannel Channel name lookup; channel tokens are left alone without it.
      * @return The rendered text and its mention spans.
      */
-    Rendered render(const QString& body, const NameForId& nameForId);
+    Rendered render(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {});
 
     /**
      * @brief Every account a body mentions.

@@ -13,6 +13,8 @@
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/model/Message.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/utils/AvatarCache.h"
+#include <QStandardItemModel>
 #include "ui_mainwindow.h"
 
 #include <QCoreApplication>
@@ -93,6 +95,29 @@ void ComposerController::connectSignals() {
     connect(ui_->inputMessage, &DynQTextEdit::bannerDismissed, this, endMode);
 
     ui_->inputMessage->setMentionCandidateProvider([this] { return mentionCandidates(); });
+    // Channels can be linked from a DM as well: both people are on this server.
+    ui_->inputMessage->setChannelCandidateProvider([this] {
+        QStringList names;
+        QStandardItemModel* channels = uiController_->getChannelModel();
+        for (int cat = 0; cat < channels->rowCount(); ++cat)
+            for (int row = 0; row < channels->item(cat)->rowCount(); ++row)
+                names << channels->item(cat)->child(row)->text();
+        names.removeDuplicates();
+        return names;
+    });
+    ui_->inputMessage->setMentionAvatarProvider([this](const QString& name) {
+        UsersTreeModel* users = uiController_->getUsersTreeModel();
+        for (int cat = 0; cat < users->rowCount(); ++cat) {
+            QStandardItem* category = users->item(cat);
+            for (int row = 0; row < category->rowCount(); ++row) {
+                QStandardItem* u = category->child(row);
+                if (u->data(UsersTreeModel::UsernameRole).toString() != name) continue;
+                const QString avatar = u->data(UsersTreeModel::AvatarBase64Role).toString();
+                return avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(name, avatar, 20);
+            }
+        }
+        return QPixmap();
+    });
 
     // The composer's height changes how much room the message list has, so
     // re-lay it out and keep the newest message in view.
@@ -189,7 +214,9 @@ QStringList ComposerController::mentionCandidates() const {
 QString ComposerController::composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
                                             const QVector<MessageMarkup::Attachment>& attachments) const {
     // A DM is only ever between two people, so there is nobody to notify.
-    if (!inChannel()) return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, typed));
+    // Channels can be linked from a DM too: both people are on this server.
+    const QString linked = MessageMarkup::encodeChannelMentions(typed, uiController_->getMessageModel()->channelList());
+    if (!inChannel()) return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, linked));
 
     QHash<QString, quint64> idByName;
     UsersTreeModel* users = uiController_->getUsersTreeModel();
@@ -202,7 +229,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
         }
     }
 
-    const QString encoded = MessageMarkup::encodeMentions(typed, [&idByName](const QString& name) {
+    const QString encoded = MessageMarkup::encodeMentions(linked, [&idByName](const QString& name) {
         return idByName.value(name.toLower(), 0);
     }, MessageMarkup::mayMentionEveryone(session_->user().role()));
     return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, encoded), replyPing);
@@ -364,7 +391,8 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     ui_->inputMessage->setAttachmentsEnabled(false);
     UiMessageModel* model = uiController_->getMessageModel();
     ui_->inputMessage->setPlainText(MessageMarkup::decodeMentions(MessageMarkup::body(raw),
-        [model](quint64 id) { return model->nameForUserId(id); }));
+        [model](quint64 id) { return model->nameForUserId(id); },
+        [model](quint64 id) { return model->nameForChannelId(id); }));
 
     QTextCursor cursor = ui_->inputMessage->textCursor();
     cursor.movePosition(QTextCursor::End);

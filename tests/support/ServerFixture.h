@@ -243,6 +243,12 @@ namespace synapsys::test {
                 *why = QStringLiteral("cannot create a temporary directory for the server");
                 return false;
             }
+            // Kept for reading afterwards when asked, since the server's log
+            // is the only account of what it did.
+            if (qEnvironmentVariableIsSet("SYNAPSYS_KEEP_SERVER_LOG")) {
+                workDir_.setAutoRemove(false);
+                qInfo().noquote() << "server working directory kept at" << workDir_.path();
+            }
 
             port_ = freePort();
             if (port_ == 0) { *why = QStringLiteral("cannot find a free TCP port"); return false; }

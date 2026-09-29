@@ -1048,6 +1048,14 @@
             <translation>That message is too long to send.</translation>
         </message>
         <message>
+            <source>messageBox.rateLimited.error</source>
+            <translation>Slow down: too many messages. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>messageBox.channelNotFound.error</source>
+            <translation>That channel no longer exists.</translation>
+        </message>
+        <message>
             <source>messageBox.contentInvalid.error</source>
             <translation>That message could not be sent.</translation>
         </message>
@@ -1489,6 +1497,14 @@ Open it in your browser?</translation>
             <source>contextAction.unfavoriteGif.text</source>
             <translation>Remove from favorite GIFs</translation>
         </message>
+        <message>
+            <source>messageBox.channelGone.title</source>
+            <translation>Channel not found</translation>
+        </message>
+        <message>
+            <source>messageBox.channelGone.body</source>
+            <translation>That channel no longer exists.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -1519,6 +1535,10 @@ Open it in your browser?</translation>
         <message>
             <source>tooltip.unfavoriteGif</source>
             <translation>Remove from favorite GIFs</translation>
+        </message>
+        <message>
+            <source>tooltip.openChannel</source>
+            <translation>Open channel</translation>
         </message>
     </context>
     <context>

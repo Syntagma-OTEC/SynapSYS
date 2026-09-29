@@ -311,10 +311,12 @@ namespace synapsys::network {
         /**
          * @brief Asks the server for a fresh set of backup codes.
          *
-         * Account self-service, so it needs an authenticated connection and
-         * carries no payload.
+         * Account self-service: the server wants the current password with
+         * it, since a backup code is one, so a session alone cannot mint one.
+         *
+         * @param currentHash The SHA-256 of the current password.
          */
-        void sendBackupCodeRegenerate();
+        void sendBackupCodeRegenerate(const QString& currentHash);
 
         /**
          * @brief Gives the account a new seed phrase and a fresh set of backup codes.

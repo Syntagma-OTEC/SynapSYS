@@ -147,6 +147,18 @@ private:
      */
     void forgetImagesOf(const QString& peerUserId, const QString& messageId, bool release);
 
+    /**
+     * @brief Whether a message in a conversation was written by the peer.
+     *
+     * An edit or a delete from the other side applies only to their own
+     * messages; without this check they could rewrite ours.
+     *
+     * @param peerUserId The other participant.
+     * @param messageId The message, by its timestamp.
+     * @return true if the peer sent it.
+     */
+    bool peerAuthored(const QString& peerUserId, const QString& messageId) const;
+
     /** @brief The per-login session state. */
     session::ClientSession* session_;
 

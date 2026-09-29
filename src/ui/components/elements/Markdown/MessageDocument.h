@@ -83,6 +83,7 @@ namespace MessageDocument {
         std::unique_ptr<QTextDocument> doc; ///< The document, width already set.
         QVector<Spoiler> spoilers;          ///< In document order.
         QVector<Spoiler> inlineCode;        ///< Inline code runs, drawn as pills.
+        QVector<Spoiler> mentions;          ///< Mentions of people and channels, drawn as pills.
         QVector<BlockRun> codeBlocks;       ///< Fenced code, drawn in a box.
         QVector<BlockRun> alerts;           ///< GitHub alerts.
         int tasks = 0;                      ///< Task list items, in document order.
@@ -95,9 +96,14 @@ namespace MessageDocument {
      * @param allowEveryone Whether the author's @everyone and @here are mentions.
      * @param style Fonts and colours.
      * @param width Wrap width in pixels.
+     * @param nameForChannel Names for channel links; without it they show as typed.
      * @return The document.
      */
-    Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width);
+    Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width,
+                const NameForId& nameForChannel = {});
+
+    /** @brief The address a channel link carries, followed by the channel's id. */
+    inline constexpr const char* kChannelLinkScheme = "synapsys-channel:";
 
     /**
      * @brief Builds text that is not Markdown, such as the deleted-message label.
@@ -156,8 +162,9 @@ namespace MessageDocument {
      * @param text The message text, markup included.
      * @param nameForId Names for mentions.
      * @param maxChars Longest excerpt, before the ellipsis.
+     * @param nameForChannel Names for channel links.
      * @return The excerpt, with spoilers masked; for a message of only images, how many.
      */
-    QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars);
+    QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel = {});
 
 }

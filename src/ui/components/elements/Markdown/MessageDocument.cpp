@@ -408,16 +408,8 @@ namespace {
         }
     }
 
-    QVector<Spoiler> inlineCodeRanges(QTextDocument* doc) {
-        QVector<Spoiler> ranges;
-        const auto spans = fragments(doc, [](const QTextBlock& b, QTextCharFormat& cf) { return isCode(cf) && !isCodeBlock(b); });
-        for (const auto& s : spans) {
-            if (!ranges.isEmpty() && ranges.last().end == s.pos) ranges.last().end += s.len;
-            else ranges.append({ s.pos, s.pos + s.len });
-        }
-
-        // Room for the pill without touching the text: extra spacing after the
-        // character before the code and after the code's last character.
+    /** @brief Pads a run's edges with letter spacing, so a pill drawn round it clears the text beside it. */
+    void padRuns(QTextDocument* doc, const QVector<Spoiler>& runs) {
         QTextCharFormat spaced;
         spaced.setFontLetterSpacingType(QFont::AbsoluteSpacing);
         spaced.setFontLetterSpacing(kInlinePad);
@@ -428,10 +420,23 @@ namespace {
             c.setPosition(pos + 1, QTextCursor::KeepAnchor);
             c.mergeCharFormat(spaced);
         };
-        for (const Spoiler& r : ranges) {
+        for (const Spoiler& r : runs) {
             if (r.start > doc->findBlock(r.start).position()) widen(r.start - 1);
             widen(r.end - 1);
         }
+    }
+
+    QVector<Spoiler> inlineCodeRanges(QTextDocument* doc) {
+        QVector<Spoiler> ranges;
+        const auto spans = fragments(doc, [](const QTextBlock& b, QTextCharFormat& cf) { return isCode(cf) && !isCodeBlock(b); });
+        for (const auto& s : spans) {
+            if (!ranges.isEmpty() && ranges.last().end == s.pos) ranges.last().end += s.len;
+            else ranges.append({ s.pos, s.pos + s.len });
+        }
+
+        // Room for the pill without touching the text: extra spacing after the
+        // character before the code and after the code's last character.
+        padRuns(doc, ranges);
         return ranges;
     }
 
@@ -495,17 +500,21 @@ namespace {
         p->restore();
     }
 
-    // Mentions are literal "<@id>" text after import; each becomes "@name",
-    // styled, unless it sits in code, where it stays exactly as typed.
-    void styleMentions(QTextDocument* doc, const NameForId& nameForId, bool allowEveryone, const Style& style) {
-        static const QRegularExpression token(QStringLiteral("<@([0-9]{1,20}|everyone|here)>"));
+    /** @brief Marks the characters of a mention, so their pill can be found after later edits. */
+    constexpr int kMentionProperty = QTextFormat::UserProperty + 1;
+
+    // Mentions and channel links are literal "<@id>" and "<#id>" text after
+    // import; each becomes "@name" or "#name", marked for a pill, unless it
+    // sits in code, where it stays exactly as typed. A channel is also a link,
+    // which only this client knows how to follow.
+    void styleMentions(QTextDocument* doc, const NameForId& nameForId, bool allowEveryone, const Style& style,
+                       const NameForId& nameForChannel) {
+        static const QRegularExpression token(QStringLiteral("<@([0-9]{1,20}|everyone|here)>|<#([0-9]{1,20})>"));
 
         QTextCharFormat mention;
-        QColor wash = style.mention;
-        wash.setAlpha(80);
         mention.setForeground(style.mentionText);
-        mention.setBackground(wash);
         mention.setFontWeight(QFont::DemiBold);
+        mention.setProperty(kMentionProperty, true);
 
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
             int from = 0;
@@ -516,19 +525,50 @@ namespace {
                 from = m.capturedEnd(0);
                 if (codeAt(doc, pos)) continue;
 
-                const QString target = m.captured(1);
-                const bool broadcast = target == QLatin1String("everyone") || target == QLatin1String("here");
-                const QString shown = QLatin1Char('@') + (broadcast ? target : (nameForId ? nameForId(target.toULongLong()) : target));
-
                 QTextCursor c(doc);
                 c.setPosition(pos);
                 c.setPosition(pos + m.capturedLength(0), QTextCursor::KeepAnchor);
                 QTextCharFormat f = c.charFormat();
-                if (!broadcast || allowEveryone) f.merge(mention);
+                QString shown;
+
+                if (m.capturedLength(2) > 0) {
+                    if (!nameForChannel) continue;
+                    const QString name = nameForChannel(m.captured(2).toULongLong());
+                    shown = QLatin1Char('#') + name;
+                    f.merge(mention);
+                    f.setAnchor(true);
+                    f.setAnchorHref(QLatin1String(kChannelLinkScheme) + m.captured(2));
+                    f.setFontUnderline(false);
+                } else {
+                    const QString target = m.captured(1);
+                    const bool broadcast = target == QLatin1String("everyone") || target == QLatin1String("here");
+                    shown = QLatin1Char('@') + (broadcast ? target : (nameForId ? nameForId(target.toULongLong()) : target));
+                    if (!broadcast || allowEveryone) f.merge(mention);
+                }
                 c.insertText(shown, f);
                 from = m.capturedStart(0) + shown.size();
             }
         }
+    }
+
+    QVector<Spoiler> mentionRanges(QTextDocument* doc) {
+        QVector<Spoiler> ranges;
+        const auto spans = fragments(doc, [](const QTextBlock&, QTextCharFormat& cf) {
+            return cf.boolProperty(kMentionProperty);
+        });
+        // One pill per mention, even two side by side, which share a run of
+        // formatting: each starts at its own '@' or '#'.
+        for (const auto& sp : spans) {
+            for (int p = sp.pos; p < sp.pos + sp.len; ++p) {
+                const QChar c = doc->characterAt(p);
+                const bool starts = c == QLatin1Char('@') || c == QLatin1Char('#');
+                if (!ranges.isEmpty() && ranges.last().end == p && !starts) ranges.last().end = p + 1;
+                else if (!ranges.isEmpty() && ranges.last().end == p && starts) ranges.append({ p, p + 1 });
+                else if (ranges.isEmpty() || ranges.last().end != p) ranges.append({ p, p + 1 });
+            }
+        }
+        padRuns(doc, ranges);
+        return ranges;
     }
 
     // ||text|| on one line, outside code. The pipes go; the text is recorded
@@ -660,7 +700,8 @@ namespace {
     }
 }
 
-Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width) {
+Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width,
+            const NameForId& nameForChannel) {
     Built built;
     built.doc = makeDocument(style, width);
     built.doc->setMarkdown(MessageMarkup::withHardLineBreaks(body), kFeatures);
@@ -670,13 +711,14 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     // Before anything records positions: a title is shorter than its marker.
     built.alerts = styleAlerts(built.doc.get(), style);
     shrinkQuoteSeparators(built.doc.get());
-    styleMentions(built.doc.get(), nameForId, allowEveryone, style);
+    styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel);
     built.spoilers = extractSpoilers(built.doc.get());
     built.codeBlocks = codeRuns(built.doc.get());
     padCodeRuns(built.doc.get(), built.codeBlocks);
     highlightCode(built.doc.get(), built.codeBlocks, style);
     enlargeEmoji(built.doc.get(), style);
     built.inlineCode = inlineCodeRanges(built.doc.get());
+    built.mentions = mentionRanges(built.doc.get());
     built.tasks = countTasks(built.doc.get());
 
     built.doc->setTextWidth(std::max(1, width));
@@ -719,6 +761,18 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
             painter->setBrush(style.codeBackground);
             painter->drawRoundedRect(r.adjusted(-kInlinePad + 1, 1.5, -1, -1.5), 4, 4);
         }
+    }
+
+    // Mentions are a pill in the accent's colour, the way Discord marks them,
+    // so they stand out of the line without shouting.
+    if (!built.mentions.isEmpty()) {
+        QColor pill = style.mention;
+        pill.setAlpha(style.dark ? 105 : 60);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(pill);
+        for (const Spoiler& m : built.mentions)
+            for (const QRectF& r : rectsFor(built.doc.get(), m.start, m.end))
+                painter->drawRoundedRect(r.adjusted(-kInlinePad + 1, 1, -1, -1), 4, 4);
     }
 
     // A quote is drawn indented; the bar down its left edge is drawn here, in
@@ -810,7 +864,7 @@ int taskAt(const Built& built, const QPointF& pos) {
     return -1;
 }
 
-QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars) {
+QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel) {
     // Laid out only to strip the syntax; its fonts never matter.
     SafeDocument doc;
     doc.setMarkdown(MessageMarkup::withHardLineBreaks(MessageMarkup::body(text)), kFeatures);
@@ -824,7 +878,7 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
     // An alert's marker reads as its title.
     for (QRegularExpressionMatch m = alertMarker().match(plain); m.hasMatch(); m = alertMarker().match(plain))
         plain.replace(m.capturedStart(0), m.capturedLength(0), alertTitle(alertFrom(m.captured(1))) + QLatin1Char(':'));
-    plain = MessageMarkup::render(plain, nameForId).text.simplified();
+    plain = MessageMarkup::render(plain, nameForId, nameForChannel).text.simplified();
 
     // Only pictures, and a preview still says something.
     if (plain.isEmpty()) {

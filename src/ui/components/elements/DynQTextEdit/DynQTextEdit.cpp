@@ -3,6 +3,8 @@
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
 #include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
+#include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/utils/AvatarCache.h"
 
 #include <QTextCursor>
 #include <QTextCharFormat>
@@ -128,6 +130,10 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::checkForShortcodeCompletion);
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::updateMentionPopup);
     connect(this, &QTextEdit::cursorPositionChanged, this, &DynQTextEdit::updateMentionPopup);
+    // Avatars decode off the UI thread; an open list picks them up as they arrive.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] {
+        if (mentionPopup_ && mentionPopup_->isVisible() && mentionTrigger_ == QLatin1Char('@')) updateMentionPopup();
+    });
 
     layoutOverlays();
 }
@@ -336,6 +342,20 @@ void DynQTextEdit::setMentionCandidateProvider(std::function<QStringList()> prov
     highlighter_->setMentionNames(mentionCandidates_);
 }
 
+void DynQTextEdit::setChannelCandidateProvider(std::function<QStringList()> provider) {
+    channelCandidates_ = std::move(provider);
+    highlighter_->setChannelNames(channelCandidates_);
+}
+
+void DynQTextEdit::setMentionAvatarProvider(std::function<QPixmap(const QString&)> provider) {
+    mentionAvatar_ = std::move(provider);
+}
+
+bool DynQTextEdit::focusNextPrevChild(bool next) {
+    if (mentionPopup_ && mentionPopup_->isVisible()) return false;
+    return QTextEdit::focusNextPrevChild(next);
+}
+
 void DynQTextEdit::refreshAttachmentTray() {
     layoutOverlays();
     updateGeometry();
@@ -449,19 +469,34 @@ void DynQTextEdit::changeEvent(QEvent* e) {
 }
 
 void DynQTextEdit::updateMentionPopup() {
-    if (!mentionCandidates_ || !hasFocus()) { hideMentionPopup(); return; }
+    if (!hasFocus()) { hideMentionPopup(); return; }
 
     const QTextCursor cursor = textCursor();
     if (cursor.hasSelection()) { hideMentionPopup(); return; }
 
+    // '@' and a name so far, or '#' and a channel's name so far, which may
+    // have spaces in it; either only at the start or after a space.
     const QString before = cursor.block().text().left(cursor.positionInBlock());
-    static const QRegularExpression partial(QStringLiteral("(?:^|(?<=\\s))@([A-Za-z0-9._-]{0,32})$"));
-    const QRegularExpressionMatch m = partial.match(before);
-    if (!m.hasMatch()) { hideMentionPopup(); return; }
+    static const QRegularExpression person(QStringLiteral("(?:^|(?<=\\s))@([A-Za-z0-9._-]{0,32})$"));
+    static const QRegularExpression channel(QStringLiteral("(?:^|(?<=\\s))#([^#\\n]{0,64})$"));
+
+    QRegularExpressionMatch m;
+    QChar trigger;
+    QStringList candidates;
+    if (mentionCandidates_ && (m = person.match(before)).hasMatch()) {
+        trigger = QLatin1Char('@');
+        candidates = mentionCandidates_();
+    } else if (channelCandidates_ && (m = channel.match(before)).hasMatch()) {
+        trigger = QLatin1Char('#');
+        candidates = channelCandidates_();
+    } else {
+        hideMentionPopup();
+        return;
+    }
 
     const QString typed = m.captured(1);
     QStringList matches;
-    for (const QString& name : mentionCandidates_())
+    for (const QString& name : candidates)
         if (name.startsWith(typed, Qt::CaseInsensitive)) matches << name;
     if (matches.isEmpty()) { hideMentionPopup(); return; }
 
@@ -474,17 +509,29 @@ void DynQTextEdit::updateMentionPopup() {
         mentionPopup_->setFocusPolicy(Qt::NoFocus);
         mentionPopup_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         mentionPopup_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        mentionPopup_->setIconSize(QSize(20, 20));
         connect(mentionPopup_, &QListWidget::itemClicked, this, [this] { acceptMention(); });
     }
 
     const QString previous = mentionPopup_->currentItem() ? mentionPopup_->currentItem()->text() : QString();
     mentionPopup_->clear();
-    mentionPopup_->addItems(matches);
+    QColor muted = palette().text().color();
+    muted.setAlpha(150);
+    const QPixmap hash = ChannelItemDelegate::hashGlyph(20, muted, devicePixelRatioF());
+    for (const QString& name : matches) {
+        auto* item = new QListWidgetItem(name, mentionPopup_);
+        if (trigger == QLatin1Char('#')) item->setIcon(QIcon(hash));
+        else if (mentionAvatar_) {
+            const QPixmap avatar = mentionAvatar_(name);
+            if (!avatar.isNull()) item->setIcon(QIcon(avatar));
+        }
+    }
     const int keep = matches.indexOf(previous);
     mentionPopup_->setCurrentRow(keep >= 0 ? keep : 0);
 
-    // The lookbehind takes no width, so the match starts on the '@' itself.
+    // The lookbehind takes no width, so the match starts on the '@' or '#' itself.
     mentionStart_ = cursor.block().position() + m.capturedStart(0);
+    mentionTrigger_ = trigger;
     positionMentionPopup();
     mentionPopup_->show();
     mentionPopup_->raise();
@@ -506,7 +553,7 @@ void DynQTextEdit::acceptMention() {
     QTextCursor cursor = textCursor();
     cursor.setPosition(mentionStart_);
     cursor.setPosition(textCursor().position(), QTextCursor::KeepAnchor);
-    cursor.insertText(QLatin1Char('@') + name + QLatin1Char(' '), normalCharFormat());
+    cursor.insertText(mentionTrigger_ + name + QLatin1Char(' '), normalCharFormat());
     setTextCursor(cursor);
     hideMentionPopup();
 }

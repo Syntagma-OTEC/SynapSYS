@@ -171,7 +171,16 @@ private slots:
     void initTestCase() {
         QVERIFY(sodium_init() >= 0);
 
-        server_.setExtraEnv({ {"KLIPY_API_KEY", QLatin1String(FakeKlipy::kKey)}, {"KLIPY_API_BASE", klipy_.base()} });
+        server_.setExtraEnv({
+            {"KLIPY_API_KEY", QLatin1String(FakeKlipy::kKey)}, {"KLIPY_API_BASE", klipy_.base()},
+            // The budgets the connection cases exercise, short enough to wait
+            // out. The chat limit is high because several cases send bursts.
+            {"CHAT_RATE_LIMIT", "200"},
+            {"SEND_STALL_SECS", "3"},
+            {"SOCKET_SEND_BUFFER_KB", "64"},
+            {"PRELOGIN_TIMEOUT_SECS", "4"},
+            {"MAX_CONNECTIONS_PER_ADDRESS", "40"},
+        });
         usable_ = server_.start(&skipReason_);
         if (!usable_) {
             qInfo().noquote() << "protocol test skipped:" << skipReason_;
@@ -1036,14 +1045,16 @@ private slots:
 
         a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", dhPub}, {"signPublicKey", signPub} });
 
+        // Prekeys travel as base64, as SocketManager sends them; the identity
+        // key alone is hex, for historical reasons.
         QJsonArray opks;
         for (int i = 1; i <= 5; ++i)
             opks.append(QJsonObject{ {"keyId", QString::number(1000 + i)},
-                                      {"publicKey", randomHexKey()} });
+                                      {"publicKey", randomB64Key(crypto_scalarmult_BYTES)} });
 
         a.send(MAGIC_PREKEY_UPLOAD, {
             {"spk", QJsonObject{ {"keyId", QStringLiteral("42")},
-                                  {"publicKey", randomHexKey()},
+                                  {"publicKey", randomB64Key(crypto_scalarmult_BYTES)},
                                   {"signature", randomB64Key(crypto_sign_BYTES)},
                                   {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} }},
             {"opks", opks}
@@ -1839,7 +1850,19 @@ private slots:
         QVERIFY(login(client, userA_, passA_, &ignored));
         client.collect(500); client.forget();
 
+        // A backup code is a password, so a session alone does not get new
+        // ones: the current password has to come with the request.
         client.send(MAGIC_BACKUP_REGENERATE, {});
+        Frame refused;
+        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        QVERIFY(refused.status != 0);
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", sha256Hex("not it either")} });
+        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_} });
 
         Frame f;
         QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f));
@@ -2040,6 +2063,244 @@ private slots:
                                     .arg(magic, 8, 16, QLatin1Char('0'))));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));
         }
+    }
+
+    // --- Budgets: what one account or one address may do to the rest ---
+
+    void aHistoryRequestCannotAskForEverything() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+
+        // Zero used to mean "no limit" to the database.
+        for (const int limit : { 0, -5, 100000 }) {
+            a.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", limit} });
+            Frame f;
+            QVERIFY2(a.await(MAGIC_CHANNEL_HISTORY, &f), "no history answer");
+            QCOMPARE(f.status, quint8(0));
+            const int got = f.payload.value("messages").toArray().size();
+            QVERIFY2(got >= 1 && got <= 100, qPrintable(QStringLiteral("limit %1 returned %2 messages").arg(limit).arg(got)));
+        }
+    }
+
+    void loginLockoutCountsEverySpellingOfAName() {
+        REQUIRE_SERVER();
+
+        // A third account, because the lockout this earns lasts a minute and
+        // the two shared ones are needed afterwards.
+        const QString name = QStringLiteral("carol%1").arg(QDateTime::currentMSecsSinceEpoch());
+        const QString pass = sha256Hex("carol's real password");
+        {
+            ProtocolClient reg;
+            QString error;
+            QVERIFY2(reg.open(server_.port(), &error), qPrintable(error));
+            reg.send(MAGIC_REGISTER, { {"username", name}, {"password", pass}, {"inviteCode", server_.inviteCode(21)} });
+            Frame f;
+            QVERIFY(reg.await(MAGIC_REGISTER_RESPONSE, &f));
+            QCOMPARE(f.status, quint8(0));
+        }
+
+        // The database compares names without case, so these are one account.
+        // Five wrong guesses, each spelt differently, have to add up.
+        const QStringList spellings = { name.toUpper(), name.toLower(), name.left(1).toUpper() + name.mid(1),
+                                        name.left(2).toUpper() + name.mid(2), name.left(3).toUpper() + name.mid(3) };
+        for (const QString& spelt : spellings) {
+            ProtocolClient c;
+            QString error;
+            QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
+            c.send(MAGIC_LOGIN, { {"username", spelt}, {"password", sha256Hex("wrong")} });
+            Frame f;
+            QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+            QVERIFY(f.status != 0);
+        }
+
+        ProtocolClient c;
+        QString error;
+        QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
+        c.send(MAGIC_LOGIN, { {"username", name}, {"password", pass} });
+        Frame f;
+        QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_MANY_ATTEMPTS"));
+    }
+
+    void dmKeyMaterialOfTheWrongShapeIsNotKept() {
+        REQUIRE_SERVER();
+
+        ProtocolClient b, a;
+        Frame ignored;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        // A key that is not 32 bytes is not a key. Every client hands what
+        // the server relays straight to libsodium, which reads 32 bytes from
+        // wherever it is pointed, so the server does not pass these on.
+        b.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", QStringLiteral("abcd")}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
+        b.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(5)} });
+        b.send(MAGIC_PREKEY_UPLOAD, {
+            {"spk", QJsonObject{ {"keyId", "77"}, {"publicKey", randomB64Key(3)}, {"signature", randomB64Key(crypto_sign_BYTES)}, {"createdAtMs", "1"} }},
+            {"opks", QJsonArray{ QJsonObject{ {"keyId", "78"}, {"publicKey", randomB64Key(2)} } }}
+        });
+        b.collect(500);
+
+        a.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", idB_} });
+        Frame identity;
+        QVERIFY(a.await(MAGIC_DM_IDENTITY_RESPONSE, &identity));
+        if (identity.status == 0) {
+            QCOMPARE(identity.payload.value("dhPublicKey").toString().size(), 2 * crypto_scalarmult_BYTES);
+            QCOMPARE(QByteArray::fromBase64(identity.payload.value("signPublicKey").toString().toLatin1()).size(),
+                     int(crypto_sign_PUBLICKEYBYTES));
+        }
+
+        a.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idB_} });
+        Frame bundle;
+        QVERIFY(a.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &bundle));
+        if (bundle.status == 0) {
+            const QJsonObject spk = bundle.payload.value("spk").toObject();
+            QCOMPARE(QByteArray::fromBase64(spk.value("publicKey").toString().toLatin1()).size(), int(crypto_scalarmult_BYTES));
+            QVERIFY(spk.value("keyId").toString() != QLatin1String("77"));
+            if (bundle.payload.contains("opk"))
+                QVERIFY(bundle.payload.value("opk").toObject().value("keyId").toString() != QLatin1String("78"));
+        }
+    }
+
+    void aPeerThatStopsReadingIsDroppedAndTheRestGoOn() {
+        REQUIRE_SERVER();
+
+        // One that logs in and then takes nothing more off the wire. Every
+        // broadcast reaches it in turn, and the thread sending each one used
+        // to wait two minutes on it, so the whole server went quiet.
+        ProtocolClient reader;
+        QString error;
+        QVERIFY2(reader.open(server_.port(), &error), qPrintable(error));
+        reader.pinReceiveBuffer(64 * 1024);
+        reader.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_} });
+        Frame ignored;
+        QVERIFY(reader.await(MAGIC_LOGIN_RESPONSE, &ignored));
+        reader.collect(300); reader.forget();
+
+        ProtocolClient talker;
+        QVERIFY(login(talker, userB_, passB_, &ignored));
+        talker.collect(300); talker.forget();
+
+        // Enough to fill the reader's pinned receive buffer and the server's
+        // send buffer for it several times over; past that, every send to it
+        // blocks until the stall budget runs out.
+        const QString filler(8000, QLatin1Char('x'));
+        for (int i = 0; i < 150; ++i)
+            talker.send(MAGIC_CHAT_SEND, { {"content", filler}, {"channelId", channelId_} });
+
+        // The reader stays silent, not read at all, for long enough for its
+        // buffers to fill and the stall budget to run out; the talker keeps
+        // reading meanwhile, as a real client would. Only then is the reader
+        // read, to find the hangup queued behind what it never took.
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 8000) talker.collect(250);
+        QVERIFY2(reader.awaitDisconnect(15000),
+                 qPrintable(QStringLiteral("the peer that stopped reading kept its connection: %1").arg(reader.describe())));
+        qInfo().noquote() << QStringLiteral("a silent peer was gone after %1 ms").arg(clock.elapsed());
+
+        // Everyone else carries on, and the server is still there.
+        talker.forget();
+        talker.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{}} });
+        Frame f;
+        QVERIFY2(talker.await(MAGIC_AVATAR_RESPONSE, &f, 20000), "the rest of the server stayed stuck behind a silent peer");
+        QVERIFY2(server_.serverStillRunning(), "the server died");
+    }
+
+    void aFloodOfMessagesIsRefused() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+
+        // Well past the suite's limit of 200 in ten seconds.
+        for (int i = 0; i < 230; ++i)
+            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("flood %1").arg(i)}, {"channelId", channelId_} });
+
+        bool refused = false;
+        QElapsedTimer clock;
+        clock.start();
+        while (!refused && clock.elapsed() < 20000) {
+            for (const Frame& f : a.collect(500))
+                if (f.magic == MAGIC_ERROR && f.payload.value("error").toString() == QLatin1String("RATE_LIMITED")) refused = true;
+        }
+        QVERIFY2(refused, "230 messages in a burst were all accepted");
+        QVERIFY2(a.connected(), "a flood should be refused, not disconnected");
+    }
+
+    void aConnectionThatNeverLogsInIsDropped() {
+        REQUIRE_SERVER();
+
+        // Silent from the start, and silent after the handshake: both are
+        // slots held for nothing, and both go once the budget is spent.
+        QTcpSocket silent;
+        silent.connectToHost(QHostAddress::LocalHost, server_.port());
+        QVERIFY(silent.waitForConnected(3000));
+
+        ProtocolClient shaken;
+        QString error;
+        QVERIFY2(shaken.open(server_.port(), &error), qPrintable(error));
+
+        QElapsedTimer clock;
+        clock.start();
+        QVERIFY2(shaken.awaitDisconnect(12000), "a handshaken connection that never logged in was kept");
+        while (silent.state() == QAbstractSocket::ConnectedState && clock.elapsed() < 12000) {
+            silent.waitForReadyRead(200);
+            silent.readAll();
+        }
+        QVERIFY2(silent.state() != QAbstractSocket::ConnectedState, "a connection that never spoke was kept");
+        qInfo().noquote() << QStringLiteral("idle connections were dropped after %1 ms").arg(clock.elapsed());
+    }
+
+    void oneAddressCannotHoldEveryConnection() {
+        REQUIRE_SERVER();
+
+        // The suite's cap is forty per address. Connections past it are
+        // refused the way a full server refuses, so a client shows it.
+        // All opened first, quickly, so they are open at the same time: the
+        // suite's pre-login timeout is four seconds, and a case that opened
+        // them one by one with a wait each would have the early ones dropped
+        // before the late ones arrived, and never reach the cap.
+        std::vector<std::unique_ptr<QTcpSocket>> held;
+        for (int i = 0; i < 60; ++i) {
+            auto s = std::make_unique<QTcpSocket>();
+            s->connectToHost(QHostAddress::LocalHost, server_.port());
+            QVERIFY(s->waitForConnected(3000));
+            held.push_back(std::move(s));
+        }
+
+        int refused = 0, firstRefused = 0;
+        for (int i = 0; i < int(held.size()); ++i) {
+            QTcpSocket& s = *held[i];
+            // The refusal arrives and the server hangs up in one go, and Qt
+            // may report the hangup rather than the data: read either way.
+            s.waitForReadyRead(50);
+            const QByteArray reply = s.readAll();
+            if (reply.contains("SERVER_FULL") || s.state() != QAbstractSocket::ConnectedState) {
+                if (refused == 0) firstRefused = i + 1;
+                ++refused;
+            }
+        }
+        qInfo().noquote() << QStringLiteral("%1 of 60 connections refused, the first being number %2").arg(refused).arg(firstRefused);
+        QVERIFY2(refused > 0, "sixty connections from one address were all admitted");
+        QVERIFY2(firstRefused >= 40, "refused before the per-address cap");
+
+        for (auto& s : held) s->abort();
+        held.clear();
+        QTest::qWait(500);
+
+        // With them gone the address gets in again.
+        ProtocolClient again;
+        QString error;
+        QVERIFY2(again.open(server_.port(), &error), qPrintable(error));
     }
 
     // --- The reactor itself ---
