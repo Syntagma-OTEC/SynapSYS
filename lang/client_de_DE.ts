@@ -538,7 +538,7 @@
         </message>
         <message>
             <source>label.dialogTitle</source>
-            <translation>Profil bearbeiten</translation>
+            <translation>Profil &amp; Einstellungen</translation>
         </message>
         <message>
             <source>label.imagesFilter</source>
@@ -666,6 +666,22 @@
             <source>label.bannerSpec</source>
             <translation>PNG, JPEG, WebP, GIF oder BMP. Wird zugeschnitten und mit 600×240 gespeichert.</translation>
         </message>
+        <message>
+            <source>label.groupAppearance</source>
+            <translation>Darstellung</translation>
+        </message>
+        <message>
+            <source>label.groupDateTime</source>
+            <translation>Datum und Uhrzeit</translation>
+        </message>
+        <message>
+            <source>label.themeLabel</source>
+            <translation>Design</translation>
+        </message>
+        <message>
+            <source>label.languageLabel</source>
+            <translation>Sprache</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -784,11 +800,11 @@
         <name>MainWindow</name>
         <message>
             <source>label.accountDropMenu</source>
-            <translation>Konto</translation>
+            <translation>Einstellungen</translation>
         </message>
         <message>
             <source>label.actionChangeProfile</source>
-            <translation>Profil bearbeiten</translation>
+            <translation>Profil &amp;&amp; Einstellungen...</translation>
         </message>
         <message>
             <source>label.actionDisconnect</source>
@@ -823,10 +839,6 @@
             <translation>Server</translation>
         </message>
         <message>
-            <source>label.languageDropMenu</source>
-            <translation>Sprache</translation>
-        </message>
-        <message>
             <source>label.loginButton</source>
             <translation>Anmelden</translation>
         </message>
@@ -841,14 +853,6 @@
         <message>
             <source>label.registerButton</source>
             <translation>Konto erstellen</translation>
-        </message>
-        <message>
-            <source>label.settingsDropMenu</source>
-            <translation>Einstellungen</translation>
-        </message>
-        <message>
-            <source>label.themeDropMenu</source>
-            <translation>Design</translation>
         </message>
         <message>
             <source>label.usernameInput</source>

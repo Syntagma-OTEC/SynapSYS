@@ -5,22 +5,31 @@
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/theme/ThemeManager.h"
+#include "src/i18n/TranslationManager.h"
 
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QBuffer>
 #include <QComboBox>
+#include <QDebug>
+#include <QGroupBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QVBoxLayout>
 
 EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketManager,
-                                     synapsys::session::ClientSession* session, QWidget *parent)
+                                     synapsys::session::ClientSession* session,
+                                     synapsys::theme::ThemeManager* themeManager,
+                                     synapsys::i18n::TranslationManager* translationManager,
+                                     QWidget *parent)
     : QDialog(parent)
     , ui(new Ui::EditProfileDialog)
     , currentUser(user)
     , socketManager(socketManager)
-    , session_(session) {
+    , session_(session)
+    , themeManager_(themeManager)
+    , translationManager_(translationManager) {
     ui->setupUi(this);
 
     // The picture the server holds is base64, not a file; decoded through
@@ -61,6 +70,30 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
     connect(ui->usernameLineEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
         preview_->setUsername(text.trimmed().isEmpty() ? currentUser.username() : text.trimmed());
     });
+
+    // The language is switched from inside this dialog, so it re-reads itself.
+    if (translationManager_)
+        connect(translationManager_, &synapsys::i18n::TranslationManager::languageChanged, this, [this](const QString&) { retranslate(); });
+}
+
+void EditProfileDialog::retranslate() {
+    ui->retranslateUi(this);
+    changeBannerButton_->setText(tr("label.changeBannerButton"));
+    removeBannerButton_->setText(tr("label.removeBannerButton"));
+    bioEdit_->setPlaceholderText(tr("placeholder.bio"));
+    bioCounter_->setText(tr("label.bioCounter").arg(bioEdit_->toPlainText().size()).arg(User::kBioMaxLength));
+    ui->tabWidget->setTabText(ui->tabWidget->indexOf(displayTab_), tr("label.tabDisplay"));
+    appearanceGroup_->setTitle(tr("label.groupAppearance"));
+    dateTimeGroup_->setTitle(tr("label.groupDateTime"));
+    themeLabel_->setText(tr("label.themeLabel"));
+    languageLabel_->setText(tr("label.languageLabel"));
+    dateLabel_->setText(tr("label.dateFormat"));
+    timeLabel_->setText(tr("label.timeFormat"));
+    timeBox_->setItemText(0, tr("label.time24h"));
+    timeBox_->setItemText(1, tr("label.time12h"));
+    displayNote_->setText(tr("label.displayDeviceOnly"));
+    refreshDisplayPreview();
+    ui->usernameLineEdit->setPlaceholderText(currentUser.username());
 }
 
 void EditProfileDialog::seedPreview() {
@@ -172,18 +205,59 @@ void EditProfileDialog::onChangeBannerClicked() {
 }
 
 void EditProfileDialog::addDisplayTab() {
-    auto* tab = new QWidget(this);
-    auto* outer = new QVBoxLayout(tab);
+    displayTab_ = new QWidget(this);
+    auto* outer = new QVBoxLayout(displayTab_);
+    outer->setSpacing(12);
+
+    // Appearance: the theme and the language, applied as they are picked.
+    appearanceGroup_ = new QGroupBox(tr("label.groupAppearance"), displayTab_);
+    auto* appearance = new QFormLayout(appearanceGroup_);
+    themeBox_ = new QComboBox(appearanceGroup_);
+    if (themeManager_) {
+        // Theme names (built-in and user-defined alike) are shown as-is;
+        // themes aren't translated.
+        for (const synapsys::theme::ThemeInfo& theme : themeManager_->availableThemes()) {
+            themeBox_->addItem(theme.displayName, theme.id);
+            if (theme.id == themeManager_->currentThemeId()) themeBox_->setCurrentIndex(themeBox_->count() - 1);
+        }
+        connect(themeBox_, &QComboBox::currentIndexChanged, this, [this](int) {
+            const QString id = themeBox_->currentData().toString();
+            if (!id.isEmpty() && id != themeManager_->currentThemeId() && !themeManager_->applyTheme(id))
+                qWarning() << "Failed to apply theme:" << id;
+        });
+    }
+    languageBox_ = new QComboBox(appearanceGroup_);
+    if (translationManager_) {
+        // Language names are shown in their own language ("Deutsch", not
+        // "German") and aren't translated.
+        for (const synapsys::i18n::LanguageInfo& lang : translationManager_->availableLanguages()) {
+            languageBox_->addItem(lang.displayName, lang.code);
+            if (lang.code == translationManager_->currentLanguage()) languageBox_->setCurrentIndex(languageBox_->count() - 1);
+        }
+        connect(languageBox_, &QComboBox::currentIndexChanged, this, [this](int) {
+            const QString code = languageBox_->currentData().toString();
+            if (!code.isEmpty() && code != translationManager_->currentLanguage() && !translationManager_->setLanguage(code))
+                qWarning() << "Failed to apply language:" << code;
+        });
+    }
+    themeLabel_ = new QLabel(tr("label.themeLabel"), appearanceGroup_);
+    languageLabel_ = new QLabel(tr("label.languageLabel"), appearanceGroup_);
+    appearance->addRow(themeLabel_, themeBox_);
+    appearance->addRow(languageLabel_, languageBox_);
+    outer->addWidget(appearanceGroup_);
+
+    // Date and time: each choice shows today in that style, which says more than a pattern.
+    dateTimeGroup_ = new QGroupBox(tr("label.groupDateTime"), displayTab_);
+    auto* dateTime = new QVBoxLayout(dateTimeGroup_);
     auto* form = new QFormLayout;
-    outer->addLayout(form);
+    dateTime->addLayout(form);
 
     DateTimeFormat& fmt = DateTimeFormat::instance();
     using DS = DateTimeFormat::DateStyle;
     using TS = DateTimeFormat::TimeStyle;
 
-    // Each choice shows today's date in that style, which says more than a pattern.
     const QDate today = QDate::currentDate();
-    auto* dateBox = new QComboBox(tab);
+    dateBox_ = new QComboBox(dateTimeGroup_);
     const QVector<QPair<DS, QString>> dates = {
         { DS::DayMonthYearDots,    QStringLiteral("DD.MM.YYYY") },
         { DS::DayMonthYearSlashes, QStringLiteral("DD/MM/YYYY") },
@@ -191,48 +265,53 @@ void EditProfileDialog::addDisplayTab() {
         { DS::YearMonthDay,        QStringLiteral("YYYY-MM-DD") },
     };
     for (const auto& [style, pattern] : dates) {
-        dateBox->addItem(DateTimeFormat::formatDate(today, style) + QStringLiteral("  (") + pattern + QLatin1Char(')'),
-                         static_cast<int>(style));
-        if (style == fmt.dateStyle()) dateBox->setCurrentIndex(dateBox->count() - 1);
+        dateBox_->addItem(DateTimeFormat::formatDate(today, style) + QStringLiteral("  (") + pattern + QLatin1Char(')'),
+                          static_cast<int>(style));
+        if (style == fmt.dateStyle()) dateBox_->setCurrentIndex(dateBox_->count() - 1);
     }
 
-    auto* timeBox = new QComboBox(tab);
-    timeBox->addItem(tr("label.time24h"), static_cast<int>(TS::TwentyFourHour));
-    timeBox->addItem(tr("label.time12h"), static_cast<int>(TS::TwelveHour));
-    timeBox->setCurrentIndex(fmt.timeStyle() == TS::TwelveHour ? 1 : 0);
+    timeBox_ = new QComboBox(dateTimeGroup_);
+    timeBox_->addItem(tr("label.time24h"), static_cast<int>(TS::TwentyFourHour));
+    timeBox_->addItem(tr("label.time12h"), static_cast<int>(TS::TwelveHour));
+    timeBox_->setCurrentIndex(fmt.timeStyle() == TS::TwelveHour ? 1 : 0);
 
-    form->addRow(tr("label.dateFormat"), dateBox);
-    form->addRow(tr("label.timeFormat"), timeBox);
+    dateLabel_ = new QLabel(tr("label.dateFormat"), dateTimeGroup_);
+    timeLabel_ = new QLabel(tr("label.timeFormat"), dateTimeGroup_);
+    form->addRow(dateLabel_, dateBox_);
+    form->addRow(timeLabel_, timeBox_);
 
-    auto* preview = new QLabel(tab);
-    preview->setObjectName(QStringLiteral("displayPreview"));
-    auto* note = new QLabel(tr("label.displayDeviceOnly"), tab);
-    note->setWordWrap(true);
-    outer->addSpacing(8);
-    outer->addWidget(preview);
-    outer->addWidget(note);
+    displayPreview_ = new QLabel(dateTimeGroup_);
+    displayPreview_->setObjectName(QStringLiteral("displayPreview"));
+    displayNote_ = new QLabel(tr("label.displayDeviceOnly"), dateTimeGroup_);
+    displayNote_->setObjectName("memberNote");
+    displayNote_->setWordWrap(true);
+    dateTime->addSpacing(4);
+    dateTime->addWidget(displayPreview_);
+    dateTime->addWidget(displayNote_);
+    outer->addWidget(dateTimeGroup_);
     outer->addStretch(1);
 
-    auto refreshPreview = [preview] {
-        const DateTimeFormat& f = DateTimeFormat::instance();
-        const QDateTime now = QDateTime::currentDateTime();
-        preview->setText(tr("label.displayPreview").arg(
-            f.daySeparator(now.date().addDays(-3)),
-            f.messageTimestamp(now.addDays(-3)),
-            f.messageTimestamp(now)));
-    };
-    refreshPreview();
+    refreshDisplayPreview();
 
-    connect(dateBox, &QComboBox::currentIndexChanged, this, [dateBox, refreshPreview](int) {
-        DateTimeFormat::instance().setDateStyle(static_cast<DS>(dateBox->currentData().toInt()));
-        refreshPreview();
+    connect(dateBox_, &QComboBox::currentIndexChanged, this, [this](int) {
+        DateTimeFormat::instance().setDateStyle(static_cast<DateTimeFormat::DateStyle>(dateBox_->currentData().toInt()));
+        refreshDisplayPreview();
     });
-    connect(timeBox, &QComboBox::currentIndexChanged, this, [timeBox, refreshPreview](int) {
-        DateTimeFormat::instance().setTimeStyle(static_cast<TS>(timeBox->currentData().toInt()));
-        refreshPreview();
+    connect(timeBox_, &QComboBox::currentIndexChanged, this, [this](int) {
+        DateTimeFormat::instance().setTimeStyle(static_cast<DateTimeFormat::TimeStyle>(timeBox_->currentData().toInt()));
+        refreshDisplayPreview();
     });
 
-    ui->tabWidget->addTab(tab, tr("label.tabDisplay"));
+    ui->tabWidget->addTab(displayTab_, tr("label.tabDisplay"));
+}
+
+void EditProfileDialog::refreshDisplayPreview() {
+    const DateTimeFormat& f = DateTimeFormat::instance();
+    const QDateTime now = QDateTime::currentDateTime();
+    displayPreview_->setText(tr("label.displayPreview").arg(
+        f.daySeparator(now.date().addDays(-3)),
+        f.messageTimestamp(now.addDays(-3)),
+        f.messageTimestamp(now)));
 }
 
 EditProfileDialog::~EditProfileDialog() {

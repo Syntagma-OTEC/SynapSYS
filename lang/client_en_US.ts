@@ -538,7 +538,7 @@
         </message>
         <message>
             <source>label.dialogTitle</source>
-            <translation>Edit Profile</translation>
+            <translation>Profile &amp; Settings</translation>
         </message>
         <message>
             <source>label.imagesFilter</source>
@@ -666,6 +666,22 @@
             <source>label.bannerSpec</source>
             <translation>PNG, JPEG, WebP, GIF or BMP. Cropped and stored at 600×240.</translation>
         </message>
+        <message>
+            <source>label.groupAppearance</source>
+            <translation>Appearance</translation>
+        </message>
+        <message>
+            <source>label.groupDateTime</source>
+            <translation>Date and time</translation>
+        </message>
+        <message>
+            <source>label.themeLabel</source>
+            <translation>Theme</translation>
+        </message>
+        <message>
+            <source>label.languageLabel</source>
+            <translation>Language</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -784,11 +800,11 @@
         <name>MainWindow</name>
         <message>
             <source>label.accountDropMenu</source>
-            <translation>Account</translation>
+            <translation>Settings</translation>
         </message>
         <message>
             <source>label.actionChangeProfile</source>
-            <translation>Edit Profile</translation>
+            <translation>Profile &amp;&amp; Settings...</translation>
         </message>
         <message>
             <source>label.actionDisconnect</source>
@@ -823,10 +839,6 @@
             <translation>Server</translation>
         </message>
         <message>
-            <source>label.languageDropMenu</source>
-            <translation>Language</translation>
-        </message>
-        <message>
             <source>label.loginButton</source>
             <translation>Login</translation>
         </message>
@@ -841,14 +853,6 @@
         <message>
             <source>label.registerButton</source>
             <translation>Create Account</translation>
-        </message>
-        <message>
-            <source>label.settingsDropMenu</source>
-            <translation>Settings</translation>
-        </message>
-        <message>
-            <source>label.themeDropMenu</source>
-            <translation>Theme</translation>
         </message>
         <message>
             <source>label.usernameInput</source>

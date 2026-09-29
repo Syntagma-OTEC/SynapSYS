@@ -112,6 +112,12 @@ namespace synapsys::controller {
          */
         AdminUserModel* getAdminUserModel() const { return adminUserModel; }
 
+        /** @return Owns theme discovery and application. */
+        ThemeManager* getThemeManager() const { return themeManager; }
+
+        /** @return Owns language discovery and application. */
+        TranslationManager* getTranslationManager() const { return translationManager; }
+
         /**
          * @brief Records who is logged in, so the views can tell self from others.
          * @param id The logged-in account's user id.
@@ -360,11 +366,6 @@ namespace synapsys::controller {
         /** @brief The manage-users dialog, created on first use. */
         ManageUsersDialog* manageUsersDialog = nullptr;
 
-        /** @brief Fills the theme menu from ThemeManager and wires its actions. */
-        void setupThemeMenu();
-
-        /** @brief Fills the language menu from TranslationManager and wires its actions. */
-        void setupLanguageMenu();
 
         /** @brief True while the message view shows selection checkboxes. */
         bool bulkModeActive_ = false;
@@ -416,13 +417,7 @@ namespace synapsys::controller {
         void openInviteDialog();
 
         /**
-         * @brief Ticks the newly applied theme in the theme menu.
-         * @param id The theme now in use.
-         */
-        void onActiveThemeChanged(const QString& id);
-
-        /**
-         * @brief Ticks the newly applied language in the language menu.
+         * @brief Re-reads the strings of the menu items added in code after a language switch.
          * @param code The locale code now in use.
          */
         void onActiveLanguageChanged(const QString& code);

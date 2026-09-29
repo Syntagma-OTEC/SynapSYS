@@ -11,7 +11,6 @@
 #include <QUrl>
 #include <QDesktopServices>
 #include <QDebug>
-#include <QActionGroup>
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -159,8 +158,11 @@ void UiController::setupUiComponents() {
     connect(edit, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
     connect(ui->actionManageChannels, &QAction::triggered, this, &UiController::setupChannelManager);
 
-    setupThemeMenu();
-    setupLanguageMenu();
+    // Theme and language are chosen in the profile dialog; the menu only
+    // has to follow a switch made there.
+    if (translationManager)
+        connect(translationManager, &TranslationManager::languageChanged,
+                this, &UiController::onActiveLanguageChanged, Qt::UniqueConnection);
 
     helpMenu_ = ui->menubar->addMenu(QCoreApplication::translate("UiController", "menu.help.text"));
     aboutAction_ = helpMenu_->addAction(QCoreApplication::translate("UiController", "action.about.text"));
@@ -487,80 +489,8 @@ void UiController::openInviteDialog() {
 }
 
 
-void UiController::setupThemeMenu() {
-    if (!themeManager) return;
-
-    ui->menuTheme->clear();
-
-    // Exclusive checkable actions, one theme active at a time, radio-button style.
-    auto* group = new QActionGroup(ui->menuTheme);
-    group->setExclusive(true);
-
-    const QString activeId = themeManager->currentThemeId();
-
-
-    for (const theme::ThemeInfo& theme : themeManager->availableThemes()) {
-        // Theme names (built-in and user-defined alike) are shown as-is -
-        // themes aren't translated.
-        QAction* action = ui->menuTheme->addAction(theme.displayName);
-        action->setCheckable(true);
-        action->setChecked(theme.id == activeId);
-        action->setData(theme.id);
-        group->addAction(action);
-
-        connect(action, &QAction::triggered, this, [this, id = theme.id]() {
-            if (!themeManager->applyTheme(id)) {
-                qWarning() << "Failed to apply theme:" << id;
-            }
-        });
-    }
-
-    connect(themeManager, &ThemeManager::themeChanged,
-            this, &UiController::onActiveThemeChanged, Qt::UniqueConnection);
-}
-
-void UiController::onActiveThemeChanged(const QString& id) {
-    // Keeps the checkmark correct even if the theme was applied from
-    // somewhere other than this menu (e.g. restored at startup).
-    for (QAction* action : ui->menuTheme->actions()) {
-        action->setChecked(action->data().toString() == id);
-    }
-}
-
-void UiController::setupLanguageMenu() {
-    if (!translationManager) return;
-
-    ui->menuLanguage->clear();
-
-    auto* group = new QActionGroup(ui->menuLanguage);
-    group->setExclusive(true);
-
-    const QString activeCode = translationManager->currentLanguage();
-
-    for (const LanguageInfo& lang : translationManager->availableLanguages()) {
-        // Language names are shown in their own language ("Deutsch", not
-        // "German") and aren't translated.
-        QAction* action = ui->menuLanguage->addAction(lang.displayName);
-        action->setCheckable(true);
-        action->setChecked(lang.code == activeCode);
-        action->setData(lang.code);
-        group->addAction(action);
-
-        connect(action, &QAction::triggered, this, [this, code = lang.code]() {
-            if (!translationManager->setLanguage(code)) {
-                qWarning() << "Failed to apply language:" << code;
-            }
-        });
-    }
-
-    connect(translationManager, &TranslationManager::languageChanged,
-            this, &UiController::onActiveLanguageChanged, Qt::UniqueConnection);
-}
-
 void UiController::onActiveLanguageChanged(const QString& code) {
-    for (QAction* action : ui->menuLanguage->actions()) {
-        action->setChecked(action->data().toString() == code);
-    }
+    Q_UNUSED(code)
     // retranslateUi covers what Designer made; the actions added in code
     // are re-read here so a language switch reaches the whole menu.
     actionManageRoles_->setText(QCoreApplication::translate("UiController", "label.actionManageRoles"));

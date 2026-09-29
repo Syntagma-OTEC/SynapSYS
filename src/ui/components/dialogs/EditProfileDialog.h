@@ -18,6 +18,10 @@
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
 
 namespace synapsys::session { class ClientSession; }
+namespace synapsys::theme { class ThemeManager; }
+namespace synapsys::i18n { class TranslationManager; }
+class QComboBox;
+class QGroupBox;
 
 using synapsys::model::User;
 using synapsys::network::SocketManager;
@@ -45,7 +49,10 @@ public:
      * @param parent Parent widget.
      */
     explicit EditProfileDialog(const User& user, SocketManager& socketManager,
-                               synapsys::session::ClientSession* session, QWidget *parent = nullptr);
+                               synapsys::session::ClientSession* session,
+                               synapsys::theme::ThemeManager* themeManager,
+                               synapsys::i18n::TranslationManager* translationManager,
+                               QWidget *parent = nullptr);
 
     /** @brief Releases the generated UI. */
     ~EditProfileDialog();
@@ -182,6 +189,32 @@ private:
      * once and needs no save button or server round trip.
      */
     void addDisplayTab();
+
+    /** @brief Re-reads every string after a language switch made in the dialog. */
+    void retranslate();
+
+    /** @brief Owns theme discovery and application. */
+    synapsys::theme::ThemeManager* themeManager_;
+
+    /** @brief Owns language discovery and application. */
+    synapsys::i18n::TranslationManager* translationManager_;
+
+    QWidget*   displayTab_        = nullptr;
+    QGroupBox* appearanceGroup_   = nullptr;
+    QGroupBox* dateTimeGroup_     = nullptr;
+    QLabel*    themeLabel_        = nullptr;
+    QLabel*    languageLabel_     = nullptr;
+    QLabel*    dateLabel_         = nullptr;
+    QLabel*    timeLabel_         = nullptr;
+    QComboBox* themeBox_          = nullptr;
+    QComboBox* languageBox_       = nullptr;
+    QComboBox* dateBox_           = nullptr;
+    QComboBox* timeBox_           = nullptr;
+    QLabel*    displayPreview_    = nullptr;
+    QLabel*    displayNote_       = nullptr;
+
+    /** @brief Refreshes the date and time example line. */
+    void refreshDisplayPreview();
 
     /**
      * @brief Encodes a pixmap as base64 PNG, ready to send.
