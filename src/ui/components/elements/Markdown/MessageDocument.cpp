@@ -47,7 +47,7 @@ namespace {
         opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
         QFont mono(QStringLiteral("monospace"));
         mono.setStyleHint(QFont::Monospace);
-        mono.setPointSizeF(style.font.pointSizeF() * 0.87);
+        QColor rule;                  ///< Quote bars and the rule under a table header.
         opt.setTabStopDistance(QFontMetricsF(mono).horizontalAdvance(QLatin1Char(' ')) * 4);
         doc->setDefaultTextOption(opt);
         doc->setTextWidth(std::max(1, width));
@@ -103,6 +103,22 @@ namespace {
             c.setPosition(images[i].pos + images[i].len, QTextCursor::KeepAnchor);
             c.insertText(QStringLiteral("[") + (alt.isEmpty() ? url : alt) + QStringLiteral("]"), link);
         }
+    }
+
+    /** @brief Room between a cell's text and its rules. */
+    constexpr qreal kCellPadX = 10;
+    constexpr qreal kCellPadY = 5;
+
+    /** @brief Space above and below a table. */
+    constexpr qreal kTableGap = 6;
+
+    QVector<QTextTable*> tablesIn(QTextFrame* frame) {
+        QVector<QTextTable*> tables;
+        for (QTextFrame* child : frame->childFrames()) {
+            if (auto* table = qobject_cast<QTextTable*>(child)) tables.append(table);
+            tables += tablesIn(child);
+        }
+        return tables;
     }
 
     void styleBlocks(QTextDocument* doc, const Style& style) {
@@ -180,28 +196,39 @@ namespace {
             fc.setCharFormat(s.format);
         }
 
-        // Tables: thin rules, some padding, and a header row that is bold
-        // all the way across, which the importer only half does.
-        for (QTextFrame* frame : doc->rootFrame()->childFrames()) {
-            auto* table = qobject_cast<QTextTable*>(frame);
-            if (!table) continue;
+        // Tables get room here and their rules in paint(), where the outline
+        // can be rounded; the header row is bold all the way across, which
+        // the importer only half does.
+        for (QTextTable* table : tablesIn(doc->rootFrame())) {
             QTextTableFormat tf = table->format();
-            tf.setBorder(1);
-            tf.setBorderBrush(style.rule);
-            tf.setBorderStyle(QTextFrameFormat::BorderStyle_Solid);
-            tf.setBorderCollapse(true);
-            tf.setCellPadding(4);
+            tf.setBorder(0);
+            tf.setBorderStyle(QTextFrameFormat::BorderStyle_None);
+            tf.setCellPadding(0);
             tf.setCellSpacing(0);
+            tf.setPadding(0);
+            tf.setTopMargin(kTableGap);
+            tf.setBottomMargin(kTableGap);
             table->setFormat(tf);
 
             QTextCharFormat bold;
             bold.setFontWeight(QFont::Bold);
-            for (int col = 0; col < table->columns(); ++col) {
-                QTextTableCell cell = table->cellAt(0, col);
-                QTextCursor cc = cell.firstCursorPosition();
-                cc.setPosition(cell.lastCursorPosition().position(), QTextCursor::KeepAnchor);
-                cc.mergeCharFormat(bold);
-            }
+            for (int row = 0; row < table->rows(); ++row)
+                for (int col = 0; col < table->columns(); ++col) {
+                    QTextTableCell cell = table->cellAt(row, col);
+                    QTextTableCellFormat cf = cell.format().toTableCellFormat();
+                    cf.setTopPadding(kCellPadY);
+                    cf.setBottomPadding(kCellPadY);
+                    cf.setLeftPadding(kCellPadX);
+                    cf.setRightPadding(kCellPadX);
+                    // Centred, so a cell of only code, which sets a shorter
+                    // line, still lines up with the rest of its row.
+                    cf.setVerticalAlignment(QTextCharFormat::AlignMiddle);
+                    cell.setFormat(cf);
+                    if (row > 0) continue;
+                    QTextCursor cc = cell.firstCursorPosition();
+                    cc.setPosition(cell.lastCursorPosition().position(), QTextCursor::KeepAnchor);
+                    cc.mergeCharFormat(bold);
+                }
         }
     }
 
@@ -577,6 +604,60 @@ namespace {
         }
         return rects;
     }
+
+    // A rounded outline, a shaded header, stripes on every other row, and
+    // rules between the cells, from where the layout put each cell's text.
+    void paintTable(QPainter* p, QTextDocument* doc, QTextTable* table, const Style& style) {
+        QAbstractTextDocumentLayout* layout = doc->documentLayout();
+        const int rows = table->rows(), cols = table->columns();
+        if (rows == 0 || cols == 0) return;
+
+        // The layout's frame rectangle is not where the table is drawn, but
+        // its width is the table's, margins included.
+        auto textRect = [&](const QTextTableCell& cell, bool last) {
+            return layout->blockBoundingRect((last ? cell.lastCursorPosition() : cell.firstCursorPosition()).block());
+        };
+        QVector<qreal> rowTop, colLeft;
+        for (int row = 0; row < rows; ++row) {
+            qreal top = textRect(table->cellAt(row, 0), false).top();
+            for (int col = 1; col < cols; ++col) top = std::min(top, textRect(table->cellAt(row, col), false).top());
+            rowTop.append(top - kCellPadY);
+        }
+        for (int col = 0; col < cols; ++col) colLeft.append(textRect(table->cellAt(0, col), false).left() - kCellPadX);
+        qreal bottom = rowTop.last();
+        for (int col = 0; col < cols; ++col) bottom = std::max(bottom, textRect(table->cellAt(rows - 1, col), true).bottom() + kCellPadY);
+        rowTop.append(bottom);
+        const QTextTableFormat tf = table->format();
+        const qreal width = layout->frameBoundingRect(table).width() - tf.leftMargin() - tf.rightMargin();
+
+        const QRectF box = QRectF(colLeft.first(), rowTop.first(), width, bottom - rowTop.first()).adjusted(0.5, 0.5, -0.5, -0.5);
+        QPainterPath outline;
+        outline.addRoundedRect(box, 6, 6);
+
+        p->save();
+        p->setClipPath(outline);
+        QColor header = style.codeBackground;
+        header.setAlpha(std::min(255, header.alpha() * 2));
+        p->fillRect(QRectF(box.left(), rowTop[0], box.width(), rowTop[1] - rowTop[0]), header);
+        for (int row = 2; row < rows; row += 2)
+            p->fillRect(QRectF(box.left(), rowTop[row], box.width(), rowTop[row + 1] - rowTop[row]), style.codeBackground);
+
+        p->setPen(QPen(style.codeBorder, 1));
+        for (int row = 2; row < rows; ++row)
+            p->drawLine(QPointF(box.left(), rowTop[row] + 0.5), QPointF(box.right(), rowTop[row] + 0.5));
+        for (int col = 1; col < cols; ++col)
+            p->drawLine(QPointF(colLeft[col] + 0.5, box.top()), QPointF(colLeft[col] + 0.5, box.bottom()));
+        if (rows > 1) {
+            p->setPen(QPen(style.rule, 1));
+            p->drawLine(QPointF(box.left(), rowTop[1] + 0.5), QPointF(box.right(), rowTop[1] + 0.5));
+        }
+        p->setClipping(false);
+
+        p->setPen(QPen(style.codeBorder, 1));
+        p->setBrush(Qt::NoBrush);
+        p->drawPath(outline);
+        p->restore();
+    }
 }
 
 Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width) {
@@ -628,6 +709,8 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
         painter->setBrush(style.codeBackground);
         painter->drawRoundedRect(box, 6, 6);
     }
+
+    for (QTextTable* table : tablesIn(built.doc->rootFrame())) paintTable(painter, built.doc.get(), table, style);
 
     // Inline code is a small pill, a little wider than its text.
     for (const Spoiler& code : built.inlineCode) {
