@@ -685,12 +685,23 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
     pendingRecoveryPhrase      = phrase;
     connectAndAuthenticate(currentServerId, currentHost, currentPort, PostHandshakeAction::SeedPhraseRecovery);}
 
-void SocketManager::sendUserManagementAction(const QString& action, const QString& userId) {
+void SocketManager::sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId) {
     if (!isConnected()) return;
     QJsonObject obj;
     obj["action"] = action;
     obj["userId"] = userId;
+    if (!roleId.isEmpty()) obj["roleId"] = roleId;
     sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendRoleManage(const QJsonObject& body) {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_ROLE_MANAGE, QJsonDocument(body).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendInviteCreate(int hours) {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_INVITE_CREATE, QJsonDocument(QJsonObject{ {"hours", hours} }).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::forgetServerIdentity(const QString &serverId) {

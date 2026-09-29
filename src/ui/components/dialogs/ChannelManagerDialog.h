@@ -16,6 +16,9 @@
 #include <QUuid>
 #include <vector>
 
+namespace synapsys::session { class ClientSession; }
+class QPushButton;
+
 /**
  * @struct Channel
  * @brief Represents a single chat channel.
@@ -54,9 +57,10 @@ public:
     /**
      * @brief Constructs the dialog.
      * @param sourceModelPtr Pointer to the source QStandardItemModel representing server data.
+     * @param session The login, whose permissions decide which buttons work.
      * @param parent Optional parent widget.
      */
-    explicit ChannelManagerDialog(QStandardItemModel *sourceModelPtr, QWidget *parent = nullptr);
+    explicit ChannelManagerDialog(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session, QWidget *parent = nullptr);
 
     /** @brief Releases the working model and the generated UI. */
     ~ChannelManagerDialog();
@@ -96,6 +100,8 @@ private:
             UpdateChannel,      ///< Rename existing channel
             DeleteChannel,      ///< Delete channel
             SetDefaultChannel,  ///< Mark channel as default
+            SetPermissions,     ///< Set one role's overwrite on a channel or category
+            ClearPermissions,   ///< Remove one role's overwrite from a channel or category
         };
 
         Type type;              ///< Operation type
@@ -103,6 +109,10 @@ private:
         uint64_t id = 0;        ///< Real server-assigned ID (0 for new items)
         QString parentId;       ///< Parent category ID for channels
         QString name;           ///< Updated name
+        bool    category = false; ///< For permission ops: whether the target is a category
+        quint64 roleId = 0;     ///< For permission ops: the role
+        quint64 allow = 0;      ///< For SetPermissions: bits allowed
+        quint64 deny = 0;       ///< For SetPermissions: bits denied
 
         /**
          * @brief Builds one operation.
@@ -131,6 +141,12 @@ private:
 
     /** @brief Original server model. */
     QStandardItemModel *sourceModel = nullptr;
+
+    /** @brief The login, for permissions and the current overwrites. */
+    synapsys::session::ClientSession* session_ = nullptr;
+
+    /** @brief Opens the overwrite editor for the selected item. */
+    QPushButton* btnPermissions_ = nullptr;
 
     /** @brief Working copy for edits. */
     QStandardItemModel *workingModel = nullptr;
@@ -224,6 +240,9 @@ private slots:
 
     /** @brief Marks the selected channel as the server's default. */
     void onSetDefault();
+
+    /** @brief Edits the overwrites of the selected channel or category. */
+    void onEditPermissions();
 
     /**
      * @brief Enables only the buttons the new selection allows.

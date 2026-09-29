@@ -1,5 +1,4 @@
 #include "MessageMarkup.h"
-#include "src/model/Role.h"
 
 #include <QRegularExpression>
 #include <QUrl>
@@ -243,11 +242,6 @@ bool mentionsEveryone(const QString& body) {
 
 bool mentionsHere(const QString& body) {
     return body.contains(QLatin1String("<@here>"));
-}
-
-bool mayMentionEveryone(const QString& authorRole) {
-    using namespace synapsys::model;
-    return roleAtLeast(roleFromString(authorRole), Role::Moderator);
 }
 
 namespace {

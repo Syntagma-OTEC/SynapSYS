@@ -57,6 +57,15 @@ void EventController::connectSignals() {
             this, &EventController::onChannelHistoryReceived);
     connect(messageController, &MessageController::userListUpdated,
             this, &EventController::onUserListUpdated);
+    connect(messageController, &MessageController::rolesReceived,
+            this, &EventController::onRolesReceived);
+    connect(messageController, &MessageController::roleManageResult,
+            uiController, &UiController::onRoleManageResult);
+    connect(messageController, &MessageController::inviteCreated,
+            uiController, &UiController::onInviteCreated);
+    connect(messageController, &MessageController::inviteCreateFailed,
+            uiController, &UiController::onInviteCreateFailed);
+    uiController->setSession(session_);
     connect(messageController, &MessageController::avatarsNeeded,
             socketManager, &SocketManager::requestAvatars);
     connect(socketManager, &SocketManager::reconnecting,
@@ -123,14 +132,12 @@ void EventController::applyIdentityToUi(const User& user) {
     auto* delegate = static_cast<UiMessageDelegate*>(
         ui->listMessages->itemDelegate());
     delegate->setCurrentUsername(user.username());
-    delegate->setCurrentRole(user.role());
 
     uiController->setCurrentUsername(user.username());
-    uiController->setCurrentRole(user.role());
     uiController->setCurrentUserId(user.userId());
     uiController->getMessageModel()->setOwnUserId(static_cast<quint64>(user.userId()));
 
-    uiController->updateAdminMenu(user);
+    uiController->updateAdminMenu();
 
     // The delegate's copies are read while painting and setting them marks
     // nothing dirty, so visible rows need an explicit repaint.
@@ -243,8 +250,9 @@ void EventController::onUserListUpdated(const QJsonObject& obj) {
 }
 
 void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
-    // The roster already carries our current role, so reading it here is what
-    // makes a demotion take the Administration menu away before a reconnect.
+    // The roster already carries our current roles, so reading them here is
+    // what makes a role taken away close the Administration menu before a
+    // reconnect. The channel tree follows on its own: the server re-sends it.
     const qint64 ownUserId = session_->user().userId();
     if (ownUserId == 0) return;
 
@@ -253,18 +261,37 @@ void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
             const QJsonObject entry = v.toObject();
             if (entry["userId"].toString().toLongLong() != ownUserId) continue;
 
+            QVector<quint64> held;
+            for (const QJsonValue& r : entry["roles"].toArray()) {
+                const quint64 id = r.toString().toULongLong();
+                if (id != 0) held.append(id);
+            }
             const QString role = entry["role"].toString();
-            if (role.isEmpty() || role == session_->user().role()) return;
+            if (held == session_->user().roles() && (role.isEmpty() || role == session_->user().role())) return;
 
             User updated = session_->user();
-            updated.setRole(role);
+            updated.setRoles(held);
+            if (!role.isEmpty()) updated.setRole(role);
             session_->setUser(updated);
             applyIdentityToUi(updated);
 
-            qDebug() << "Role changed to" << role << "- administration menu updated.";
+            qDebug() << "Roles changed to" << held << "- administration menu updated.";
             return;
         }
     }
+}
+
+void EventController::onRolesReceived(const QJsonArray& roles) {
+    QVector<model::RoleDef> parsed;
+    for (const QJsonValue& v : roles) {
+        if (!v.isObject()) continue;
+        const model::RoleDef r = model::RoleDef::fromJson(v.toObject());
+        if (r.id != 0) parsed.append(r);
+    }
+    session_->setRoles(parsed);
+    uiController->getUsersTreeModel()->setRoles(parsed);
+    uiController->getAdminUserModel()->setRoles(parsed);
+    uiController->getMessageModel()->setRoles(parsed);
 }
 
 void EventController::onSystemMessageReceived(const QString& msg) {
@@ -333,10 +360,29 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     ui->channelTree->expandAll();
 
     QHash<QString, QString> channelNames;
-    for (const auto& catVal : channelsArray)
-        for (const auto& chVal : catVal.toObject()["channels"].toArray())
-            channelNames.insert(chVal.toObject()["id"].toString(), chVal.toObject()["name"].toString());
+    QHash<quint64, quint64> permissions;
+    QHash<QString, QVector<model::Overwrite>> overwrites;
+    auto readOverwrites = [](const QJsonArray& arr) {
+        QVector<model::Overwrite> out;
+        for (const QJsonValue& v : arr) if (v.isObject()) out.append(model::Overwrite::fromJson(v.toObject()));
+        return out;
+    };
+    for (const auto& catVal : channelsArray) {
+        const QJsonObject cat = catVal.toObject();
+        const quint64 catId = cat["id"].toString().toULongLong();
+        if (catId != 0) overwrites.insert(session::ClientSession::overwriteKey(catId, true), readOverwrites(cat["overwrites"].toArray()));
+        for (const auto& chVal : cat["channels"].toArray()) {
+            const QJsonObject ch = chVal.toObject();
+            channelNames.insert(ch["id"].toString(), ch["name"].toString());
+            const quint64 chId = ch["id"].toString().toULongLong();
+            if (chId == 0) continue;
+            // What this account may do there, decided by the server with the tree.
+            permissions.insert(chId, ch["permissions"].toString().toULongLong());
+            overwrites.insert(session::ClientSession::overwriteKey(chId, false), readOverwrites(ch["overwrites"].toArray()));
+        }
+    }
     uiController->getMessageModel()->setChannelNames(channelNames);
+    session_->setChannelPermissions(permissions, overwrites);
 
     // A channel deleted while open is left unselected here; ChannelController
     // notices once the tree is in and moves on to another.

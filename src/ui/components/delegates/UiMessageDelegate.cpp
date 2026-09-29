@@ -63,8 +63,9 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
 
     if (isDmContext_) return false;   // E2E DMs: only the sender can ever remove their own message
 
-    const QString authorRoleStr = index.data(UiMessageModel::AuthorRoleRole).toString();
-    return roleCanTarget(roleFromString(currentRole_), roleFromString(authorRoleStr));
+    // The same rule the server applies: other people's messages go only
+    // where this account may manage messages.
+    return canManageMessages_;
 }
 
 bool UiMessageDelegate::canReply(const QModelIndex& index) const {
@@ -216,7 +217,7 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
 
     const bool deleted = index.data(UiMessageModel::DeletedRole).toBool();
     const QString body = deleted ? tr("label.messageDeleted") : index.data(UiMessageModel::BodyRole).toString();
-    const bool everyone = synapsys::utils::MessageMarkup::mayMentionEveryone(index.data(UiMessageModel::AuthorRoleRole).toString());
+    const bool everyone = index.data(UiMessageModel::MentionEveryoneRole).toBool();
     const MessageDocument::Style style = documentStyleFor(option, deleted);
 
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
@@ -786,7 +787,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     int y = rect.top() + padding + replyHeight;
     int headerBaselineY = y + boldMetrics.capHeight();
     painter->setFont(boldFont);
-    painter->setPen(option.palette.text().color());
+    // The author's highest coloured role colours the name, as Discord does.
+    const QColor roleColour = index.data(UiMessageModel::AuthorColorRole).value<QColor>();
+    painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
     painter->drawText(textX, headerBaselineY, username);
 
     int tsX = textX + boldMetrics.horizontalAdvance(username) + usernameTimestampGap;

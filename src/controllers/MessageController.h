@@ -159,6 +159,34 @@ namespace synapsys::controller {
         void gifSearchAvailable(bool available);
 
         /**
+         * @brief The server sent its role list, at login or because it changed.
+         * @param roles Every role, as RoleDef::toJson wrote them.
+         */
+        void rolesReceived(const QJsonArray& roles);
+
+        /**
+         * @brief The server answered a role change.
+         * @param success Whether it was applied.
+         * @param action Which change.
+         * @param roleId The role concerned, for a create the new one.
+         * @param error The translated reason when refused.
+         */
+        void roleManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
+
+        /**
+         * @brief The server minted an invite code.
+         * @param code The code to hand out.
+         * @param expiresAt When it stops working, ISO 8601.
+         */
+        void inviteCreated(const QString& code, const QString& expiresAt);
+
+        /**
+         * @brief The server refused to mint an invite code.
+         * @param error The translated reason.
+         */
+        void inviteCreateFailed(const QString& error);
+
+        /**
          * @brief Authentication failed.
          * @param error What the server said.
          */
@@ -743,6 +771,15 @@ namespace synapsys::controller {
          * @param obj The parsed payload.
          */
         void handleBulkMessagesBroadcast(const QJsonObject& obj);
+
+        /** @brief MAGIC_ROLE_LIST: the whole role list. */
+        void handleRoleList(const QJsonObject& obj);
+
+        /** @brief MAGIC_ROLE_MANAGE_RESPONSE: whether a role change was applied. */
+        void handleRoleManageResponse(const QJsonObject& obj);
+
+        /** @brief MAGIC_INVITE_CREATE_RESPONSE: a fresh invite code, or a refusal. */
+        void handleInviteCreateResponse(const QJsonObject& obj);
 
 
         /** @brief Model storing chat messages displayed in the UI. */

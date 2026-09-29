@@ -126,6 +126,10 @@ void AppController::connectSignals() {
     // --- User management: straight passthrough, no branching to do ----------
     connect(uiController, &UiController::requestUserManagementAction,
             socketManager, &SocketManager::sendUserManagementAction);
+    connect(uiController, &UiController::requestRoleManage,
+            socketManager, &SocketManager::sendRoleManage);
+    connect(uiController, &UiController::requestInviteCreate,
+            socketManager, &SocketManager::sendInviteCreate);
 
     // --- Channel controller wiring ------------------------------------------
     connect(channelController_, &ChannelController::typingResetRequested,

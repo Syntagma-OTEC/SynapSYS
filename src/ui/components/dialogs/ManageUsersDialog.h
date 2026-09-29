@@ -15,7 +15,10 @@
 
 #include "src/ui/components/models/AdminUserModel.h"
 
+namespace synapsys::session { class ClientSession; }
+
 class QButtonGroup;
+class QMenu;
 class QLabel;
 class QLineEdit;
 class QListView;
@@ -35,19 +38,19 @@ public:
     /**
      * @brief Builds the dialog around the roster model.
      * @param model The accounts to list.
-     * @param currentUserId The acting account, which cannot act on itself.
-     * @param currentUserRole The acting account's role, which gates the actions.
+     * @param session The login, whose permissions and rank gate every action.
      * @param parent Parent widget.
      */
-    explicit ManageUsersDialog(AdminUserModel* model, qint64 currentUserId, const QString& currentUserRole, QWidget* parent = nullptr);
+    explicit ManageUsersDialog(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
     signals:
         /**
          * @brief The user confirmed a moderation action.
-         * @param action Which action: promote, demote, kick, ban, unban or delete.
+         * @param action Which action: kick, ban, unban, delete, add_role or remove_role.
          * @param userId Who it is aimed at.
+         * @param roleId The role, for add_role and remove_role; empty otherwise.
          */
-        void requestUserAction(const QString& action, const QString& userId);
+        void requestUserAction(const QString& action, const QString& userId, const QString& roleId);
 
 private:
     /** @brief The accounts being listed. */
@@ -56,14 +59,11 @@ private:
     /** @brief Search and filter over model_, sorted by rank. */
     MemberFilterProxy* proxy_ = nullptr;
 
+    /** @brief The login: permissions, rank and the role list. */
+    synapsys::session::ClientSession* session_;
+
     /** @brief The acting account, which cannot act on itself. */
     qint64 currentUserId_;
-
-    /** @brief The acting account's role. */
-    QString currentUserRole_;
-
-    /** @brief True if the acting account is an administrator. */
-    bool isAdmin_ = false;
 
     /** @brief The member selected, kept by id so a roster update does not lose it. */
     qint64 selectedUserId_ = 0;
@@ -86,11 +86,16 @@ private:
     QToolButton* copyAccountId_ = nullptr;
 
     QWidget*     roleSection_   = nullptr;
-    QLabel*      roleNote_      = nullptr;
+    QWidget*     roleChips_     = nullptr;
+    QPushButton* btnAddRole_    = nullptr;
+    QMenu*       addRoleMenu_   = nullptr;
+    QWidget*     modSection_    = nullptr;
     QWidget*     dangerSection_ = nullptr;
 
-    QPushButton *btnPromote_ = nullptr, *btnDemote_ = nullptr, *btnKick_ = nullptr,
-                *btnBan_ = nullptr, *btnUnban_ = nullptr, *btnDelete_ = nullptr;
+    QPushButton *btnKick_ = nullptr, *btnBan_ = nullptr, *btnUnban_ = nullptr, *btnDelete_ = nullptr;
+
+    /** @brief Rebuilds the member's role chips and the add-role menu. */
+    void refreshRoles(const AdminUserEntry& e);
 
     /** @brief Builds the search, the chips and the list. */
     QWidget* buildListPane();
@@ -124,6 +129,7 @@ private:
     /**
      * @brief Sends an action at the selected member.
      * @param action Which action.
+     * @param roleId The role, for role actions.
      */
-    void act(const QString& action);
+    void act(const QString& action, const QString& roleId = {});
 };

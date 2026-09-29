@@ -2,20 +2,12 @@
 #include <algorithm>
 #include <QJsonDocument>
 
+using namespace synapsys::model;
+
 UsersTreeModel::UsersTreeModel(QObject* parent) : QStandardItemModel(parent) {
     setColumnCount(1);
-
-    adminLabel_ = tr("label.roleAdministrator");
-    modLabel_ = tr("label.roleModerator");
     memberLabel_ = tr("label.roleMember");
-
-    adminCategory_ = makeCategory(adminLabel_);
-    modCategory_ = makeCategory(modLabel_);
-    memberCategory_ = makeCategory(memberLabel_);
-
-    appendRow(adminCategory_);
-    appendRow(modCategory_);
-    appendRow(memberCategory_);
+    rebuild();
 }
 
 QStandardItem *UsersTreeModel::makeCategory(const QString &label) {
@@ -25,13 +17,58 @@ QStandardItem *UsersTreeModel::makeCategory(const QString &label) {
     return item;
 }
 
-QStandardItem* UsersTreeModel::categoryFor(Role role) const {
-    switch (role) {
-        case Role::Administrator: return adminCategory_;
-        case Role::Moderator: return modCategory_;
-        case Role::Member: return memberCategory_;
+void UsersTreeModel::setRoles(const QVector<RoleDef>& roles) {
+    roles_ = roles;
+    lastSignature_ = 0;
+    rebuild();
+}
+
+QColor UsersTreeModel::colorFor(const QVector<quint64>& held) const {
+    const bool owner = held.contains(kOwnerRoleId);
+    int bestPosition = -1;
+    QColor best;
+    for (const RoleDef& r : roles_) {
+        if (r.color == 0) continue;
+        if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
+        if (r.position > bestPosition) { bestPosition = r.position; best = QColor::fromRgb(r.color); }
     }
-    return memberCategory_;
+    return best;
+}
+
+QStandardItem* UsersTreeModel::groupFor(const QVector<quint64>& held) const {
+    // Highest hoisted role wins; roles_ is not trusted to be ordered.
+    int bestPosition = -1;
+    QStandardItem* best = nullptr;
+    for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
+        if (it.key() == kEveryoneRoleId || !held.contains(it.key())) continue;
+        for (const RoleDef& r : roles_) {
+            if (r.id == it.key() && r.position > bestPosition) { bestPosition = r.position; best = it.value(); }
+        }
+    }
+    return best ? best : groups_.value(kEveryoneRoleId);
+}
+
+void UsersTreeModel::rebuild() {
+    clear();
+    setColumnCount(1);
+    groups_.clear();
+
+    QVector<RoleDef> hoisted;
+    for (const RoleDef& r : roles_)
+        if (r.hoist && !r.isEveryone()) hoisted.append(r);
+    std::sort(hoisted.begin(), hoisted.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
+
+    for (const RoleDef& r : hoisted) {
+        QStandardItem* group = makeCategory(r.name);
+        groups_.insert(r.id, group);
+        appendRow(group);
+    }
+    QStandardItem* members = makeCategory(memberLabel_);
+    groups_.insert(kEveryoneRoleId, members);
+    appendRow(members);
+
+    if (!lastRoster_.isEmpty()) updateFromJson(lastRoster_);
+    else emit treeRebuilt();
 }
 
 void UsersTreeModel::updateCategoryLabel(QStandardItem* category, const QString& baseLabel) {
@@ -45,7 +82,11 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     QString username = u["username"].toString();
     if (username.isEmpty()) return;
 
-    Role role = roleFromString(u["role"].toString());
+    QVector<quint64> held;
+    for (const QJsonValue& v : u["roles"].toArray()) {
+        const quint64 id = v.toString().toULongLong();
+        if (id != 0) held.append(id);
+    }
 
     auto* item = new QStandardItem(username);
     item->setEditable(false);
@@ -56,8 +97,10 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     item->setData(static_cast<int>(status), StatusRole);
     item->setData(u["userId"].toString().toLongLong(), UserIdRole);
     item->setData(u["dmMailboxOn"].toBool(true), MailboxEnabledRole);
+    item->setData(colorFor(held), RoleColorRole);
+    item->setData(QVariant::fromValue(held), RoleIdsRole);
 
-    categoryFor(role)->appendRow(item);
+    groupFor(held)->appendRow(item);
 }
 
 void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
@@ -77,13 +120,15 @@ void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
 }
 
 void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
-    const QByteArray raw = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    QByteArray raw = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    for (const RoleDef& r : roles_) raw += QJsonDocument(r.toJson()).toJson(QJsonDocument::Compact);
     const size_t signature = qHash(raw);
-    if (signature == lastSignature_) return; // roster unchanged since last update
+    if (signature == lastSignature_) return; // roster and roles unchanged since last update
     lastSignature_ = signature;
+    lastRoster_ = obj;
 
-    for (auto* cat : {adminCategory_, modCategory_, memberCategory_})
-        cat->removeRows(0, cat->rowCount());
+    for (QStandardItem* group : std::as_const(groups_))
+        group->removeRows(0, group->rowCount());
 
     for (const auto& v : obj["activeUsers"].toArray()) {
         if (!v.isObject()) continue;
@@ -97,13 +142,12 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
         addUserRow(u, stillActive ? UserStatus::Offline : UserStatus::Banned);
     }
 
-    for (auto* cat : {adminCategory_, modCategory_, memberCategory_})
-        sortCategoryChildren(cat);
-
-    updateCategoryLabel(adminCategory_, adminLabel_);
-    updateCategoryLabel(modCategory_, modLabel_);
-    updateCategoryLabel(memberCategory_, memberLabel_);
+    for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
+        sortCategoryChildren(it.value());
+        QString label = memberLabel_;
+        for (const RoleDef& r : roles_) if (r.id == it.key()) label = r.name;
+        updateCategoryLabel(it.value(), label);
+    }
 
     emit treeRebuilt();
 }
-

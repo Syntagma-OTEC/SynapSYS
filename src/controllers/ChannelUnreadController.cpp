@@ -196,7 +196,7 @@ bool ChannelUnreadController::mentionsMe(const Message& message, bool live) cons
     const Message plain = messageController_->decryptForDisplay(message);
     if (MessageMarkup::mentions(plain.content(), me)) return true;
 
-    if (!MessageMarkup::mayMentionEveryone(message.authorRole())) return false;
+    if (!message.mentionEveryone()) return false;
     const QString body = MessageMarkup::body(plain.content());
     return MessageMarkup::mentionsEveryone(body) || (live && MessageMarkup::mentionsHere(body));
 }

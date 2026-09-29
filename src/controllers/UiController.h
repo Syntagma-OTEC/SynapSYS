@@ -22,6 +22,8 @@
 #include <QStandardItemModel>
 #include "src/model/User.h"
 #include "src/ui/components/dialogs/ManageUsersDialog.h"
+#include "src/ui/components/dialogs/RolesDialog.h"
+#include "src/ui/components/dialogs/InviteDialog.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/theme/ThemeManager.h"
@@ -39,6 +41,8 @@ QT_END_NAMESPACE
 
 class EmojiPicker;
 class MainWindow;
+
+namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
     /**
@@ -120,10 +124,10 @@ namespace synapsys::controller {
         void setCurrentUsername(const QString& u) { currentUsername_ = u; }
 
         /**
-         * @brief Records the logged-in account's role, which gates the admin menu.
-         * @param r The role name, lowercase.
+         * @brief Hands over the session whose permissions gate every administrative control.
+         * @param session The session, outliving this controller.
          */
-        void setCurrentRole(const QString& r)     { currentRole_ = r; }
+        void setSession(session::ClientSession* session);
 
         /**
          * @brief Pointer to the currently active channel manager dialog.
@@ -133,11 +137,30 @@ namespace synapsys::controller {
          */
         ChannelManagerDialog* channelManagerDialog = nullptr;
 
+        /** @brief Shows and enables the administrative actions the session's permissions allow. */
+        void updateAdminMenu();
+
         /**
-         * @brief Enables or disables administrative actions by role.
-         * @param user The authenticated account whose role decides.
+         * @brief The server answered a role change; forwarded to the roles dialog if open.
+         * @param success Whether it was applied.
+         * @param action Which change.
+         * @param roleId The role concerned.
+         * @param error The translated reason when refused.
          */
-        void updateAdminMenu(const User& user);
+        void onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
+
+        /**
+         * @brief The server minted an invite; shown in the invite dialog if open.
+         * @param code The code.
+         * @param expiresAt When it stops working.
+         */
+        void onInviteCreated(const QString& code, const QString& expiresAt);
+
+        /**
+         * @brief The server refused to mint an invite.
+         * @param error The translated reason.
+         */
+        void onInviteCreateFailed(const QString& error);
 
     public slots:
         /**
@@ -210,10 +233,23 @@ namespace synapsys::controller {
 
         /**
          * @brief The user asked for a moderation action.
-         * @param action Which action: promote, demote, kick, ban, unban or delete.
+         * @param action Which action: kick, ban, unban, delete, add_role or remove_role.
          * @param userId Who it is aimed at.
+         * @param roleId The role, for role actions; empty otherwise.
          */
-        void requestUserManagementAction(const QString& action, const QString& userId);
+        void requestUserManagementAction(const QString& action, const QString& userId, const QString& roleId);
+
+        /**
+         * @brief The user asked for a role change.
+         * @param body The request as the server reads it.
+         */
+        void requestRoleManage(const QJsonObject& body);
+
+        /**
+         * @brief The user asked for an invite code.
+         * @param hours How long it should be redeemable for.
+         */
+        void requestInviteCreate(int hours);
 
         /**
          * @brief The user asked to start a direct message.
@@ -287,8 +323,20 @@ namespace synapsys::controller {
         /** @brief Display name of the logged-in account. */
         QString currentUsername_;
 
-        /** @brief Role of the logged-in account, lowercase. */
-        QString currentRole_;
+        /** @brief The session, for permissions; null until setSession(). */
+        session::ClientSession* session_ = nullptr;
+
+        /** @brief Opens the role editor. */
+        QAction* actionManageRoles_ = nullptr;
+
+        /** @brief Opens the invite dialog. */
+        QAction* actionCreateInvite_ = nullptr;
+
+        /** @brief The roles dialog, created on first use. */
+        RolesDialog* rolesDialog_ = nullptr;
+
+        /** @brief The invite dialog, created on first use. */
+        InviteDialog* inviteDialog_ = nullptr;
 
         /** @brief Model backing the manage-users dialog. */
         AdminUserModel* adminUserModel = nullptr;
@@ -340,6 +388,12 @@ namespace synapsys::controller {
 
         /** @brief Opens the manage-users dialog. */
         void openManageUsersDialog();
+
+        /** @brief Opens the roles dialog. */
+        void openRolesDialog();
+
+        /** @brief Opens the invite dialog. */
+        void openInviteDialog();
 
         /**
          * @brief Ticks the newly applied theme in the theme menu.

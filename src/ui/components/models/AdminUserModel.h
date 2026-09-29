@@ -7,15 +7,12 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QColor>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QDateTime>
 #include <QVector>
 #include "src/model/Role.h"
-
-using synapsys::model::Role;
-using synapsys::model::roleFromString;
-using synapsys::model::roleToString;
 
 /**
  * @struct AdminUserEntry
@@ -26,7 +23,7 @@ struct AdminUserEntry {
     QString     accountId;       ///< Its user-facing account id; empty when redacted.
     QString     username;        ///< Its display name.
     QString     avatar;          ///< Its avatar as base64, once fetched; empty otherwise.
-    Role        role = Role::Member; ///< Its role in the hierarchy.
+    QVector<quint64> roles;      ///< The roles it holds, by id.
     QDateTime   createdAt;       ///< When it was created.
     bool        online = false;  ///< Whether it is currently connected.
     bool        banned = false;  ///< Whether it is banned or deactivated.
@@ -43,12 +40,14 @@ public:
     enum ExtraRoles {
         UserIdRole = Qt::UserRole + 1, ///< The account's identifier.
         AccountIdRole,                 ///< Its user-facing account id.
-        RoleFieldRole,                 ///< Its role name, lowercase.
+        TopRoleNameRole,               ///< The name of its highest role, for the pill.
         OnlineRole,                    ///< Whether it is connected.
         BannedRole,                    ///< Whether it is banned.
         CreatedAtRole,                 ///< When it was created.
         AvatarRole,                    ///< Its avatar as base64, or empty.
-        RankRole                       ///< Its role as a number, higher outranks lower.
+        RankRole,                      ///< Its highest role's position, higher outranks lower.
+        RoleColorRole,                 ///< Its highest coloured role's colour, invalid for none.
+        RoleIdsRole                    ///< The roles it holds, as a QVector<quint64>.
     };
 
     /**
@@ -83,9 +82,35 @@ public:
      * @param obj The roster as it arrived, avatars resolved.
      */
     void updateFromJson(const QJsonObject& obj);
+
+    /**
+     * @brief Replaces the role list the rank, name and colour are read from.
+     * @param roles Every role, as the server sent them.
+     */
+    void setRoles(const QVector<synapsys::model::RoleDef>& roles);
+
+    /**
+     * @brief The highest role among a set.
+     * @param held Role ids.
+     * @return The role; @everyone when none is known.
+     */
+    synapsys::model::RoleDef topRoleOf(const QVector<quint64>& held) const {
+        return synapsys::model::topRole(roles_, held, held.contains(synapsys::model::kOwnerRoleId));
+    }
+
+    /**
+     * @brief The colour of the highest coloured role among a set.
+     * @param held Role ids.
+     * @return The colour, invalid if none has one.
+     */
+    QColor colorFor(const QVector<quint64>& held) const;
+
 private:
     /** @brief Every account, in the order the roster listed them. */
     QVector<AdminUserEntry> entries_;
+
+    /** @brief Every role; see setRoles(). */
+    QVector<synapsys::model::RoleDef> roles_;
 
     /** @brief Signature of the last roster applied; see UsersTreeModel. */
     size_t lastSignature_ = 0;

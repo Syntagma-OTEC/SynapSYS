@@ -53,19 +53,19 @@ public:
     };
 
     /**
-     * @brief The pill colours for a role, from the theme's own colours.
-     * @param role The role.
+     * @brief The pill colours for a role: its own colour, or a quiet grey for one without.
+     * @param roleColour The role's colour, invalid for none.
      * @param palette The palette of the widget it is drawn on.
      * @return The colours.
      */
-    static Pill pillFor(synapsys::model::Role role, const QPalette& palette);
+    static Pill pillFor(const QColor& roleColour, const QPalette& palette);
 
     /**
      * @brief The name of a role as a pill shows it.
      * @param role The role.
-     * @return The translated name.
+     * @return The role's name, translated for the built-in @everyone.
      */
-    static QString roleName(synapsys::model::Role role);
+    static QString roleName(const synapsys::model::RoleDef& role);
 
     /**
      * @brief A member's avatar, or their initial on a colour of their own if they have none.

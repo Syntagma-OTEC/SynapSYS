@@ -1,16 +1,27 @@
 #include "ChannelManagerDialog.h"
+#include "ChannelPermissionsDialog.h"
+#include "src/session/ClientSession.h"
 #include <QInputDialog>
+#include <QPushButton>
 #include <QMessageBox>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QUuid>
+#include <algorithm>
 
-ChannelManagerDialog::ChannelManagerDialog(QStandardItemModel *sourceModelPtr, QWidget *parent)
+ChannelManagerDialog::ChannelManagerDialog(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session, QWidget *parent)
     : QDialog(parent)
     , ui(new Ui::ChannelManagerDialog)
-    , sourceModel(sourceModelPtr) {
+    , sourceModel(sourceModelPtr)
+    , session_(session) {
     ui->setupUi(this);
+
+    // Beside the edit and delete buttons: who may do what in the selected item.
+    btnPermissions_ = new QPushButton(tr("button.permissions"), this);
+    if (QBoxLayout* row = qobject_cast<QBoxLayout*>(ui->btnDelete->parentWidget()->layout()))
+        row->insertWidget(row->indexOf(ui->btnDelete) + 1, btnPermissions_);
+    connect(btnPermissions_, &QPushButton::clicked, this, &ChannelManagerDialog::onEditPermissions);
 
     workingModel = new QStandardItemModel(this);
     workingModel->setColumnCount(1);
@@ -257,12 +268,55 @@ void ChannelManagerDialog::onSetDefault() {
 }
 
 void ChannelManagerDialog::onCurrentChanged(const QModelIndex &current, const QModelIndex &) {
+    using namespace synapsys::model;
     bool hasSel = current.isValid();
     bool isCat  = hasSel && !current.parent().isValid();
+    const bool structure = session_ && session_->can(ManageChannels);
+    const bool permissions = session_ && session_->can(ManagePermissions);
+    // Overwrites attach to a real id; a channel not yet created has none.
+    const bool real = hasSel && !isTempId(getItemIdString(workingModel->itemFromIndex(current)));
 
-    ui->btnAddChannel->setEnabled(isCat);
-    ui->btnEdit->setEnabled(hasSel);
-    ui->btnDelete->setEnabled(hasSel);
+    ui->btnAddCategory->setEnabled(structure);
+    ui->btnAddChannel->setEnabled(structure && isCat);
+    ui->btnEdit->setEnabled(structure && hasSel);
+    ui->btnDelete->setEnabled(structure && hasSel);
+    btnPermissions_->setEnabled(permissions && real);
+}
+
+void ChannelManagerDialog::onEditPermissions() {
+    QModelIndex idx = ui->tree->currentIndex();
+    if (!idx.isValid() || !session_) return;
+    QStandardItem* item = workingModel->itemFromIndex(idx);
+    const QString idStr = getItemIdString(item);
+    if (idStr.isEmpty() || isTempId(idStr)) return;
+
+    const bool isCat = !item->parent();
+    const quint64 id = idStr.toULongLong();
+
+    // Edits made here earlier in this dialog show as the starting point.
+    QVector<synapsys::model::Overwrite> current = session_->overwritesFor(id, isCat);
+    for (const Operation& op : operations) {
+        if ((op.type != Operation::Type::SetPermissions && op.type != Operation::Type::ClearPermissions) || op.id != id || op.category != isCat) continue;
+        current.erase(std::remove_if(current.begin(), current.end(), [&](const synapsys::model::Overwrite& w) { return w.roleId == op.roleId; }), current.end());
+        if (op.type == Operation::Type::SetPermissions) current.append({ op.roleId, op.allow, op.deny });
+    }
+
+    ChannelPermissionsDialog dialog(session_, item->text(), current, this);
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    for (const ChannelPermissionsDialog::Change& c : dialog.changes()) {
+        // The last word on a role wins, so an earlier op on the same one goes.
+        operations.erase(std::remove_if(operations.begin(), operations.end(), [&](const Operation& op) {
+            return (op.type == Operation::Type::SetPermissions || op.type == Operation::Type::ClearPermissions)
+                && op.id == id && op.category == isCat && op.roleId == c.roleId;
+        }), operations.end());
+        Operation op(c.cleared ? Operation::Type::ClearPermissions : Operation::Type::SetPermissions, QString{}, id);
+        op.category = isCat;
+        op.roleId = c.roleId;
+        op.allow = c.allow;
+        op.deny = c.deny;
+        operations.push_back(op);
+    }
 }
 
 bool ChannelManagerDialog::hasMeaningfulChanges() const {
@@ -284,8 +338,19 @@ QByteArray ChannelManagerDialog::buildBatchUpdatePayload() const {
         case Operation::Type::UpdateChannel:        typeStr = "update_channel";  break;
         case Operation::Type::DeleteChannel:        typeStr = "delete_channel";  break;
         case Operation::Type::SetDefaultChannel:    typeStr = "set_default_channel"; break;
+        case Operation::Type::SetPermissions:       typeStr = "set_permissions"; break;
+        case Operation::Type::ClearPermissions:     typeStr = "clear_permissions"; break;
         }
         obj["type"] = typeStr;
+
+        if (op.type == Operation::Type::SetPermissions || op.type == Operation::Type::ClearPermissions) {
+            obj["kind"] = op.category ? "category" : "channel";
+            obj["roleId"] = QString::number(op.roleId);
+            if (op.type == Operation::Type::SetPermissions) {
+                obj["allow"] = QString::number(op.allow);
+                obj["deny"]  = QString::number(op.deny);
+            }
+        }
 
         // Send client_id for creates
         if ((op.type == Operation::Type::CreateCategory ||

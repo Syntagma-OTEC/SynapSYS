@@ -8,6 +8,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/dialogs/ChannelManagerDialog.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/utils/NCCrypt.h"
 #include "ui_mainwindow.h"
 
@@ -64,6 +65,10 @@ void ChannelController::connectSignals() {
 
     connect(uiController_, &UiController::requestChannelUpdate,
             this, &ChannelController::handleChannelsUpdate);
+
+    // A role change, or a new tree, changes what the open channel allows.
+    connect(session_, &session::ClientSession::permissionsChanged,
+            this, &ChannelController::applyChannelPermissions);
 
     connect(uiController_, &UiController::bulkDeleteMessagesRequested,
         this, &ChannelController::handleBulkDeleteMessages);
@@ -169,14 +174,31 @@ void ChannelController::onChannelSelected(
     }
     uiController_->getMessageModel()->setRepliesResolveLocally(false);
     emit typingResetRequested();
-    ui_->inputMessage->setEnabled(true);
-    ui_->inputMessage->setPlaceholderText(
-        QCoreApplication::translate("AppController", "placeholder.messageInput.text")
-    );
+    applyChannelPermissions();
     messageController_->setCurrentChannelId(QString::number(session_->currentChannelId()));
     uiController_->getMessageModel()->clear();
     emit composerResetRequested();
     loadMessagesForChannel(newId);
+}
+
+void ChannelController::applyChannelPermissions() {
+    using namespace model;
+    // DMs are not channels; their composer is the DM controller's.
+    if (!session_->currentDmPeerId().isEmpty()) return;
+    const quint64 channel = session_->currentChannelId();
+    auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    if (channel == 0) {
+        delegate->setCanManageMessages(false);
+        return;
+    }
+    const bool send = session_->canIn(channel, SendMessages);
+    ui_->inputMessage->setEnabled(send);
+    ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
+        send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
+    if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
+        edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
+    delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));
+    ui_->listMessages->viewport()->update();
 }
 
 void ChannelController::resetToNoChannelState() {
@@ -187,6 +209,7 @@ void ChannelController::resetToNoChannelState() {
     ui_->listMessages->viewport()->update();
     ui_->inputMessage->setEnabled(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
+    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageMessages(false);
     ui_->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInputNoChannel.text")
     );

@@ -1,22 +1,23 @@
 /**
  * @file UsersTreeModel.h
- * @brief Model behind the users tree, grouped by role.
+ * @brief Model behind the users tree, grouped by hoisted role.
  * @author SashexSRB
+ *
+ * One group per role that asks to be shown separately, highest first, and a
+ * plain members group for everyone else, the way Discord lists a server.
  */
 
 #pragma once
 
+#include <QColor>
 #include <QStandardItemModel>
 #include <QJsonObject>
 #include <QJsonArray>
 #include "src/model/Role.h"
 
-using synapsys::model::Role;
-using synapsys::model::roleFromString;
-
 /**
  * @class UsersTreeModel
- * @brief Builds one category per role and files every user under theirs.
+ * @brief Builds one category per hoisted role and files every user under their highest.
  */
 class UsersTreeModel : public QStandardItemModel {
     Q_OBJECT
@@ -29,6 +30,8 @@ public:
         StatusRole,                      ///< Their presence, as a UserStatus.
         UserIdRole,                      ///< Their user id.
         MailboxEnabledRole,              ///< Whether they accept offline messages.
+        RoleColorRole,                   ///< Their highest coloured role's colour, invalid for none.
+        RoleIdsRole,                     ///< The roles they hold, as a QVector<quint64>.
     };
 
     /** @brief How a user is shown in the tree. */
@@ -39,10 +42,16 @@ public:
     };
 
     /**
-     * @brief Builds the model with its three empty categories.
+     * @brief Builds the model with only the members group.
      * @param parent Qt parent object.
      */
     explicit UsersTreeModel(QObject *parent = nullptr);
+
+    /**
+     * @brief Replaces the role list the groups are built from and rebuilds.
+     * @param roles Every role, as the server sent them.
+     */
+    void setRoles(const QVector<synapsys::model::RoleDef>& roles);
 
     /**
      * @brief Rebuilds the tree from a roster broadcast.
@@ -50,31 +59,32 @@ public:
      */
     void updateFromJson(const QJsonObject& userObj);
 
+    /**
+     * @brief The colour of a user's highest coloured role.
+     * @param held The roles they hold.
+     * @return The colour, invalid if none has one.
+     */
+    QColor colorFor(const QVector<quint64>& held) const;
+
 signals:
     /** @brief The tree was rebuilt, so views should restore their expansion state. */
     void treeRebuilt();
 
 private:
-    /** @brief The administrators category. */
-    QStandardItem* adminCategory_ = nullptr;
+    /** @brief Every role, highest first; see setRoles(). */
+    QVector<synapsys::model::RoleDef> roles_;
 
-    /** @brief The moderators category. */
-    QStandardItem* modCategory_ = nullptr;
+    /** @brief The last roster applied, kept to rebuild when the roles change. */
+    QJsonObject lastRoster_;
 
-    /** @brief The members category. */
-    QStandardItem* memberCategory_ = nullptr;
+    /** @brief The group each hoisted role fills, by role id; kEveryoneRoleId for the members group. */
+    QHash<quint64, QStandardItem*> groups_;
 
-    /** @brief Untranslated label for the administrators category. */
-    QString adminLabel_;
-
-    /** @brief Untranslated label for the moderators category. */
-    QString modLabel_;
-
-    /** @brief Untranslated label for the members category. */
+    /** @brief Untranslated label for the members group. */
     QString memberLabel_;
 
     /**
-     * @brief Signature of the last roster applied.
+     * @brief Signature of the last roster and role list applied.
      *
      * The roster arrives often with nothing changed, so an unchanged signature
      * skips the whole rebuild, sort and relayout.
@@ -83,27 +93,30 @@ private:
 
     /**
      * @brief Builds one category row.
-     * @param label The category's untranslated name.
+     * @param label The category's name.
      * @return The new item, owned by the model.
      */
     QStandardItem* makeCategory(const QString& label);
 
+    /** @brief Rebuilds the groups from roles_, then refiles lastRoster_. */
+    void rebuild();
+
     /**
-     * @brief The category a role belongs in.
-     * @param role The role to place.
-     * @return The category item.
+     * @brief The group a user belongs in: their highest hoisted role's, or the members group.
+     * @param held The roles they hold.
+     * @return The group item.
      */
-    QStandardItem* categoryFor(Role role) const;
+    QStandardItem* groupFor(const QVector<quint64>& held) const;
 
     /**
      * @brief Rewrites a category's label with its current member count.
      * @param category The category to relabel.
-     * @param baseLabel Its untranslated name.
+     * @param baseLabel Its name.
      */
     void updateCategoryLabel(QStandardItem* category, const QString& baseLabel);
 
     /**
-     * @brief Adds one user row under the category their role calls for.
+     * @brief Adds one user row under the group their roles call for.
      * @param userObj The user as the roster listed them.
      * @param status How they should be shown.
      */

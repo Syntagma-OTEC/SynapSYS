@@ -160,6 +160,14 @@ private:
     /** @brief Clears the message view and disables the composer. */
     void resetToNoChannelState();
 
+    /**
+     * @brief Applies what the account may do in the open channel to the composer and the view.
+     *
+     * Sending, attaching and deleting other people's messages each follow a
+     * channel permission the server sent with the tree.
+     */
+    void applyChannelPermissions();
+
     /** @brief Asks the server for reply parents that are neither loaded nor already asked for. */
     void requestMissingReplyParents();
 

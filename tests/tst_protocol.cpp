@@ -25,6 +25,7 @@
 #include "support/FakeKlipy.h"
 
 #include "src/network/SecureProtocol.h"
+#include "src/model/Role.h"
 #include "src/utils/DmRatchet.h"
 
 #include <sodium.h>
@@ -72,6 +73,9 @@ private:
     QString channelId_;     ///< A channel created by the channel case.
     QString messageId_;     ///< A message sent by the chat case.
 
+    QString ownerPass_;     ///< The owner's password once the bootstrap case chose one.
+    QString ownerId_;       ///< The owner's user id, from its first login.
+
     /**
      * @brief Skips or fails the current case when there is no usable server.
      *
@@ -95,6 +99,40 @@ private:
         }
         client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass} });
         return client.await(MAGIC_LOGIN_RESPONSE, out);
+    }
+
+    /** @brief Logs in as the bootstrapped owner, once the bootstrap case chose its password. */
+    bool loginOwner(ProtocolClient& client, Frame* out) {
+        if (ownerPass_.isEmpty()) return false;
+        return login(client, QStringLiteral("admin"), ownerPass_, out);
+    }
+
+    /** @brief The id of a role by name, from a login response or a role list. */
+    static QString roleIdNamed(const QJsonObject& payload, const QString& name) {
+        for (const QJsonValue& v : payload.value("roles").toArray())
+            if (v.toObject().value("name").toString() == name) return v.toObject().value("id").toString();
+        return QString();
+    }
+
+    /**
+     * @brief Gives or takes a role as the owner, over the protocol.
+     *
+     * The server keeps roles in memory, so the only way to grant one the
+     * server will honour is the way a client does it.
+     */
+    bool changeRole(const QString& userId, const QString& roleName, bool add, QString* why = nullptr) {
+        ProtocolClient owner;
+        Frame login;
+        if (!loginOwner(owner, &login) || login.status != 0) { if (why) *why = QStringLiteral("owner login failed"); return false; }
+        const QString roleId = roleIdNamed(login.payload, roleName);
+        if (roleId.isEmpty()) { if (why) *why = QStringLiteral("no role named ") + roleName; return false; }
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_USER_MGMT_ACTION, { {"action", add ? QStringLiteral("add_role") : QStringLiteral("remove_role")},
+                                              {"userId", userId}, {"roleId", roleId} });
+        Frame f;
+        if (!owner.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f)) { if (why) *why = QStringLiteral("no answer"); return false; }
+        if (f.status != 0) { if (why) *why = f.payload.value("error").toString(); return false; }
+        return true;
     }
 
     /**
@@ -578,6 +616,55 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
     }
 
+    // --- The bootstrapped owner, before anything needs a role granted ---
+
+    void theBootstrappedOwnerMustSetAPasswordFirst() {
+        REQUIRE_SERVER();
+
+        // The server created the owner on its first run and printed the
+        // one-time password to its console, which the fixture captured.
+        static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
+        const QRegularExpressionMatch m = pattern.match(server_.serverOutput());
+        QVERIFY2(m.hasMatch(), "no owner one-time password in the server output");
+        const QString oneTime = m.captured(1);
+
+        ProtocolClient owner;
+        Frame login;
+        QVERIFY(this->login(owner, QStringLiteral("admin"), sha256Hex(oneTime), &login));
+        QCOMPARE(login.status, quint8(0));
+        QVERIFY2(login.payload.value("user").toObject().value("mustChangePassword").toBool(),
+                 "the owner was not told to change its password");
+        QCOMPARE(login.payload.value("user").toObject().value("role").toString(), QStringLiteral("Owner"));
+        // The owner role is held, and it is everything.
+        const QJsonArray held = login.payload.value("user").toObject().value("roles").toArray();
+        QVERIFY(held.contains(QJsonValue(QString::number(synapsys::model::kOwnerRoleId))));
+        QCOMPARE(login.payload.value("permissions").toString(), QString::number(synapsys::model::kAllPermissions));
+        QCOMPARE(roleIdNamed(login.payload, QStringLiteral("Owner")), QString::number(synapsys::model::kOwnerRoleId));
+        ownerId_ = login.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(!ownerId_.isEmpty());
+        owner.collect(400); owner.forget();
+
+        // Nothing else works yet.
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("hello there")}, {"channelId", QStringLiteral("1")} });
+        Frame refused;
+        QVERIFY2(owner.await(MAGIC_ERROR, &refused), "the owner was allowed to chat before setting a password");
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("PASSWORD_CHANGE_REQUIRED"));
+
+        // Choosing a password clears the requirement.
+        owner.send(MAGIC_UPDATE, { {"current", sha256Hex(oneTime)}, {"new", sha256Hex("owner-chose-this")} });
+        Frame updated;
+        QVERIFY(owner.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QVERIFY(!updated.payload.value("user").toObject().value("mustChangePassword").toBool());
+        ownerPass_ = sha256Hex("owner-chose-this");
+        owner.collect(300); owner.forget();
+
+        owner.send(MAGIC_TYPING_START, { {"channelId", QStringLiteral("1")} });
+        for (const Frame& f : owner.collect(500))
+            QVERIFY2(!(f.magic == MAGIC_ERROR && f.payload.value("error").toString() == QLatin1String("PASSWORD_CHANGE_REQUIRED")),
+                     "still gated after the password was set");
+    }
+
     // --- MAGIC_CHANNEL_UPDATE / MAGIC_CHANNEL_RESPONSE ---
 
     void channelBatchIsRefusedForAMember() {
@@ -602,8 +689,9 @@ private slots:
 
     void channelBatchCreatesACategoryAndChannel() {
         REQUIRE_SERVER();
-        QVERIFY2(server_.setRole(userA_, QStringLiteral("administrator")),
-                 "could not grant administrator to the test account");
+        // Alice becomes an administrator the way a client would make her one.
+        QString why;
+        QVERIFY2(changeRole(idA_, QStringLiteral("Administrator"), true, &why), qPrintable(why));
 
         // Someone who only completed the handshake, and a member who logged in.
         ProtocolClient stranger;
@@ -672,7 +760,8 @@ private slots:
         QVERIFY(!f.payload.value("success").toBool());
 
         // Back to a member, so nothing after this runs with more than it had.
-        QVERIFY(server_.setRole(userA_, QStringLiteral("member")));
+        QString why;
+        QVERIFY2(changeRole(idA_, QStringLiteral("Administrator"), false, &why), qPrintable(why));
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
@@ -1011,6 +1100,333 @@ private slots:
         Frame stop;
         QVERIFY(b.await(MAGIC_TYPING_INDICATOR, &stop));
         QCOMPARE(stop.payload.value("isTyping").toBool(), false);
+    }
+
+
+    // -----------------------------------------------------------------------
+    // Roles and permissions: MAGIC_ROLE_MANAGE, MAGIC_ROLE_LIST, overwrites,
+    // MAGIC_USER_MGMT_ACTION rank rules, MAGIC_INVITE_CREATE
+    // -----------------------------------------------------------------------
+
+    void aliceIsAnAdministratorForTheRoleCases() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        QString why;
+        QVERIFY2(changeRole(idA_, QStringLiteral("Administrator"), true, &why), qPrintable(why));
+    }
+
+    void loginCarriesTheRolesAndTheirPermissions() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+
+        ProtocolClient b;
+        Frame login;
+        QVERIFY(this->login(b, userB_, passB_, &login));
+        QCOMPARE(login.status, quint8(0));
+
+        // The seeded roles, and what a plain member is left with.
+        QCOMPARE(roleIdNamed(login.payload, QStringLiteral("@everyone")), QString::number(kEveryoneRoleId));
+        QCOMPARE(roleIdNamed(login.payload, QStringLiteral("Owner")), QString::number(kOwnerRoleId));
+        QVERIFY(!roleIdNamed(login.payload, QStringLiteral("Administrator")).isEmpty());
+        QVERIFY(!roleIdNamed(login.payload, QStringLiteral("Moderator")).isEmpty());
+        QCOMPARE(login.payload.value("permissions").toString(), QString::number(kEveryoneDefault));
+        QVERIFY(login.payload.value("user").toObject().value("roles").toArray().isEmpty());
+        QCOMPARE(login.payload.value("user").toObject().value("role").toString(), QStringLiteral("@everyone"));
+
+        // Every channel in the tree says what this account may do there.
+        for (const QJsonValue& cat : login.payload.value("channels").toArray())
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray()) {
+                const quint64 perms = ch.toObject().value("permissions").toString().toULongLong();
+                QVERIFY(hasPermission(perms, ViewChannel));
+                QVERIFY(!hasPermission(perms, ManageMessages));
+            }
+    }
+
+    void aMemberCannotCreateRolesOrInvites() {
+        REQUIRE_SERVER();
+
+        ProtocolClient b;
+        Frame ignored;
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        b.collect(400); b.forget();
+
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Sneaky")},
+                                    {"permissions", QString::number(synapsys::model::Administrator)} });
+        Frame f;
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        b.send(MAGIC_INVITE_CREATE, { {"hours", 24} });
+        QVERIFY(b.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
+    void rolesAreBoundedByWhatTheActorHoldsAndOutranks() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, b;
+        Frame login, ignored;
+        QVERIFY(loginOwner(owner, &login));
+        QVERIFY(this->login(b, userB_, passB_, &ignored));
+        owner.collect(400); owner.forget();
+        b.collect(400); b.forget();
+
+        // The owner creates a staff role and a lower crew role; every logged-in
+        // client hears about both.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Staff")},
+                                        {"permissions", QString::number(ManageRoles | KickMembers)}, {"hoist", true} });
+        Frame made;
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QCOMPARE(made.status, quint8(0));
+        const QString staffId = made.payload.value("roleId").toString();
+        QVERIFY(!staffId.isEmpty());
+        Frame list;
+        QVERIFY2(b.await(MAGIC_ROLE_LIST, &list), "a member never heard of the new role");
+        QCOMPARE(roleIdNamed(list.payload, QStringLiteral("Staff")), staffId);
+        b.collect(300); b.forget();
+
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Crew")},
+                                        {"permissions", QString::number(0)} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QCOMPARE(made.status, quint8(0));
+        const QString crewId = made.payload.value("roleId").toString();
+        owner.collect(300); owner.forget();
+        b.collect(300); b.forget();
+
+        // A role with the same name, in any case, is refused.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("staff")}, {"permissions", "0"} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QCOMPARE(made.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
+
+        // Bob becomes staff and is told so on his live connection.
+        QString why;
+        QVERIFY2(changeRole(idB_, QStringLiteral("Staff"), true, &why), qPrintable(why));
+        Frame roster;
+        QVERIFY(b.await(MAGIC_USER_LIST_UPDATE, &roster));
+        b.collect(300); b.forget();
+
+        // Staff may create roles, but only out of what staff holds.
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Bouncers")},
+                                    {"permissions", QString::number(BanMembers)} });
+        Frame f;
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", crewId},
+                                    {"permissions", QString::number(Administrator)} });
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+        b.collect(200); b.forget();
+
+        // Nor may staff touch a role at or above their own, the owner role least of all.
+        const QString adminId = roleIdNamed(login.payload, QStringLiteral("Administrator"));
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", adminId} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idA_}, {"roleId", staffId} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", QString::number(kOwnerRoleId)} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", QString::number(kOwnerRoleId)} });
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", staffId},
+                                    {"permissions", QString::number(ManageRoles | KickMembers | BanMembers)} });
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.collect(200); b.forget();
+
+        // Reordering trades slots among the roles listed; listing only the
+        // crew role cannot lift it past staff, let alone the administrators.
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ crewId }} });
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(b.await(MAGIC_ROLE_LIST, &list));
+        {
+            int crewPos = -1, staffPos = -1;
+            for (const QJsonValue& v : list.payload.value("roles").toArray()) {
+                const QJsonObject r = v.toObject();
+                if (r.value("id").toString() == crewId)  crewPos  = r.value("position").toInt();
+                if (r.value("id").toString() == staffId) staffPos = r.value("position").toInt();
+            }
+            QVERIFY2(crewPos >= 0 && staffPos >= 0 && crewPos < staffPos, "a reorder lifted a role above the one who moved it");
+        }
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ crewId, adminId }} });
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.collect(300); b.forget();
+
+        // The crew role is below staff, so staff may hand it out and take it back.
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", crewId} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("remove_role")}, {"userId", idB_}, {"roleId", crewId} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        b.collect(300); b.forget();
+
+        // Kicking needs the permission and the rank: an administrator is above
+        // staff, and nobody is above the owner.
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("kick")}, {"userId", idA_} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("kick")}, {"userId", ownerId_} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
+        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("ban")}, {"userId", idA_} });
+        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Even an administrator cannot act on the owner.
+        ProtocolClient a;
+        QVERIFY(this->login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+        a.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("ban")}, {"userId", ownerId_} });
+        QVERIFY(a.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
+
+        // Back to a plain member; the roles go with their holders' rights.
+        QVERIFY2(changeRole(idB_, QStringLiteral("Staff"), false, &why), qPrintable(why));
+        owner.collect(300); owner.forget();
+        for (const QString& id : { staffId, crewId }) {
+            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", id} });
+            QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+            QCOMPARE(f.status, quint8(0));
+        }
+        b.collect(300); b.forget();
+        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Again")}, {"permissions", "0"} });
+        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
+    void aHiddenChannelIsNeitherListedNorHeard() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        auto listed = [this](const Frame& tree) {
+            for (const QJsonValue& cat : tree.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == channelId_) return true;
+            return false;
+        };
+
+        // Alice, an administrator, hides the channel from @everyone.
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "set_permissions"}, {"id", channelId_}, {"kind", "channel"},
+                                {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        a.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+        Frame f;
+        QVERIFY(a.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        Frame bobTree, aliceTree;
+        QVERIFY2(b.await(MAGIC_CHANNEL_STRUCTURE, &bobTree), "Bob never got a new tree");
+        QVERIFY2(!listed(bobTree), "the hidden channel is still in Bob's tree");
+        QVERIFY(a.await(MAGIC_CHANNEL_STRUCTURE, &aliceTree));
+        QVERIFY2(listed(aliceTree), "an administrator lost sight of the channel");
+        a.collect(300); a.forget();
+        b.collect(300); b.forget();
+
+        // What is said there stays there.
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("not for bob")}, {"channelId", channelId_} });
+        for (const Frame& heard : b.collect(1200))
+            QVERIFY2(!(heard.magic == MAGIC_CHAT_MESSAGE
+                       && heard.payload.value("message").toObject().value("channelId").toString() == channelId_),
+                     "a message from a hidden channel reached someone who cannot see it");
+        b.forget();
+
+        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 10} });
+        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("let me in")}, {"channelId", channelId_} });
+        QVERIFY(b.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.collect(200); b.forget();
+
+        // A member cannot lift what was set, and the setting itself is bounded
+        // by what the setter holds.
+        QJsonArray lift;
+        lift.append(QJsonObject{ {"type", "clear_permissions"}, {"id", channelId_}, {"kind", "channel"},
+                                 {"roleId", QString::number(kEveryoneRoleId)} });
+        b.send(MAGIC_CHANNEL_UPDATE, { {"ops", lift} });
+        QVERIFY(b.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        a.send(MAGIC_CHANNEL_UPDATE, { {"ops", lift} });
+        QVERIFY(a.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &bobTree));
+        QVERIFY2(listed(bobTree), "the channel did not come back once the overwrite was cleared");
+    }
+
+    void everyoneMentionsAreStampedByPermission() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        // A plain member's @everyone is just a word; an administrator's pings.
+        b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("@everyone look")}, {"channelId", channelId_} });
+        Frame fromBob;
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &fromBob));
+        QVERIFY(!fromBob.payload.value("message").toObject().value("mentionEveryone").toBool());
+        // Bob's own echo, out of the way before Alice's message is waited for.
+        b.collect(400); b.forget();
+
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("@everyone look")}, {"channelId", channelId_} });
+        Frame fromAlice;
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &fromAlice));
+        QVERIFY(fromAlice.payload.value("message").toObject().value("mentionEveryone").toBool());
+        QCOMPARE(fromAlice.payload.value("message").toObject().value("authorRole").toString(), QStringLiteral("Administrator"));
+    }
+
+    void aliceIsAMemberAgain() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        QString why;
+        QVERIFY2(changeRole(idA_, QStringLiteral("Administrator"), false, &why), qPrintable(why));
+    }
+
+    void invitesAreMintedByWhoeverMayCreateThem() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame ignored;
+        QVERIFY(loginOwner(owner, &ignored));
+        owner.collect(400); owner.forget();
+
+        owner.send(MAGIC_INVITE_CREATE, { {"hours", 100000} });
+        Frame f;
+        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        owner.send(MAGIC_INVITE_CREATE, { {"hours", 2} });
+        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(!f.payload.value("code").toString().isEmpty());
+        const QDateTime expires = QDateTime::fromString(f.payload.value("expiresAt").toString(), Qt::ISODate);
+        QVERIFY(expires.isValid());
+        QVERIFY(qAbs(expires.secsTo(QDateTime::currentDateTimeUtc().addSecs(2 * 3600))) < 120);
     }
 
     // -----------------------------------------------------------------------
@@ -1636,45 +2052,6 @@ private slots:
         QVERIFY2(raw.state() != QAbstractSocket::ConnectedState, "junk before the handshake was buffered rather than refused");
     }
 
-    void theBootstrappedOwnerMustSetAPasswordFirst() {
-        REQUIRE_SERVER();
-
-        // The server created the owner on its first run and printed the
-        // one-time password to its console, which the fixture captured.
-        static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
-        const QRegularExpressionMatch m = pattern.match(server_.serverOutput());
-        QVERIFY2(m.hasMatch(), "no owner one-time password in the server output");
-        const QString oneTime = m.captured(1);
-
-        ProtocolClient owner;
-        Frame login;
-        QVERIFY(this->login(owner, QStringLiteral("admin"), sha256Hex(oneTime), &login));
-        QCOMPARE(login.status, quint8(0));
-        QVERIFY2(login.payload.value("user").toObject().value("mustChangePassword").toBool(),
-                 "the owner was not told to change its password");
-        QCOMPARE(login.payload.value("user").toObject().value("role").toString(), QStringLiteral("administrator"));
-        owner.collect(400); owner.forget();
-
-        // Nothing else works yet.
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("hello there")}, {"channelId", QStringLiteral("1")} });
-        Frame refused;
-        QVERIFY2(owner.await(MAGIC_ERROR, &refused), "the owner was allowed to chat before setting a password");
-        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("PASSWORD_CHANGE_REQUIRED"));
-
-        // Choosing a password clears the requirement.
-        owner.send(MAGIC_UPDATE, { {"current", sha256Hex(oneTime)}, {"new", sha256Hex("owner-chose-this")} });
-        Frame updated;
-        QVERIFY(owner.await(MAGIC_UPDATE_RESPONSE, &updated));
-        QCOMPARE(updated.status, quint8(0));
-        QVERIFY(!updated.payload.value("user").toObject().value("mustChangePassword").toBool());
-        owner.collect(300); owner.forget();
-
-        owner.send(MAGIC_TYPING_START, { {"channelId", QStringLiteral("1")} });
-        for (const Frame& f : owner.collect(500))
-            QVERIFY2(!(f.magic == MAGIC_ERROR && f.payload.value("error").toString() == QLatin1String("PASSWORD_CHANGE_REQUIRED")),
-                     "still gated after the password was set");
-    }
-
     void theOwnerProvisionsRecoveryAfterThePasswordChange() {
         REQUIRE_SERVER();
 
@@ -1682,7 +2059,7 @@ private slots:
         // the client supplies both once it holds a password of its own.
         ProtocolClient owner;
         Frame login;
-        QVERIFY(this->login(owner, QStringLiteral("admin"), sha256Hex("owner-chose-this"), &login));
+        QVERIFY(loginOwner(owner, &login));
         QCOMPARE(login.status, quint8(0));
         const QString accountId = login.payload.value("user").toObject().value("accountId").toString();
         QVERIFY2(!accountId.isEmpty(), "no account id in the owner's login response");
@@ -1702,7 +2079,7 @@ private slots:
         QVERIFY(refused.status != 0);
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
 
-        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", sha256Hex("owner-chose-this")}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
+        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", ownerPass_}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
         Frame issued;
         QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &issued));
         QCOMPARE(issued.status, quint8(0));
@@ -1736,6 +2113,7 @@ private slots:
         Frame relogin;
         QVERIFY(this->login(again, QStringLiteral("admin"), sha256Hex("owner-recovered"), &relogin));
         QCOMPARE(relogin.status, quint8(0));
+        ownerPass_ = sha256Hex("owner-recovered");
     }
 
     void dmMessageWithoutAnAcceptedSessionIsRefused() {

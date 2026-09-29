@@ -48,9 +48,11 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     // right(), not width(): the row does not necessarily start at x = 0, and
     // subtracting an absolute x from a width collapses the rectangle when it does not.
     QRect textRect(textX, rect.top() - 2, rect.right() - textX - 24, rect.height());
+    // The highest coloured role colours the name, as Discord does.
+    const QColor roleColour = index.data(UsersTreeModel::RoleColorRole).value<QColor>();
     painter->setPen(option.state & QStyle::State_Selected
         ? option.palette.highlightedText().color()
-        : option.palette.text().color());
+        : roleColour.isValid() ? roleColour : option.palette.text().color());
     painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, username);
 
     const int dotDiameter = 10;

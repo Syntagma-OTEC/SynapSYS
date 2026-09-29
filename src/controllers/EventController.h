@@ -157,6 +157,7 @@ namespace synapsys::controller {
          * @param obj The roster as it arrived.
          */
         void onUserListUpdated(const QJsonObject& obj);
+
         /**
          * @brief Picks our own entry out of the roster and applies a role change.
          *
@@ -166,6 +167,12 @@ namespace synapsys::controller {
          * @param obj The roster as it arrived.
          */
         void applyOwnRoleFromUserList(const QJsonObject& obj);
+
+        /**
+         * @brief Stores the role list in the session and the models that colour by it.
+         * @param roles Every role, as RoleDef::toJson wrote them.
+         */
+        void onRolesReceived(const QJsonArray& roles);
 
         /**
          * @brief Pushes an account into every cached copy of our own identity.

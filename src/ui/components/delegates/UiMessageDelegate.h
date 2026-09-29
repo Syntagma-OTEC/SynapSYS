@@ -52,10 +52,14 @@ public:
     void setCurrentUsername(const QString& username) { currentUsername_ = username; }
 
     /**
-     * @brief Records the logged-in role; administrators see delete everywhere.
-     * @param role The role name, lowercase.
+     * @brief Records whether the logged-in account may manage messages where it is looking.
+     *
+     * Decided per channel by the server and sent with the tree; set on every
+     * channel switch and whenever permissions change.
+     *
+     * @param can true if other people's messages may be deleted here.
      */
-    void setCurrentRole(const QString& role) { currentRole_ = role; }
+    void setCanManageMessages(bool can) { canManageMessages_ = can; }
 
     /**
      * @brief Records which row the cursor is over.
@@ -205,7 +209,7 @@ private:
     QString     currentUsername_;
 
     /** @brief Role of the logged-in account, lowercase. */
-    QString     currentRole_;
+    bool        canManageMessages_ = false;
 
     /** @brief The row the cursor is over. */
     QModelIndex hoveredIndex_;

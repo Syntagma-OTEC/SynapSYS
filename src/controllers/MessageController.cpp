@@ -169,6 +169,15 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"PASSWORD_CHANGE_REQUIRED", "messageBox.passwordChangeRequired.error"},
         {"RATE_LIMITED",       "messageBox.rateLimited.error"},
         {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
+        {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
+        {"CANNOT_GRANT",       "messageBox.cannotGrant.error"},
+        {"ROLE_NOT_FOUND",     "messageBox.roleNotFound.error"},
+        {"NAME_TAKEN",         "messageBox.roleNameTaken.error"},
+        {"INVALID_NAME",       "messageBox.roleNameInvalid.error"},
+        {"INVALID_PERMISSIONS","messageBox.rolePermissionsInvalid.error"},
+        {"BUILTIN",            "messageBox.roleBuiltin.error"},
+        {"CANNOT_TARGET_SELF", "messageBox.cannotTargetSelf.error"},
+        {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;
@@ -190,6 +199,9 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 updateProfilePictureCache(user);
                 // Absent from a server that predates GIF search, which is the same as off.
                 emit gifSearchAvailable(obj["gifSearch"].toBool(false));
+                // Roles before the login itself: what the menus offer is decided
+                // from them the moment the account is known.
+                emit rolesReceived(obj["roles"].toArray());
                 emit loginSuccessful(user);
 
                 if (obj.contains("channels") && obj["channels"].isArray()) {
@@ -419,13 +431,23 @@ void MessageController::emitResolvedUserList() {
 
     QHash<quint64, QString> namesByUserId;
 
+    QHash<quint64, QVector<quint64>> rolesByUserId;
+
     auto cacheFromArray = [&](const QJsonArray& arr) {
         for (const auto& item : arr) {
             QJsonObject u = item.toObject();
             cacheProfilePicture(u["username"].toString(), u["profilePicture"].toString());
 
             const quint64 id = u["userId"].toString().toULongLong();
-            if (id != 0) namesByUserId.insert(id, u["username"].toString());
+            if (id != 0) {
+                namesByUserId.insert(id, u["username"].toString());
+                QVector<quint64> held;
+                for (const QJsonValue& r : u["roles"].toArray()) {
+                    const quint64 roleId = r.toString().toULongLong();
+                    if (roleId != 0) held.append(roleId);
+                }
+                rolesByUserId.insert(id, held);
+            }
         }
     };
 
@@ -436,6 +458,7 @@ void MessageController::emitResolvedUserList() {
     // Must follow the picture cache: the avatar is resolved through whatever
     // name this map yields, so the new picture has to be in place first.
     messageModel->setUserNames(namesByUserId);
+    messageModel->setUserRoles(rolesByUserId);
 
     QStringList toFetch;
     for (const QString& hash : unheld) {
@@ -729,6 +752,28 @@ void MessageController::handleDmMessageDeleteReceive(const QJsonObject& obj) {
     emit dmMessageDeleteReceived(fromUserId, messageId);
 }
 
+void MessageController::handleRoleList(const QJsonObject& obj) {
+    if (obj["roles"].isArray()) emit rolesReceived(obj["roles"].toArray());
+}
+
+void MessageController::handleRoleManageResponse(const QJsonObject& obj) {
+    const QString action = obj["action"].toString();
+    if (isSuccessStatus(obj)) {
+        emit roleManageResult(true, action, obj["roleId"].toString(), QString());
+        return;
+    }
+    const QString err = obj["error"].toString("ACTION_FAILED");
+    emit roleManageResult(false, action, QString(), getErrorMessage(err));
+}
+
+void MessageController::handleInviteCreateResponse(const QJsonObject& obj) {
+    if (isSuccessStatus(obj) && !obj["code"].toString().isEmpty()) {
+        emit inviteCreated(obj["code"].toString(), obj["expiresAt"].toString());
+        return;
+    }
+    emit inviteCreateFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
+}
+
 void MessageController::handleBulkMessagesBroadcast(const QJsonObject& obj) {
     if (obj.contains("channelId"))       emit bulkMessagesChanged(obj["channelId"].toString());
     if (obj.contains("sourceChannelId")) emit bulkMessagesChanged(obj["sourceChannelId"].toString());
@@ -792,6 +837,9 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_GIF_MEDIA_RESPONSE:          emit gifFrameReceived(magic, obj); break;
     case MAGIC_MSG_BULK_DELETE_BROADCAST:
     case MAGIC_MSG_BULK_MOVE_BROADCAST:     handleBulkMessagesBroadcast(obj);  break;
+    case MAGIC_ROLE_LIST:                   handleRoleList(obj); break;
+    case MAGIC_ROLE_MANAGE_RESPONSE:        handleRoleManageResponse(obj); break;
+    case MAGIC_INVITE_CREATE_RESPONSE:      handleInviteCreateResponse(obj); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
 }

@@ -6,8 +6,6 @@
 #include <QApplication>
 #include <QPainter>
 
-using synapsys::model::Role;
-
 namespace {
     constexpr int kRowHeight = 52;
     constexpr int kAvatar    = 32;
@@ -21,26 +19,22 @@ namespace {
 MemberItemDelegate::MemberItemDelegate(qint64 currentUserId, QObject* parent)
     : QStyledItemDelegate(parent), currentUserId_(currentUserId) {}
 
-MemberItemDelegate::Pill MemberItemDelegate::pillFor(Role role, const QPalette& palette) {
+MemberItemDelegate::Pill MemberItemDelegate::pillFor(const QColor& roleColour, const QPalette& palette) {
     const QColor text = palette.text().color();
-    // Administrators in the theme's accent, moderators in green, members quiet.
-    QColor base = text;
-    if (role == Role::Administrator) base = palette.highlight().color();
-    else if (role == Role::Moderator) base = QColor(59, 165, 93);
+    // A coloured role in its own colour, one without in a quiet wash of the text colour.
+    const bool plain = !roleColour.isValid();
+    const QColor base = plain ? text : roleColour;
 
     Pill p;
     p.fill = base;
-    p.fill.setAlpha(role == Role::Member ? 26 : 56);
-    p.text = role == Role::Member ? mix(text, palette.base().color(), 0.3f) : mix(text, base, 0.5f);
+    p.fill.setAlpha(plain ? 26 : 56);
+    p.text = plain ? mix(text, palette.base().color(), 0.3f) : mix(text, base, 0.5f);
     return p;
 }
 
-QString MemberItemDelegate::roleName(Role role) {
-    switch (role) {
-        case Role::Administrator: return QCoreApplication::translate("MemberItemDelegate", "label.roleAdministrator");
-        case Role::Moderator:     return QCoreApplication::translate("MemberItemDelegate", "label.roleModerator");
-        default:                  return QCoreApplication::translate("MemberItemDelegate", "label.roleMember");
-    }
+QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
+    if (role.isEveryone()) return QCoreApplication::translate("MemberItemDelegate", "label.roleMember");
+    return role.name;
 }
 
 QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& avatarBase64, int size,
@@ -113,7 +107,7 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const bool online   = index.data(AdminUserModel::OnlineRole).toBool();
     const bool banned   = index.data(AdminUserModel::BannedRole).toBool();
     const bool self     = index.data(AdminUserModel::UserIdRole).toLongLong() == currentUserId_;
-    const Role role     = static_cast<Role>(index.data(AdminUserModel::RankRole).toInt());
+    const QColor roleColour = index.data(AdminUserModel::RoleColorRole).value<QColor>();
 
     const QColor presence = banned ? QColor(0xe2, 0x4b, 0x4a) : online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
     const QPixmap avatar = avatarFor(name, index.data(AdminUserModel::AvatarRole).toString(), kAvatar,
@@ -126,11 +120,12 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     pillFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
     pillFont.setBold(true);
     const QFontMetrics pfm(pillFont);
-    const QString pillText = roleName(role);
+    QString pillText = index.data(AdminUserModel::TopRoleNameRole).toString();
+    if (pillText == QLatin1String("@everyone")) pillText = QCoreApplication::translate("MemberItemDelegate", "label.roleMember");
     const int pillW = pfm.horizontalAdvance(pillText) + 16;
     const int pillH = pfm.height() + 4;
     const QRect pill(row.right() - 10 - pillW, row.center().y() - pillH / 2, pillW, pillH);
-    const Pill colours = pillFor(role, pal);
+    const Pill colours = pillFor(roleColour, pal);
     painter->setPen(Qt::NoPen);
     painter->setBrush(colours.fill);
     painter->drawRoundedRect(pill, pillH / 2.0, pillH / 2.0);

@@ -14,6 +14,8 @@
 #include <QPair>
 #include <QVariantList>
 #include "src/model/Message.h"
+#include "src/model/Role.h"
+#include <QColor>
 #include "src/utils/MessageMarkup.h"
 
 using synapsys::model::Message;
@@ -48,6 +50,8 @@ public:
         EditedRole,                         ///< Whether it has been edited.
         DeletedRole,                        ///< Whether it is a tombstone.
         AuthorRoleRole,                     ///< The sender's role name.
+        MentionEveryoneRole,                ///< Whether the sender could ping everyone when it was sent.
+        AuthorColorRole,                    ///< The sender's top role colour as a QColor, invalid for none.
         UserIdRole,                         ///< The sender's user id.
         BodyRole,                           ///< The Markdown as typed, reply header removed.
         MentionsMeRole,                     ///< Whether the message mentions the logged-in account.
@@ -87,6 +91,25 @@ public:
      * @param namesByUserId Current display name per user id.
      */
     void setUserNames(const QHash<quint64, QString>& namesByUserId);
+
+    /**
+     * @brief Records which roles each user holds, from the roster, for the author colour.
+     * @param rolesByUserId Role ids per user id.
+     */
+    void setUserRoles(const QHash<quint64, QVector<quint64>>& rolesByUserId);
+
+    /**
+     * @brief Records the role list, for the author colour.
+     * @param roles Every role, highest first.
+     */
+    void setRoles(const QVector<synapsys::model::RoleDef>& roles);
+
+    /**
+     * @brief The colour of a user's highest coloured role.
+     * @param userId The user.
+     * @return The colour, invalid if none of their roles has one.
+     */
+    QColor authorColor(quint64 userId) const;
 
     /**
      * @brief Supplies channel names, for a reply whose parent now lives in another channel.
@@ -233,6 +256,12 @@ private:
 
     /** @brief Avatar per username, as base64. */
     QHash<QString, QString> profilePictureCache;
+
+    /** @brief Roles held per user id; see setUserRoles(). */
+    QHash<quint64, QVector<quint64>> rolesByUserId_;
+
+    /** @brief The role list; see setRoles(). */
+    QVector<synapsys::model::RoleDef> roles_;
 
     /** @brief Current display name per user id; see setUserNames(). */
     QHash<quint64, QString> currentNameByUserId_;

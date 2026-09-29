@@ -37,9 +37,34 @@ ClientSession::ClientSession(QObject* parent)
     : QObject(parent) {}
 
 void ClientSession::setUser(const model::User& user) {
+    const bool rolesMoved = user.roles() != user_.roles();
     user_          = user;
     authenticated_ = true;
     emit userChanged(user_);
+    if (rolesMoved) emit permissionsChanged();
+}
+
+void ClientSession::setRoles(const QVector<model::RoleDef>& roles) {
+    roles_ = roles;
+    emit rolesChanged();
+    emit permissionsChanged();
+}
+
+std::optional<model::RoleDef> ClientSession::role(quint64 id) const {
+    for (const model::RoleDef& r : roles_)
+        if (r.id == id) return r;
+    return std::nullopt;
+}
+
+quint64 ClientSession::serverPermissions() const {
+    return model::serverPermissions(roles_, user_.roles(), isOwner());
+}
+
+void ClientSession::setChannelPermissions(const QHash<quint64, quint64>& permissions,
+                                          const QHash<QString, QVector<model::Overwrite>>& overwrites) {
+    channelPermissions_ = permissions;
+    overwrites_ = overwrites;
+    emit permissionsChanged();
 }
 
 void ClientSession::setCurrentChannelId(quint64 channelId) {
@@ -133,6 +158,10 @@ void ClientSession::clear() {
     ephemeralMessageCache_.clear();
     ephemeralDividerShown_.clear();
     pendingOutgoingDmMode_.clear();
+
+    roles_.clear();
+    channelPermissions_.clear();
+    overwrites_.clear();
 
     emit cleared();
 }

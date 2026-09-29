@@ -206,7 +206,7 @@ QStringList ComposerController::mentionCandidates() const {
     }
     names.removeDuplicates();
 
-    if (MessageMarkup::mayMentionEveryone(session_->user().role()))
+    if (session_->canIn(session_->currentChannelId(), synapsys::model::MentionEveryone))
         names = QStringList{ QStringLiteral("everyone"), QStringLiteral("here") } + names;
     return names;
 }
@@ -231,7 +231,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
 
     const QString encoded = MessageMarkup::encodeMentions(linked, [&idByName](const QString& name) {
         return idByName.value(name.toLower(), 0);
-    }, MessageMarkup::mayMentionEveryone(session_->user().role()));
+    }, session_->canIn(session_->currentChannelId(), synapsys::model::MentionEveryone));
     return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, encoded), replyPing);
 }
 
@@ -412,7 +412,10 @@ void ComposerController::cancelMessageEdit() {
 
     ui_->inputMessage->clear();
     ui_->inputMessage->setEditingIndicatorVisible(false);
-    ui_->inputMessage->setAttachmentsEnabled(true);
+    // Back to what the channel allows, not unconditionally on: a DM always
+    // takes images, a channel only with the permission.
+    const bool dm = !session_->currentDmPeerId().isEmpty();
+    ui_->inputMessage->setAttachmentsEnabled(dm || session_->canIn(session_->currentChannelId(), synapsys::model::AttachFiles));
 }
 
 void ComposerController::beginReply(const QModelIndex& index) {

@@ -70,6 +70,32 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) 
                      {UsernameRole, ProfilePictureRole, BodyRole, ReplyPreviewRole});
 }
 
+void UiMessageModel::setUserRoles(const QHash<quint64, QVector<quint64>>& rolesByUserId) {
+    if (rolesByUserId_ == rolesByUserId) return;
+    rolesByUserId_ = rolesByUserId;
+    if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
+}
+
+void UiMessageModel::setRoles(const QVector<synapsys::model::RoleDef>& roles) {
+    roles_ = roles;
+    if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
+}
+
+QColor UiMessageModel::authorColor(quint64 userId) const {
+    if (userId == 0 || roles_.isEmpty()) return {};
+    // The highest role with a colour, the way Discord colours names.
+    const QVector<quint64> held = rolesByUserId_.value(userId);
+    const bool owner = held.contains(synapsys::model::kOwnerRoleId);
+    int bestPosition = -1;
+    QColor best;
+    for (const synapsys::model::RoleDef& r : roles_) {
+        if (r.color == 0) continue;
+        if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
+        if (r.position > bestPosition) { bestPosition = r.position; best = QColor::fromRgb(r.color); }
+    }
+    return best;
+}
+
 void UiMessageModel::setOwnUserId(quint64 userId) {
     if (ownUserId_ == userId) return;
     ownUserId_ = userId;
@@ -106,8 +132,9 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     m.body = MessageMarkup::body(msg.content());
     m.attachments = MessageMarkup::attachments(msg.content());
     if (ownUserId_ != 0) {
-        // From anyone below moderator, @everyone and @here are plain words.
-        const bool broadcasts = MessageMarkup::mayMentionEveryone(msg.authorRole());
+        // The server stamped whether the author could ping everyone; from
+        // anyone who could not, @everyone and @here are plain words.
+        const bool broadcasts = msg.mentionEveryone();
         m.mentionsMe = m.mentionsMe
             || MessageMarkup::mentionedUsers(m.body).contains(ownUserId_)
             || (broadcasts && (MessageMarkup::mentionsEveryone(m.body) || MessageMarkup::mentionsHere(m.body)));
@@ -261,6 +288,8 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case EditedRole:     return msg.edited();
     case DeletedRole:    return msg.deleted();
     case AuthorRoleRole: return msg.authorRole();
+    case MentionEveryoneRole: return msg.mentionEveryone();
+    case AuthorColorRole: return authorColor(msg.userId());
     case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
     case BodyRole:           return markupFor(msg).body;
     case MentionsMeRole:     return markupFor(msg).mentionsMe;

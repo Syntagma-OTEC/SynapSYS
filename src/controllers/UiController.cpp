@@ -21,6 +21,7 @@
 
 #include "src/ui/components/views/UsersTreeView.h"
 #include "src/model/Role.h"
+#include "src/session/ClientSession.h"
 
 using synapsys::controller::UiController;
 using synapsys::theme::ThemeInfo;
@@ -121,6 +122,13 @@ void UiController::setupUiComponents() {
     adminUserModel = new AdminUserModel(this);
     connect(ui->actionManageUsers, &QAction::triggered, this, &UiController::openManageUsersDialog);
 
+    // Not in the .ui: the two newer administration actions are added here so
+    // the form stays as Designer left it.
+    actionManageRoles_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "action.manageRoles.text"));
+    actionCreateInvite_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "action.createInvite.text"));
+    connect(actionManageRoles_, &QAction::triggered, this, &UiController::openRolesDialog);
+    connect(actionCreateInvite_, &QAction::triggered, this, &UiController::openInviteDialog);
+
     mainWindow->setMinimumSize(1280, 720);
     mainWindow->resize(1280, 720);
 
@@ -165,21 +173,51 @@ void UiController::setupUiComponents() {
     });
 }
 
-void UiController::updateAdminMenu(const User& user) {
+void UiController::setSession(session::ClientSession* session) {
+    session_ = session;
+    connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminMenu);
+    connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminMenu);
+}
+
+void UiController::updateAdminMenu() {
     using namespace model;
-    Role role = roleFromString(user.role());
-    bool isAdmin      = (role == Role::Administrator);
-    bool isModOrAbove = roleAtLeast(role, Role::Moderator);
+    // Each action follows the permission the server checks for it; the menu
+    // shows when any of them does.
+    const bool in = session_ && session_->isAuthenticated();
+    const bool channels = in && (session_->can(ManageChannels) || session_->can(ManagePermissions));
+    const bool users    = in && (session_->can(KickMembers) || session_->can(BanMembers) || session_->can(DeleteAccounts)
+                                 || session_->can(ManageRoles) || session_->can(ViewAccountIds));
+    const bool roles    = in && session_->can(ManageRoles);
+    const bool invites  = in && session_->can(CreateInvites);
+    const bool any      = channels || users || roles || invites;
 
-    ui->menuAdministration->menuAction()->setVisible(isModOrAbove);
+    ui->menuAdministration->menuAction()->setVisible(any);
 
-    ui->actionManageChannels->setVisible(isAdmin);
-    ui->actionManageChannels->setEnabled(isAdmin);
+    ui->actionManageChannels->setVisible(channels);
+    ui->actionManageChannels->setEnabled(channels);
 
-    ui->actionManageUsers->setVisible(isModOrAbove);
-    ui->actionManageUsers->setEnabled(isModOrAbove);
+    ui->actionManageUsers->setVisible(users);
+    ui->actionManageUsers->setEnabled(users);
 
-    ui->txtSysMsg->setVisible(isModOrAbove);
+    actionManageRoles_->setVisible(roles);
+    actionManageRoles_->setEnabled(roles);
+    actionCreateInvite_->setVisible(invites);
+    actionCreateInvite_->setEnabled(invites);
+
+    ui->txtSysMsg->setVisible(any);
+}
+
+void UiController::onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
+    if (rolesDialog_) rolesDialog_->onManageResult(success, action, roleId, error);
+    else if (!success) QMessageBox::warning(mainWindow, QCoreApplication::translate("UiController", "messageBox.roleChangeFailed.title"), error);
+}
+
+void UiController::onInviteCreated(const QString& code, const QString& expiresAt) {
+    if (inviteDialog_) inviteDialog_->onInviteCreated(code, expiresAt);
+}
+
+void UiController::onInviteCreateFailed(const QString& error) {
+    if (inviteDialog_) inviteDialog_->onInviteFailed(error);
 }
 
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
@@ -207,6 +245,12 @@ void UiController::showAuthUI() {
     ui->menuAdministration->menuAction()->setVisible(false);
     ui->actionManageChannels->setEnabled(false);
     ui->actionManageUsers->setEnabled(false);
+    actionManageRoles_->setEnabled(false);
+    actionCreateInvite_->setEnabled(false);
+
+    // Dialogs that act on the server are for this login only.
+    for (QDialog* d : std::initializer_list<QDialog*>{ manageUsersDialog, rolesDialog_, inviteDialog_, channelManagerDialog })
+        if (d) d->close();
 
     stackedWidget->setCurrentWidget(pgLogin);
     ui->actionDisconnect->setEnabled(false);
@@ -253,7 +297,7 @@ void UiController::setupChannelManager() {
         channelManagerDialog = nullptr;
     }
 
-    channelManagerDialog = new ChannelManagerDialog(getChannelModel(), mainWindow);
+    channelManagerDialog = new ChannelManagerDialog(getChannelModel(), session_, mainWindow);
 
     connect(channelManagerDialog, &ChannelManagerDialog::requestChannelUpdate, this, &UiController::requestChannelUpdate);
 
@@ -282,7 +326,8 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
 
     if (index.isValid()) {
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
-        bool isAdmin  = currentRole_ == "administrator";
+        // Other people's messages go only where the server lets this account manage them.
+        bool manages  = session_ && session_->canIn(session_->currentChannelId(), model::ManageMessages);
         bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
         bool divider  = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
 
@@ -298,7 +343,7 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 [=]{ emit editMessageRequested(index); }
             );
 
-        if (!deleted && (isOwn || isAdmin))
+        if (!deleted && (isOwn || manages))
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
                 [=]{ emit deleteMessageRequested(index); }
@@ -333,7 +378,7 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
             menu.addSeparator();
         }
 
-        if (isAdmin) {
+        if (manages) {
             menu.addSeparator();
             QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
             menu.addAction(
@@ -343,8 +388,8 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
         }
     }
 
-    bool isModOrAbove = (currentRole_ == "administrator" || currentRole_ == "moderator");
-    if (isModOrAbove) {
+    const bool manages = session_ && session_->canIn(session_->currentChannelId(), model::ManageMessages);
+    if (manages) {
         menu.addSeparator();
         menu.addAction(bulkModeActive_
                 ? QCoreApplication::translate("UiController", "contextAction.exitSelectMode.text")
@@ -377,7 +422,7 @@ void UiController::openManageUsersDialog() {
         return;
     }
 
-    manageUsersDialog = new ManageUsersDialog(adminUserModel, currentUserId_, currentRole_, mainWindow);
+    manageUsersDialog = new ManageUsersDialog(adminUserModel, session_, mainWindow);
     manageUsersDialog->setAttribute(Qt::WA_DeleteOnClose);
 
     connect(manageUsersDialog, &ManageUsersDialog::requestUserAction, this, &UiController::requestUserManagementAction);
@@ -386,6 +431,34 @@ void UiController::openManageUsersDialog() {
     });
 
     manageUsersDialog->show();
+}
+
+void UiController::openRolesDialog() {
+    if (rolesDialog_) {
+        rolesDialog_->raise();
+        rolesDialog_->activateWindow();
+        return;
+    }
+
+    rolesDialog_ = new RolesDialog(session_, mainWindow);
+    rolesDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    connect(rolesDialog_, &RolesDialog::requestRoleManage, this, &UiController::requestRoleManage);
+    connect(rolesDialog_, &QObject::destroyed, this, [this] { rolesDialog_ = nullptr; });
+    rolesDialog_->show();
+}
+
+void UiController::openInviteDialog() {
+    if (inviteDialog_) {
+        inviteDialog_->raise();
+        inviteDialog_->activateWindow();
+        return;
+    }
+
+    inviteDialog_ = new InviteDialog(mainWindow);
+    inviteDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    connect(inviteDialog_, &InviteDialog::requestInvite, this, &UiController::requestInviteCreate);
+    connect(inviteDialog_, &QObject::destroyed, this, [this] { inviteDialog_ = nullptr; });
+    inviteDialog_->show();
 }
 
 

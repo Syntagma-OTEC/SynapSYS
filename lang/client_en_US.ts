@@ -157,6 +157,10 @@
             <source>placeholder.messageInputNoChannel.text</source>
             <translation>Select a channel to start chatting...</translation>
         </message>
+        <message>
+            <source>placeholder.messageInputReadOnly.text</source>
+            <translation>You can't send messages in this channel</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -313,6 +317,10 @@
         <message>
             <source>label.renameTitle</source>
             <translation>Rename</translation>
+        </message>
+        <message>
+            <source>button.permissions</source>
+            <translation>Permissions...</translation>
         </message>
     </context>
     <context>
@@ -846,20 +854,12 @@
             <translation>Copy the account id</translation>
         </message>
         <message>
-            <source>label.sectionRole</source>
-            <translation>Role</translation>
-        </message>
-        <message>
             <source>label.sectionModeration</source>
             <translation>Moderation</translation>
         </message>
         <message>
             <source>label.sectionDanger</source>
             <translation>Danger zone</translation>
-        </message>
-        <message>
-            <source>label.highestRole</source>
-            <translation>Administrator is the highest role.</translation>
         </message>
         <message>
             <source>label.you</source>
@@ -906,16 +906,8 @@
             <translation>Delete Account</translation>
         </message>
         <message>
-            <source>dialog.manageUsers.demote.button</source>
-            <translation>Demote</translation>
-        </message>
-        <message>
             <source>dialog.manageUsers.kick.button</source>
             <translation>Kick</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.promote.button</source>
-            <translation>Promote to Moderator</translation>
         </message>
         <message>
             <source>dialog.manageUsers.title</source>
@@ -929,17 +921,37 @@
             <source>messageBox.accountDelete.title</source>
             <translation>Account Deletion Confirmation</translation>
         </message>
+        <message>
+            <source>dialog.manageUsers.addRole.button</source>
+            <translation>Add role</translation>
+        </message>
+        <message>
+            <source>label.noRoles</source>
+            <translation>No roles</translation>
+        </message>
+        <message>
+            <source>label.sectionRoles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>reason.noPermission</source>
+            <translation>You don't have permission to do this</translation>
+        </message>
+        <message>
+            <source>reason.noRolesToGive</source>
+            <translation>No roles you can give are left</translation>
+        </message>
+        <message>
+            <source>reason.roleAboveYou</source>
+            <translation>This role is above your highest role</translation>
+        </message>
+        <message>
+            <source>tooltip.removeRole</source>
+            <translation>Remove %1</translation>
+        </message>
     </context>
     <context>
         <name>MemberItemDelegate</name>
-        <message>
-            <source>label.roleAdministrator</source>
-            <translation>Administrator</translation>
-        </message>
-        <message>
-            <source>label.roleModerator</source>
-            <translation>Moderator</translation>
-        </message>
         <message>
             <source>label.roleMember</source>
             <translation>Member</translation>
@@ -1082,6 +1094,38 @@
         <message>
             <source>messageBox.attachmentInvalid.error</source>
             <translation>That message named an image that can't go with it.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotGrant.error</source>
+            <translation>You can only grant permissions you hold yourself.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotTargetSelf.error</source>
+            <translation>You can't do that to your own account.</translation>
+        </message>
+        <message>
+            <source>messageBox.insufficientRank.error</source>
+            <translation>That member is at or above your rank.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleBuiltin.error</source>
+            <translation>That role is built in and cannot be changed this way.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleNameInvalid.error</source>
+            <translation>That role name is not allowed.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleNameTaken.error</source>
+            <translation>A role with that name already exists.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleNotFound.error</source>
+            <translation>That role no longer exists.</translation>
+        </message>
+        <message>
+            <source>messageBox.rolePermissionsInvalid.error</source>
+            <translation>Those permissions cannot be set on this role.</translation>
         </message>
     </context>
     <context>
@@ -1505,6 +1549,18 @@ Open it in your browser?</translation>
             <source>messageBox.channelGone.body</source>
             <translation>That channel no longer exists.</translation>
         </message>
+        <message>
+            <source>action.manageRoles.text</source>
+            <translation>Manage roles</translation>
+        </message>
+        <message>
+            <source>action.createInvite.text</source>
+            <translation>Create invite</translation>
+        </message>
+        <message>
+            <source>messageBox.roleChangeFailed.title</source>
+            <translation>Role change failed</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -1555,16 +1611,8 @@ Open it in your browser?</translation>
     <context>
         <name>UsersTreeModel</name>
         <message>
-            <source>label.roleAdministrator</source>
-            <translation>Administrator</translation>
-        </message>
-        <message>
             <source>label.roleMember</source>
             <translation>Member</translation>
-        </message>
-        <message>
-            <source>label.roleModerator</source>
-            <translation>Moderator</translation>
         </message>
     </context>
     <context>
@@ -1808,6 +1856,311 @@ Open it in your browser?</translation>
         <message>
             <source>placeholder.searchGifs</source>
             <translation>Search GIFs</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesDialog</name>
+        <message>
+            <source>dialog.roles.title</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>dialog.roles.create.button</source>
+            <translation>New role</translation>
+        </message>
+        <message>
+            <source>dialog.roles.delete.button</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>dialog.roles.save.button</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.roles.revert.button</source>
+            <translation>Revert</translation>
+        </message>
+        <message>
+            <source>dialog.roleColor.title</source>
+            <translation>Role colour</translation>
+        </message>
+        <message>
+            <source>label.roleName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>label.roleColor</source>
+            <translation>Colour</translation>
+        </message>
+        <message>
+            <source>label.noColor</source>
+            <translation>No colour</translation>
+        </message>
+        <message>
+            <source>label.roleHoist</source>
+            <translation>Show members with this role separately</translation>
+        </message>
+        <message>
+            <source>label.roleMentionable</source>
+            <translation>Anyone can mention this role</translation>
+        </message>
+        <message>
+            <source>label.serverPermissions</source>
+            <translation>Server permissions</translation>
+        </message>
+        <message>
+            <source>label.channelPermissions</source>
+            <translation>Channel permissions</translation>
+        </message>
+        <message>
+            <source>label.selectRole</source>
+            <translation>Select a role to edit it.</translation>
+        </message>
+        <message>
+            <source>label.ownerRoleNote</source>
+            <translation>The owner role holds every permission and belongs to one account. It cannot be edited or given away.</translation>
+        </message>
+        <message>
+            <source>label.everyoneRoleNote</source>
+            <translation>@everyone is what every member has. Only its permissions can change.</translation>
+        </message>
+        <message>
+            <source>label.newRoleName</source>
+            <translation>New role</translation>
+        </message>
+        <message>
+            <source>tooltip.moveRoleUp</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>tooltip.moveRoleDown</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>reason.noPermission</source>
+            <translation>You don't have permission to manage roles</translation>
+        </message>
+        <message>
+            <source>reason.roleAboveYou</source>
+            <translation>This role is above your highest role</translation>
+        </message>
+        <message>
+            <source>messageBox.discardChanges.title</source>
+            <translation>Discard changes?</translation>
+        </message>
+        <message>
+            <source>messageBox.discardChanges.body</source>
+            <translation>This role has unsaved changes. Discard them?</translation>
+        </message>
+        <message>
+            <source>messageBox.roleDelete.title</source>
+            <translation>Delete role?</translation>
+        </message>
+        <message>
+            <source>messageBox.roleDelete.body</source>
+            <translation>Delete the role "%1"? Members who hold it lose it.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleChangeFailed.title</source>
+            <translation>Role change failed</translation>
+        </message>
+        <message>
+            <source>permission.administrator</source>
+            <translation>Administrator</translation>
+        </message>
+        <message>
+            <source>permission.manageRoles</source>
+            <translation>Manage roles</translation>
+        </message>
+        <message>
+            <source>permission.manageChannels</source>
+            <translation>Manage channels</translation>
+        </message>
+        <message>
+            <source>permission.managePermissions</source>
+            <translation>Manage permissions</translation>
+        </message>
+        <message>
+            <source>permission.createInvites</source>
+            <translation>Create invites</translation>
+        </message>
+        <message>
+            <source>permission.kickMembers</source>
+            <translation>Kick members</translation>
+        </message>
+        <message>
+            <source>permission.banMembers</source>
+            <translation>Ban members</translation>
+        </message>
+        <message>
+            <source>permission.deleteAccounts</source>
+            <translation>Delete accounts</translation>
+        </message>
+        <message>
+            <source>permission.viewAccountIds</source>
+            <translation>View account ids</translation>
+        </message>
+        <message>
+            <source>permission.viewChannel</source>
+            <translation>View channels</translation>
+        </message>
+        <message>
+            <source>permission.sendMessages</source>
+            <translation>Send messages</translation>
+        </message>
+        <message>
+            <source>permission.attachFiles</source>
+            <translation>Attach files</translation>
+        </message>
+        <message>
+            <source>permission.mentionEveryone</source>
+            <translation>Mention @everyone</translation>
+        </message>
+        <message>
+            <source>permission.manageMessages</source>
+            <translation>Manage messages</translation>
+        </message>
+        <message>
+            <source>permissionHint.administrator</source>
+            <translation>Every permission, and channel overwrites do not apply.</translation>
+        </message>
+        <message>
+            <source>permissionHint.manageRoles</source>
+            <translation>Create, edit and delete roles below their own, and give them to members.</translation>
+        </message>
+        <message>
+            <source>permissionHint.manageChannels</source>
+            <translation>Create, rename and delete categories and channels.</translation>
+        </message>
+        <message>
+            <source>permissionHint.managePermissions</source>
+            <translation>Set who may do what in each channel and category.</translation>
+        </message>
+        <message>
+            <source>permissionHint.createInvites</source>
+            <translation>Mint invite codes for new members.</translation>
+        </message>
+        <message>
+            <source>permissionHint.kickMembers</source>
+            <translation>Disconnect members below their own rank.</translation>
+        </message>
+        <message>
+            <source>permissionHint.banMembers</source>
+            <translation>Ban and unban members below their own rank.</translation>
+        </message>
+        <message>
+            <source>permissionHint.deleteAccounts</source>
+            <translation>Delete the accounts of members below their own rank.</translation>
+        </message>
+        <message>
+            <source>permissionHint.viewAccountIds</source>
+            <translation>See account ids in the member list.</translation>
+        </message>
+        <message>
+            <source>permissionHint.viewChannel</source>
+            <translation>See the channel and read its history.</translation>
+        </message>
+        <message>
+            <source>permissionHint.sendMessages</source>
+            <translation>Write in the channel.</translation>
+        </message>
+        <message>
+            <source>permissionHint.attachFiles</source>
+            <translation>Send images and files.</translation>
+        </message>
+        <message>
+            <source>permissionHint.mentionEveryone</source>
+            <translation>Ping everyone with @everyone and @here.</translation>
+        </message>
+        <message>
+            <source>permissionHint.manageMessages</source>
+            <translation>Delete and move other members' messages.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelPermissionsDialog</name>
+        <message>
+            <source>dialog.channelPermissions.title</source>
+            <translation>Permissions: %1</translation>
+        </message>
+        <message>
+            <source>label.allow</source>
+            <translation>Allow</translation>
+        </message>
+        <message>
+            <source>label.deny</source>
+            <translation>Deny</translation>
+        </message>
+        <message>
+            <source>label.inherit</source>
+            <translation>Inherit</translation>
+        </message>
+        <message>
+            <source>label.overwriteHint</source>
+            <translation>Inherit keeps what the role has on the server. A channel setting outweighs the category, and a role outweighs @everyone.</translation>
+        </message>
+        <message>
+            <source>permission.viewChannel</source>
+            <translation>View channel</translation>
+        </message>
+        <message>
+            <source>permission.sendMessages</source>
+            <translation>Send messages</translation>
+        </message>
+        <message>
+            <source>permission.attachFiles</source>
+            <translation>Attach files</translation>
+        </message>
+        <message>
+            <source>permission.mentionEveryone</source>
+            <translation>Mention @everyone</translation>
+        </message>
+        <message>
+            <source>permission.manageMessages</source>
+            <translation>Manage messages</translation>
+        </message>
+        <message>
+            <source>reason.roleAboveYou</source>
+            <translation>This role is above your highest role, so its settings are read-only.</translation>
+        </message>
+    </context>
+    <context>
+        <name>InviteDialog</name>
+        <message>
+            <source>dialog.invite.title</source>
+            <translation>Create invite</translation>
+        </message>
+        <message>
+            <source>dialog.invite.create.button</source>
+            <translation>Create code</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>label.inviteValidFor</source>
+            <translation>Valid for</translation>
+        </message>
+        <message>
+            <source>suffix.hours</source>
+            <translation> h</translation>
+        </message>
+        <message>
+            <source>placeholder.inviteCode</source>
+            <translation>The code appears here</translation>
+        </message>
+        <message>
+            <source>label.inviteExpires</source>
+            <translation>Expires on %1 at %2</translation>
+        </message>
+        <message>
+            <source>label.inviteSingleUse</source>
+            <translation>A code works once. Hand it to the person you are inviting.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteFailed.title</source>
+            <translation>Could not create an invite</translation>
         </message>
     </context>
 </TS>

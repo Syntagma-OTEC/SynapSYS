@@ -26,6 +26,9 @@
 
 #include "src/model/User.h"
 #include "src/model/Message.h"
+#include "src/model/Role.h"
+
+#include <optional>
 
 namespace synapsys::session {
 
@@ -165,6 +168,112 @@ public:
                        const QByteArray& masterKey,
                        const DmIdentity& identity);
 
+    // --- Roles and permissions --------------------------------------------------
+
+    /** @return Every role on the server, highest first, as last pushed. */
+    const QVector<model::RoleDef>& roles() const { return roles_; }
+
+    /**
+     * @brief Replaces the role list and emits rolesChanged and permissionsChanged.
+     * @param roles The list as the server sent it.
+     */
+    void setRoles(const QVector<model::RoleDef>& roles);
+
+    /**
+     * @brief One role by id.
+     * @param id The role.
+     * @return The role, or nothing.
+     */
+    std::optional<model::RoleDef> role(quint64 id) const;
+
+    /** @return Whether the logged-in account is the owner. */
+    bool isOwner() const { return user_.roles().contains(model::kOwnerRoleId); }
+
+    /** @return The logged-in account's server-wide permissions, from its roles. */
+    quint64 serverPermissions() const;
+
+    /**
+     * @brief Whether the logged-in account holds a server-wide permission.
+     * @param p The permission.
+     * @return true if held, or if the account is an administrator or the owner.
+     */
+    bool can(model::Permission p) const { return model::hasPermission(serverPermissions(), p); }
+
+    /**
+     * @brief The logged-in account's permissions in a channel, as the server sent them with the tree.
+     * @param channelId The channel.
+     * @return The permission set, or 0 for a channel the tree did not carry.
+     */
+    quint64 channelPermissions(quint64 channelId) const { return channelPermissions_.value(channelId, 0); }
+
+    /**
+     * @brief Whether the logged-in account holds a permission in a channel.
+     * @param channelId The channel.
+     * @param p The permission.
+     * @return true if held there.
+     */
+    bool canIn(quint64 channelId, model::Permission p) const { return model::hasPermission(channelPermissions(channelId), p); }
+
+    /**
+     * @brief Records what the tree said about each channel and emits permissionsChanged.
+     * @param permissions Permission set per channel id.
+     * @param overwrites Overwrites per target, keyed as overwriteKey() makes them.
+     */
+    void setChannelPermissions(const QHash<quint64, quint64>& permissions,
+                               const QHash<QString, QVector<model::Overwrite>>& overwrites);
+
+    /**
+     * @brief The overwrites the tree carried for a channel or category.
+     * @param targetId The channel or category.
+     * @param category true for a category.
+     * @return The overwrites, possibly empty.
+     */
+    QVector<model::Overwrite> overwritesFor(quint64 targetId, bool category) const {
+        return overwrites_.value(overwriteKey(targetId, category));
+    }
+
+    /** @brief Key for the overwrite map. */
+    static QString overwriteKey(quint64 targetId, bool category) {
+        return (category ? QStringLiteral("c") : QStringLiteral("h")) + QString::number(targetId);
+    }
+
+    /**
+     * @brief The highest role among a set, for colour and grouping.
+     * @param held Role ids some user holds.
+     * @return The role; @everyone if none of them is known.
+     */
+    model::RoleDef topRoleOf(const QVector<quint64>& held) const {
+        return model::topRole(roles_, held, held.contains(model::kOwnerRoleId));
+    }
+
+    /**
+     * @brief The position of the highest role among a set.
+     * @param held Role ids some user holds.
+     * @return The position; kOwnerPosition for the owner.
+     */
+    int topPositionOf(const QVector<quint64>& held) const {
+        return model::topPosition(roles_, held, held.contains(model::kOwnerRoleId));
+    }
+
+    /** @return The logged-in account's top position. */
+    int topPosition() const { return topPositionOf(user_.roles()); }
+
+    /**
+     * @brief Whether the logged-in account may act on another, on hierarchy grounds.
+     * @param theirRoles The other account's roles.
+     * @return true if canTarget allows it.
+     */
+    bool outranks(const QVector<quint64>& theirRoles) const {
+        return model::canTarget(topPosition(), isOwner(), topPositionOf(theirRoles), theirRoles.contains(model::kOwnerRoleId));
+    }
+
+    /**
+     * @brief Whether the logged-in account may manage or assign a role.
+     * @param role The role.
+     * @return true if it is below the account's top and not the owner role.
+     */
+    bool canManage(const model::RoleDef& role) const { return model::canManageRole(topPosition(), isOwner(), role); }
+
     // --- DM ephemeral conversation state ---------------------------------------
 
     /**
@@ -282,6 +391,12 @@ signals:
     /** @brief DM identity was installed or dropped. */
     void dmIdentityChanged();
 
+    /** @brief The role list was replaced. */
+    void rolesChanged();
+
+    /** @brief What the account may do, server-wide or per channel, may have changed. */
+    void permissionsChanged();
+
     /** @brief The session was reset; everything is logged out. */
     void cleared();
 
@@ -315,6 +430,15 @@ private:
 
     /** @brief Mode asked for by each outgoing request still awaiting an answer. */
     QHash<QString, bool> pendingOutgoingDmMode_;
+
+    /** @brief Every role, as last pushed. */
+    QVector<model::RoleDef> roles_;
+
+    /** @brief The account's permissions per channel, from the tree. */
+    QHash<quint64, quint64> channelPermissions_;
+
+    /** @brief Overwrites per channel and category, from the tree. */
+    QHash<QString, QVector<model::Overwrite>> overwrites_;
 };
 
 } // namespace synapsys::session

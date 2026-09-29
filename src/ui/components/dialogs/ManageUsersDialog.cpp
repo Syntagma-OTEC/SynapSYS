@@ -1,17 +1,20 @@
 #include "ManageUsersDialog.h"
 
 #include "src/model/Role.h"
+#include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 
 #include <QApplication>
+#include <algorithm>
 #include <QButtonGroup>
 #include <QClipboard>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSortFilterProxyModel>
@@ -62,7 +65,7 @@ public:
         switch (filter) {
             case Filter::All:    return true;
             case Filter::Online: return index.data(AdminUserModel::OnlineRole).toBool() && !index.data(AdminUserModel::BannedRole).toBool();
-            case Filter::Staff:  return index.data(AdminUserModel::RankRole).toInt() > static_cast<int>(Role::Member);
+            case Filter::Staff:  return index.data(AdminUserModel::RankRole).toInt() > kEveryonePosition;
             case Filter::Banned: return index.data(AdminUserModel::BannedRole).toBool();
         }
         return true;
@@ -106,15 +109,13 @@ namespace {
     }
 }
 
-ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, qint64 currentUserId, const QString& currentUserRole, QWidget* parent)
-    : QDialog(parent), model_(model), currentUserId_(currentUserId), currentUserRole_(currentUserRole)
+ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent)
+    : QDialog(parent), model_(model), session_(session), currentUserId_(session->user().userId())
 {
     setObjectName("manageUsersDialog");
     setWindowTitle(tr("dialog.manageUsers.title"));
     setMinimumSize(760, 500);
     resize(820, 540);
-
-    isAdmin_ = (currentUserRole_ == "administrator");
 
     proxy_ = new MemberFilterProxy(this);
     proxy_->setSourceModel(model_);
@@ -140,6 +141,9 @@ ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, qint64 currentUserId
         refreshDetail();
     });
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, &ManageUsersDialog::refreshDetail);
+    // A role taken away, or a role changed under us, changes what is offered.
+    connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &ManageUsersDialog::refreshDetail);
+    connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &ManageUsersDialog::refreshDetail);
 
     updateChipCounts();
     refreshDetail();
@@ -264,37 +268,41 @@ QWidget* ManageUsersDialog::buildDetailPane() {
     acc->addStretch(1);
     v->addWidget(accountRow_);
 
-    // Role: administrators only, one button that matches the member's role.
+    // Roles: the ones the member holds as chips, each removable, and a menu
+    // of the ones the actor may hand out.
     roleSection_ = new QWidget(page);
     roleSection_->setObjectName("memberRoleSection");
     auto* roleLayout = new QVBoxLayout(roleSection_);
     roleLayout->setContentsMargins(0, 10, 0, 0);
-    roleLayout->addWidget(sectionLabel(tr("label.sectionRole"), roleSection_));
+    roleLayout->addWidget(sectionLabel(tr("label.sectionRoles"), roleSection_));
+    roleChips_ = new QWidget(roleSection_);
+    auto* chipsLayout = new QHBoxLayout(roleChips_);
+    chipsLayout->setContentsMargins(0, 0, 0, 0);
+    chipsLayout->setSpacing(6);
+    roleLayout->addWidget(roleChips_);
     auto* roleButtons = new QHBoxLayout;
-    btnPromote_ = actionButton(tr("dialog.manageUsers.promote.button"), roleSection_);
-    btnDemote_  = actionButton(tr("dialog.manageUsers.demote.button"), roleSection_);
-    roleNote_   = new QLabel(tr("label.highestRole"), roleSection_);
-    roleNote_->setObjectName("memberNote");
-    roleButtons->addWidget(btnPromote_);
-    roleButtons->addWidget(btnDemote_);
-    roleButtons->addWidget(roleNote_);
+    btnAddRole_ = actionButton(tr("dialog.manageUsers.addRole.button"), roleSection_);
+    addRoleMenu_ = new QMenu(btnAddRole_);
+    btnAddRole_->setMenu(addRoleMenu_);
+    roleButtons->addWidget(btnAddRole_);
     roleButtons->addStretch(1);
     roleLayout->addLayout(roleButtons);
     v->addWidget(roleSection_);
 
-    auto* modLayout = new QVBoxLayout;
+    modSection_ = new QWidget(page);
+    auto* modLayout = new QVBoxLayout(modSection_);
     modLayout->setContentsMargins(0, 10, 0, 0);
-    modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), page));
+    modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), modSection_));
     auto* modButtons = new QHBoxLayout;
-    btnKick_  = actionButton(tr("dialog.manageUsers.kick.button"), page);
-    btnBan_   = actionButton(tr("dialog.manageUsers.ban.button"), page);
-    btnUnban_ = actionButton(tr("dialog.manageUsers.unban.button"), page);
+    btnKick_  = actionButton(tr("dialog.manageUsers.kick.button"), modSection_);
+    btnBan_   = actionButton(tr("dialog.manageUsers.ban.button"), modSection_);
+    btnUnban_ = actionButton(tr("dialog.manageUsers.unban.button"), modSection_);
     modButtons->addWidget(btnKick_);
     modButtons->addWidget(btnBan_);
     modButtons->addWidget(btnUnban_);
     modButtons->addStretch(1);
     modLayout->addLayout(modButtons);
-    v->addLayout(modLayout);
+    v->addWidget(modSection_);
 
     // Deleting an account stands apart from everything else, as it cannot be undone.
     dangerSection_ = new QWidget(page);
@@ -312,8 +320,6 @@ QWidget* ManageUsersDialog::buildDetailPane() {
 
     detailPages_->addWidget(page);
 
-    connect(btnPromote_, &QPushButton::clicked, this, [this] { act(QStringLiteral("promote")); });
-    connect(btnDemote_,  &QPushButton::clicked, this, [this] { act(QStringLiteral("demote")); });
     connect(btnKick_,    &QPushButton::clicked, this, [this] { act(QStringLiteral("kick")); });
     connect(btnBan_,     &QPushButton::clicked, this, [this] { act(QStringLiteral("ban")); });
     connect(btnUnban_,   &QPushButton::clicked, this, [this] { act(QStringLiteral("unban")); });
@@ -364,9 +370,62 @@ void ManageUsersDialog::offer(QPushButton* button, bool allowed, const QString& 
     button->setToolTip(allowed ? QString() : reason);
 }
 
-void ManageUsersDialog::act(const QString& action) {
+void ManageUsersDialog::act(const QString& action, const QString& roleId) {
     if (const AdminUserEntry* e = selectedEntry())
-        emit requestUserAction(action, QString::number(e->userId));
+        emit requestUserAction(action, QString::number(e->userId), roleId);
+}
+
+void ManageUsersDialog::refreshRoles(const AdminUserEntry& e) {
+    auto* chips = static_cast<QHBoxLayout*>(roleChips_->layout());
+    while (QLayoutItem* item = chips->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+    addRoleMenu_->clear();
+
+    const QPalette pal = palette();
+    const bool mayManage = session_->can(ManageRoles);
+
+    // Held roles, highest first; the owner role is shown but never removable.
+    QVector<RoleDef> held;
+    for (const RoleDef& r : session_->roles())
+        if (!r.isEveryone() && (e.roles.contains(r.id) || (r.isOwner() && e.roles.contains(kOwnerRoleId)))) held.append(r);
+    std::sort(held.begin(), held.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
+
+    for (const RoleDef& r : held) {
+        const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(r.color ? QColor::fromRgb(r.color) : QColor(), pal);
+        const bool removable = mayManage && session_->canManage(r);
+        auto* chip = new QPushButton(removable ? r.name + QStringLiteral("  \u2715") : r.name, roleChips_);
+        chip->setFlat(true);
+        chip->setCursor(removable ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        chip->setEnabled(removable);
+        chip->setToolTip(removable ? tr("tooltip.removeRole").arg(r.name) : tr("reason.roleAboveYou"));
+        chip->setStyleSheet(QStringLiteral("QPushButton { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
+                                           " padding: 2px 10px; font-weight: bold; border: none; }"
+                                           "QPushButton:disabled { color: %5; }")
+            .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
+            .arg(pill.text.name()));
+        const QString roleId = QString::number(r.id);
+        connect(chip, &QPushButton::clicked, this, [this, roleId] { act(QStringLiteral("remove_role"), roleId); });
+        chips->addWidget(chip);
+    }
+    if (held.isEmpty()) {
+        auto* none = new QLabel(tr("label.noRoles"), roleChips_);
+        none->setObjectName("memberNote");
+        chips->addWidget(none);
+    }
+    chips->addStretch(1);
+
+    // What may be handed out: below the actor's top, not the owner role, not already held.
+    for (const RoleDef& r : session_->roles()) {
+        if (r.isEveryone() || r.isOwner() || e.roles.contains(r.id)) continue;
+        if (!session_->canManage(r)) continue;
+        QAction* add = addRoleMenu_->addAction(r.name);
+        const QString roleId = QString::number(r.id);
+        connect(add, &QAction::triggered, this, [this, roleId] { act(QStringLiteral("add_role"), roleId); });
+    }
+    btnAddRole_->setEnabled(mayManage && !addRoleMenu_->isEmpty());
+    btnAddRole_->setToolTip(mayManage ? (addRoleMenu_->isEmpty() ? tr("reason.noRolesToGive") : QString()) : tr("reason.noPermission"));
 }
 
 void ManageUsersDialog::refreshDetail() {
@@ -380,8 +439,9 @@ void ManageUsersDialog::refreshDetail() {
 
     name_->setText(e->username + (e->userId == currentUserId_ ? QStringLiteral("  ") + tr("label.you") : QString()));
 
-    const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(e->role, pal);
-    rolePill_->setText(MemberItemDelegate::roleName(e->role));
+    const RoleDef top = model_->topRoleOf(e->roles);
+    const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(model_->colorFor(e->roles), pal);
+    rolePill_->setText(MemberItemDelegate::roleName(top));
     rolePill_->setStyleSheet(QStringLiteral("QLabel { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
                                             " padding: 2px 10px; font-weight: bold; }")
         .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
@@ -393,29 +453,28 @@ void ManageUsersDialog::refreshDetail() {
     joined_->setVisible(e->createdAt.isValid());
     status_->setText(e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline"));
 
-    accountRow_->setVisible(isAdmin_ && !e->accountId.isEmpty());
+    accountRow_->setVisible(session_->can(ViewAccountIds) && !e->accountId.isEmpty());
     accountId_->setText(e->accountId);
 
-    // The same rules the server applies: never yourself, never someone of your
-    // rank or above. Everything else is up to what the role allows.
+    // The same rules the server applies: the permission for the action, never
+    // yourself, and never someone of your rank or above.
     const bool self = e->userId == currentUserId_;
-    const bool outranked = !roleCanTarget(roleFromString(currentUserRole_), e->role);
-    const QString why = self ? tr("reason.thatsYou") : tr("reason.outranked");
-    const bool allowed = !self && !outranked;
+    const bool outranked = !session_->outranks(e->roles);
+    const QString why = self ? tr("reason.thatsYou") : outranked ? tr("reason.outranked") : tr("reason.noPermission");
+    const bool inReach = !self && !outranked;
 
-    roleSection_->setVisible(isAdmin_);
-    btnPromote_->setVisible(e->role == Role::Member);
-    btnDemote_->setVisible(e->role == Role::Moderator);
-    roleNote_->setVisible(e->role == Role::Administrator);
-    offer(btnPromote_, allowed, why);
-    offer(btnDemote_, allowed, why);
+    roleSection_->setVisible(session_->can(ManageRoles));
+    refreshRoles(*e);
 
-    btnBan_->setVisible(!e->banned);
-    btnUnban_->setVisible(e->banned);
-    offer(btnKick_, allowed && !e->banned, e->banned ? tr("reason.alreadyBanned") : why);
-    offer(btnBan_, allowed, why);
+    const bool mayKick = session_->can(KickMembers), mayBan = session_->can(BanMembers);
+    modSection_->setVisible(mayKick || mayBan);
+    btnKick_->setVisible(mayKick);
+    btnBan_->setVisible(mayBan && !e->banned);
+    btnUnban_->setVisible(mayBan && e->banned);
+    offer(btnKick_, inReach && !e->banned, e->banned ? tr("reason.alreadyBanned") : why);
+    offer(btnBan_, inReach, why);
     offer(btnUnban_, !outranked, tr("reason.outranked"));
 
-    dangerSection_->setVisible(isAdmin_);
-    offer(btnDelete_, allowed, why);
+    dangerSection_->setVisible(session_->can(DeleteAccounts));
+    offer(btnDelete_, inReach, why);
 }

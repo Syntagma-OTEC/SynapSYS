@@ -218,18 +218,6 @@ namespace synapsys::utils::MessageMarkup {
     bool mentionsHere(const QString& body);
 
     /**
-     * @brief Whether an author's @everyone and @here notify anyone.
-     *
-     * Moderators and administrators only. For anyone else they are ordinary
-     * words. The role is the one the server stamps on the message, so an
-     * author cannot claim a better one.
-     *
-     * @param authorRole The author's role name.
-     * @return true if theirs count.
-     */
-    bool mayMentionEveryone(const QString& authorRole);
-
-    /**
      * @brief Makes every line break in a body a hard break, the way chat expects.
      *
      * Markdown joins consecutive lines into one paragraph; in a message a

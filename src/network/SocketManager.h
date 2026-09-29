@@ -167,10 +167,23 @@ namespace synapsys::network {
 
         /**
          * @brief Sends a moderation or administration action.
-         * @param action What to do: promote, demote, kick, ban, unban or delete.
+         * @param action What to do: kick, ban, unban, delete, add_role or remove_role.
          * @param userId The account to act on.
+         * @param roleId The role, for add_role and remove_role.
          */
-        void sendUserManagementAction(const QString& action, const QString& userId);
+        void sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId = {});
+
+        /**
+         * @brief Sends a role change: create, update, delete or reorder.
+         * @param body The request as the server reads it: action plus the fields it takes.
+         */
+        void sendRoleManage(const QJsonObject& body);
+
+        /**
+         * @brief Asks for a fresh single-use invite code.
+         * @param hours How long it should be redeemable for.
+         */
+        void sendInviteCreate(int hours);
 
         /**
          * @brief Answers the prompt raised by newServerIdentityDiscovered().
