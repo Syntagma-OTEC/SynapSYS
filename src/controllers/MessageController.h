@@ -140,6 +140,13 @@ namespace synapsys::controller {
         void attachmentFrameReceived(quint32 magic, const QJsonObject& obj);
 
         /**
+         * @brief An answer to a GIF search or GIF file request arrived.
+         * @param magic Which one.
+         * @param obj Its body.
+         */
+        void gifFrameReceived(quint32 magic, const QJsonObject& obj);
+
+        /**
          * @brief Authentication succeeded.
          * @param user The account that logged in.
          */

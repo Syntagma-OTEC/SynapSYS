@@ -17,9 +17,12 @@
 
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/ui/components/elements/GifPicker/GifPicker.h"
+
+#include <QHash>
 
 namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; class AttachmentTransfer; }
+namespace synapsys::network { class SocketManager; class AttachmentTransfer; class GifService; }
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -49,6 +52,7 @@ public:
      * @param channelController Where channel messages are routed.
      * @param dmMessageController Where direct messages are routed.
      * @param attachmentTransfer Where attached images are uploaded.
+     * @param gifService Where GIF searches and files come from.
      * @param parent Qt parent object.
      */
     explicit ComposerController(
@@ -60,6 +64,7 @@ public:
         ChannelController*      channelController,
         DmMessageController*    dmMessageController,
         network::AttachmentTransfer* attachmentTransfer,
+        network::GifService*    gifService,
         QObject*                parent = nullptr
     );
 
@@ -165,6 +170,41 @@ private:
 
     /** @brief Opens the file picker and attaches what is chosen. */
     void pickAttachments();
+
+    /**
+     * @brief Sends a message on to the current channel or DM.
+     * @param content The text, markup included.
+     * @param images The images it names, kept locally once it has gone.
+     * @return false if it could not be sent; the user has been told.
+     */
+    bool deliver(const QString& content, ComposerAttachments* images);
+
+    /** @brief Opens the GIF picker above the composer. */
+    void openGifPicker(QWidget* anchor);
+
+    /** @brief Sends a picked GIF as a message of its own, once its file is here and uploaded. */
+    void sendGif(const GifPicker::Choice& choice);
+
+    /** @brief Sends whatever GIFs have finished uploading. */
+    void sendQueuedGifs();
+
+    /** @brief Where GIF searches and files come from. */
+    network::GifService* gifs_ = nullptr;
+
+    /** @brief The picker, made on first use. */
+    GifPicker* gifPicker_ = nullptr;
+
+    /** @brief Picked GIFs on their way up; no tray, they go as soon as they are. */
+    ComposerAttachments* gifSend_ = nullptr;
+
+    /** @brief KLIPY GIFs being fetched to be sent, with the name each goes under. */
+    QHash<QString, QString> gifsToSend_;
+
+    /** @brief The reply the picked GIFs answer, taken from the composer when picked. */
+    QString gifReplyRef_;
+
+    /** @brief Who that reply mentions, 0 for nobody. */
+    quint64 gifReplyPing_ = 0;
 
     /**
      * @brief Whether the composer is writing into a channel rather than a DM.

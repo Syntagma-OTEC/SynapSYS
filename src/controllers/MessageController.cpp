@@ -768,6 +768,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_ATTACH_BEGIN_RESPONSE:
     case MAGIC_ATTACH_CHUNK_RESPONSE:
     case MAGIC_ATTACH_FETCH_RESPONSE:       emit attachmentFrameReceived(magic, obj); break;
+    case MAGIC_GIF_SEARCH_RESPONSE:
+    case MAGIC_GIF_MEDIA_RESPONSE:          emit gifFrameReceived(magic, obj); break;
     case MAGIC_MSG_BULK_DELETE_BROADCAST:
     case MAGIC_MSG_BULK_MOVE_BROADCAST:     handleBulkMessagesBroadcast(obj);  break;
     default:                                handleUnhandledMagic(magic, obj); break;

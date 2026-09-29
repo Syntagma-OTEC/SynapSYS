@@ -32,6 +32,7 @@
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/ChannelUnreadController.h"
 #include "src/network/AttachmentTransfer.h"
+#include "src/network/GifService.h"
 
 using synapsys::controller::UiController;
 using synapsys::controller::MessageController;
@@ -162,6 +163,9 @@ private:
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */
     network::AttachmentTransfer* attachmentTransfer_ = nullptr;
+
+    /** @brief GIF search and files, through the server. */
+    network::GifService* gifService_ = nullptr;
 };
 
 } // namespace synapsys::controller

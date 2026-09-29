@@ -200,6 +200,13 @@ int LocalVault::purge(const QString& accountId) {
         if (QFile::remove(f)) ++removed;
     }
     if (QFile::remove(vaultPathFor(accountId))) ++removed;
+    // Kept apart in folders of their own, and as unreadable without the
+    // master key as the rest: DM images, whose keys were in the history,
+    // and GIF favourites, sealed under the key itself.
+    for (const QString& sub : { QStringLiteral("/attachments/dm/"), QStringLiteral("/gifs/") }) {
+        QDir dir(dataDir() + sub + accountId);
+        if (dir.exists() && dir.removeRecursively()) ++removed;
+    }
     return removed;
 }
 

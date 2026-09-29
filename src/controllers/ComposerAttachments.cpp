@@ -62,7 +62,7 @@ ComposerAttachments::ComposerAttachments(DynQTextEdit* editor, network::Attachme
                                          ui::IUserPrompts* prompts, QObject* parent)
     : QObject(parent), editor_(editor), transfer_(transfer), prompts_(prompts)
 {
-    connect(editor_->attachmentTray(), &AttachmentTray::removeRequested, this, &ComposerAttachments::remove);
+    if (editor_) connect(editor_->attachmentTray(), &AttachmentTray::removeRequested, this, &ComposerAttachments::remove);
 
     connect(transfer_, &network::AttachmentTransfer::uploadProgress, this,
             [this](const QString& ref, qint64 sent, qint64 total) {
@@ -90,6 +90,7 @@ ComposerAttachments::ComposerAttachments(DynQTextEdit* editor, network::Attachme
         item->disconnected = error == QLatin1String("DISCONNECTED");
         item->error = uploadError(error);
         refreshTray();
+        emit uploadFailed(item->error);
     });
 }
 
@@ -259,6 +260,7 @@ void ComposerAttachments::setWaitingText(const QString& text) {
 }
 
 void ComposerAttachments::refreshTray() {
+    if (!editor_) return;
     QVector<AttachmentTray::Item> shown;
     for (const Item& item : items_) {
         AttachmentTray::Item t;

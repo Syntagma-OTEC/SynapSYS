@@ -118,6 +118,12 @@ signals:
     void attachButtonClicked();
 
     /**
+     * @brief The GIF button was clicked.
+     * @param anchor The composer, for placing the picker.
+     */
+    void gifButtonClicked(QWidget* anchor);
+
+    /**
      * @brief Files were pasted or dropped in.
      * @param paths Their local paths.
      */
@@ -205,6 +211,12 @@ private:
 
     /** @brief Opens the file picker for images; left of the text. */
     QToolButton* attachButton_ = nullptr;
+
+    /** @brief Opens the GIF picker; beside the emoji button. */
+    QToolButton* gifButton_ = nullptr;
+
+    /** @brief Draws the GIF button's badge in the palette's colours. */
+    void applyGifIcon();
 
     /** @brief The images waiting to be sent, between the banner and the text. */
     AttachmentTray* tray_ = nullptr;

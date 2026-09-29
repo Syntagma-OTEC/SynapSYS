@@ -798,20 +798,23 @@ QGroupBox::title {
 /* =====================
    Emoji Picker
    ===================== */
-QWidget#emojiPicker {
+QWidget#emojiPicker,
+QWidget#gifPicker {
     background-color: #16191f;
     border: 1px solid #2a2e36;
     border-radius: 10px;
 }
 
-QLineEdit#emojiSearchEdit {
+QLineEdit#emojiSearchEdit,
+QLineEdit#gifSearchEdit {
     background-color: #1c2027;
     border: 1px solid #2a2e36;
     border-radius: 8px;
     padding: 6px 10px;
 }
 
-QLineEdit#emojiSearchEdit:focus {
+QLineEdit#emojiSearchEdit:focus,
+QLineEdit#gifSearchEdit:focus {
     border: 2px solid #8c1418;
     background-color: #1c2027;
     padding: 5px 9px;
@@ -833,6 +836,15 @@ QTabBar#emojiCategoryTabBar::tab:hover {
 QTabBar#emojiCategoryTabBar::tab:selected {
     background-color: #8c1418;
     border-radius: 6px;
+}
+
+QScrollArea#gifScroll,
+QScrollArea#gifScroll QWidget#qt_scrollarea_viewport,
+QWidget#gifGrid,
+QLabel#gifAttribution,
+QLabel#gifStatus {
+    background: transparent;
+    border: none;
 }
 
 QListView#emojiListView {
@@ -944,6 +956,8 @@ QLabel#memberSectionDanger {
 }
 
 QLabel#imageViewerDetails,
+QLabel#gifAttribution,
+QLabel#gifStatus,
 QLabel#memberNote,
 QLabel#memberEmpty {
     color: #72767d;

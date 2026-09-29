@@ -163,13 +163,14 @@ namespace synapsys::network {
                                           const QString& newStorageSecret);
 
         /**
-         * @brief Deletes the vault and every DM store file for this account.
+         * @brief Deletes the vault and every DM store file for this account,
+         *        its DM images and GIF favourites with them.
          *
          * Called on successful seed-phrase recovery. Named and deliberate, so
          * it is never confused with a failure to unwrap.
          *
          * @param accountId The account to wipe.
-         * @return How many files were deleted.
+         * @return How many files and folders were deleted.
          */
         static int purge(const QString& accountId);
 

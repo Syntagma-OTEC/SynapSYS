@@ -48,7 +48,8 @@ namespace synapsys::controller {
 
         /**
          * @brief Constructs it.
-         * @param editor The composer, whose tray shows the images.
+         * @param editor The composer, whose tray shows the images; null for images
+         *        sent on their own at once, such as a picked GIF, with no tray.
          * @param transfer Uploads go through this.
          * @param prompts Tells the user when an image cannot be taken.
          * @param parent Owner.
@@ -108,6 +109,12 @@ namespace synapsys::controller {
     signals:
         /** @brief The last attached image has finished uploading. */
         void allUploaded();
+
+        /**
+         * @brief An image could not be uploaded, or not prepared.
+         * @param error What to tell the user.
+         */
+        void uploadFailed(const QString& error);
 
     private:
         enum class State { Preparing, Uploading, Ready, Failed };

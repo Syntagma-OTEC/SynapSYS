@@ -1,5 +1,7 @@
 #include "ComposerController.h"
 #include "ComposerAttachments.h"
+#include "src/network/GifFavorites.h"
+#include "src/network/GifService.h"
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
@@ -33,6 +35,7 @@ ComposerController::ComposerController(
     ChannelController*      channelController,
     DmMessageController*    dmMessageController,
     network::AttachmentTransfer* attachmentTransfer,
+    network::GifService*    gifService,
     QObject*                parent
 )
     : QObject(parent),
@@ -52,6 +55,8 @@ ComposerController::ComposerController(
     Q_ASSERT(channelController_);
     Q_ASSERT(dmMessageController_);
     attachments_ = new ComposerAttachments(ui_->inputMessage, attachmentTransfer, prompts_, this);
+    gifs_ = gifService;
+    gifSend_ = new ComposerAttachments(nullptr, attachmentTransfer, prompts_, this);
 }
 
 void ComposerController::retryAttachments() {
@@ -104,6 +109,25 @@ void ComposerController::connectSignals() {
     connect(ui_->inputMessage, &DynQTextEdit::imageDataOffered, this, [this](const QByteArray& bytes, const QString& name) {
         attachments_->addData(bytes, name, session_->currentDmPeerId());
     });
+    connect(ui_->inputMessage, &DynQTextEdit::gifButtonClicked, this, &ComposerController::openGifPicker);
+    connect(gifSend_, &ComposerAttachments::allUploaded, this, &ComposerController::sendQueuedGifs);
+    connect(gifSend_, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
+        gifSend_->clear();
+        prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.gifNotSent.title"), error);
+    });
+    connect(gifs_, &network::GifService::fullReady, this, [this](const QString& id, const QByteArray& file) {
+        const auto it = gifsToSend_.constFind(id);
+        if (it == gifsToSend_.constEnd()) return;
+        const QString name = it.value();
+        gifsToSend_.remove(id);
+        gifSend_->addData(file, name, session_->currentDmPeerId());
+    });
+    connect(gifs_, &network::GifService::fullFailed, this, [this](const QString& id, const QString&) {
+        if (!gifsToSend_.remove(id)) return;
+        prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.gifNotSent.title"),
+                       QCoreApplication::translate("ComposerAttachments", "messageBox.gifNotSent.body"));
+    });
+
     // Return pressed while the images were still going up: sent once they are.
     connect(attachments_, &ComposerAttachments::allUploaded, this, [this] {
         if (sendWhenReady_) sendMessage();
@@ -228,14 +252,17 @@ void ComposerController::sendMessage() {
 
     const QString content = composeOutgoing(typed, replyingToId_,
         ui_->inputMessage->replyMentionEnabled() ? replyingToAuthor_ : 0, attachments_->attachments());
+    if (!deliver(content, attachments_)) return;
+    ui_->inputMessage->clear();
+    cancelReply();
+}
 
+bool ComposerController::deliver(const QString& content, ComposerAttachments* images) {
     if (!session_->currentDmPeerId().isEmpty()) {
         const QString peer = session_->currentDmPeerId();
-        if (!dmMessageController_->sendDmMessage(peer, content)) return;
-        attachments_->commitSent(true, !dmMessageController_->isEphemeral(peer));
-        ui_->inputMessage->clear();
-        cancelReply();
-        return;
+        if (!dmMessageController_->sendDmMessage(peer, content)) return false;
+        images->commitSent(true, !dmMessageController_->isEphemeral(peer));
+        return true;
     }
 
     if (session_->currentChannelId() == 0) {
@@ -243,7 +270,7 @@ void ComposerController::sendMessage() {
             "No channel",
             "Please select a channel first."
         );
-        return;
+        return false;
     }
 
     if (!channelController_->canEncryptFor(QString::number(session_->currentChannelId()))) {
@@ -251,17 +278,50 @@ void ComposerController::sendMessage() {
             QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.title"),
             QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.body")
         );
-        return;
+        return false;
     }
 
     socketManager_->sendMessage(
         Message(session_->user().username(), content, QString::number(session_->currentChannelId())),
-        attachments_->attachmentIds()
+        images->attachmentIds()
     );
+    images->commitSent(false, true);
+    return true;
+}
 
-    attachments_->commitSent(false, true);
-    ui_->inputMessage->clear();
-    cancelReply();
+// --- GIFs: picked, fetched whole, sent at once as a message of their own ---
+
+void ComposerController::openGifPicker(QWidget* anchor) {
+    if (!gifPicker_) {
+        gifPicker_ = new GifPicker(gifs_, ui_->inputMessage->window());
+        connect(gifPicker_, &GifPicker::chosen, this, &ComposerController::sendGif);
+    }
+    gifPicker_->popUp(anchor);
+}
+
+void ComposerController::sendGif(const GifPicker::Choice& choice) {
+    if (!socketManager_->isConnected()) return;
+    // Sent as a reply when one is being written, the way Discord does, and
+    // the reply is done with; whatever was typed stays.
+    if (gifSend_->isEmpty() && gifsToSend_.isEmpty()) {
+        gifReplyRef_ = replyingToId_;
+        gifReplyPing_ = ui_->inputMessage->replyMentionEnabled() ? replyingToAuthor_ : 0;
+        cancelReply();
+    }
+    if (choice.favorite) {
+        const QByteArray file = network::GifFavorites::instance().file(choice.key);
+        if (!file.isEmpty()) gifSend_->addData(file, choice.name, session_->currentDmPeerId());
+        return;
+    }
+    gifsToSend_.insert(choice.key, choice.name);
+    gifs_->fetchFull(choice.key);
+}
+
+void ComposerController::sendQueuedGifs() {
+    const QString content = composeOutgoing(QString(), gifReplyRef_, gifReplyPing_, gifSend_->attachments());
+    if (!deliver(content, gifSend_)) gifSend_->clear();
+    gifReplyRef_.clear();
+    gifReplyPing_ = 0;
 }
 
 void ComposerController::confirmAndDeleteMessage(const QModelIndex& index) {
@@ -373,6 +433,9 @@ void ComposerController::resetComposerMode() {
     // Uploaded for the conversation being left, and only fetchable there.
     sendWhenReady_ = false;
     attachments_->clear();
+    gifSend_->clear();
+    gifsToSend_.clear();
+    if (gifPicker_) gifPicker_->hide();
 }
 
 } // namespace synapsys::controller

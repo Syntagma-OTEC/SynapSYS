@@ -445,6 +445,10 @@
             <source>label.pastedImageName</source>
             <translation>Eingefügtes Bild</translation>
         </message>
+        <message>
+            <source>tooltip.gifPicker</source>
+            <translation>GIFs</translation>
+        </message>
     </context>
     <context>
         <name>EditProfileDialog</name>
@@ -1473,6 +1477,14 @@ Im Browser öffnen?</translation>
             <source>contextAction.copyImage.text</source>
             <translation>Bild kopieren</translation>
         </message>
+        <message>
+            <source>contextAction.favoriteGif.text</source>
+            <translation>Zu GIF-Favoriten hinzufügen</translation>
+        </message>
+        <message>
+            <source>contextAction.unfavoriteGif.text</source>
+            <translation>Aus GIF-Favoriten entfernen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -1655,6 +1667,14 @@ Im Browser öffnen?</translation>
             <source>dialog.attachImage.filter</source>
             <translation>Bilder</translation>
         </message>
+        <message>
+            <source>messageBox.gifNotSent.title</source>
+            <translation>GIF nicht gesendet</translation>
+        </message>
+        <message>
+            <source>messageBox.gifNotSent.body</source>
+            <translation>Dieses GIF konnte nicht geladen werden. Versuch ein anderes.</translation>
+        </message>
     </context>
     <context>
         <name>ImageViewerDialog</name>
@@ -1705,6 +1725,53 @@ Im Browser öffnen?</translation>
         <message>
             <source>messageBox.saveImageFailed.body</source>
             <translation>%1 konnte nicht geschrieben werden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>GifPicker</name>
+        <message>
+            <source>placeholder.searchKlipy</source>
+            <translation>KLIPY durchsuchen</translation>
+        </message>
+        <message>
+            <source>label.favorites</source>
+            <translation>Favoriten</translation>
+        </message>
+        <message>
+            <source>label.trending</source>
+            <translation>Im Trend</translation>
+        </message>
+        <message>
+            <source>label.poweredByKlipy</source>
+            <translation>Powered by KLIPY</translation>
+        </message>
+        <message>
+            <source>label.noGifsFound</source>
+            <translation>Keine GIFs gefunden.</translation>
+        </message>
+        <message>
+            <source>label.gifsDisabled</source>
+            <translation>Die GIF-Suche ist auf diesem Server nicht eingerichtet. Favoriten funktionieren trotzdem.</translation>
+        </message>
+        <message>
+            <source>label.gifsRateLimited</source>
+            <translation>Zu viele Suchen auf einmal. Versuch es in einer Minute noch mal.</translation>
+        </message>
+        <message>
+            <source>label.gifsDisconnected</source>
+            <translation>Nicht mit dem Server verbunden.</translation>
+        </message>
+        <message>
+            <source>label.gifsProviderError</source>
+            <translation>KLIPY hat nicht geantwortet. Versuch es gleich noch mal.</translation>
+        </message>
+        <message>
+            <source>label.loadingGifs</source>
+            <translation>Wird geladen…</translation>
+        </message>
+        <message>
+            <source>label.favoritesEmpty</source>
+            <translation>Markiere ein GIF mit dem Stern, um es hier zu behalten. GIFs in Nachrichten lassen sich auch per Rechtsklick markieren.</translation>
         </message>
     </context>
 </TS>

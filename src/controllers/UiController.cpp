@@ -1,6 +1,7 @@
 #include "UiController.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/network/GifFavorites.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
@@ -298,6 +299,22 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 [attachment] { ImageViewerDialog::copy(attachment); });
             save->setEnabled(here);
             copy->setEnabled(here);
+            // A GIF someone sent can be kept, the same as one found in the picker.
+            if (attachment.type == QLatin1String("gif")) {
+                auto& favorites = synapsys::network::GifFavorites::instance();
+                const QByteArray file = here ? synapsys::utils::AttachmentImages::instance().fileFor(attachment) : QByteArray();
+                const QString hash = file.isEmpty() ? QString() : synapsys::network::GifFavorites::hashOf(file);
+                const bool starred = !hash.isEmpty() && favorites.contains(hash);
+                QAction* star = menu.addAction(starred
+                        ? QCoreApplication::translate("UiController", "contextAction.unfavoriteGif.text")
+                        : QCoreApplication::translate("UiController", "contextAction.favoriteGif.text"),
+                    [attachment, file, hash, starred] {
+                        auto& fav = synapsys::network::GifFavorites::instance();
+                        if (starred) fav.remove(hash);
+                        else fav.add(file, attachment.name, QSize(attachment.width, attachment.height));
+                    });
+                star->setEnabled(!file.isEmpty() && favorites.isOpen());
+            }
             menu.addSeparator();
         }
 

@@ -22,6 +22,7 @@
 
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
+#include "support/FakeKlipy.h"
 
 #include "src/network/SecureProtocol.h"
 #include "src/utils/DmRatchet.h"
@@ -32,6 +33,7 @@
 
 using synapsys::test::ProtocolClient;
 using synapsys::test::ServerFixture;
+using synapsys::test::FakeKlipy;
 using Frame = ProtocolClient::Frame;
 
 namespace {
@@ -58,6 +60,7 @@ class TestProtocol : public QObject {
     Q_OBJECT
 
 private:
+    FakeKlipy klipy_;       ///< Before the server, which is pointed at it.
     ServerFixture server_;
     bool usable_ = false;
     QString skipReason_;
@@ -168,6 +171,7 @@ private slots:
     void initTestCase() {
         QVERIFY(sodium_init() >= 0);
 
+        server_.setExtraEnv({ {"KLIPY_API_KEY", QLatin1String(FakeKlipy::kKey)}, {"KLIPY_API_BASE", klipy_.base()} });
         usable_ = server_.start(&skipReason_);
         if (!usable_) {
             qInfo().noquote() << "protocol test skipped:" << skipReason_;
@@ -1459,6 +1463,79 @@ private slots:
         b.collect(200);
         QVERIFY(fetchBlob(b, id, &error).isEmpty());
         QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+    }
+
+    // -----------------------------------------------------------------------
+    // GIF search: MAGIC_GIF_SEARCH / MAGIC_GIF_MEDIA, against FakeKlipy
+    // -----------------------------------------------------------------------
+
+    void gifSearchGoesThroughTheServer() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+
+        a.send(MAGIC_GIF_SEARCH, { {"ref", "s1"}, {"q", "cat"}, {"page", 1} });
+        Frame f;
+        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("s1"));
+        QVERIFY(f.payload.value("hasNext").toBool());
+        // The sponsored item and the one hosted elsewhere are gone.
+        const QJsonArray results = f.payload.value("results").toArray();
+        QCOMPARE(results.size(), 2);
+        QCOMPARE(results[0].toObject().value("id").toString(), QStringLiteral("cat-one"));
+        QCOMPARE(results[0].toObject().value("width").toInt(), 320);
+        QCOMPARE(results[0].toObject().value("previewWidth").toInt(), 160);
+
+        const QStringList asked = klipy_.requests();
+        QVERIFY(std::any_of(asked.begin(), asked.end(), [](const QString& r) {
+            return r.contains("/gifs/search") && r.contains("q=cat") && r.contains("content_filter=medium")
+                && !r.contains("customer_id");
+        }));
+
+        // A second time is served from the server's cache.
+        a.send(MAGIC_GIF_SEARCH, { {"ref", "s2"}, {"q", "cat"}, {"page", 1} });
+        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &f));
+        QCOMPARE(f.payload.value("results").toArray().size(), 2);
+        QCOMPARE(klipy_.requests().size(), asked.size());
+
+        a.send(MAGIC_GIF_SEARCH, { {"ref", "t"}, {"q", ""}, {"page", 1} });
+        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &f));
+        QCOMPARE(f.payload.value("results").toArray()[0].toObject().value("id").toString(), QStringLiteral("trending-one"));
+    }
+
+    void gifFilesComeOnlyFromWhatTheProviderListed() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+        a.send(MAGIC_GIF_SEARCH, { {"ref", "s"}, {"q", "dog"}, {"page", 1} });
+        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &ignored));
+
+        a.send(MAGIC_GIF_MEDIA, { {"ids", QJsonArray{ "dog-one", "dog-two", "elsewhere", "https://example.com/x.gif" }}, {"full", false} });
+        QHash<QString, Frame> byId;
+        for (int i = 0; i < 4; ++i) {
+            Frame f;
+            QVERIFY(a.await(MAGIC_GIF_MEDIA_RESPONSE, &f));
+            byId.insert(f.payload.value("id").toString(), f);
+        }
+        QCOMPARE(QByteArray::fromBase64(byId["dog-one"].payload.value("data").toString().toLatin1()), FakeKlipy::gif("dog-one-sm.gif"));
+        QCOMPARE(QByteArray::fromBase64(byId["dog-two"].payload.value("data").toString().toLatin1()), FakeKlipy::gif("dog-two-sm.gif"));
+        QCOMPARE(byId["elsewhere"].payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+        QCOMPARE(byId["https://example.com/x.gif"].payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        a.send(MAGIC_GIF_MEDIA, { {"ids", QJsonArray{ "dog-one" }}, {"full", true} });
+        Frame full;
+        QVERIFY(a.await(MAGIC_GIF_MEDIA_RESPONSE, &full));
+        QCOMPARE(full.status, quint8(0));
+        QCOMPARE(QByteArray::fromBase64(full.payload.value("data").toString().toLatin1()), FakeKlipy::gif("dog-one-md.gif"));
+
+        for (const QString& r : klipy_.requests()) QVERIFY2(!r.contains("elsewhere"), qPrintable(r));
     }
 
     void aReplayedFrameEndsTheConnection() {

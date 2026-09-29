@@ -83,6 +83,18 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
 
     tray_ = new AttachmentTray(this);
 
+    gifButton_ = new QToolButton(this);
+    gifButton_->setObjectName("gifButton");
+    gifButton_->setAutoRaise(true);
+    gifButton_->setFocusPolicy(Qt::NoFocus);
+    gifButton_->setCursor(Qt::PointingHandCursor);
+    gifButton_->setToolTip(tr("tooltip.gifPicker"));
+    gifButton_->setFixedSize(buttonSize + 4, buttonSize);
+    gifButton_->setIconSize(QSize(buttonSize, 20));
+    gifButton_->setStyleSheet(attachButton_->styleSheet());
+    applyGifIcon();
+    connect(gifButton_, &QToolButton::clicked, this, [this] { emit gifButtonClicked(this); });
+
         editBanner = new QLabel(this);
     editBanner->setText(tr("label.editingIndicatorText"));
     editBanner->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
@@ -157,7 +169,7 @@ void DynQTextEdit::layoutOverlays() {
 
     // Compared before setting: setViewportMargins relays out the scroll area,
     // and this runs from resizeEvent, so setting it unconditionally recurses.
-    const QMargins wanted(left, top, emojiButton->width() + kEmojiGap * 2, 0);
+    const QMargins wanted(left, top, emojiButton->width() + gifButton_->width() + kEmojiGap * 3, 0);
     if (viewportMargins() != wanted)
         setViewportMargins(wanted);
 
@@ -173,6 +185,8 @@ void DynQTextEdit::layoutOverlays() {
     emojiButton->move(inner.right() - emojiButton->width() - kEmojiGap + 1,
                       areaTop + qMax(0, (band - emojiButton->height()) / 2));
     attachButton_->move(inner.left() + kEmojiGap, areaTop + qMax(0, (band - attachButton_->height()) / 2));
+    gifButton_->move(emojiButton->x() - gifButton_->width() - kEmojiGap,
+                     areaTop + qMax(0, (band - gifButton_->height()) / 2));
 
     tray_->setVisible(trayShown());
     if (trayShown()) tray_->setGeometry(1, bannerTop + 1, width() - 2, AttachmentTray::kHeight - 1);
@@ -365,6 +379,29 @@ void DynQTextEdit::applyAttachIcon() {
     attachButton_->setIcon(QIcon(pm));
 }
 
+void DynQTextEdit::applyGifIcon() {
+    const QSize size = gifButton_->iconSize();
+    const qreal ratio = devicePixelRatioF();
+    QPixmap pm(size * ratio);
+    pm.fill(Qt::transparent);
+    pm.setDevicePixelRatio(ratio);
+    {
+        QPainter painter(&pm);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        QColor ink = palette().text().color();
+        ink.setAlpha(170);
+        painter.setPen(QPen(ink, 1.6));
+        const QRectF badge = QRectF(0, 0, size.width(), size.height()).adjusted(2, 3, -2, -3);
+        painter.drawRoundedRect(badge, 4, 4);
+        QFont f = font();
+        f.setBold(true);
+        f.setPixelSize(int(badge.height() * 0.62));
+        painter.setFont(f);
+        painter.drawText(badge, Qt::AlignCenter, QStringLiteral("GIF"));
+    }
+    gifButton_->setIcon(QIcon(pm));
+}
+
 bool DynQTextEdit::canInsertFromMimeData(const QMimeData* source) const {
     return source->hasImage() || source->hasUrls() || QTextEdit::canInsertFromMimeData(source);
 }
@@ -415,6 +452,7 @@ void DynQTextEdit::changeEvent(QEvent* e) {
     if (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange) {
         applyHighlighterColours();
         if (attachButton_) applyAttachIcon();
+        if (gifButton_) applyGifIcon();
     }
 }
 

@@ -5,6 +5,7 @@
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/network/GifFavorites.h"
 #include "ui_mainwindow.h"
 
 using synapsys::controller::AppController;
@@ -46,11 +47,12 @@ AppController::AppController(
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
     synapsys::utils::AttachmentImages::instance().setTransfer(attachmentTransfer_);
+    gifService_ = new network::GifService(socketManager, this);
 
     // Last: needs ChannelController and DmMessageController to dispatch to.
     composerController_ = new ComposerController(ui, uiController, socketManager, session_, prompts,
                                                    channelController_, dmMessageController_,
-                                                   attachmentTransfer_, this);
+                                                   attachmentTransfer_, gifService_, this);
 }
 
 // --- Wiring ---
@@ -104,8 +106,10 @@ void AppController::connectSignals() {
             attachmentTransfer_, &network::AttachmentTransfer::handleFrame);
     // A dropped connection loses every transfer in flight; once it is back,
     // what failed for that reason goes again.
+    connect(messageController, &MessageController::gifFrameReceived,
+            gifService_, &network::GifService::handleFrame);
     connect(socketManager, &SocketManager::reconnecting, attachmentTransfer_,
-            [this](int, int, int) { attachmentTransfer_->reset(); });
+            [this](int, int, int) { attachmentTransfer_->reset(); gifService_->reset(); });
     connect(socketManager, &SocketManager::reconnected, this, [this] {
         synapsys::utils::AttachmentImages::instance().retryTransient();
         composerController_->retryAttachments();
@@ -113,6 +117,8 @@ void AppController::connectSignals() {
     // DM images live on disk per account, which is known once its identity is.
     connect(dmIdentityController_, &DmIdentityController::identityReady, this, [this] {
         synapsys::utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+        // Favourite GIFs are sealed under the same key as DM history.
+        network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
 
     // --- User management: straight passthrough, no branching to do ----------
@@ -188,7 +194,9 @@ void AppController::disconnectFromServer() {
 
     socketManager->disconnectFromServer();
     attachmentTransfer_->reset();
+    gifService_->reset();
     synapsys::utils::AttachmentImages::instance().clear();
+    network::GifFavorites::instance().close();
     uiController->getMessageModel()->clear();
 
     // Drops user, channel, DM peer, ephemeral caches/dividers, pending DM

@@ -66,6 +66,10 @@ synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVaul
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_giffavorites     ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_dmunreadstore    ${CMAKE_SOURCE_DIR}/src/network/DmUnreadStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
