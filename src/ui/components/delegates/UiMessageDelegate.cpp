@@ -1,6 +1,7 @@
 #include "UiMessageDelegate.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/network/GifFavorites.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QApplication>
 #include <QPainter>
@@ -315,6 +316,13 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
 {
     const QStyleOptionViewItem option = bodyOption(rowOption, index);
     if (event && index.isValid() && !bulkModeActive_) {
+        const int star = gifStarAt(rowOption.rect, index, event->pos());
+        if (star >= 0) {
+            const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+            QToolTip::showText(event->globalPos(), isGifStarred(attachments[star]) ? tr("tooltip.unfavoriteGif")
+                                                                                   : tr("tooltip.favoriteGif"), view);
+            return true;
+        }
         CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect));
         const auto link = MessageDocument::linkAt(layout->built, event->pos() - contentOrigin(option, index));
         if (!link.href.isEmpty()) {
@@ -470,10 +478,10 @@ QPoint UiMessageDelegate::imagesOrigin(const QStyleOptionViewItem& option, const
     return contentOrigin(option, index) + QPoint(0, th > 0 ? th + IMAGE_GAP : 2);
 }
 
-int UiMessageDelegate::imageAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
-    if (!index.isValid() || bulkModeActive_ || index.data(UiMessageModel::DeletedRole).toBool()) return -1;
+QVector<QRect> UiMessageDelegate::imageBoxes(const QRect& itemRect, const QModelIndex& index) const {
+    if (!index.isValid() || bulkModeActive_ || index.data(UiMessageModel::DeletedRole).toBool()) return {};
     const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
-    if (attachments.isEmpty()) return -1;
+    if (attachments.isEmpty()) return {};
 
     QStyleOptionViewItem option;
     option.rect = itemRect;
@@ -482,13 +490,50 @@ int UiMessageDelegate::imageAt(const QRect& itemRect, const QModelIndex& index, 
     const int width = availableContentWidth(itemRect);
     const CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
                                                       + QLatin1Char('|') + QString::number(width));
-    if (!layout) return -1;
+    if (!layout) return {};
 
     int height = 0;
-    const auto cells = layoutImages(attachments, width, &height);
-    const QPoint local = pos - imagesOrigin(option, index, layout);
-    for (int i = 0; i < cells.size(); ++i)
-        if (cells[i].rect.contains(local)) return i;
+    QVector<QRect> boxes;
+    const QPoint origin = imagesOrigin(option, index, layout);
+    for (const ImageCell& cell : layoutImages(attachments, width, &height)) boxes.append(cell.rect.translated(origin));
+    return boxes;
+}
+
+int UiMessageDelegate::imageAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+    const auto boxes = imageBoxes(itemRect, index);
+    for (int i = 0; i < boxes.size(); ++i)
+        if (boxes[i].contains(pos)) return i;
+    return -1;
+}
+
+QRect UiMessageDelegate::gifStarRect(const QRect& box) {
+    return QRect(box.right() - 30, box.top() + 6, 24, 24);
+}
+
+bool UiMessageDelegate::offersGifStar(const Attachment& a, const QRect& box) const {
+    // Only a GIF, only once it is here to be kept, and only where there is
+    // room for the star without covering the picture.
+    return a.type == QLatin1String("gif") && box.width() >= 60 && box.height() >= 40
+        && synapsys::network::GifFavorites::instance().isOpen()
+        && !AttachmentImages::instance().fileFor(a).isEmpty();
+}
+
+bool UiMessageDelegate::isGifStarred(const Attachment& a) const {
+    auto it = gifHashes_.constFind(a.id);
+    if (it == gifHashes_.constEnd()) {
+        const QByteArray file = AttachmentImages::instance().fileFor(a);
+        if (file.isEmpty()) return false;
+        it = gifHashes_.insert(a.id, synapsys::network::GifFavorites::hashOf(file));
+    }
+    return synapsys::network::GifFavorites::instance().contains(it.value());
+}
+
+int UiMessageDelegate::gifStarAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+    const auto boxes = imageBoxes(itemRect, index);
+    if (boxes.isEmpty()) return -1;
+    const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+    for (int i = 0; i < boxes.size() && i < attachments.size(); ++i)
+        if (gifStarRect(boxes[i]).contains(pos) && offersGifStar(attachments[i], boxes[i])) return i;
     return -1;
 }
 
@@ -518,6 +563,27 @@ void UiMessageDelegate::paintImages(QPainter* painter, const QStyleOptionViewIte
             QRect target(QPoint(0, 0), cells[i].drawSize);
             target.moveCenter(box.center());
             painter->drawPixmap(target, frame.pixmap);
+
+            // A GIF being pointed at offers its star, as in the picker.
+            if (index == hoveredIndex_ && !bulkModeActive_ && box.contains(hoveredPos_)
+                && offersGifStar(attachments[i], box)) {
+                const QRectF star = gifStarRect(box);
+                const bool starred = isGifStarred(attachments[i]);
+                const QColor gold(250, 190, 40);
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(QColor(0, 0, 0, star.contains(hoveredPos_) ? 170 : 120));
+                painter->drawEllipse(star);
+                painter->setBrush(starred ? gold : QColor(Qt::transparent));
+                painter->setPen(QPen(starred ? gold : QColor(Qt::white), 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                QPolygonF shape;
+                const QRectF inner = star.adjusted(5, 5, -5, -5);
+                for (int k = 0; k < 10; ++k) {
+                    const qreal a = -M_PI / 2 + k * M_PI / 5;
+                    const qreal radius = (k % 2 == 0 ? 0.5 : 0.225) * inner.width();
+                    shape << inner.center() + QPointF(std::cos(a) * radius, std::sin(a) * radius);
+                }
+                painter->drawPolygon(shape);
+            }
         } else {
             // Its own size already, so nothing moves when it arrives: a quiet
             // box with a picture sign, struck through if it will not come.
@@ -852,6 +918,14 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
             if (deleteButtonRect(option.rect, index).contains(me->pos())) {
                 emit deleteRequested(index);
+                return true;
+            }
+
+            const int star = gifStarAt(rowOption.rect, index, me->pos());
+            if (star >= 0) {
+                emit gifStarToggled(index, star);
+                if (auto* view = qobject_cast<const QAbstractItemView*>(option.widget))
+                    view->viewport()->update(option.rect);
                 return true;
             }
 

@@ -74,6 +74,15 @@ void UiController::setupUiComponents() {
 
     connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
     connect(msgDelegate, &UiMessageDelegate::linkActivated, this, &UiController::openMessageLink);
+    connect(msgDelegate, &UiMessageDelegate::gifStarToggled, this, [this](const QModelIndex& index, int image) {
+        const auto images = index.data(UiMessageModel::AttachmentsRole)
+                                .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
+        if (image >= 0 && image < images.size()) toggleGifFavorite(images[image]);
+    });
+    // Stars drawn on GIFs in messages follow the favourites, wherever they change.
+    connect(&synapsys::network::GifFavorites::instance(), &synapsys::network::GifFavorites::changed,
+            ui->listMessages, [this] { ui->listMessages->viewport()->update(); });
+
     connect(msgDelegate, &UiMessageDelegate::imageActivated, this, [this](const QModelIndex& index, int image) {
         const auto images = index.data(UiMessageModel::AttachmentsRole)
                                 .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
@@ -256,6 +265,15 @@ void UiController::setupChannelManager() {
     }
 }
 
+void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif) {
+    const QByteArray file = synapsys::utils::AttachmentImages::instance().fileFor(gif);
+    if (file.isEmpty()) return;
+    auto& favorites = synapsys::network::GifFavorites::instance();
+    const QString hash = synapsys::network::GifFavorites::hashOf(file);
+    if (favorites.contains(hash)) favorites.remove(hash);
+    else favorites.add(file, gif.name, QSize(gif.width, gif.height));
+}
+
 void UiController::onMessageContextMenu(const QPoint& pos) {
     QModelIndex index = ui->listMessages->indexAt(pos);
 
@@ -308,11 +326,7 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 QAction* star = menu.addAction(starred
                         ? QCoreApplication::translate("UiController", "contextAction.unfavoriteGif.text")
                         : QCoreApplication::translate("UiController", "contextAction.favoriteGif.text"),
-                    [attachment, file, hash, starred] {
-                        auto& fav = synapsys::network::GifFavorites::instance();
-                        if (starred) fav.remove(hash);
-                        else fav.add(file, attachment.name, QSize(attachment.width, attachment.height));
-                    });
+                    [this, attachment] { toggleGifFavorite(attachment); });
                 star->setEnabled(!file.isEmpty() && favorites.isOpen());
             }
             menu.addSeparator();

@@ -1508,6 +1508,14 @@ Im Browser öffnen?</translation>
             <source>label.imageUnavailable</source>
             <translation>Bild nicht verfügbar</translation>
         </message>
+        <message>
+            <source>tooltip.favoriteGif</source>
+            <translation>Zu GIF-Favoriten hinzufügen</translation>
+        </message>
+        <message>
+            <source>tooltip.unfavoriteGif</source>
+            <translation>Aus GIF-Favoriten entfernen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>

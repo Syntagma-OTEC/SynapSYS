@@ -157,6 +157,13 @@ public:
     void linkActivated(const QString& href, const QString& text);
 
     /**
+     * @brief The star on a GIF in a message was clicked, to keep it or let it go.
+     * @param index The message.
+     * @param attachmentIndex Which of its images.
+     */
+    void gifStarToggled(const QModelIndex& index, int attachmentIndex);
+
+    /**
      * @brief An image in a message was clicked.
      * @param index The message.
      * @param attachmentIndex Which of its images.
@@ -339,6 +346,48 @@ private:
      * @return The top-left corner, in viewport coordinates.
      */
     QPoint imagesOrigin(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /**
+     * @brief Where a row's images sit.
+     * @param itemRect The row's rectangle.
+     * @param index The message.
+     * @return One box per image, in viewport coordinates; none if it has not been laid out.
+     */
+    QVector<QRect> imageBoxes(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
+     * @brief Where a GIF's star goes.
+     * @param box The GIF's box.
+     * @return The star's rectangle, in its top-right corner.
+     */
+    static QRect gifStarRect(const QRect& box);
+
+    /**
+     * @brief Whether an image gets a star: a GIF that is here, with room for it.
+     * @param a The image.
+     * @param box Its box.
+     * @return true to offer it.
+     */
+    bool offersGifStar(const synapsys::utils::MessageMarkup::Attachment& a, const QRect& box) const;
+
+    /**
+     * @brief Whether a GIF in a message is among the favourites.
+     * @param a The GIF.
+     * @return true if it is starred.
+     */
+    bool isGifStarred(const synapsys::utils::MessageMarkup::Attachment& a) const;
+
+    /**
+     * @brief Which GIF's star is under the pointer.
+     * @param itemRect The row's rectangle.
+     * @param index The message.
+     * @param pos The pointer, in viewport coordinates.
+     * @return The image's index in the message, -1 if there is none.
+     */
+    int gifStarAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
+
+    /** @brief Each GIF's file hash, which is what favourites know it by. */
+    mutable QHash<QString, QString> gifHashes_;
 
     /**
      * @brief Paints a message's images, or their placeholders while they load.

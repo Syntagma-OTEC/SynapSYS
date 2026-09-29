@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "src/utils/MessageMarkup.h"
+
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/dialogs/ChannelManagerDialog.h"
@@ -329,6 +331,12 @@ namespace synapsys::controller {
          * @param pos Where the menu was asked for, in view coordinates.
          */
         void onMessageContextMenu(const QPoint& pos);
+
+        /**
+         * @brief Stars a GIF from a message, or unstars it if it already is.
+         * @param gif The GIF, whose file has to be here already.
+         */
+        void toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif);
 
         /** @brief Opens the manage-users dialog. */
         void openManageUsersDialog();
