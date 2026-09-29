@@ -17,6 +17,8 @@
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/utils/DmMessageCrypto.h"
 #include "src/model/Message.h"
+#include "src/utils/AttachmentImages.h"
+#include "src/utils/MessageMarkup.h"
 
 using synapsys::model::Message;
 using synapsys::network::DmSessionStore;
@@ -77,8 +79,27 @@ QString DmMessageController::previewOf(const QString& plaintext) const {
     }, 60);
 }
 
-void DmMessageController::sendDmMessage(const QString& toUserId, const QString& plaintext) {
-    if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return;
+bool DmMessageController::isEphemeral(const QString& peerUserId) const {
+    if (!DmSessionStore::exists(session_->dmAccountId(), peerUserId)) return false;
+    try { return DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral; }
+    catch (const std::exception&) { return false; }
+}
+
+void DmMessageController::forgetImagesOf(const QString& peerUserId, const QString& messageId, bool release) {
+    try {
+        for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey())) {
+            if (QString::number(record.timestampMs) != messageId) continue;
+            utils::AttachmentImages::instance().forget(utils::MessageMarkup::attachments(record.plaintext), release);
+            return;
+        }
+    } catch (const std::exception& e) {
+        qWarning() << "Could not read DM history to remove a message's images:" << e.what();
+    }
+}
+
+bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& plaintext) {
+    if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return false;
+    utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
 
     QString ownUserId = QString::number(session_->user().userId());
 
@@ -117,10 +138,12 @@ void DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
         if (toUserId == session_->currentDmPeerId()) {
             uiController_->getMessageModel()->addMessage(msg);
         }
+        return true;
     } catch (const std::exception& e) {
         qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
+        return false;
     }
 }
 
@@ -157,6 +180,12 @@ void DmMessageController::onDmMessageReceived(
             DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(),
                 { fromUserId, QString::number(session_->user().userId()), plaintext, timestampMs });
         }
+
+        // Collected now, whether or not anyone is looking: the server keeps a
+        // DM file only until its recipient has it.
+        utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+        for (const auto& image : utils::MessageMarkup::attachments(plaintext))
+            utils::AttachmentImages::instance().collect(image, !dmSession.ephemeral);
 
         // Open and in front: a conversation left open behind another window
         // is not being read.
@@ -236,6 +265,8 @@ void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QSt
             m.setContent(QString());
         });
     } else {
+        // Taken back perhaps before it was collected: the server's copy goes too.
+        forgetImagesOf(toUserId, messageId, true);
         DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), toUserId, session_->dmMasterKey(), messageId.toLongLong());
     }
 
@@ -291,6 +322,7 @@ void DmMessageController::onDmMessageDeleteReceived(const QString& fromUserId, c
             m.setContent(QString());
         });
     } else {
+        forgetImagesOf(fromUserId, messageId, false);
         DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), messageId.toLongLong());
     }
 

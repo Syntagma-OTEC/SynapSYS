@@ -78,6 +78,19 @@ namespace synapsys::network {
         void sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 layerFlags = LAYER_AEAD);
 
         /**
+         * @brief Encrypts a body that is already an object and writes it as one frame.
+         *
+         * For large bodies, such as attachment chunks, which would otherwise be
+         * serialised, parsed and serialised again. Unlike sendSecureRequest(), a
+         * refused send is only reported to the caller.
+         *
+         * @param magic The protocol identifier for the frame.
+         * @param body The body to encrypt.
+         * @return false if there is no session to send it on.
+         */
+        bool sendRequest(quint32 magic, const QJsonObject& body);
+
+        /**
          * @brief Connects, runs the handshake, and then does @p action.
          * @param serverId Stable identifier for the saved-server entry, and the
          *                 key into the local trust store.
@@ -99,8 +112,10 @@ namespace synapsys::network {
         /**
          * @brief Sends a channel message.
          * @param msg The message to send.
+         * @param attachmentIds The uploads its text names, listed in clear so the
+         *        server keeps them for as long as the message.
          */
-        void sendMessage(const Message& msg);
+        void sendMessage(const Message& msg, const QStringList& attachmentIds = {});
 
         /**
          * @brief Sends a profile update.

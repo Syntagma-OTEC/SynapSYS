@@ -184,6 +184,14 @@ private slots:
         QCOMPARE(MessageDocument::plainExcerpt(QStringLiteral("<reply:1>**bold** <@11>\n||secret||"), nameFor, 0),
                  QStringLiteral("bold @alice ") + QString(4, QChar(0x2588)));
     }
+
+    void anImageOnlyExcerptSaysHowManyImages() {
+        const QString img = QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:10x20:300:x.png>")
+                                .arg(QString(43, QLatin1Char('A')));
+        QCOMPARE(MessageDocument::plainExcerpt(img, nameFor, 0), QStringLiteral("label.oneImage"));
+        QCOMPARE(MessageDocument::plainExcerpt(QStringLiteral("<reply:5>") + img + img, nameFor, 0), QStringLiteral("label.manyImages"));
+        QCOMPARE(MessageDocument::plainExcerpt(img + QStringLiteral("look"), nameFor, 0), QStringLiteral("look"));
+    }
 };
 
 static const int kOffscreen = (qputenv("QT_QPA_PLATFORM", "offscreen"), 0);

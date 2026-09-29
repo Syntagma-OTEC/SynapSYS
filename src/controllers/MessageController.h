@@ -133,6 +133,13 @@ namespace synapsys::controller {
 
     signals:
         /**
+         * @brief An answer to an attachment transfer arrived.
+         * @param magic Which one.
+         * @param obj Its body.
+         */
+        void attachmentFrameReceived(quint32 magic, const QJsonObject& obj);
+
+        /**
          * @brief Authentication succeeded.
          * @param user The account that logged in.
          */

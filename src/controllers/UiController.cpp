@@ -1,4 +1,6 @@
 #include "UiController.h"
+#include "src/ui/components/dialogs/ImageViewerDialog.h"
+#include "src/utils/AttachmentImages.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
@@ -71,6 +73,22 @@ void UiController::setupUiComponents() {
 
     connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
     connect(msgDelegate, &UiMessageDelegate::linkActivated, this, &UiController::openMessageLink);
+    connect(msgDelegate, &UiMessageDelegate::imageActivated, this, [this](const QModelIndex& index, int image) {
+        const auto images = index.data(UiMessageModel::AttachmentsRole)
+                                .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
+        if (image < 0 || image >= images.size()) return;
+        auto* viewer = new ImageViewerDialog(images, image, mainWindow);
+        viewer->show();
+    });
+
+    // Images arrive and animations advance off the paint path; one repaint
+    // per frame at most, however many of them changed in it.
+    auto* imageRepaint = new QTimer(this);
+    imageRepaint->setSingleShot(true);
+    imageRepaint->setInterval(33);
+    connect(imageRepaint, &QTimer::timeout, ui->listMessages, [this] { ui->listMessages->viewport()->update(); });
+    connect(&synapsys::utils::AttachmentImages::instance(), &synapsys::utils::AttachmentImages::changed,
+            imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
 
     channelModel = new QStandardItemModel(this);
     ui->channelTree->setModel(channelModel);
@@ -265,6 +283,23 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
                 [=]{ emit deleteMessageRequested(index); }
             );
+
+        // Right-clicked on one of its images: that image's own actions first.
+        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+        const int image = delegate->imageAt(ui->listMessages->visualRect(index), index, pos);
+        if (image >= 0) {
+            const auto images = index.data(UiMessageModel::AttachmentsRole)
+                                    .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
+            const auto attachment = images.value(image);
+            const bool here = !synapsys::utils::AttachmentImages::instance().fileFor(attachment).isEmpty();
+            QAction* save = menu.addAction(QCoreApplication::translate("UiController", "contextAction.saveImage.text"),
+                [this, attachment] { ImageViewerDialog::saveAs(attachment, mainWindow); });
+            QAction* copy = menu.addAction(QCoreApplication::translate("UiController", "contextAction.copyImage.text"),
+                [attachment] { ImageViewerDialog::copy(attachment); });
+            save->setEnabled(here);
+            copy->setEnabled(here);
+            menu.addSeparator();
+        }
 
         if (isAdmin) {
             menu.addSeparator();

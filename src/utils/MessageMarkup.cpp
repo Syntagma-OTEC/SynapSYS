@@ -2,6 +2,7 @@
 #include "src/model/Role.h"
 
 #include <QRegularExpression>
+#include <QUrl>
 
 namespace synapsys::utils::MessageMarkup {
 
@@ -9,6 +10,32 @@ namespace {
     const QRegularExpression& replyHeader() {
         static const QRegularExpression re(QStringLiteral("\\A<reply:([0-9]{1,20})(?:@([0-9]{1,20}))?>"));
         return re;
+    }
+
+    // <img:id:key:type:WxH:bytes:name>, the key base64url without padding and
+    // the name percent-encoded, so neither can contain ':' or '>'.
+    const QRegularExpression& imageToken() {
+        static const QRegularExpression re(QStringLiteral(
+            "<img:([0-9a-f]{32}):([A-Za-z0-9_-]{43}):(png|jpeg|webp|gif):([0-9]{1,5})x([0-9]{1,5}):([0-9]{1,9}):([A-Za-z0-9%._~-]{0,300})>"));
+        return re;
+    }
+
+    // Where the image tokens start, and every token from there on.
+    int imagesStart(const QString& text) {
+        const QRegularExpressionMatch m = replyHeader().match(text);
+        return m.hasMatch() ? static_cast<int>(m.capturedEnd(0)) : 0;
+    }
+
+    template <typename F>
+    int eachImageToken(const QString& text, F&& visit) {
+        int pos = imagesStart(text);
+        while (true) {
+            const QRegularExpressionMatch m = imageToken().match(text, pos, QRegularExpression::NormalMatch,
+                                                                 QRegularExpression::AnchorAtOffsetMatchOption);
+            if (!m.hasMatch()) return pos;
+            visit(m);
+            pos = static_cast<int>(m.capturedEnd(0));
+        }
     }
 
     const QRegularExpression& mentionToken() {
@@ -37,8 +64,36 @@ quint64 replyPing(const QString& text) {
 }
 
 QString body(const QString& text) {
-    const QRegularExpressionMatch m = replyHeader().match(text);
-    return m.hasMatch() ? text.mid(m.capturedEnd(0)) : text;
+    return text.mid(eachImageToken(text, [](const QRegularExpressionMatch&) {}));
+}
+
+QVector<Attachment> attachments(const QString& text) {
+    QVector<Attachment> out;
+    eachImageToken(text, [&out](const QRegularExpressionMatch& m) {
+        Attachment a;
+        a.id     = m.captured(1);
+        a.key    = QByteArray::fromBase64(m.captured(2).toLatin1(), QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+        a.type   = m.captured(3);
+        a.width  = m.captured(4).toInt();
+        a.height = m.captured(5).toInt();
+        a.bytes  = m.captured(6).toLongLong();
+        a.name   = QUrl::fromPercentEncoding(m.captured(7).toLatin1());
+        if (a.key.size() == 32 && a.width > 0 && a.height > 0) out.append(a);
+    });
+    return out;
+}
+
+QString withAttachments(const QVector<Attachment>& attachments, const QString& body) {
+    QString tokens;
+    for (const Attachment& a : attachments) {
+        tokens += QStringLiteral("<img:%1:%2:%3:%4x%5:%6:%7>")
+            .arg(a.id,
+                 QString::fromLatin1(a.key.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)),
+                 a.type)
+            .arg(a.width).arg(a.height).arg(a.bytes)
+            .arg(QString::fromLatin1(QUrl::toPercentEncoding(a.name.left(64))));
+    }
+    return tokens + body;
 }
 
 QString withReply(const QString& ref, const QString& body, quint64 pingUserId) {
@@ -192,9 +247,11 @@ QString withHardLineBreaks(const QString& body) {
     return lines.join(QLatin1Char('\n'));
 }
 
+// Both over the body only: the reply header and image tokens sit on its first
+// line, where they would stop a task there from being seen as one.
 int taskCount(const QString& text) {
     int count = 0;
-    eachLine(text, [&count](QString& line, bool inFence) {
+    eachLine(body(text), [&count](QString& line, bool inFence) {
         if (!inFence && taskLine().match(line).hasMatch()) ++count;
     });
     return count;
@@ -202,9 +259,11 @@ int taskCount(const QString& text) {
 
 QString toggleTask(const QString& text, int taskIndex) {
     if (taskIndex < 0) return text;
+    const QString typed = body(text);
+    const QString header = text.left(text.size() - typed.size());
     int seen = 0;
     bool changed = false;
-    QStringList lines = eachLine(text, [&](QString& line, bool inFence) {
+    QStringList lines = eachLine(typed, [&](QString& line, bool inFence) {
         if (inFence || changed) return;
         const QRegularExpressionMatch m = taskLine().match(line);
         if (!m.hasMatch()) return;
@@ -213,7 +272,7 @@ QString toggleTask(const QString& text, int taskIndex) {
         line.replace(m.capturedStart(2), 1, ticked ? QStringLiteral(" ") : QStringLiteral("x"));
         changed = true;
     });
-    return changed ? lines.join(QLatin1Char('\n')) : text;
+    return changed ? header + lines.join(QLatin1Char('\n')) : text;
 }
 
 }

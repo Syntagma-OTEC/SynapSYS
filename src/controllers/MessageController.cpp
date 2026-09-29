@@ -151,6 +151,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"AVATAR_INVALID",     "messageBox.avatarInvalid.error"},
         {"MESSAGE_TOO_LONG",   "messageBox.messageTooLong.error"},
         {"CONTENT_INVALID",    "messageBox.contentInvalid.error"},
+        {"ATTACHMENT_INVALID", "messageBox.attachmentInvalid.error"},
         {"PASSWORD_CHANGED",   "messageBox.passwordChanged.error"},
         {"FORBIDDEN",          "messageBox.forbidden.error"},
         {"NO_DM_SESSION",      "messageBox.noDmSession.error"},
@@ -764,6 +765,9 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DM_SESSION_END:              handleDmSessionEnd(obj); break;
     case MAGIC_DM_MESSAGE_EDIT_RECEIVE:     handleDmMessageEditReceive(obj);   break;
     case MAGIC_DM_MESSAGE_DELETE_RECEIVE:   handleDmMessageDeleteReceive(obj); break;
+    case MAGIC_ATTACH_BEGIN_RESPONSE:
+    case MAGIC_ATTACH_CHUNK_RESPONSE:
+    case MAGIC_ATTACH_FETCH_RESPONSE:       emit attachmentFrameReceived(magic, obj); break;
     case MAGIC_MSG_BULK_DELETE_BROADCAST:
     case MAGIC_MSG_BULK_MOVE_BROADCAST:     handleBulkMessagesBroadcast(obj);  break;
     default:                                handleUnhandledMagic(magic, obj); break;

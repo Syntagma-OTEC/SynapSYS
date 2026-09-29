@@ -1,0 +1,187 @@
+/**
+ * @file tst_attachmenttransfer.cpp
+ * @brief Chunked uploads and downloads, against a server played by the test.
+ *
+ * AttachmentTransfer only ever calls SocketManager::sendRequest, so that one
+ * function is defined here to hand each frame to the test instead of a socket.
+ * The test answers the way the server does, or deliberately does not.
+ */
+
+#include <QtTest>
+#include <QSignalSpy>
+
+#include "src/network/AttachmentTransfer.h"
+#include "src/network/SecureProtocol.h"
+#include "src/network/SocketManager.h"
+
+using synapsys::network::AttachmentTransfer;
+using synapsys::network::SocketManager;
+
+namespace {
+    struct Sent { quint32 magic; QJsonObject body; };
+    QVector<Sent> g_sent;
+    bool g_connected = true;
+}
+
+bool SocketManager::sendRequest(quint32 magic, const QJsonObject& body) {
+    if (!g_connected) return false;
+    g_sent.append({ magic, body });
+    return true;
+}
+
+class TestAttachmentTransfer : public QObject {
+    Q_OBJECT
+
+    static constexpr int kChunk = 256 * 1024;
+
+    QVector<Sent> take(quint32 magic) {
+        QVector<Sent> out, rest;
+        for (const Sent& s : g_sent) (s.magic == magic ? out : rest).append(s);
+        g_sent = rest;
+        return out;
+    }
+
+    static QByteArray blobOf(int size) {
+        QByteArray b(size, Qt::Uninitialized);
+        for (int i = 0; i < size; ++i) b[i] = char(i * 31 + (i >> 9));
+        return b;
+    }
+
+private slots:
+    void init() { g_sent.clear(); g_connected = true; }
+
+    void anUploadGoesInOrderAFewChunksAtATime() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy finished(&t, &AttachmentTransfer::uploadFinished);
+        QSignalSpy progress(&t, &AttachmentTransfer::uploadProgress);
+        const QByteArray blob = blobOf(4 * kChunk + 10);
+        const QString ref = t.upload(blob, QStringLiteral("42"));
+
+        auto begin = take(MAGIC_ATTACH_BEGIN);
+        QCOMPARE(begin.size(), 1);
+        QCOMPARE(begin[0].body["scope"].toString(), QStringLiteral("dm"));
+        QCOMPARE(begin[0].body["toUserId"].toString(), QStringLiteral("42"));
+        QCOMPARE(begin[0].body["size"].toInteger(), blob.size());
+
+        const QString id(32, QLatin1Char('a'));
+        t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", id},
+                                                    {"chunkSize", kChunk}, {"chunkCount", 5} });
+        QByteArray received;
+        for (int round = 0; round < 10 && finished.isEmpty(); ++round) {
+            const auto chunks = take(MAGIC_ATTACH_CHUNK);
+            // Never more than two unanswered.
+            QVERIFY(chunks.size() <= 2);
+            QVERIFY(!chunks.isEmpty());
+            for (const Sent& c : chunks) {
+                QCOMPARE(c.body["index"].toInt() * kChunk, received.size());
+                received += QByteArray::fromBase64(c.body["data"].toString().toLatin1());
+                const bool last = received.size() == blob.size();
+                QJsonObject ack{ {"attachmentId", id}, {"index", c.body["index"]} };
+                if (last) ack["stored"] = true;
+                t.handleFrame(MAGIC_ATTACH_CHUNK_RESPONSE, ack);
+            }
+        }
+        QCOMPARE(received, blob);
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(finished[0][0].toString(), ref);
+        QCOMPARE(finished[0][1].toString(), id);
+        QCOMPARE(progress.last()[1].toLongLong(), qint64(blob.size()));
+    }
+
+    void aRefusedUploadSaysWhy() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy failed(&t, &AttachmentTransfer::uploadFailed);
+        const QString ref = t.upload(blobOf(10));
+        const auto begin = take(MAGIC_ATTACH_BEGIN);
+        QCOMPARE(begin[0].body["scope"].toString(), QStringLiteral("channel"));
+        t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"error", "TOO_MANY_UPLOADS"} });
+        QCOMPARE(failed.size(), 1);
+        QCOMPARE(failed[0][0].toString(), ref);
+        QCOMPARE(failed[0][1].toString(), QStringLiteral("TOO_MANY_UPLOADS"));
+    }
+
+    void onlyTwoUploadsAtOnceTheRestWait() {
+        AttachmentTransfer t(nullptr);
+        for (int i = 0; i < 4; ++i) t.upload(blobOf(10));
+        auto begins = take(MAGIC_ATTACH_BEGIN);
+        QCOMPARE(begins.size(), 2);
+        t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begins[0].body["ref"]}, {"error", "SERVER_BUSY"} });
+        QCOMPARE(take(MAGIC_ATTACH_BEGIN).size(), 1);
+    }
+
+    void cancellingBeforeTheAnswerReleasesWhatTheServerMade() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy finished(&t, &AttachmentTransfer::uploadFinished);
+        const QString ref = t.upload(blobOf(10));
+        const auto begin = take(MAGIC_ATTACH_BEGIN);
+        t.cancelUpload(ref);
+        const QString id(32, QLatin1Char('b'));
+        t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", id},
+                                                    {"chunkSize", kChunk}, {"chunkCount", 1} });
+        const auto released = take(MAGIC_ATTACH_RELEASE);
+        QCOMPARE(released.size(), 1);
+        QCOMPARE(released[0].body["attachmentId"].toString(), id);
+        QVERIFY(take(MAGIC_ATTACH_CHUNK).isEmpty());
+        QVERIFY(finished.isEmpty());
+    }
+
+    void aDownloadIsReassembledWhateverOrderChunksCome() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy finished(&t, &AttachmentTransfer::fetchFinished);
+        const QByteArray blob = blobOf(3 * kChunk + 5);
+        const QString id(32, QLatin1Char('c'));
+        t.fetch(id);
+        t.fetch(id);   // asked twice, fetched once
+
+        auto asks = take(MAGIC_ATTACH_FETCH);
+        QCOMPARE(asks.size(), 1);
+        QCOMPARE(asks[0].body["index"].toInt(), 0);
+        auto answer = [&](int i) {
+            t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", i}, {"chunkCount", 4},
+                {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
+        };
+        answer(0);
+        asks = take(MAGIC_ATTACH_FETCH);
+        QCOMPARE(asks.size(), 3);   // the window, all at once
+        answer(3);
+        answer(1);
+        QVERIFY(finished.isEmpty());
+        answer(2);
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(finished[0][1].toByteArray(), blob);
+    }
+
+    void theNewestDownloadGoesFirst() {
+        AttachmentTransfer t(nullptr);
+        for (int i = 0; i < 5; ++i) t.fetch(QString(31, QLatin1Char('d')) + QString::number(i));
+        auto asks = take(MAGIC_ATTACH_FETCH);
+        QCOMPARE(asks.size(), 3);
+        // Three at once; the two waiting are the oldest, the newest went at once.
+        QStringList ids;
+        for (const Sent& a : asks) ids << a.body["attachmentId"].toString();
+        QVERIFY(ids.contains(QString(31, QLatin1Char('d')) + QStringLiteral("0")));
+        t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", ids[0]}, {"error", "NOT_FOUND"} });
+        asks = take(MAGIC_ATTACH_FETCH);
+        QCOMPARE(asks.size(), 1);
+        QCOMPARE(asks[0].body["attachmentId"].toString(), QString(31, QLatin1Char('d')) + QStringLiteral("4"));
+    }
+
+    void losingTheConnectionFailsEverything() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy upFailed(&t, &AttachmentTransfer::uploadFailed);
+        QSignalSpy fetchFailed(&t, &AttachmentTransfer::fetchFailed);
+        t.upload(blobOf(10));
+        t.fetch(QString(32, QLatin1Char('e')));
+        t.reset();
+        QCOMPARE(upFailed.size(), 1);
+        QCOMPARE(upFailed[0][1].toString(), QStringLiteral("DISCONNECTED"));
+        QCOMPARE(fetchFailed.size(), 1);
+
+        g_connected = false;
+        t.upload(blobOf(10));
+        QCOMPARE(upFailed.size(), 2);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestAttachmentTransfer)
+#include "tst_attachmenttransfer.moc"

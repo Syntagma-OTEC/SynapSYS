@@ -92,6 +92,7 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     m.replyRef = MessageMarkup::replyRef(msg.content());
     m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
     m.body = MessageMarkup::body(msg.content());
+    m.attachments = MessageMarkup::attachments(msg.content());
     if (ownUserId_ != 0) {
         // From anyone below moderator, @everyone and @here are plain words.
         const bool broadcasts = MessageMarkup::mayMentionEveryone(msg.authorRole());
@@ -251,6 +252,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case BodyRole:           return markupFor(msg).body;
     case MentionsMeRole:     return markupFor(msg).mentionsMe;
     case ReplyRefRole:       return markupFor(msg).replyRef;
+    case AttachmentsRole:    return QVariant::fromValue(markupFor(msg).attachments);
     case ReplyPreviewRole: {
         const QString ref = markupFor(msg).replyRef;
         return ref.isEmpty() ? QVariant() : QVariant(replyPreviewFor(ref, msg.channelId()));
@@ -346,7 +348,7 @@ void UiMessageModel::editMessage(const QString& messageId, const QString& newCon
             m_messages[i].setEdited(true);
             m_messages[i].setEditedAt(QDateTime::currentDateTime());
             QModelIndex idx = index(i);
-            emit dataChanged(idx, idx, {ContentRole, EditedRole, BodyRole,
+            emit dataChanged(idx, idx, {ContentRole, EditedRole, BodyRole, AttachmentsRole,
                                         MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
             notifyReplyPreviewsChanged();
             return;
@@ -373,7 +375,7 @@ void UiMessageModel::deleteMessage(const QString& messageId, bool hard) {
                 m_messages[i].setDeleted(true);
                 m_messages[i].setContent(QString());
                 QModelIndex idx = index(i);
-                emit dataChanged(idx, idx, {ContentRole, DeletedRole, BodyRole,
+                emit dataChanged(idx, idx, {ContentRole, DeletedRole, BodyRole, AttachmentsRole,
                                             MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
             }
             notifyReplyPreviewsChanged();

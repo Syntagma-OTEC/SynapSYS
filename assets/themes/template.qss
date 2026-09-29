@@ -925,6 +925,7 @@ QLabel#memberSectionDanger {
     font-weight: bold;
 }
 
+QLabel#imageViewerDetails,
 QLabel#memberNote,
 QLabel#memberEmpty {
     color: @text-faint@;

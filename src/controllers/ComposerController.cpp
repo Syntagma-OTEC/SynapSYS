@@ -1,4 +1,5 @@
 #include "ComposerController.h"
+#include "ComposerAttachments.h"
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
@@ -13,6 +14,9 @@
 #include "ui_mainwindow.h"
 
 #include <QCoreApplication>
+#include <QFileDialog>
+#include <QSettings>
+#include <QStandardPaths>
 #include <QTextCursor>
 
 using synapsys::model::Message;
@@ -28,6 +32,7 @@ ComposerController::ComposerController(
     ui::IUserPrompts*       prompts,
     ChannelController*      channelController,
     DmMessageController*    dmMessageController,
+    network::AttachmentTransfer* attachmentTransfer,
     QObject*                parent
 )
     : QObject(parent),
@@ -46,6 +51,26 @@ ComposerController::ComposerController(
     Q_ASSERT(prompts_);
     Q_ASSERT(channelController_);
     Q_ASSERT(dmMessageController_);
+    attachments_ = new ComposerAttachments(ui_->inputMessage, attachmentTransfer, prompts_, this);
+}
+
+void ComposerController::retryAttachments() {
+    attachments_->retryDisconnected();
+}
+
+void ComposerController::pickAttachments() {
+    // Remembered, the way a file picker is expected to remember.
+    QSettings settings;
+    const QString start = settings.value(QStringLiteral("composer/attachDir"),
+        QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
+    const QStringList paths = QFileDialog::getOpenFileNames(ui_->inputMessage->window(),
+        QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.title"), start,
+        QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.filter")
+            + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif)"));
+    if (paths.isEmpty()) return;
+    settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(paths.first()).absolutePath());
+    attachments_->addFiles(paths, session_->currentDmPeerId());
+    ui_->inputMessage->setFocus();
 }
 
 void ComposerController::connectSignals() {
@@ -72,7 +97,19 @@ void ComposerController::connectSignals() {
                 ui_->listMessages->scrollToBottom();
             });
 
-    connect(uiController_, &UiController::emojiSelected,
+    connect(ui_->inputMessage, &DynQTextEdit::attachButtonClicked, this, &ComposerController::pickAttachments);
+    connect(ui_->inputMessage, &DynQTextEdit::filesOffered, this, [this](const QStringList& paths) {
+        attachments_->addFiles(paths, session_->currentDmPeerId());
+    });
+    connect(ui_->inputMessage, &DynQTextEdit::imageDataOffered, this, [this](const QByteArray& bytes, const QString& name) {
+        attachments_->addData(bytes, name, session_->currentDmPeerId());
+    });
+    // Return pressed while the images were still going up: sent once they are.
+    connect(attachments_, &ComposerAttachments::allUploaded, this, [this] {
+        if (sendWhenReady_) sendMessage();
+    });
+
+        connect(uiController_, &UiController::emojiSelected,
             this, [this](const QString& glyph) {
                 ui_->inputMessage->insertEmoji(glyph);
             });
@@ -125,9 +162,10 @@ QStringList ComposerController::mentionCandidates() const {
     return names;
 }
 
-QString ComposerController::composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing) const {
+QString ComposerController::composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
+                                            const QVector<MessageMarkup::Attachment>& attachments) const {
     // A DM is only ever between two people, so there is nobody to notify.
-    if (!inChannel()) return MessageMarkup::withReply(replyRef, typed);
+    if (!inChannel()) return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, typed));
 
     QHash<QString, quint64> idByName;
     UsersTreeModel* users = uiController_->getUsersTreeModel();
@@ -143,7 +181,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
     const QString encoded = MessageMarkup::encodeMentions(typed, [&idByName](const QString& name) {
         return idByName.value(name.toLower(), 0);
     }, MessageMarkup::mayMentionEveryone(session_->user().role()));
-    return MessageMarkup::withReply(replyRef, encoded, replyPing);
+    return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, encoded), replyPing);
 }
 
 // --- Send and edit dispatch: is a DM peer selected, or are we in a channel? ---
@@ -158,10 +196,11 @@ void ComposerController::sendMessage() {
     }
 
     const QString typed = ui_->inputMessage->toPlainText().trimmed();
-    if (typed.isEmpty()) return;
 
     if (isEditingMessage_) {
-        const QString content = composeOutgoing(typed, editingReplyRef_, editingReplyPing_);
+        // Its images stay, so an edit may take the text away and leave only them.
+        if (typed.isEmpty() && editingAttachments_.isEmpty()) return;
+        const QString content = composeOutgoing(typed, editingReplyRef_, editingReplyPing_, editingAttachments_);
         if (!session_->currentDmPeerId().isEmpty())
             dmMessageController_->sendDmMessageEdit(session_->currentDmPeerId(), editingMessageId_, content);
         else
@@ -171,11 +210,29 @@ void ComposerController::sendMessage() {
         return;
     }
 
+    if (typed.isEmpty() && attachments_->isEmpty()) return;
+
+    // Held back while images are still uploading, and sent the moment the
+    // last one is in; a failed one has to be taken off or it would go missing.
+    sendWhenReady_ = false;
+    if (!attachments_->allReady()) {
+        if (attachments_->anyFailed()) {
+            prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.attachmentFailed.title"),
+                           QCoreApplication::translate("ComposerAttachments", "messageBox.attachmentFailed.body"));
+            return;
+        }
+        sendWhenReady_ = true;
+        attachments_->setWaitingText(QCoreApplication::translate("ComposerAttachments", "label.sendingWhenUploaded"));
+        return;
+    }
+
     const QString content = composeOutgoing(typed, replyingToId_,
-        ui_->inputMessage->replyMentionEnabled() ? replyingToAuthor_ : 0);
+        ui_->inputMessage->replyMentionEnabled() ? replyingToAuthor_ : 0, attachments_->attachments());
 
     if (!session_->currentDmPeerId().isEmpty()) {
-        dmMessageController_->sendDmMessage(session_->currentDmPeerId(), content);
+        const QString peer = session_->currentDmPeerId();
+        if (!dmMessageController_->sendDmMessage(peer, content)) return;
+        attachments_->commitSent(true, !dmMessageController_->isEphemeral(peer));
         ui_->inputMessage->clear();
         cancelReply();
         return;
@@ -198,9 +255,11 @@ void ComposerController::sendMessage() {
     }
 
     socketManager_->sendMessage(
-        Message(session_->user().username(), content, QString::number(session_->currentChannelId()))
+        Message(session_->user().username(), content, QString::number(session_->currentChannelId())),
+        attachments_->attachmentIds()
     );
 
+    attachments_->commitSent(false, true);
     ui_->inputMessage->clear();
     cancelReply();
 }
@@ -240,6 +299,9 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     const QString raw = index.data(UiMessageModel::ContentRole).toString();
     editingReplyRef_ = MessageMarkup::replyRef(raw);
     editingReplyPing_ = MessageMarkup::replyPing(raw);
+    editingAttachments_ = MessageMarkup::attachments(raw);
+    // An edit changes the text; images come with new messages.
+    ui_->inputMessage->setAttachmentsEnabled(false);
     UiMessageModel* model = uiController_->getMessageModel();
     ui_->inputMessage->setPlainText(MessageMarkup::decodeMentions(MessageMarkup::body(raw),
         [model](quint64 id) { return model->nameForUserId(id); }));
@@ -258,9 +320,11 @@ void ComposerController::cancelMessageEdit() {
     editingChannelId_.clear();
     editingReplyRef_.clear();
     editingReplyPing_ = 0;
+    editingAttachments_.clear();
 
     ui_->inputMessage->clear();
     ui_->inputMessage->setEditingIndicatorVisible(false);
+    ui_->inputMessage->setAttachmentsEnabled(true);
 }
 
 void ComposerController::beginReply(const QModelIndex& index) {
@@ -306,6 +370,9 @@ void ComposerController::toggleTask(const QModelIndex& index, int taskIndex) {
 void ComposerController::resetComposerMode() {
     cancelMessageEdit();
     cancelReply();
+    // Uploaded for the conversation being left, and only fetchable there.
+    sendWhenReady_ = false;
+    attachments_->clear();
 }
 
 } // namespace synapsys::controller

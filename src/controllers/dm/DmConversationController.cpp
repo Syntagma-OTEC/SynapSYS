@@ -18,6 +18,8 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/model/Message.h"
+#include "src/utils/AttachmentImages.h"
+#include "src/utils/MessageMarkup.h"
 #include "ui_mainwindow.h"
 
 using synapsys::model::Message;
@@ -317,6 +319,16 @@ void DmConversationController::onComposerRefreshNeeded(const QString& peerUserId
 
 void DmConversationController::onDeleteHistoryRequested(const QString& peerUserId) {
     if (peerUserId.isEmpty()) return;
+
+    // Its images first: they are only reachable through the history's text.
+    try {
+        QVector<utils::MessageMarkup::Attachment> images;
+        for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()))
+            images += utils::MessageMarkup::attachments(record.plaintext);
+        utils::AttachmentImages::instance().forget(images);
+    } catch (const std::exception& e) {
+        qWarning() << "Could not read the history of" << peerUserId << "to remove its images:" << e.what();
+    }
 
     DmHistoryStore::remove(session_->dmAccountId(), peerUserId);
     session_->clearEphemeralMessages(peerUserId);

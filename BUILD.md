@@ -18,21 +18,25 @@ Install the dependencies for your distro:
 
 ```bash
 sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev qt6-tools-dev \
-                  qt6-l10n-tools libsodium-dev
+                  qt6-l10n-tools qt6-image-formats-plugins libsodium-dev
 ```
 
 **Arch / Arch-based (pacman)**
 
 ```bash
-sudo pacman -S --needed cmake ninja qt6-base qt6-svg qt6-tools libsodium
+sudo pacman -S --needed cmake ninja qt6-base qt6-svg qt6-tools qt6-imageformats libsodium
 ```
 
 **Fedora / Fedora-based (dnf)**
 
 ```bash
 sudo dnf install cmake ninja-build qt6-qtbase-devel qt6-qtsvg-devel \
-                  qt6-qttools-devel libsodium-devel
+                  qt6-qttools-devel qt6-qtimageformats libsodium-devel
 ```
+
+The image formats package is what reads and writes WebP, which images in
+messages use. It is only needed at runtime; without it, WebP images show as
+unavailable and screenshots are sent as PNG, uncompressed further.
 
 Then configure and build:
 
@@ -67,6 +71,7 @@ pacman -S --needed \
   mingw-w64-x86_64-qt6-base \
   mingw-w64-x86_64-qt6-svg \
   mingw-w64-x86_64-qt6-tools \
+  mingw-w64-x86_64-qt6-imageformats \
   mingw-w64-x86_64-libsodium \
   mingw-w64-x86_64-nsis \
   mingw-w64-x86_64-ntlld

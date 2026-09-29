@@ -1,4 +1,5 @@
 #include "DynQTextEdit.h"
+#include "AttachmentTray.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
 #include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
@@ -14,6 +15,11 @@
 #include <QDebug>
 #include <QTextBlock>
 #include <QListWidget>
+#include <QMimeData>
+#include <QBuffer>
+#include <QFileInfo>
+#include <QImage>
+#include <QUrl>
 
 DynQTextEdit::DynQTextEdit(QWidget* parent)
     : QTextEdit(parent), emojiButton(new QPushButton(this)) {
@@ -63,7 +69,21 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
         emit emojiButtonClicked(this);
     });
 
-    editBanner = new QLabel(this);
+    attachButton_ = new QToolButton(this);
+    attachButton_->setObjectName("attachButton");
+    attachButton_->setAutoRaise(true);
+    attachButton_->setFocusPolicy(Qt::NoFocus);
+    attachButton_->setCursor(Qt::PointingHandCursor);
+    attachButton_->setToolTip(tr("tooltip.attachImage"));
+    attachButton_->setFixedSize(buttonSize, buttonSize);
+    attachButton_->setIconSize(QSize(22, 22));
+    attachButton_->setStyleSheet(emojiButton->styleSheet().replace(QLatin1String("QPushButton"), QLatin1String("QToolButton")));
+    applyAttachIcon();
+    connect(attachButton_, &QToolButton::clicked, this, &DynQTextEdit::attachButtonClicked);
+
+    tray_ = new AttachmentTray(this);
+
+        editBanner = new QLabel(this);
     editBanner->setText(tr("label.editingIndicatorText"));
     editBanner->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     editBanner->setObjectName("editBanner");
@@ -116,7 +136,7 @@ QSize DynQTextEdit::sizeHint() const {
     // The banner is added to every bound, the floor included. Leaving it out of
     // the floor let the text area collapse to a fraction of a line while an edit
     // was in progress, which is the one time the box has the least room anyway.
-    const int banner = bannerShown() ? kEditBannerHeight : 0;
+    const int banner = (bannerShown() ? kEditBannerHeight : 0) + (trayShown() ? AttachmentTray::kHeight : 0);
     const int h = document()->size().height() + 12 + banner;
     return QSize(width(), qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
@@ -126,12 +146,18 @@ void DynQTextEdit::resizeEvent(QResizeEvent* e) {
     positionMentionPopup();
 }
 
+bool DynQTextEdit::trayShown() const {
+    return tray_ && !tray_->isEmpty();
+}
+
 void DynQTextEdit::layoutOverlays() {
-    const int top = bannerShown() ? kEditBannerHeight : 0;
+    const int bannerTop = bannerShown() ? kEditBannerHeight : 0;
+    const int top = bannerTop + (trayShown() ? AttachmentTray::kHeight : 0);
+    const int left = attachButton_->isHidden() ? 0 : attachButton_->width() + kEmojiGap * 2;
 
     // Compared before setting: setViewportMargins relays out the scroll area,
     // and this runs from resizeEvent, so setting it unconditionally recurses.
-    const QMargins wanted(0, top, emojiButton->width() + kEmojiGap * 2, 0);
+    const QMargins wanted(left, top, emojiButton->width() + kEmojiGap * 2, 0);
     if (viewportMargins() != wanted)
         setViewportMargins(wanted);
 
@@ -146,6 +172,10 @@ void DynQTextEdit::layoutOverlays() {
 
     emojiButton->move(inner.right() - emojiButton->width() - kEmojiGap + 1,
                       areaTop + qMax(0, (band - emojiButton->height()) / 2));
+    attachButton_->move(inner.left() + kEmojiGap, areaTop + qMax(0, (band - attachButton_->height()) / 2));
+
+    tray_->setVisible(trayShown());
+    if (trayShown()) tray_->setGeometry(1, bannerTop + 1, width() - 2, AttachmentTray::kHeight - 1);
 
     if (bannerShown()) {
         const int closeSize = kEditBannerHeight - 4;
@@ -304,6 +334,77 @@ void DynQTextEdit::setMentionCandidateProvider(std::function<QStringList()> prov
     highlighter_->setMentionNames(mentionCandidates_);
 }
 
+void DynQTextEdit::refreshAttachmentTray() {
+    layoutOverlays();
+    updateGeometry();
+    emit geometryAdjusted();
+}
+
+void DynQTextEdit::setAttachmentsEnabled(bool enabled) {
+    if (attachButton_->isHidden() == !enabled) return;
+    attachButton_->setVisible(enabled);
+    layoutOverlays();
+}
+
+void DynQTextEdit::applyAttachIcon() {
+    constexpr int size = 22;
+    const qreal ratio = devicePixelRatioF();
+    QPixmap pm(QSize(size, size) * ratio);
+    pm.fill(Qt::transparent);
+    {
+        QPainter painter(&pm);
+        QSvgRenderer renderer(QLatin1String(":/icons/assets/attach.svg"));
+        renderer.render(&painter, QRectF(0, 0, pm.width(), pm.height()));
+        // The glyph in the text colour, softened, so it sits with the theme.
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        QColor tint = palette().text().color();
+        tint.setAlpha(170);
+        painter.fillRect(pm.rect(), tint);
+    }
+    pm.setDevicePixelRatio(ratio);
+    attachButton_->setIcon(QIcon(pm));
+}
+
+bool DynQTextEdit::canInsertFromMimeData(const QMimeData* source) const {
+    return source->hasImage() || source->hasUrls() || QTextEdit::canInsertFromMimeData(source);
+}
+
+void DynQTextEdit::insertFromMimeData(const QMimeData* source) {
+    // Files first: a file manager offers its files as text too, and nobody
+    // wants their paths pasted into the message.
+    if (source->hasUrls()) {
+        QStringList paths;
+        for (const QUrl& url : source->urls())
+            if (url.isLocalFile()) paths << url.toLocalFile();
+        if (!paths.isEmpty()) {
+            if (!attachButton_->isHidden()) emit filesOffered(paths);
+            return;
+        }
+    }
+    if (source->hasImage()) {
+        if (attachButton_->isHidden()) return;
+        // The file itself when there is one, so nothing is re-encoded on the way.
+        for (const char* type : { "image/png", "image/jpeg", "image/webp", "image/gif" }) {
+            const QByteArray bytes = source->data(QLatin1String(type));
+            if (!bytes.isEmpty()) {
+                emit imageDataOffered(bytes, tr("label.pastedImageName") + QLatin1Char('.')
+                                                 + QString::fromLatin1(type).section(QLatin1Char('/'), 1));
+                return;
+            }
+        }
+        const QImage image = qvariant_cast<QImage>(source->imageData());
+        if (image.isNull()) return;
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        emit imageDataOffered(png, tr("label.pastedImageName") + QStringLiteral(".png"));
+        return;
+    }
+    // Plain text only, the way the composer has always taken it.
+    if (source->hasText()) insertPlainText(source->text());
+}
+
 void DynQTextEdit::applyHighlighterColours() {
     const QPalette pal = palette();
     highlighter_->setColours(pal.text().color(), pal.highlight().color(), pal.base().color().lightness() < 128);
@@ -311,8 +412,10 @@ void DynQTextEdit::applyHighlighterColours() {
 
 void DynQTextEdit::changeEvent(QEvent* e) {
     QTextEdit::changeEvent(e);
-    if (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange)
+    if (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange) {
         applyHighlighterColours();
+        if (attachButton_) applyAttachIcon();
+    }
 }
 
 void DynQTextEdit::updateMentionPopup() {

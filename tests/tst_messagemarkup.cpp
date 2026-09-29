@@ -131,6 +131,54 @@ private slots:
         QCOMPARE(MessageMarkup::toggleTask(text, 3), text);
         QCOMPARE(MessageMarkup::toggleTask(text, -1), text);
     }
+
+    void aTaskRightAfterTheHeaderIsStillATask() {
+        const QString text = QStringLiteral("<reply:1>- [ ] first line");
+        QCOMPARE(MessageMarkup::taskCount(text), 1);
+        QCOMPARE(MessageMarkup::toggleTask(text, 0), QStringLiteral("<reply:1>- [x] first line"));
+    }
+
+    void imagesRoundTripBehindTheReplyHeader() {
+        MessageMarkup::Attachment a;
+        a.id = QStringLiteral("0123456789abcdef0123456789abcdef");
+        a.key = QByteArray(32, '\xA5');
+        a.type = QStringLiteral("webp");
+        a.width = 1920;
+        a.height = 1080;
+        a.bytes = 345678;
+        a.name = QStringLiteral("Bildschirmfoto: 12>3 ä.png");
+        MessageMarkup::Attachment b = a;
+        b.id = QStringLiteral("fedcba9876543210fedcba9876543210");
+        b.type = QStringLiteral("gif");
+        b.name.clear();
+
+        const QString text = MessageMarkup::withReply(QStringLiteral("77"),
+            MessageMarkup::withAttachments({ a, b }, QStringLiteral("- [ ] look")), 11);
+        QVERIFY(text.startsWith(QStringLiteral("<reply:77@11><img:")));
+        QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("77"));
+        QCOMPARE(MessageMarkup::body(text), QStringLiteral("- [ ] look"));
+        QCOMPARE(MessageMarkup::attachments(text), (QVector<MessageMarkup::Attachment>{ a, b }));
+        QCOMPARE(MessageMarkup::taskCount(text), 1);
+        QCOMPARE(MessageMarkup::attachments(MessageMarkup::toggleTask(text, 0)), (QVector<MessageMarkup::Attachment>{ a, b }));
+    }
+
+    void onlyWellFormedLeadingImagesCount() {
+        const QString key(43, QLatin1Char('A'));
+        const QString good = QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:10x20:300:x.png>").arg(key);
+        // Later in the text it is just text, as typed.
+        QCOMPARE(MessageMarkup::attachments(QStringLiteral("hi ") + good).size(), 0);
+        QCOMPARE(MessageMarkup::body(QStringLiteral("hi ") + good), QStringLiteral("hi ") + good);
+        QCOMPARE(MessageMarkup::attachments(good + QStringLiteral("hi")).size(), 1);
+
+        QString badType = good;
+        badType.replace(QStringLiteral(":png:"), QStringLiteral(":svg:"));
+        QCOMPARE(MessageMarkup::attachments(badType).size(), 0);
+        QCOMPARE(MessageMarkup::body(badType), badType);
+
+        QString zero = good;
+        zero.replace(QStringLiteral("10x20"), QStringLiteral("0x20"));
+        QCOMPARE(MessageMarkup::attachments(zero).size(), 0);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestMessageMarkup)

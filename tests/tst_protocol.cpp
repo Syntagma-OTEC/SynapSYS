@@ -112,6 +112,55 @@ private:
         return a.await(MAGIC_DM_REQUEST_ACCEPT, &accept);
     }
 
+    /**
+     * @brief Uploads a blob in chunks, the way the client does.
+     * @return Its attachment id, or empty with @p error set.
+     */
+    QString uploadBlob(ProtocolClient& c, const QByteArray& blob, const QString& toUserId, QString* error) {
+        QJsonObject begin{ {"ref", QStringLiteral("r1")}, {"size", blob.size()},
+                           {"scope", toUserId.isEmpty() ? QStringLiteral("channel") : QStringLiteral("dm")} };
+        if (!toUserId.isEmpty()) begin["toUserId"] = toUserId;
+        c.send(MAGIC_ATTACH_BEGIN, begin);
+        Frame f;
+        if (!c.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f)) { *error = QStringLiteral("no answer to begin"); return {}; }
+        if (f.status != 0) { *error = f.payload.value("error").toString(); return {}; }
+        const QString id = f.payload.value("attachmentId").toString();
+        const int chunk = f.payload.value("chunkSize").toInt();
+        const int count = f.payload.value("chunkCount").toInt();
+        for (int i = 0; i < count; ++i) {
+            c.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", i},
+                                          {"data", QString::fromLatin1(blob.mid(qsizetype(i) * chunk, chunk).toBase64())} });
+            if (!c.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f)) { *error = QStringLiteral("no answer to a chunk"); return {}; }
+            if (f.status != 0) { *error = f.payload.value("error").toString(); return {}; }
+            if ((i == count - 1) != f.payload.value("stored").toBool()) { *error = QStringLiteral("stored at the wrong chunk"); return {}; }
+        }
+        return id;
+    }
+
+    /**
+     * @brief Fetches a whole blob.
+     * @return Its bytes, or empty with @p error set.
+     */
+    QByteArray fetchBlob(ProtocolClient& c, const QString& id, QString* error) {
+        QByteArray out;
+        int count = 1;
+        for (int i = 0; i < count; ++i) {
+            c.send(MAGIC_ATTACH_FETCH, { {"attachmentId", id}, {"index", i} });
+            Frame f;
+            if (!c.await(MAGIC_ATTACH_FETCH_RESPONSE, &f)) { *error = QStringLiteral("no answer to a fetch"); return {}; }
+            if (f.status != 0) { *error = f.payload.value("error").toString(); return {}; }
+            count = f.payload.value("chunkCount").toInt();
+            out += QByteArray::fromBase64(f.payload.value("data").toString().toLatin1());
+        }
+        return out;
+    }
+
+    static QByteArray randomBlob(int size) {
+        QByteArray b(size, Qt::Uninitialized);
+        randombytes_buf(b.data(), b.size());
+        return b;
+    }
+
 private slots:
 
     // --- Fixture ---
@@ -1257,6 +1306,160 @@ private slots:
     }
 
     // --- Transport: a bad peer is disconnected, never tolerated ---
+
+    // -----------------------------------------------------------------------
+    // Attachments: MAGIC_ATTACH_BEGIN / _CHUNK / _FETCH / _RELEASE, and
+    // MAGIC_CHAT_SEND naming them
+    // -----------------------------------------------------------------------
+
+    void aChannelFileIsTheUploadersUntilAMessageNamesIt() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        // Three chunks, the last one short.
+        const QByteArray blob = randomBlob(2 * 256 * 1024 + 1000);
+        QString error;
+        const QString id = uploadBlob(a, blob, QString(), &error);
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+        QCOMPARE(id.size(), 32);
+
+        QCOMPARE(fetchBlob(a, id, &error), blob);
+        QVERIFY(fetchBlob(b, id, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("<img:...>look")}, {"channelId", channelId_},
+                                  {"attachments", QJsonArray{ id }} });
+        Frame relayed;
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+        const QString messageId = relayed.payload.value("message").toObject().value("id").toString();
+        QCOMPARE(fetchBlob(b, id, &error), blob);
+
+        // Named once; a second message cannot claim it too, and nobody else ever could.
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("again")}, {"channelId", channelId_},
+                                  {"attachments", QJsonArray{ id }} });
+        Frame refused;
+        QVERIFY(a.await(MAGIC_ERROR, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
+
+        // Deleting the message takes the file with it.
+        a.send(MAGIC_MSG_DELETE, { {"messageId", messageId}, {"channelId", channelId_} });
+        QVERIFY(b.await(MAGIC_MSG_DELETE_BROADCAST, &ignored));
+        QVERIFY(fetchBlob(b, id, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+    }
+
+    void aMessageCannotNameSomebodyElsesUpload() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        QString error;
+        const QString id = uploadBlob(a, randomBlob(1000), QString(), &error);
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+
+        for (const QJsonArray& named : { QJsonArray{ id }, QJsonArray{ QStringLiteral("not an id") },
+                                         QJsonArray{ QString(32, QLatin1Char('0')) } }) {
+            b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("mine now")}, {"channelId", channelId_},
+                                      {"attachments", named} });
+            Frame f;
+            QVERIFY(b.await(MAGIC_ERROR, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
+        }
+
+        // Its uploader can still take it back before sending.
+        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", id} });
+        a.collect(200);
+        QVERIFY(fetchBlob(a, id, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+    }
+
+    void uploadsThatBreakTheRulesAreRefused() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        a.collect(400); a.forget();
+
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "big"}, {"size", 11 * 1024 * 1024}, {"scope", "channel"} });
+        Frame f;
+        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_TOO_LARGE"));
+        QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("big"));
+
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "odd"}, {"size", 10}, {"scope", "everywhere"} });
+        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // A chunk of the wrong size ends the upload.
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "r"}, {"size", 5000}, {"scope", "channel"} });
+        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        const QString id = f.payload.value("attachmentId").toString();
+        a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", 0},
+                                      {"data", QString::fromLatin1(randomBlob(4000).toBase64())} });
+        QVERIFY(a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_CHUNK"));
+        a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", 0},
+                                      {"data", QString::fromLatin1(randomBlob(5000).toBase64())} });
+        QVERIFY(a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        // A DM file needs an accepted session with its recipient.
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "dm"}, {"size", 10}, {"scope", "dm"}, {"toUserId", "123456789"} });
+        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_DM_SESSION"));
+
+        a.send(MAGIC_ATTACH_FETCH, { {"attachmentId", "../../etc/passwd"}, {"index", 0} });
+        QVERIFY(a.await(MAGIC_ATTACH_FETCH_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+    }
+
+    void aDmFileIsOnlyForItsRecipientAndGoesOnceCollected() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+        QVERIFY(establishDmSession(a, b, idA_, idB_));
+
+        const QByteArray blob = randomBlob(300 * 1024);
+        QString error;
+        const QString id = uploadBlob(a, blob, idB_, &error);
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+
+        // Not even its sender can fetch it: it holds its own copy.
+        QVERIFY(fetchBlob(a, id, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+        QCOMPARE(fetchBlob(b, id, &error), blob);
+
+        // A DM file is never named by a channel message.
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("leak")}, {"channelId", channelId_},
+                                  {"attachments", QJsonArray{ id }} });
+        Frame refused;
+        QVERIFY(a.await(MAGIC_ERROR, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
+
+        b.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", id} });
+        b.collect(200);
+        QVERIFY(fetchBlob(b, id, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+    }
 
     void aReplayedFrameEndsTheConnection() {
         REQUIRE_SERVER();

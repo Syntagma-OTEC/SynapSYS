@@ -60,7 +60,9 @@ void AvatarCache::requestDecode(const QString& cacheKey, const QString& key,
 QImage AvatarCache::decodeUntrusted(const QByteArray& bytes) {
     if (bytes.isEmpty()) return QImage();
 
-    QImageReader::setAllocationLimit(64);
+    // No allocation limit set here: it is process-wide, and lowering it for
+    // avatars made message images fail to decode whenever one was being read
+    // at the same time. The edge check below bounds what an avatar can cost.
 
     QByteArray copy = bytes;
     QBuffer buffer(&copy);

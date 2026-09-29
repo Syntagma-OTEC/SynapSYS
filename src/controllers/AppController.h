@@ -31,6 +31,7 @@
 #include "src/controllers/TypingController.h"
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/ChannelUnreadController.h"
+#include "src/network/AttachmentTransfer.h"
 
 using synapsys::controller::UiController;
 using synapsys::controller::MessageController;
@@ -158,6 +159,9 @@ private:
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;
+
+    /** @brief Moves attachment blobs; shared by the composer and the message images. */
+    network::AttachmentTransfer* attachmentTransfer_ = nullptr;
 };
 
 } // namespace synapsys::controller

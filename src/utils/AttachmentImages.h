@@ -1,0 +1,205 @@
+/**
+ * @file AttachmentImages.h
+ * @brief Where the images in messages come from when they are drawn.
+ * @author SashexSRB
+ *
+ * An image is asked for at the size it is drawn at, and what comes back is
+ * either ready or a promise: the first ask starts the work, which happens off
+ * the UI thread, and changed() says when to ask again.
+ *
+ * On disk, a file is kept exactly as it travelled: sealed, under a key that is
+ * only in the message. For a channel that makes a cache, pruned by age; its
+ * files can always be fetched again. For a DM it is the only copy there will
+ * ever be, the server deletes its own once this client has it, so those live
+ * apart, per account, and go only when their message does. A DM in an
+ * ephemeral conversation is never written down, the same as its text.
+ *
+ * Received bytes are decoded as the type the message names and nothing else,
+ * through ImagePrep, and an animation plays only while it is on screen.
+ */
+
+#pragma once
+
+#include "src/utils/MessageMarkup.h"
+
+#include <QByteArray>
+#include <QCache>
+#include <QHash>
+#include <QObject>
+#include <QPixmap>
+#include <QSet>
+#include <QSize>
+#include <QString>
+#include <QTimer>
+
+class QBuffer;
+class QMovie;
+
+namespace synapsys::network { class AttachmentTransfer; }
+
+namespace synapsys::utils {
+
+    /**
+     * @class AttachmentImages
+     * @brief Loads, caches and animates message images.
+     */
+    class AttachmentImages : public QObject {
+        Q_OBJECT
+
+    public:
+        using Attachment = MessageMarkup::Attachment;
+
+        /** @brief How far along an image is. */
+        enum class State { Loading, Ready, Failed };
+
+        /**
+         * @struct Frame
+         * @brief What to draw for an image right now.
+         */
+        struct Frame {
+            State   state = State::Loading; ///< Whether there is a picture yet.
+            QPixmap pixmap;                 ///< The picture, when ready, at the size asked for.
+        };
+
+        /**
+         * @brief The process-wide instance.
+         * @return It.
+         */
+        static AttachmentImages& instance();
+
+        /**
+         * @brief Connects the network side; null while logged out.
+         * @param transfer Where files are fetched from.
+         */
+        void setTransfer(network::AttachmentTransfer* transfer);
+
+        /**
+         * @brief Names the account whose DM files are on this machine.
+         * @param accountId The local account; empty while logged out.
+         */
+        void setDmAccount(const QString& accountId);
+
+        /**
+         * @brief What to draw for an image, starting to load it if need be.
+         * @param a The image.
+         * @param size The size it is drawn at, in logical pixels.
+         * @param dm Whether it is in a DM, which decides where it is kept.
+         * @return The frame.
+         */
+        Frame frameFor(const Attachment& a, const QSize& size, bool dm);
+
+        /**
+         * @brief The whole file, for viewing at full size or saving.
+         * @param a The image.
+         * @return The decrypted file, empty if it is not here yet; it is then being loaded.
+         */
+        QByteArray fileFor(const Attachment& a);
+
+        /**
+         * @brief Whether an image has more than one frame, once that is known.
+         * @param a The image.
+         * @return true for a known animation.
+         */
+        bool isAnimated(const Attachment& a) const { return animated_.value(a.id, false); }
+
+        /**
+         * @brief Whether an image could not be had.
+         * @param a The image.
+         * @return true once loading it has failed.
+         */
+        bool hasFailed(const Attachment& a) const { return failed_.contains(a.id); }
+
+        /**
+         * @brief Records a file this client has just sent, so it is never fetched back.
+         * @param a The image, as its message names it.
+         * @param blob The sealed file, as uploaded.
+         * @param file The file itself.
+         * @param dm Whether it went to a DM.
+         * @param persist For a DM, whether the conversation is kept.
+         */
+        void addOwn(const Attachment& a, const QByteArray& blob, const QByteArray& file, bool dm, bool persist);
+
+        /**
+         * @brief Fetches a DM file now, whether or not anyone is looking, and keeps it.
+         *
+         * The server holds it only until this client has it, so it is
+         * collected as soon as its message arrives.
+         *
+         * @param a The image.
+         * @param persist false for an ephemeral conversation: memory only.
+         */
+        void collect(const Attachment& a, bool persist);
+
+        /**
+         * @brief Deletes this machine's copies of a DM message's images.
+         * @param attachments The images.
+         * @param release Also have the server drop its copies, for a sender
+         *        taking a message back before it was collected.
+         */
+        void forget(const QVector<Attachment>& attachments, bool release = false);
+
+        /** @brief Drops everything held in memory, as at logout. */
+        void clear();
+
+        /** @brief Lets images that failed for want of a connection try again. */
+        void retryTransient();
+
+    signals:
+        /**
+         * @brief An image has something new to show.
+         * @param attachmentId The image.
+         */
+        void changed(const QString& attachmentId);
+
+    private:
+        AttachmentImages();
+
+        /** @brief An animation that is playing. */
+        struct Movie {
+            QMovie*  movie = nullptr;
+            QBuffer* buffer = nullptr;
+            QByteArray bytes;       ///< What the buffer reads from.
+            QSize    size;          ///< Logical size it is drawn at.
+            qint64   lastShownMs = 0;
+        };
+
+        /** @brief Where a file sits on disk, whether or not it exists. */
+        QString pathFor(const QString& id, bool dm) const;
+
+        /** @brief Starts loading a file: from memory, disk or the server. */
+        void load(const Attachment& a);
+
+        /** @brief Opens a sealed file off the UI thread and keeps it, writing it where it belongs. */
+        void open(const Attachment& a, const QByteArray& blob, bool fromServer);
+
+        /** @brief Scales a file to a size off the UI thread. */
+        void decode(const Attachment& a, const QSize& size);
+
+        /** @brief Plays an animation at a size. */
+        Movie& startMovie(const Attachment& a, const QSize& size);
+
+        /** @brief Stops animations nobody has drawn lately. */
+        void sweepMovies();
+
+        void onFetched(const QString& id, const QByteArray& blob);
+        void onFetchFailed(const QString& id, const QString& error);
+        void pruneCache();
+
+        network::AttachmentTransfer* transfer_ = nullptr;
+        QString dmAccount_;
+
+        QCache<QString, QByteArray> files_;          ///< Decrypted files by id, cost in KiB.
+        QCache<QString, QPixmap> pixmaps_;            ///< Scaled pictures by id and size, cost in KiB.
+        QHash<QString, Attachment> known_;            ///< The descriptor last seen for each id.
+        QHash<QString, bool> animated_;               ///< Whether each loaded file animates.
+        QHash<QString, bool> failed_;                 ///< Failed ids; true when it will not come right.
+        QSet<QString> loading_;                       ///< Ids being read, opened or fetched.
+        QSet<QString> decoding_;                      ///< Picture keys being scaled.
+        QSet<QString> dmIds_;                         ///< Ids that belong to DMs.
+        QSet<QString> ephemeralIds_;                  ///< DM ids never to be written down.
+        QHash<QString, Movie> movies_;                ///< Playing animations by id.
+        QTimer sweep_;
+        int writesSincePrune_ = 0;
+    };
+
+}

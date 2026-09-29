@@ -1,5 +1,6 @@
 #include "UiMessageDelegate.h"
 #include "src/utils/AvatarCache.h"
+#include "src/utils/AttachmentImages.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QApplication>
 #include <QPainter>
@@ -29,6 +30,13 @@ static const int REPLY_STRIP = 20;   // the preview line itself
 static const int REPLY_SPACE = 28;   // what a reply reserves above its header, gap included
 static const int MAX_ACTIONS = 3;
 static const int DAY_SEPARATOR = 34;
+static const int IMAGE_GAP     = 6;    // between a message's text and its images
+static const int IMAGE_SPACING = 4;    // between images in a grid
+static const int IMAGE_MAX_W   = 440;
+static const int IMAGE_MAX_H   = 350;
+
+using Attachment = synapsys::utils::MessageMarkup::Attachment;
+using synapsys::utils::AttachmentImages;
 
 static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
 static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
@@ -295,6 +303,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
                                                 + QLatin1Char('|') + QString::number(width));
     if (!layout || !layout->built.doc) return false;
 
+    if (imageAt(itemRect, index, pos) >= 0) return true;
     const QPointF local = pos - contentOrigin(option, index);
     if (!MessageDocument::linkAt(layout->built, local).href.isEmpty()) return true;
     if (MessageDocument::spoilerAt(layout->built, local) >= 0) return true;
@@ -408,6 +417,143 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
     const QString excerpt = metrics.elidedText(preview.value(QStringLiteral("excerpt")).toString(),
                                                Qt::ElideRight, std::max(0, strip.right() - x));
     painter->drawText(QRect(x, strip.top(), strip.right() - x, strip.height()), Qt::AlignVCenter | Qt::AlignLeft, excerpt);
+}
+
+// --- Images ---
+
+QVector<UiMessageDelegate::ImageCell> UiMessageDelegate::layoutImages(const QVector<Attachment>& attachments,
+                                                                      int available, int* height) {
+    QVector<ImageCell> cells;
+    *height = 0;
+    if (attachments.isEmpty()) return cells;
+    const int maxW = std::max(60, std::min(available, IMAGE_MAX_W));
+
+    // One image keeps its shape, shrunk to fit but never blown up.
+    if (attachments.size() == 1) {
+        const QSize natural(attachments[0].width, attachments[0].height);
+        QSize fit = natural;
+        if (fit.width() > maxW || fit.height() > IMAGE_MAX_H)
+            fit = natural.scaled(maxW, IMAGE_MAX_H, Qt::KeepAspectRatio);
+        fit = fit.expandedTo(QSize(1, 1));
+        cells.append({ QRect(QPoint(0, 0), fit), fit });
+        *height = fit.height();
+        return cells;
+    }
+
+    // Several share a grid of squares, each cropped to fill its own.
+    const int n = static_cast<int>(attachments.size());
+    const int cols = (n == 2 || n == 4) ? 2 : 3;
+    const int cell = (maxW - IMAGE_SPACING * (cols - 1)) / cols;
+    for (int i = 0; i < n; ++i) {
+        const QRect r((i % cols) * (cell + IMAGE_SPACING), (i / cols) * (cell + IMAGE_SPACING), cell, cell);
+        const QSize draw = QSize(attachments[i].width, attachments[i].height)
+                               .scaled(cell, cell, Qt::KeepAspectRatioByExpanding).expandedTo(QSize(cell, cell));
+        cells.append({ r, draw });
+    }
+    const int rows = (n + cols - 1) / cols;
+    *height = rows * cell + (rows - 1) * IMAGE_SPACING;
+    return cells;
+}
+
+int UiMessageDelegate::textHeight(const CachedLayout* layout, const QModelIndex& index) const {
+    // A message that is only pictures has no line of text above them.
+    if (index.data(UiMessageModel::BodyRole).toString().trimmed().isEmpty()
+        && !index.data(UiMessageModel::DeletedRole).toBool()
+        && !index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>().isEmpty())
+        return 0;
+    return layout ? layout->size.height() : 0;
+}
+
+QPoint UiMessageDelegate::imagesOrigin(const QStyleOptionViewItem& option, const QModelIndex& index,
+                                       const CachedLayout* layout) const {
+    const int th = textHeight(layout, index);
+    return contentOrigin(option, index) + QPoint(0, th > 0 ? th + IMAGE_GAP : 2);
+}
+
+int UiMessageDelegate::imageAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+    if (!index.isValid() || bulkModeActive_ || index.data(UiMessageModel::DeletedRole).toBool()) return -1;
+    const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+    if (attachments.isEmpty()) return -1;
+
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + daySeparatorHeight(index));
+    option.font = lastFont_;
+    const int width = availableContentWidth(itemRect);
+    const CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
+                                                      + QLatin1Char('|') + QString::number(width));
+    if (!layout) return -1;
+
+    int height = 0;
+    const auto cells = layoutImages(attachments, width, &height);
+    const QPoint local = pos - imagesOrigin(option, index, layout);
+    for (int i = 0; i < cells.size(); ++i)
+        if (cells[i].rect.contains(local)) return i;
+    return -1;
+}
+
+void UiMessageDelegate::paintImages(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                                    const CachedLayout* layout) const {
+    if (index.data(UiMessageModel::DeletedRole).toBool()) return;
+    const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+    if (attachments.isEmpty()) return;
+
+    int height = 0;
+    const auto cells = layoutImages(attachments, availableContentWidth(option.rect), &height);
+    const QPoint origin = imagesOrigin(option, index, layout);
+    const QColor text = option.palette.text().color();
+
+    for (int i = 0; i < cells.size(); ++i) {
+        const QRect box = cells[i].rect.translated(origin);
+        QPainterPath clip;
+        clip.addRoundedRect(QRectF(box), 6, 6);
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter->setClipPath(clip);
+
+        const auto frame = AttachmentImages::instance().frameFor(attachments[i], cells[i].drawSize, isDmContext_);
+        if (frame.state == AttachmentImages::State::Ready) {
+            QRect target(QPoint(0, 0), cells[i].drawSize);
+            target.moveCenter(box.center());
+            painter->drawPixmap(target, frame.pixmap);
+        } else {
+            // Its own size already, so nothing moves when it arrives: a quiet
+            // box with a picture sign, struck through if it will not come.
+            QColor fill = text;
+            fill.setAlpha(18);
+            painter->fillRect(box, fill);
+
+            QColor ink = text;
+            ink.setAlpha(90);
+            painter->setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setBrush(Qt::NoBrush);
+            const QRectF sign(box.center().x() - 13, box.center().y() - 10, 26, 20);
+            if (box.width() > 40 && box.height() > 32) {
+                painter->drawRoundedRect(sign, 3, 3);
+                painter->drawEllipse(QPointF(sign.left() + 8, sign.top() + 6.5), 2.2, 2.2);
+                QPainterPath hills;
+                hills.moveTo(sign.left() + 3, sign.bottom() - 3);
+                hills.lineTo(sign.left() + 11, sign.top() + 10);
+                hills.lineTo(sign.left() + 16, sign.bottom() - 7);
+                hills.lineTo(sign.left() + 19, sign.bottom() - 10);
+                hills.lineTo(sign.right() - 3, sign.bottom() - 3);
+                painter->drawPath(hills);
+                if (frame.state == AttachmentImages::State::Failed)
+                    painter->drawLine(sign.bottomLeft() + QPointF(-3, 3), sign.topRight() + QPointF(3, -3));
+            }
+            if (frame.state == AttachmentImages::State::Failed && box.height() > 70 && box.width() > 120) {
+                QFont small = option.font;
+                small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1));
+                painter->setFont(small);
+                painter->setPen(ink);
+                painter->drawText(QRect(box.left(), box.center().y() + 14, box.width(), 20),
+                                  Qt::AlignHCenter | Qt::AlignTop, tr("label.imageUnavailable"));
+            }
+        }
+        painter->restore();
+    }
 }
 
 // --- Paint ---
@@ -577,8 +723,10 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->drawText(editedX, headerBaselineY, tr("label.editedIndicator"));
     }
 
-    MessageDocument::paint(painter, layout->built, contentOrigin(option, index), layout->style,
-                           revealedSpoilers_.value(messageId));
+    if (textHeight(layout, index) > 0)
+        MessageDocument::paint(painter, layout->built, contentOrigin(option, index), layout->style,
+                               revealedSpoilers_.value(messageId));
+    paintImages(painter, option, index, layout);
 
     const QRect bar = (index == hoveredIndex_ && !bulkModeActive_)
         ? actionBarRect(rect, index)
@@ -656,11 +804,19 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
         : 300;
 
     CachedLayout* layout = ensureContentLayout(index, option, available);
-    const QSize& contentSize = layout->size;
 
     const int replyHeight = index.data(UiMessageModel::ReplyRefRole).toString().isEmpty() ? 0 : REPLY_SPACE;
-    int textHeight    = replyHeight + boldMetrics.height() + spacing + contentSize.height();
-    int messageHeight = std::max(avatarSize + replyHeight, textHeight) + 2 * padding;
+    const int bodyHeight  = textHeight(layout, index);
+    int imagesHeight = 0;
+    if (!index.data(UiMessageModel::DeletedRole).toBool()) {
+        const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+        if (!attachments.isEmpty()) {
+            layoutImages(attachments, available, &imagesHeight);
+            imagesHeight += bodyHeight > 0 ? IMAGE_GAP : 2;
+        }
+    }
+    int contentHeight = replyHeight + boldMetrics.height() + spacing + bodyHeight + imagesHeight;
+    int messageHeight = std::max(avatarSize + replyHeight, contentHeight) + 2 * padding;
 
     return QSize(option.rect.width(), messageHeight - 4);
 }
@@ -696,6 +852,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
             if (deleteButtonRect(option.rect, index).contains(me->pos())) {
                 emit deleteRequested(index);
+                return true;
+            }
+
+            const int image = imageAt(rowOption.rect, index, me->pos());
+            if (image >= 0) {
+                emit imageActivated(index, image);
                 return true;
             }
 

@@ -47,7 +47,7 @@ namespace {
         opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
         QFont mono(QStringLiteral("monospace"));
         mono.setStyleHint(QFont::Monospace);
-        QColor rule;                  ///< Quote bars and the rule under a table header.
+        mono.setPointSizeF(style.font.pointSizeF() * 0.87);
         opt.setTabStopDistance(QFontMetricsF(mono).horizontalAdvance(QLatin1Char(' ')) * 4);
         doc->setDefaultTextOption(opt);
         doc->setTextWidth(std::max(1, width));
@@ -825,6 +825,13 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
     for (QRegularExpressionMatch m = alertMarker().match(plain); m.hasMatch(); m = alertMarker().match(plain))
         plain.replace(m.capturedStart(0), m.capturedLength(0), alertTitle(alertFrom(m.captured(1))) + QLatin1Char(':'));
     plain = MessageMarkup::render(plain, nameForId).text.simplified();
+
+    // Only pictures, and a preview still says something.
+    if (plain.isEmpty()) {
+        const auto images = MessageMarkup::attachments(text).size();
+        if (images == 1) plain = QCoreApplication::translate("MessageDocument", "label.oneImage");
+        else if (images > 1) plain = QCoreApplication::translate("MessageDocument", "label.manyImages").arg(images);
+    }
 
     if (maxChars > 0 && plain.size() > maxChars)
         plain = plain.left(maxChars).trimmed() + QChar(0x2026);

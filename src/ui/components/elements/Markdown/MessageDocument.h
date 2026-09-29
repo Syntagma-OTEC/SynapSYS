@@ -47,7 +47,7 @@ namespace MessageDocument {
         QColor mentionText;           ///< Mention text.
         QColor codeBackground;        ///< Behind inline code and code blocks.
         QColor codeBorder;            ///< Around them.
-        QColor rule;                  ///< Quote bars and table borders.
+        QColor rule;                  ///< Quote bars and the rule under a table header.
         QColor spoiler;               ///< What covers a hidden spoiler.
         qreal  emojiPointSize = 16.0; ///< Emoji are drawn at this size.
         bool   dark = true;           ///< Picks the dark or light code and alert colours.
@@ -156,7 +156,7 @@ namespace MessageDocument {
      * @param text The message text, markup included.
      * @param nameForId Names for mentions.
      * @param maxChars Longest excerpt, before the ellipsis.
-     * @return The excerpt, with spoilers masked.
+     * @return The excerpt, with spoilers masked; for a message of only images, how many.
      */
     QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars);
 

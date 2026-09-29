@@ -15,8 +15,15 @@
  * the way Discord's "mention on reply" does. `<@everyone>` and `<@here>`
  * name everybody and everybody online. Whether those notify is decided by
  * whoever reads them, from the author's role: the server cannot see them to
- * enforce anything. A client that predates this shows all of it as it is,
- * which is readable.
+ * enforce anything.
+ *
+ * Images follow the reply header, one `<img:...>` each, before the text. A
+ * token carries everything needed to show the image without asking anyone:
+ * the server's id for the encrypted blob, the key it is encrypted under,
+ * its type, its size in pixels and bytes, and its file name. The key is
+ * what makes the blob readable, which is why it lives here and nowhere else.
+ *
+ * A client that predates any of this shows it as it is, which is readable.
  */
 
 #pragma once
@@ -51,6 +58,26 @@ namespace synapsys::utils::MessageMarkup {
         QVector<Mention> mentions; ///< One entry per mention, in order.
     };
 
+    /**
+     * @struct Attachment
+     * @brief One image a message carries.
+     */
+    struct Attachment {
+        QString    id;         ///< The server's name for the encrypted blob, 32 hex characters.
+        QByteArray key;        ///< The 32-byte key the blob is encrypted under.
+        QString    type;       ///< "png", "jpeg", "webp" or "gif".
+        int        width = 0;  ///< In pixels.
+        int        height = 0; ///< In pixels.
+        qint64     bytes = 0;  ///< Size of the image itself.
+        QString    name;       ///< File name, as sent.
+
+        /** @brief Equal when every field is. */
+        bool operator==(const Attachment& o) const {
+            return id == o.id && key == o.key && type == o.type && width == o.width
+                && height == o.height && bytes == o.bytes && name == o.name;
+        }
+    };
+
     /** @brief Resolves a user id to the name to show; the caller supplies any fallback. */
     using NameForId = std::function<QString(quint64)>;
 
@@ -72,11 +99,29 @@ namespace synapsys::utils::MessageMarkup {
     quint64 replyPing(const QString& text);
 
     /**
-     * @brief The message text without its reply header.
+     * @brief The message text without its reply header and images.
      * @param text The message text, markup included.
-     * @return Everything after the header, or @p text if there is none.
+     * @return What was typed.
      */
     QString body(const QString& text);
+
+    /**
+     * @brief The images a message carries.
+     * @param text The message text, markup included.
+     * @return The images, in order; tokens that do not parse are left out.
+     */
+    QVector<Attachment> attachments(const QString& text);
+
+    /**
+     * @brief Puts image tokens in front of a body.
+     *
+     * Goes inside withReply(), so the reply header stays first.
+     *
+     * @param attachments The images.
+     * @param body The text after them.
+     * @return The combined text.
+     */
+    QString withAttachments(const QVector<Attachment>& attachments, const QString& body);
 
     /**
      * @brief Puts a reply header in front of a body.

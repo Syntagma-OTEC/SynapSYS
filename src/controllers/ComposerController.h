@@ -16,9 +16,10 @@
 #include <QString>
 
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/MessageMarkup.h"
 
 namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; }
+namespace synapsys::network { class SocketManager; class AttachmentTransfer; }
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -29,6 +30,7 @@ namespace synapsys::controller {
 class UiController;
 class ChannelController;
 class DmMessageController;
+class ComposerAttachments;
 
 /**
  * @class ComposerController
@@ -46,6 +48,7 @@ public:
      * @param prompts How the user is asked questions.
      * @param channelController Where channel messages are routed.
      * @param dmMessageController Where direct messages are routed.
+     * @param attachmentTransfer Where attached images are uploaded.
      * @param parent Qt parent object.
      */
     explicit ComposerController(
@@ -56,8 +59,12 @@ public:
         ui::IUserPrompts*       prompts,
         ChannelController*      channelController,
         DmMessageController*    dmMessageController,
+        network::AttachmentTransfer* attachmentTransfer,
         QObject*                parent = nullptr
     );
+
+    /** @brief Uploads again the images that failed only because the connection went. */
+    void retryAttachments();
 
     /** @brief Connects the composer widget's and UiController's message signals. Call once. */
     void connectSignals();
@@ -147,6 +154,18 @@ private:
     /** @brief The mention an edited reply carried, kept like its header. */
     quint64 editingReplyPing_ = 0;
 
+    /** @brief The images of the message being edited, kept like its header. */
+    QVector<utils::MessageMarkup::Attachment> editingAttachments_;
+
+    /** @brief The images attached to the message being written. */
+    ComposerAttachments* attachments_ = nullptr;
+
+    /** @brief Set when Return was pressed before the images finished uploading. */
+    bool sendWhenReady_ = false;
+
+    /** @brief Opens the file picker and attaches what is chosen. */
+    void pickAttachments();
+
     /**
      * @brief Whether the composer is writing into a channel rather than a DM.
      * @return true in a channel; mentions exist only there.
@@ -164,9 +183,11 @@ private:
      * @param typed The composer's text.
      * @param replyRef The parent's id, empty if this is not a reply.
      * @param replyPing The parent's author to mention, 0 for none.
+     * @param attachments The images it carries.
      * @return The message text, markup included.
      */
-    QString composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing) const;
+    QString composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
+                            const QVector<utils::MessageMarkup::Attachment>& attachments) const;
 };
 
 } // namespace synapsys::controller

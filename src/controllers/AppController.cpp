@@ -4,6 +4,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/utils/AttachmentImages.h"
 #include "ui_mainwindow.h"
 
 using synapsys::controller::AppController;
@@ -43,9 +44,13 @@ AppController::AppController(
     dmMessageController_  = new DmMessageController(session_, messageController, uiController, socketManager, prompts, this);
     dmConversationController_ = new DmConversationController(session_, messageController, uiController, ui, this);
 
+    attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
+    synapsys::utils::AttachmentImages::instance().setTransfer(attachmentTransfer_);
+
     // Last: needs ChannelController and DmMessageController to dispatch to.
     composerController_ = new ComposerController(ui, uiController, socketManager, session_, prompts,
-                                                   channelController_, dmMessageController_, this);
+                                                   channelController_, dmMessageController_,
+                                                   attachmentTransfer_, this);
 }
 
 // --- Wiring ---
@@ -93,6 +98,22 @@ void AppController::connectSignals() {
                 Q_UNUSED(mnemonic);
                 dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
             });
+
+    // --- Attachments --------------------------------------------------------
+    connect(messageController, &MessageController::attachmentFrameReceived,
+            attachmentTransfer_, &network::AttachmentTransfer::handleFrame);
+    // A dropped connection loses every transfer in flight; once it is back,
+    // what failed for that reason goes again.
+    connect(socketManager, &SocketManager::reconnecting, attachmentTransfer_,
+            [this](int, int, int) { attachmentTransfer_->reset(); });
+    connect(socketManager, &SocketManager::reconnected, this, [this] {
+        synapsys::utils::AttachmentImages::instance().retryTransient();
+        composerController_->retryAttachments();
+    });
+    // DM images live on disk per account, which is known once its identity is.
+    connect(dmIdentityController_, &DmIdentityController::identityReady, this, [this] {
+        synapsys::utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+    });
 
     // --- User management: straight passthrough, no branching to do ----------
     connect(uiController, &UiController::requestUserManagementAction,
@@ -166,6 +187,8 @@ void AppController::disconnectFromServer() {
     dmConversationController_->model()->removeRows(0, dmConversationController_->model()->rowCount());
 
     socketManager->disconnectFromServer();
+    attachmentTransfer_->reset();
+    synapsys::utils::AttachmentImages::instance().clear();
     uiController->getMessageModel()->clear();
 
     // Drops user, channel, DM peer, ephemeral caches/dividers, pending DM

@@ -18,5 +18,6 @@
         <file>assets/pencil.svg</file>
         <file>assets/trashbin.svg</file>
         <file>assets/reply.svg</file>
+        <file>assets/attach.svg</file>
     </qresource>
 </RCC>

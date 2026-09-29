@@ -48,6 +48,16 @@ synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/ele
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp)
 target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui)
 synapsys_add_test(tst_codehighlighter  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp)
+synapsys_add_test(tst_imageprep        ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp)
+target_link_libraries(tst_imageprep PRIVATE Qt6::Gui)
+synapsys_add_test(tst_attachmentcrypto ${CMAKE_SOURCE_DIR}/src/utils/AttachmentCrypto.cpp)
+# Stands in for the socket itself: AttachmentTransfer only ever calls
+# SocketManager::sendRequest, which the test defines. The headers still need
+# the modules SocketManager.h pulls in.
+find_package(Qt6 REQUIRED COMPONENTS Network Widgets)
+synapsys_add_test(tst_attachmenttransfer ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.h)
+target_link_libraries(tst_attachmenttransfer PRIVATE Qt6::Network Qt6::Widgets)
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault

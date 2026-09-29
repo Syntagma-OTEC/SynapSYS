@@ -437,6 +437,14 @@
             <source>label.editingIndicatorText</source>
             <translation>Editing message — press Esc to cancel</translation>
         </message>
+        <message>
+            <source>tooltip.attachImage</source>
+            <translation>Attach images</translation>
+        </message>
+        <message>
+            <source>label.pastedImageName</source>
+            <translation>Pasted image</translation>
+        </message>
     </context>
     <context>
         <name>EditProfileDialog</name>
@@ -1055,6 +1063,10 @@
             <source>messageBox.passwordChangeRequired.error</source>
             <translation>You have to set your own password before you can do that.</translation>
         </message>
+        <message>
+            <source>messageBox.attachmentInvalid.error</source>
+            <translation>That message named an image that can't go with it.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1077,6 +1089,14 @@
         <message>
             <source>label.alertCaution</source>
             <translation>Caution</translation>
+        </message>
+        <message>
+            <source>label.oneImage</source>
+            <translation>Image</translation>
+        </message>
+        <message>
+            <source>label.manyImages</source>
+            <translation>%1 images</translation>
         </message>
     </context>
     <context>
@@ -1445,6 +1465,14 @@ Open it in your browser?</translation>
             <source>messageBox.about.title</source>
             <translation>About SynapSYS</translation>
         </message>
+        <message>
+            <source>contextAction.saveImage.text</source>
+            <translation>Save image as…</translation>
+        </message>
+        <message>
+            <source>contextAction.copyImage.text</source>
+            <translation>Copy image</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -1463,6 +1491,10 @@ Open it in your browser?</translation>
         <message>
             <source>label.messageDeleted</source>
             <translation>Message deleted</translation>
+        </message>
+        <message>
+            <source>label.imageUnavailable</source>
+            <translation>Image unavailable</translation>
         </message>
     </context>
     <context>
@@ -1540,6 +1572,139 @@ Open it in your browser?</translation>
         <message>
             <source>errorMsg.passwordUnchanged</source>
             <translation>The new password has to differ from the one-time password.</translation>
+        </message>
+    </context>
+    <context>
+        <name>AttachmentTray</name>
+        <message>
+            <source>tooltip.removeAttachment</source>
+            <translation>Remove</translation>
+        </message>
+    </context>
+    <context>
+        <name>ComposerAttachments</name>
+        <message>
+            <source>messageBox.attachmentRefused.title</source>
+            <translation>Can't attach this</translation>
+        </message>
+        <message>
+            <source>messageBox.attachmentUnsupported.body</source>
+            <translation>%1 isn't an image that can be sent. PNG, JPEG, WebP and GIF can.</translation>
+        </message>
+        <message>
+            <source>messageBox.attachmentTooLarge.body</source>
+            <translation>%1 is larger than 10 MB.</translation>
+        </message>
+        <message>
+            <source>messageBox.attachmentTooManyPixels.body</source>
+            <translation>%1 has too many pixels to send. The most is 50 megapixels.</translation>
+        </message>
+        <message>
+            <source>messageBox.attachmentUnreadable.body</source>
+            <translation>%1 couldn't be read as an image.</translation>
+        </message>
+        <message>
+            <source>messageBox.attachmentTooMany.body</source>
+            <translation>A message can carry up to %1 images.</translation>
+        </message>
+        <message>
+            <source>messageBox.attachmentFailed.title</source>
+            <translation>Images didn't upload</translation>
+        </message>
+        <message>
+            <source>messageBox.attachmentFailed.body</source>
+            <translation>Some images couldn't be uploaded. Remove them to send the message.</translation>
+        </message>
+        <message>
+            <source>label.sendingWhenUploaded</source>
+            <translation>Sending as soon as the images are uploaded…</translation>
+        </message>
+        <message>
+            <source>error.uploadDisconnected</source>
+            <translation>Connection lost. It uploads again once the connection is back.</translation>
+        </message>
+        <message>
+            <source>error.uploadTooLarge</source>
+            <translation>Too large for the server.</translation>
+        </message>
+        <message>
+            <source>error.uploadTooMany</source>
+            <translation>Too many uploads right now. Wait a moment, then remove it and add it again.</translation>
+        </message>
+        <message>
+            <source>error.uploadRecipientOffline</source>
+            <translation>They're offline and don't take messages while away.</translation>
+        </message>
+        <message>
+            <source>error.uploadMailboxFull</source>
+            <translation>Their mailbox is full.</translation>
+        </message>
+        <message>
+            <source>error.uploadNoDmSession</source>
+            <translation>There's no conversation with them to send it in.</translation>
+        </message>
+        <message>
+            <source>error.uploadFailed</source>
+            <translation>Upload failed.</translation>
+        </message>
+        <message>
+            <source>dialog.attachImage.title</source>
+            <translation>Attach images</translation>
+        </message>
+        <message>
+            <source>dialog.attachImage.filter</source>
+            <translation>Images</translation>
+        </message>
+    </context>
+    <context>
+        <name>ImageViewerDialog</name>
+        <message>
+            <source>title.imageViewer</source>
+            <translation>Image</translation>
+        </message>
+        <message>
+            <source>button.saveImage</source>
+            <translation>Save as…</translation>
+        </message>
+        <message>
+            <source>button.copyImage</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>tooltip.previousImage</source>
+            <translation>Previous image</translation>
+        </message>
+        <message>
+            <source>tooltip.nextImage</source>
+            <translation>Next image</translation>
+        </message>
+        <message>
+            <source>label.untitledImage</source>
+            <translation>Image</translation>
+        </message>
+        <message>
+            <source>label.imageDetails</source>
+            <translation>%1 × %2 · %3</translation>
+        </message>
+        <message>
+            <source>label.imageLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.imageUnavailable</source>
+            <translation>This image is no longer available.</translation>
+        </message>
+        <message>
+            <source>dialog.saveImage.title</source>
+            <translation>Save image</translation>
+        </message>
+        <message>
+            <source>messageBox.saveImageFailed.title</source>
+            <translation>Couldn't save</translation>
+        </message>
+        <message>
+            <source>messageBox.saveImageFailed.body</source>
+            <translation>%1 couldn't be written.</translation>
         </message>
     </context>
 </TS>

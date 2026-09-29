@@ -53,13 +53,21 @@ public:
     /** @brief Connects MessageController's message signals. Call once. */
     void connectSignals();
 
+    /**
+     * @brief Whether a conversation is ephemeral, kept in memory only.
+     * @param peerUserId The other participant.
+     * @return true for an ephemeral one.
+     */
+    bool isEphemeral(const QString& peerUserId) const;
+
 public slots:
     /**
      * @brief Seals and sends one direct message.
      * @param toUserId The recipient.
      * @param plaintext The text to send.
+     * @return false if it could not be sent; the user has been told.
      */
-    void sendDmMessage(const QString& toUserId, const QString& plaintext);
+    bool sendDmMessage(const QString& toUserId, const QString& plaintext);
 
     /**
      * @brief Seals and sends an edit of a direct message.
@@ -131,6 +139,14 @@ private slots:
     void onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
 
 private:
+    /**
+     * @brief Deletes this machine's copies of a stored DM message's images.
+     * @param peerUserId The other participant.
+     * @param messageId The message, by its timestamp.
+     * @param release Also have the server drop what it still holds of them.
+     */
+    void forgetImagesOf(const QString& peerUserId, const QString& messageId, bool release);
+
     /** @brief The per-login session state. */
     session::ClientSession* session_;
 

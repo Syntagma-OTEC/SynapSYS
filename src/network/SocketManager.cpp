@@ -1,5 +1,7 @@
 #include "SocketManager.h"
 
+#include <QJsonArray>
+
 #include <QScopeGuard>
 #include <QApplication>
 
@@ -110,6 +112,10 @@ void SocketManager::beginConnection(
 
     connect(socket, &QTcpSocket::connected, this, [this]() {
         qDebug() << "Socket connected";
+
+        // Room for the attachment chunks in flight, so writing one hands it to
+        // the kernel and returns instead of holding the UI until it has gone.
+        socket->setSocketOption(QAbstractSocket::SendBufferSizeSocketOption, 1024 * 1024);
 
         clientNonce.resize(32);
         randombytes_buf(clientNonce.data(), clientNonce.size());
@@ -505,6 +511,11 @@ void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody
     secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), magic, 0, doc.object());
 }
 
+bool SocketManager::sendRequest(quint32 magic, const QJsonObject& body) {
+    if (!isConnected() || !sessionReady) return false;
+    return secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), magic, 0, body);
+}
+
 void SocketManager::sendLogin(const QString& username, const QString& passwordHash) {
     if (!isConnected()) return;
     QJsonObject obj;
@@ -543,7 +554,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
     sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendMessage(const Message& msg) {
+void SocketManager::sendMessage(const Message& msg, const QStringList& attachmentIds) {
     if (!isConnected() || msg.content().isEmpty()) return;
     if (!messageController->hasChannelKey(msg.channelId())) {
         qWarning() << "Not sending to channel" << msg.channelId() << "- its key is not known";
@@ -556,7 +567,9 @@ void SocketManager::sendMessage(const Message& msg) {
         QString::fromStdString(crypt.msgEncrypt(msg.content().toStdString())),
         msg.channelId()
     );
-    sendSecureRequest(MAGIC_CHAT_SEND, wireMsg.toJson());
+    QJsonObject body = wireMsg.toJsonObject();
+    if (!attachmentIds.isEmpty()) body["attachments"] = QJsonArray::fromStringList(attachmentIds);
+    sendSecureRequest(MAGIC_CHAT_SEND, QJsonDocument(body).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendUpdateProfile(

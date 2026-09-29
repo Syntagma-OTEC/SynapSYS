@@ -17,6 +17,7 @@
 #include <memory>
 
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/utils/MessageMarkup.h"
 
 /**
  * @class UiMessageDelegate
@@ -107,6 +108,15 @@ public:
      */
     bool isClickableAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
 
+    /**
+     * @brief Which of a message's images is under the pointer.
+     * @param itemRect The row's rectangle.
+     * @param index The message.
+     * @param pos The pointer, in viewport coordinates.
+     * @return The image's index in the message, -1 if there is none.
+     */
+    int imageAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
+
     signals:
     /**
      * @brief The edit button was clicked.
@@ -145,6 +155,13 @@ public:
      * @param text What it says, which for a masked link is something else.
      */
     void linkActivated(const QString& href, const QString& text);
+
+    /**
+     * @brief An image in a message was clicked.
+     * @param index The message.
+     * @param attachmentIndex Which of its images.
+     */
+    void imageActivated(const QModelIndex& index, int attachmentIndex);
 
     /**
      * @brief A multi-select checkbox was clicked.
@@ -286,6 +303,52 @@ private:
      * @param label What the rule says.
      */
     void paintDaySeparator(QPainter* painter, const QStyleOptionViewItem& option, const QString& label) const;
+
+    /**
+     * @struct ImageCell
+     * @brief Where one image of a message goes.
+     */
+    struct ImageCell {
+        QRect rect;      ///< Its box, relative to the top-left of the images.
+        QSize drawSize;  ///< The picture's size; larger than the box when it is cropped to fill it.
+    };
+
+    /**
+     * @brief Lays out a message's images: one at its own shape, several in a grid.
+     * @param attachments The images.
+     * @param available The width there is.
+     * @param height Receives the height they take.
+     * @return One cell per image.
+     */
+    static QVector<ImageCell> layoutImages(const QVector<synapsys::utils::MessageMarkup::Attachment>& attachments,
+                                           int available, int* height);
+
+    /**
+     * @brief The height a row's text takes, none for a message that is only images.
+     * @param layout The row's laid-out text.
+     * @param index The message.
+     * @return The height in pixels.
+     */
+    int textHeight(const CachedLayout* layout, const QModelIndex& index) const;
+
+    /**
+     * @brief Where a row's images start.
+     * @param option Style options for the row, below any separator.
+     * @param index The message.
+     * @param layout The row's laid-out text.
+     * @return The top-left corner, in viewport coordinates.
+     */
+    QPoint imagesOrigin(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /**
+     * @brief Paints a message's images, or their placeholders while they load.
+     * @param painter The painter.
+     * @param option Style options for the row, below any separator.
+     * @param index The message.
+     * @param layout The row's laid-out text.
+     */
+    void paintImages(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                     const CachedLayout* layout) const;
 
     /** @brief Revealed spoilers per message id, by index. */
     QHash<QString, QSet<int>> revealedSpoilers_;

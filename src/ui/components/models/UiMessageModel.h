@@ -13,6 +13,7 @@
 #include <QSet>
 #include <QVariantList>
 #include "src/model/Message.h"
+#include "src/utils/MessageMarkup.h"
 
 using synapsys::model::Message;
 
@@ -51,7 +52,8 @@ public:
         MentionsMeRole,                     ///< Whether the message mentions the logged-in account.
         ReplyRefRole,                       ///< The parent's id, empty if this is not a reply.
         ReplyPreviewRole,                   ///< The parent as a reply preview shows it, as a QVariantMap.
-        DaySeparatorRole                    ///< The label above the first message of a day, empty for the rest.
+        DaySeparatorRole,                   ///< The label above the first message of a day, empty for the rest.
+        AttachmentsRole                     ///< The images it carries, as a QVector<MessageMarkup::Attachment>.
     };
 
     /**
@@ -233,8 +235,9 @@ private:
      */
     struct Markup {
         QString replyRef;           ///< The parent's id, empty if not a reply.
-        QString body;               ///< The text after the reply header.
+        QString body;               ///< The text after the reply header and images.
         bool    mentionsMe = false; ///< Whether it mentions ownUserId_.
+        QVector<synapsys::utils::MessageMarkup::Attachment> attachments; ///< Its images.
     };
 
     /** @brief Markup per message, keyed by id and content so an edit cannot hit a stale entry. */
@@ -290,3 +293,5 @@ private:
     /** @brief Restarts the debounce timer, deferring the next cache write. */
     void scheduleProfilePictureCacheSave();
 };
+
+Q_DECLARE_METATYPE(QVector<synapsys::utils::MessageMarkup::Attachment>)

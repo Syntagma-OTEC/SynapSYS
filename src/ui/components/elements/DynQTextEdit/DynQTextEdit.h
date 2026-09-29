@@ -15,6 +15,7 @@
 #include <QToolButton>
 #include <functional>
 
+class AttachmentTray;
 class EmojiPicker;
 class QListWidget;
 class MarkdownHighlighter;
@@ -75,6 +76,25 @@ public:
      */
     void setMentionCandidateProvider(std::function<QStringList()> provider);
 
+    /**
+     * @brief The row of images waiting to be sent, above the text.
+     * @return The tray, owned by the composer.
+     */
+    AttachmentTray* attachmentTray() const { return tray_; }
+
+    /**
+     * @brief Shows or hides the tray, making room for it.
+     *
+     * Called by whoever fills the tray, once its items are set.
+     */
+    void refreshAttachmentTray();
+
+    /**
+     * @brief Offers or withholds attaching, such as while a message is being edited.
+     * @param enabled Whether images can be attached.
+     */
+    void setAttachmentsEnabled(bool enabled);
+
 signals:
     /** @brief Return was pressed without a modifier, meaning send. */
     void enterPressed();
@@ -94,6 +114,22 @@ signals:
     /** @brief The banner's close button was clicked. */
     void bannerDismissed();
 
+    /** @brief The attach button was clicked. */
+    void attachButtonClicked();
+
+    /**
+     * @brief Files were pasted or dropped in.
+     * @param paths Their local paths.
+     */
+    void filesOffered(const QStringList& paths);
+
+    /**
+     * @brief An image was pasted in, as data rather than a file.
+     * @param bytes The image file.
+     * @param name A name for it.
+     */
+    void imageDataOffered(const QByteArray& bytes, const QString& name);
+
 protected:
     /**
      * @brief Turns Return and Escape into signals, and passes the rest on.
@@ -112,6 +148,19 @@ protected:
      * @param e The change event.
      */
     void changeEvent(QEvent* e) override;
+
+    /**
+     * @brief Whether a paste or drop is something to take: text, files or an image.
+     * @param source What is on offer.
+     * @return true if it can be taken.
+     */
+    bool canInsertFromMimeData(const QMimeData* source) const override;
+
+    /**
+     * @brief Takes files and images as attachments, and text as text.
+     * @param source What was pasted or dropped.
+     */
+    void insertFromMimeData(const QMimeData* source) override;
 
     /**
      * @brief The height the current content needs.
@@ -153,6 +202,18 @@ private:
 
     /** @brief The emoji picker, created on first use. */
     EmojiPicker* emojiPicker = nullptr;
+
+    /** @brief Opens the file picker for images; left of the text. */
+    QToolButton* attachButton_ = nullptr;
+
+    /** @brief The images waiting to be sent, between the banner and the text. */
+    AttachmentTray* tray_ = nullptr;
+
+    /** @brief Whether the tray is showing, and so takes up room. */
+    bool trayShown() const;
+
+    /** @brief Recolours the attach icon from the palette. */
+    void applyAttachIcon();
 
     /** @brief The "editing a message" banner above the input. */
     QLabel* editBanner = nullptr;
