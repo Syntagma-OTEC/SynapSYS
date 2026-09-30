@@ -57,7 +57,7 @@ void DesktopNotifier::notifyDbus(const QString& key, const QString& title, const
          << QStringLiteral("synapsys")
          << title
          << (bodyMarkup_ ? body.toHtmlEscaped() : body)
-         << QStringList{ QStringLiteral("default"), tr("label.notificationOpen") }
+         << QStringList{ QStringLiteral("default"), QCoreApplication::translate("DesktopNotifier", "label.notificationOpen") }
          << hints
          << -1;
     auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
