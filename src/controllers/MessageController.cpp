@@ -180,6 +180,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"INVALID_PERMISSIONS","messageBox.rolePermissionsInvalid.error"},
         {"BUILTIN",            "messageBox.roleBuiltin.error"},
         {"CANNOT_TARGET_SELF", "messageBox.cannotTargetSelf.error"},
+        {"OWNER_CANNOT_DELETE","messageBox.ownerCannotDelete.error"},
         {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
@@ -290,6 +291,15 @@ void MessageController::handleBackupRegenerateResponse(const QJsonObject& obj) {
 
     const QString errorMsg = obj["error"].toString("Backup code regeneration failed");
     emit backupCodeRegenerationFailed(getErrorMessage(errorMsg));
+}
+
+void MessageController::handleAccountDeleteResponse(const QJsonObject& obj) {
+    if (isSuccessStatus(obj)) {
+        emit accountDeleted();
+        return;
+    }
+    const QString code = obj["error"].toString("SERVER_ERROR");
+    emit accountDeletionFailed(appendRetryInfo(getErrorMessage(code), code, obj));
 }
 
 void MessageController::handleRecoveryProvisionResponse(const QJsonObject& obj) {
@@ -808,6 +818,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_BACKUP_RECOVERY_RESPONSE:
     case MAGIC_RECOVERY_RESPONSE:           handleRecoveryResponse(obj); break;
     case MAGIC_BACKUP_REGENERATE_RESPONSE:  handleBackupRegenerateResponse(obj); break;
+    case MAGIC_ACCOUNT_DELETE_RESPONSE:     handleAccountDeleteResponse(obj); break;
     case MAGIC_RECOVERY_PROVISION_RESPONSE: handleRecoveryProvisionResponse(obj); break;
     case MAGIC_CHAT_MESSAGE:
     case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;

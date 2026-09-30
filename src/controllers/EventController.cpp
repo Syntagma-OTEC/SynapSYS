@@ -518,7 +518,8 @@ void EventController::onMessageDeleted(
     bool hard)
 {
     Q_UNUSED(channelId)
-    uiController->getMessageModel()->deleteMessage(messageId, hard);
+    Q_UNUSED(hard)   // gone from the view either way; see UiMessageModel::deleteMessage
+    uiController->getMessageModel()->deleteMessage(messageId);
 }
 
 void EventController::onUserManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error) {

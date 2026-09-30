@@ -132,6 +132,15 @@ private:
      */
     void onRecoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic);
 
+    /**
+     * @brief Ends the session of an account the server has just deleted.
+     *
+     * Logs out, then removes what this device kept for the account: its DM
+     * vault, keys, history and images, its read positions, and the remembered
+     * login if it was this one. None of it opens anything any more.
+     */
+    void onAccountDeleted();
+
     /** @brief Provisions the account's DM identity and prekeys. */
     DmIdentityController*     dmIdentityController_     = nullptr;
 

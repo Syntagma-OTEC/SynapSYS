@@ -251,6 +251,13 @@ void AuthController::persistRememberedCredentials(
     settings.remove("auth/rememberedStorageSecret");
 }
 
+void AuthController::forgetRememberedLoginFor(const QString& serverId, const QString& username) {
+    QSettings settings;
+    if (settings.value("auth/rememberedServerId").toString() != serverId) return;
+    if (settings.value("auth/rememberedUsername").toString().compare(username, Qt::CaseInsensitive) != 0) return;
+    clearRememberedCredentials();
+}
+
 void AuthController::clearRememberedCredentials() {
     utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
     QSettings settings;

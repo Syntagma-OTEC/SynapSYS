@@ -81,6 +81,14 @@ signals:
      * @param currentHash The SHA-256 of the current password.
      */
     void recoveryProvisionRequested(const QString& currentHash);
+
+    /**
+     * @brief The user confirmed deleting their account.
+     * @param currentHash The transport hash of the current password.
+     * @param removeMessages Whether their channel messages go too.
+     * @param removeMetadata Whether nothing may be kept that names them.
+     */
+    void accountDeletionRequested(const QString& currentHash, bool removeMessages, bool removeMetadata);
 private slots:
     /**
      * @brief Picks an image file, then crops it into the preview.
@@ -109,6 +117,8 @@ private slots:
 
     /** @brief Confirms, then asks for a new seed phrase. */
     void onRegenerateRecoveryPhraseClicked();
+
+    void onDeleteAccountClicked();
 
 private:
     /** @brief Auto-generated UI pointer. */
@@ -194,6 +204,9 @@ private:
 
     /** @brief Re-reads every string after a language switch made in the dialog. */
     void retranslate();
+
+    /** @brief Fills the account-deletion group; the owner is told why it is closed to them. */
+    void refreshDeleteAccountGroup();
 
     /** @brief Owns theme discovery and application. */
     synapsys::theme::ThemeManager* themeManager_;

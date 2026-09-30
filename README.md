@@ -26,7 +26,8 @@ either.
 - Per-conversation **ephemeral mode** — nothing written to disk
 - Trust-on-first-use server identity pinning with fingerprint confirmation
 - Message editing, deletion and bulk moderation
-- Account recovery by BIP39 seed phrase or single-use backup codes
+- Account recovery by BIP39 seed phrase or single-use backup codes, and
+  deleting your own account, with or without your messages and their metadata
 - Light/dark themes plus user-defined palettes; an optional wallpaper behind
   the chat, with adjustable panel opacity and blur; English and German; date
   and time formats — all under Settings → Profile & Settings → Display

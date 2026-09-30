@@ -34,6 +34,7 @@
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QSqlRecord>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -92,6 +93,45 @@ namespace synapsys::test {
         }
 
         bool serverStillRunning() { return process_.state() == QProcess::Running; }
+
+        /**
+         * @brief Runs one query against this run's users database.
+         *
+         * For the cases that have to see what is actually stored, such as
+         * whether a column is sealed, which the protocol never shows.
+         *
+         * @param sql The statement.
+         * @param why Set to the error when it fails.
+         * @return Every row, each as its columns; empty on failure.
+         */
+        QList<QVariantList> query(const QString& sql, QString* why = nullptr) {
+            QList<QVariantList> rows;
+            {
+                QSqlDatabase db = QSqlDatabase::addDatabase("QMYSQL", "synapsys_fixture_query");
+                db.setHostName(env_.value("USR_DB_HOST", "127.0.0.1"));
+                db.setPort(env_.value("USR_DB_PORT", "3306").toInt());
+                db.setUserName(env_.value("USR_DB_USER"));
+                db.setPassword(env_.value("USR_DB_PASS"));
+                db.setDatabaseName(dbName_);
+                if (!db.open()) {
+                    if (why) *why = db.lastError().text();
+                } else {
+                    QSqlQuery q(db);
+                    if (!q.exec(sql)) {
+                        if (why) *why = q.lastError().text();
+                    } else {
+                        while (q.next()) {
+                            QVariantList row;
+                            for (int i = 0; i < q.record().count(); ++i) row << q.value(i);
+                            rows << row;
+                        }
+                    }
+                    db.close();
+                }
+            }
+            QSqlDatabase::removeDatabase("synapsys_fixture_query");
+            return rows;
+        }
 
     private:
         bool locateBinary(QString* why) {
@@ -232,6 +272,13 @@ namespace synapsys::test {
             out.insert("LOG_FILE", "");
             out.insert("MOTD", "Welcome to the test server!");
             out.insert("SERVER_NAME", "TestServer");
+            // The key usernames and bios are sealed under. A .env from before
+            // it existed has none, and the server will not start without one.
+            if (out.value("DATA_KEY_B64").isEmpty()) {
+                QByteArray key(32, Qt::Uninitialized);
+                QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(key.data()), key.size() / 4);
+                out.insert("DATA_KEY_B64", QString::fromLatin1(key.toBase64()));
+            }
             // Never the real GIF provider: only what the test sets up, if anything.
             out.remove("KLIPY_API_KEY");
             out.remove("KLIPY_API_BASE");

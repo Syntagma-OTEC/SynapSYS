@@ -2510,6 +2510,238 @@ private slots:
 
     // --- MAGIC_USER_MGMT_ACTION / _RESPONSE, and MAGIC_ERROR as a forced disconnect ---
 
+    // -----------------------------------------------------------------------
+    // What is stored about an account, and deleting one: MAGIC_ACCOUNT_DELETE
+    // -----------------------------------------------------------------------
+
+private:
+    /**
+     * @brief Registers an account nobody else uses, on an invite from the owner.
+     * @return false if any step failed.
+     */
+    bool registerThrowaway(const QString& prefix, QString* name, QString* pass, QString* id) {
+        ProtocolClient owner;
+        Frame f;
+        if (!loginOwner(owner, &f) || f.status != 0) return false;
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_INVITE_CREATE, { {"hours", 1} });
+        if (!owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f) || f.status != 0) return false;
+        const QString invite = f.payload.value("code").toString();
+
+        *name = QStringLiteral("%1%2").arg(prefix).arg(QDateTime::currentMSecsSinceEpoch());
+        *pass = sha256Hex(*name + QStringLiteral(" password"));
+        ProtocolClient c;
+        QString error;
+        if (!c.open(server_.port(), &error)) return false;
+        c.send(MAGIC_REGISTER, { {"username", *name}, {"password", *pass}, {"inviteCode", invite} });
+        if (!c.await(MAGIC_REGISTER_RESPONSE, &f) || f.status != 0) return false;
+        *id = f.payload.value("user").toObject().value("userId").toString();
+        return !id->isEmpty();
+    }
+
+    /** @brief The channel's newest messages, as the server hands them out. */
+    QJsonArray historyOf(ProtocolClient& c, const QString& channelId) {
+        c.forget();
+        c.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId}, {"limit", 100} });
+        Frame f;
+        return c.await(MAGIC_CHANNEL_HISTORY, &f) ? f.payload.value("messages").toArray() : QJsonArray();
+    }
+
+    static QJsonObject messageById(const QJsonArray& messages, const QString& id) {
+        for (const QJsonValue& v : messages)
+            if (v.toObject().value("id").toString() == id) return v.toObject();
+        return {};
+    }
+
+    /** @brief Sends one channel message and returns its id, as the other client heard it. */
+    QString sendAndHear(ProtocolClient& from, ProtocolClient& to, const QString& text) {
+        to.forget();
+        from.send(MAGIC_CHAT_SEND, { {"content", text}, {"channelId", channelId_} });
+        Frame relayed;
+        if (!to.await(MAGIC_CHAT_MESSAGE, &relayed)) return {};
+        return relayed.payload.value("message").toObject().value("id").toString();
+    }
+
+private slots:
+    void usernamesAndBiosAreSealedAtRest() {
+        REQUIRE_SERVER();
+
+        ProtocolClient b;
+        Frame f;
+        QVERIFY(login(b, userB_, passB_, &f));
+        b.collect(300); b.forget();
+        const QString bio = QStringLiteral("a bio nobody should find in a dump");
+        b.send(MAGIC_UPDATE, { {"bio", bio} });
+        QVERIFY(b.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("bio").toString(), bio);
+
+        QString why;
+        const auto rows = server_.query(QStringLiteral("SELECT username, username_index, COALESCE(bio, '') FROM users"), &why);
+        QVERIFY2(!rows.isEmpty(), qPrintable(why));
+        static const QRegularExpression hex64(QStringLiteral("\\A[0-9a-f]{64}\\z"));
+        for (const QVariantList& row : rows) {
+            const QString stored = row.at(0).toString();
+            QVERIFY2(stored != userA_ && stored != userB_ && stored != QLatin1String("admin"),
+                     qPrintable(QStringLiteral("a username is stored as plain text: ") + stored));
+            QVERIFY(hex64.match(row.at(1).toString()).hasMatch());
+            QVERIFY2(!row.at(2).toString().contains(QStringLiteral("dump")), "a bio is stored as plain text");
+        }
+
+        // The role system replaced the old column entirely.
+        QVERIFY(server_.query(QStringLiteral("SHOW COLUMNS FROM users LIKE 'role'"), &why).isEmpty());
+
+        // Found by the index, so a name still logs in whatever its case.
+        ProtocolClient upper;
+        QVERIFY(login(upper, userB_.toUpper(), passB_, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("username").toString(), userB_);
+    }
+
+    void aSoftDeletedMessageIsLeftOutOfHistory() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); b.collect(400);
+
+        const QString id = sendAndHear(a, b, QStringLiteral("soon gone"));
+        QVERIFY(!id.isEmpty());
+        QVERIFY(!messageById(historyOf(b, channelId_), id).isEmpty());
+
+        a.send(MAGIC_MSG_DELETE, { {"messageId", id}, {"channelId", channelId_} });
+        Frame f;
+        QVERIFY(b.await(MAGIC_MSG_DELETE_BROADCAST, &f));
+        QVERIFY2(messageById(historyOf(b, channelId_), id).isEmpty(), "a deleted message still comes back with the history");
+    }
+
+    void deletingYourAccountTakesYourPassword() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("keeper"), &name, &pass, &id));
+        ProtocolClient c;
+        Frame f;
+        QVERIFY(login(c, name, pass, &f));
+        c.collect(300); c.forget();
+
+        c.send(MAGIC_ACCOUNT_DELETE, { {"current", sha256Hex("not it")} });
+        QVERIFY(c.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+
+        ProtocolClient again;
+        QVERIFY(login(again, name, pass, &f));
+        QCOMPARE(f.status, quint8(0));
+    }
+
+    void theOwnerCannotDeleteTheirAccount() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_ACCOUNT_DELETE, { {"current", ownerPass_} });
+        QVERIFY(owner.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("OWNER_CANNOT_DELETE"));
+    }
+
+    void aDeletedAccountLeavesItsMessagesUnderItsIdByDefault() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty() || ownerPass_.isEmpty()) QSKIP("channel or owner case did not run");
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("leaver"), &name, &pass, &id));
+        ProtocolClient c, other, b;
+        Frame f;
+        QVERIFY(login(c, name, pass, &f));
+        QVERIFY(login(other, name, pass, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        c.collect(400); other.collect(400); b.collect(400);
+
+        const QString msg = sendAndHear(c, b, QStringLiteral("written, then left"));
+        QVERIFY(!msg.isEmpty());
+
+        other.forget();
+        c.send(MAGIC_ACCOUNT_DELETE, { {"current", pass} });
+        QVERIFY(c.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        // Every other session of it ends, and says why.
+        QVERIFY(other.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ACCOUNT_DELETED"));
+
+        // Its message stays, under its id, with no name the server could give it.
+        const QJsonObject kept = messageById(historyOf(b, channelId_), msg);
+        QVERIFY2(!kept.isEmpty(), "the message went although it was to be kept");
+        QCOMPARE(kept.value("userId").toString(), id);
+        QCOMPARE(kept.value("username").toString(), QString());
+
+        // Nothing is left to log into, and the name is free again.
+        ProtocolClient gone;
+        QVERIFY(login(gone, name, pass, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
+        QString why;
+        QVERIFY(server_.query(QStringLiteral("SELECT 1 FROM users WHERE user_id = %1").arg(id), &why).isEmpty());
+        QVERIFY(server_.query(QStringLiteral("SELECT 1 FROM user_roles WHERE user_id = %1").arg(id), &why).isEmpty());
+    }
+
+    void deletingWithTheMessagesTakesThemOffTheChannel() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty() || ownerPass_.isEmpty()) QSKIP("channel or owner case did not run");
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("eraser"), &name, &pass, &id));
+        ProtocolClient c, b;
+        Frame f;
+        QVERIFY(login(c, name, pass, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        c.collect(400); b.collect(400);
+
+        const QString msg = sendAndHear(c, b, QStringLiteral("take this with me"));
+        QVERIFY(!msg.isEmpty());
+
+        b.forget();
+        c.send(MAGIC_ACCOUNT_DELETE, { {"current", pass}, {"removeMessages", true} });
+        QVERIFY(c.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        // Whoever is reading the channel is told to reload it.
+        QVERIFY(b.await(MAGIC_MSG_BULK_DELETE_BROADCAST, &f));
+        QCOMPARE(f.payload.value("channelId").toString(), channelId_);
+        QVERIFY(messageById(historyOf(b, channelId_), msg).isEmpty());
+    }
+
+    void deletingWithoutTheMetadataLeavesMessagesWithNoAuthor() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty() || ownerPass_.isEmpty()) QSKIP("channel or owner case did not run");
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("ghost"), &name, &pass, &id));
+        ProtocolClient c, b;
+        Frame f;
+        QVERIFY(login(c, name, pass, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        c.collect(400); b.collect(400);
+
+        const QString msg = sendAndHear(c, b, QStringLiteral("nobody wrote this"));
+        QVERIFY(!msg.isEmpty());
+
+        c.send(MAGIC_ACCOUNT_DELETE, { {"current", pass}, {"removeMetadata", true} });
+        QVERIFY(c.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        const QJsonObject kept = messageById(historyOf(b, channelId_), msg);
+        QVERIFY2(!kept.isEmpty(), "the message went although only the metadata was to go");
+        QCOMPARE(kept.value("userId").toString(), QString::number(synapsys::model::User::kDeletedUserId));
+        QCOMPARE(kept.value("username").toString(), QString());
+    }
+
     void moderationIsRefusedToAPlainMember() {
         REQUIRE_SERVER();
 

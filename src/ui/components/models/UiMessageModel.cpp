@@ -1,7 +1,9 @@
 #include "UiMessageModel.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/model/User.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 
+#include <QFile>
 #include <QPoint>
 #include "src/utils/DateTimeFormat.h"
 
@@ -46,7 +48,24 @@ void UiMessageModel::refreshProfilePictures() {
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
 }
 
+bool UiMessageModel::isFromDeletedAccount(const Message& msg) const {
+    if (msg.userId() == static_cast<quint64>(synapsys::model::User::kDeletedUserId)) return true;
+    if (msg.userId() == 0) return false;
+    if (rosterKnown_) return !currentNameByUserId_.contains(msg.userId());
+    // Before the member list: the server names every author it still has.
+    return msg.username().isEmpty();
+}
+
+const QString& UiMessageModel::deletedAccountAvatar() {
+    static const QString avatar = [] {
+        QFile f(QStringLiteral(":/style/assets/user.png"));
+        return f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll().toBase64()) : QString();
+    }();
+    return avatar;
+}
+
 QString UiMessageModel::displayNameFor(const Message& msg) const {
+    if (isFromDeletedAccount(msg)) return tr("label.deletedUser");
     // Fall back to the stored name for anything predating user ids, and for
     // system messages that have no author.
     if (msg.userId() == 0) return msg.username();
@@ -54,13 +73,15 @@ QString UiMessageModel::displayNameFor(const Message& msg) const {
 }
 
 void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) {
-    bool changed = false;
-    for (auto it = namesByUserId.constBegin(); it != namesByUserId.constEnd(); ++it) {
-        if (it.key() == 0 || it.value().isEmpty()) continue;
-        if (currentNameByUserId_.value(it.key()) == it.value()) continue;
-        currentNameByUserId_[it.key()] = it.value();
-        changed = true;
-    }
+    // The member list is every account there is, so it replaces what was
+    // known: an id that has left it belongs to a deleted account.
+    QHash<quint64, QString> names;
+    for (auto it = namesByUserId.constBegin(); it != namesByUserId.constEnd(); ++it)
+        if (it.key() != 0 && !it.value().isEmpty()) names.insert(it.key(), it.value());
+
+    const bool changed = !rosterKnown_ || names != currentNameByUserId_;
+    currentNameByUserId_ = names;
+    rosterKnown_ = true;
 
     if (!changed || rowCount() == 0) return;
 
@@ -114,7 +135,9 @@ void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
 
 QString UiMessageModel::nameForUserId(quint64 userId) const {
     const QString name = currentNameByUserId_.value(userId);
-    return name.isEmpty() ? tr("label.unknownUser") : name;
+    if (!name.isEmpty()) return name;
+    const bool deleted = userId == static_cast<quint64>(synapsys::model::User::kDeletedUserId) || rosterKnown_;
+    return deleted ? tr("label.deletedUser") : tr("label.unknownUser");
 }
 
 QString UiMessageModel::nameForChannelId(quint64 channelId) const {
@@ -208,7 +231,7 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
                                                 [this](quint64 id) { return nameForUserId(id); }, 120,
                                                 [this](quint64 id) { return nameForChannelId(id); },
                                                 [this](quint64 id) { return nameForRoleId(id); });
-    preview["avatar"]  = profilePictureCache.value(author);
+    preview["avatar"]  = isFromDeletedAccount(*parent) ? deletedAccountAvatar() : profilePictureCache.value(author);
 
     // Moved apart, by a bulk move of either one: say where the parent is now.
     if (!parent->channelId().isEmpty() && !replyChannelId.isEmpty() && parent->channelId() != replyChannelId) {
@@ -319,7 +342,8 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         }
         return DateTimeFormat::instance().daySeparator(day);
     }
-    case ProfilePictureRole: return profilePictureCache.value(displayNameFor(msg), QString());
+    case ProfilePictureRole:
+        return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(displayNameFor(msg), QString());
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
     case DeletedRole:    return msg.deleted();
@@ -350,6 +374,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 }
 
 void UiMessageModel::addMessage(const Message &msg) {
+    if (msg.deleted()) return;
     beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size());
     m_messages.append(msg);
     rowIndexDirty_ = true;
@@ -358,7 +383,9 @@ void UiMessageModel::addMessage(const Message &msg) {
 
 void UiMessageModel::setMessages(const QList<Message> &messages) {
     beginResetModel();
-    m_messages = messages;
+    m_messages.clear();
+    for (const Message& m : messages)
+        if (!m.deleted()) m_messages.append(m);
     rowIndexDirty_ = true;
     markupCache_.clear();
     endResetModel();
@@ -413,7 +440,10 @@ void UiMessageModel::saveProfilePictureCache() {
     file.close();
 }
 
-void UiMessageModel::prependMessages(const QList<Message>& messages) {
+void UiMessageModel::prependMessages(const QList<Message>& all) {
+    QList<Message> messages;
+    for (const Message& m : all)
+        if (!m.deleted()) messages.append(m);
     if (messages.isEmpty()) return;
     beginInsertRows(QModelIndex(), 0, messages.size() - 1);
     m_messages = messages + m_messages;
@@ -450,37 +480,25 @@ void UiMessageModel::editMessage(const QString& messageId, const QString& newCon
     }
 }
 
-void UiMessageModel::deleteMessage(const QString& messageId, bool hard) {
-    for (int i = 0; i < m_messages.size(); ++i) {
-        if (m_messages[i].id() == messageId) {
-            if (hard) {
-                beginRemoveRows(QModelIndex(), i, i);
-                m_messages.removeAt(i);
-                rowIndexDirty_ = true;
-                missingRefs_.insert(messageId);
-                endRemoveRows();
-            } else {
-                m_messages[i].setDeleted(true);
-                m_messages[i].setContent(QString());
-                QModelIndex idx = index(i);
-                emit dataChanged(idx, idx, {ContentRole, DeletedRole, BodyRole, AttachmentsRole,
-                                            MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
-            }
-            notifyReplyPreviewsChanged();
-            return;
+void UiMessageModel::deleteMessage(const QString& messageId) {
+    const int row = rowForMessageId(messageId);
+    if (row >= 0) {
+        beginRemoveRows(QModelIndex(), row, row);
+        m_messages.removeAt(row);
+        rowIndexDirty_ = true;
+        endRemoveRows();
+
+        // The one below may have shared its day with it, and gains a separator.
+        if (row < m_messages.size()) {
+            const QModelIndex below = index(row);
+            emit dataChanged(below, below, {DaySeparatorRole});
         }
     }
 
-    if (auto it = referenced_.find(messageId); it != referenced_.end()) {
-        if (hard) {
-            referenced_.erase(it);
-            missingRefs_.insert(messageId);
-        } else {
-            it->setDeleted(true);
-            it->setContent(QString());
-        }
-        notifyReplyPreviewsChanged();
-    }
+    // A reply to it now says its original was deleted.
+    referenced_.remove(messageId);
+    missingRefs_.insert(messageId);
+    notifyReplyPreviewsChanged();
 }
 
 QString UiMessageModel::oldestMessageId() const {

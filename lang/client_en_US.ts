@@ -161,6 +161,18 @@
             <source>placeholder.messageInputReadOnly.text</source>
             <translation>You can't send messages in this channel</translation>
         </message>
+        <message>
+            <source>messageBox.accountDeletionFailed.title</source>
+            <translation>Account Not Deleted</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDeleted.title</source>
+            <translation>Account Deleted</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDeleted.text</source>
+            <translation>Your account has been deleted from this server, and this device no longer keeps anything of it.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -766,6 +778,22 @@
             <source>label.tabChat</source>
             <translation>Chat</translation>
         </message>
+        <message>
+            <source>label.groupDeleteAccount</source>
+            <translation>Delete Account</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountInfo</source>
+            <translation>Deletes your account from this server for good. You choose whether your messages and their metadata go with it.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountOwnerInfo</source>
+            <translation>You own this server, so your account cannot be deleted here. Hand ownership to someone else from the server console first.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountButton</source>
+            <translation>Delete Account</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1271,6 +1299,10 @@
             <source>messageBox.bannerInvalid.error</source>
             <translation>That banner could not be read as an image.</translation>
         </message>
+        <message>
+            <source>messageBox.ownerCannotDelete.error</source>
+            <translation>The server's owner cannot delete their account. Ownership has to move to someone else first, from the server console.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1758,6 +1790,10 @@ Open it in your browser?</translation>
         <message>
             <source>label.deletedRole</source>
             <translation>deleted role</translation>
+        </message>
+        <message>
+            <source>label.deletedUser</source>
+            <translation>Deleted User</translation>
         </message>
     </context>
     <context>
@@ -2365,6 +2401,57 @@ Open it in your browser?</translation>
         <message>
             <source>label.fetchingLinkPreview</source>
             <translation>Fetching preview…</translation>
+        </message>
+    </context>
+    <context>
+        <name>DeleteAccountDialog</name>
+        <message>
+            <source>dialog.deleteAccount.title</source>
+            <translation>Delete Account</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountWarning</source>
+            <translation>Your account is deleted from this server for good: your name, profile, roles and keys, your direct message connections, and anything still waiting to be delivered to or from you. This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMessages</source>
+            <translation>Also delete my messages</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMessagesNote</source>
+            <translation>Every message you wrote in a channel, with its attachments. Direct messages are kept only on the devices of the people in them, so the people you wrote to keep their copies.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadata</source>
+            <translation>Also delete my metadata</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteKeptKept</source>
+            <translation>Your messages stay, still linked to your account's id, and appear as Deleted User.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteKeptNone</source>
+            <translation>Your messages stay, but nothing links them to your account any more. They appear as Deleted User.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteRemovedKept</source>
+            <translation>If the server keeps deleted messages as markers, each one still records when and in which channel it was sent, linked to your account's id. Nobody reading can see them.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteRemovedNone</source>
+            <translation>No trace is left of what you wrote, where or when.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountPassword</source>
+            <translation>Enter your password to confirm:</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>dialog.deleteAccount.confirm.button</source>
+            <translation>Delete Account</translation>
         </message>
     </context>
 </TS>

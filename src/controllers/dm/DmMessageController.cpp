@@ -272,7 +272,7 @@ void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QSt
     }
 
     if (toUserId == session_->currentDmPeerId())
-        uiController_->getMessageModel()->deleteMessage(messageId, false);
+        uiController_->getMessageModel()->deleteMessage(messageId);
 }
 
 bool DmMessageController::peerAuthored(const QString& peerUserId, const QString& messageId) const {
@@ -353,7 +353,7 @@ void DmMessageController::onDmMessageDeleteReceived(const QString& fromUserId, c
     }
 
     if (fromUserId == session_->currentDmPeerId())
-        uiController_->getMessageModel()->deleteMessage(messageId, false);
+        uiController_->getMessageModel()->deleteMessage(messageId);
 }
 
 } // namespace synapsys::controller

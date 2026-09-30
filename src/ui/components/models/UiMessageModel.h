@@ -260,11 +260,15 @@ public:
     void editMessage(const QString& messageId, const QString& newContent);
 
     /**
-     * @brief Tombstones a message, or removes it outright.
-     * @param messageId The message to delete.
-     * @param hard true to remove the row, false to leave a tombstone.
+     * @brief Takes a deleted message off the view.
+     *
+     * Whether the server keeps a tombstone or not, nobody reading sees one:
+     * the message is gone, as in Discord. A reply to it says its original
+     * was deleted.
+     *
+     * @param messageId The message to remove.
      */
-    void deleteMessage(const QString& messageId, bool hard);
+    void deleteMessage(const QString& messageId);
 
     /**
      * @brief The oldest message currently loaded, for pagination.
@@ -351,9 +355,25 @@ private:
     /**
      * @brief The name to show for one message.
      * @param msg The message to name the author of.
-     * @return The author's current name, or the stored one if it is unknown.
+     * @return The author's current name, the stored one if the member list
+     *         has not arrived yet, or "Deleted User".
      */
     QString displayNameFor(const Message& msg) const;
+
+    /**
+     * @brief Whether a message's author no longer has an account.
+     *
+     * Kept without its author, it carries User::kDeletedUserId. Kept under
+     * the author's id, that id is missing from the member list, which lists
+     * every account there is, banned ones too.
+     */
+    bool isFromDeletedAccount(const Message& msg) const;
+
+    /** @brief The default picture, base64, shown for a deleted account. */
+    static const QString& deletedAccountAvatar();
+
+    /** @brief Whether a member list has arrived, so an id missing from it is a deleted account. */
+    bool rosterKnown_ = false;
 
     /** @brief Debounces disk writes, so a burst of roster updates costs one. */
     QTimer* m_saveTimer;

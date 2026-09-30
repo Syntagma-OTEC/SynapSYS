@@ -333,6 +333,15 @@ namespace synapsys::controller {
          */
         void backupCodeRegenerationFailed(const QString& error);
 
+        /** @brief The server deleted this account; the session is over. */
+        void accountDeleted();
+
+        /**
+         * @brief The account was not deleted.
+         * @param error What the server said, translated.
+         */
+        void accountDeletionFailed(const QString& error);
+
         /**
          * @brief The server stored a new recovery key and issued fresh backup codes.
          * @param backupCodes The plaintext codes, shown once.
@@ -562,6 +571,12 @@ namespace synapsys::controller {
          * @param obj The parsed payload.
          */
         void handleBackupRegenerateResponse(const QJsonObject& obj);
+
+        /**
+         * @brief Reads the answer to an account deletion.
+         * @param obj The parsed payload.
+         */
+        void handleAccountDeleteResponse(const QJsonObject& obj);
 
         /** @brief Handles the recovery provisioning response. */
         void handleRecoveryProvisionResponse(const QJsonObject& obj);

@@ -78,6 +78,17 @@ public slots:
     /** @brief Opens the registration dialog. */
     void openRegisterDialog();
 
+    /**
+     * @brief Forgets the remembered login, if it is this account's.
+     *
+     * For an account that has just been deleted: its password logs into
+     * nothing any more, and the next start would only fail with it.
+     *
+     * @param serverId The saved-server entry the account was on.
+     * @param username The account name.
+     */
+    void forgetRememberedLoginFor(const QString& serverId, const QString& username);
+
     /** @brief Opens the account recovery dialog. */
     void openRecoveryDialog();
 

@@ -619,6 +619,15 @@ void SocketManager::sendBackupCodeRegenerate(const QString& currentHash) {
     sendSecureRequest(MAGIC_BACKUP_REGENERATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata) {
+    if (!isConnected()) return;
+    QJsonObject obj;
+    obj["current"]        = currentHash;
+    obj["removeMessages"] = removeMessages;
+    obj["removeMetadata"] = removeMetadata;
+    sendSecureRequest(MAGIC_ACCOUNT_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::sendRecoveryProvision(const QString& currentHash) {
     if (!isConnected()) return;
 

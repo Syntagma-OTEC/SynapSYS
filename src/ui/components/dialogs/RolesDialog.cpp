@@ -161,7 +161,8 @@ QWidget* RolesDialog::buildEditorPane() {
     name_->setMaxLength(kRoleNameMaxLength);
     form->addRow(tr("label.roleName"), name_);
     colorButton_ = new QPushButton(editor_);
-    colorButton_->setFixedSize(96, 26);
+    // Width fixed for the swatch, height from the font, so the hex code fits.
+    colorButton_->setFixedWidth(96);
     colorButton_->setCursor(Qt::PointingHandCursor);
     form->addRow(tr("label.roleColor"), colorButton_);
     hoist_ = new QCheckBox(tr("label.roleHoist"), editor_);

@@ -171,6 +171,12 @@ QPushButton[class="destructive"]:hover {
     border-color: @accent@;
 }
 
+QPushButton[class="destructive"]:disabled {
+    background-color: transparent;
+    color: @text-disabled@;
+    border-color: @border@;
+}
+
 QToolButton {
     background-color: transparent;
     border: none;

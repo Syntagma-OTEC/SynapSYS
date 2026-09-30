@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/style">
         <file>assets/icon.png</file>
+        <file>assets/user.png</file>
         <file>assets/themes/template.qss</file>
         <file>assets/themes/fallback-palette.ini</file>
         <file>assets/themes/light-palette.ini</file>

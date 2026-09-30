@@ -7,6 +7,10 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/network/GifFavorites.h"
+#include "src/network/LocalVault.h"
+#include "src/network/ReadStateStore.h"
+
+#include <QFile>
 #include "ui_mainwindow.h"
 
 using synapsys::controller::AppController;
@@ -87,6 +91,11 @@ void AppController::connectSignals() {
             this, &AppController::onRecoveryProvisioned);
     connect(messageController, &MessageController::recoveryProvisionFailed, this, [this](const QString& error) {
         prompts_->warn(tr("messageBox.recoveryProvisionFailed.title"), error);
+    });
+    connect(messageController, &MessageController::accountDeleted,
+            this, &AppController::onAccountDeleted);
+    connect(messageController, &MessageController::accountDeletionFailed, this, [this](const QString& error) {
+        prompts_->warn(tr("messageBox.accountDeletionFailed.title"), error);
     });
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onBackupCodeRecoverySubmitted);
@@ -248,6 +257,8 @@ void AppController::onChangeProfileTriggered() {
                 socketManager, &SocketManager::sendBackupCodeRegenerate);
         connect(editProfileDialog, &EditProfileDialog::recoveryProvisionRequested,
                 socketManager, &SocketManager::sendRecoveryProvision);
+        connect(editProfileDialog, &EditProfileDialog::accountDeletionRequested,
+                socketManager, &SocketManager::sendAccountDelete);
         connect(editProfileDialog, &QDialog::destroyed, this, [this]() {
                 editProfileDialog = nullptr;
         });
@@ -255,6 +266,25 @@ void AppController::onChangeProfileTriggered() {
     editProfileDialog->show();
     editProfileDialog->raise();
     editProfileDialog->activateWindow();
+}
+
+void AppController::onAccountDeleted() {
+    const User account = session_->user();
+    const QString serverId = socketManager->connectedServerId();
+    if (editProfileDialog) editProfileDialog->close();
+
+    // Logged out first: the stores save themselves on the way out, and what
+    // they write has to be gone afterwards, not come back.
+    disconnectFromServer();
+
+    const QString accountId = account.accountId();
+    if (!accountId.isEmpty()) {
+        synapsys::network::LocalVault::purge(accountId);
+        QFile::remove(synapsys::network::ReadStateStore::pathFor(accountId));
+    }
+    authController_->forgetRememberedLoginFor(serverId, account.username());
+
+    prompts_->info(tr("messageBox.accountDeleted.title"), tr("messageBox.accountDeleted.text"));
 }
 
 void AppController::showForcedPasswordChange(const User& user) {

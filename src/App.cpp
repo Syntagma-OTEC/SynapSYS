@@ -1,4 +1,5 @@
 #include "App.h"
+#include "src/ui/DialogFitter.h"
 
 App::App(int &argc, char **argv)
     : QApplication(argc, argv),
@@ -8,6 +9,10 @@ App::App(int &argc, char **argv)
     setOrganizationName(QStringLiteral("Syntagma"));
     setApplicationName(QStringLiteral("SynapSYS"));
     setApplicationVersion(QStringLiteral(SYNAPSYS_VERSION));
+
+    // Every dialog, including message boxes built on the spot, is grown to
+    // fit its content when it opens.
+    synapsys::ui::DialogFitter::install(this);
 }
 
 int App::run() {

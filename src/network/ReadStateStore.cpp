@@ -7,8 +7,12 @@
 
 namespace synapsys::network {
 
+QString ReadStateStore::pathFor(const QString& accountId) {
+    return LocalVault::dataDir() + "/read_state_" + accountId + ".json";
+}
+
 ReadStateStore::ReadStateStore(const QString& accountId)
-    : path_(LocalVault::dataDir() + "/read_state_" + accountId + ".json")
+    : path_(pathFor(accountId))
 {
     if (!QFile::exists(path_)) return;
 

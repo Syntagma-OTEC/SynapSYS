@@ -339,6 +339,19 @@ namespace synapsys::network {
         void sendBackupCodeRegenerate(const QString& currentHash);
 
         /**
+         * @brief Asks the server to delete this account.
+         *
+         * Taken on the current password like the other requests that cannot
+         * be undone. The answer is MAGIC_ACCOUNT_DELETE_RESPONSE; after a
+         * success the session is logged out.
+         *
+         * @param currentHash The SHA-256 of the current password.
+         * @param removeMessages Whether the account's channel messages go too.
+         * @param removeMetadata Whether nothing may be kept that names it.
+         */
+        void sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata);
+
+        /**
          * @brief Gives the account a new seed phrase and a fresh set of backup codes.
          *
          * Generates the phrase and a random salt here, derives the recovery
@@ -357,6 +370,9 @@ namespace synapsys::network {
          * @return The key, or an empty array if there is no session.
          */
         QByteArray currentServerIdentityKey() const;
+
+        /** @return The saved-server entry of the current or last connection. */
+        const QString& connectedServerId() const { return currentServerId; }
     signals:
         /**
          * @brief A registration completed and the account exists.

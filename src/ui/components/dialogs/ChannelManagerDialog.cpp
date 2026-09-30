@@ -23,6 +23,11 @@ ChannelManagerDialog::ChannelManagerDialog(QStandardItemModel *sourceModelPtr, s
         row->insertWidget(row->indexOf(ui->btnDelete) + 1, btnPermissions_);
     connect(btnPermissions_, &QPushButton::clicked, this, &ChannelManagerDialog::onEditPermissions);
 
+    // Styled before the tree is filled: expandAll() lays the rows out at
+    // once, and with uniform row heights the first height it measures is the
+    // one every row keeps. Measured unstyled, that is without the item padding.
+    ensurePolished();
+
     workingModel = new QStandardItemModel(this);
     workingModel->setColumnCount(1);
     copyModelStructure(sourceModel, workingModel);

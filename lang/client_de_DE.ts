@@ -161,6 +161,18 @@
             <source>placeholder.messageInputReadOnly.text</source>
             <translation>In diesem Kanal kannst du keine Nachrichten senden</translation>
         </message>
+        <message>
+            <source>messageBox.accountDeletionFailed.title</source>
+            <translation>Konto nicht gelöscht</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDeleted.title</source>
+            <translation>Konto gelöscht</translation>
+        </message>
+        <message>
+            <source>messageBox.accountDeleted.text</source>
+            <translation>Dein Konto wurde von diesem Server gelöscht, und dieses Gerät bewahrt nichts mehr davon auf.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -766,6 +778,22 @@
             <source>label.tabChat</source>
             <translation>Chat</translation>
         </message>
+        <message>
+            <source>label.groupDeleteAccount</source>
+            <translation>Konto löschen</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountInfo</source>
+            <translation>Löscht dein Konto endgültig von diesem Server. Du entscheidest, ob deine Nachrichten und ihre Metadaten mitgelöscht werden.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountOwnerInfo</source>
+            <translation>Dir gehört dieser Server, daher kann dein Konto hier nicht gelöscht werden. Übertrage die Besitzerrolle zuerst über die Serverkonsole an jemand anderen.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountButton</source>
+            <translation>Konto löschen</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1271,6 +1299,10 @@
             <source>messageBox.bannerInvalid.error</source>
             <translation>Dieses Banner ließ sich nicht als Bild lesen.</translation>
         </message>
+        <message>
+            <source>messageBox.ownerCannotDelete.error</source>
+            <translation>Wem der Server gehört, kann das eigene Konto nicht löschen. Die Besitzerrolle muss zuerst über die Serverkonsole an jemand anderen gehen.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1758,6 +1790,10 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.deletedRole</source>
             <translation>gelöschte Rolle</translation>
+        </message>
+        <message>
+            <source>label.deletedUser</source>
+            <translation>Gelöschter Benutzer</translation>
         </message>
     </context>
     <context>
@@ -2365,6 +2401,57 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.fetchingLinkPreview</source>
             <translation>Vorschau wird geladen…</translation>
+        </message>
+    </context>
+    <context>
+        <name>DeleteAccountDialog</name>
+        <message>
+            <source>dialog.deleteAccount.title</source>
+            <translation>Konto löschen</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountWarning</source>
+            <translation>Dein Konto wird endgültig von diesem Server gelöscht: dein Name, dein Profil, deine Rollen und Schlüssel, deine Direktnachrichten-Verbindungen und alles, was noch auf Zustellung an dich oder von dir wartet. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMessages</source>
+            <translation>Auch meine Nachrichten löschen</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMessagesNote</source>
+            <translation>Jede Nachricht, die du in einem Kanal geschrieben hast, samt Anhängen. Direktnachrichten liegen nur auf den Geräten der Beteiligten, wer von dir Nachrichten bekommen hat, behält also die eigenen Kopien.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadata</source>
+            <translation>Auch meine Metadaten löschen</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteKeptKept</source>
+            <translation>Deine Nachrichten bleiben erhalten, weiterhin mit der ID deines Kontos verknüpft, und erscheinen als „Gelöschter Benutzer“.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteKeptNone</source>
+            <translation>Deine Nachrichten bleiben erhalten, aber nichts verknüpft sie mehr mit deinem Konto. Sie erscheinen als „Gelöschter Benutzer“.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteRemovedKept</source>
+            <translation>Falls der Server gelöschte Nachrichten als Markierung aufbewahrt, hält jede weiterhin fest, wann und in welchem Kanal sie geschrieben wurde, verknüpft mit der ID deines Kontos. Beim Lesen ist davon nichts zu sehen.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountMetadataNoteRemovedNone</source>
+            <translation>Es bleibt keine Spur davon, was du wo und wann geschrieben hast.</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountPassword</source>
+            <translation>Gib zur Bestätigung dein Passwort ein:</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>dialog.deleteAccount.confirm.button</source>
+            <translation>Konto löschen</translation>
         </message>
     </context>
 </TS>

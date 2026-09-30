@@ -1,6 +1,8 @@
 #include "EditProfileDialog.h"
 #include "ui_editProfileDialog.h"
 #include "ImageCropDialog.h"
+#include "DeleteAccountDialog.h"
+#include "src/session/ClientSession.h"
 #include "src/utils/AuthUtils.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
@@ -62,6 +64,9 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
             this, &EditProfileDialog::onRegenerateBackupCodesClicked);
     connect(ui->regenerateRecoveryPhraseButton, &QPushButton::clicked,
             this, &EditProfileDialog::onRegenerateRecoveryPhraseClicked);
+    connect(ui->deleteAccountButton, &QPushButton::clicked,
+            this, &EditProfileDialog::onDeleteAccountClicked);
+    refreshDeleteAccountGroup();
 
     addMemberCardRows();
     addDisplayTab();
@@ -117,7 +122,16 @@ void EditProfileDialog::retranslate() {
     previewEnabled_->setText(tr("label.linkPreviewsEnabled"));
     previewNote_->setText(tr("label.linkPreviewsNote"));
     refreshDisplayPreview();
+    refreshDeleteAccountGroup();
     ui->usernameLineEdit->setPlaceholderText(currentUser.username());
+}
+
+void EditProfileDialog::refreshDeleteAccountGroup() {
+    // Ownership moves only from the server console, and a server is never
+    // left without an owner, so the owner's account is not deleted from here.
+    const bool owner = session_ && session_->isOwner();
+    ui->deleteAccountButton->setEnabled(!owner);
+    ui->labelDeleteAccountInfo->setText(owner ? tr("label.deleteAccountOwnerInfo") : tr("label.deleteAccountInfo"));
 }
 
 void EditProfileDialog::seedPreview() {
@@ -621,6 +635,16 @@ void EditProfileDialog::onRegenerateRecoveryPhraseClicked() {
     if (answer != QMessageBox::Yes) return;
 
     emit recoveryProvisionRequested(QString::fromStdString(hashPassword(current)));
+}
+
+void EditProfileDialog::onDeleteAccountClicked() {
+    DeleteAccountDialog confirm(this);
+    if (confirm.exec() != QDialog::Accepted) return;
+
+    const std::string current = trim_copy(confirm.password().toStdString());
+    if (current.empty()) return;
+    emit accountDeletionRequested(QString::fromStdString(hashPassword(current)),
+                                  confirm.removeMessages(), confirm.removeMetadata());
 }
 
 void EditProfileDialog::onDmMailboxToggled(bool checked) {

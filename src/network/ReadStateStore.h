@@ -29,6 +29,13 @@ namespace synapsys::network {
         explicit ReadStateStore(const QString& accountId);
 
         /**
+         * @brief Where an account's positions are kept.
+         * @param accountId The account.
+         * @return The file's path.
+         */
+        static QString pathFor(const QString& accountId);
+
+        /**
          * @brief The newest message read in a channel.
          * @param channelId The channel.
          * @return Its id, empty if the channel has never been read here.

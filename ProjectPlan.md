@@ -49,6 +49,19 @@ see-through as you like, and the picture can be blurred behind them. The
 hand-painted parts of the message view (hover, the action pill, selection)
 now read the theme's own colours instead of approximating them.
 
+### Leaving, and what's left behind
+
+You can delete your own account now, from the Security tab, with your
+password. The account and everything the users database knows about it go;
+you choose whether your channel messages go too, and whether the server may
+keep the metadata (who wrote what, where, when). Messages that stay show as
+Deleted User with the default picture. The device you delete from forgets
+the account as well. Deleted messages no longer leave a "message deleted"
+line either: they just disappear, like on Discord. Usernames and bios are
+encrypted in the database now, under a key in the server's `.env`, and the
+old `users.role` column is gone. SECURITY.md spells out exactly what the
+server keeps, for how long and why.
+
 ### Hardening
 
 Two security passes over the transport and the handlers: the client stops
@@ -57,7 +70,9 @@ connection, upload and rate, and anything another user sends is
 shape-checked before it reaches libsodium. Remembered logins live in the OS
 keychain, a bootstrapped owner must pick a password before anything else
 works, and backup codes now keep your DM history on recovery. Dropped
-connections reconnect instead of logging you out.
+connections reconnect instead of logging you out. Dialogs grow to fit
+whatever they show, so a longer translation or a bigger font no longer cuts
+anything off.
 
 ---
 
@@ -116,3 +131,5 @@ a near-term roadmap item.
 ## Backlog
 
 - Set up the Gitea act_runner
+- Deleting a channel or category should delete its messages and their files
+  too; today they stay in the database where no client can reach them
