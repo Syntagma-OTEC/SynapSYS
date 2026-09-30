@@ -55,10 +55,6 @@ in the database where nobody could reach them.
 
 ## What's next
 
-### Voice chats
-
-TBD.
-
 ### The bigger dream: messaging across servers
 
 This is the one where someone inevitably asks "okay but what about
