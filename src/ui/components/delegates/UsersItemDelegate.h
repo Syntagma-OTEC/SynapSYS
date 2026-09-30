@@ -1,7 +1,12 @@
 /**
  * @file UsersItemDelegate.h
- * @brief Paints one roster row: circular avatar, name, and a status dot.
+ * @brief Paints one roster row the way Discord lists members.
  * @author SashexSRB
+ *
+ * A round avatar with the presence dot set into its corner, the name in the
+ * colour of the highest coloured role, and the member's custom status on a
+ * line of its own beneath it. Members who are not connected fade back until
+ * pointed at.
  */
 
 #pragma once
@@ -13,7 +18,7 @@
 
 /**
  * @class UsersItemDelegate
- * @brief Draws users in the roster tree with masked avatars and status colours.
+ * @brief Draws users in the roster tree with masked avatars, presence and status.
  */
 class UsersItemDelegate : public QStyledItemDelegate {
     Q_OBJECT
@@ -53,15 +58,16 @@ private:
      * @brief The circular avatar for one row, decoding it on first use.
      * @param index The row to draw for.
      * @param diameter Edge length in pixels.
-     * @return The masked pixmap, null if the row has no avatar yet.
+     * @param palette The palette the placeholder takes its colour from.
+     * @return The masked pixmap; their initial if they have no avatar, a faint placeholder until it arrives.
      */
     QPixmap avatarFor(const QModelIndex& index, int diameter,
                       const QPalette& palette) const;
 
     /**
-     * @brief The colour of one row's status dot.
+     * @brief The colour of one row's presence dot.
      * @param index The row to look at.
-     * @return Green, grey or red, by presence.
+     * @return Green when connected, red when banned; invalid, for no dot, when offline.
      */
     QColor statusColor(const QModelIndex& index) const;
 };

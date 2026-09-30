@@ -918,6 +918,14 @@ Nicht mehr speichern?</translation>
             <source>label.deleteAccountButton</source>
             <translation>Konto löschen</translation>
         </message>
+        <message>
+            <source>label.customStatus</source>
+            <translation>Status:</translation>
+        </message>
+        <message>
+            <source>placeholder.customStatus</source>
+            <translation>Was machst du gerade?</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1435,6 +1443,10 @@ Nicht mehr speichern?</translation>
             <source>messageBox.defaultChannel.error</source>
             <translation>Der Standardkanal kann nicht gelöscht werden, ebenso wenig die Kategorie, in der er liegt. Lege zuerst einen anderen Kanal als Standard fest.</translation>
         </message>
+        <message>
+            <source>messageBox.statusTooLong.error</source>
+            <translation>Dieser Status ist zu lang.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1907,8 +1919,12 @@ Im Browser öffnen?</translation>
     <context>
         <name>UsersTreeModel</name>
         <message>
-            <source>label.roleMember</source>
-            <translation>Mitglied</translation>
+            <source>label.groupOnline</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>label.groupOffline</source>
+            <translation>Offline</translation>
         </message>
     </context>
     <context>
@@ -2469,6 +2485,10 @@ Im Browser öffnen?</translation>
             <source>label.memberSince</source>
             <translation>Mitglied seit %1</translation>
         </message>
+        <message>
+            <source>button.editProfile</source>
+            <translation>Profil bearbeiten</translation>
+        </message>
     </context>
     <context>
         <name>NotificationController</name>
@@ -2591,6 +2611,28 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.transcriptReplyMissing</source>
             <translation>Antwort auf eine Nachricht, die nicht in dieser Kopie ist</translation>
+        </message>
+    </context>
+    <context>
+        <name>SidebarSwitch</name>
+        <message>
+            <source>button.sidebarChannels</source>
+            <translation>Kanäle</translation>
+        </message>
+        <message>
+            <source>button.sidebarMessages</source>
+            <translation>Nachrichten</translation>
+        </message>
+        <message>
+            <source>tooltip.sidebarMessages</source>
+            <translation>Direktnachrichten</translation>
+        </message>
+    </context>
+    <context>
+        <name>SelfPanel</name>
+        <message>
+            <source>label.presenceOnline</source>
+            <translation>Online</translation>
         </message>
     </context>
 </TS>

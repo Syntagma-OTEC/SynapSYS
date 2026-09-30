@@ -1,7 +1,12 @@
 /**
  * @file MemberCardView.h
- * @brief The body of a member card: banner, avatar, name, roles, bio.
+ * @brief The body of a member card: banner, avatar, status, name, bio, roles.
  * @author SashexSRB
+ *
+ * Laid out the way Discord's profile popout is: the banner across the top,
+ * the avatar straddling its lower edge with the presence dot set into it,
+ * the member's custom status in a thought bubble beside the avatar, then the
+ * name, the bio, and the roles as chips that wrap.
  *
  * A plain widget, so it can float beside the members list as a popup or
  * sit inside the profile dialog as a live preview of one's own card.
@@ -37,6 +42,7 @@ public:
         QString          avatarBase64; ///< Their avatar, or empty.
         QString          bannerHash;   ///< The hash naming their banner, or empty.
         QString          bio;          ///< Their bio, or empty.
+        QString          customStatus; ///< Their custom status, or empty.
         QVector<quint64> roles;        ///< The roles they hold.
         QDateTime        createdAt;    ///< When they joined.
         bool             online = false; ///< Whether they are connected.
@@ -45,6 +51,9 @@ public:
 
     /** @brief Width of a card, in logical pixels. */
     static constexpr int kWidth = 300;
+
+    /** @brief Height of the banner across the top, in logical pixels. */
+    static constexpr int kBannerHeight = 100;
 
     /**
      * @brief Builds the view.
@@ -87,10 +96,20 @@ public:
     void setBio(const QString& bio);
 
     /**
-     * @brief Whether the message button is offered at all.
-     * @param enabled false for a preview of one's own card.
+     * @brief Changes the custom status shown, for a preview while it is typed.
+     * @param status The text; empty for no bubble.
      */
-    void setMessageButtonEnabled(bool enabled);
+    void setCustomStatus(const QString& status);
+
+    /**
+     * @brief Whether the card offers its buttons at all.
+     *
+     * Someone else's card offers to message them, one's own offers to edit
+     * the profile. A preview of one's own card offers neither.
+     *
+     * @param enabled false for a preview.
+     */
+    void setActionsEnabled(bool enabled);
 
     /** @brief Re-reads the banner from the store; for when a fetch lands. */
     void refreshImages();
@@ -103,8 +122,11 @@ signals:
      */
     void sendMessageRequested(const QString& userId, const QString& username);
 
+    /** @brief The user asked, from their own card, to edit their profile. */
+    void editProfileRequested();
+
 protected:
-    /** @brief Paints the banner and the avatar over it. */
+    /** @brief Paints the banner, the avatar over it and the status bubble. */
     void paintEvent(QPaintEvent* event) override;
 
 private:
@@ -123,21 +145,29 @@ private:
     /** @brief An avatar shown in place of the info's; see setAvatarOverride(). */
     QPixmap avatarOverride_;
 
-    /** @brief Whether the message button may show; see setMessageButtonEnabled(). */
-    bool messageButtonEnabled_ = true;
+    /** @brief Whether the buttons may show; see setActionsEnabled(). */
+    bool actionsEnabled_ = true;
 
+    /** @brief Where the status bubble is drawn; empty for none. */
+    QRect bubble_;
+
+    QLabel*      status_    = nullptr;
     QLabel*      name_      = nullptr;
     QWidget*     pills_     = nullptr;
     QLabel*      since_     = nullptr;
     QLabel*      bio_       = nullptr;
     QPushButton* message_   = nullptr;
+    QPushButton* edit_      = nullptr;
 
-    /** @brief Rebuilds the role pills for info_. */
+    /** @brief Rebuilds the role chips for info_. */
     void rebuildPills();
 
-    /** @brief Shows or hides the message button as the info and the flag say. */
-    void updateMessageButton();
+    /** @brief Shows the button the info and the flag call for, if any. */
+    void updateButtons();
 
-    /** @brief The colour the banner band and the name take from the roles. */
+    /** @brief Sizes and places the status bubble, and starts the text below whatever is lower. */
+    void layoutStatus();
+
+    /** @brief The colour the banner band takes from the roles. */
     QColor roleColour() const;
 };

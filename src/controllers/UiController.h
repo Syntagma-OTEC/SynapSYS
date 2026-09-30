@@ -41,6 +41,8 @@ class MainWindow;
 QT_END_NAMESPACE
 
 class EmojiPicker;
+class SelfPanel;
+class SidebarSwitch;
 class MainWindow;
 
 namespace synapsys::session { class ClientSession; }
@@ -356,6 +358,33 @@ namespace synapsys::controller {
 
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;
+
+        /** @brief Chooses between the channels and the conversations in the left column. */
+        SidebarSwitch* sidebarSwitch_ = nullptr;
+
+        /** @brief Holds the channel tree and the conversation list, one shown at a time. */
+        QStackedWidget* sidebarPages_ = nullptr;
+
+        /** @brief The logged-in account, at the foot of the left column. */
+        SelfPanel* selfPanel_ = nullptr;
+
+        /**
+         * @brief Puts the switch above the channel tree and the conversation
+         *        list, and the profile panel under them.
+         *
+         * Done in code, like the menu actions added here, so the form stays as
+         * Designer left it.
+         */
+        void setupSidebar();
+
+        /** @return The member card, created and wired on first use. */
+        MemberCard* memberCard();
+
+        /**
+         * @brief Opens the logged-in account's own card above the profile panel.
+         * @param anchor The panel, on screen.
+         */
+        void showOwnCard(const QRect& anchor);
 
         /** @brief Model backing the manage-users dialog. */
         AdminUserModel* adminUserModel = nullptr;

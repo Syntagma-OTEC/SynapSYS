@@ -6,10 +6,6 @@
 
 #include <algorithm>
 
-namespace {
-    constexpr int kBannerHeight = 100;
-}
-
 MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* parent)
     : QWidget(parent), view_(new MemberCardView(session, this))
 {
@@ -22,17 +18,24 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
         emit sendMessageRequested(userId, username);
         hide();
     });
+    connect(view_, &MemberCardView::editProfileRequested, this, [this] {
+        emit editProfileRequested();
+        hide();
+    });
 }
 
-void MemberCard::showFor(const Info& info, const QRect& anchor) {
+void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placement) {
     view_->setInfo(info);
     adjustSize();
 
-    // To the left of the members list, level with the row; kept on screen.
-    QPoint pos(anchor.left() - width() - 8, anchor.top() - kBannerHeight / 2);
+    // To the left of a members row, level with it; or above the profile
+    // panel. Kept on screen either way.
+    QPoint pos = placement == Placement::LeftOf
+        ? QPoint(anchor.left() - width() - 8, anchor.top() - MemberCardView::kBannerHeight / 2)
+        : QPoint(anchor.left(), anchor.top() - height() - 8);
     if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
         const QRect avail = screen->availableGeometry();
-        pos.setX(std::max(avail.left(), pos.x()));
+        pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
         pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
     }
     move(pos);

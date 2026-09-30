@@ -1,4 +1,5 @@
 #include "DmConversationsModel.h"
+#include "UsersTreeModel.h"
 #include <QPixmap>
 #include <QPainter>
 #include <QIcon>
@@ -21,6 +22,8 @@ void DmConversationsModel::upsertConversation(const QString& peerUserId, const Q
     row->setData(static_cast<int>(state), SessionStateRole);
     row->setData(ephemeral, EphemeralRole);
     row->setData(false, VerifiedRole);
+    // Offline until the roster says otherwise.
+    row->setData(static_cast<int>(UsersTreeModel::UserStatus::Offline), PeerPresenceRole);
     appendRow(row);
 }
 
@@ -91,6 +94,25 @@ void DmConversationsModel::setPeerName(const QString& peerUserId, const QString&
         }
         return;
     }
+}
+
+void DmConversationsModel::setPeerProfile(const QString& peerUserId, const QString& avatarBase64, int presence,
+                                          const QString& customStatus) {
+    for (int i = 0; i < rowCount(); ++i) {
+        QStandardItem* row = item(i);
+        if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+        // Only what changed, so a roster that changed nothing repaints nothing.
+        if (row->data(PeerAvatarRole).toString() != avatarBase64) row->setData(avatarBase64, PeerAvatarRole);
+        if (row->data(PeerPresenceRole).toInt() != presence) row->setData(presence, PeerPresenceRole);
+        if (row->data(PeerCustomStatusRole).toString() != customStatus) row->setData(customStatus, PeerCustomStatusRole);
+        return;
+    }
+}
+
+int DmConversationsModel::totalUnread() const {
+    int total = 0;
+    for (int i = 0; i < rowCount(); ++i) total += item(i)->data(UnreadCountRole).toInt();
+    return total;
 }
 
 QStringList DmConversationsModel::peers() const {

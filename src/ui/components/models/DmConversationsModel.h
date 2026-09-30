@@ -23,7 +23,10 @@ public:
         UnreadCountRole,                   ///< How many messages arrived unseen, as an int.
         SessionStateRole,                  ///< Whether the session is pending or active.
         EphemeralRole,                     ///< Whether the conversation keeps no history.
-        VerifiedRole                       ///< Whether the safety number was confirmed.
+        VerifiedRole,                      ///< Whether the safety number was confirmed.
+        PeerAvatarRole,                    ///< The peer's avatar as base64, empty until the roster has it.
+        PeerPresenceRole,                  ///< The peer's presence, as a UsersTreeModel::UserStatus.
+        PeerCustomStatusRole               ///< The peer's custom status, empty for none.
     };
 
     /** @brief How far along a conversation's handshake is. */
@@ -103,6 +106,18 @@ public:
      * @param name The name to show.
      */
     void setPeerName(const QString& peerUserId, const QString& name);
+
+    /**
+     * @brief Updates what the roster says about a conversation's peer.
+     * @param peerUserId The conversation.
+     * @param avatarBase64 Their avatar, or empty.
+     * @param presence Their presence, as a UsersTreeModel::UserStatus.
+     * @param customStatus Their custom status, or empty.
+     */
+    void setPeerProfile(const QString& peerUserId, const QString& avatarBase64, int presence, const QString& customStatus);
+
+    /** @return The unread counts of every conversation, added up. */
+    int totalUnread() const;
 
     /**
      * @brief Every conversation in the list.

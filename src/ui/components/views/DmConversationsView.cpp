@@ -1,5 +1,6 @@
 #include "DmConversationsView.h"
-#include "UnreadBadge.h"
+#include "src/ui/components/delegates/DmConversationsDelegate.h"
+#include "src/utils/AvatarCache.h"
 
 #include <QMenu>
 #include <QCoreApplication>
@@ -11,6 +12,10 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setSelectionMode(QAbstractItemView::SingleSelection);
     setContextMenuPolicy(Qt::CustomContextMenu);
+    setMouseTracking(true);
+    setItemDelegate(new DmConversationsDelegate(this));
+    // Pictures decode off the paint thread; each one landing is worth a repaint.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this](const QString&) { viewport()->update(); });
 
     connect(this, &QTreeView::clicked, this, [this](const QModelIndex& idx) {
         if (!idx.isValid()) return;
@@ -24,18 +29,12 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
 
 void DmConversationsView::setConversationsModel(DmConversationsModel* model) {
     setModel(model);
-}
-
-void DmConversationsView::drawRow(QPainter* painter, const QStyleOptionViewItem& options, const QModelIndex& index) const {
-    QStyleOptionViewItem opt = options;
-    const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
-    if (unread > 0) {
-        opt.font.setBold(true);
-        opt.fontMetrics = QFontMetrics(opt.font);
-    }
-
-    QTreeView::drawRow(painter, opt, index);
-    UnreadBadge::paint(painter, opt.rect, unread, opt.font);
+    // The total, for the switch above the list, whenever any count may have moved.
+    auto recount = [this, model] { emit unreadTotalChanged(model->totalUnread()); };
+    connect(model, &QAbstractItemModel::dataChanged, this, recount);
+    connect(model, &QAbstractItemModel::rowsInserted, this, recount);
+    connect(model, &QAbstractItemModel::rowsRemoved, this, recount);
+    connect(model, &QAbstractItemModel::modelReset, this, recount);
 }
 
 void DmConversationsView::onContextMenuRequested(const QPoint& pos) {

@@ -252,6 +252,12 @@ private:
      * @return Their presence, with found false if there is no entry.
      */
     PeerPresence presenceForUserId(const QString& userId) const;
+
+    /**
+     * @brief Copies the roster's picture, presence and status for a peer onto their conversation.
+     * @param peerUserId The conversation.
+     */
+    void refreshPeerProfile(const QString& peerUserId);
 };
 
 } // namespace synapsys::controller

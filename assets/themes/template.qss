@@ -980,6 +980,43 @@ QLabel#memberCardMeta {
     font-size: 11px;
 }
 
+QLabel#memberCardStatus {
+    color: @text-primary@;
+}
+
+/* Left column: the tabs choosing channels or conversations above it, and
+   the logged-in account at its foot, framed like the lists between them. */
+QWidget#sidebarSwitch,
+QStackedWidget#sidebarPages {
+    background: transparent;
+}
+
+QPushButton[class="sidebarTab"] {
+    background-color: transparent;
+    color: @text-muted@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+}
+
+QPushButton[class="sidebarTab"]:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton[class="sidebarTab"]:checked {
+    background-color: @bg-panel@;
+    border-color: @border-hover@;
+    color: @text-bright@;
+}
+
+QWidget#selfPanel {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
 
 /* Everything inside the panel shows the panel, not the base colour. */
 QStackedWidget#memberDetailPages,

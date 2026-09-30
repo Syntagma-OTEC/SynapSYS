@@ -178,8 +178,10 @@ private:
     QPushButton*    removeBannerButton_ = nullptr;
     QPlainTextEdit* bioEdit_ = nullptr;
     QLabel*         bioCounter_ = nullptr;
+    QLabel*         statusLabel_ = nullptr;
+    QLineEdit*      statusEdit_ = nullptr;
 
-    /** @brief Adds the banner and bio rows to the profile form. */
+    /** @brief Adds the status, banner and bio rows to the profile form. */
     void addMemberCardRows();
 
     /** @brief Pushes the banner as chosen here into the preview. */

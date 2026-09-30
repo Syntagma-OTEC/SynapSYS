@@ -595,7 +595,8 @@ void SocketManager::sendUpdateProfile(
     const QString& userId, const QString& username,
     const QString& currentHash, const QString& newHash,
     const QString& email, const QString& base64Image,
-    const std::optional<QString>& bio, const QString& bannerBase64, bool clearBanner)
+    const std::optional<QString>& bio, const QString& bannerBase64, bool clearBanner,
+    const std::optional<QString>& customStatus)
 {
     if (!isConnected()) return;
     QJsonObject obj;
@@ -607,6 +608,7 @@ void SocketManager::sendUpdateProfile(
     obj["avatar"]   = base64Image;
     // Absent means untouched: the server only writes the bio when the key is there.
     if (bio) obj["bio"] = *bio;
+    if (customStatus) obj["customStatus"] = *customStatus;
     if (!bannerBase64.isEmpty()) obj["banner"] = bannerBase64;
     if (clearBanner) obj["clearBanner"] = true;
     sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));

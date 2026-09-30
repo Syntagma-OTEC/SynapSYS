@@ -1,0 +1,93 @@
+#include "DmConversationsDelegate.h"
+#include "MemberItemDelegate.h"
+#include "PresenceAvatar.h"
+#include "src/ui/components/models/DmConversationsModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/components/views/UnreadBadge.h"
+
+#include <QApplication>
+#include <QPainter>
+#include <QStyle>
+
+namespace {
+    constexpr int kRowHeight = 44;
+    constexpr int kAvatar    = 32;
+    constexpr int kTick      = 14;
+}
+
+QSize DmConversationsDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
+    return QSize(option.rect.width(), kRowHeight);
+}
+
+void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    const QRect rect = option.rect;
+
+    // The row's background through the style, so hover and selection look
+    // like every other list in the sidebar.
+    QStyleOptionViewItem background(option);
+    initStyleOption(&background, index);
+    background.text.clear();
+    background.icon = QIcon();
+    const QWidget* host = option.widget;
+    (host ? host->style() : QApplication::style())
+        ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
+
+    const QString name = index.data(DmConversationsModel::PeerUsernameRole).toString();
+    const QString custom = index.data(DmConversationsModel::PeerCustomStatusRole).toString();
+    const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
+    const bool verified = index.data(DmConversationsModel::VerifiedRole).toBool();
+    const auto presence = static_cast<UsersTreeModel::UserStatus>(index.data(DmConversationsModel::PeerPresenceRole).toInt());
+
+    const QColor dot = presence == UsersTreeModel::UserStatus::Online ? PresenceAvatar::online()
+                     : presence == UsersTreeModel::UserStatus::Banned ? PresenceAvatar::banned()
+                     : QColor();
+    const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
+    PresenceAvatar::paint(painter, avatarRect,
+                          MemberItemDelegate::avatarFor(name, index.data(DmConversationsModel::PeerAvatarRole).toString(),
+                                                        kAvatar, QColor(), QColor()),
+                          dot, host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
+
+    QFont nameFont = option.font;
+    nameFont.setWeight(unread > 0 ? QFont::Bold : QFont::Medium);
+    const QFontMetrics nfm(nameFont);
+    QFont statusFont = option.font;
+    statusFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() * 0.85));
+    const QFontMetrics sfm(statusFont);
+
+    // Room for the count at the end of the row, and for the tick after the name.
+    const QString badge = unread > 99 ? QStringLiteral("99+") : QString::number(unread);
+    const int badgeW = unread > 0 ? QFontMetrics(option.font).horizontalAdvance(badge) + 26 : 0;
+    const int textX = avatarRect.right() + 11;
+    const int textW = std::max(0, rect.right() - 8 - badgeW - textX);
+    const int nameW = std::max(0, textW - (verified ? kTick + 4 : 0));
+
+    const int blockH = custom.isEmpty() ? nfm.height() : nfm.height() + sfm.height();
+    const int top = rect.top() + (rect.height() - blockH) / 2;
+
+    const bool selected = option.state & QStyle::State_Selected;
+    const QColor text = selected ? option.palette.highlightedText().color() : option.palette.text().color();
+    const QString shown = nfm.elidedText(name, Qt::ElideRight, nameW);
+    painter->setFont(nameFont);
+    painter->setPen(text);
+    painter->drawText(QRect(textX, top, nameW, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter, shown);
+
+    if (verified) {
+        const QIcon tick = qvariant_cast<QIcon>(index.data(Qt::DecorationRole));
+        const QRect tickRect(textX + nfm.horizontalAdvance(shown) + 4, top + (nfm.height() - kTick) / 2, kTick, kTick);
+        tick.paint(painter, tickRect);
+    }
+
+    if (!custom.isEmpty()) {
+        QColor muted = text;
+        muted.setAlphaF(0.62);
+        painter->setFont(statusFont);
+        painter->setPen(muted);
+        painter->drawText(QRect(textX, top + nfm.height(), textW, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                          sfm.elidedText(custom, Qt::ElideRight, textW));
+    }
+
+    painter->restore();
+    UnreadBadge::paint(painter, rect, unread, option.font);
+}

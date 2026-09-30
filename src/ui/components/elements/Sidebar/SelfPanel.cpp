@@ -1,0 +1,117 @@
+#include "SelfPanel.h"
+
+#include "src/model/User.h"
+#include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/ui/components/delegates/PresenceAvatar.h"
+#include "src/utils/AvatarCache.h"
+
+#include <QEnterEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+
+#include "src/theme/WallpaperSurface.h"
+
+namespace {
+    constexpr int kHeight = 48;
+    constexpr int kAvatar = 32;
+    constexpr int kPad    = 10;
+}
+
+SelfPanel::SelfPanel(QWidget* parent) : QWidget(parent) {
+    setObjectName("selfPanel");
+    setAttribute(Qt::WA_StyledBackground, true);
+    setAttribute(Qt::WA_Hover, true);
+    // Framed like the lists above it, so a wallpaper shows through it the same way.
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+    setCursor(Qt::PointingHandCursor);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    // The picture decodes off the paint thread; it shows once it lands.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
+}
+
+void SelfPanel::setUser(const synapsys::model::User& user) {
+    name_ = user.username();
+    avatar_ = user.profilePicture();
+    status_ = user.customStatus();
+    setToolTip(status_);
+    update();
+}
+
+QSize SelfPanel::sizeHint() const {
+    return QSize(200, kHeight);
+}
+
+void SelfPanel::paintEvent(QPaintEvent* event) {
+    QWidget::paintEvent(event);
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    const QColor text = palette().text().color();
+    if (hovered_) {
+        // Inside the panel's own border, the same wash a hovered list row gets.
+        QColor wash = text;
+        wash.setAlpha(16);
+        QPainterPath path;
+        path.addRoundedRect(QRectF(rect()).adjusted(3, 3, -3, -3), 6, 6);
+        p.fillPath(path, wash);
+    }
+
+    const QRect avatarRect(kPad, (height() - kAvatar) / 2, kAvatar, kAvatar);
+    PresenceAvatar::paint(&p, avatarRect, MemberItemDelegate::avatarFor(name_, avatar_, kAvatar, QColor(), QColor()),
+                          PresenceAvatar::online(), devicePixelRatioF());
+
+    QFont nameFont = font();
+    nameFont.setWeight(QFont::DemiBold);
+    const QFontMetrics nfm(nameFont);
+    QFont statusFont = font();
+    statusFont.setPointSizeF(std::max(7.0, font().pointSizeF() * 0.85));
+    const QFontMetrics sfm(statusFont);
+
+    // Someone logged in is connected; with no status of their own, that is what the line says.
+    const QString second = status_.isEmpty() ? tr("label.presenceOnline") : status_;
+    const int textX = avatarRect.right() + 10;
+    const int textW = std::max(0, width() - kPad - textX);
+    const int top = (height() - nfm.height() - sfm.height()) / 2;
+
+    p.setFont(nameFont);
+    p.setPen(text);
+    p.drawText(QRect(textX, top, textW, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+               nfm.elidedText(name_, Qt::ElideRight, textW));
+
+    QColor muted = text;
+    muted.setAlphaF(0.62);
+    p.setFont(statusFont);
+    p.setPen(muted);
+    p.drawText(QRect(textX, top + nfm.height(), textW, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+               sfm.elidedText(second, Qt::ElideRight, textW));
+}
+
+void SelfPanel::mousePressEvent(QMouseEvent* event) {
+    pressed_ = event->button() == Qt::LeftButton;
+    QWidget::mousePressEvent(event);
+}
+
+void SelfPanel::mouseReleaseEvent(QMouseEvent* event) {
+    const bool click = pressed_ && event->button() == Qt::LeftButton && rect().contains(event->position().toPoint());
+    pressed_ = false;
+    if (click) emit clicked(QRect(mapToGlobal(QPoint(0, 0)), size()));
+    QWidget::mouseReleaseEvent(event);
+}
+
+void SelfPanel::enterEvent(QEnterEvent* event) {
+    hovered_ = true;
+    update();
+    QWidget::enterEvent(event);
+}
+
+void SelfPanel::leaveEvent(QEvent* event) {
+    hovered_ = false;
+    update();
+    QWidget::leaveEvent(event);
+}
+
+void SelfPanel::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::LanguageChange) update();
+    QWidget::changeEvent(event);
+}

@@ -171,6 +171,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
         {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
         {"BIO_TOO_LONG",       "messageBox.bioTooLong.error"},
+        {"STATUS_TOO_LONG",    "messageBox.statusTooLong.error"},
         {"BANNER_TOO_LARGE",   "messageBox.bannerTooLarge.error"},
         {"BANNER_INVALID",     "messageBox.bannerInvalid.error"},
         {"CANNOT_GRANT",       "messageBox.cannotGrant.error"},

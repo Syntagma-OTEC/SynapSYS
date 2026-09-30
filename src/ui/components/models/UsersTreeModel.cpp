@@ -63,9 +63,11 @@ void UsersTreeModel::rebuild() {
         groups_.insert(r.id, group);
         appendRow(group);
     }
-    QStandardItem* members = makeCategory(tr("label.roleMember"));
-    groups_.insert(kEveryoneRoleId, members);
-    appendRow(members);
+    QStandardItem* online = makeCategory(tr("label.groupOnline"));
+    groups_.insert(kEveryoneRoleId, online);
+    appendRow(online);
+    offline_ = makeCategory(tr("label.groupOffline"));
+    appendRow(offline_);
 
     if (!lastRoster_.isEmpty()) updateFromJson(lastRoster_);
     else emit treeRebuilt();
@@ -100,10 +102,12 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     item->setData(colorFor(held), RoleColorRole);
     item->setData(QVariant::fromValue(held), RoleIdsRole);
     item->setData(u["bio"].toString(), BioRole);
+    item->setData(u["customStatus"].toString(), CustomStatusRole);
     item->setData(u["bannerHash"].toString(), BannerHashRole);
     item->setData(QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate), CreatedAtRole);
 
-    groupFor(held)->appendRow(item);
+    // Roles group only who is there to see; everyone else is simply offline.
+    (status == UserStatus::Online ? groupFor(held) : offline_)->appendRow(item);
 }
 
 void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
@@ -132,6 +136,7 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (QStandardItem* group : std::as_const(groups_))
         group->removeRows(0, group->rowCount());
+    offline_->removeRows(0, offline_->rowCount());
 
     for (const auto& v : obj["activeUsers"].toArray()) {
         if (!v.isObject()) continue;
@@ -147,10 +152,12 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
         sortCategoryChildren(it.value());
-        QString label = tr("label.roleMember");
-        for (const RoleDef& r : roles_) if (r.id == it.key()) label = r.name;
+        QString label = tr("label.groupOnline");
+        for (const RoleDef& r : roles_) if (r.id == it.key() && !r.isEveryone()) label = r.name;
         updateCategoryLabel(it.value(), label);
     }
+    sortCategoryChildren(offline_);
+    updateCategoryLabel(offline_, tr("label.groupOffline"));
 
     emit treeRebuilt();
 }

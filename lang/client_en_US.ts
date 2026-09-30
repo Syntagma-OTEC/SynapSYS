@@ -918,6 +918,14 @@ Stop saving?</translation>
             <source>label.deleteAccountButton</source>
             <translation>Delete Account</translation>
         </message>
+        <message>
+            <source>label.customStatus</source>
+            <translation>Status:</translation>
+        </message>
+        <message>
+            <source>placeholder.customStatus</source>
+            <translation>What are you up to?</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1435,6 +1443,10 @@ Stop saving?</translation>
             <source>messageBox.defaultChannel.error</source>
             <translation>The default channel cannot be deleted, and neither can the category that holds it. Make another channel the default first.</translation>
         </message>
+        <message>
+            <source>messageBox.statusTooLong.error</source>
+            <translation>That status is too long.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1907,8 +1919,12 @@ Open it in your browser?</translation>
     <context>
         <name>UsersTreeModel</name>
         <message>
-            <source>label.roleMember</source>
-            <translation>Member</translation>
+            <source>label.groupOnline</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>label.groupOffline</source>
+            <translation>Offline</translation>
         </message>
     </context>
     <context>
@@ -2469,6 +2485,10 @@ Open it in your browser?</translation>
             <source>label.memberSince</source>
             <translation>Member since %1</translation>
         </message>
+        <message>
+            <source>button.editProfile</source>
+            <translation>Edit Profile</translation>
+        </message>
     </context>
     <context>
         <name>NotificationController</name>
@@ -2591,6 +2611,28 @@ Open it in your browser?</translation>
         <message>
             <source>label.transcriptReplyMissing</source>
             <translation>Replying to a message that is not in this copy</translation>
+        </message>
+    </context>
+    <context>
+        <name>SidebarSwitch</name>
+        <message>
+            <source>button.sidebarChannels</source>
+            <translation>Channels</translation>
+        </message>
+        <message>
+            <source>button.sidebarMessages</source>
+            <translation>Messages</translation>
+        </message>
+        <message>
+            <source>tooltip.sidebarMessages</source>
+            <translation>Direct messages</translation>
+        </message>
+    </context>
+    <context>
+        <name>SelfPanel</name>
+        <message>
+            <source>label.presenceOnline</source>
+            <translation>Online</translation>
         </message>
     </context>
 </TS>

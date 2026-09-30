@@ -94,6 +94,8 @@ void EditProfileDialog::retranslate() {
     removeBannerButton_->setText(tr("label.removeBannerButton"));
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioCounter_->setText(tr("label.bioCounter").arg(bioEdit_->toPlainText().size()).arg(User::kBioMaxLength));
+    statusLabel_->setText(tr("label.customStatus"));
+    statusEdit_->setPlaceholderText(tr("placeholder.customStatus"));
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(displayTab_), tr("label.tabDisplay"));
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(chatTab_), tr("label.tabChat"));
     appearanceGroup_->setTitle(tr("label.groupAppearance"));
@@ -141,10 +143,11 @@ void EditProfileDialog::seedPreview() {
     info.avatarBase64 = currentUser.profilePicture();
     info.bannerHash   = currentUser.bannerHash();
     info.bio          = currentUser.bio();
+    info.customStatus = currentUser.customStatus();
     info.roles        = currentUser.roles();
     info.createdAt    = currentUser.createdAt();
     info.online       = true;
-    preview_->setMessageButtonEnabled(false);
+    preview_->setActionsEnabled(false);
     preview_->setInfo(info);
 }
 
@@ -161,6 +164,18 @@ void EditProfileDialog::addMemberCardRows() {
     preview_ = new MemberCardView(session_, this);
     ui->previewColumn->addWidget(preview_, 0, Qt::AlignTop);
     ui->previewColumn->addStretch(1);
+
+    // The one line shown under the name everywhere a member is listed.
+    statusLabel_ = new QLabel(tr("label.customStatus"), this);
+    statusEdit_ = new QLineEdit(this);
+    statusEdit_->setPlaceholderText(tr("placeholder.customStatus"));
+    statusEdit_->setMaxLength(User::kStatusMaxLength);
+    statusEdit_->setClearButtonEnabled(true);
+    statusEdit_->setText(currentUser.customStatus());
+    ui->formIdentity->addRow(statusLabel_, statusEdit_);
+    connect(statusEdit_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (preview_) preview_->setCustomStatus(text.simplified());
+    });
 
     changeBannerButton_ = new QPushButton(tr("label.changeBannerButton"), this);
     removeBannerButton_ = new QPushButton(tr("label.removeBannerButton"), this);
@@ -557,6 +572,9 @@ void EditProfileDialog::onSaveProfileButtonClicked() {
     }
     const QString bio = bioEdit_->toPlainText().trimmed();
     const std::optional<QString> bioChange = bio != currentUser.bio() ? std::optional<QString>(bio) : std::nullopt;
+    const QString status = statusEdit_->text().simplified();
+    const std::optional<QString> statusChange =
+        status != currentUser.customStatus() ? std::optional<QString>(status) : std::nullopt;
 
     socketManager.sendUpdateProfile(
         userId,
@@ -565,7 +583,8 @@ void EditProfileDialog::onSaveProfileButtonClicked() {
         base64Image,
         bioChange,
         bannerBase64,
-        bannerCleared_
+        bannerCleared_,
+        statusChange
     );
 }
 

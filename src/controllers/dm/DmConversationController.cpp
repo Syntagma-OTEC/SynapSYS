@@ -57,14 +57,6 @@ DmConversationController::DmConversationController(
 
     ui_->dmConversationsView->setConversationsModel(model_);
 
-    // Only there when there is a conversation to show; otherwise the
-    // channels have the whole column.
-    auto showWhenNotEmpty = [this] { ui_->dmConversationsView->setVisible(model_->rowCount() > 0); };
-    connect(model_, &QAbstractItemModel::rowsInserted, this, showWhenNotEmpty);
-    connect(model_, &QAbstractItemModel::rowsRemoved, this, showWhenNotEmpty);
-    connect(model_, &QAbstractItemModel::modelReset, this, showWhenNotEmpty);
-    showWhenNotEmpty();
-
     unreadSaveTimer_ = new QTimer(this);
     unreadSaveTimer_->setSingleShot(true);
     connect(unreadSaveTimer_, &QTimer::timeout, this, [this] {
@@ -280,6 +272,7 @@ void DmConversationController::onConversationUpsertRequested(const QString& peer
                                                                DmConversationsModel::SessionState state, bool ephemeral) {
     const bool isNew = !model_->hasConversation(peerUserId);
     model_->upsertConversation(peerUserId, displayName, state, ephemeral);
+    if (isNew) refreshPeerProfile(peerUserId);
 
     ensureUnreadLoaded();
     if (isNew && unread_.value(peerUserId) > 0)
@@ -441,9 +434,26 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 
 void DmConversationController::onUsersRosterChanged() {
     // Rows restored before the roster arrived were named by id.
-    for (const QString& peer : model_->peers())
+    for (const QString& peer : model_->peers()) {
         model_->setPeerName(peer, usernameForUserId(peer));
+        refreshPeerProfile(peer);
+    }
     refreshDmComposerState();
+}
+
+void DmConversationController::refreshPeerProfile(const QString& peerUserId) {
+    auto* users = uiController_->getUsersTreeModel();
+    for (int cat = 0; cat < users->rowCount(); ++cat) {
+        QStandardItem* category = users->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* u = category->child(row);
+            if (u->data(UsersTreeModel::UserIdRole).toString() != peerUserId) continue;
+            model_->setPeerProfile(peerUserId, u->data(UsersTreeModel::AvatarBase64Role).toString(),
+                                   u->data(UsersTreeModel::StatusRole).toInt(),
+                                   u->data(UsersTreeModel::CustomStatusRole).toString());
+            return;
+        }
+    }
 }
 
 } // namespace synapsys::controller

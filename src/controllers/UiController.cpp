@@ -7,6 +7,8 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "ui_mainwindow.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
+#include "src/ui/components/elements/Sidebar/SelfPanel.h"
+#include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include <QClipboard>
 #include <QUrl>
 #include <QDesktopServices>
@@ -114,6 +116,8 @@ void UiController::setupUiComponents() {
     ui->channelTree->setDropIndicatorShown(false);
     ui->channelTree->setDragDropMode(QAbstractItemView::NoDragDrop);
 
+    setupSidebar();
+
     usersTreeModel = new UsersTreeModel(this);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
 
@@ -188,6 +192,69 @@ void UiController::setSession(session::ClientSession* session) {
     session_ = session;
     connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminMenu);
     connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminMenu);
+    connect(session_, &session::ClientSession::userChanged, selfPanel_, &SelfPanel::setUser);
+    // Opening a conversation from anywhere, a member's card included, brings its list up.
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this](const QString& peer) {
+        if (!peer.isEmpty()) sidebarSwitch_->setPage(SidebarSwitch::Page::Messages);
+    });
+}
+
+void UiController::setupSidebar() {
+    QVBoxLayout* column = ui->leftSideLayout;
+    column->removeWidget(ui->channelTree);
+    column->removeWidget(ui->dmConversationsView);
+
+    sidebarSwitch_ = new SidebarSwitch(ui->pgChat);
+    sidebarPages_ = new QStackedWidget(ui->pgChat);
+    sidebarPages_->setObjectName("sidebarPages");
+    sidebarPages_->addWidget(ui->channelTree);
+    sidebarPages_->addWidget(ui->dmConversationsView);
+    selfPanel_ = new SelfPanel(ui->pgChat);
+
+    // As wide as the channel tree always was.
+    const int width = ui->channelTree->maximumWidth();
+    for (QWidget* w : std::initializer_list<QWidget*>{ sidebarSwitch_, sidebarPages_, selfPanel_ }) {
+        w->setMaximumWidth(width);
+        w->setSizePolicy(QSizePolicy::Fixed, w->sizePolicy().verticalPolicy());
+    }
+    sidebarPages_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    ui->dmConversationsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+
+    column->addWidget(sidebarSwitch_);
+    column->addWidget(sidebarPages_, 1);
+    column->addWidget(selfPanel_);
+
+    connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
+        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages
+            ? static_cast<QWidget*>(ui->dmConversationsView) : static_cast<QWidget*>(ui->channelTree));
+    });
+    connect(ui->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);
+    connect(selfPanel_, &SelfPanel::clicked, this, &UiController::showOwnCard);
+}
+
+MemberCard* UiController::memberCard() {
+    if (!memberCard_) {
+        memberCard_ = new MemberCard(session_, mainWindow);
+        connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
+        connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
+    }
+    return memberCard_;
+}
+
+void UiController::showOwnCard(const QRect& anchor) {
+    if (!session_ || !session_->isAuthenticated()) return;
+    const User& me = session_->user();
+    MemberCard::Info info;
+    info.userId       = static_cast<quint64>(me.userId());
+    info.username     = me.username();
+    info.avatarBase64 = me.profilePicture();
+    info.bannerHash   = me.bannerHash();
+    info.bio          = me.bio();
+    info.customStatus = me.customStatus();
+    info.roles        = me.roles();
+    info.createdAt    = me.createdAt();
+    info.online       = true;
+    memberCard()->showFor(info, anchor, MemberCard::Placement::Above);
 }
 
 void UiController::updateAdminMenu() {
@@ -237,22 +304,19 @@ void UiController::onImagesStored() {
 
 void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {
     if (!session_) return;
-    if (!memberCard_) {
-        memberCard_ = new MemberCard(session_, mainWindow);
-        connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
-    }
     MemberCard::Info info;
     info.userId       = index.data(UsersTreeModel::UserIdRole).toULongLong();
     info.username     = index.data(UsersTreeModel::UsernameRole).toString();
     info.avatarBase64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
     info.bannerHash   = index.data(UsersTreeModel::BannerHashRole).toString();
     info.bio          = index.data(UsersTreeModel::BioRole).toString();
+    info.customStatus = index.data(UsersTreeModel::CustomStatusRole).toString();
     info.roles        = index.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>();
     info.createdAt    = index.data(UsersTreeModel::CreatedAtRole).toDateTime();
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     info.online = status == UsersTreeModel::UserStatus::Online;
     info.banned = status == UsersTreeModel::UserStatus::Banned;
-    memberCard_->showFor(info, rowRect);
+    memberCard()->showFor(info, rowRect);
 }
 
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
@@ -287,6 +351,7 @@ void UiController::showAuthUI() {
     for (QDialog* d : std::initializer_list<QDialog*>{ manageUsersDialog, rolesDialog_, inviteDialog_, channelManagerDialog })
         if (d) d->close();
     if (memberCard_) memberCard_->hide();
+    sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
 
     stackedWidget->setCurrentWidget(pgLogin);
     ui->actionDisconnect->setEnabled(false);
@@ -506,6 +571,7 @@ void UiController::onActiveLanguageChanged(const QString& code) {
     actionCreateInvite_->setText(QCoreApplication::translate("UiController", "label.actionCreateInvite"));
     helpMenu_->setTitle(QCoreApplication::translate("UiController", "menu.help.text"));
     aboutAction_->setText(QCoreApplication::translate("UiController", "action.about.text"));
+    sidebarSwitch_->retranslate();
 }
 
 void UiController::setBulkSelectModeActive(bool active) {

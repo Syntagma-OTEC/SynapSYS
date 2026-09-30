@@ -640,6 +640,47 @@ private slots:
         QVERIFY(updated.payload.value("user").toObject().value("bio").toString().isEmpty());
     }
 
+    void profileUpdateCarriesACustomStatus() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        // One line: breaks and other control characters become spaces, runs of them one.
+        a.send(MAGIC_UPDATE, { {"customStatus", QStringLiteral("  out\n\tfor \x01 lunch  ")} });
+        Frame updated;
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QCOMPARE(updated.payload.value("user").toObject().value("customStatus").toString(), QStringLiteral("out for lunch"));
+
+        Frame roster;
+        QVERIFY(b.await(MAGIC_USER_LIST_UPDATE, &roster));
+        bool seen = false;
+        for (const QJsonValue& v : roster.payload.value("activeUsers").toArray()) {
+            const QJsonObject u = v.toObject();
+            if (u.value("userId").toString() != idA_) continue;
+            seen = true;
+            QCOMPARE(u.value("customStatus").toString(), QStringLiteral("out for lunch"));
+        }
+        QVERIFY2(seen, "Alice is not in the roster Bob got");
+
+        // An update without the key leaves it; too long is refused; empty clears it.
+        a.send(MAGIC_UPDATE, { {"bio", QStringLiteral("unrelated")} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("user").toObject().value("customStatus").toString(), QStringLiteral("out for lunch"));
+        a.send(MAGIC_UPDATE, { {"customStatus", QString(synapsys::model::User::kStatusMaxLength + 1, QLatin1Char('x'))} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("STATUS_TOO_LONG"));
+        a.send(MAGIC_UPDATE, { {"customStatus", QString()}, {"bio", QString()} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QVERIFY(updated.payload.value("user").toObject().value("customStatus").toString().isEmpty());
+    }
+
     void profileUpdateRefusesAnOversizedAvatar() {
         REQUIRE_SERVER();
 
@@ -2653,13 +2694,16 @@ private slots:
         QVERIFY(login(b, userB_, passB_, &f));
         b.collect(300); b.forget();
         const QString bio = QStringLiteral("a bio nobody should find in a dump");
-        b.send(MAGIC_UPDATE, { {"bio", bio} });
+        const QString status = QStringLiteral("a status nobody should find in a dump");
+        b.send(MAGIC_UPDATE, { {"bio", bio}, {"customStatus", status} });
         QVERIFY(b.await(MAGIC_UPDATE_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("user").toObject().value("bio").toString(), bio);
+        QCOMPARE(f.payload.value("user").toObject().value("customStatus").toString(), status);
 
         QString why;
-        const auto rows = server_.query(QStringLiteral("SELECT username, username_index, COALESCE(bio, '') FROM users"), &why);
+        const auto rows = server_.query(
+            QStringLiteral("SELECT username, username_index, COALESCE(bio, ''), COALESCE(custom_status, '') FROM users"), &why);
         QVERIFY2(!rows.isEmpty(), qPrintable(why));
         static const QRegularExpression hex64(QStringLiteral("\\A[0-9a-f]{64}\\z"));
         for (const QVariantList& row : rows) {
@@ -2668,6 +2712,7 @@ private slots:
                      qPrintable(QStringLiteral("a username is stored as plain text: ") + stored));
             QVERIFY(hex64.match(row.at(1).toString()).hasMatch());
             QVERIFY2(!row.at(2).toString().contains(QStringLiteral("dump")), "a bio is stored as plain text");
+            QVERIFY2(!row.at(3).toString().contains(QStringLiteral("dump")), "a status is stored as plain text");
         }
 
         // The role system replaced the old column entirely.

@@ -1,11 +1,19 @@
 #include "UsersItemDelegate.h"
+#include "MemberItemDelegate.h"
+#include "PresenceAvatar.h"
 #include "src/utils/AvatarCache.h"
 
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QPainter>
-#include <QPainterPath>
 #include <QStyle>
+
+namespace {
+    constexpr int kRowHeight = 44;
+    constexpr int kAvatar    = 32;
+    /** @brief How far an offline member fades back. */
+    constexpr qreal kOfflineOpacity = 0.45;
+}
 
 void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     if (!index.parent().isValid()) {
@@ -31,35 +39,51 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     (host ? host->style() : QApplication::style())
         ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
 
-    const int avatarDiameter = rect.height() - 12;
-    const int avatarY = rect.top() + (rect.height() - avatarDiameter) / 2;
-    QRect avatarRect(rect.left() + 10, avatarY, avatarDiameter, avatarDiameter);
+    // Someone not connected steps back, and comes forward again when pointed at.
+    const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
+    const bool hovered = option.state & QStyle::State_MouseOver;
+    if (status != UsersTreeModel::UserStatus::Online && !hovered) painter->setOpacity(kOfflineOpacity);
 
-    QPixmap avatar = avatarFor(index, avatarDiameter, option.palette);
-    painter->save();
-    QPainterPath clip;
-    clip.addEllipse(avatarRect);
-    painter->setClipPath(clip);
-    painter->drawPixmap(avatarRect, avatar);
-    painter->restore();
+    const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
+    PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette), statusColor(index),
+                          host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
 
-    const QString username = index.data(UsersTreeModel::UsernameRole).toString();
-    const int textX = avatarRect.right() + 10;
+    // The name, and under it the member's status if they set one; a name on
+    // its own sits in the middle of the row.
+    const int textX = avatarRect.right() + 11;
     // right(), not width(): the row does not necessarily start at x = 0, and
     // subtracting an absolute x from a width collapses the rectangle when it does not.
-    QRect textRect(textX, rect.top() - 2, rect.right() - textX - 24, rect.height());
+    const int textW = std::max(0, rect.right() - 8 - textX);
+    const QString username = index.data(UsersTreeModel::UsernameRole).toString();
+    const QString custom = index.data(UsersTreeModel::CustomStatusRole).toString();
+
+    QFont nameFont = option.font;
+    nameFont.setWeight(QFont::Medium);
+    const QFontMetrics nfm(nameFont);
+    QFont statusFont = option.font;
+    statusFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() * 0.85));
+    const QFontMetrics sfm(statusFont);
+
+    const int blockH = custom.isEmpty() ? nfm.height() : nfm.height() + sfm.height();
+    const int top = rect.top() + (rect.height() - blockH) / 2;
+
     // The highest coloured role colours the name, as Discord does.
     const QColor roleColour = index.data(UsersTreeModel::RoleColorRole).value<QColor>();
+    painter->setFont(nameFont);
     painter->setPen(option.state & QStyle::State_Selected
         ? option.palette.highlightedText().color()
         : roleColour.isValid() ? roleColour : option.palette.text().color());
-    painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, username);
+    painter->drawText(QRect(textX, top, textW, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                      nfm.elidedText(username, Qt::ElideRight, textW));
 
-    const int dotDiameter = 10;
-    QRect dotRect(rect.right() - dotDiameter - 8, rect.top() + (rect.height() - dotDiameter) / 2, dotDiameter, dotDiameter);
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(statusColor(index));
-    painter->drawEllipse(dotRect);
+    if (!custom.isEmpty()) {
+        QColor muted = option.palette.text().color();
+        muted.setAlphaF(0.62);
+        painter->setFont(statusFont);
+        painter->setPen(muted);
+        painter->drawText(QRect(textX, top + nfm.height(), textW, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                          sfm.elidedText(custom, Qt::ElideRight, textW));
+    }
 
     painter->restore();
 }
@@ -67,7 +91,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     if (!index.parent().isValid())
         return QStyledItemDelegate::sizeHint(option, index);
-    return QSize(option.rect.width(), 44);
+    return QSize(option.rect.width(), kRowHeight);
 }
 
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
@@ -93,6 +117,11 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
         if (!decoded.isNull()) pix = QPixmap::fromImage(decoded);
     }
 
+    // Someone with no picture at all gets their initial, as on their card.
+    if (pix.isNull() && key.isEmpty())
+        return MemberItemDelegate::avatarFor(index.data(UsersTreeModel::UsernameRole).toString(), QString(), diameter,
+                                             QColor(), QColor());
+
     if (pix.isNull()) {
         // Not cached: a placeholder stored under the real picture's hash would keep
         // the picture from ever appearing once it arrived.
@@ -116,9 +145,9 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
 QColor UsersItemDelegate::statusColor(const QModelIndex& index) const {
     auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     switch (status) {
-        case UsersTreeModel::UserStatus::Online:  return QColor("#3ba55d"); // green
-        case UsersTreeModel::UserStatus::Offline: return QColor("#5a5e66"); // gray, matches your QSS disabled-text gray
-        case UsersTreeModel::UserStatus::Banned:  return QColor("#b01e23"); // red, matches your QSS accent-hover red
+        case UsersTreeModel::UserStatus::Online:  return PresenceAvatar::online();
+        case UsersTreeModel::UserStatus::Banned:  return PresenceAvatar::banned();
+        case UsersTreeModel::UserStatus::Offline: break; // no dot: the fade says it
     }
-    return QColor("#5a5e66");
+    return {};
 }

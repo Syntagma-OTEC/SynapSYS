@@ -15,8 +15,11 @@ either.
 - Servers, categories and channels, with Discord-style roles: permissions per
   role, allow/deny overwrites per channel and category, private channels, and a
   hierarchy the server enforces
-- Members grouped and coloured by role; a click on one opens their card with
-  banner, avatar, roles, bio and a button to message them
+- Members grouped and coloured by role, each with a status line of their
+  own; a click on one opens their card with banner, avatar, status, roles,
+  bio and a button to message them
+- Channels and direct messages behind two tabs in the left column, with your
+  own profile at its foot
 - Replies, mentions of people, channels and roles, image attachments and GIF
   search
 - Math: ```` ```math ```` blocks and `` $`...`$ `` inline, GitHub's syntax,

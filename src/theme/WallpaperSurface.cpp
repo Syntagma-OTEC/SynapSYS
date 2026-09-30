@@ -74,7 +74,8 @@ void WallpaperSurface::applyOverrides() {
 
         w->ensurePolished();
         const QColor bg = w->palette().color(w->backgroundRole());
-        const bool panel = qobject_cast<QAbstractScrollArea*>(w) || qobject_cast<QLineEdit*>(w);
+        const bool panel = qobject_cast<QAbstractScrollArea*>(w) || qobject_cast<QLineEdit*>(w) || w->property(WallpaperSurface::kPanelProperty).toBool();
+
 
         QString value;
         if (panel && bg.alpha() == 255) value = rgba(bg, alpha);

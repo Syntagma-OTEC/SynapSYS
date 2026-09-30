@@ -1,6 +1,9 @@
 /**
  * @file DmConversationsView.h
  * @brief The DM conversation list in the sidebar, with its context menu.
+ *
+ * Rows are painted by DmConversationsDelegate: the peer's picture and
+ * presence, their name and their custom status.
  * @author SashexSRB
  */
 
@@ -66,14 +69,11 @@ signals:
      */
     void exportRequested(const QString& peerUserId);
 
-protected:
     /**
-     * @brief Draws one conversation, in bold with a count pill while it has unseen messages.
-     * @param painter The painter to draw with.
-     * @param options Style options for the row.
-     * @param index The row being drawn.
+     * @brief The unseen messages across every conversation changed.
+     * @param total How many there are now.
      */
-    void drawRow(QPainter* painter, const QStyleOptionViewItem& options, const QModelIndex& index) const override;
+    void unreadTotalChanged(int total);
 
 private slots:
     /**

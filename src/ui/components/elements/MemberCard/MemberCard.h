@@ -1,6 +1,6 @@
 /**
  * @file MemberCard.h
- * @brief The popover shown when a member is clicked in the members list.
+ * @brief The popover shown when a member is clicked.
  * @author SashexSRB
  *
  * A MemberCardView in a popup: a click anywhere else closes it. The view
@@ -17,13 +17,19 @@ namespace synapsys::session { class ClientSession; }
 
 /**
  * @class MemberCard
- * @brief One member's card, floating beside the members list.
+ * @brief One member's card, floating beside whatever was clicked.
  */
 class MemberCard : public QWidget {
     Q_OBJECT
 public:
     /** @brief What the card shows; see MemberCardView::Info. */
     using Info = MemberCardView::Info;
+
+    /** @brief Where the card opens relative to what was clicked. */
+    enum class Placement {
+        LeftOf, ///< To its left, level with it: a row of the members list.
+        Above   ///< Above it, left edges aligned: the profile panel under the channels.
+    };
 
     /**
      * @brief Builds the popup.
@@ -36,8 +42,9 @@ public:
      * @brief Fills the card and shows it beside an anchor.
      * @param info The member.
      * @param anchor The rectangle it should sit beside, in global coordinates.
+     * @param placement Which side of the anchor.
      */
-    void showFor(const Info& info, const QRect& anchor);
+    void showFor(const Info& info, const QRect& anchor, Placement placement = Placement::LeftOf);
 
     /** @brief Re-reads the banner from the store; for when a fetch lands. */
     void refreshImages() { view_->refreshImages(); }
@@ -49,6 +56,9 @@ signals:
      * @param username Their display name.
      */
     void sendMessageRequested(const QString& userId, const QString& username);
+
+    /** @brief The user asked, from their own card, to edit their profile. */
+    void editProfileRequested();
 
 private:
     /** @brief The card itself. */

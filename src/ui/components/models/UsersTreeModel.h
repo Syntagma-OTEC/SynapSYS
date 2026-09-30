@@ -3,8 +3,10 @@
  * @brief Model behind the users tree, grouped by hoisted role.
  * @author SashexSRB
  *
- * One group per role that asks to be shown separately, highest first, and a
- * plain members group for everyone else, the way Discord lists a server.
+ * The way Discord lists a server: members who are connected are grouped by
+ * the highest role that asks to be shown separately, highest role first,
+ * with everyone else connected under Online; everyone not connected goes
+ * under Offline at the end, whatever roles they hold.
  */
 
 #pragma once
@@ -17,7 +19,7 @@
 
 /**
  * @class UsersTreeModel
- * @brief Builds one category per hoisted role and files every user under their highest.
+ * @brief Files every connected user under their highest hoisted role, and the rest under Offline.
  */
 class UsersTreeModel : public QStandardItemModel {
     Q_OBJECT
@@ -35,6 +37,7 @@ public:
         BioRole,                         ///< Their bio, for the member card.
         BannerHashRole,                  ///< The hash naming their banner, empty for none.
         CreatedAtRole,                   ///< When they joined, as a QDateTime.
+        CustomStatusRole,                ///< The line they chose to show under their name, empty for none.
     };
 
     /** @brief How a user is shown in the tree. */
@@ -80,8 +83,11 @@ private:
     /** @brief The last roster applied, kept to rebuild when the roles change. */
     QJsonObject lastRoster_;
 
-    /** @brief The group each hoisted role fills, by role id; kEveryoneRoleId for the members group. */
+    /** @brief The group each hoisted role fills, by role id; kEveryoneRoleId for the Online group. */
     QHash<quint64, QStandardItem*> groups_;
+
+    /** @brief Everyone not connected, banned accounts included; owned by the model. */
+    QStandardItem* offline_ = nullptr;
 
     /**
      * @brief Signature of the last roster and role list applied.
@@ -102,7 +108,7 @@ private:
     void rebuild();
 
     /**
-     * @brief The group a user belongs in: their highest hoisted role's, or the members group.
+     * @brief The group a connected user belongs in: their highest hoisted role's, or Online.
      * @param held The roles they hold.
      * @return The group item.
      */
@@ -116,14 +122,14 @@ private:
     void updateCategoryLabel(QStandardItem* category, const QString& baseLabel);
 
     /**
-     * @brief Adds one user row under the group their roles call for.
+     * @brief Adds one user row under the group their presence and roles call for.
      * @param userObj The user as the roster listed them.
      * @param status How they should be shown.
      */
     void addUserRow(const QJsonObject& userObj, UserStatus status);
 
     /**
-     * @brief Sorts one category's users, online first and then by name.
+     * @brief Sorts one category's users: connected before banned, then by name.
      * @param category The category to sort.
      */
     void sortCategoryChildren(QStandardItem* category);

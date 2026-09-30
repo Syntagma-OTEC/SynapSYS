@@ -3,17 +3,16 @@
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
 
-#include <QGuiApplication>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
-#include <QScreen>
+#include <QTextLayout>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -21,10 +20,121 @@
 using namespace synapsys::model;
 
 namespace {
-    constexpr int kBannerHeight = 100;
-    constexpr int kAvatar       = 72;
-    constexpr int kPad          = 14;
-    constexpr int kRadius       = 10;
+    constexpr int kAvatar  = 80;
+    constexpr int kRing    = 6;
+    constexpr int kDot     = 16;
+    constexpr int kPad     = 14;
+    constexpr int kRadius  = 10;
+
+    /** @brief The status bubble: its left edge, padding, and the most lines it shows. */
+    constexpr int kBubbleX     = kPad + kAvatar + 14;
+    constexpr int kBubblePadX  = 9;
+    constexpr int kBubblePadY  = 6;
+    constexpr int kBubbleLines = 3;
+
+    QColor mix(const QColor& a, const QColor& b, qreal t) {
+        return QColor::fromRgbF(a.redF() * (1 - t) + b.redF() * t, a.greenF() * (1 - t) + b.greenF() * t,
+                                a.blueF() * (1 - t) + b.blueF() * t);
+    }
+
+    /**
+     * @brief Text wrapped to a width, cut after a number of lines with an ellipsis.
+     * @param text The text.
+     * @param font Its font.
+     * @param width The width to wrap at.
+     * @param maxLines The most lines kept.
+     * @param widest Set to the width of the widest line kept.
+     * @return The lines, joined by line breaks.
+     */
+    QString wrapLines(const QString& text, const QFont& font, int width, int maxLines, int* widest) {
+        QTextLayout layout(text, font);
+        QTextOption option;
+        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        layout.setTextOption(option);
+        const QFontMetrics fm(font);
+        QStringList lines;
+        qreal most = 0;
+        layout.beginLayout();
+        for (;;) {
+            QTextLine line = layout.createLine();
+            if (!line.isValid()) break;
+            line.setLineWidth(width);
+            QString piece = text.mid(line.textStart(), line.textLength());
+            if (lines.size() == maxLines - 1 && line.textStart() + line.textLength() < text.size()) {
+                // The last line kept takes the rest of the text, cut to fit.
+                piece = fm.elidedText(text.mid(line.textStart()), Qt::ElideRight, width);
+                lines << piece;
+                most = std::max<qreal>(most, fm.horizontalAdvance(piece));
+                break;
+            }
+            piece = piece.trimmed();
+            lines << piece;
+            most = std::max<qreal>(most, fm.horizontalAdvance(piece));
+        }
+        layout.endLayout();
+        if (widest) *widest = int(std::ceil(most));
+        return lines.join(QLatin1Char('\n'));
+    }
+
+    /**
+     * @class RoleChip
+     * @brief One role on a card: a dot of its colour and its name, on a quiet chip.
+     */
+    class RoleChip : public QWidget {
+    public:
+        RoleChip(const QString& name, const QColor& colour, QWidget* parent)
+            : QWidget(parent), name_(name), colour_(colour) {
+            QFont f = font();
+            f.setPixelSize(12);
+            f.setWeight(QFont::Medium);
+            setFont(f);
+            setToolTip(name);
+        }
+
+        QSize sizeHint() const override {
+            const QFontMetrics fm(font());
+            // A pixel or two over the advance: text measured to the exact width can still be cut.
+            return { std::min(kMaxWidth, 8 + kDotSize + 5 + fm.horizontalAdvance(name_) + 2 + 9), fm.height() + 8 };
+        }
+
+        QSize minimumSizeHint() const override { return sizeHint(); }
+
+    protected:
+        void changeEvent(QEvent* event) override {
+            // The theme's font lands at polish, after the chip was first measured.
+            if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange) updateGeometry();
+            QWidget::changeEvent(event);
+        }
+
+        void paintEvent(QPaintEvent*) override {
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            const QColor text = palette().text().color();
+            const QColor base = palette().window().color();
+            const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+            p.setPen(QPen(mix(base, text, 0.14), 1));
+            p.setBrush(mix(base, text, 0.06));
+            p.drawRoundedRect(r, 6, 6);
+
+            // A role without a colour of its own shows the one every name has.
+            const QColor dot = colour_.isValid() ? colour_ : mix(base, text, 0.55);
+            const QRectF dotRect(8, (height() - kDotSize) / 2.0, kDotSize, kDotSize);
+            p.setPen(Qt::NoPen);
+            p.setBrush(dot);
+            p.drawEllipse(dotRect);
+
+            p.setPen(text);
+            const QRect textRect(int(dotRect.right()) + 5, 0, width() - int(dotRect.right()) - 5 - 9, height());
+            p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
+                       QFontMetrics(font()).elidedText(name_, Qt::ElideRight, textRect.width()));
+        }
+
+    private:
+        static constexpr int kDotSize  = 10;
+        static constexpr int kMaxWidth = MemberCardView::kWidth - 2 * kPad;
+        QString name_;
+        QColor colour_;
+    };
 }
 
 MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidget* parent)
@@ -34,31 +144,41 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     setAttribute(Qt::WA_StyledBackground, true);
     setFixedWidth(kWidth);
 
+    // Placed by hand beside the avatar, over what is painted; layoutStatus()
+    // works out where the text below it starts.
+    status_ = new QLabel(this);
+    status_->setObjectName("memberCardStatus");
+    status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    // Set here, not in the theme: the bubble is measured with it before it is shown.
+    QFont statusFont = status_->font();
+    statusFont.setPixelSize(13);
+    status_->setFont(statusFont);
+    status_->hide();
+
     auto* v = new QVBoxLayout(this);
-    // The banner and the avatar are painted; the text starts below the avatar.
-    v->setContentsMargins(kPad, kBannerHeight + kAvatar / 2 + 8, kPad, kPad);
-    v->setSpacing(6);
+    v->setContentsMargins(kPad, kBannerHeight + kAvatar / 2 + 12, kPad, kPad);
+    v->setSpacing(8);
 
     name_ = new QLabel(this);
     name_->setObjectName("memberCardName");
+    name_->setWordWrap(true);
+    name_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     QFont nameFont = name_->font();
-    nameFont.setPointSizeF(nameFont.pointSizeF() * 1.25);
+    nameFont.setPointSizeF(nameFont.pointSizeF() * 1.4);
     nameFont.setBold(true);
     name_->setFont(nameFont);
     v->addWidget(name_);
-
-    pills_ = new QWidget(this);
-    pills_->setObjectName("memberCardPills");
-    auto* pillRow = new QHBoxLayout(pills_);
-    pillRow->setContentsMargins(0, 0, 0, 0);
-    pillRow->setSpacing(6);
-    v->addWidget(pills_);
 
     bio_ = new QLabel(this);
     bio_->setObjectName("memberCardBio");
     bio_->setWordWrap(true);
     bio_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(bio_);
+
+    pills_ = new QWidget(this);
+    pills_->setObjectName("memberCardPills");
+    new FlowLayout(pills_, 6);
+    v->addWidget(pills_);
 
     since_ = new QLabel(this);
     since_->setObjectName("memberCardMeta");
@@ -67,11 +187,16 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     message_ = new QPushButton(tr("button.sendDirectMessage"), this);
     message_->setProperty("class", "primary");
     message_->setCursor(Qt::PointingHandCursor);
-    v->addSpacing(4);
+    edit_ = new QPushButton(tr("button.editProfile"), this);
+    edit_->setProperty("class", "primary");
+    edit_->setCursor(Qt::PointingHandCursor);
+    v->addSpacing(2);
     v->addWidget(message_);
+    v->addWidget(edit_);
     connect(message_, &QPushButton::clicked, this, [this] {
         emit sendMessageRequested(QString::number(info_.userId), info_.username);
     });
+    connect(edit_, &QPushButton::clicked, this, &MemberCardView::editProfileRequested);
 
     connect(session_, &synapsys::session::ClientSession::rolesChanged, this, [this] { if (isVisible()) rebuildPills(); });
 }
@@ -89,8 +214,8 @@ QColor MemberCardView::roleColour() const {
 }
 
 void MemberCardView::rebuildPills() {
-    auto* row = static_cast<QHBoxLayout*>(pills_->layout());
-    while (QLayoutItem* item = row->takeAt(0)) {
+    QLayout* flow = pills_->layout();
+    while (QLayoutItem* item = flow->takeAt(0)) {
         delete item->widget();
         delete item;
     }
@@ -100,18 +225,11 @@ void MemberCardView::rebuildPills() {
         if (!r.isEveryone() && (info_.roles.contains(r.id) || (r.isOwner() && info_.roles.contains(kOwnerRoleId)))) held.append(r);
     std::sort(held.begin(), held.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
 
-    const QPalette pal = palette();
-    for (const RoleDef& r : held) {
-        const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(r.color ? QColor::fromRgb(r.color) : QColor(), pal);
-        auto* chip = new QLabel(r.name, pills_);
-        chip->setStyleSheet(QStringLiteral("QLabel { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 8px;"
-                                           " padding: 1px 8px; font-weight: bold; font-size: 11px; }")
-            .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
-            .arg(pill.text.name()));
-        row->addWidget(chip);
-    }
-    row->addStretch(1);
+    for (const RoleDef& r : held)
+        flow->addWidget(new RoleChip(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), pills_));
     pills_->setVisible(!held.isEmpty());
+    flow->invalidate();
+    adjustSize();
 }
 
 void MemberCardView::refreshImages() {
@@ -130,18 +248,17 @@ void MemberCardView::refreshImages() {
 void MemberCardView::setInfo(const Info& info) {
     info_ = info;
 
-    const QColor colour = roleColour();
     name_->setText(info_.username);
-    name_->setStyleSheet(colour.isValid() ? QStringLiteral("color: %1;").arg(colour.name()) : QString());
     rebuildPills();
 
     setBio(info_.bio);
+    setCustomStatus(info_.customStatus);
     since_->setText(info_.createdAt.isValid()
         ? tr("label.memberSince").arg(DateTimeFormat::instance().formatDate(info_.createdAt.toLocalTime().date()))
         : QString());
     since_->setVisible(info_.createdAt.isValid());
 
-    updateMessageButton();
+    updateButtons();
     refreshImages();
     adjustSize();
 }
@@ -159,6 +276,7 @@ void MemberCardView::setAvatarOverride(const QPixmap& avatar) {
 void MemberCardView::setUsername(const QString& username) {
     info_.username = username;
     name_->setText(username);
+    adjustSize();
     update();
 }
 
@@ -169,25 +287,65 @@ void MemberCardView::setBio(const QString& bio) {
     adjustSize();
 }
 
-void MemberCardView::setMessageButtonEnabled(bool enabled) {
-    messageButtonEnabled_ = enabled;
-    updateMessageButton();
+void MemberCardView::setCustomStatus(const QString& status) {
+    info_.customStatus = status;
+    layoutStatus();
+    adjustSize();
+    update();
 }
 
-void MemberCardView::updateMessageButton() {
-    // Nobody messages themselves, or someone who is banned.
+void MemberCardView::layoutStatus() {
+    auto* v = static_cast<QVBoxLayout*>(layout());
+    const int avatarBottom = kBannerHeight + kAvatar / 2;
+    const QString text = info_.customStatus.trimmed();
+    if (text.isEmpty()) {
+        bubble_ = QRect();
+        status_->hide();
+        v->setContentsMargins(kPad, avatarBottom + 12, kPad, kPad);
+        return;
+    }
+
+    // As wide as the text needs, up to the card's edge; a few lines at most.
+    const int maxText = kWidth - kPad - kBubbleX - 2 * kBubblePadX;
+    int widest = 0;
+    const QString wrapped = wrapLines(text, status_->font(), maxText, kBubbleLines, &widest);
+    const int lines = int(wrapped.count(QLatin1Char('\n'))) + 1;
+    const QFontMetrics fm(status_->font());
+    const QSize textSize(std::min(maxText, widest + 1), lines * fm.lineSpacing());
+
+    // Just under the banner's edge, level with the avatar's upper half.
+    bubble_ = QRect(kBubbleX, kBannerHeight + 6, textSize.width() + 2 * kBubblePadX, textSize.height() + 2 * kBubblePadY);
+    status_->setText(wrapped);
+    status_->setToolTip(text);
+    status_->setGeometry(bubble_.adjusted(kBubblePadX, kBubblePadY, -kBubblePadX, -kBubblePadY));
+    status_->show();
+    status_->raise();
+    v->setContentsMargins(kPad, std::max(avatarBottom, bubble_.bottom()) + 12, kPad, kPad);
+}
+
+void MemberCardView::setActionsEnabled(bool enabled) {
+    actionsEnabled_ = enabled;
+    updateButtons();
+}
+
+void MemberCardView::updateButtons() {
+    // Nobody messages themselves, or someone who is banned; one's own card
+    // offers the profile instead.
     const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
-    message_->setVisible(messageButtonEnabled_ && !self && !info_.banned && info_.userId != 0);
+    message_->setVisible(actionsEnabled_ && !self && !info_.banned && info_.userId != 0);
+    edit_->setVisible(actionsEnabled_ && self && info_.userId != 0);
 }
 
 void MemberCardView::paintEvent(QPaintEvent* event) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
+    const QColor cardColour = palette().window().color();
+    const QColor text = palette().text().color();
 
     // The card itself: rounded, in the panel colour the theme gives it.
     QPainterPath card;
     card.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
-    p.fillPath(card, palette().window());
+    p.fillPath(card, cardColour);
 
     // The banner, clipped to the top corners: the image, or a band of the
     // role colour, or a hue from the name for someone with neither.
@@ -209,13 +367,12 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     p.restore();
 
     // The avatar straddles the banner's bottom edge, ringed with the card colour.
-    const QColor presence = info_.banned ? QColor(0xe2, 0x4b, 0x4a) : info_.online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
     const QRect avatarRect(kPad, kBannerHeight - kAvatar / 2, kAvatar, kAvatar);
-    p.setPen(QPen(palette().window().color(), 4));
-    p.setBrush(Qt::NoBrush);
-    p.drawEllipse(avatarRect);
+    p.setPen(Qt::NoPen);
+    p.setBrush(cardColour);
+    p.drawEllipse(avatarRect.adjusted(-kRing, -kRing, kRing, kRing));
     if (avatarOverride_.isNull()) {
-        p.drawPixmap(avatarRect, MemberItemDelegate::avatarFor(info_.username, info_.avatarBase64, kAvatar, presence, palette().window().color()));
+        p.drawPixmap(avatarRect, MemberItemDelegate::avatarFor(info_.username, info_.avatarBase64, kAvatar, QColor(), cardColour));
     } else {
         // A picture chosen but not yet uploaded: clipped round, like the real one will be.
         p.save();
@@ -224,6 +381,27 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
         p.setClipPath(clip);
         p.drawPixmap(avatarRect, avatarOverride_.scaled(avatarRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
         p.restore();
+    }
+
+    // Presence, set into the avatar's corner on a ring of the card colour.
+    const QColor presence = info_.banned ? QColor(0xe2, 0x4b, 0x4a) : info_.online ? QColor(0x3b, 0xa5, 0x5d) : QColor(0x80, 0x84, 0x8e);
+    const qreal corner = kAvatar * 0.853;   // where a 45 degree line leaves the circle
+    const QRectF dot(avatarRect.left() + corner - kDot / 2.0, avatarRect.top() + corner - kDot / 2.0, kDot, kDot);
+    p.setBrush(cardColour);
+    p.drawEllipse(dot.adjusted(-4, -4, 4, 4));
+    p.setBrush(presence);
+    p.drawEllipse(dot);
+
+    // The status as a thought bubble: two small circles rising from the
+    // avatar, then the bubble with the text in it.
+    if (!bubble_.isEmpty()) {
+        const QColor fill = mix(cardColour, text, 0.07);
+        const QColor edge = mix(cardColour, text, 0.16);
+        p.setPen(QPen(edge, 1));
+        p.setBrush(fill);
+        p.drawEllipse(QPointF(bubble_.left() - 5, bubble_.top() - 13), 3, 3);
+        p.drawEllipse(QPointF(bubble_.left() + 4, bubble_.top() - 5), 5.5, 5.5);
+        p.drawRoundedRect(QRectF(bubble_).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9);
     }
 
     QPen border(palette().mid().color());

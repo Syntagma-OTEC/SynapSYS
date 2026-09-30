@@ -5,9 +5,10 @@
  *
  * Works with any theme without knowing its stylesheet: after the theme is
  * applied, every widget on the page that paints the page colour turns clear,
- * and every panel (lists, trees, text boxes) keeps its own colour at the
- * chosen opacity. Buttons, banners, pills and popups are left as the theme
- * made them. Without a wallpaper nothing is touched.
+ * and every panel (lists, trees, text boxes, and any widget that says it is
+ * one through kPanelProperty) keeps its own colour at the chosen opacity.
+ * Buttons, banners, pills and popups are left as the theme made them.
+ * Without a wallpaper nothing is touched.
  */
 
 #pragma once
@@ -28,6 +29,15 @@ namespace synapsys::theme {
     class WallpaperSurface : public QObject {
         Q_OBJECT
     public:
+        /**
+         * @brief Set to true on a widget that is a panel without being a list or a text box.
+         *
+         * Such as the profile panel under the channels: framed like the lists
+         * around it, so it has to let the wallpaper through as they do.
+         */
+        static constexpr auto kPanelProperty = "wallpaperPanel";
+
+
         /**
          * @brief Attaches to a page and follows the wallpaper and the theme from then on.
          * @param page The page to paint behind.
