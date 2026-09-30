@@ -100,6 +100,10 @@ that fails to parse just stays code. It plugs into MessageDocument right
 next to the code blocks: a math run gets drawn by MicroTeX instead of as
 text.
 
+### Voice chats
+
+TBD.
+
 ### The bigger dream: messaging across servers
 
 This is the one where someone inevitably asks "okay but what about
