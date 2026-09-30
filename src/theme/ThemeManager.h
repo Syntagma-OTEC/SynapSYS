@@ -105,7 +105,7 @@ namespace synapsys::theme {
         /** @brief Adds every readable .ini in the user themes directory. */
         void scanUserThemes();
 
-        /** @brief Reads the bundled dark palette into @ref fallbackPalette_. */
+        /** @brief Reads the bundled dark palette into @ref fallbackPalette_; also the built-in dark theme's own. */
         void loadFallbackPalette();
 
         /**

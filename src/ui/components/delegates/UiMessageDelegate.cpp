@@ -18,6 +18,7 @@
 #include "src/ui/components/elements/EmojiPicker/EmojiTextUtils.h"
 #include <QTextLayout>
 #include "src/model/Role.h"
+#include "src/theme/ThemeColors.h"
 
 using namespace synapsys::model;
 
@@ -749,12 +750,9 @@ void UiMessageDelegate::paintPreviewCard(QPainter* painter, const QStyleOptionVi
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
-    QColor fill = text;
-    fill.setAlpha(hovered ? 22 : 14);
-    QColor border = text;
-    border.setAlpha(30);
-    painter->setPen(QPen(border, 1));
-    painter->setBrush(fill);
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
+    painter->setBrush(colors.surface(hovered ? QStringLiteral("hover-surface") : QStringLiteral("bg-elevated")));
     painter->drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
 
     // The accent bar, clipped to the card's rounded left edge.
@@ -902,11 +900,10 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
 
-    // A faint wash under the row being pointed at, so the hover actions do not
-    // float over nothing.
+    // The theme's own hover surface under the row being pointed at, so the
+    // hover actions do not float over nothing; as see-through as the panels.
     if (index == hoveredIndex_ && !bulkModeActive_) {
-        QColor wash = option.palette.text().color();
-        wash.setAlpha(12);
+        const QColor wash = synapsys::theme::ThemeColors::instance().surface(QStringLiteral("hover-surface"));
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
         painter->setBrush(wash);
@@ -923,7 +920,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         // The row carries the selection, so glancing down the list shows what
         // is picked without hunting for tick marks.
         if (checked || hovered) {
-            QColor tint = option.palette.highlight().color();
+            QColor tint = synapsys::theme::ThemeColors::instance().color(QStringLiteral("accent"));
             tint.setAlpha(checked ? 38 : 24);
             painter->setPen(Qt::NoPen);
             painter->setBrush(tint);
@@ -950,8 +947,8 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
                   << box.topLeft() + QPointF(w * 0.76, w * 0.32);
             painter->drawPolyline(check);
         } else {
-            QColor border = option.palette.text().color();
-            border.setAlpha(hovered ? 170 : 90);
+            const QColor border = synapsys::theme::ThemeColors::instance().color(
+                hovered ? QStringLiteral("text-muted") : QStringLiteral("border-hover"));
             painter->setPen(QPen(border, 1.5));
             painter->setBrush(Qt::NoBrush);
             painter->drawRoundedRect(box, 5, 5);
@@ -981,7 +978,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     int tsX = textX + boldMetrics.horizontalAdvance(username) + usernameTimestampGap;
     painter->setFont(smallFont);
-    painter->setPen(QColor(114, 118, 125));
+    painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
     painter->drawText(tsX, headerBaselineY, timestamp);
 
     if (isEdited && !isDeleted) {
@@ -1003,14 +1000,11 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setRenderHint(QPainter::Antialiasing, true);
 
         const QColor textColour = option.palette.text().color();
-        auto shade = [&textColour](int alpha) {
-            QColor c = textColour;
-            c.setAlpha(alpha);
-            return c;
-        };
 
-        painter->setPen(QPen(shade(45), 1));
-        painter->setBrush(shade(20));
+        // The theme's elevated surface and border, like a popup's.
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
+        painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(QRectF(bar).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
 
         auto drawBtn = [&](const QRect& r, const QString& iconPath, bool danger) {
@@ -1019,12 +1013,12 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
             if (over) {
                 painter->setPen(Qt::NoPen);
-                painter->setBrush(danger ? option.palette.highlight().color() : shade(45));
+                painter->setBrush(danger ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("hover-surface")));
                 painter->drawRoundedRect(r, 6, 6);
             }
 
             QColor tint = textColour;
-            if (over && danger) tint = option.palette.highlightedText().color();
+            if (over && danger) tint = colors.color(QStringLiteral("selected-text"));
             else                tint.setAlpha(over ? 255 : 165);
 
             const QPoint topLeft = r.center() - QPoint(ICON_SIZE / 2 - 1, ICON_SIZE / 2 - 1);

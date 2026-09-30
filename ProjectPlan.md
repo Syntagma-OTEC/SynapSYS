@@ -62,7 +62,18 @@ unread badges are in, `@everyone` included (and only pinging when your role
 allows it). Images can be sent in channels and DMs — each file with its own
 key, and DM images deleted from the server once they've been fetched. There's
 a GIF picker with favourites, searched through KLIPY when the server has a
-key for it. Times show in your local time with day separators.
+key for it. Times show in your local time with day separators. Roles can be
+mentioned, links get a preview that only the sender's client fetches, and
+mentions and DMs raise a desktop notification while the window is in the
+background.
+
+### Wallpapers
+
+An optional picture behind the chat, kept on the device and the same for
+every theme. The panels over it keep the theme's colours but turn as
+see-through as you like, and the picture can be blurred behind them. The
+hand-painted parts of the message view (hover, the action pill, selection)
+now read the theme's own colours instead of approximating them.
 
 ### Hardening
 
@@ -130,10 +141,4 @@ a near-term roadmap item.
 
 ## Backlog
 
-- Background images
 - Set up the Gitea act_runner
-- A colour accessor on ThemeManager. Anything painted by hand (the message
-  hover wash, the action pill, the bulk-select tint) derives its colours from
-  alpha blends of the palette instead of the theme's own hover and border
-  values. Close enough in both themes today; worth doing if that stops being
-  true.

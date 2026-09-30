@@ -21,6 +21,8 @@
 #include "src/ui/components/views/UsersTreeView.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
+#include "src/theme/ThemeColors.h"
+#include "src/theme/WallpaperSurface.h"
 
 using synapsys::controller::UiController;
 using synapsys::theme::ThemeInfo;
@@ -136,6 +138,13 @@ void UiController::setupUiComponents() {
 
     pgLogin = ui->pgLogin;
     pgChat = ui->pgChat;
+
+    // An optional wallpaper behind the chat, and hand-painted colours that
+    // follow the theme (and the panels' opacity) whenever either changes.
+    new synapsys::theme::WallpaperSurface(pgChat, this);
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
+        ui->listMessages->viewport()->update();
+    });
 
     stackedWidget->addWidget(pgLogin);
     stackedWidget->addWidget(pgChat);

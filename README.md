@@ -27,8 +27,9 @@ either.
 - Trust-on-first-use server identity pinning with fingerprint confirmation
 - Message editing, deletion and bulk moderation
 - Account recovery by BIP39 seed phrase or single-use backup codes
-- Light/dark themes plus user-defined palettes; English and German; date and
-  time formats — all under Settings → Profile & Settings → Display
+- Light/dark themes plus user-defined palettes; an optional wallpaper behind
+  the chat, with adjustable panel opacity and blur; English and German; date
+  and time formats — all under Settings → Profile & Settings → Display
 
 ## Building
 
@@ -72,7 +73,7 @@ Everything is under your platform's application data directory:
 | Windows | `%APPDATA%\Syntagma\SynapSYS\` |
 
 Settings (remembered login, selected server, theme, language, date and time
-format) are stored
+format, wallpaper opacity and blur, notifications, link previews) are stored
 separately: `~/.config/Syntagma/SynapSYS.conf` on Linux, and under
 `HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows.
 

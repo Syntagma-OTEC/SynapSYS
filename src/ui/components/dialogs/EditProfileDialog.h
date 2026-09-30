@@ -23,6 +23,7 @@ namespace synapsys::i18n { class TranslationManager; }
 class QCheckBox;
 class QComboBox;
 class QGroupBox;
+class QSlider;
 
 using synapsys::model::User;
 using synapsys::network::SocketManager;
@@ -213,12 +214,27 @@ private:
     QComboBox* timeBox_           = nullptr;
     QLabel*    displayPreview_    = nullptr;
     QLabel*    displayNote_       = nullptr;
+    QWidget*   chatTab_           = nullptr;
     QGroupBox* notifyGroup_       = nullptr;
     QCheckBox* notifyEnabled_     = nullptr;
     QCheckBox* notifyEveryone_    = nullptr;
     QCheckBox* notifyDms_         = nullptr;
     QCheckBox* notifyText_        = nullptr;
     QLabel*    notifyNote_        = nullptr;
+
+    QGroupBox* wallpaperGroup_    = nullptr;
+    QPushButton* wallpaperChoose_ = nullptr;
+    QPushButton* wallpaperRemove_ = nullptr;
+    QLabel*    opacityLabel_      = nullptr;
+    QLabel*    opacityValue_      = nullptr;
+    QLabel*    blurLabel_         = nullptr;
+    QLabel*    blurValue_         = nullptr;
+    QSlider*   opacitySlider_     = nullptr;
+    QSlider*   blurSlider_        = nullptr;
+    QLabel*    wallpaperNote_     = nullptr;
+
+    /** @brief Enables the wallpaper's sliders only while there is one, and shows their values. */
+    void refreshWallpaperControls();
 
     QGroupBox* previewGroup_      = nullptr;
     QCheckBox* previewEnabled_    = nullptr;

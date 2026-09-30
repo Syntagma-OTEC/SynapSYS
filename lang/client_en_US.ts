@@ -722,6 +722,50 @@
             <source>label.linkPreviewsNote</source>
             <translation>This device fetches the preview when you paste a link, so only you contact the site; whoever reads the message sees what you sent and never loads the page. Never in ephemeral conversations.</translation>
         </message>
+        <message>
+            <source>label.groupWallpaper</source>
+            <translation>Wallpaper</translation>
+        </message>
+        <message>
+            <source>label.chooseWallpaperButton</source>
+            <translation>Choose Wallpaper</translation>
+        </message>
+        <message>
+            <source>label.removeWallpaperButton</source>
+            <translation>Remove Wallpaper</translation>
+        </message>
+        <message>
+            <source>label.selectWallpaperTitle</source>
+            <translation>Select a wallpaper</translation>
+        </message>
+        <message>
+            <source>label.panelOpacity</source>
+            <translation>Panel opacity</translation>
+        </message>
+        <message>
+            <source>label.wallpaperBlur</source>
+            <translation>Blur</translation>
+        </message>
+        <message>
+            <source>label.percentValue</source>
+            <translation>%1 %</translation>
+        </message>
+        <message>
+            <source>label.pixelValue</source>
+            <translation>%1 px</translation>
+        </message>
+        <message>
+            <source>label.blurOff</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.wallpaperNote</source>
+            <translation>A picture behind the chat, kept on this device for every theme. The panels over it stay in your theme's colours, as see-through as you set them.</translation>
+        </message>
+        <message>
+            <source>label.tabChat</source>
+            <translation>Chat</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>

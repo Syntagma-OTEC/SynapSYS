@@ -895,7 +895,7 @@ QLabel#linkPreviewSite {
 }
 
 QLabel#linkPreviewTitle {
-    color: #1e2024;
+    color: #24262b;
     font-weight: 600;
 }
 

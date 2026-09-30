@@ -7,6 +7,7 @@
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/NotificationPrefs.h"
 #include "src/utils/LinkPreviewPrefs.h"
+#include "src/theme/Wallpaper.h"
 #include "src/theme/ThemeManager.h"
 #include "src/i18n/TranslationManager.h"
 
@@ -15,6 +16,9 @@
 #include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QPushButton>
+#include <QHBoxLayout>
+#include <QSlider>
 #include <QDebug>
 #include <QGroupBox>
 #include <QFormLayout>
@@ -86,10 +90,18 @@ void EditProfileDialog::retranslate() {
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioCounter_->setText(tr("label.bioCounter").arg(bioEdit_->toPlainText().size()).arg(User::kBioMaxLength));
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(displayTab_), tr("label.tabDisplay"));
+    ui->tabWidget->setTabText(ui->tabWidget->indexOf(chatTab_), tr("label.tabChat"));
     appearanceGroup_->setTitle(tr("label.groupAppearance"));
     dateTimeGroup_->setTitle(tr("label.groupDateTime"));
     themeLabel_->setText(tr("label.themeLabel"));
     languageLabel_->setText(tr("label.languageLabel"));
+    wallpaperGroup_->setTitle(tr("label.groupWallpaper"));
+    wallpaperChoose_->setText(tr("label.chooseWallpaperButton"));
+    wallpaperRemove_->setText(tr("label.removeWallpaperButton"));
+    opacityLabel_->setText(tr("label.panelOpacity"));
+    blurLabel_->setText(tr("label.wallpaperBlur"));
+    wallpaperNote_->setText(tr("label.wallpaperNote"));
+    refreshWallpaperControls();
     dateLabel_->setText(tr("label.dateFormat"));
     timeLabel_->setText(tr("label.timeFormat"));
     timeBox_->setItemText(0, tr("label.time24h"));
@@ -258,6 +270,70 @@ void EditProfileDialog::addDisplayTab() {
     appearance->addRow(languageLabel_, languageBox_);
     outer->addWidget(appearanceGroup_);
 
+    // Wallpaper: an optional picture behind the chat, the panels see-through over it.
+    auto& wallpaper = synapsys::theme::Wallpaper::instance();
+    wallpaperGroup_ = new QGroupBox(tr("label.groupWallpaper"), displayTab_);
+    auto* wall = new QVBoxLayout(wallpaperGroup_);
+    auto* wallButtons = new QHBoxLayout;
+    wallpaperChoose_ = new QPushButton(tr("label.chooseWallpaperButton"), wallpaperGroup_);
+    wallpaperRemove_ = new QPushButton(tr("label.removeWallpaperButton"), wallpaperGroup_);
+    wallpaperRemove_->setProperty("class", "secondary");
+    wallButtons->addWidget(wallpaperChoose_);
+    wallButtons->addWidget(wallpaperRemove_);
+    wallButtons->addStretch(1);
+    wall->addLayout(wallButtons);
+    auto* wallForm = new QFormLayout;
+    opacitySlider_ = new QSlider(Qt::Horizontal, wallpaperGroup_);
+    opacitySlider_->setRange(synapsys::theme::Wallpaper::kMinOpacity, 100);
+    opacitySlider_->setValue(wallpaper.opacity());
+    blurSlider_ = new QSlider(Qt::Horizontal, wallpaperGroup_);
+    blurSlider_->setRange(0, synapsys::theme::Wallpaper::kMaxBlur);
+    blurSlider_->setValue(wallpaper.blur());
+    opacityValue_ = new QLabel(wallpaperGroup_);
+    blurValue_ = new QLabel(wallpaperGroup_);
+    for (QLabel* v : { opacityValue_, blurValue_ }) {
+        v->setMinimumWidth(QFontMetrics(v->font()).horizontalAdvance(QStringLiteral("100 %")) + 4);
+        v->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    }
+    auto* opacityRow = new QHBoxLayout;
+    opacityRow->addWidget(opacitySlider_, 1);
+    opacityRow->addWidget(opacityValue_);
+    auto* blurRow = new QHBoxLayout;
+    blurRow->addWidget(blurSlider_, 1);
+    blurRow->addWidget(blurValue_);
+    opacityLabel_ = new QLabel(tr("label.panelOpacity"), wallpaperGroup_);
+    blurLabel_ = new QLabel(tr("label.wallpaperBlur"), wallpaperGroup_);
+    wallForm->addRow(opacityLabel_, opacityRow);
+    wallForm->addRow(blurLabel_, blurRow);
+    wall->addLayout(wallForm);
+    wallpaperNote_ = new QLabel(tr("label.wallpaperNote"), wallpaperGroup_);
+    wallpaperNote_->setObjectName("memberNote");
+    wallpaperNote_->setWordWrap(true);
+    wall->addWidget(wallpaperNote_);
+    outer->addWidget(wallpaperGroup_);
+
+    connect(wallpaperChoose_, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, tr("label.selectWallpaperTitle"), QString(), tr("label.imagesFilter"));
+        if (path.isEmpty()) return;
+        if (!synapsys::theme::Wallpaper::instance().setImage(path))
+            QMessageBox::warning(this, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        refreshWallpaperControls();
+    });
+    connect(wallpaperRemove_, &QPushButton::clicked, this, [this] {
+        synapsys::theme::Wallpaper::instance().clear();
+        refreshWallpaperControls();
+    });
+    // Live: the chat behind the dialog changes as the slider moves.
+    connect(opacitySlider_, &QSlider::valueChanged, this, [this](int v) {
+        synapsys::theme::Wallpaper::instance().setOpacity(v);
+        refreshWallpaperControls();
+    });
+    connect(blurSlider_, &QSlider::valueChanged, this, [this](int v) {
+        synapsys::theme::Wallpaper::instance().setBlur(v);
+        refreshWallpaperControls();
+    });
+    refreshWallpaperControls();
+
     // Date and time: each choice shows today in that style, which says more than a pattern.
     dateTimeGroup_ = new QGroupBox(tr("label.groupDateTime"), displayTab_);
     auto* dateTime = new QVBoxLayout(dateTimeGroup_);
@@ -305,7 +381,11 @@ void EditProfileDialog::addDisplayTab() {
 
     // Notifications: what reaches the desktop while the window is not in front.
     namespace Prefs = synapsys::utils::NotificationPrefs;
-    notifyGroup_ = new QGroupBox(tr("label.groupNotifications"), displayTab_);
+    // Notifications and link previews: their own tab, so neither tab outgrows a small screen.
+    chatTab_ = new QWidget(this);
+    auto* chat = new QVBoxLayout(chatTab_);
+    chat->setSpacing(12);
+    notifyGroup_ = new QGroupBox(tr("label.groupNotifications"), chatTab_);
     auto* notify = new QVBoxLayout(notifyGroup_);
     notifyEnabled_  = new QCheckBox(tr("label.notifyEnabled"), notifyGroup_);
     notifyEveryone_ = new QCheckBox(tr("label.notifyEveryone"), notifyGroup_);
@@ -333,11 +413,11 @@ void EditProfileDialog::addDisplayTab() {
     connect(notifyEveryone_, &QCheckBox::toggled, this, [](bool on) { Prefs::setEveryone(on); });
     connect(notifyDms_,      &QCheckBox::toggled, this, [](bool on) { Prefs::setDirectMessages(on); });
     connect(notifyText_,     &QCheckBox::toggled, this, [](bool on) { Prefs::setShowText(on); });
-    outer->addWidget(notifyGroup_);
+    chat->addWidget(notifyGroup_);
 
     // Link previews: fetched by this device for the links it sends, never by readers.
     namespace PreviewPrefs = synapsys::utils::LinkPreviewPrefs;
-    previewGroup_ = new QGroupBox(tr("label.groupLinkPreviews"), displayTab_);
+    previewGroup_ = new QGroupBox(tr("label.groupLinkPreviews"), chatTab_);
     auto* previews = new QVBoxLayout(previewGroup_);
     previewEnabled_ = new QCheckBox(tr("label.linkPreviewsEnabled"), previewGroup_);
     previewEnabled_->setChecked(PreviewPrefs::enabled());
@@ -347,7 +427,8 @@ void EditProfileDialog::addDisplayTab() {
     previews->addWidget(previewEnabled_);
     previews->addWidget(previewNote_);
     connect(previewEnabled_, &QCheckBox::toggled, this, [](bool on) { PreviewPrefs::setEnabled(on); });
-    outer->addWidget(previewGroup_);
+    chat->addWidget(previewGroup_);
+    chat->addStretch(1);
 
     outer->addStretch(1);
 
@@ -363,6 +444,17 @@ void EditProfileDialog::addDisplayTab() {
     });
 
     ui->tabWidget->addTab(displayTab_, tr("label.tabDisplay"));
+    ui->tabWidget->addTab(chatTab_, tr("label.tabChat"));
+}
+
+void EditProfileDialog::refreshWallpaperControls() {
+    const auto& wallpaper = synapsys::theme::Wallpaper::instance();
+    const bool on = wallpaper.enabled();
+    wallpaperRemove_->setEnabled(on);
+    for (QWidget* w : std::initializer_list<QWidget*>{ opacityLabel_, opacitySlider_, opacityValue_, blurLabel_, blurSlider_, blurValue_ })
+        w->setEnabled(on);
+    opacityValue_->setText(tr("label.percentValue").arg(wallpaper.opacity()));
+    blurValue_->setText(wallpaper.blur() == 0 ? tr("label.blurOff") : tr("label.pixelValue").arg(wallpaper.blur()));
 }
 
 void EditProfileDialog::refreshDisplayPreview() {

@@ -1,4 +1,5 @@
 #include "ThemeManager.h"
+#include "ThemeColors.h"
 #include "src/utils/AppPaths.h"
 
 #include <QApplication>
@@ -20,6 +21,7 @@ namespace {
     const QRegularExpression kHexColorRE(R"(^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$)");
 
     constexpr auto kFallBackPaletteResource = ":/style/assets/themes/fallback-palette.ini";
+    constexpr auto kLightPaletteResource    = ":/style/assets/themes/light-palette.ini";
     constexpr auto kTemplateResource        = ":/style/assets/themes/template.qss";
     constexpr auto kDarkThemeResource       = ":/style/assets/themes/SynapSYS-Dark.qss";
     constexpr auto kLightThemeResource      = ":/style/assets/themes/SynapSYS-Light.qss";
@@ -155,6 +157,9 @@ bool ThemeManager::applyBuiltIn(const ThemeInfo& info) {
     };
 
     qApp->setStyleSheet(QString::fromUtf8(file.readAll()));
+    // The hand-written stylesheets are made from these palettes; hand-painted
+    // surfaces read them to match.
+    ThemeColors::instance().setPalette(info.id == "light" ? loadPalette(kLightPaletteResource, nullptr) : fallbackPalette_);
     return true;
 }
 
@@ -166,6 +171,7 @@ bool ThemeManager::applyUserDefined(const ThemeInfo& info) {
     if (qss.isEmpty()) return false;
 
     qApp->setStyleSheet(qss);
+    ThemeColors::instance().setPalette(palette);
     return true;
 }
 

@@ -62,6 +62,11 @@ synapsys_add_test(tst_linkpreview ${CMAKE_SOURCE_DIR}/src/network/LinkPreviewFet
         ${CMAKE_SOURCE_DIR}/src/network/LinkPreviewFetcher.h
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 target_link_libraries(tst_linkpreview PRIVATE Qt6::Network)
+synapsys_add_test(tst_wallpaper ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.cpp ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.h
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui)
+set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault

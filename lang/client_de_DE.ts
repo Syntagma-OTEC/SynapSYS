@@ -722,6 +722,50 @@
             <source>label.linkPreviewsNote</source>
             <translation>Dieses Gerät lädt die Vorschau, wenn du einen Link einfügst, also nimmst nur du Kontakt zur Seite auf; wer die Nachricht liest, sieht, was du gesendet hast, und lädt die Seite nie. Nie in flüchtigen Unterhaltungen.</translation>
         </message>
+        <message>
+            <source>label.groupWallpaper</source>
+            <translation>Hintergrundbild</translation>
+        </message>
+        <message>
+            <source>label.chooseWallpaperButton</source>
+            <translation>Hintergrundbild wählen</translation>
+        </message>
+        <message>
+            <source>label.removeWallpaperButton</source>
+            <translation>Hintergrundbild entfernen</translation>
+        </message>
+        <message>
+            <source>label.selectWallpaperTitle</source>
+            <translation>Hintergrundbild auswählen</translation>
+        </message>
+        <message>
+            <source>label.panelOpacity</source>
+            <translation>Deckkraft der Bereiche</translation>
+        </message>
+        <message>
+            <source>label.wallpaperBlur</source>
+            <translation>Unschärfe</translation>
+        </message>
+        <message>
+            <source>label.percentValue</source>
+            <translation>%1 %</translation>
+        </message>
+        <message>
+            <source>label.pixelValue</source>
+            <translation>%1 px</translation>
+        </message>
+        <message>
+            <source>label.blurOff</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.wallpaperNote</source>
+            <translation>Ein Bild hinter dem Chat, auf diesem Gerät für jedes Design gespeichert. Die Bereiche darüber behalten die Farben deines Designs und sind so durchscheinend, wie du es einstellst.</translation>
+        </message>
+        <message>
+            <source>label.tabChat</source>
+            <translation>Chat</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
