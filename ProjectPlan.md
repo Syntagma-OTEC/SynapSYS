@@ -2,95 +2,41 @@
 
 *A casual design doc for where I'm taking this thing next. If you're reading
 this, you probably already know SynapSYS is my self-hosted Discord
-alternative, built in C++/Qt6, end-to-end encrypted transport, the whole
-deal. This doc is about what's coming after the current security overhaul.*
+alternative, built in C++/Qt6, invite-only, with end-to-end encrypted DMs.
+This doc is three things: what landed recently, what's coming next, and the
+backlog of smaller stuff.*
 
 ---
 
-## DMs: now actually end-to-end encrypted
+## Done recently
 
-DMs are now **end-to-end encrypted**. The server is a mailman who can see
-there's an envelope going from Alice to Bob but has no ability to open it
-and read the letter inside — it relays ciphertext, nothing more.
+### DMs: actually end-to-end encrypted
 
-**How it works, in plain terms:**
+The server is a mailman who can see there's an envelope going from Alice to
+Bob but has no ability to open it — it relays ciphertext, nothing more.
 
-- Everyone gets a second, separate keypair (on top of the login stuff),
-  specifically for messaging — generated and stored locally the first time
-  a user logs in. The private half never leaves the device; it's stored
+- Everyone gets a separate keypair just for messaging, generated locally on
+  first login. The private half never leaves the device and is stored
   encrypted at rest, under a master key the account password unlocks.
-- When you DM someone for the first time, your client and their client do
-  an X3DH-style handshake, using the target's identity key, signed prekey,
-  and (when available) a one-time prekey. Both sides derive the same
-  session key via HKDF without it ever crossing the wire.
-- Messages are encrypted client-side before they touch the server. The
-  server just forwards the encrypted blob — it genuinely cannot read it,
-  not "I promise not to look," but "there is no way to."
-- Signed prekeys rotate automatically (7-day cycle, with the previous one
-  kept around briefly so in-flight handshakes against it still complete).
-  One-time prekeys are uploaded in batches and replenished once the
-  server-reported count drops low, so a user doesn't run out while
-  offline.
-- Verifying you're actually talking to the real person is **done**: each
-  peer's DM key is pinned on first contact, and every conversation has a
-  safety number to compare out of band, which catches a shady server admin
+- The first DM between two people runs an X3DH-style handshake (identity
+  key, signed prekey, one-time prekey when there is one). The agreed key
+  never crosses the wire, and it seeds a Double Ratchet, so every message
+  gets its own key: a key taken off a device today doesn't open
+  yesterday's messages.
+- Each peer's DM key is pinned on first contact, and every conversation has
+  a safety number to compare out of band. That catches a shady server admin
   handing out a substituted key.
-- Forward secrecy is **done**: the agreed key seeds a Double Ratchet, so
-  every message gets its own key and a key taken off a device today does
-  not open yesterday's messages.
+- Signed prekeys rotate every 7 days; one-time prekeys are topped up before
+  they run out.
+- If the recipient is offline, the ciphertext waits in a server-side
+  mailbox and is deleted once delivered. It's a queue, not a log.
+- Per conversation, you pick **Normal** (history saved locally, encrypted)
+  or **Ephemeral** (nothing ever written to disk) up front, and the other
+  side sees which one you asked for before accepting. "Ephemeral" means
+  "not saved", not "unrecoverable from RAM" — real privacy improvement, not
+  a magic wipe.
 
-### Where the actual messages get stored
-
-The server does not keep a permanent copy of DM content. It relays
-encrypted blobs live when both people are online; if the recipient is
-offline (and has mailbox delivery enabled), the ciphertext is queued
-server-side and handed over the moment they reconnect, then deleted from
-the server. DM session-lifecycle events (requests, accepts, rejects, ends)
-get the same treatment when the other party isn't connected. Neither is a
-log — both drain to empty on delivery.
-
-What happens on the client after a message lands is a per-conversation
-choice, same as designed:
-
-**History mode.** Messages are saved locally, encrypted at rest, so
-scrolling back later works same as any chat app.
-
-**Ephemeral mode.** Messages live only in memory while the conversation is
-open in that session. Nothing is ever written to disk. An export button to
-deliberately save a copy of an ephemeral conversation is **still planned,
-not yet implemented** — right now closing an ephemeral conversation (or
-logging out) discards it for good, with no manual save option yet.
-
-**The choice is made up front**, per conversation, exactly as designed:
-opening a DM with someone for the first time prompts "Ephemeral or
-Normal?" before any message is sent. A few implementation notes on how
-this actually landed:
-
-- The choice is per-conversation and per-client-side, not global.
-- Whoever sends the DM request picks the mode; the recipient sees which
-  mode was requested ("X has requested to send you messages in ephemeral
-  mode") before accepting, and can reject if they don't want that.
-- History loads for both requester and recipient regardless of the new
-  conversation's mode — old history isn't cleared just because a new
-  session (of either mode) is starting. If the new session is ephemeral,
-  a divider marks where the ephemeral portion begins, shown to both
-  sides.
-- Mid-conversation mode switching (turning history off without
-  retroactively deleting what's saved, or back on without resurrecting
-  an ephemeral gap) is **not yet implemented** — the mode is currently
-  fixed for the lifetime of a given session and only changes by ending
-  the session and starting a new one.
-
-**Worth staying upfront about:** "ephemeral" here means "not saved to
-disk and cleared from the visible conversation on close," not a
-cryptographic guarantee that bytes are unrecoverable from RAM the instant
-the conversation closes. Same honest caveat as everything else
-security-related in this doc — real privacy improvement, not a magic
-wipe.
-
----
-
-## Roles: done
+### Roles and profiles
 
 The fixed administrator / moderator / member split is gone. Roles work like
 Discord's now: any number of them, each with a colour and a set of
@@ -105,22 +51,67 @@ roles don't allow. Roles are edited from the client (Administration → Manage
 Roles), channel permissions from the channel manager.
 
 Profiles came along with it: a bio and a banner next to the avatar, shown on
-a member card when you click someone in the member list.
+a member card when you click someone in the member list. Theme, language and
+date format moved into the same dialog, which is now Profile & Settings.
+
+### Messages got a lot richer
+
+Markdown renders in messages and previews in the composer as you type, with
+highlighted code, tables and GitHub-style alerts. Mentions, replies and
+unread badges are in, `@everyone` included (and only pinging when your role
+allows it). Images can be sent in channels and DMs — each file with its own
+key, and DM images deleted from the server once they've been fetched. There's
+a GIF picker with favourites, searched through KLIPY when the server has a
+key for it. Times show in your local time with day separators.
+
+### Hardening
+
+Two security passes over the transport and the handlers: the client stops
+trusting what the wire says about itself, the server bounds every send,
+connection, upload and rate, and anything another user sends is
+shape-checked before it reaches libsodium. Remembered logins live in the OS
+keychain, a bootstrapped owner must pick a password before anything else
+works, and backup codes now keep your DM history on recovery. Dropped
+connections reconnect instead of logging you out.
 
 ---
 
-## The bigger dream: messaging across servers
+## What's next
+
+### Finishing ephemeral mode
+
+Two pieces of the DM design are still open. An **export button**, so an
+ephemeral conversation can be deliberately saved — right now closing one (or
+logging out) discards it for good. And **mid-conversation mode switching**:
+turning history off without retroactively deleting what's saved, or back on
+without resurrecting an ephemeral gap. Today the mode is fixed for the
+lifetime of a session and only changes by ending it and starting a new one.
+
+### Math in messages
+
+GitHub's syntax: a ```` ```math ```` fence for display math, and `` $`...`$ ``
+inline. The fence already parses (it's a code block with language "math")
+and just shows as plain code until there's a renderer. The content is LaTeX,
+so it needs a real one: MicroTeX (C++, MIT) draws through QPainter with no
+browser engine, which fits. It isn't packaged for Arch, so it'd be vendored
+along with a math font, and it has to build on Windows too. The parser takes
+untrusted input, so it gets a length cap and a nesting cap, and a formula
+that fails to parse just stays code. It plugs into MessageDocument right
+next to the code blocks: a math run gets drawn by MicroTeX instead of as
+text.
+
+### The bigger dream: messaging across servers
 
 This is the one where someone inevitably asks "okay but what about
 `username@servername`, like email or Matrix?" It's a great idea. It's also
-a genuinely much bigger project than the DM work above, so worth being
-honest about that upfront rather than promising it's coming soon.
+a genuinely much bigger project than the DM work, so worth being honest
+about that upfront rather than promising it's coming soon.
 
-Same-server DMs were "hard," and that part's done now. Cross-server
-federation is "hard, plus now two servers that have never met need to find
-each other, trust each other, and not get flooded with spam from every
-random server on the internet claiming to be legit." It's basically a
-second protocol on top of the one that already exists.
+Same-server DMs were "hard," and that part's done. Cross-server federation
+is "hard, plus now two servers that have never met need to find each other,
+trust each other, and not get flooded with spam from every random server on
+the internet claiming to be legit." It's basically a second protocol on top
+of the one that already exists.
 
 **Realistic plan, if/when this happens:** not an open "anyone's server can
 talk to anyone's" system like Matrix. More like an old-school trusted relay
@@ -137,17 +128,15 @@ a near-term roadmap item.
 
 ---
 
-*That's the roadmap as it stands. Group chat is encrypted in transit (and
-readable by the server operator, by design), DMs have real E2E encryption
-with the ratchet and identity verification (export and mid-conversation
-mode switching still to come), roles are in, and federation is the fun
-long-term dream but not something that's being rushed into. Feedback and
-yelling about crypto tradeoffs welcome as always.*
+## Backlog
 
----
-
-Backlog:
-- Notifications (desktop) for mentions and replies
-- Role mentions (@Moderator)
+- Desktop notifications for mentions and replies
+- Role mentions (`@Moderator`)
 - Link previews
 - Background images
+- Set up the Gitea act_runner
+- A colour accessor on ThemeManager. Anything painted by hand (the message
+  hover wash, the action pill, the bulk-select tint) derives its colours from
+  alpha blends of the palette instead of the theme's own hover and border
+  values. Close enough in both themes today; worth doing if that stops being
+  true.
