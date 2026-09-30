@@ -162,7 +162,7 @@ DmConversationController::PeerPresence DmConversationController::presenceForUser
     return result;
 }
 
-QList<Message> DmConversationController::timelineFor(const QString& peerUserId) const {
+QList<Message> DmConversationController::timelineFor(const QString& peerUserId, bool includeHeld) const {
     using Event = DmMessageController::Event;
     const QString ownUserId = QString::number(session_->user().userId());
     const QString peerName = usernameForUserId(peerUserId);
@@ -191,6 +191,12 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId) 
         qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
     }
 
+    const auto byTime = [](const Message& a, const Message& b) { return a.timestamp() < b.timestamp(); };
+    if (!includeHeld) {
+        std::stable_sort(timeline.begin(), timeline.end(), byTime);
+        return timeline;
+    }
+
     const QList<Message> held = session_->ephemeralMessages(peerUserId);
     timeline += held;
 
@@ -210,8 +216,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId) 
         timeline.push_back(notice);
     }
 
-    std::stable_sort(timeline.begin(), timeline.end(),
-                     [](const Message& a, const Message& b) { return a.timestamp() < b.timestamp(); });
+    std::stable_sort(timeline.begin(), timeline.end(), byTime);
     return timeline;
 }
 
@@ -367,8 +372,7 @@ void DmConversationController::onDeleteHistoryRequested(const QString& peerUserI
 }
 
 void DmConversationController::onHistoryModeChanged(const QString& peerUserId, bool ephemeral) {
-    if (model_->hasConversation(peerUserId))
-        model_->upsertConversation(peerUserId, usernameForUserId(peerUserId), DmConversationsModel::SessionState::Active, ephemeral);
+    model_->setEphemeral(peerUserId, ephemeral);
     if (peerUserId == session_->currentDmPeerId()) refreshDmComposerState();
 }
 
@@ -376,6 +380,17 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     if (peerUserId.isEmpty()) return;
     const QString peerName = usernameForUserId(peerUserId);
     auto tr = [](const char* key) { return QCoreApplication::translate("DmConversationController", key); };
+
+    // What is not saved is not exported either: an ephemeral conversation
+    // was agreed to leave no copy.
+    bool ephemeral = true;
+    try { ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
+    catch (const std::exception&) {}
+    if (ephemeral) {
+        QMessageBox::information(ui_->dmConversationsView->window(), tr("messageBox.exportEphemeral.title"),
+                                 tr("messageBox.exportEphemeral.body"));
+        return;
+    }
 
     // The other person is told, so they have to be reachable.
     const PeerPresence presence = presenceForUserId(peerUserId);
@@ -395,7 +410,8 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 
     QVector<utils::DmTranscript::Entry> entries;
     const quint64 me = session_->user().userId();
-    for (const Message& m : timelineFor(peerUserId)) {
+    // Saved history only: an ephemeral stretch in between stays out of the file.
+    for (const Message& m : timelineFor(peerUserId, false)) {
         if (m.deleted()) continue;
         utils::DmTranscript::Entry e;
         e.id      = m.id();

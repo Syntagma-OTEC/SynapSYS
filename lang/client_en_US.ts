@@ -373,6 +373,14 @@
             <source>messageBox.exportFailed.body</source>
             <translation>%1 could not be written: %2</translation>
         </message>
+        <message>
+            <source>messageBox.exportEphemeral.title</source>
+            <translation>Export Unavailable</translation>
+        </message>
+        <message>
+            <source>messageBox.exportEphemeral.body</source>
+            <translation>An ephemeral conversation cannot be exported: nothing of it is meant to be kept. Start saving its history first; only what is saved can be exported.</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -1466,44 +1474,20 @@ Stop saving?</translation>
             <translation>Accept</translation>
         </message>
         <message>
-            <source>label.ephemeralMode</source>
-            <translation>Ephemeral</translation>
-        </message>
-        <message>
-            <source>label.ephemeralModeInline</source>
-            <translation>ephemeral</translation>
-        </message>
-        <message>
-            <source>label.normalMode</source>
-            <translation>Normal</translation>
-        </message>
-        <message>
-            <source>label.normalModeInline</source>
-            <translation>normal</translation>
-        </message>
-        <message>
             <source>label.reject</source>
             <translation>Reject</translation>
         </message>
         <message>
-            <source>messageBox.dmMode.body</source>
-            <translation>Send messages to %1 in ephemeral or normal mode?</translation>
-        </message>
-        <message>
-            <source>messageBox.dmMode.title</source>
-            <translation>Send Direct Message</translation>
-        </message>
-        <message>
             <source>messageBox.dmRequest.body</source>
-            <translation>%1 has requested to send you messages in %2 mode. Accept?</translation>
+            <translation>%1 wants to start a direct conversation with you. Accept?</translation>
         </message>
         <message>
             <source>messageBox.dmRequest.title</source>
             <translation>Direct Message Request</translation>
         </message>
         <message>
-            <source>label.cancelButton</source>
-            <translation>Cancel</translation>
+            <source>messageBox.dmRequestEphemeral.body</source>
+            <translation>%1 wants to start a direct conversation with you that saves no history. Accept?</translation>
         </message>
     </context>
     <context>

@@ -1,10 +1,6 @@
 #include "QtUserPrompts.h"
 
 #include <QMessageBox>
-#include <QVBoxLayout>
-#include <QLabel>
-#include <QHBoxLayout>
-#include <QDialog>
 #include <QPushButton>
 
 namespace synapsys::ui {
@@ -37,43 +33,13 @@ bool QtUserPrompts::confirmNewServerIdentity(const QString& serverName,
     );
 }
 
-std::optional<DmMode> QtUserPrompts::askDmMode(const QString& peerDisplayName) {
-    // A plain dialog rather than a QMessageBox: the style lays message-box
-    // buttons out by role, which put Cancel between the two choices.
-    QDialog box(parent());
-    box.setWindowTitle(tr("messageBox.dmMode.title"));
-    auto* layout = new QVBoxLayout(&box);
-    auto* text = new QLabel(tr("messageBox.dmMode.body").arg(peerDisplayName), &box);
-    text->setWordWrap(true);
-    layout->addWidget(text);
-    auto* buttons = new QHBoxLayout;
-    buttons->addStretch(1);
-    auto* normalBtn    = new QPushButton(tr("label.normalMode"), &box);
-    auto* ephemeralBtn = new QPushButton(tr("label.ephemeralMode"), &box);
-    auto* cancelBtn    = new QPushButton(tr("label.cancelButton"), &box);
-    normalBtn->setDefault(true);
-    buttons->addWidget(normalBtn);
-    buttons->addWidget(ephemeralBtn);
-    buttons->addWidget(cancelBtn);
-    layout->addLayout(buttons);
-
-    std::optional<DmMode> chosen;
-    QObject::connect(normalBtn,    &QPushButton::clicked, &box, [&] { chosen = DmMode::Normal;    box.accept(); });
-    QObject::connect(ephemeralBtn, &QPushButton::clicked, &box, [&] { chosen = DmMode::Ephemeral; box.accept(); });
-    QObject::connect(cancelBtn,    &QPushButton::clicked, &box, &QDialog::reject);
-    box.exec();
-
-    // Dismissing cancels rather than falling through to Normal and silently
-    // sending a request.
-    return chosen;
-}
-
 bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName, DmMode mode) {
     QMessageBox box(parent());
     box.setWindowTitle(tr("messageBox.dmRequest.title"));
-    box.setText(tr("messageBox.dmRequest.body")
-        .arg(peerDisplayName,
-             mode == DmMode::Ephemeral ? tr("label.ephemeralModeInline") : tr("label.normalModeInline")));
+    // Only a client from before history could be switched asks for an
+    // ephemeral start; everyone else starts saved and can change it later.
+    box.setText(mode == DmMode::Ephemeral ? tr("messageBox.dmRequestEphemeral.body").arg(peerDisplayName)
+                                          : tr("messageBox.dmRequest.body").arg(peerDisplayName));
 
     QPushButton* acceptBtn = box.addButton(tr("label.accept"), QMessageBox::AcceptRole);
     box.addButton(tr("label.reject"), QMessageBox::RejectRole);

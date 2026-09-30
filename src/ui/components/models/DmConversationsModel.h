@@ -48,6 +48,13 @@ public:
     void upsertConversation(const QString& peerUserId, const QString& peerUsername, SessionState state, bool ephemeral);
 
     /**
+     * @brief Updates whether one conversation keeps any of its history off disk.
+     * @param peerUserId The conversation to update.
+     * @param ephemeral Whether it does.
+     */
+    void setEphemeral(const QString& peerUserId, bool ephemeral);
+
+    /**
      * @brief Updates one conversation's session state.
      * @param peerUserId The conversation to update.
      * @param state The state to show.

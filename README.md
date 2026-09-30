@@ -24,8 +24,8 @@ either.
   window is in the background
 - Direct messages with X3DH key agreement and a Double Ratchet
 - Per-conversation **ephemeral mode** — nothing written to disk — switched on
-  or off mid-conversation when both people agree, and export to a single HTML
-  file, which the other person is told about
+  or off mid-conversation when both people agree; saved history exports to a
+  single HTML file, which the other person is told about
 - Trust-on-first-use server identity pinning with fingerprint confirmation
 - Message editing, deletion and bulk moderation
 - Account recovery by BIP39 seed phrase or single-use backup codes, and

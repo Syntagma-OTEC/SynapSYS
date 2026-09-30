@@ -56,7 +56,8 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
         ephemeral ? "action.historyOn.text" : "action.historyOff.text"));
     historyAction->setEnabled(active);
     QAction* exportAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.exportConversation.text"));
-    exportAction->setEnabled(active);
+    // Only what is saved can be exported, so not while any of it is ephemeral.
+    exportAction->setEnabled(active && !ephemeral);
     menu.addSeparator();
     QAction* deleteHistoryAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteHistory.text"));
     QAction* endAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.endSession.text"));

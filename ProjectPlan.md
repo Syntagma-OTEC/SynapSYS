@@ -57,9 +57,11 @@ conversation's own encryption, and each direction flips at a marker in its
 own stream, so both sides always agree on which messages were kept, even
 with messages crossing mid-switch (a simulation throws thousands of random
 interleavings at it). Turning history off keeps what was saved; turning it
-back on doesn't bring back the ephemeral stretch, which shows as a gap. And a
-conversation can be exported as a single HTML file in the app's dark theme,
-images and all; the other person sees a line saying you saved a copy.
+back on doesn't bring back the ephemeral stretch, which shows as a gap.
+Conversations start with history saved, so starting one no longer asks which
+mode. And saved history can be exported as a single HTML file in the app's
+dark theme, images and all; the other person sees a line saying you saved a
+copy. Nothing ephemeral ever goes into an export.
 
 ### Leaving, and what's left behind
 

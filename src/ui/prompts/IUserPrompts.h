@@ -16,11 +16,10 @@
 #pragma once
 
 #include <QString>
-#include <optional>
 
 namespace synapsys::ui {
 
-/** @brief Which secrecy mode a DM conversation should run in. */
+/** @brief The mode a DM request asks to start in; only older clients ask for Ephemeral. */
 enum class DmMode {
     Normal,     ///< Messages are persisted to local history.
     Ephemeral   ///< Messages live only in memory for the duration of the session.
@@ -89,14 +88,6 @@ public:
      */
     virtual bool confirmNewServerIdentity(const QString& serverName,
                                           const QString& fingerprint) = 0;
-
-    /**
-     * @brief Asks which mode to use when starting an outgoing DM request.
-     * @param peerDisplayName The peer being messaged.
-     * @return The chosen mode, or std::nullopt if the user dismissed the prompt,
-     *         in which case no request must be sent.
-     */
-    virtual std::optional<DmMode> askDmMode(const QString& peerDisplayName) = 0;
 
     /**
      * @brief Asks whether to accept an incoming DM request.

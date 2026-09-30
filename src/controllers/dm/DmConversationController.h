@@ -233,9 +233,11 @@ private:
      * and off, an ephemeral stretch sits between stored messages.
      *
      * @param peerUserId The conversation.
+     * @param includeHeld Whether what this session holds in memory is included;
+     *        without it, only what is saved on disk.
      * @return Its messages and dividers.
      */
-    QList<model::Message> timelineFor(const QString& peerUserId) const;
+    QList<model::Message> timelineFor(const QString& peerUserId, bool includeHeld = true) const;
 
     /**
      * @brief The display name for a user id.

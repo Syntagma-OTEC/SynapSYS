@@ -373,6 +373,14 @@
             <source>messageBox.exportFailed.body</source>
             <translation>%1 konnte nicht geschrieben werden: %2</translation>
         </message>
+        <message>
+            <source>messageBox.exportEphemeral.title</source>
+            <translation>Export nicht möglich</translation>
+        </message>
+        <message>
+            <source>messageBox.exportEphemeral.body</source>
+            <translation>Eine flüchtige Unterhaltung kann nicht exportiert werden: von ihr soll nichts erhalten bleiben. Speichere zuerst ihren Verlauf; exportiert werden kann nur, was gespeichert ist.</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -1466,44 +1474,20 @@ Nicht mehr speichern?</translation>
             <translation>Annehmen</translation>
         </message>
         <message>
-            <source>label.ephemeralMode</source>
-            <translation>Flüchtig</translation>
-        </message>
-        <message>
-            <source>label.ephemeralModeInline</source>
-            <translation>flüchtigen</translation>
-        </message>
-        <message>
-            <source>label.normalMode</source>
-            <translation>Normal</translation>
-        </message>
-        <message>
-            <source>label.normalModeInline</source>
-            <translation>normalen</translation>
-        </message>
-        <message>
             <source>label.reject</source>
             <translation>Ablehnen</translation>
         </message>
         <message>
-            <source>messageBox.dmMode.body</source>
-            <translation>Nachrichten an %1 im flüchtigen oder normalen Modus senden?</translation>
-        </message>
-        <message>
-            <source>messageBox.dmMode.title</source>
-            <translation>Direktnachricht senden</translation>
-        </message>
-        <message>
             <source>messageBox.dmRequest.body</source>
-            <translation>%1 möchte dir Nachrichten im %2 Modus senden. Annehmen?</translation>
+            <translation>%1 möchte eine Direktunterhaltung mit dir beginnen. Annehmen?</translation>
         </message>
         <message>
             <source>messageBox.dmRequest.title</source>
             <translation>Anfrage für Direktnachrichten</translation>
         </message>
         <message>
-            <source>label.cancelButton</source>
-            <translation>Abbrechen</translation>
+            <source>messageBox.dmRequestEphemeral.body</source>
+            <translation>%1 möchte eine Direktunterhaltung mit dir beginnen, deren Verlauf nicht gespeichert wird. Annehmen?</translation>
         </message>
     </context>
     <context>

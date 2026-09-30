@@ -71,13 +71,6 @@ public:
                                   const QString& fingerprint) override;
 
     /**
-     * @brief Asks which mode an outgoing DM request should use.
-     * @param peerDisplayName The peer being messaged.
-     * @return The chosen mode, or std::nullopt if the dialog was dismissed.
-     */
-    std::optional<DmMode> askDmMode(const QString& peerDisplayName) override;
-
-    /**
      * @brief Asks whether to accept an incoming DM request.
      * @param peerDisplayName Requesting user's display name.
      * @param mode Mode the peer asked for.

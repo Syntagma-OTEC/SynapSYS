@@ -24,6 +24,15 @@ void DmConversationsModel::upsertConversation(const QString& peerUserId, const Q
     appendRow(row);
 }
 
+void DmConversationsModel::setEphemeral(const QString& peerUserId, bool ephemeral) {
+    for (int i = 0; i < rowCount(); ++i) {
+        auto* row = item(i);
+        if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+        row->setData(ephemeral, EphemeralRole);
+        break;
+    }
+}
+
 void DmConversationsModel::setSessionState(const QString& peerUserId, SessionState state) {
     for (int i = 0; i < rowCount(); ++i) {
         auto* row = item(i);

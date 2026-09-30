@@ -151,10 +151,8 @@ void DmSessionController::requestStartDm(const QString& userId, const QString& u
         return;
     }
 
-    const auto mode = prompts_->askDmMode(usernameForUserId(userId));
-    if (!mode) return;   // dismissed: do not send a request
-
-    startDmRequest(userId, *mode == ui::DmMode::Ephemeral);
+    // Saved history by default; either person can ask to stop saving it later.
+    startDmRequest(userId, false);
 }
 
 void DmSessionController::startDmRequest(const QString& targetUserId, bool ephemeral) {
