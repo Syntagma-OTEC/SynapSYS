@@ -58,6 +58,10 @@ find_package(Qt6 REQUIRED COMPONENTS Network Widgets)
 synapsys_add_test(tst_attachmenttransfer ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
         ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.h)
 target_link_libraries(tst_attachmenttransfer PRIVATE Qt6::Network Qt6::Widgets)
+synapsys_add_test(tst_linkpreview ${CMAKE_SOURCE_DIR}/src/network/LinkPreviewFetcher.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LinkPreviewFetcher.h
+        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
+target_link_libraries(tst_linkpreview PRIVATE Qt6::Network)
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault

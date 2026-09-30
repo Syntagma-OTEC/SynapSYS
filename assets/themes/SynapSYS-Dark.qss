@@ -878,6 +878,35 @@ QLabel#editBanner {
     border-top-right-radius: 7px;
 }
 
+/* The composer's link preview card: what the message will show for its link. */
+QFrame#linkPreviewBar {
+    background: transparent;
+    border: none;
+    border-left: 3px solid #8c1418;
+    border-bottom: 1px solid #2a2e36;
+}
+
+QFrame#linkPreviewBar QLabel {
+    background: transparent;
+}
+
+QLabel#linkPreviewSite {
+    color: #72767d;
+    font-size: 10px;
+}
+
+QLabel#linkPreviewTitle {
+    color: #e0e0e4;
+    font-weight: 600;
+}
+
+QToolButton#linkPreviewClose {
+    color: #72767d;
+    background: transparent;
+    border: none;
+    padding: 0 4px;
+}
+
 /* The banner's buttons sit on the accent and take its text colour. */
 QToolButton#bannerClose,
 QToolButton#replyMentionToggle {

@@ -130,7 +130,6 @@ a near-term roadmap item.
 
 ## Backlog
 
-- Link previews
 - Background images
 - Set up the Gitea act_runner
 - A colour accessor on ThemeManager. Anything painted by hand (the message

@@ -19,6 +19,7 @@ either.
   banner, avatar, roles, bio and a button to message them
 - Replies, mentions of people, channels and roles, image attachments and GIF
   search
+- Link previews, fetched by the sender only, so readers never contact the site
 - Desktop notifications for mentions, replies and direct messages while the
   window is in the background
 - Direct messages with X3DH key agreement and a Double Ratchet

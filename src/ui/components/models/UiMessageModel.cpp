@@ -151,6 +151,15 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
     m.body = MessageMarkup::body(msg.content());
     m.attachments = MessageMarkup::attachments(msg.content());
+    // The preview's picture is drawn in its card, not among the images.
+    m.preview = MessageMarkup::linkPreview(msg.content());
+    if (m.preview.isValid() && !m.preview.imageId.isEmpty()) {
+        for (int i = 0; i < m.attachments.size(); ++i) {
+            if (m.attachments[i].id != m.preview.imageId) continue;
+            m.previewImage = m.attachments.takeAt(i);
+            break;
+        }
+    }
     if (ownUserId_ != 0) {
         // The server stamped whether the author could ping everyone; from
         // anyone who could not, @everyone and @here are plain words.
@@ -323,6 +332,15 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case MentionsMeRole:     return markupFor(msg).mentionsMe;
     case ReplyRefRole:       return markupFor(msg).replyRef;
     case AttachmentsRole:    return QVariant::fromValue(markupFor(msg).attachments);
+    case LinkPreviewRole: {
+        const MessageMarkup::LinkPreview& p = markupFor(msg).preview;
+        if (!p.isValid()) return QVariantMap();
+        return QVariantMap{ {"url", p.url}, {"site", p.site}, {"title", p.title}, {"description", p.description} };
+    }
+    case LinkPreviewImageRole: {
+        const auto& image = markupFor(msg).previewImage;
+        return image.id.isEmpty() ? QVariant() : QVariant::fromValue(image);
+    }
     case ReplyPreviewRole: {
         const QString ref = markupFor(msg).replyRef;
         return ref.isEmpty() ? QVariant() : QVariant(replyPreviewFor(ref, msg.channelId()));

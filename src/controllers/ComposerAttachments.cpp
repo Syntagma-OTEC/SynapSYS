@@ -109,12 +109,12 @@ void ComposerAttachments::addFiles(const QStringList& paths, const QString& dmPe
     for (const QString& path : paths) {
         const QFileInfo info(path);
         if (info.size() > ImagePrep::kMaxSourceBytes) {
-            prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(ImagePrep::Error::TooLarge, info.fileName()));
+            if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(ImagePrep::Error::TooLarge, info.fileName()));
             continue;
         }
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly)) {
-            prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(ImagePrep::Error::Unreadable, info.fileName()));
+            if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(ImagePrep::Error::Unreadable, info.fileName()));
             continue;
         }
         add(f.readAll(), info.fileName(), dmPeerId);
@@ -127,12 +127,12 @@ void ComposerAttachments::addData(const QByteArray& bytes, const QString& name, 
 
 void ComposerAttachments::add(const QByteArray& bytes, const QString& name, const QString& dmPeerId) {
     if (items_.size() >= kMaxPerMessage) {
-        prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.attachmentTooMany.body").arg(kMaxPerMessage));
+        if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.attachmentTooMany.body").arg(kMaxPerMessage));
         return;
     }
     // The cheap refusals at once, not after a trip through the thread pool.
     if (bytes.size() > ImagePrep::kMaxSourceBytes || ImagePrep::sniff(bytes).isEmpty()) {
-        prompts_->warn(say("messageBox.attachmentRefused.title"),
+        if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"),
                        refusal(bytes.size() > ImagePrep::kMaxSourceBytes ? ImagePrep::Error::TooLarge
                                                                           : ImagePrep::Error::Unsupported, name));
         return;
@@ -158,7 +158,7 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
             const QString name = item->name;
             items_.removeIf([&key](const Item& i) { return i.key == key; });
             refreshTray();
-            prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(prepared.image.error, name));
+            if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(prepared.image.error, name));
             if (allReady() && !items_.isEmpty()) emit allUploaded();
             return;
         }
@@ -174,6 +174,7 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
         item->attachment.name = item->name;
         item->thumb = QPixmap::fromImage(prepared.thumb);
         item->thumb.setDevicePixelRatio(ratio);
+        emit imagePrepared();
         upload(*item);
     });
     watcher->setFuture(QtConcurrent::run([bytes, ratio]() {

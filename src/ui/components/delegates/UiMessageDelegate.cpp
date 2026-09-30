@@ -35,6 +35,10 @@ static const int IMAGE_GAP     = 6;    // between a message's text and its image
 static const int IMAGE_SPACING = 4;    // between images in a grid
 static const int IMAGE_MAX_W   = 440;
 static const int IMAGE_MAX_H   = 350;
+static const int CARD_MAX_W    = 440;  // a link preview card
+static const int CARD_PAD      = 10;
+static const int CARD_BAR      = 4;    // its accent bar on the left
+static const int CARD_THUMB    = 72;
 
 using Attachment = synapsys::utils::MessageMarkup::Attachment;
 using synapsys::utils::AttachmentImages;
@@ -316,6 +320,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (!layout || !layout->built.doc) return false;
 
     if (imageAt(itemRect, index, pos) >= 0) return true;
+    if (previewCardRect(itemRect, index).contains(pos)) return true;
     const QPointF local = pos - contentOrigin(option, index);
     if (!MessageDocument::linkAt(layout->built, local).href.isEmpty()) return true;
     if (MessageDocument::spoilerAt(layout->built, local) >= 0) return true;
@@ -332,6 +337,10 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
             QToolTip::showText(event->globalPos(), isGifStarred(attachments[star]) ? tr("tooltip.unfavoriteGif")
                                                                                    : tr("tooltip.favoriteGif"), view);
+            return true;
+        }
+        if (previewCardRect(rowOption.rect, index).contains(event->pos())) {
+            QToolTip::showText(event->globalPos(), index.data(UiMessageModel::LinkPreviewRole).toMap().value(QStringLiteral("url")).toString(), view);
             return true;
         }
         CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect));
@@ -640,6 +649,177 @@ void UiMessageDelegate::paintImages(QPainter* painter, const QStyleOptionViewIte
     }
 }
 
+// --- Link preview cards ---
+
+namespace {
+    // Text wrapped to a width, at most so many lines, the last one elided.
+    QStringList wrapLines(const QString& text, const QFont& font, int width, int maxLines) {
+        QStringList lines;
+        if (text.isEmpty() || width <= 0) return lines;
+        QTextLayout layout(text, font);
+        layout.beginLayout();
+        int consumed = 0;
+        while (lines.size() < maxLines) {
+            QTextLine line = layout.createLine();
+            if (!line.isValid()) break;
+            line.setLineWidth(width);
+            if (lines.size() == maxLines - 1) {
+                lines << QFontMetrics(font).elidedText(text.mid(line.textStart()).simplified(), Qt::ElideRight, width);
+                consumed = static_cast<int>(text.size());
+                break;
+            }
+            lines << text.mid(line.textStart(), line.textLength()).trimmed();
+            consumed = line.textStart() + line.textLength();
+        }
+        layout.endLayout();
+        Q_UNUSED(consumed)
+        return lines;
+    }
+}
+
+UiMessageDelegate::PreviewCard UiMessageDelegate::previewCard(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    PreviewCard c;
+    if (index.data(UiMessageModel::DeletedRole).toBool()) return c;
+    const QVariantMap p = index.data(UiMessageModel::LinkPreviewRole).toMap();
+    if (p.isEmpty()) return c;
+
+    const int width = std::min(availableContentWidth(option.rect), CARD_MAX_W);
+    const bool thumb = index.data(UiMessageModel::LinkPreviewImageRole).isValid();
+    const int textW = width - CARD_BAR - 2 * CARD_PAD - (thumb ? CARD_THUMB + CARD_PAD : 0);
+    if (textW < 60) return c;
+
+    QFont small = option.font;
+    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    QFont bold = option.font;
+    bold.setBold(true);
+
+    c.url = p.value(QStringLiteral("url")).toString();
+    c.titleText = p.value(QStringLiteral("title")).toString();
+    c.site = QFontMetrics(small).elidedText(p.value(QStringLiteral("site")).toString(), Qt::ElideRight, textW);
+    c.title = wrapLines(c.titleText, bold, textW, 2);
+    c.description = wrapLines(p.value(QStringLiteral("description")).toString(), option.font, textW, 3);
+
+    int h = CARD_PAD + QFontMetrics(small).height();
+    if (!c.title.isEmpty()) h += 2 + int(c.title.size()) * QFontMetrics(bold).height();
+    if (!c.description.isEmpty()) h += 4 + int(c.description.size()) * QFontMetrics(option.font).height();
+    h += CARD_PAD;
+    if (thumb) {
+        h = std::max(h, CARD_THUMB + 2 * CARD_PAD);
+        c.thumb = QRect(width - CARD_PAD - CARD_THUMB, CARD_PAD, CARD_THUMB, CARD_THUMB);
+    }
+    c.card = QRect(0, 0, width, h);
+    return c;
+}
+
+QPoint UiMessageDelegate::previewOrigin(const QStyleOptionViewItem& option, const QModelIndex& index,
+                                        const CachedLayout* layout) const {
+    const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+    if (!attachments.isEmpty()) {
+        int height = 0;
+        layoutImages(attachments, availableContentWidth(option.rect), &height);
+        return imagesOrigin(option, index, layout) + QPoint(0, height + IMAGE_GAP);
+    }
+    const int th = textHeight(layout, index);
+    return contentOrigin(option, index) + QPoint(0, th > 0 ? th + IMAGE_GAP : 2);
+}
+
+QRect UiMessageDelegate::previewCardRect(const QRect& itemRect, const QModelIndex& index) const {
+    if (!index.isValid() || bulkModeActive_) return {};
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + daySeparatorHeight(index));
+    option.font = lastFont_;
+    const PreviewCard card = previewCard(option, index);
+    if (card.card.isNull()) return {};
+    const CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
+                                                      + QLatin1Char('|') + QString::number(availableContentWidth(itemRect)));
+    if (!layout) return {};
+    return card.card.translated(previewOrigin(option, index, layout));
+}
+
+void UiMessageDelegate::paintPreviewCard(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                                         const CachedLayout* layout) const {
+    const PreviewCard c = previewCard(option, index);
+    if (c.card.isNull()) return;
+    const QPoint origin = previewOrigin(option, index, layout);
+    const QRect card = c.card.translated(origin);
+    const QColor text = option.palette.text().color();
+    const MessageDocument::Style style = documentStyleFor(option, false);
+    const bool hovered = index == hoveredIndex_ && card.contains(hoveredPos_);
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    QColor fill = text;
+    fill.setAlpha(hovered ? 22 : 14);
+    QColor border = text;
+    border.setAlpha(30);
+    painter->setPen(QPen(border, 1));
+    painter->setBrush(fill);
+    painter->drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+
+    // The accent bar, clipped to the card's rounded left edge.
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(card), 6, 6);
+    painter->setClipPath(clip);
+    painter->fillRect(QRect(card.left(), card.top(), CARD_BAR, card.height()), style.link);
+    painter->setClipping(false);
+
+    QFont small = option.font;
+    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    QFont bold = option.font;
+    bold.setBold(true);
+    QColor muted = text;
+    muted.setAlpha(150);
+
+    const int x = card.left() + CARD_BAR + CARD_PAD;
+    int y = card.top() + CARD_PAD;
+    painter->setFont(small);
+    painter->setPen(muted);
+    painter->drawText(QPoint(x, y + QFontMetrics(small).ascent()), c.site);
+    y += QFontMetrics(small).height();
+
+    if (!c.title.isEmpty()) {
+        y += 2;
+        painter->setFont(bold);
+        painter->setPen(style.link);
+        for (const QString& line : c.title) {
+            painter->drawText(QPoint(x, y + QFontMetrics(bold).ascent()), line);
+            y += QFontMetrics(bold).height();
+        }
+    }
+    if (!c.description.isEmpty()) {
+        y += 4;
+        painter->setFont(option.font);
+        painter->setPen(text);
+        for (const QString& line : c.description) {
+            painter->drawText(QPoint(x, y + QFontMetrics(option.font).ascent()), line);
+            y += QFontMetrics(option.font).height();
+        }
+    }
+
+    if (!c.thumb.isNull()) {
+        const QRect box = c.thumb.translated(origin);
+        const Attachment image = index.data(UiMessageModel::LinkPreviewImageRole).value<Attachment>();
+        const QSize drawSize = QSize(std::max(1, image.width), std::max(1, image.height))
+                                   .scaled(box.size(), Qt::KeepAspectRatioByExpanding).expandedTo(box.size());
+        QPainterPath thumbClip;
+        thumbClip.addRoundedRect(QRectF(box), 4, 4);
+        painter->setClipPath(thumbClip);
+        const auto frame = AttachmentImages::instance().frameFor(image, drawSize, isDmContext_);
+        if (frame.state == AttachmentImages::State::Ready) {
+            QRect target(QPoint(0, 0), drawSize);
+            target.moveCenter(box.center());
+            painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+            painter->drawPixmap(target, frame.pixmap);
+        } else {
+            QColor wash = text;
+            wash.setAlpha(18);
+            painter->fillRect(box, wash);
+        }
+    }
+    painter->restore();
+}
+
 // --- Paint ---
 
 void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
@@ -813,6 +993,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         MessageDocument::paint(painter, layout->built, contentOrigin(option, index), layout->style,
                                revealedSpoilers_.value(messageId));
     paintImages(painter, option, index, layout);
+    paintPreviewCard(painter, option, index, layout);
 
     const QRect bar = (index == hoveredIndex_ && !bulkModeActive_)
         ? actionBarRect(rect, index)
@@ -901,7 +1082,10 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
             imagesHeight += bodyHeight > 0 ? IMAGE_GAP : 2;
         }
     }
-    int contentHeight = replyHeight + boldMetrics.height() + spacing + bodyHeight + imagesHeight;
+    int previewHeight = 0;
+    const PreviewCard card = previewCard(option, index);
+    if (!card.card.isNull()) previewHeight = card.card.height() + (bodyHeight > 0 || imagesHeight > 0 ? IMAGE_GAP : 2);
+    int contentHeight = replyHeight + boldMetrics.height() + spacing + bodyHeight + imagesHeight + previewHeight;
     int messageHeight = std::max(avatarSize + replyHeight, contentHeight) + 2 * padding;
 
     return QSize(option.rect.width(), messageHeight - 4);
@@ -952,6 +1136,14 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             const int image = imageAt(rowOption.rect, index, me->pos());
             if (image >= 0) {
                 emit imageActivated(index, image);
+                return true;
+            }
+
+            // A preview card opens its link, through the same question as any
+            // link whose text is not its address: the title is the sender's word.
+            if (previewCardRect(rowOption.rect, index).contains(me->pos())) {
+                const QVariantMap p = index.data(UiMessageModel::LinkPreviewRole).toMap();
+                emit linkActivated(p.value(QStringLiteral("url")).toString(), p.value(QStringLiteral("title")).toString());
                 return true;
             }
 

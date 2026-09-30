@@ -360,6 +360,49 @@ private:
     QVector<QRect> imageBoxes(const QRect& itemRect, const QModelIndex& index) const;
 
     /**
+     * @struct PreviewCard
+     * @brief A link preview card, laid out at the origin.
+     */
+    struct PreviewCard {
+        QRect       card;         ///< The whole card; null for a message without one.
+        QRect       thumb;        ///< Its picture, inside the card; null for none.
+        QString     url;          ///< Where it goes.
+        QString     titleText;    ///< The title as the sender gave it, for the "open link?" question.
+        QString     site;         ///< The site line, elided.
+        QStringList title;        ///< The title, at most two lines.
+        QStringList description;  ///< The description, at most three lines.
+    };
+
+    /**
+     * @brief Lays out a message's link preview card.
+     * @param option The row's options, for its width and font.
+     * @param index The message.
+     * @return The card at the origin; a null card for none.
+     */
+    PreviewCard previewCard(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /**
+     * @brief Where a message's preview card starts: under its images, or its text.
+     * @param option The row's options.
+     * @param index The message.
+     * @param layout Its laid-out text.
+     * @return The card's top-left corner.
+     */
+    QPoint previewOrigin(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /**
+     * @brief The preview card of a row, where it is on screen.
+     * @param itemRect The row.
+     * @param index The message.
+     * @return The card; null for none.
+     */
+    QRect previewCardRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Paints a message's link preview card. */
+    void paintPreviewCard(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                          const CachedLayout* layout) const;
+
+    /**
      * @brief Where a GIF's star goes.
      * @param box The GIF's box.
      * @return The star's rectangle, in its top-right corner.

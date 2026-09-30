@@ -82,6 +82,39 @@ namespace synapsys::utils::MessageMarkup {
         }
     };
 
+    /**
+     * @struct LinkPreview
+     * @brief The card a message shows for a link, as its sender's client fetched it.
+     *
+     * Only ever what the sender says: readers never contact the site. The
+     * card shows the link's real host, and opening it goes through the usual
+     * "open link?" question, so a title that lies does not get far.
+     */
+    struct LinkPreview {
+        QString url;          ///< The link, https only.
+        QString site;         ///< The site's own name, or its host.
+        QString title;        ///< Its title.
+        QString description;  ///< A line or two about it.
+        QString imageId;      ///< The attachment that is its picture; empty for none.
+
+        /** @return Whether it has what a card needs: a link and something to say about it. */
+        bool isValid() const { return !url.isEmpty() && (!title.isEmpty() || !description.isEmpty()); }
+
+        /** @brief Equal when every field is. */
+        bool operator==(const LinkPreview& o) const {
+            return url == o.url && site == o.site && title == o.title && description == o.description && imageId == o.imageId;
+        }
+    };
+
+    /** @brief Longest link a preview carries. */
+    inline constexpr int kPreviewUrlMax = 2048;
+    /** @brief Longest site name. */
+    inline constexpr int kPreviewSiteMax = 100;
+    /** @brief Longest title. */
+    inline constexpr int kPreviewTitleMax = 200;
+    /** @brief Longest description. */
+    inline constexpr int kPreviewDescriptionMax = 300;
+
     /** @brief Resolves a user id to the name to show; the caller supplies any fallback. */
     using NameForId = std::function<QString(quint64)>;
 
@@ -133,6 +166,37 @@ namespace synapsys::utils::MessageMarkup {
      * @return The combined text.
      */
     QString withAttachments(const QVector<Attachment>& attachments, const QString& body);
+
+    /**
+     * @brief Puts a link preview in front of a body.
+     *
+     * Goes inside withAttachments(), so the order is reply header, images,
+     * preview, then what was typed. Fields are cut to their limits; a preview
+     * that is not valid, or not https, is left out.
+     *
+     * @param preview The preview.
+     * @param body The text after it.
+     * @return The combined text.
+     */
+    QString withLinkPreview(const LinkPreview& preview, const QString& body);
+
+    /**
+     * @brief The link preview a message carries.
+     * @param text The message text, markup included.
+     * @return The preview; invalid if there is none or it does not parse.
+     */
+    LinkPreview linkPreview(const QString& text);
+
+    /**
+     * @brief The first link worth a preview in what was typed.
+     *
+     * An https link outside code, with trailing punctuation that belongs to
+     * the sentence taken off.
+     *
+     * @param body What was typed.
+     * @return The link, empty for none.
+     */
+    QString firstPreviewableLink(const QString& body);
 
     /**
      * @brief Puts a reply header in front of a body.

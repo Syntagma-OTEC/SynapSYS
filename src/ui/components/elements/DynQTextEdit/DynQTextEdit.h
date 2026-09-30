@@ -16,6 +16,7 @@
 #include <functional>
 
 class AttachmentTray;
+class QFrame;
 class EmojiPicker;
 class QListWidget;
 class MarkdownHighlighter;
@@ -102,6 +103,17 @@ public:
     void refreshAttachmentTray();
 
     /**
+     * @brief Shows the preview card for the link being written, above the text.
+     * @param site The site's name.
+     * @param title The page's title, or a line saying it is being fetched.
+     * @param thumb Its picture, null for none.
+     */
+    void setLinkPreview(const QString& site, const QString& title, const QPixmap& thumb);
+
+    /** @brief Takes the preview card away. */
+    void clearLinkPreview();
+
+    /**
      * @brief Offers or withholds attaching, such as while a message is being edited.
      * @param enabled Whether images can be attached.
      */
@@ -125,6 +137,9 @@ signals:
 
     /** @brief The banner's close button was clicked. */
     void bannerDismissed();
+
+    /** @brief The link preview card's close button was clicked. */
+    void linkPreviewDismissed();
 
     /** @brief The attach button was clicked. */
     void attachButtonClicked();
@@ -246,6 +261,25 @@ private:
 
     /** @brief Whether the tray is showing, and so takes up room. */
     bool trayShown() const;
+
+    /** @brief The link preview card, between the tray and the text. */
+    QFrame* previewBar_ = nullptr;
+    QLabel* previewThumb_ = nullptr;
+    QLabel* previewSite_ = nullptr;
+    QLabel* previewTitle_ = nullptr;
+    QToolButton* previewClose_ = nullptr;
+
+    /** @brief Whether the preview card is showing, tracked for the same reason as the banner. */
+    bool previewShown_ = false;
+
+    /** @brief The card's title in full, elided to the card's width whenever it is laid out. */
+    QString previewTitleText_;
+
+    /** @brief Height reserved for the preview card, in pixels. */
+    static constexpr int kLinkPreviewHeight = 46;
+
+    /** @return Room above the text taken by the banner, the tray and the preview card. */
+    int overlayHeight() const;
 
     /**
      * @brief One of the composer's glyphs, in the palette's text colour.

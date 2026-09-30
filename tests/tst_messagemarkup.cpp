@@ -179,6 +179,58 @@ private slots:
         QCOMPARE(MessageMarkup::mentionedRoles(QStringLiteral("<@&4> <@&9> <@&4> <@4>")), (QVector<quint64>{ 4, 9 }));
     }
 
+    void aLinkPreviewRoundTripsBehindTheImages() {
+        MessageMarkup::LinkPreview p;
+        p.url = QStringLiteral("https://example.org/a:b?c=1&d=<2>");
+        p.site = QStringLiteral("Example: The Site");
+        p.title = QStringLiteral("A title > with: colons");
+        p.description = QStringLiteral("Line one\nline two\x01");
+        p.imageId = QStringLiteral("0123456789abcdef0123456789abcdef");
+        const QString text = MessageMarkup::withReply(QStringLiteral("5"), MessageMarkup::withLinkPreview(p, QStringLiteral("see https://example.org")));
+        const MessageMarkup::LinkPreview back = MessageMarkup::linkPreview(text);
+        QCOMPARE(back.url, p.url);
+        QCOMPARE(back.site, p.site);
+        QCOMPARE(back.title, p.title);
+        // Control characters go, and the lines are joined into one.
+        QCOMPARE(back.description, QStringLiteral("Line one line two"));
+        QCOMPARE(back.imageId, p.imageId);
+        // The token is not part of what was typed.
+        QCOMPARE(MessageMarkup::body(text), QStringLiteral("see https://example.org"));
+        QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("5"));
+    }
+
+    void aLinkPreviewIsCutAndOnlyForHttps() {
+        MessageMarkup::LinkPreview p;
+        p.url = QStringLiteral("http://example.org");
+        p.title = QStringLiteral("t");
+        QCOMPARE(MessageMarkup::withLinkPreview(p, QStringLiteral("x")), QStringLiteral("x"));
+        p.url = QStringLiteral("javascript:alert(1)");
+        QCOMPARE(MessageMarkup::withLinkPreview(p, QStringLiteral("x")), QStringLiteral("x"));
+        p.url = QStringLiteral("https://example.org");
+        p.title = QString(500, QLatin1Char('t'));
+        p.imageId = QStringLiteral("not an id");
+        const auto back = MessageMarkup::linkPreview(MessageMarkup::withLinkPreview(p, QStringLiteral("x")));
+        QCOMPARE(back.title.size(), MessageMarkup::kPreviewTitleMax);
+        QVERIFY(back.imageId.isEmpty());
+        // A preview with nothing to say is no preview.
+        p.title.clear();
+        QVERIFY(!MessageMarkup::linkPreview(MessageMarkup::withLinkPreview(p, QStringLiteral("x"))).isValid());
+        // A forged token with an http link is refused on the way in too.
+        QVERIFY(!MessageMarkup::linkPreview(QStringLiteral("<link:http%3A%2F%2Fexample.org::t::>x")).isValid());
+    }
+
+    void theFirstPreviewableLinkIsHttpsAndOutsideCode() {
+        QCOMPARE(MessageMarkup::firstPreviewableLink(QStringLiteral("look (https://example.org/a_(b)) now.")),
+                 QStringLiteral("https://example.org/a_(b)"));
+        QCOMPARE(MessageMarkup::firstPreviewableLink(QStringLiteral("see https://example.org/page.")),
+                 QStringLiteral("https://example.org/page"));
+        QCOMPARE(MessageMarkup::firstPreviewableLink(QStringLiteral("<https://example.org/x>")), QStringLiteral("https://example.org/x"));
+        QCOMPARE(MessageMarkup::firstPreviewableLink(QStringLiteral("[text](https://example.org/y)")), QStringLiteral("https://example.org/y"));
+        QVERIFY(MessageMarkup::firstPreviewableLink(QStringLiteral("http://example.org")).isEmpty());
+        QVERIFY(MessageMarkup::firstPreviewableLink(QStringLiteral("`https://example.org` and\n```\nhttps://example.net\n```")).isEmpty());
+        QVERIFY(MessageMarkup::firstPreviewableLink(QStringLiteral("xhttps://example.org")).isEmpty());
+    }
+
     void anAttachmentNameIsAFileNameAndNothingMore() {
         // Written by whoever sent the message, and put in front of the saver
         // as the suggested name: no directories, nothing hidden or special.

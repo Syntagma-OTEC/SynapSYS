@@ -220,6 +220,10 @@ private:
     QCheckBox* notifyText_        = nullptr;
     QLabel*    notifyNote_        = nullptr;
 
+    QGroupBox* previewGroup_      = nullptr;
+    QCheckBox* previewEnabled_    = nullptr;
+    QLabel*    previewNote_       = nullptr;
+
     /** @brief Refreshes the date and time example line. */
     void refreshDisplayPreview();
 

@@ -20,9 +20,12 @@
 #include "src/ui/components/elements/GifPicker/GifPicker.h"
 
 #include <QHash>
+#include <QSet>
+
+class QTimer;
 
 namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; class AttachmentTransfer; class GifService; }
+namespace synapsys::network { class SocketManager; class AttachmentTransfer; class GifService; class LinkPreviewFetcher; }
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -177,7 +180,7 @@ private:
      * @param images The images it names, kept locally once it has gone.
      * @return false if it could not be sent; the user has been told.
      */
-    bool deliver(const QString& content, ComposerAttachments* images);
+    bool deliver(const QString& content, ComposerAttachments* images, ComposerAttachments* previewImage = nullptr);
 
     /** @brief Opens the GIF picker above the composer. */
     void openGifPicker(QWidget* anchor);
@@ -234,11 +237,59 @@ private:
      * @param typed The composer's text.
      * @param replyRef The parent's id, empty if this is not a reply.
      * @param replyPing The parent's author to mention, 0 for none.
-     * @param attachments The images it carries.
+     * @param attachments The images it carries, a preview's picture included.
+     * @param preview The link preview it carries; invalid for none.
      * @return The message text, markup included.
      */
     QString composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
-                            const QVector<utils::MessageMarkup::Attachment>& attachments) const;
+                            const QVector<utils::MessageMarkup::Attachment>& attachments,
+                            const utils::MessageMarkup::LinkPreview& preview = {}) const;
+
+    // --- Link previews: fetched by the sender, carried in the message ---
+
+    /** @return Whether a link typed here gets a preview: the setting, and not in an ephemeral DM or an edit. */
+    bool previewsAllowedHere() const;
+
+    /** @brief Looks at what is typed and fetches, keeps or drops the preview. */
+    void refreshLinkPreview();
+
+    /**
+     * @brief Forgets the preview being shown.
+     * @param releaseImage Whether its uploaded picture is given back to the server.
+     */
+    void clearLinkPreview(bool releaseImage);
+
+    /** @brief Shows the preview as it stands in the composer's card. */
+    void showLinkPreview();
+
+    /**
+     * @brief The preview to send with what is typed, and its picture if that is ready.
+     * @param typed What is being sent.
+     * @param image Receives the picture's attachment when there is one to send.
+     * @return The preview; invalid when there is none or it no longer matches the text.
+     */
+    utils::MessageMarkup::LinkPreview previewForSend(const QString& typed, utils::MessageMarkup::Attachment* image) const;
+
+    /** @brief Fetches what previews show. */
+    network::LinkPreviewFetcher* previewFetcher_ = nullptr;
+
+    /** @brief The preview's picture on its way up; no tray, and no complaints if it fails. */
+    ComposerAttachments* previewImage_ = nullptr;
+
+    /** @brief Waits for typing to pause before a link is looked at. */
+    QTimer* previewDebounce_ = nullptr;
+
+    /** @brief The link the preview is for, fetched or being fetched; empty for none. */
+    QString previewLink_;
+
+    /** @brief The preview once it has come; invalid while it is being fetched. */
+    utils::MessageMarkup::LinkPreview preview_;
+
+    /** @brief Links whose preview was taken off, which are not fetched again in this message. */
+    QSet<QString> dismissedLinks_;
+
+    /** @brief The preview of the message being edited, kept while its link stays in the text. */
+    utils::MessageMarkup::LinkPreview editingPreview_;
 };
 
 } // namespace synapsys::controller

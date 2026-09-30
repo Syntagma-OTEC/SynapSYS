@@ -6,6 +6,7 @@
 #include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/NotificationPrefs.h"
+#include "src/utils/LinkPreviewPrefs.h"
 #include "src/theme/ThemeManager.h"
 #include "src/i18n/TranslationManager.h"
 
@@ -100,6 +101,9 @@ void EditProfileDialog::retranslate() {
     notifyDms_->setText(tr("label.notifyDirectMessages"));
     notifyText_->setText(tr("label.notifyShowText"));
     notifyNote_->setText(tr("label.notifyNote"));
+    previewGroup_->setTitle(tr("label.groupLinkPreviews"));
+    previewEnabled_->setText(tr("label.linkPreviewsEnabled"));
+    previewNote_->setText(tr("label.linkPreviewsNote"));
     refreshDisplayPreview();
     ui->usernameLineEdit->setPlaceholderText(currentUser.username());
 }
@@ -330,6 +334,20 @@ void EditProfileDialog::addDisplayTab() {
     connect(notifyDms_,      &QCheckBox::toggled, this, [](bool on) { Prefs::setDirectMessages(on); });
     connect(notifyText_,     &QCheckBox::toggled, this, [](bool on) { Prefs::setShowText(on); });
     outer->addWidget(notifyGroup_);
+
+    // Link previews: fetched by this device for the links it sends, never by readers.
+    namespace PreviewPrefs = synapsys::utils::LinkPreviewPrefs;
+    previewGroup_ = new QGroupBox(tr("label.groupLinkPreviews"), displayTab_);
+    auto* previews = new QVBoxLayout(previewGroup_);
+    previewEnabled_ = new QCheckBox(tr("label.linkPreviewsEnabled"), previewGroup_);
+    previewEnabled_->setChecked(PreviewPrefs::enabled());
+    previewNote_ = new QLabel(tr("label.linkPreviewsNote"), previewGroup_);
+    previewNote_->setObjectName("memberNote");
+    previewNote_->setWordWrap(true);
+    previews->addWidget(previewEnabled_);
+    previews->addWidget(previewNote_);
+    connect(previewEnabled_, &QCheckBox::toggled, this, [](bool on) { PreviewPrefs::setEnabled(on); });
+    outer->addWidget(previewGroup_);
 
     outer->addStretch(1);
 

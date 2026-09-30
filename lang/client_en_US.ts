@@ -461,6 +461,10 @@
             <source>tooltip.emojiPicker</source>
             <translation>Emoji</translation>
         </message>
+        <message>
+            <source>tooltip.removeLinkPreview</source>
+            <translation>Remove the preview</translation>
+        </message>
     </context>
     <context>
         <name>EditProfileDialog</name>
@@ -705,6 +709,18 @@
         <message>
             <source>label.notifyNote</source>
             <translation>Only while the window is not in front. Direct message notifications never show what was written: the desktop keeps notifications outside the encryption.</translation>
+        </message>
+        <message>
+            <source>label.groupLinkPreviews</source>
+            <translation>Link previews</translation>
+        </message>
+        <message>
+            <source>label.linkPreviewsEnabled</source>
+            <translation>Show a preview for links I send</translation>
+        </message>
+        <message>
+            <source>label.linkPreviewsNote</source>
+            <translation>This device fetches the preview when you paste a link, so only you contact the site; whoever reads the message sees what you sent and never loads the page. Never in ephemeral conversations.</translation>
         </message>
     </context>
     <context>
@@ -2298,6 +2314,13 @@ Open it in your browser?</translation>
         <message>
             <source>label.notificationOpen</source>
             <translation>Open</translation>
+        </message>
+    </context>
+    <context>
+        <name>ComposerController</name>
+        <message>
+            <source>label.fetchingLinkPreview</source>
+            <translation>Fetching preview…</translation>
         </message>
     </context>
 </TS>

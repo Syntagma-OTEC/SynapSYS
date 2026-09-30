@@ -1,4 +1,7 @@
 #include "DynQTextEdit.h"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QFrame>
 #include "AttachmentTray.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
@@ -102,6 +105,37 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     bannerClose->hide();
     connect(bannerClose, &QToolButton::clicked, this, &DynQTextEdit::bannerDismissed);
 
+    // The link preview card: what the message will show for its link, removable.
+    previewBar_ = new QFrame(this);
+    previewBar_->setObjectName("linkPreviewBar");
+    previewBar_->setAttribute(Qt::WA_StyledBackground, true);
+    auto* previewRow = new QHBoxLayout(previewBar_);
+    previewRow->setContentsMargins(10, 4, 4, 4);
+    previewRow->setSpacing(8);
+    previewThumb_ = new QLabel(previewBar_);
+    previewThumb_->setFixedSize(kLinkPreviewHeight - 10, kLinkPreviewHeight - 10);
+    previewThumb_->setScaledContents(true);
+    auto* previewText = new QVBoxLayout;
+    previewText->setSpacing(0);
+    previewSite_ = new QLabel(previewBar_);
+    previewSite_->setObjectName("linkPreviewSite");
+    previewTitle_ = new QLabel(previewBar_);
+    previewTitle_->setObjectName("linkPreviewTitle");
+    previewText->addWidget(previewSite_);
+    previewText->addWidget(previewTitle_);
+    previewClose_ = new QToolButton(previewBar_);
+    previewClose_->setObjectName("linkPreviewClose");
+    previewClose_->setText(QStringLiteral("\u2715"));
+    previewClose_->setToolTip(tr("tooltip.removeLinkPreview"));
+    previewClose_->setAutoRaise(true);
+    previewClose_->setFocusPolicy(Qt::NoFocus);
+    previewClose_->setCursor(Qt::PointingHandCursor);
+    previewRow->addWidget(previewThumb_);
+    previewRow->addLayout(previewText, 1);
+    previewRow->addWidget(previewClose_, 0, Qt::AlignTop);
+    previewBar_->hide();
+    connect(previewClose_, &QToolButton::clicked, this, &DynQTextEdit::linkPreviewDismissed);
+
     replyMentionToggle = new QToolButton(this);
     replyMentionToggle->setObjectName("replyMentionToggle");
     replyMentionToggle->setCheckable(true);
@@ -142,7 +176,7 @@ QSize DynQTextEdit::sizeHint() const {
     // The banner is added to every bound, the floor included. Leaving it out of
     // the floor let the text area collapse to a fraction of a line while an edit
     // was in progress, which is the one time the box has the least room anyway.
-    const int banner = (bannerShown() ? kEditBannerHeight : 0) + (trayShown() ? AttachmentTray::kHeight : 0);
+    const int banner = overlayHeight();
     const int h = document()->size().height() + 12 + banner;
     return QSize(width(), qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
@@ -156,9 +190,37 @@ bool DynQTextEdit::trayShown() const {
     return tray_ && !tray_->isEmpty();
 }
 
+int DynQTextEdit::overlayHeight() const {
+    return (bannerShown() ? kEditBannerHeight : 0) + (trayShown() ? AttachmentTray::kHeight : 0)
+         + (previewShown_ ? kLinkPreviewHeight : 0);
+}
+
+void DynQTextEdit::setLinkPreview(const QString& site, const QString& title, const QPixmap& thumb) {
+    previewSite_->setText(site);
+    previewTitleText_ = title;
+    previewTitle_->setToolTip(title);
+    previewThumb_->setPixmap(thumb);
+    previewThumb_->setVisible(!thumb.isNull());
+    previewShown_ = true;
+    previewBar_->show();
+    layoutOverlays();
+    updateGeometry();
+    emit geometryAdjusted();
+}
+
+void DynQTextEdit::clearLinkPreview() {
+    if (!previewShown_) return;
+    previewShown_ = false;
+    previewBar_->hide();
+    layoutOverlays();
+    updateGeometry();
+    emit geometryAdjusted();
+}
+
 void DynQTextEdit::layoutOverlays() {
     const int bannerTop = bannerShown() ? kEditBannerHeight : 0;
-    const int top = bannerTop + (trayShown() ? AttachmentTray::kHeight : 0);
+    const int trayBottom = bannerTop + (trayShown() ? AttachmentTray::kHeight : 0);
+    const int top = overlayHeight();
     const int left = attachButton_->isHidden() ? 0 : attachButton_->width() + kEmojiGap * 2;
 
     // Compared before setting: setViewportMargins relays out the scroll area,
@@ -184,6 +246,12 @@ void DynQTextEdit::layoutOverlays() {
 
     tray_->setVisible(trayShown());
     if (trayShown()) tray_->setGeometry(1, bannerTop + 1, width() - 2, AttachmentTray::kHeight - 1);
+    if (previewShown_) {
+        previewBar_->setGeometry(1, trayBottom + 1, width() - 2, kLinkPreviewHeight - 1);
+        // Elided to what is left beside the picture and the close button.
+        const int room = width() - 2 - 14 - (previewThumb_->isHidden() ? 0 : previewThumb_->width() + 8) - previewClose_->sizeHint().width() - 8;
+        previewTitle_->setText(previewTitle_->fontMetrics().elidedText(previewTitleText_, Qt::ElideRight, std::max(40, room)));
+    }
 
     if (bannerShown()) {
         const int closeSize = kEditBannerHeight - 4;

@@ -52,6 +52,8 @@ public:
         AuthorRoleRole,                     ///< The sender's role name.
         MentionEveryoneRole,                ///< Whether the sender could ping everyone when it was sent.
         MentionRolesRole,                   ///< The roles it may ping, as a QVector<quint64>; see Message::mentionRoles().
+        LinkPreviewRole,                    ///< Its link preview as a QVariantMap (url, site, title, description); empty for none.
+        LinkPreviewImageRole,               ///< The preview's picture, as a QVariant of Attachment; invalid for none.
         AuthorColorRole,                    ///< The sender's top role colour as a QColor, invalid for none.
         UserIdRole,                         ///< The sender's user id.
         BodyRole,                           ///< The Markdown as typed, reply header removed.
@@ -301,7 +303,9 @@ private:
         QString replyRef;           ///< The parent's id, empty if not a reply.
         QString body;               ///< The text after the reply header and images.
         bool    mentionsMe = false; ///< Whether it mentions ownUserId_.
-        QVector<synapsys::utils::MessageMarkup::Attachment> attachments; ///< Its images.
+        QVector<synapsys::utils::MessageMarkup::Attachment> attachments; ///< Its images, the preview's picture left out.
+        synapsys::utils::MessageMarkup::LinkPreview preview;             ///< Its link preview; invalid for none.
+        synapsys::utils::MessageMarkup::Attachment previewImage;         ///< The preview's picture; empty id for none.
     };
 
     /** @brief Markup per message, keyed by id and content so an edit cannot hit a stale entry. */
@@ -359,3 +363,4 @@ private:
 };
 
 Q_DECLARE_METATYPE(QVector<synapsys::utils::MessageMarkup::Attachment>)
+Q_DECLARE_METATYPE(synapsys::utils::MessageMarkup::Attachment)

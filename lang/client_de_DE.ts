@@ -461,6 +461,10 @@
             <source>tooltip.emojiPicker</source>
             <translation>Emoji</translation>
         </message>
+        <message>
+            <source>tooltip.removeLinkPreview</source>
+            <translation>Vorschau entfernen</translation>
+        </message>
     </context>
     <context>
         <name>EditProfileDialog</name>
@@ -705,6 +709,18 @@
         <message>
             <source>label.notifyNote</source>
             <translation>Nur solange das Fenster nicht im Vordergrund ist. Benachrichtigungen zu Direktnachrichten zeigen nie, was geschrieben wurde: Der Desktop speichert Benachrichtigungen außerhalb der Verschlüsselung.</translation>
+        </message>
+        <message>
+            <source>label.groupLinkPreviews</source>
+            <translation>Linkvorschauen</translation>
+        </message>
+        <message>
+            <source>label.linkPreviewsEnabled</source>
+            <translation>Vorschau für Links anzeigen, die ich sende</translation>
+        </message>
+        <message>
+            <source>label.linkPreviewsNote</source>
+            <translation>Dieses Gerät lädt die Vorschau, wenn du einen Link einfügst, also nimmst nur du Kontakt zur Seite auf; wer die Nachricht liest, sieht, was du gesendet hast, und lädt die Seite nie. Nie in flüchtigen Unterhaltungen.</translation>
         </message>
     </context>
     <context>
@@ -2298,6 +2314,13 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.notificationOpen</source>
             <translation>Öffnen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ComposerController</name>
+        <message>
+            <source>label.fetchingLinkPreview</source>
+            <translation>Vorschau wird geladen…</translation>
         </message>
     </context>
 </TS>

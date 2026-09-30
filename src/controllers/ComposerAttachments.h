@@ -51,7 +51,8 @@ namespace synapsys::controller {
          * @param editor The composer, whose tray shows the images; null for images
          *        sent on their own at once, such as a picked GIF, with no tray.
          * @param transfer Uploads go through this.
-         * @param prompts Tells the user when an image cannot be taken.
+         * @param prompts Tells the user when an image cannot be taken; null to say nothing,
+         *        as for a link preview's picture, which is simply left out.
          * @param parent Owner.
          */
         ComposerAttachments(DynQTextEdit* editor, network::AttachmentTransfer* transfer,
@@ -71,6 +72,9 @@ namespace synapsys::controller {
          * @param dmPeerId The DM peer it goes to, empty for the current channel.
          */
         void addData(const QByteArray& bytes, const QString& name, const QString& dmPeerId);
+
+        /** @return The first image's thumbnail, once it is prepared; null before. */
+        QPixmap firstThumb() const { return items_.isEmpty() ? QPixmap() : items_.first().thumb; }
 
         /** @return Whether nothing is attached. */
         bool isEmpty() const { return items_.isEmpty(); }
@@ -109,6 +113,9 @@ namespace synapsys::controller {
     signals:
         /** @brief The last attached image has finished uploading. */
         void allUploaded();
+
+        /** @brief An image was prepared, so its thumbnail can be shown. */
+        void imagePrepared();
 
         /**
          * @brief An image could not be uploaded, or not prepared.

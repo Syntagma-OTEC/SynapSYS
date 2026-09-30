@@ -20,6 +20,15 @@ namespace {
         return re;
     }
 
+    // <link:url:site:title:description:imageId>, each field percent-encoded, so
+    // none can contain ':' or '>'. Sits after the images, before the body.
+    const QRegularExpression& linkToken() {
+        static const QRegularExpression re(QStringLiteral(
+            "<link:([A-Za-z0-9%._~-]{1,6200}):([A-Za-z0-9%._~-]{0,300}):([A-Za-z0-9%._~-]{0,1800}):"
+            "([A-Za-z0-9%._~-]{0,2700}):([0-9a-f]{32})?>"));
+        return re;
+    }
+
     // Where the image tokens start, and every token from there on.
     int imagesStart(const QString& text) {
         const QRegularExpressionMatch m = replyHeader().match(text);
@@ -74,8 +83,82 @@ quint64 replyPing(const QString& text) {
     return m.hasMatch() ? m.captured(2).toULongLong() : 0;
 }
 
+namespace {
+    // Where the body begins: after the reply header, the images and a preview.
+    int bodyStart(const QString& text) {
+        const int pos = eachImageToken(text, [](const QRegularExpressionMatch&) {});
+        const QRegularExpressionMatch m = linkToken().match(text, pos, QRegularExpression::NormalMatch,
+                                                            QRegularExpression::AnchorAtOffsetMatchOption);
+        return m.hasMatch() ? static_cast<int>(m.capturedEnd(0)) : pos;
+    }
+
+    QString encodeField(const QString& value, int max) {
+        QString v = value;
+        v.replace(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")), QStringLiteral(" "));
+        return QString::fromLatin1(QUrl::toPercentEncoding(v.simplified().left(max)));
+    }
+
+    QString decodeField(const QString& value, int max) {
+        QString v = QUrl::fromPercentEncoding(value.toLatin1());
+        v.replace(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")), QStringLiteral(" "));
+        return v.simplified().left(max);
+    }
+
+    bool isHttpsLink(const QString& link) {
+        const QUrl url(link);
+        return url.isValid() && url.scheme() == QLatin1String("https") && !url.host().isEmpty();
+    }
+}
+
 QString body(const QString& text) {
-    return text.mid(eachImageToken(text, [](const QRegularExpressionMatch&) {}));
+    return text.mid(bodyStart(text));
+}
+
+QString withLinkPreview(const LinkPreview& preview, const QString& body) {
+    if (!preview.isValid() || preview.url.size() > kPreviewUrlMax || !isHttpsLink(preview.url)) return body;
+    static const QRegularExpression imageId(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+    return QStringLiteral("<link:%1:%2:%3:%4:%5>")
+               .arg(QString::fromLatin1(QUrl::toPercentEncoding(preview.url)),
+                    encodeField(preview.site, kPreviewSiteMax),
+                    encodeField(preview.title, kPreviewTitleMax),
+                    encodeField(preview.description, kPreviewDescriptionMax),
+                    imageId.match(preview.imageId).hasMatch() ? preview.imageId : QString())
+           + body;
+}
+
+LinkPreview linkPreview(const QString& text) {
+    const int pos = eachImageToken(text, [](const QRegularExpressionMatch&) {});
+    const QRegularExpressionMatch m = linkToken().match(text, pos, QRegularExpression::NormalMatch,
+                                                        QRegularExpression::AnchorAtOffsetMatchOption);
+    if (!m.hasMatch()) return {};
+    LinkPreview p;
+    p.url = QUrl::fromPercentEncoding(m.captured(1).toLatin1());
+    if (p.url.size() > kPreviewUrlMax || !isHttpsLink(p.url)) return {};
+    p.site = decodeField(m.captured(2), kPreviewSiteMax);
+    p.title = decodeField(m.captured(3), kPreviewTitleMax);
+    p.description = decodeField(m.captured(4), kPreviewDescriptionMax);
+    p.imageId = m.captured(5);
+    return p.isValid() ? p : LinkPreview{};
+}
+
+QString firstPreviewableLink(const QString& body) {
+    // Code is left out: a link in a snippet is part of the snippet.
+    QString plain = body;
+    static const QRegularExpression fenced(QStringLiteral("```.*?(```|\\z)"), QRegularExpression::DotMatchesEverythingOption);
+    static const QRegularExpression inlineCode(QStringLiteral("`[^`\\n]*`"));
+    plain.replace(fenced, QStringLiteral(" "));
+    plain.replace(inlineCode, QStringLiteral(" "));
+
+    static const QRegularExpression link(QStringLiteral("(?<![A-Za-z0-9])https://[^\\s<>\"'`]+"), QRegularExpression::CaseInsensitiveOption);
+    auto it = link.globalMatch(plain);
+    while (it.hasNext()) {
+        QString candidate = it.next().captured(0);
+        // A sentence's punctuation is not the link's, nor an unbalanced bracket.
+        while (!candidate.isEmpty() && QStringLiteral(".,;:!?*_~").contains(candidate.back())) candidate.chop(1);
+        if (candidate.endsWith(QLatin1Char(')')) && candidate.count(QLatin1Char('(')) < candidate.count(QLatin1Char(')'))) candidate.chop(1);
+        if (candidate.size() <= kPreviewUrlMax && isHttpsLink(candidate)) return candidate;
+    }
+    return QString();
 }
 
 QString safeFileName(const QString& name) {
