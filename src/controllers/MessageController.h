@@ -158,6 +158,12 @@ namespace synapsys::controller {
          */
         void gifSearchAvailable(bool available);
 
+        /**
+         * @brief The server said at login how large a file it takes.
+         * @param bytes The limit.
+         */
+        void attachmentLimitReceived(qint64 bytes);
+
         /** @brief Pictures fetched by hash were stored; whatever shows one by hash can re-read it. */
         void imagesStored();
 

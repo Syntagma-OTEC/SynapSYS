@@ -281,6 +281,82 @@ private slots:
         QCOMPARE(MessageMarkup::attachments(MessageMarkup::toggleTask(text, 0)), (QVector<MessageMarkup::Attachment>{ a, b }));
     }
 
+    void filesAndVideosRoundTripBetweenTheImagesAndThePreview() {
+        MessageMarkup::Attachment poster;
+        poster.id = QStringLiteral("0123456789abcdef0123456789abcdef");
+        poster.key = QByteArray(32, '\x11');
+        poster.type = QStringLiteral("jpeg");
+        poster.width = 640;
+        poster.height = 360;
+        poster.bytes = 20000;
+
+        MessageMarkup::FileAttachment video;
+        video.kind = MessageMarkup::FileAttachment::Kind::Video;
+        video.id = QStringLiteral("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        video.key = QByteArray(32, '\x22');
+        video.bytes = 24ll * 1024 * 1024;
+        video.name = QStringLiteral("Urlaub: Tag 1 > Tag 2.mp4");
+        video.width = 1920;
+        video.height = 1080;
+        video.durationMs = 83450;
+        video.posterId = poster.id;
+
+        MessageMarkup::FileAttachment file;
+        file.id = QStringLiteral("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        file.key = QByteArray(32, '\x33');
+        file.bytes = 5ll * 1024 * 1024 * 1024;   // past 32 bits, as an operator may allow
+        file.name = QStringLiteral("Bericht ä.pdf");
+
+        MessageMarkup::LinkPreview p;
+        p.url = QStringLiteral("https://example.org");
+        p.title = QStringLiteral("t");
+
+        const QString text = MessageMarkup::withReply(QStringLiteral("9"), MessageMarkup::withAttachments({ poster },
+            MessageMarkup::withFiles({ video, file }, MessageMarkup::withLinkPreview(p, QStringLiteral("- [ ] watch")))));
+        QCOMPARE(MessageMarkup::files(text), (QVector<MessageMarkup::FileAttachment>{ video, file }));
+        QCOMPARE(MessageMarkup::attachments(text), (QVector<MessageMarkup::Attachment>{ poster }));
+        QVERIFY(MessageMarkup::linkPreview(text).isValid());
+        QCOMPARE(MessageMarkup::body(text), QStringLiteral("- [ ] watch"));
+        QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("9"));
+        QCOMPARE(MessageMarkup::taskCount(text), 1);
+        QCOMPARE(MessageMarkup::files(MessageMarkup::toggleTask(text, 0)), (QVector<MessageMarkup::FileAttachment>{ video, file }));
+
+        // A video need not have a poster.
+        video.posterId.clear();
+        QCOMPARE(MessageMarkup::files(MessageMarkup::withFiles({ video }, QString())), (QVector<MessageMarkup::FileAttachment>{ video }));
+    }
+
+    void aFileNameIsSafeAndKeepsItsExtension() {
+        MessageMarkup::FileAttachment f;
+        f.id = QStringLiteral("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        f.key = QByteArray(32, '\x33');
+        f.bytes = 10;
+        f.name = QStringLiteral("../../.local/bin/") + QString(300, QLatin1Char('x')) + QStringLiteral(".tar.gz");
+        const auto back = MessageMarkup::files(MessageMarkup::withFiles({ f }, QString()));
+        QCOMPARE(back.size(), 1);
+        QCOMPARE(back[0].name.size(), MessageMarkup::kFileNameMax);
+        QVERIFY(back[0].name.endsWith(QStringLiteral("x.gz")));
+        QVERIFY(!back[0].name.contains(QLatin1Char('/')));
+        QCOMPARE(MessageMarkup::safeFileName(QString(100, QLatin1Char('n')) + QStringLiteral(".png")).size(), 64);
+        QVERIFY(MessageMarkup::safeFileName(QString(100, QLatin1Char('n')) + QStringLiteral(".png")).endsWith(QStringLiteral(".png")));
+    }
+
+    void onlyWellFormedFilesAfterTheImagesCount() {
+        const QString key(43, QLatin1Char('A'));
+        const QString file = QStringLiteral("<file:0123456789abcdef0123456789abcdef:%1:300:x.bin>").arg(key);
+        const QString image = QStringLiteral("<img:fedcba9876543210fedcba9876543210:%1:png:10x20:300:x.png>").arg(key);
+        QCOMPARE(MessageMarkup::files(image + file + QStringLiteral("hi")).size(), 1);
+        QCOMPARE(MessageMarkup::body(image + file + QStringLiteral("hi")), QStringLiteral("hi"));
+        // Before an image, or later in the text, it is just text.
+        QCOMPARE(MessageMarkup::files(file + image).size(), 1);
+        QCOMPARE(MessageMarkup::attachments(file + image).size(), 0);
+        QCOMPARE(MessageMarkup::files(QStringLiteral("hi ") + file).size(), 0);
+        QString shortKey = file;
+        shortKey.replace(key, QString(42, QLatin1Char('A')));
+        QCOMPARE(MessageMarkup::files(shortKey).size(), 0);
+        QCOMPARE(MessageMarkup::body(shortKey), shortKey);
+    }
+
     void onlyWellFormedLeadingImagesCount() {
         const QString key(43, QLatin1Char('A'));
         const QString good = QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:10x20:300:x.png>").arg(key);

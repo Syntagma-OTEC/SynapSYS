@@ -80,6 +80,19 @@ private slots:
         QVERIFY(missing.contains(QLatin1String("class=\"missing\"")));
     }
 
+    void filesAreNamedNotCarried() {
+        MessageMarkup::FileAttachment f;
+        f.id = QString(32, QLatin1Char('b'));
+        f.key = QByteArray(32, '\x02');
+        f.bytes = 3 * 1024 * 1024;
+        f.name = QStringLiteral("<i>report.pdf");
+        const QString html = page({ message("1", "bob", MessageMarkup::withFiles({ f }, QStringLiteral("here"))) });
+        QVERIFY(html.contains(QLatin1String("class=\"file\"")));
+        QVERIFY(html.contains(QLatin1String("&lt;i&gt;report.pdf")));
+        QVERIFY(!html.contains(QLatin1String("<i>report")));
+        QVERIFY(html.contains(QLatin1String("label.transcriptFileNotIncluded")) || html.contains(QLatin1String("3.0 MB")));
+    }
+
     void anImageTypeTheAppDoesNotKnowIsNotWritten() {
         const QString text = MessageMarkup::withAttachments({ image("svg+xml") }, QStringLiteral("x"));
         const QString html = page({ message("1", "bob", text) }, [](const MessageMarkup::Attachment&) { return QByteArray("<svg/>"); });

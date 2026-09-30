@@ -79,6 +79,9 @@ public:
      */
     void setDmContext(bool isDm) { isDmContext_ = isDm; }
 
+    /** @return Whether the view is showing a direct message conversation. */
+    bool isDmContext() const { return isDmContext_; }
+
     /**
      * @brief Shows or hides the multi-select checkboxes.
      * @param active true to draw them.
@@ -173,6 +176,27 @@ public:
      * @param attachmentIndex Which of its images.
      */
     void imageActivated(const QModelIndex& index, int attachmentIndex);
+
+    /**
+     * @brief A file or video's Save As button was clicked.
+     * @param index The message.
+     * @param fileIndex Which of its files.
+     */
+    void fileSaveRequested(const QModelIndex& index, int fileIndex);
+
+    /**
+     * @brief The Show in Folder button of a file saved in this session was clicked.
+     * @param index The message.
+     * @param fileIndex Which of its files.
+     */
+    void fileShowRequested(const QModelIndex& index, int fileIndex);
+
+    /**
+     * @brief A video's poster was clicked, to play it.
+     * @param index The message.
+     * @param fileIndex Which of its files.
+     */
+    void videoPlayRequested(const QModelIndex& index, int fileIndex);
 
     /**
      * @brief A multi-select checkbox was clicked.
@@ -360,6 +384,46 @@ private:
     QVector<QRect> imageBoxes(const QRect& itemRect, const QModelIndex& index) const;
 
     /**
+     * @struct FileCard
+     * @brief One file or video card, laid out at the origin.
+     */
+    struct FileCard {
+        QRect card;    ///< The whole card.
+        QRect poster;  ///< A video's picture, which plays it; null for a file.
+        QRect action;  ///< The Save As or Show in Folder button.
+    };
+
+    /**
+     * @brief Lays out a message's file and video cards, one under another.
+     * @param option The row's options, for its width.
+     * @param index The message.
+     * @param height Set to the height they take together.
+     * @return One card per file, at the origin.
+     */
+    QVector<FileCard> fileCards(const QStyleOptionViewItem& option, const QModelIndex& index, int* height) const;
+
+    /**
+     * @brief Where a message's file cards start: under its images, or its text.
+     * @param option The row's options.
+     * @param index The message.
+     * @param layout Its laid-out text.
+     * @return The first card's top-left corner.
+     */
+    QPoint filesOrigin(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /**
+     * @brief A row's file cards, where they are on screen.
+     * @param itemRect The row.
+     * @param index The message.
+     * @return The cards; none if it has not been laid out.
+     */
+    QVector<FileCard> fileCardsOnScreen(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Paints a message's file and video cards. */
+    void paintFiles(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                    const CachedLayout* layout) const;
+
+    /**
      * @struct PreviewCard
      * @brief A link preview card, laid out at the origin.
      */
@@ -382,7 +446,7 @@ private:
     PreviewCard previewCard(const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /**
-     * @brief Where a message's preview card starts: under its images, or its text.
+     * @brief Where a message's preview card starts: under its files, its images, or its text.
      * @param option The row's options.
      * @param index The message.
      * @param layout Its laid-out text.

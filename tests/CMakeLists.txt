@@ -73,6 +73,7 @@ synapsys_add_test(tst_codehighlighter  ${CMAKE_SOURCE_DIR}/src/ui/components/ele
 synapsys_add_test(tst_imageprep        ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp)
 target_link_libraries(tst_imageprep PRIVATE Qt6::Gui)
 synapsys_add_test(tst_attachmentcrypto ${CMAKE_SOURCE_DIR}/src/utils/AttachmentCrypto.cpp)
+synapsys_add_test(tst_filecrypto ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
 # Stands in for the socket itself: AttachmentTransfer only ever calls
 # SocketManager::sendRequest, which the test defines. The headers still need
 # the modules SocketManager.h pulls in.
@@ -119,7 +120,7 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
 # missing - see tests/support/ServerFixture.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    synapsys_add_test(tst_protocol)
+    synapsys_add_test(tst_protocol ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
     target_link_libraries(tst_protocol PRIVATE Qt6::Network Qt6::Sql)
     target_compile_definitions(tst_protocol PRIVATE
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

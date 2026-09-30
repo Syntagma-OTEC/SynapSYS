@@ -1,7 +1,11 @@
 #include "UiController.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/RevealInFolder.h"
+#include "src/ui/components/dialogs/VideoPlayerDialog.h"
+#include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/network/GifFavorites.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -104,6 +108,24 @@ void UiController::setupUiComponents() {
     connect(imageRepaint, &QTimer::timeout, ui->listMessages, [this] { ui->listMessages->viewport()->update(); });
     connect(&synapsys::utils::AttachmentImages::instance(), &synapsys::utils::AttachmentImages::changed,
             imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
+    connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::changed,
+            imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
+
+    // A file's card: saved where the user says, shown in its folder once it
+    // is there, never opened; a video plays in its own window.
+    connect(msgDelegate, &UiMessageDelegate::fileSaveRequested, this, &UiController::saveFileAttachment);
+    connect(msgDelegate, &UiMessageDelegate::fileShowRequested, this, [this](const QModelIndex& index, int i) {
+        const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
+        if (i < 0 || i >= files.size()) return;
+        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+        const QString path = synapsys::utils::AttachmentFiles::instance().statusFor(files[i], delegate->isDmContext()).savedPath;
+        if (!path.isEmpty()) synapsys::utils::revealInFolder(path);
+    });
+    connect(msgDelegate, &UiMessageDelegate::videoPlayRequested, this, &UiController::playVideoAttachment);
+    connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::saveFailed, this, [this](const QString&) {
+        QMessageBox::warning(mainWindow, QCoreApplication::translate("UiController", "messageBox.saveFileFailed.title"),
+                             QCoreApplication::translate("UiController", "messageBox.saveFileFailed.body"));
+    });
 
     channelModel = new QStandardItemModel(this);
     ui->channelTree->setModel(channelModel);
@@ -546,6 +568,24 @@ void UiController::openRolesDialog() {
     connect(rolesDialog_, &RolesDialog::requestRoleManage, this, &UiController::requestRoleManage);
     connect(rolesDialog_, &QObject::destroyed, this, [this] { rolesDialog_ = nullptr; });
     rolesDialog_->show();
+}
+
+void UiController::saveFileAttachment(const QModelIndex& index, int fileIndex) {
+    const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
+    if (fileIndex < 0 || fileIndex >= files.size()) return;
+    auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+    SaveAttachment::ask(mainWindow, files[fileIndex], delegate->isDmContext());
+}
+
+void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) {
+    const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
+    const auto posters = index.data(UiMessageModel::PostersRole).value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
+    if (fileIndex < 0 || fileIndex >= files.size()) return;
+    auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+    auto* player = new VideoPlayerDialog(files[fileIndex],
+                                         fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
+                                         delegate->isDmContext(), mainWindow);
+    player->show();
 }
 
 void UiController::openInviteDialog() {

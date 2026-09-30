@@ -20,8 +20,10 @@ either.
   bio and a button to message them
 - Channels and direct messages behind two tabs in the left column, with your
   own profile at its foot
-- Replies, mentions of people, channels and roles, image attachments and GIF
-  search
+- Replies, mentions of people, channels and roles, images and GIF search
+- Files and videos, 25 MB each unless the server allows more: a file is saved
+  where you choose, a video plays in the app from a poster, and neither is
+  decrypted anywhere else
 - Math: ```` ```math ```` blocks and `` $`...`$ `` inline, GitHub's syntax,
   drawn by MicroTeX in Latin Modern Math
 - Link previews, fetched by the sender only, so readers never contact the site

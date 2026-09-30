@@ -61,7 +61,9 @@ public:
         ReplyRefRole,                       ///< The parent's id, empty if this is not a reply.
         ReplyPreviewRole,                   ///< The parent as a reply preview shows it, as a QVariantMap.
         DaySeparatorRole,                   ///< The label above the first message of a day, empty for the rest.
-        AttachmentsRole                     ///< The images it carries, as a QVector<MessageMarkup::Attachment>.
+        AttachmentsRole,                    ///< The images it carries, as a QVector<MessageMarkup::Attachment>.
+        FilesRole,                          ///< The files and videos it carries, as a QVector<MessageMarkup::FileAttachment>.
+        PostersRole                         ///< Each file's poster, as a QVector<MessageMarkup::Attachment>, an empty id for none.
     };
 
     /**
@@ -307,7 +309,9 @@ private:
         QString replyRef;           ///< The parent's id, empty if not a reply.
         QString body;               ///< The text after the reply header and images.
         bool    mentionsMe = false; ///< Whether it mentions ownUserId_.
-        QVector<synapsys::utils::MessageMarkup::Attachment> attachments; ///< Its images, the preview's picture left out.
+        QVector<synapsys::utils::MessageMarkup::Attachment> attachments; ///< Its images, the preview's picture and posters left out.
+        QVector<synapsys::utils::MessageMarkup::FileAttachment> files;   ///< Its files and videos.
+        QVector<synapsys::utils::MessageMarkup::Attachment> posters;     ///< The poster of each of files, an empty id for none.
         synapsys::utils::MessageMarkup::LinkPreview preview;             ///< Its link preview; invalid for none.
         synapsys::utils::MessageMarkup::Attachment previewImage;         ///< The preview's picture; empty id for none.
     };
@@ -384,3 +388,4 @@ private:
 
 Q_DECLARE_METATYPE(QVector<synapsys::utils::MessageMarkup::Attachment>)
 Q_DECLARE_METATYPE(synapsys::utils::MessageMarkup::Attachment)
+Q_DECLARE_METATYPE(QVector<synapsys::utils::MessageMarkup::FileAttachment>)

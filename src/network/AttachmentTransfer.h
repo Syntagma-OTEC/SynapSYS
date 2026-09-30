@@ -11,6 +11,9 @@
  * because writes happen on the UI thread and a write that had to wait for the
  * network would freeze the window. Downloads are served newest request first,
  * since the image asked for last is the one most likely on screen.
+ *
+ * Images travel through memory. Files and videos, which may be as large as
+ * the server allows, go from disk and to disk a chunk at a time instead.
  */
 
 #pragma once
@@ -21,6 +24,10 @@
 #include <QObject>
 #include <QString>
 #include <QVector>
+
+#include <memory>
+
+class QFile;
 
 namespace synapsys::network {
 
@@ -50,6 +57,15 @@ namespace synapsys::network {
         QString upload(const QByteArray& blob, const QString& toUserId = QString());
 
         /**
+         * @brief Queues an upload of a sealed file on disk, read a chunk at a time.
+         * @param path The sealed file; it must stay where it is until the upload ends.
+         * @param toUserId For a DM file, its recipient; empty for a channel file.
+         * @return A local reference that the signals about this upload carry,
+         *         empty if the file cannot be read.
+         */
+        QString uploadFile(const QString& path, const QString& toUserId = QString());
+
+        /**
          * @brief Stops an upload, and has the server drop what it holds of it.
          * @param ref The upload.
          */
@@ -60,6 +76,26 @@ namespace synapsys::network {
          * @param attachmentId The server's id for it.
          */
         void fetch(const QString& attachmentId);
+
+        /**
+         * @brief Asks for a blob to be written to a file as it arrives, instead of held in memory.
+         *
+         * Asking again while it is on its way does nothing. The file is
+         * deleted again if the download fails.
+         *
+         * @param attachmentId The server's id for it.
+         * @param path Where to write it; replaced if it exists.
+         * @param maxBytes The most the blob may be, from what its message says: the
+         *        server's claims about its size are held to it.
+         */
+        void fetchToFile(const QString& attachmentId, const QString& path, qint64 maxBytes);
+
+        /**
+         * @brief Whether a blob is being fetched or waiting to be.
+         * @param attachmentId The blob.
+         * @return true if so.
+         */
+        bool isFetching(const QString& attachmentId) const;
 
         /**
          * @brief Tells the server a blob is no longer needed there.
@@ -109,6 +145,21 @@ namespace synapsys::network {
         void fetchFinished(const QString& attachmentId, const QByteArray& blob);
 
         /**
+         * @brief A blob asked for with fetchToFile() is on disk, whole.
+         * @param attachmentId The blob.
+         * @param path Where it is, still sealed.
+         */
+        void fetchSaved(const QString& attachmentId, const QString& path);
+
+        /**
+         * @brief More of a blob has arrived.
+         * @param attachmentId The blob.
+         * @param received Bytes so far.
+         * @param total Bytes in all.
+         */
+        void fetchProgress(const QString& attachmentId, qint64 received, qint64 total);
+
+        /**
          * @brief A blob could not be had.
          * @param attachmentId The blob.
          * @param error "NOT_FOUND" if it is gone for good, otherwise why.
@@ -118,7 +169,9 @@ namespace synapsys::network {
     private:
         /** @brief An upload, queued or under way. */
         struct Upload {
-            QByteArray blob;          ///< What is being sent.
+            QByteArray blob;          ///< What is being sent, when it is in memory.
+            std::shared_ptr<QFile> file; ///< Where it is read from, when it is on disk.
+            qint64     size = 0;      ///< Its size, either way.
             QString    toUserId;      ///< DM recipient, empty for a channel.
             QString    attachmentId;  ///< Assigned once the server takes it on.
             int        chunkSize = 0; ///< As the server set it.
@@ -134,7 +187,30 @@ namespace synapsys::network {
             int nextToAsk = 0;
             int received = 0;
             qint64 size = 0;
+            qint64 bytes = 0;             ///< Received so far.
+            QString path;                 ///< For a download to disk, where; empty for one to memory.
+            qint64 maxBytes = 0;          ///< For a download to disk, the most it may be.
+            std::shared_ptr<QFile> out;   ///< For a download to disk, open once its size is known.
         };
+
+        /** @brief Where a download to disk waiting its turn will go. */
+        struct Target {
+            QString path;
+            qint64 maxBytes = 0;
+        };
+
+        /**
+         * @brief Ends a download that went wrong, deleting what it wrote.
+         * @param id The blob.
+         * @param error Why.
+         */
+        void failFetch(const QString& id, const QString& error);
+
+        /**
+         * @brief Takes one chunk of a download.
+         * @return false if the answer is not one it could have been.
+         */
+        bool takeChunk(Fetch& f, int index, const QByteArray& data);
 
         void startUploads();
         void pumpUpload(const QString& ref);
@@ -160,6 +236,7 @@ namespace synapsys::network {
         QHash<QString, QString> refById_;     ///< Active upload ref by attachment id.
         QHash<QString, Fetch> fetches_;       ///< Active downloads by id.
         QVector<QString> fetchQueue_;         ///< Waiting downloads, newest last.
+        QHash<QString, Target> targets_;      ///< Where waiting downloads to disk go, by id.
         int beginsInFlight_ = 0;
         quint64 nextRef_ = 0;
     };

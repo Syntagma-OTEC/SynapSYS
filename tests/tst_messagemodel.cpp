@@ -38,6 +38,42 @@ private slots:
         QDir::setCurrent(dir_.path());
     }
 
+    void aVideosPosterIsInItsCardNotAmongTheImages() {
+        namespace MM = synapsys::utils::MessageMarkup;
+        MM::Attachment poster;
+        poster.id = QString(32, QLatin1Char('a'));
+        poster.key = QByteArray(32, '\x01');
+        poster.type = QStringLiteral("png");
+        poster.width = 640;
+        poster.height = 360;
+        MM::Attachment photo = poster;
+        photo.id = QString(32, QLatin1Char('f'));
+        MM::FileAttachment video;
+        video.kind = MM::FileAttachment::Kind::Video;
+        video.id = QString(32, QLatin1Char('b'));
+        video.key = QByteArray(32, '\x02');
+        video.bytes = 1000;
+        video.posterId = poster.id;
+        MM::FileAttachment file = video;
+        file.kind = MM::FileAttachment::Kind::File;
+        file.id = QString(32, QLatin1Char('c'));
+        file.posterId.clear();
+
+        Message m = message("1", 10, "a");
+        m.setContent(MM::withAttachments({ photo, poster }, MM::withFiles({ video, file }, QStringLiteral("look"))));
+        UiMessageModel model;
+        model.setMessages({ m });
+        const QModelIndex row = model.index(0);
+        const auto images = row.data(UiMessageModel::AttachmentsRole).value<QVector<MM::Attachment>>();
+        const auto files = row.data(UiMessageModel::FilesRole).value<QVector<MM::FileAttachment>>();
+        const auto posters = row.data(UiMessageModel::PostersRole).value<QVector<MM::Attachment>>();
+        QCOMPARE(images, (QVector<MM::Attachment>{ photo }));
+        QCOMPARE(files, (QVector<MM::FileAttachment>{ video, file }));
+        QCOMPARE(posters.size(), 2);
+        QCOMPARE(posters[0], poster);
+        QVERIFY(posters[1].id.isEmpty());
+    }
+
     void deletedMessagesNeverEnterTheList() {
         UiMessageModel model;
         model.setMessages({ message("1", 10, "a"), message("2", 10, "a", true), message("3", 10, "a") });

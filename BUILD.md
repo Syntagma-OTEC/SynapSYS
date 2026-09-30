@@ -18,25 +18,34 @@ Install the dependencies for your distro:
 
 ```bash
 sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev qt6-tools-dev \
-                  qt6-l10n-tools qt6-image-formats-plugins libsodium-dev
+                  qt6-l10n-tools qt6-image-formats-plugins qt6-multimedia-dev \
+                  libsodium-dev
 ```
 
 **Arch / Arch-based (pacman)**
 
 ```bash
-sudo pacman -S --needed cmake ninja qt6-base qt6-svg qt6-tools qt6-imageformats libsodium
+sudo pacman -S --needed cmake ninja qt6-base qt6-svg qt6-tools qt6-imageformats \
+                         qt6-multimedia qt6-multimedia-ffmpeg libsodium
 ```
 
 **Fedora / Fedora-based (dnf)**
 
 ```bash
 sudo dnf install cmake ninja-build qt6-qtbase-devel qt6-qtsvg-devel \
-                  qt6-qttools-devel qt6-qtimageformats libsodium-devel
+                  qt6-qttools-devel qt6-qtimageformats qt6-qtmultimedia-devel \
+                  libsodium-devel
 ```
 
 The image formats package is what reads and writes WebP, which images in
 messages use. It is only needed at runtime; without it, WebP images show as
 unavailable and screenshots are sent as PNG, uncompressed further.
+
+Qt Multimedia plays videos sent in messages, and finds the poster frame of a
+video being sent. Its FFmpeg backend is what does the decoding: on Arch that
+is the separate `qt6-multimedia-ffmpeg` package, elsewhere it comes with the
+multimedia package. Without a backend, videos go as plain files and cannot be
+played in the app, though they can still be saved.
 
 Then configure and build:
 
@@ -72,6 +81,7 @@ pacman -S --needed \
   mingw-w64-x86_64-qt6-svg \
   mingw-w64-x86_64-qt6-tools \
   mingw-w64-x86_64-qt6-imageformats \
+  mingw-w64-x86_64-qt6-multimedia \
   mingw-w64-x86_64-libsodium \
   mingw-w64-x86_64-nsis \
   mingw-w64-x86_64-ntlld

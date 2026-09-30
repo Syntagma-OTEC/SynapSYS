@@ -5,6 +5,7 @@
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/LocalVault.h"
@@ -54,6 +55,7 @@ AppController::AppController(
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
     synapsys::utils::AttachmentImages::instance().setTransfer(attachmentTransfer_);
+    synapsys::utils::AttachmentFiles::instance().setTransfer(attachmentTransfer_);
     gifService_ = new network::GifService(socketManager, this);
 
     // Last: needs ChannelController and DmMessageController to dispatch to.
@@ -120,17 +122,21 @@ void AppController::connectSignals() {
     // what failed for that reason goes again.
     connect(messageController, &MessageController::gifFrameReceived,
             gifService_, &network::GifService::handleFrame);
+    connect(messageController, &MessageController::attachmentLimitReceived,
+            composerController_, &ComposerController::setMaxFileBytes);
     connect(messageController, &MessageController::gifSearchAvailable,
             gifService_, &network::GifService::setAvailable);
     connect(socketManager, &SocketManager::reconnecting, attachmentTransfer_,
             [this](int, int, int) { attachmentTransfer_->reset(); gifService_->reset(); });
     connect(socketManager, &SocketManager::reconnected, this, [this] {
         synapsys::utils::AttachmentImages::instance().retryTransient();
+        synapsys::utils::AttachmentFiles::instance().retryTransient();
         composerController_->retryAttachments();
     });
-    // DM images live on disk per account, which is known once its identity is.
+    // DM images and files live on disk per account, which is known once its identity is.
     connect(dmIdentityController_, &DmIdentityController::identityReady, this, [this] {
         synapsys::utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+        synapsys::utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
         // Favourite GIFs are sealed under the same key as DM history.
         network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
@@ -240,6 +246,7 @@ void AppController::disconnectFromServer() {
     gifService_->reset();
     gifService_->setAvailable(false);
     synapsys::utils::AttachmentImages::instance().clear();
+    synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
     uiController->getMessageModel()->clear();
 

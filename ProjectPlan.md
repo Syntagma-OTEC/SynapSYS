@@ -8,7 +8,11 @@ backlog of smaller stuff.*
 
 ---
 
-## What's next
+## After 1.0
+
+*Files and videos in messages were the last thing 1.0 needed, so the
+release candidates are next. Both of the big items below wait until after
+1.0.*
 
 ### The bigger dream: messaging across servers
 

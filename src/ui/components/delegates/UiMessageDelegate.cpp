@@ -1,6 +1,8 @@
 #include "UiMessageDelegate.h"
 #include "src/utils/AvatarCache.h"
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/network/GifFavorites.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QApplication>
@@ -40,8 +42,17 @@ static const int CARD_MAX_W    = 440;  // a link preview card
 static const int CARD_PAD      = 10;
 static const int CARD_BAR      = 4;    // its accent bar on the left
 static const int CARD_THUMB    = 72;
+static const int FILE_CARD_W   = 400;  // a file or video card
+static const int FILE_CARD_H   = 58;
+static const int FILE_GAP      = 6;    // between file cards
+static const int FILE_ACTION   = 30;   // its Save As button
+static const int VIDEO_MAX_H   = 300;
+static const int VIDEO_MIN_W   = 240;
+static const int VIDEO_CAPTION = 36;   // the line under a video's poster
 
 using Attachment = synapsys::utils::MessageMarkup::Attachment;
+using FileAttachment = synapsys::utils::MessageMarkup::FileAttachment;
+using synapsys::utils::AttachmentFiles;
 using synapsys::utils::AttachmentImages;
 
 static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
@@ -321,6 +332,8 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (!layout || !layout->built.doc) return false;
 
     if (imageAt(itemRect, index, pos) >= 0) return true;
+    for (const FileCard& c : fileCardsOnScreen(itemRect, index))
+        if (c.action.contains(pos) || c.poster.contains(pos)) return true;
     if (previewCardRect(itemRect, index).contains(pos)) return true;
     const QPointF local = pos - contentOrigin(option, index);
     if (!MessageDocument::linkAt(layout->built, local).href.isEmpty()) return true;
@@ -338,6 +351,21 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
             QToolTip::showText(event->globalPos(), isGifStarred(attachments[star]) ? tr("tooltip.unfavoriteGif")
                                                                                    : tr("tooltip.favoriteGif"), view);
+            return true;
+        }
+        const auto cards = fileCardsOnScreen(rowOption.rect, index);
+        for (int i = 0; i < cards.size(); ++i) {
+            if (!cards[i].card.contains(event->pos())) continue;
+            const auto files = index.data(UiMessageModel::FilesRole).value<QVector<FileAttachment>>();
+            if (i >= files.size()) break;
+            QString tip = files[i].name;
+            if (cards[i].action.contains(event->pos())) {
+                tip = AttachmentFiles::instance().statusFor(files[i], isDmContext_).savedPath.isEmpty()
+                    ? tr("tooltip.saveFile") : tr("tooltip.showInFolder");
+            } else if (cards[i].poster.contains(event->pos())) {
+                tip = tr("tooltip.playVideo");
+            }
+            QToolTip::showText(event->globalPos(), tip, view);
             return true;
         }
         if (previewCardRect(rowOption.rect, index).contains(event->pos())) {
@@ -492,10 +520,11 @@ QVector<UiMessageDelegate::ImageCell> UiMessageDelegate::layoutImages(const QVec
 }
 
 int UiMessageDelegate::textHeight(const CachedLayout* layout, const QModelIndex& index) const {
-    // A message that is only pictures has no line of text above them.
+    // A message that is only pictures or files has no line of text above them.
     if (index.data(UiMessageModel::BodyRole).toString().trimmed().isEmpty()
         && !index.data(UiMessageModel::DeletedRole).toBool()
-        && !index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>().isEmpty())
+        && (!index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>().isEmpty()
+            || !index.data(UiMessageModel::FilesRole).value<QVector<FileAttachment>>().isEmpty()))
         return 0;
     return layout ? layout->size.height() : 0;
 }
@@ -650,6 +679,266 @@ void UiMessageDelegate::paintImages(QPainter* painter, const QStyleOptionViewIte
     }
 }
 
+// --- File and video cards ---
+
+namespace {
+    void drawSaveIcon(QPainter* p, const QRectF& r, const QColor& c) {
+        // An arrow down onto a tray.
+        const qreal w = r.width();
+        QPen pen(c, std::max(1.5, w / 9), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        p->setPen(pen);
+        p->setBrush(Qt::NoBrush);
+        const QPointF top(r.center().x(), r.top() + w * 0.12);
+        const QPointF tip(r.center().x(), r.top() + w * 0.62);
+        p->drawLine(top, tip);
+        p->drawLine(tip, tip + QPointF(-w * 0.24, -w * 0.24));
+        p->drawLine(tip, tip + QPointF(w * 0.24, -w * 0.24));
+        QPainterPath tray;
+        tray.moveTo(r.left() + w * 0.12, r.top() + w * 0.62);
+        tray.lineTo(r.left() + w * 0.12, r.bottom() - w * 0.12);
+        tray.lineTo(r.right() - w * 0.12, r.bottom() - w * 0.12);
+        tray.lineTo(r.right() - w * 0.12, r.top() + w * 0.62);
+        p->drawPath(tray);
+    }
+
+    void drawFolderIcon(QPainter* p, const QRectF& r, const QColor& c) {
+        const qreal w = r.width();
+        p->setPen(QPen(c, std::max(1.5, w / 9), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p->setBrush(Qt::NoBrush);
+        QPainterPath folder;
+        folder.moveTo(r.left() + w * 0.1, r.bottom() - w * 0.16);
+        folder.lineTo(r.left() + w * 0.1, r.top() + w * 0.2);
+        folder.lineTo(r.left() + w * 0.4, r.top() + w * 0.2);
+        folder.lineTo(r.left() + w * 0.5, r.top() + w * 0.32);
+        folder.lineTo(r.right() - w * 0.1, r.top() + w * 0.32);
+        folder.lineTo(r.right() - w * 0.1, r.bottom() - w * 0.16);
+        folder.closeSubpath();
+        p->drawPath(folder);
+    }
+
+    void drawPlayButton(QPainter* p, const QPointF& centre, qreal radius, bool hovered) {
+        p->setPen(Qt::NoPen);
+        p->setBrush(QColor(0, 0, 0, hovered ? 190 : 140));
+        p->drawEllipse(centre, radius, radius);
+        QPainterPath triangle;
+        const qreal t = radius * 0.42;
+        triangle.moveTo(centre + QPointF(-t * 0.7, -t));
+        triangle.lineTo(centre + QPointF(t * 1.1, 0));
+        triangle.lineTo(centre + QPointF(-t * 0.7, t));
+        triangle.closeSubpath();
+        p->setBrush(Qt::white);
+        p->drawPath(triangle);
+    }
+}
+
+QVector<UiMessageDelegate::FileCard> UiMessageDelegate::fileCards(const QStyleOptionViewItem& option,
+                                                                 const QModelIndex& index, int* height) const {
+    QVector<FileCard> cards;
+    *height = 0;
+    if (index.data(UiMessageModel::DeletedRole).toBool()) return cards;
+    const auto files = index.data(UiMessageModel::FilesRole).value<QVector<FileAttachment>>();
+    if (files.isEmpty()) return cards;
+    const auto posters = index.data(UiMessageModel::PostersRole).value<QVector<Attachment>>();
+
+    const int width = std::min(availableContentWidth(option.rect), FILE_CARD_W);
+    int y = 0;
+    for (int i = 0; i < files.size(); ++i) {
+        const FileAttachment& f = files[i];
+        FileCard c;
+        if (f.kind == FileAttachment::Kind::Video) {
+            // As the video is shaped, from what it says or else from its poster,
+            // fitted in the column and never enlarged.
+            QSize natural(f.width, f.height);
+            if (natural.isEmpty() && i < posters.size()) natural = QSize(posters[i].width, posters[i].height);
+            if (natural.isEmpty()) natural = QSize(16, 9) * 40;
+            QSize shown = natural.scaled(QSize(width, VIDEO_MAX_H), Qt::KeepAspectRatio);
+            if (shown.width() > natural.width()) shown = natural;
+            shown = shown.expandedTo(QSize(VIDEO_MIN_W, 1)).boundedTo(QSize(width, VIDEO_MAX_H));
+            c.poster = QRect(0, y, shown.width(), shown.height());
+            c.card = QRect(0, y, shown.width(), shown.height() + VIDEO_CAPTION);
+            c.action = QRect(c.card.right() - FILE_ACTION - 4, c.poster.bottom() + (VIDEO_CAPTION - FILE_ACTION) / 2 + 1,
+                             FILE_ACTION, FILE_ACTION);
+        } else {
+            c.card = QRect(0, y, width, FILE_CARD_H);
+            c.action = QRect(c.card.right() - FILE_ACTION - 10, y + (FILE_CARD_H - FILE_ACTION) / 2, FILE_ACTION, FILE_ACTION);
+        }
+        cards.append(c);
+        y = c.card.bottom() + 1 + FILE_GAP;
+    }
+    *height = y - FILE_GAP;
+    return cards;
+}
+
+QPoint UiMessageDelegate::filesOrigin(const QStyleOptionViewItem& option, const QModelIndex& index,
+                                      const CachedLayout* layout) const {
+    const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+    if (!attachments.isEmpty()) {
+        int height = 0;
+        layoutImages(attachments, availableContentWidth(option.rect), &height);
+        return imagesOrigin(option, index, layout) + QPoint(0, height + IMAGE_GAP);
+    }
+    const int th = textHeight(layout, index);
+    return contentOrigin(option, index) + QPoint(0, th > 0 ? th + IMAGE_GAP : 2);
+}
+
+QVector<UiMessageDelegate::FileCard> UiMessageDelegate::fileCardsOnScreen(const QRect& itemRect, const QModelIndex& index) const {
+    if (!index.isValid() || bulkModeActive_) return {};
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + daySeparatorHeight(index));
+    option.font = lastFont_;
+    int height = 0;
+    QVector<FileCard> cards = fileCards(option, index, &height);
+    if (cards.isEmpty()) return {};
+    const CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
+                                                      + QLatin1Char('|') + QString::number(availableContentWidth(itemRect)));
+    if (!layout) return {};
+    const QPoint origin = filesOrigin(option, index, layout);
+    for (FileCard& c : cards) {
+        c.card.translate(origin);
+        c.poster.translate(origin);
+        c.action.translate(origin);
+    }
+    return cards;
+}
+
+void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                                   const CachedLayout* layout) const {
+    int height = 0;
+    const QVector<FileCard> cards = fileCards(option, index, &height);
+    if (cards.isEmpty()) return;
+    const auto files = index.data(UiMessageModel::FilesRole).value<QVector<FileAttachment>>();
+    const auto posters = index.data(UiMessageModel::PostersRole).value<QVector<Attachment>>();
+    const QPoint origin = filesOrigin(option, index, layout);
+    const QColor text = option.palette.text().color();
+    QColor muted = text;
+    muted.setAlpha(150);
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const qreal dpr = option.widget ? option.widget->devicePixelRatioF() : 1.0;
+
+    QFont bold = option.font;
+    bold.setBold(true);
+    QFont small = option.font;
+    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    for (int i = 0; i < cards.size() && i < files.size(); ++i) {
+        const FileAttachment& f = files[i];
+        const QRect card = cards[i].card.translated(origin);
+        const QRect action = cards[i].action.translated(origin);
+        const bool here = index == hoveredIndex_;
+        const bool overCard = here && card.contains(hoveredPos_);
+        const bool overAction = here && action.contains(hoveredPos_);
+        const AttachmentFiles::Status st = AttachmentFiles::instance().statusFor(f, isDmContext_);
+
+        painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
+        painter->setBrush(colors.surface(overCard && cards[i].poster.isNull() ? QStringLiteral("hover-surface")
+                                                                              : QStringLiteral("bg-elevated")));
+        painter->drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+
+        // What the second line says: the size, or how far a download or a save has got.
+        QString status = FileGlyph::sizeText(f.bytes);
+        if (st.saving) status = tr("label.fileSaving");
+        else if (st.state == AttachmentFiles::State::Loading && st.total > 0)
+            status = tr("label.fileDownloading").arg(int(100 * st.received / st.total));
+        else if (st.state == AttachmentFiles::State::Failed) status = tr("label.fileUnavailable");
+        else if (!st.savedPath.isEmpty()) status = tr("label.fileSaved").arg(FileGlyph::sizeText(f.bytes));
+
+        QRect textArea;
+        if (!cards[i].poster.isNull()) {
+            // The poster, clipped to the card's top corners, with the play button on it.
+            const QRect poster = cards[i].poster.translated(origin);
+            QPainterPath clip;
+            clip.addRoundedRect(QRectF(card), 6, 6);
+            painter->save();
+            painter->setClipPath(clip);
+            painter->fillRect(poster, QColor(0, 0, 0));
+            const Attachment picture = i < posters.size() ? posters[i] : Attachment();
+            if (!picture.id.isEmpty()) {
+                const QSize drawSize = QSize(std::max(1, picture.width), std::max(1, picture.height))
+                                           .scaled(poster.size(), Qt::KeepAspectRatioByExpanding);
+                const auto frame = AttachmentImages::instance().frameFor(picture, drawSize, isDmContext_);
+                if (frame.state == AttachmentImages::State::Ready) {
+                    QRect target(QPoint(0, 0), drawSize);
+                    target.moveCenter(poster.center());
+                    painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+                    painter->drawPixmap(target, frame.pixmap);
+                }
+            }
+            const bool overPoster = here && poster.contains(hoveredPos_);
+            drawPlayButton(painter, QPointF(poster.center()), 24, overPoster);
+            if (f.durationMs > 0) {
+                const QString length = FileGlyph::durationText(f.durationMs);
+                painter->setFont(small);
+                const QFontMetrics sm(small);
+                const QRect pill(poster.left() + 8, poster.bottom() - sm.height() - 10,
+                                 sm.horizontalAdvance(length) + 12, sm.height() + 4);
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(QColor(0, 0, 0, 160));
+                painter->drawRoundedRect(pill, 4, 4);
+                painter->setPen(Qt::white);
+                painter->drawText(pill, Qt::AlignCenter, length);
+            }
+            if (st.state == AttachmentFiles::State::Loading && st.total > 0) {
+                const QRect track(poster.left(), poster.bottom() - 3, poster.width(), 4);
+                painter->fillRect(track, QColor(255, 255, 255, 60));
+                painter->fillRect(QRect(track.left(), track.top(), int(track.width() * st.received / st.total), 4),
+                                  option.palette.highlight());
+            }
+            painter->restore();
+            textArea = QRect(card.left() + 10, poster.bottom() + 1, action.left() - card.left() - 16, VIDEO_CAPTION);
+        } else {
+            const QRectF glyph(card.left() + 10, card.top() + 9, 32, card.height() - 18);
+            FileGlyph::paint(painter, glyph, f.name, colors.color(QStringLiteral("bg-panel")), text);
+            textArea = QRect(int(glyph.right()) + 10, card.top(), action.left() - int(glyph.right()) - 18, card.height());
+        }
+
+        // Name above, size or progress below; in a video's caption, on one line.
+        const QFontMetrics bm(bold), sm(small);
+        const bool oneLine = !cards[i].poster.isNull();
+        const QString name = f.name.isEmpty() ? tr("label.unnamedFile") : f.name;
+        if (oneLine) {
+            const QString tail = QStringLiteral("  ") + status;
+            const int tailW = sm.horizontalAdvance(tail);
+            const QString shownName = bm.elidedText(name, Qt::ElideMiddle, std::max(0, textArea.width() - tailW));
+            const int base = textArea.top() + (textArea.height() + bm.ascent() - bm.descent()) / 2;
+            painter->setFont(bold);
+            painter->setPen(text);
+            painter->drawText(textArea.left(), base, shownName);
+            painter->setFont(small);
+            painter->setPen(st.state == AttachmentFiles::State::Failed ? colors.color(QStringLiteral("danger")) : muted);
+            painter->drawText(textArea.left() + bm.horizontalAdvance(shownName), base, tail);
+        } else {
+            const int top = textArea.top() + (textArea.height() - bm.height() - sm.height()) / 2;
+            painter->setFont(bold);
+            painter->setPen(text);
+            painter->drawText(QRect(textArea.left(), top, textArea.width(), bm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                              bm.elidedText(name, Qt::ElideMiddle, textArea.width()));
+            painter->setFont(small);
+            painter->setPen(st.state == AttachmentFiles::State::Failed ? colors.color(QStringLiteral("danger")) : muted);
+            painter->drawText(QRect(textArea.left(), top + bm.height(), textArea.width(), sm.height()),
+                              Qt::AlignLeft | Qt::AlignVCenter, sm.elidedText(status, Qt::ElideRight, textArea.width()));
+        }
+
+        // Save As, or once saved, Show in Folder; nothing for a file that is gone.
+        if (!(st.state == AttachmentFiles::State::Failed && st.savedPath.isEmpty())) {
+            if (overAction) {
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(colors.color(QStringLiteral("hover-surface")));
+                painter->drawRoundedRect(action, 6, 6);
+            }
+            QColor tint = text;
+            tint.setAlpha(overAction ? 255 : 170);
+            const QRectF icon = QRectF(action).adjusted(8, 8, -8, -8);
+            if (st.savedPath.isEmpty()) drawSaveIcon(painter, icon, tint);
+            else                        drawFolderIcon(painter, icon, tint);
+        }
+    }
+    Q_UNUSED(dpr)
+    painter->restore();
+}
+
 // --- Link preview cards ---
 
 namespace {
@@ -714,6 +1003,9 @@ UiMessageDelegate::PreviewCard UiMessageDelegate::previewCard(const QStyleOption
 
 QPoint UiMessageDelegate::previewOrigin(const QStyleOptionViewItem& option, const QModelIndex& index,
                                         const CachedLayout* layout) const {
+    int filesHeight = 0;
+    if (!fileCards(option, index, &filesHeight).isEmpty())
+        return filesOrigin(option, index, layout) + QPoint(0, filesHeight + IMAGE_GAP);
     const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
     if (!attachments.isEmpty()) {
         int height = 0;
@@ -1003,6 +1295,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         MessageDocument::paint(painter, layout->built, contentOrigin(option, index), layout->style,
                                revealedSpoilers_.value(messageId));
     paintImages(painter, option, index, layout);
+    paintFiles(painter, option, index, layout);
     paintPreviewCard(painter, option, index, layout);
 
     const QRect bar = (index == hoveredIndex_ && !bulkModeActive_)
@@ -1089,10 +1382,16 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
             imagesHeight += bodyHeight > 0 ? IMAGE_GAP : 2;
         }
     }
+    int filesHeight = 0;
+    QStyleOptionViewItem sized = option;
+    if (sized.rect.width() <= 0) sized.rect.setWidth(available);
+    if (!fileCards(sized, index, &filesHeight).isEmpty())
+        filesHeight += bodyHeight > 0 || imagesHeight > 0 ? IMAGE_GAP : 2;
     int previewHeight = 0;
     const PreviewCard card = previewCard(option, index);
-    if (!card.card.isNull()) previewHeight = card.card.height() + (bodyHeight > 0 || imagesHeight > 0 ? IMAGE_GAP : 2);
-    int contentHeight = replyHeight + boldMetrics.height() + spacing + bodyHeight + imagesHeight + previewHeight;
+    if (!card.card.isNull())
+        previewHeight = card.card.height() + (bodyHeight > 0 || imagesHeight > 0 || filesHeight > 0 ? IMAGE_GAP : 2);
+    int contentHeight = replyHeight + boldMetrics.height() + spacing + bodyHeight + imagesHeight + filesHeight + previewHeight;
     int messageHeight = std::max(avatarSize + replyHeight, contentHeight) + 2 * padding;
 
     return QSize(option.rect.width(), messageHeight - 4);
@@ -1144,6 +1443,24 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             if (image >= 0) {
                 emit imageActivated(index, image);
                 return true;
+            }
+
+            // A file's button saves it, or shows where it was saved; a video's poster plays it.
+            const auto cards = fileCardsOnScreen(rowOption.rect, index);
+            for (int i = 0; i < cards.size(); ++i) {
+                if (cards[i].action.contains(me->pos())) {
+                    const auto files = index.data(UiMessageModel::FilesRole).value<QVector<FileAttachment>>();
+                    if (i >= files.size()) break;
+                    const auto st = AttachmentFiles::instance().statusFor(files[i], isDmContext_);
+                    if (!st.savedPath.isEmpty()) emit fileShowRequested(index, i);
+                    else if (st.state != AttachmentFiles::State::Failed) emit fileSaveRequested(index, i);
+                    return true;
+                }
+                if (cards[i].poster.contains(me->pos())) {
+                    emit videoPlayRequested(index, i);
+                    return true;
+                }
+                if (cards[i].card.contains(me->pos())) return true;
             }
 
             // A preview card opens its link, through the same question as any

@@ -20,8 +20,24 @@ namespace {
         return re;
     }
 
+    // <file:id:key:bytes:name> and <video:id:key:WxH:ms:bytes:posterId:name>,
+    // the same encodings as an image's; a video without a poster leaves its
+    // id empty. They sit after the images.
+    const QRegularExpression& fileToken() {
+        static const QRegularExpression re(QStringLiteral(
+            "<file:([0-9a-f]{32}):([A-Za-z0-9_-]{43}):([0-9]{1,13}):([A-Za-z0-9%._~-]{0,1600})>"));
+        return re;
+    }
+
+    const QRegularExpression& videoToken() {
+        static const QRegularExpression re(QStringLiteral(
+            "<video:([0-9a-f]{32}):([A-Za-z0-9_-]{43}):([0-9]{1,5})x([0-9]{1,5}):([0-9]{1,10}):([0-9]{1,13}):"
+            "([0-9a-f]{32})?:([A-Za-z0-9%._~-]{0,1600})>"));
+        return re;
+    }
+
     // <link:url:site:title:description:imageId>, each field percent-encoded, so
-    // none can contain ':' or '>'. Sits after the images, before the body.
+    // none can contain ':' or '>'. Sits after the files, before the body.
     const QRegularExpression& linkToken() {
         static const QRegularExpression re(QStringLiteral(
             "<link:([A-Za-z0-9%._~-]{1,6200}):([A-Za-z0-9%._~-]{0,300}):([A-Za-z0-9%._~-]{0,1800}):"
@@ -43,6 +59,33 @@ namespace {
                                                                  QRegularExpression::AnchorAtOffsetMatchOption);
             if (!m.hasMatch()) return pos;
             visit(m);
+            pos = static_cast<int>(m.capturedEnd(0));
+        }
+    }
+
+    QByteArray keyFrom(const QString& text) {
+        return QByteArray::fromBase64(text.toLatin1(), QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    }
+
+    QString keyText(const QByteArray& key) {
+        return QString::fromLatin1(key.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+    }
+
+    // Every file and video token after the images, in order; returns where they end.
+    template <typename F>
+    int eachFileToken(const QString& text, F&& visit) {
+        int pos = eachImageToken(text, [](const QRegularExpressionMatch&) {});
+        while (true) {
+            QRegularExpressionMatch m = fileToken().match(text, pos, QRegularExpression::NormalMatch,
+                                                          QRegularExpression::AnchorAtOffsetMatchOption);
+            bool video = false;
+            if (!m.hasMatch()) {
+                m = videoToken().match(text, pos, QRegularExpression::NormalMatch,
+                                       QRegularExpression::AnchorAtOffsetMatchOption);
+                video = true;
+            }
+            if (!m.hasMatch()) return pos;
+            visit(m, video);
             pos = static_cast<int>(m.capturedEnd(0));
         }
     }
@@ -84,9 +127,9 @@ quint64 replyPing(const QString& text) {
 }
 
 namespace {
-    // Where the body begins: after the reply header, the images and a preview.
+    // Where the body begins: after the reply header, the images, the files and a preview.
     int bodyStart(const QString& text) {
-        const int pos = eachImageToken(text, [](const QRegularExpressionMatch&) {});
+        const int pos = eachFileToken(text, [](const QRegularExpressionMatch&, bool) {});
         const QRegularExpressionMatch m = linkToken().match(text, pos, QRegularExpression::NormalMatch,
                                                             QRegularExpression::AnchorAtOffsetMatchOption);
         return m.hasMatch() ? static_cast<int>(m.capturedEnd(0)) : pos;
@@ -127,7 +170,7 @@ QString withLinkPreview(const LinkPreview& preview, const QString& body) {
 }
 
 LinkPreview linkPreview(const QString& text) {
-    const int pos = eachImageToken(text, [](const QRegularExpressionMatch&) {});
+    const int pos = eachFileToken(text, [](const QRegularExpressionMatch&, bool) {});
     const QRegularExpressionMatch m = linkToken().match(text, pos, QRegularExpression::NormalMatch,
                                                         QRegularExpression::AnchorAtOffsetMatchOption);
     if (!m.hasMatch()) return {};
@@ -161,7 +204,7 @@ QString firstPreviewableLink(const QString& body) {
     return QString();
 }
 
-QString safeFileName(const QString& name) {
+QString safeFileName(const QString& name, int max) {
     // The last path component only, so a name cannot reach outside whatever
     // folder it is saved into; and nothing a shell or a file browser treats
     // specially at the front.
@@ -171,7 +214,12 @@ QString safeFileName(const QString& name) {
     out.remove(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")));
     while (out.startsWith(QLatin1Char('.')) || out.startsWith(QLatin1Char('-')) || out.startsWith(QLatin1Char('~')))
         out.remove(0, 1);
-    return out.trimmed().left(64);
+    out = out.trimmed();
+    if (out.size() <= max) return out;
+    // Cut from the middle of the name, not off its end: "report.pdf" stays a PDF.
+    const int dot = static_cast<int>(out.lastIndexOf(QLatin1Char('.')));
+    const QString ext = dot > 0 && out.size() - dot <= 12 ? out.mid(dot) : QString();
+    return (out.left(std::max(1, max - static_cast<int>(ext.size()))).trimmed() + ext).left(max);
 }
 
 QVector<Attachment> attachments(const QString& text) {
@@ -199,6 +247,48 @@ QString withAttachments(const QVector<Attachment>& attachments, const QString& b
                  a.type)
             .arg(a.width).arg(a.height).arg(a.bytes)
             .arg(QString::fromLatin1(QUrl::toPercentEncoding(a.name.left(64))));
+    }
+    return tokens + body;
+}
+
+QVector<FileAttachment> files(const QString& text) {
+    QVector<FileAttachment> out;
+    eachFileToken(text, [&out](const QRegularExpressionMatch& m, bool video) {
+        FileAttachment f;
+        f.id  = m.captured(1);
+        f.key = keyFrom(m.captured(2));
+        if (video) {
+            f.kind       = FileAttachment::Kind::Video;
+            f.width      = m.captured(3).toInt();
+            f.height     = m.captured(4).toInt();
+            f.durationMs = m.captured(5).toLongLong();
+            f.bytes      = m.captured(6).toLongLong();
+            f.posterId   = m.captured(7);
+            f.name       = safeFileName(QUrl::fromPercentEncoding(m.captured(8).toLatin1()), kFileNameMax);
+        } else {
+            f.bytes = m.captured(3).toLongLong();
+            f.name  = safeFileName(QUrl::fromPercentEncoding(m.captured(4).toLatin1()), kFileNameMax);
+        }
+        if (f.key.size() == 32) out.append(f);
+    });
+    return out;
+}
+
+QString withFiles(const QVector<FileAttachment>& files, const QString& body) {
+    static const QRegularExpression posterId(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+    QString tokens;
+    for (const FileAttachment& f : files) {
+        const QString name = QString::fromLatin1(QUrl::toPercentEncoding(safeFileName(f.name, kFileNameMax)));
+        if (f.kind == FileAttachment::Kind::Video) {
+            tokens += QStringLiteral("<video:%1:%2:%3x%4:%5:%6:%7:%8>")
+                .arg(f.id, keyText(f.key))
+                .arg(std::clamp(f.width, 0, 99999)).arg(std::clamp(f.height, 0, 99999))
+                .arg(std::clamp<qint64>(f.durationMs, 0, 9999999999ll)).arg(std::max<qint64>(0, f.bytes))
+                .arg(posterId.match(f.posterId).hasMatch() ? f.posterId : QString(), name);
+        } else {
+            tokens += QStringLiteral("<file:%1:%2:%3:%4>")
+                .arg(f.id, keyText(f.key)).arg(std::max<qint64>(0, f.bytes)).arg(name);
+        }
     }
     return tokens + body;
 }

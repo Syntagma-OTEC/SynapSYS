@@ -183,6 +183,17 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
             break;
         }
     }
+    // A video's poster likewise, in the video's card.
+    m.files = MessageMarkup::files(msg.content());
+    for (const MessageMarkup::FileAttachment& f : m.files) {
+        MessageMarkup::Attachment poster;
+        for (int i = 0; !f.posterId.isEmpty() && i < m.attachments.size(); ++i) {
+            if (m.attachments[i].id != f.posterId) continue;
+            poster = m.attachments.takeAt(i);
+            break;
+        }
+        m.posters.append(poster);
+    }
     if (ownUserId_ != 0) {
         // The server stamped whether the author could ping everyone; from
         // anyone who could not, @everyone and @here are plain words.
@@ -356,6 +367,8 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case MentionsMeRole:     return markupFor(msg).mentionsMe;
     case ReplyRefRole:       return markupFor(msg).replyRef;
     case AttachmentsRole:    return QVariant::fromValue(markupFor(msg).attachments);
+    case FilesRole:          return QVariant::fromValue(markupFor(msg).files);
+    case PostersRole:        return QVariant::fromValue(markupFor(msg).posters);
     case LinkPreviewRole: {
         const MessageMarkup::LinkPreview& p = markupFor(msg).preview;
         if (!p.isValid()) return QVariantMap();
@@ -466,7 +479,7 @@ void UiMessageModel::editMessage(const QString& messageId, const QString& newCon
             m_messages[i].setEdited(true);
             m_messages[i].setEditedAt(QDateTime::currentDateTime());
             QModelIndex idx = index(i);
-            emit dataChanged(idx, idx, {ContentRole, EditedRole, BodyRole, AttachmentsRole,
+            emit dataChanged(idx, idx, {ContentRole, EditedRole, BodyRole, AttachmentsRole, FilesRole, PostersRole,
                                         MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
             notifyReplyPreviewsChanged();
             return;

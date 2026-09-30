@@ -26,6 +26,12 @@
  * its type, its size in pixels and bytes, and its file name. The key is
  * what makes the blob readable, which is why it lives here and nowhere else.
  *
+ * Files and videos come after the images, one `<file:...>` or `<video:...>`
+ * each: the blob's id and key, the file's size and name, and for a video its
+ * size in pixels, its length and the image that is its poster. The poster is
+ * an image token like any other, sealed and fetched the same way; the video
+ * only names it, and a card draws it.
+ *
  * A client that predates any of this shows it as it is, which is readable.
  */
 
@@ -81,6 +87,41 @@ namespace synapsys::utils::MessageMarkup {
                 && height == o.height && bytes == o.bytes && name == o.name;
         }
     };
+
+    /**
+     * @struct FileAttachment
+     * @brief One file or video a message carries.
+     *
+     * Nothing about the file is read to show it: a file is its name and size,
+     * a video its poster, which is an image, and the bytes are only ever
+     * decrypted for a save, or for playing once somebody asks.
+     */
+    struct FileAttachment {
+        /** @brief How the file is shown. */
+        enum class Kind {
+            File, ///< A card to save it from.
+            Video ///< A poster to play it from.
+        };
+
+        Kind       kind = Kind::File; ///< How it is shown.
+        QString    id;                ///< The server's name for the encrypted blob, 32 hex characters.
+        QByteArray key;               ///< The 32-byte key the blob is encrypted under.
+        qint64     bytes = 0;         ///< Size of the file itself.
+        QString    name;              ///< File name, as sent.
+        int        width = 0;         ///< A video's width in pixels; 0 if unknown.
+        int        height = 0;        ///< A video's height in pixels; 0 if unknown.
+        qint64     durationMs = 0;    ///< A video's length; 0 if unknown.
+        QString    posterId;          ///< The image that is a video's poster; empty for none.
+
+        /** @brief Equal when every field is. */
+        bool operator==(const FileAttachment& o) const {
+            return kind == o.kind && id == o.id && key == o.key && bytes == o.bytes && name == o.name
+                && width == o.width && height == o.height && durationMs == o.durationMs && posterId == o.posterId;
+        }
+    };
+
+    /** @brief Longest file name a file or video carries. */
+    inline constexpr int kFileNameMax = 128;
 
     /**
      * @struct LinkPreview
@@ -150,11 +191,22 @@ namespace synapsys::utils::MessageMarkup {
     QVector<Attachment> attachments(const QString& text);
 
     /**
+     * @brief The files and videos a message carries.
+     * @param text The message text, markup included.
+     * @return Them, in order; tokens that do not parse are left out.
+     */
+    QVector<FileAttachment> files(const QString& text);
+
+    /**
      * @brief A file name fit to suggest for saving: one component, nothing hidden or special.
+     *
+     * A name cut to fit keeps its extension.
+     *
      * @param name The name as it came, from a message somebody else wrote.
+     * @param max The longest it may be.
      * @return The name reduced to its last path component and trimmed, possibly empty.
      */
-    QString safeFileName(const QString& name);
+    QString safeFileName(const QString& name, int max = 64);
 
     /**
      * @brief Puts image tokens in front of a body.
@@ -168,9 +220,21 @@ namespace synapsys::utils::MessageMarkup {
     QString withAttachments(const QVector<Attachment>& attachments, const QString& body);
 
     /**
+     * @brief Puts file and video tokens in front of a body.
+     *
+     * Goes inside withAttachments() and outside withLinkPreview(), so the
+     * order is reply header, images, files, preview, then what was typed.
+     *
+     * @param files The files and videos.
+     * @param body The text after them.
+     * @return The combined text.
+     */
+    QString withFiles(const QVector<FileAttachment>& files, const QString& body);
+
+    /**
      * @brief Puts a link preview in front of a body.
      *
-     * Goes inside withAttachments(), so the order is reply header, images,
+     * Goes inside withFiles(), so the order is reply header, images, files,
      * preview, then what was typed. Fields are cut to their limits; a preview
      * that is not valid, or not https, is left out.
      *

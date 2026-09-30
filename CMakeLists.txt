@@ -57,7 +57,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent Multimedia MultimediaWidgets LinguistTools)
 
 # The remembered login lives in the OS credential store: the Secret Service
 # over D-Bus on Linux, DPAPI on Windows. Optional on Linux so a build without
@@ -112,6 +112,8 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Widgets
         Qt6::Svg
         Qt6::Concurrent
+        Qt6::Multimedia
+        Qt6::MultimediaWidgets
         Sodium::sodium
         microtex
 )

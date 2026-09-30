@@ -18,8 +18,10 @@
  */
 
 #include <QtTest>
+#include <QBuffer>
 #include <QRegularExpression>
 
+#include "src/utils/FileCrypto.h"
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
 #include "support/FakeKlipy.h"
@@ -2127,11 +2129,16 @@ private slots:
         QVERIFY(login(a, userA_, passA_, &ignored));
         a.collect(400); a.forget();
 
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "big"}, {"size", 11 * 1024 * 1024}, {"scope", "channel"} });
+        // 25 MB unless the .env says otherwise, with room for what encryption adds.
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "big"}, {"size", 26 * 1024 * 1024}, {"scope", "channel"} });
         Frame f;
         QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_TOO_LARGE"));
         QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("big"));
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "full"}, {"size", 25 * 1024 * 1024 + 20000}, {"scope", "channel"} });
+        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", f.payload.value("attachmentId").toString()} });
 
         a.send(MAGIC_ATTACH_BEGIN, { {"ref", "odd"}, {"size", 10}, {"scope", "everywhere"} });
         QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
@@ -2158,6 +2165,122 @@ private slots:
         a.send(MAGIC_ATTACH_FETCH, { {"attachmentId", "../../etc/passwd"}, {"index", 0} });
         QVERIFY(a.await(MAGIC_ATTACH_FETCH_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+    }
+
+    void aSealedFileGoesThroughTheServerAndOpensOnTheOtherSide() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        // Sealed the way the client seals a file: segments that do not line
+        // up with the server's chunks, which it must not care about.
+        const QByteArray file = randomBlob(3 * 256 * 1024 + 12345);
+        const QByteArray key = synapsys::crypto::FileCrypto::newKey();
+        QBuffer in;
+        in.setData(file);
+        in.open(QIODevice::ReadOnly);
+        QBuffer sealed;
+        sealed.open(QIODevice::WriteOnly);
+        QVERIFY(synapsys::crypto::FileCrypto::seal(in, file.size(), sealed, key));
+
+        QString error;
+        const QString id = uploadBlob(a, sealed.data(), QString(), &error);
+        QVERIFY2(!id.isEmpty(), qPrintable(error));
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("a file")}, {"channelId", channelId_},
+                                  {"attachments", QJsonArray{ id }} });
+        Frame relayed;
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+
+        const QByteArray fetched = fetchBlob(b, id, &error);
+        QCOMPARE(fetched, sealed.data());
+        QBuffer back;
+        back.setData(fetched);
+        back.open(QIODevice::ReadOnly);
+        QBuffer opened;
+        opened.open(QIODevice::WriteOnly);
+        QVERIFY(synapsys::crypto::FileCrypto::open(back, opened, key));
+        QCOMPARE(opened.data(), file);
+    }
+
+    void loginSaysHowLargeAFileMayBe() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        QCOMPARE(f.payload.value("attachmentMaxBytes").toInteger(), qint64(25) * 1024 * 1024);
+    }
+
+    void anUploadIsStoredAsItArrivesAndFetchableOnlyWhole() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        a.collect(400); a.forget();
+
+        const QByteArray blob = randomBlob(2 * 256 * 1024 + 77);
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "s"}, {"size", blob.size()}, {"scope", "channel"} });
+        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        const QString id = f.payload.value("attachmentId").toString();
+        const int chunk = f.payload.value("chunkSize").toInt();
+        auto send = [&](int i) {
+            a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", i},
+                                          {"data", QString::fromLatin1(blob.mid(qsizetype(i) * chunk, chunk).toBase64())} });
+            return a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f) && f.status == 0;
+        };
+
+        // The first chunk is in the database already, and still nothing can be fetched.
+        QVERIFY(send(0));
+        const QString chunksOf = QStringLiteral("{attachmentId: '%1'}").arg(id);
+        QCOMPARE(server_.mongoCount("attachment_chunks", chunksOf), 1);
+        QCOMPARE(server_.mongoCount("attachments", QStringLiteral("{_id: '%1'}").arg(id)), 0);
+        QString error;
+        QVERIFY(fetchBlob(a, id, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+
+        QVERIFY(send(1));
+        QVERIFY(send(2));
+        QVERIFY(f.payload.value("stored").toBool());
+        QCOMPARE(fetchBlob(a, id, &error), blob);
+        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", id} });
+        a.collect(200);
+        QCOMPARE(server_.mongoCount("attachment_chunks", chunksOf), 0);
+
+        // An upload given up halfway leaves nothing behind.
+        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "t"}, {"size", blob.size()}, {"scope", "channel"} });
+        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        const QString halfway = f.payload.value("attachmentId").toString();
+        a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", halfway}, {"index", 0},
+                                      {"data", QString::fromLatin1(blob.left(chunk).toBase64())} });
+        QVERIFY(a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+        const QString halfwayChunks = QStringLiteral("{attachmentId: '%1'}").arg(halfway);
+        QCOMPARE(server_.mongoCount("attachment_chunks", halfwayChunks), 1);
+        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", halfway} });
+        a.collect(200);
+        QCOMPARE(server_.mongoCount("attachment_chunks", halfwayChunks), 0);
+
+        // And so does one whose connection goes.
+        {
+            ProtocolClient gone;
+            QVERIFY(login(gone, userA_, passA_, &f));
+            gone.collect(300); gone.forget();
+            gone.send(MAGIC_ATTACH_BEGIN, { {"ref", "u"}, {"size", blob.size()}, {"scope", "channel"} });
+            QVERIFY(gone.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+            const QString dropped = f.payload.value("attachmentId").toString();
+            gone.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", dropped}, {"index", 0},
+                                             {"data", QString::fromLatin1(blob.left(chunk).toBase64())} });
+            QVERIFY(gone.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+            gone.close();
+            const QString droppedChunks = QStringLiteral("{attachmentId: '%1'}").arg(dropped);
+            QTRY_COMPARE_WITH_TIMEOUT(server_.mongoCount("attachment_chunks", droppedChunks), 0, 5000);
+        }
     }
 
     void aDmFileIsOnlyForItsRecipientAndGoesOnceCollected() {

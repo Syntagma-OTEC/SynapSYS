@@ -20,6 +20,7 @@
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/utils/DmMessageCrypto.h"
 #include "src/model/Message.h"
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/utils/MessageMarkup.h"
 
@@ -198,6 +199,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     const QString plaintext = DmControl::stripTyped(typed);
     if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return false;
     utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+    utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
 
     QString ownUserId = QString::number(session_->user().userId());
 
@@ -376,8 +378,11 @@ void DmMessageController::onDmMessageReceived(
         // Collected now, whether or not anyone is looking: the server keeps a
         // DM file only until its recipient has it.
         utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+        utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
         for (const auto& image : utils::MessageMarkup::attachments(plaintext))
             utils::AttachmentImages::instance().collect(image, dmSession.keepIncoming);
+        for (const auto& file : utils::MessageMarkup::files(plaintext))
+            utils::AttachmentFiles::instance().collect(file, dmSession.keepIncoming);
 
         // Open and in front: a conversation left open behind another window
         // is not being read.
@@ -406,10 +411,18 @@ void DmMessageController::onDmMessageRejected(const QString& toUserId, const QSt
 // received in, not the mode now, so both places are tried.
 
 void DmMessageController::forgetImagesOf(const QString& peerUserId, const QString& messageId, bool release) {
+    // An ephemeral message's files are on disk too, sealed, until this login ends.
+    for (const Message& m : session_->ephemeralMessages(peerUserId)) {
+        if (m.id() != messageId) continue;
+        utils::AttachmentImages::instance().forget(utils::MessageMarkup::attachments(m.content()), release);
+        utils::AttachmentFiles::instance().forget(utils::MessageMarkup::files(m.content()), release);
+        return;
+    }
     try {
         for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey())) {
             if (QString::number(record.timestampMs) != messageId) continue;
             utils::AttachmentImages::instance().forget(utils::MessageMarkup::attachments(record.plaintext), release);
+            utils::AttachmentFiles::instance().forget(utils::MessageMarkup::files(record.plaintext), release);
             return;
         }
     } catch (const std::exception& e) {

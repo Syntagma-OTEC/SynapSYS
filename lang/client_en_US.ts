@@ -583,7 +583,7 @@ Stop saving?</translation>
         </message>
         <message>
             <source>tooltip.attachImage</source>
-            <translation>Attach images</translation>
+            <translation>Attach Files</translation>
         </message>
         <message>
             <source>label.pastedImageName</source>
@@ -1478,6 +1478,18 @@ Stop saving?</translation>
             <source>label.manyImages</source>
             <translation>%1 images</translation>
         </message>
+        <message>
+            <source>label.oneVideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>label.oneFile</source>
+            <translation>%1</translation>
+        </message>
+        <message>
+            <source>label.manyFiles</source>
+            <translation>%1 files</translation>
+        </message>
     </context>
     <context>
         <name>QtUserPrompts</name>
@@ -1861,6 +1873,14 @@ Open it in your browser?</translation>
             <source>messageBox.roleChangeFailed.title</source>
             <translation>Role change failed</translation>
         </message>
+        <message>
+            <source>messageBox.saveFileFailed.title</source>
+            <translation>Could Not Save File</translation>
+        </message>
+        <message>
+            <source>messageBox.saveFileFailed.body</source>
+            <translation>The file could not be saved. It may no longer be available, or the folder may not be writable.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -1895,6 +1915,38 @@ Open it in your browser?</translation>
         <message>
             <source>tooltip.openChannel</source>
             <translation>Open channel</translation>
+        </message>
+        <message>
+            <source>label.fileSaving</source>
+            <translation>Saving…</translation>
+        </message>
+        <message>
+            <source>label.fileDownloading</source>
+            <translation>Downloading %1%</translation>
+        </message>
+        <message>
+            <source>label.fileUnavailable</source>
+            <translation>No longer available</translation>
+        </message>
+        <message>
+            <source>label.fileSaved</source>
+            <translation>%1, saved</translation>
+        </message>
+        <message>
+            <source>label.unnamedFile</source>
+            <translation>Unnamed file</translation>
+        </message>
+        <message>
+            <source>tooltip.saveFile</source>
+            <translation>Save As…</translation>
+        </message>
+        <message>
+            <source>tooltip.showInFolder</source>
+            <translation>Show in Folder</translation>
+        </message>
+        <message>
+            <source>tooltip.playVideo</source>
+            <translation>Play</translation>
         </message>
     </context>
     <context>
@@ -2005,7 +2057,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>messageBox.attachmentTooMany.body</source>
-            <translation>A message can carry up to %1 images.</translation>
+            <translation>A message can carry up to %1 attachments, a video counting as two.</translation>
         </message>
         <message>
             <source>messageBox.attachmentFailed.title</source>
@@ -2062,6 +2114,30 @@ Open it in your browser?</translation>
         <message>
             <source>messageBox.gifNotSent.body</source>
             <translation>That GIF couldn't be fetched. Try another one.</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.title</source>
+            <translation>Attach Files</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.filterAll</source>
+            <translation>All files</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.filterVideos</source>
+            <translation>Videos</translation>
+        </message>
+        <message>
+            <source>messageBox.fileTooLarge.body</source>
+            <translation>%1 is larger than this server accepts (%2).</translation>
+        </message>
+        <message>
+            <source>error.fileUnreadable</source>
+            <translation>The file could not be read.</translation>
+        </message>
+        <message>
+            <source>label.defaultFileName</source>
+            <translation>file</translation>
         </message>
     </context>
     <context>
@@ -2612,6 +2688,10 @@ Open it in your browser?</translation>
             <source>label.transcriptReplyMissing</source>
             <translation>Replying to a message that is not in this copy</translation>
         </message>
+        <message>
+            <source>label.transcriptFileNotIncluded</source>
+            <translation>%1, not included in this copy</translation>
+        </message>
     </context>
     <context>
         <name>SidebarSwitch</name>
@@ -2633,6 +2713,52 @@ Open it in your browser?</translation>
         <message>
             <source>label.presenceOnline</source>
             <translation>Online</translation>
+        </message>
+    </context>
+    <context>
+        <name>VideoPlayerDialog</name>
+        <message>
+            <source>label.videoTitle</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>tooltip.playPause</source>
+            <translation>Play or pause (Space)</translation>
+        </message>
+        <message>
+            <source>tooltip.volume</source>
+            <translation>Volume</translation>
+        </message>
+        <message>
+            <source>button.saveAs</source>
+            <translation>Save As…</translation>
+        </message>
+        <message>
+            <source>button.fullScreen</source>
+            <translation>Full Screen</translation>
+        </message>
+        <message>
+            <source>label.videoCannotPlay</source>
+            <translation>This video cannot be played here. You can still save it.</translation>
+        </message>
+        <message>
+            <source>label.fileUnavailable</source>
+            <translation>This video is no longer available.</translation>
+        </message>
+        <message>
+            <source>label.fileDownloading</source>
+            <translation>Downloading… %1%</translation>
+        </message>
+    </context>
+    <context>
+        <name>SaveAttachment</name>
+        <message>
+            <source>label.defaultFileName</source>
+            <translation>file</translation>
+        </message>
+        <message>
+            <source>dialog.saveFile.title</source>
+            <translation>Save File</translation>
         </message>
     </context>
 </TS>

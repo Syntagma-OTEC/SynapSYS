@@ -74,6 +74,12 @@ public:
     /** @brief Uploads again the images that failed only because the connection went. */
     void retryAttachments();
 
+    /**
+     * @brief How large a file the server takes, as it said at login.
+     * @param bytes The limit; 0 for a server that did not say.
+     */
+    void setMaxFileBytes(qint64 bytes);
+
     /** @brief Connects the composer widget's and UiController's message signals. Call once. */
     void connectSignals();
 
@@ -165,7 +171,10 @@ private:
     /** @brief The images of the message being edited, kept like its header. */
     QVector<utils::MessageMarkup::Attachment> editingAttachments_;
 
-    /** @brief The images attached to the message being written. */
+    /** @brief The files and videos of the message being edited, kept like its images. */
+    QVector<utils::MessageMarkup::FileAttachment> editingFiles_;
+
+    /** @brief The images, files and videos attached to the message being written. */
     ComposerAttachments* attachments_ = nullptr;
 
     /** @brief Set when Return was pressed before the images finished uploading. */
@@ -237,12 +246,14 @@ private:
      * @param typed The composer's text.
      * @param replyRef The parent's id, empty if this is not a reply.
      * @param replyPing The parent's author to mention, 0 for none.
-     * @param attachments The images it carries, a preview's picture included.
+     * @param attachments The images it carries, a preview's picture and posters included.
+     * @param files The files and videos it carries.
      * @param preview The link preview it carries; invalid for none.
      * @return The message text, markup included.
      */
     QString composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
                             const QVector<utils::MessageMarkup::Attachment>& attachments,
+                            const QVector<utils::MessageMarkup::FileAttachment>& files,
                             const utils::MessageMarkup::LinkPreview& preview = {}) const;
 
     // --- Link previews: fetched by the sender, carried in the message ---

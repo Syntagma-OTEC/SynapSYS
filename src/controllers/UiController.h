@@ -446,6 +446,20 @@ namespace synapsys::controller {
         void openInviteDialog();
 
         /**
+         * @brief Asks where to save a file from a message, then saves it there.
+         * @param index The message.
+         * @param fileIndex Which of its files.
+         */
+        void saveFileAttachment(const QModelIndex& index, int fileIndex);
+
+        /**
+         * @brief Opens a video from a message in the player, fetching it first if need be.
+         * @param index The message.
+         * @param fileIndex Which of its files.
+         */
+        void playVideoAttachment(const QModelIndex& index, int fileIndex);
+
+        /**
          * @brief Re-reads the strings of the menu items added in code after a language switch.
          * @param code The locale code now in use.
          */

@@ -583,7 +583,7 @@ Nicht mehr speichern?</translation>
         </message>
         <message>
             <source>tooltip.attachImage</source>
-            <translation>Bilder anhängen</translation>
+            <translation>Dateien anhängen</translation>
         </message>
         <message>
             <source>label.pastedImageName</source>
@@ -1478,6 +1478,18 @@ Nicht mehr speichern?</translation>
             <source>label.manyImages</source>
             <translation>%1 Bilder</translation>
         </message>
+        <message>
+            <source>label.oneVideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>label.oneFile</source>
+            <translation>%1</translation>
+        </message>
+        <message>
+            <source>label.manyFiles</source>
+            <translation>%1 Dateien</translation>
+        </message>
     </context>
     <context>
         <name>QtUserPrompts</name>
@@ -1861,6 +1873,14 @@ Im Browser öffnen?</translation>
             <source>messageBox.roleChangeFailed.title</source>
             <translation>Rollenänderung fehlgeschlagen</translation>
         </message>
+        <message>
+            <source>messageBox.saveFileFailed.title</source>
+            <translation>Datei konnte nicht gespeichert werden</translation>
+        </message>
+        <message>
+            <source>messageBox.saveFileFailed.body</source>
+            <translation>Die Datei konnte nicht gespeichert werden. Vielleicht ist sie nicht mehr verfügbar, oder in den Ordner kann nicht geschrieben werden.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -1895,6 +1915,38 @@ Im Browser öffnen?</translation>
         <message>
             <source>tooltip.openChannel</source>
             <translation>Kanal öffnen</translation>
+        </message>
+        <message>
+            <source>label.fileSaving</source>
+            <translation>Wird gespeichert…</translation>
+        </message>
+        <message>
+            <source>label.fileDownloading</source>
+            <translation>Wird heruntergeladen: %1 %</translation>
+        </message>
+        <message>
+            <source>label.fileUnavailable</source>
+            <translation>Nicht mehr verfügbar</translation>
+        </message>
+        <message>
+            <source>label.fileSaved</source>
+            <translation>%1, gespeichert</translation>
+        </message>
+        <message>
+            <source>label.unnamedFile</source>
+            <translation>Unbenannte Datei</translation>
+        </message>
+        <message>
+            <source>tooltip.saveFile</source>
+            <translation>Speichern unter…</translation>
+        </message>
+        <message>
+            <source>tooltip.showInFolder</source>
+            <translation>Im Ordner anzeigen</translation>
+        </message>
+        <message>
+            <source>tooltip.playVideo</source>
+            <translation>Abspielen</translation>
         </message>
     </context>
     <context>
@@ -2005,7 +2057,7 @@ Im Browser öffnen?</translation>
         </message>
         <message>
             <source>messageBox.attachmentTooMany.body</source>
-            <translation>Eine Nachricht kann bis zu %1 Bilder enthalten.</translation>
+            <translation>Eine Nachricht kann bis zu %1 Anhänge enthalten, ein Video zählt doppelt.</translation>
         </message>
         <message>
             <source>messageBox.attachmentFailed.title</source>
@@ -2062,6 +2114,30 @@ Im Browser öffnen?</translation>
         <message>
             <source>messageBox.gifNotSent.body</source>
             <translation>Dieses GIF konnte nicht geladen werden. Versuch ein anderes.</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.title</source>
+            <translation>Dateien anhängen</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.filterAll</source>
+            <translation>Alle Dateien</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.filterVideos</source>
+            <translation>Videos</translation>
+        </message>
+        <message>
+            <source>messageBox.fileTooLarge.body</source>
+            <translation>%1 ist größer, als dieser Server annimmt (%2).</translation>
+        </message>
+        <message>
+            <source>error.fileUnreadable</source>
+            <translation>Die Datei konnte nicht gelesen werden.</translation>
+        </message>
+        <message>
+            <source>label.defaultFileName</source>
+            <translation>datei</translation>
         </message>
     </context>
     <context>
@@ -2612,6 +2688,10 @@ Im Browser öffnen?</translation>
             <source>label.transcriptReplyMissing</source>
             <translation>Antwort auf eine Nachricht, die nicht in dieser Kopie ist</translation>
         </message>
+        <message>
+            <source>label.transcriptFileNotIncluded</source>
+            <translation>%1, nicht in dieser Kopie enthalten</translation>
+        </message>
     </context>
     <context>
         <name>SidebarSwitch</name>
@@ -2633,6 +2713,52 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.presenceOnline</source>
             <translation>Online</translation>
+        </message>
+    </context>
+    <context>
+        <name>VideoPlayerDialog</name>
+        <message>
+            <source>label.videoTitle</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>tooltip.playPause</source>
+            <translation>Abspielen oder anhalten (Leertaste)</translation>
+        </message>
+        <message>
+            <source>tooltip.volume</source>
+            <translation>Lautstärke</translation>
+        </message>
+        <message>
+            <source>button.saveAs</source>
+            <translation>Speichern unter…</translation>
+        </message>
+        <message>
+            <source>button.fullScreen</source>
+            <translation>Vollbild</translation>
+        </message>
+        <message>
+            <source>label.videoCannotPlay</source>
+            <translation>Dieses Video kann hier nicht abgespielt werden. Speichern lässt es sich trotzdem.</translation>
+        </message>
+        <message>
+            <source>label.fileUnavailable</source>
+            <translation>Dieses Video ist nicht mehr verfügbar.</translation>
+        </message>
+        <message>
+            <source>label.fileDownloading</source>
+            <translation>Wird heruntergeladen… %1 %</translation>
+        </message>
+    </context>
+    <context>
+        <name>SaveAttachment</name>
+        <message>
+            <source>label.defaultFileName</source>
+            <translation>datei</translation>
+        </message>
+        <message>
+            <source>dialog.saveFile.title</source>
+            <translation>Datei speichern</translation>
         </message>
     </context>
 </TS>

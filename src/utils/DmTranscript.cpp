@@ -230,6 +230,9 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
         "  font-style: italic; margin: 12px 16px; }\n"
         ".divider::before, .divider::after { content: ''; flex: 1; border-top: 1px dashed var(--border); }\n"
         ".missing { color: var(--warning); font-size: 13px; margin-top: 6px; }\n"
+        ".file { display: inline-block; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--border);"
+        " border-radius: 6px; background: var(--bg-elevated); font-size: 13px; }\n"
+        ".file .size { color: var(--text-muted); }\n"
         "div.math { margin: 6px 0; overflow-x: auto; }\n"
         "span.math svg, div.math svg { display: inline-block; }\n"
         "</style></head><body><main>\n");
@@ -273,6 +276,13 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
         if (!body.isEmpty()) out += QStringLiteral("<div class=\"body\">%1</div>\n").arg(body);
         for (const MessageMarkup::Attachment& a : MessageMarkup::attachments(e.text))
             out += imageHtml(a, images) + QLatin1Char('\n');
+        // Files are named, not carried: the copy stays one page, and a file the
+        // other person sent stays theirs to share.
+        for (const MessageMarkup::FileAttachment& f : MessageMarkup::files(e.text)) {
+            QString size = QLocale().formattedDataSize(f.bytes, 1, QLocale::DataSizeTraditionalFormat);
+            out += QStringLiteral("<div class=\"file\">%1 <span class=\"size\">%2</span></div>\n")
+                       .arg(esc(f.name.isEmpty() ? f.id : f.name), esc(tr("label.transcriptFileNotIncluded").arg(size)));
+        }
         if (preview.isValid())
             out += QStringLiteral("<div class=\"card\"><a href=\"%1\">%2</a><br>%3</div>\n")
                        .arg(esc(preview.url), esc(preview.title.isEmpty() ? preview.url : preview.title), esc(preview.description));

@@ -1068,10 +1068,16 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
         plain.replace(m.capturedStart(0), m.capturedLength(0), alertTitle(alertFrom(m.captured(1))) + QLatin1Char(':'));
     plain = MessageMarkup::render(plain, nameForId, nameForChannel, nameForRole).text.simplified();
 
-    // Only pictures, and a preview still says something.
+    // Only pictures or files, and a preview still says something.
     if (plain.isEmpty()) {
+        const auto files = MessageMarkup::files(text);
         const auto images = MessageMarkup::attachments(text).size();
-        if (images == 1) plain = QCoreApplication::translate("MessageDocument", "label.oneImage");
+        if (files.size() == 1)
+            plain = files[0].kind == MessageMarkup::FileAttachment::Kind::Video
+                ? QCoreApplication::translate("MessageDocument", "label.oneVideo")
+                : QCoreApplication::translate("MessageDocument", "label.oneFile").arg(files[0].name);
+        else if (files.size() > 1) plain = QCoreApplication::translate("MessageDocument", "label.manyFiles").arg(files.size());
+        else if (images == 1) plain = QCoreApplication::translate("MessageDocument", "label.oneImage");
         else if (images > 1) plain = QCoreApplication::translate("MessageDocument", "label.manyImages").arg(images);
     }
 

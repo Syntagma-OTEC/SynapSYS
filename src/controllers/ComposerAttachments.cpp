@@ -1,18 +1,26 @@
 #include "ComposerAttachments.h"
 
 #include "src/network/AttachmentTransfer.h"
+#include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/AttachmentCrypto.h"
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/FileCrypto.h"
 #include "src/utils/ImagePrep.h"
+#include "src/utils/VideoProbe.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGuiApplication>
+#include <QPainter>
+#include <QPainterPath>
+#include <QSet>
 #include <QtConcurrent>
 
 namespace ImagePrep = synapsys::utils::ImagePrep;
@@ -27,6 +35,12 @@ namespace {
         ImagePrep::Prepared image;
         crypto::AttachmentCrypto::Sealed sealed;
         QImage thumb;
+    };
+
+    /** @brief What sealing one file produced. */
+    struct Sealed {
+        bool ok = false;
+        QByteArray key;
     };
 
     QString refusal(ImagePrep::Error error, const QString& name) {
@@ -56,6 +70,39 @@ namespace {
         if (suffix == ext || (type == QLatin1String("jpeg") && suffix == QLatin1String("jpeg"))) return name;
         return (info.completeBaseName().isEmpty() ? name : info.completeBaseName()) + QLatin1Char('.') + ext;
     }
+
+    /** @brief Whether a name is one a video player would take, which is all a guess needs to go on. */
+    bool looksLikeVideo(const QString& path) {
+        static const QSet<QString> kinds = { "mp4", "m4v", "mov", "webm", "mkv", "avi", "ogv" };
+        return kinds.contains(QFileInfo(path).suffix().toLower());
+    }
+
+    /** @brief The first bytes of a file, enough to tell an image by its signature. */
+    QByteArray head(const QString& path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.read(64) : QByteArray();
+    }
+
+    /** @brief A video's tray tile: its poster with a play mark on it. */
+    QPixmap withPlayMark(const QPixmap& poster) {
+        QPixmap out = poster;
+        QPainter p(&out);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QSizeF size = out.deviceIndependentSize();
+        const QPointF centre(size.width() / 2, size.height() / 2);
+        const qreal r = std::min(size.width(), size.height()) * 0.22;
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 150));
+        p.drawEllipse(centre, r, r);
+        QPainterPath triangle;
+        triangle.moveTo(centre + QPointF(-r * 0.3, -r * 0.45));
+        triangle.lineTo(centre + QPointF(r * 0.5, 0));
+        triangle.lineTo(centre + QPointF(-r * 0.3, r * 0.45));
+        triangle.closeSubpath();
+        p.setBrush(Qt::white);
+        p.drawPath(triangle);
+        return out;
+    }
 }
 
 ComposerAttachments::ComposerAttachments(DynQTextEdit* editor, network::AttachmentTransfer* transfer,
@@ -76,7 +123,8 @@ ComposerAttachments::ComposerAttachments(DynQTextEdit* editor, network::Attachme
         Item* item = byRef(ref);
         if (!item) return;
         item->state = State::Ready;
-        item->attachment.id = attachmentId;
+        if (item->kind == Kind::File || item->kind == Kind::Video) item->fileInfo.id = attachmentId;
+        else item->attachment.id = attachmentId;
         item->uploadRef.clear();
         refreshTray();
         if (allReady()) emit allUploaded();
@@ -108,16 +156,20 @@ ComposerAttachments::Item* ComposerAttachments::byRef(const QString& ref) {
 void ComposerAttachments::addFiles(const QStringList& paths, const QString& dmPeerId) {
     for (const QString& path : paths) {
         const QFileInfo info(path);
-        if (info.size() > ImagePrep::kMaxSourceBytes) {
-            if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(ImagePrep::Error::TooLarge, info.fileName()));
-            continue;
-        }
-        QFile f(path);
-        if (!f.open(QIODevice::ReadOnly)) {
+        if (!info.isFile() || !info.isReadable()) {
             if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(ImagePrep::Error::Unreadable, info.fileName()));
             continue;
         }
-        add(f.readAll(), info.fileName(), dmPeerId);
+        // An image small enough to prepare is shown as one; a larger one, or
+        // one that cannot be made small enough, goes as a file after all.
+        if (info.size() <= ImagePrep::kMaxSourceBytes && !ImagePrep::sniff(head(path)).isEmpty()) {
+            QFile f(path);
+            if (f.open(QIODevice::ReadOnly)) {
+                add(f.readAll(), info.fileName(), dmPeerId, path);
+                continue;
+            }
+        }
+        addFile(path, dmPeerId, looksLikeVideo(path));
     }
 }
 
@@ -125,24 +177,33 @@ void ComposerAttachments::addData(const QByteArray& bytes, const QString& name, 
     add(bytes, name, dmPeerId);
 }
 
-void ComposerAttachments::add(const QByteArray& bytes, const QString& name, const QString& dmPeerId) {
+void ComposerAttachments::add(const QByteArray& bytes, const QString& name, const QString& dmPeerId,
+                              const QString& sourcePath, Kind kind, const QString& videoKey) {
     if (items_.size() >= kMaxPerMessage) {
-        if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.attachmentTooMany.body").arg(kMaxPerMessage));
+        if (prompts_ && kind != Kind::Poster)
+            prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.attachmentTooMany.body").arg(kMaxPerMessage));
         return;
     }
     // The cheap refusals at once, not after a trip through the thread pool.
     if (bytes.size() > ImagePrep::kMaxSourceBytes || ImagePrep::sniff(bytes).isEmpty()) {
-        if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"),
-                       refusal(bytes.size() > ImagePrep::kMaxSourceBytes ? ImagePrep::Error::TooLarge
-                                                                          : ImagePrep::Error::Unsupported, name));
+        if (prompts_ && kind != Kind::Poster)
+            prompts_->warn(say("messageBox.attachmentRefused.title"),
+                           refusal(bytes.size() > ImagePrep::kMaxSourceBytes ? ImagePrep::Error::TooLarge
+                                                                              : ImagePrep::Error::Unsupported, name));
         return;
     }
 
     Item item;
     item.key = QStringLiteral("a%1").arg(++nextKey_);
+    item.kind = kind;
     item.name = name;
     item.dmPeerId = dmPeerId;
+    item.sourcePath = sourcePath;
+    item.videoKey = videoKey;
     items_.append(item);
+    if (kind == Kind::Poster) {
+        if (Item* video = byKey(videoKey)) video->posterKey = item.key;
+    }
     refreshTray();
 
     const QString key = item.key;
@@ -156,9 +217,22 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
 
         if (prepared.image.error != ImagePrep::Error::None) {
             const QString name = item->name;
+            const QString source = item->sourcePath;
+            const QString dm = item->dmPeerId;
+            const Kind kind = item->kind;
+            const QString videoKey = item->videoKey;
+            const bool tooBig = prepared.image.error == ImagePrep::Error::TooLarge
+                             || prepared.image.error == ImagePrep::Error::TooManyPixels;
             items_.removeIf([&key](const Item& i) { return i.key == key; });
+            if (kind == Kind::Poster) {
+                // A video without a poster is still a video.
+                if (Item* video = byKey(videoKey)) video->posterKey.clear();
+            } else if (tooBig && !source.isEmpty()) {
+                addFile(source, dm, false);
+            } else if (prompts_) {
+                prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(prepared.image.error, name));
+            }
             refreshTray();
-            if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(prepared.image.error, name));
             if (allReady() && !items_.isEmpty()) emit allUploaded();
             return;
         }
@@ -174,6 +248,9 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
         item->attachment.name = item->name;
         item->thumb = QPixmap::fromImage(prepared.thumb);
         item->thumb.setDevicePixelRatio(ratio);
+        if (item->kind == Kind::Poster) {
+            if (Item* video = byKey(item->videoKey)) video->thumb = withPlayMark(item->thumb);
+        }
         emit imagePrepared();
         upload(*item);
     });
@@ -189,21 +266,136 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
     }));
 }
 
+void ComposerAttachments::addFile(const QString& path, const QString& dmPeerId, bool video) {
+    const QFileInfo info(path);
+    // A video takes two places, for its poster.
+    if (items_.size() + (video ? 2 : 1) > kMaxPerMessage) {
+        if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.attachmentTooMany.body").arg(kMaxPerMessage));
+        return;
+    }
+    if (info.size() > maxFileBytes_) {
+        if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"),
+                                     say("messageBox.fileTooLarge.body").arg(info.fileName(), FileGlyph::sizeText(maxFileBytes_)));
+        return;
+    }
+
+    const qreal ratio = qGuiApp ? qGuiApp->devicePixelRatio() : 1.0;
+    Item item;
+    item.key = QStringLiteral("a%1").arg(++nextKey_);
+    item.kind = video ? Kind::Video : Kind::File;
+    item.name = utils::MessageMarkup::safeFileName(info.fileName(), utils::MessageMarkup::kFileNameMax);
+    if (item.name.isEmpty()) item.name = say("label.defaultFileName");
+    item.dmPeerId = dmPeerId;
+    item.sourcePath = path;
+    item.sealedPath = utils::AttachmentFiles::outgoingPath();
+    item.fileInfo.kind = video ? FileAttachment::Kind::Video : FileAttachment::Kind::File;
+    item.fileInfo.name = item.name;
+    item.fileInfo.bytes = info.size();
+    const QColor ink = qGuiApp ? qGuiApp->palette().text().color() : QColor(Qt::white);
+    const QColor paper = qGuiApp ? qGuiApp->palette().base().color() : QColor(Qt::black);
+    item.thumb = FileGlyph::pixmap(item.name, QSize(64, 64), ratio, paper, ink);
+    items_.append(item);
+    refreshTray();
+
+    // Sealed as it is, a segment at a time, to a file of its own: nothing
+    // about it is changed, and it is never in memory whole.
+    const QString key = item.key;
+    const QString sealedPath = item.sealedPath;
+    const qint64 size = info.size();
+    auto* watcher = new QFutureWatcher<Sealed>(this);
+    connect(watcher, &QFutureWatcher<Sealed>::finished, this, [this, watcher, key]() {
+        const Sealed sealed = watcher->result();
+        watcher->deleteLater();
+        Item* item = byKey(key);
+        if (!item) return;
+        if (!sealed.ok) {
+            item->state = State::Failed;
+            item->error = say("error.fileUnreadable");
+            refreshTray();
+            emit uploadFailed(item->error);
+            return;
+        }
+        item->fileInfo.key = sealed.key;
+        upload(*item);
+    });
+    watcher->setFuture(QtConcurrent::run([path, sealedPath, size]() {
+        Sealed out;
+        out.key = crypto::FileCrypto::newKey();
+        QFile in(path);
+        QFile sealed(sealedPath);
+        if (!in.open(QIODevice::ReadOnly) || !sealed.open(QIODevice::WriteOnly)) return out;
+        // Read as far as it was when it was attached, so a file still growing
+        // is sent as it was, and matches the size the message states.
+        out.ok = crypto::FileCrypto::seal(in, size, sealed, out.key);
+        sealed.close();
+        if (!out.ok) QFile::remove(sealedPath);
+        return out;
+    }));
+
+    if (video) probeVideo(key, path);
+}
+
+void ComposerAttachments::probeVideo(const QString& key, const QString& path) {
+    auto* probe = new utils::VideoProbe(path, this);
+    connect(probe, &utils::VideoProbe::finished, this, [this, key](const utils::VideoProbe::Result& result) {
+        Item* item = byKey(key);
+        if (!item) return;
+        if (!result.ok) {
+            // Nothing here could play it, so nobody's player is offered it: a file, then.
+            item->kind = Kind::File;
+            item->fileInfo.kind = FileAttachment::Kind::File;
+            refreshTray();
+            return;
+        }
+        item->fileInfo.width = result.width;
+        item->fileInfo.height = result.height;
+        item->fileInfo.durationMs = result.durationMs;
+        if (result.poster.isNull()) return;
+        // The poster goes as an image, prepared like any other.
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        result.poster.save(&buffer, "PNG");
+        const QString name = QFileInfo(item->name).completeBaseName() + QStringLiteral(".png");
+        add(png, name, item->dmPeerId, QString(), Kind::Poster, key);
+    });
+}
+
 void ComposerAttachments::upload(Item& item) {
     item.state = State::Uploading;
     item.progress = 0;
     item.error.clear();
     item.disconnected = false;
-    item.uploadRef = transfer_->upload(item.blob, item.dmPeerId);
+    if (item.kind == Kind::File || item.kind == Kind::Video) {
+        item.uploadRef = transfer_->uploadFile(item.sealedPath, item.dmPeerId);
+        if (item.uploadRef.isEmpty()) {
+            item.state = State::Failed;
+            item.error = say("error.fileUnreadable");
+        }
+    } else {
+        item.uploadRef = transfer_->upload(item.blob, item.dmPeerId);
+    }
     refreshTray();
+}
+
+void ComposerAttachments::discardItem(const Item& item) {
+    if (!item.uploadRef.isEmpty()) transfer_->cancelUpload(item.uploadRef);
+    else if (item.state == State::Ready)
+        transfer_->release(item.kind == Kind::File || item.kind == Kind::Video ? item.fileInfo.id : item.attachment.id);
+    if (!item.sealedPath.isEmpty()) QFile::remove(item.sealedPath);
 }
 
 void ComposerAttachments::remove(const QString& key) {
     Item* item = byKey(key);
     if (!item) return;
-    if (!item->uploadRef.isEmpty()) transfer_->cancelUpload(item->uploadRef);
-    else if (item->state == State::Ready) transfer_->release(item->attachment.id);
+    // A video's poster goes with it.
+    const QString poster = item->posterKey;
+    discardItem(*item);
     items_.removeIf([&key](const Item& i) { return i.key == key; });
+    if (Item* p = byKey(poster)) {
+        discardItem(*p);
+        items_.removeIf([&poster](const Item& i) { return i.key == poster; });
+    }
     refreshTray();
     // Taking off the one that held the message back lets it go.
     if (!items_.isEmpty() && allReady()) emit allUploaded();
@@ -221,30 +413,51 @@ bool ComposerAttachments::anyFailed() const {
 
 QVector<ComposerAttachments::Attachment> ComposerAttachments::attachments() const {
     QVector<Attachment> out;
-    for (const Item& item : items_) if (item.state == State::Ready) out.append(item.attachment);
+    for (const Item& item : items_)
+        if (item.state == State::Ready && (item.kind == Kind::Image || item.kind == Kind::Poster)) out.append(item.attachment);
+    return out;
+}
+
+QVector<ComposerAttachments::FileAttachment> ComposerAttachments::files() const {
+    QVector<FileAttachment> out;
+    for (const Item& item : items_) {
+        if (item.state != State::Ready || (item.kind != Kind::File && item.kind != Kind::Video)) continue;
+        FileAttachment f = item.fileInfo;
+        f.posterId.clear();
+        for (const Item& p : items_)
+            if (p.key == item.posterKey && p.state == State::Ready) f.posterId = p.attachment.id;
+        out.append(f);
+    }
     return out;
 }
 
 QStringList ComposerAttachments::attachmentIds() const {
     QStringList out;
-    for (const Item& item : items_) if (item.state == State::Ready) out << item.attachment.id;
+    for (const Item& item : items_) {
+        if (item.state != State::Ready) continue;
+        out << (item.kind == Kind::File || item.kind == Kind::Video ? item.fileInfo.id : item.attachment.id);
+    }
     return out;
 }
 
 void ComposerAttachments::commitSent(bool dm, bool persist) {
-    for (const Item& item : items_)
-        if (item.state == State::Ready)
+    const QVector<FileAttachment> sentFiles = files();
+    for (const Item& item : items_) {
+        if (item.state != State::Ready) continue;
+        if (item.kind == Kind::File || item.kind == Kind::Video) {
+            for (const FileAttachment& f : sentFiles)
+                if (f.id == item.fileInfo.id) utils::AttachmentFiles::instance().addOwn(f, item.sealedPath, dm, persist);
+        } else {
             utils::AttachmentImages::instance().addOwn(item.attachment, item.blob, item.file, dm, persist);
+        }
+    }
     items_.clear();
     waitingText_.clear();
     refreshTray();
 }
 
 void ComposerAttachments::clear() {
-    for (const Item& item : items_) {
-        if (!item.uploadRef.isEmpty()) transfer_->cancelUpload(item.uploadRef);
-        else if (item.state == State::Ready) transfer_->release(item.attachment.id);
-    }
+    for (const Item& item : items_) discardItem(item);
     items_.clear();
     waitingText_.clear();
     refreshTray();
@@ -264,13 +477,20 @@ void ComposerAttachments::refreshTray() {
     if (!editor_) return;
     QVector<AttachmentTray::Item> shown;
     for (const Item& item : items_) {
+        if (item.kind == Kind::Poster) continue;   // shown as its video's tile
         AttachmentTray::Item t;
         t.key = item.key;
         t.name = item.name;
         t.thumb = item.thumb;
         t.progress = item.progress;
         t.error = item.error;
-        switch (item.state) {
+        auto state = item.state;
+        // A video is sendable once its poster is too.
+        if (!item.posterKey.isEmpty() && state == State::Ready) {
+            for (const Item& p : items_)
+                if (p.key == item.posterKey && p.state != State::Ready) state = p.state == State::Failed ? State::Failed : State::Uploading;
+        }
+        switch (state) {
             case State::Preparing: t.state = AttachmentTray::State::Preparing; break;
             case State::Uploading: t.state = AttachmentTray::State::Uploading; break;
             case State::Ready:     t.state = AttachmentTray::State::Ready;     break;

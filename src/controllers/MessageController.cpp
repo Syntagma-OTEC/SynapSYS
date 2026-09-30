@@ -205,6 +205,8 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 updateProfilePictureCache(user);
                 // Absent from a server that predates GIF search, which is the same as off.
                 emit gifSearchAvailable(obj["gifSearch"].toBool(false));
+                // A server from before files says nothing; the composer keeps its default then.
+                emit attachmentLimitReceived(obj["attachmentMaxBytes"].toInteger(0));
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
                 emit rolesReceived(obj["roles"].toArray());

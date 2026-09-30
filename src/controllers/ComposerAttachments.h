@@ -1,13 +1,20 @@
 /**
  * @file ComposerAttachments.h
- * @brief The images a message being written will carry.
+ * @brief The images, files and videos a message being written will carry.
  * @author SashexSRB
  *
- * An image starts uploading as soon as it is attached, so by the time the
- * text is written it is usually there already. Each is prepared first, off
- * the UI thread: metadata removed, compressed, then sealed under its own key
- * (see ImagePrep.h and AttachmentCrypto.h). What the message then says about
- * each is a MessageMarkup::Attachment.
+ * Anything attached starts uploading as soon as it is attached, so by the
+ * time the text is written it is usually there already. Each is prepared
+ * first, off the UI thread. An image has its metadata removed, is compressed,
+ * then sealed under its own key (see ImagePrep.h and AttachmentCrypto.h),
+ * and the message names it with a MessageMarkup::Attachment. A file is
+ * sealed as it is, in segments, to a file of its own, and uploaded from
+ * there (see FileCrypto.h); the message names it with a
+ * MessageMarkup::FileAttachment. A video is a file with a poster: a frame
+ * from its start, found by VideoProbe, which goes as an image of its own.
+ *
+ * An image too large to send as one goes as a file instead; a file larger
+ * than the server takes is refused before anything is uploaded.
  *
  * Uploads go where the composer was pointed when the image was added, a
  * channel or one DM peer, because a DM file is only ever fetchable by the
@@ -42,9 +49,13 @@ namespace synapsys::controller {
 
     public:
         using Attachment = utils::MessageMarkup::Attachment;
+        using FileAttachment = utils::MessageMarkup::FileAttachment;
 
-        /** @brief Most images one message may carry. */
+        /** @brief Most uploads one message may carry; a video counts twice, for its poster. */
         static constexpr int kMaxPerMessage = 10;
+
+        /** @brief The largest file the server takes until it has said, as it does at login. */
+        static constexpr qint64 kDefaultMaxFileBytes = 25ll * 1024 * 1024;
 
         /**
          * @brief Constructs it.
@@ -59,11 +70,17 @@ namespace synapsys::controller {
                             ui::IUserPrompts* prompts, QObject* parent = nullptr);
 
         /**
-         * @brief Attaches files from disk.
+         * @brief Attaches files from disk: images as images, videos as videos, anything else as a file.
          * @param paths The files.
          * @param dmPeerId The DM peer they go to, empty for the current channel.
          */
         void addFiles(const QStringList& paths, const QString& dmPeerId);
+
+        /**
+         * @brief How large a file the server takes, as it said at login.
+         * @param bytes The limit.
+         */
+        void setMaxFileBytes(qint64 bytes) { maxFileBytes_ = bytes > 0 ? bytes : kDefaultMaxFileBytes; }
 
         /**
          * @brief Attaches an image that is not a file, such as a pasted one.
@@ -79,16 +96,19 @@ namespace synapsys::controller {
         /** @return Whether nothing is attached. */
         bool isEmpty() const { return items_.isEmpty(); }
 
-        /** @return Whether every attached image is uploaded and can be named in a message. */
+        /** @return Whether everything attached is uploaded and can be named in a message. */
         bool allReady() const;
 
-        /** @return Whether any attached image has failed. */
+        /** @return Whether anything attached has failed. */
         bool anyFailed() const;
 
-        /** @return What the message should say about each image, in order. */
+        /** @return What the message should say about each image, posters included, in order. */
         QVector<Attachment> attachments() const;
 
-        /** @return The server's ids for the images, which a channel message lists in clear. */
+        /** @return What the message should say about each file and video, in order. */
+        QVector<FileAttachment> files() const;
+
+        /** @return The server's ids for everything uploaded, which a channel message lists in clear. */
         QStringList attachmentIds() const;
 
         /**
@@ -126,14 +146,28 @@ namespace synapsys::controller {
     private:
         enum class State { Preparing, Uploading, Ready, Failed };
 
+        /** @brief What an item is sent as. */
+        enum class Kind {
+            Image,  ///< Prepared and sealed in memory, shown in the message.
+            File,   ///< Sealed to disk and uploaded from there, shown as a card.
+            Video,  ///< A file with a poster.
+            Poster  ///< A video's poster: an image, not in the tray, going with its video.
+        };
+
         struct Item {
             QString    key;          ///< Local handle, for the tray.
+            Kind       kind = Kind::Image;
             QString    name;         ///< File name as it will be sent.
             QString    dmPeerId;     ///< Where the upload goes; empty for a channel.
             State      state = State::Preparing;
-            QByteArray file;         ///< Prepared, before sealing.
-            QByteArray blob;         ///< Sealed, as uploaded.
-            Attachment attachment;   ///< Complete once uploaded.
+            QByteArray file;         ///< An image, prepared, before sealing.
+            QByteArray blob;         ///< An image, sealed, as uploaded.
+            Attachment attachment;   ///< An image, complete once uploaded.
+            QString    sourcePath;   ///< Where a file came from on disk, if it did.
+            QString    sealedPath;   ///< A file, sealed, as uploaded.
+            FileAttachment fileInfo; ///< A file or video, complete once uploaded.
+            QString    posterKey;    ///< A video's poster item; empty for none.
+            QString    videoKey;     ///< A poster's video item.
             QString    uploadRef;
             QPixmap    thumb;
             double     progress = 0;
@@ -141,9 +175,13 @@ namespace synapsys::controller {
             bool       disconnected = false; ///< Failed for want of a connection.
         };
 
-        void add(const QByteArray& bytes, const QString& name, const QString& dmPeerId);
+        void add(const QByteArray& bytes, const QString& name, const QString& dmPeerId,
+                 const QString& sourcePath = QString(), Kind kind = Kind::Image, const QString& videoKey = QString());
+        void addFile(const QString& path, const QString& dmPeerId, bool video);
+        void probeVideo(const QString& key, const QString& path);
         void remove(const QString& key);
         void upload(Item& item);
+        void discardItem(const Item& item);
         Item* byKey(const QString& key);
         Item* byRef(const QString& ref);
         void refreshTray();
@@ -154,6 +192,7 @@ namespace synapsys::controller {
         QVector<Item> items_;
         QString waitingText_;
         quint64 nextKey_ = 0;
+        qint64 maxFileBytes_ = kDefaultMaxFileBytes;
     };
 
 }

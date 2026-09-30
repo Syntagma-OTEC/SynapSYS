@@ -70,6 +70,10 @@ ComposerController::ComposerController(
     previewDebounce_->setInterval(700);
 }
 
+void ComposerController::setMaxFileBytes(qint64 bytes) {
+    attachments_->setMaxFileBytes(bytes);
+}
+
 void ComposerController::retryAttachments() {
     attachments_->retryDisconnected();
 }
@@ -79,10 +83,14 @@ void ComposerController::pickAttachments() {
     QSettings settings;
     const QString start = settings.value(QStringLiteral("composer/attachDir"),
         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
+    // Anything at all; images and videos are told apart once they are picked.
     const QStringList paths = QFileDialog::getOpenFileNames(ui_->inputMessage->window(),
-        QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.title"), start,
-        QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.filter")
-            + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif)"));
+        QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.title"), start,
+        QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.filterAll") + QStringLiteral(" (*);;")
+            + QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.filter")
+            + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif);;")
+            + QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.filterVideos")
+            + QStringLiteral(" (*.mp4 *.m4v *.mov *.webm *.mkv *.avi *.ogv)"));
     if (paths.isEmpty()) return;
     settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(paths.first()).absolutePath());
     attachments_->addFiles(paths, session_->currentDmPeerId());
@@ -260,12 +268,14 @@ QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
 
 QString ComposerController::composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
                                             const QVector<MessageMarkup::Attachment>& attachments,
+                                            const QVector<MessageMarkup::FileAttachment>& files,
                                             const MessageMarkup::LinkPreview& preview) const {
     // A DM is only ever between two people, so there is nobody to notify.
     // Channels can be linked from a DM too: both people are on this server.
     const QString linked = MessageMarkup::encodeChannelMentions(typed, uiController_->getMessageModel()->channelList());
     if (!inChannel())
-        return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, MessageMarkup::withLinkPreview(preview, linked)));
+        return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments,
+            MessageMarkup::withFiles(files, MessageMarkup::withLinkPreview(preview, linked))));
 
     QHash<QString, quint64> idByName;
     UsersTreeModel* users = uiController_->getUsersTreeModel();
@@ -283,7 +293,8 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
         return idByName.value(name.toLower(), 0);
     }, session_->canIn(session_->currentChannelId(), synapsys::model::MentionEveryone));
     const QString encoded = MessageMarkup::encodeRoleMentions(people, mentionableRoles());
-    return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, MessageMarkup::withLinkPreview(preview, encoded)),
+    return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments,
+            MessageMarkup::withFiles(files, MessageMarkup::withLinkPreview(preview, encoded))),
                                     replyPing);
 }
 
@@ -338,7 +349,7 @@ MessageMarkup::LinkPreview ComposerController::previewForSend(const QString& typ
     // Its picture if it is up, and there is room for one more image.
     const auto ready = previewImage_->attachments();
     if (image && previewImage_->allReady() && ready.size() == 1
-        && attachments_->attachments().size() < ComposerAttachments::kMaxPerMessage) {
+        && attachments_->attachmentIds().size() < ComposerAttachments::kMaxPerMessage) {
         *image = ready.first();
         out.imageId = image->id;
     }
@@ -359,8 +370,8 @@ void ComposerController::sendMessage() {
     const QString typed = ui_->inputMessage->toPlainText().trimmed();
 
     if (isEditingMessage_) {
-        // Its images stay, so an edit may take the text away and leave only them.
-        if (typed.isEmpty() && editingAttachments_.isEmpty()) return;
+        // Its images and files stay, so an edit may take the text away and leave only them.
+        if (typed.isEmpty() && editingAttachments_.isEmpty() && editingFiles_.isEmpty()) return;
         // The preview stays while its link does; gone with it, its picture goes too.
         QVector<MessageMarkup::Attachment> images = editingAttachments_;
         MessageMarkup::LinkPreview preview = editingPreview_;
@@ -368,7 +379,7 @@ void ComposerController::sendMessage() {
             images.removeIf([&preview](const MessageMarkup::Attachment& a) { return a.id == preview.imageId; });
             preview = {};
         }
-        const QString content = composeOutgoing(typed, editingReplyRef_, editingReplyPing_, images, preview);
+        const QString content = composeOutgoing(typed, editingReplyRef_, editingReplyPing_, images, editingFiles_, preview);
         if (!session_->currentDmPeerId().isEmpty())
             dmMessageController_->sendDmMessageEdit(session_->currentDmPeerId(), editingMessageId_, content);
         else
@@ -399,7 +410,7 @@ void ComposerController::sendMessage() {
     QVector<MessageMarkup::Attachment> images = attachments_->attachments();
     if (!preview.imageId.isEmpty()) images.append(previewPicture);
     const QString content = composeOutgoing(typed, replyingToId_,
-        ui_->inputMessage->replyMentionEnabled() ? replyingToAuthor_ : 0, images, preview);
+        ui_->inputMessage->replyMentionEnabled() ? replyingToAuthor_ : 0, images, attachments_->files(), preview);
     if (!deliver(content, attachments_, preview.imageId.isEmpty() ? nullptr : previewImage_)) return;
     // A picture that did not go with it is given back.
     clearLinkPreview(preview.imageId.isEmpty());
@@ -474,7 +485,7 @@ void ComposerController::sendGif(const GifPicker::Choice& choice) {
 }
 
 void ComposerController::sendQueuedGifs() {
-    const QString content = composeOutgoing(QString(), gifReplyRef_, gifReplyPing_, gifSend_->attachments());
+    const QString content = composeOutgoing(QString(), gifReplyRef_, gifReplyPing_, gifSend_->attachments(), {});
     if (!deliver(content, gifSend_)) gifSend_->clear();
     gifReplyRef_.clear();
     gifReplyPing_ = 0;
@@ -516,6 +527,7 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     editingReplyRef_ = MessageMarkup::replyRef(raw);
     editingReplyPing_ = MessageMarkup::replyPing(raw);
     editingAttachments_ = MessageMarkup::attachments(raw);
+    editingFiles_ = MessageMarkup::files(raw);
     editingPreview_ = MessageMarkup::linkPreview(raw);
     clearLinkPreview(true);
     // An edit changes the text; images come with new messages.
@@ -541,6 +553,7 @@ void ComposerController::cancelMessageEdit() {
     editingReplyRef_.clear();
     editingReplyPing_ = 0;
     editingAttachments_.clear();
+    editingFiles_.clear();
     editingPreview_ = {};
 
     ui_->inputMessage->clear();

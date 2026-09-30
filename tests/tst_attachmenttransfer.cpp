@@ -9,6 +9,8 @@
 
 #include <QtTest>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTemporaryFile>
 
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/SecureProtocol.h"
@@ -149,6 +151,105 @@ private slots:
         answer(2);
         QCOMPARE(finished.size(), 1);
         QCOMPARE(finished[0][1].toByteArray(), blob);
+    }
+
+    void aFileUploadIsReadFromDiskAChunkAtATime() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy finished(&t, &AttachmentTransfer::uploadFinished);
+        const QByteArray blob = blobOf(3 * kChunk + 77);
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        file.write(blob);
+        file.flush();
+        QVERIFY(t.uploadFile(QStringLiteral("/nonexistent/for/sure")).isEmpty());
+        const QString ref = t.uploadFile(file.fileName());
+        QVERIFY(!ref.isEmpty());
+
+        const auto begin = take(MAGIC_ATTACH_BEGIN);
+        QCOMPARE(begin[0].body["size"].toInteger(), blob.size());
+        const QString id(32, QLatin1Char('f'));
+        t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", id},
+                                                    {"chunkSize", kChunk}, {"chunkCount", 4} });
+        QByteArray received;
+        for (int round = 0; round < 10 && finished.isEmpty(); ++round) {
+            for (const Sent& c : take(MAGIC_ATTACH_CHUNK)) {
+                received += QByteArray::fromBase64(c.body["data"].toString().toLatin1());
+                QJsonObject ack{ {"attachmentId", id}, {"index", c.body["index"]} };
+                if (received.size() == blob.size()) ack["stored"] = true;
+                t.handleFrame(MAGIC_ATTACH_CHUNK_RESPONSE, ack);
+            }
+        }
+        QCOMPARE(received, blob);
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(finished[0][0].toString(), ref);
+    }
+
+    void aDownloadToDiskLandsEachChunkInItsPlace() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy saved(&t, &AttachmentTransfer::fetchSaved);
+        QSignalSpy progress(&t, &AttachmentTransfer::fetchProgress);
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("sub/blob"));
+        const QByteArray blob = blobOf(3 * kChunk + 5);
+        const QString id(32, QLatin1Char('e'));
+        t.fetchToFile(id, path, blob.size());
+        QVERIFY(t.isFetching(id));
+
+        auto answer = [&](int i) {
+            t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", i}, {"chunkCount", 4},
+                {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
+        };
+        take(MAGIC_ATTACH_FETCH);
+        answer(0);
+        take(MAGIC_ATTACH_FETCH);
+        answer(2);
+        answer(3);
+        QVERIFY(saved.isEmpty());
+        answer(1);
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(saved[0][1].toString(), path);
+        QVERIFY(!t.isFetching(id));
+        QCOMPARE(progress.last()[1].toLongLong(), qint64(blob.size()));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), blob);
+    }
+
+    void aDownloadToDiskIsHeldToWhatTheMessageSaid() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy failed(&t, &AttachmentTransfer::fetchFailed);
+        QTemporaryDir dir;
+        const QByteArray blob = blobOf(2 * kChunk + 5);
+
+        // Larger than the message said it would be.
+        const QString big(32, QLatin1Char('1'));
+        t.fetchToFile(big, dir.filePath(QStringLiteral("big")), blob.size() - 1);
+        t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", big}, {"index", 0}, {"chunkCount", 3},
+            {"size", blob.size()}, {"data", QString::fromLatin1(blob.left(kChunk).toBase64())} });
+        QCOMPARE(failed.size(), 1);
+        QCOMPARE(failed[0][1].toString(), QStringLiteral("SERVER_ERROR"));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("big"))));
+
+        // A chunk that is not the size its place calls for, and what was written goes.
+        const QString odd(32, QLatin1Char('2'));
+        t.fetchToFile(odd, dir.filePath(QStringLiteral("odd")), blob.size());
+        t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", odd}, {"index", 0}, {"chunkCount", 3},
+            {"size", blob.size()}, {"data", QString::fromLatin1(blob.left(kChunk).toBase64())} });
+        QCOMPARE(failed.size(), 1);
+        t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", odd}, {"index", 1}, {"chunkCount", 3},
+            {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(kChunk, 100).toBase64())} });
+        QCOMPARE(failed.size(), 2);
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("odd"))));
+
+        // A lost connection takes a half-written file with it.
+        const QString cut(32, QLatin1Char('3'));
+        t.fetchToFile(cut, dir.filePath(QStringLiteral("cut")), blob.size());
+        t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", cut}, {"index", 0}, {"chunkCount", 3},
+            {"size", blob.size()}, {"data", QString::fromLatin1(blob.left(kChunk).toBase64())} });
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("cut"))));
+        t.reset();
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("cut"))));
+        QCOMPARE(failed.last()[1].toString(), QStringLiteral("DISCONNECTED"));
     }
 
     void theNewestDownloadGoesFirst() {
