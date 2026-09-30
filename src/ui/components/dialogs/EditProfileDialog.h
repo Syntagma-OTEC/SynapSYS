@@ -20,6 +20,7 @@
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::theme { class ThemeManager; }
 namespace synapsys::i18n { class TranslationManager; }
+class QCheckBox;
 class QComboBox;
 class QGroupBox;
 
@@ -212,6 +213,12 @@ private:
     QComboBox* timeBox_           = nullptr;
     QLabel*    displayPreview_    = nullptr;
     QLabel*    displayNote_       = nullptr;
+    QGroupBox* notifyGroup_       = nullptr;
+    QCheckBox* notifyEnabled_     = nullptr;
+    QCheckBox* notifyEveryone_    = nullptr;
+    QCheckBox* notifyDms_         = nullptr;
+    QCheckBox* notifyText_        = nullptr;
+    QLabel*    notifyNote_        = nullptr;
 
     /** @brief Refreshes the date and time example line. */
     void refreshDisplayPreview();

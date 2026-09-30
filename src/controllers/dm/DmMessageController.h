@@ -94,6 +94,13 @@ signals:
     void lastMessagePreviewChanged(const QString& peerUserId, const QString& preview, bool markUnread);
 
     /**
+     * @brief A direct message arrived that nobody is looking at.
+     * @param fromUserId Who sent it.
+     * @param displayName Their name.
+     */
+    void directMessageArrived(const QString& fromUserId, const QString& displayName);
+
+    /**
      * @brief This peer's session may have changed; re-check the composer.
      * @param peerUserId The conversation affected.
      */

@@ -682,6 +682,30 @@
             <source>label.languageLabel</source>
             <translation>Language</translation>
         </message>
+        <message>
+            <source>label.groupNotifications</source>
+            <translation>Notifications</translation>
+        </message>
+        <message>
+            <source>label.notifyEnabled</source>
+            <translation>Desktop notifications for mentions and replies</translation>
+        </message>
+        <message>
+            <source>label.notifyEveryone</source>
+            <translation>Also for @everyone and @here</translation>
+        </message>
+        <message>
+            <source>label.notifyDirectMessages</source>
+            <translation>Also for direct messages</translation>
+        </message>
+        <message>
+            <source>label.notifyShowText</source>
+            <translation>Show the message in channel notifications</translation>
+        </message>
+        <message>
+            <source>label.notifyNote</source>
+            <translation>Only while the window is not in front. Direct message notifications never show what was written: the desktop keeps notifications outside the encryption.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1519,9 +1543,9 @@
             <source>messageBox.openLink.body</source>
             <translation>This link goes to:
 
-%1
+                %1
 
-Open it in your browser?</translation>
+                Open it in your browser?</translation>
         </message>
         <message>
             <source>messageBox.linkRefused.title</source>
@@ -1531,7 +1555,7 @@ Open it in your browser?</translation>
             <source>messageBox.linkRefused.body</source>
             <translation>Only web and mail links can be opened from a message:
 
-%1</translation>
+                %1</translation>
         </message>
         <message>
             <source>contextAction.replyMessage.text</source>
@@ -2236,6 +2260,36 @@ Open it in your browser?</translation>
         <message>
             <source>label.memberSince</source>
             <translation>Member since %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotificationController</name>
+        <message>
+            <source>label.notificationChannelTitle</source>
+            <translation>%1 in #%2</translation>
+        </message>
+        <message>
+            <source>label.notificationMentioned</source>
+            <translation>Mentioned you</translation>
+        </message>
+        <message>
+            <source>label.notificationReplied</source>
+            <translation>Replied to you</translation>
+        </message>
+        <message>
+            <source>label.notificationEveryone</source>
+            <translation>Mentioned @everyone</translation>
+        </message>
+        <message>
+            <source>label.notificationDirectMessage</source>
+            <translation>Sent you a direct message</translation>
+        </message>
+    </context>
+    <context>
+        <name>DesktopNotifier</name>
+        <message>
+            <source>label.notificationOpen</source>
+            <translation>Open</translation>
         </message>
     </context>
 </TS>

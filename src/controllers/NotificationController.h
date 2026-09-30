@@ -1,0 +1,107 @@
+/**
+ * @file NotificationController.h
+ * @brief Decides which incoming messages deserve a desktop notification.
+ * @author SashexSRB
+ *
+ * Only while the window is not in front: inside the app, the unread badges
+ * already say it. Channel messages notify when they mention the user, reply
+ * to them with a mention, or carry an @everyone or @here their author was
+ * allowed to use. Direct messages notify by who sent them and never by what
+ * they say, since a notification is kept by the desktop, outside the
+ * encryption.
+ */
+
+#pragma once
+
+#include <QObject>
+#include <QString>
+
+#include "src/model/Message.h"
+
+class QWidget;
+
+namespace synapsys::session { class ClientSession; }
+namespace synapsys::ui { class DesktopNotifier; }
+
+namespace synapsys::controller {
+
+    class MessageController;
+    class UiController;
+
+    /**
+     * @class NotificationController
+     * @brief Turns the messages that concern the user into desktop notifications.
+     */
+    class NotificationController : public QObject {
+        Q_OBJECT
+    public:
+        /**
+         * @brief Builds the controller.
+         * @param window The main window, flagged on the taskbar.
+         * @param uiController For the names mentions resolve to.
+         * @param messageController Channel messages, and their decryption.
+         * @param session Who is logged in and where they are.
+         * @param parent Qt parent object.
+         */
+        NotificationController(QWidget* window, UiController* uiController, MessageController* messageController,
+                               session::ClientSession* session, QObject* parent = nullptr);
+
+        /** @brief Connects to the message controller. Call once. */
+        void connectSignals();
+
+    public slots:
+        /**
+         * @brief A direct message arrived that nobody is looking at.
+         * @param fromUserId Who sent it.
+         * @param displayName Their name.
+         */
+        void onDirectMessageArrived(const QString& fromUserId, const QString& displayName);
+
+    signals:
+        /**
+         * @brief A channel notification was clicked.
+         * @param channelId The channel.
+         */
+        void openChannelRequested(const QString& channelId);
+
+        /**
+         * @brief A direct message notification was clicked.
+         * @param peerUserId Who sent it.
+         */
+        void openDirectMessageRequested(const QString& peerUserId);
+
+    private slots:
+        /**
+         * @brief A channel message arrived live.
+         * @param message The message, still encrypted.
+         */
+        void onChannelMessageArrived(const synapsys::model::Message& message);
+
+        /**
+         * @brief A notification was clicked.
+         * @param key What it was about.
+         */
+        void onActivated(const QString& key);
+
+    private:
+        /** @brief What a channel message is to the user. */
+        enum class Reason { None, Mention, Reply, Everyone };
+
+        UiController*           uiController_;
+        MessageController*      messageController_;
+        session::ClientSession* session_;
+        ui::DesktopNotifier*    notifier_;
+
+        /**
+         * @brief Why a channel message concerns the user, if it does.
+         * @param message The message, still encrypted.
+         * @param plaintext Receives the decrypted text.
+         * @return The reason, or Reason::None.
+         */
+        Reason reasonFor(const synapsys::model::Message& message, QString& plaintext) const;
+
+        /** @return Whether the user is looking at the app right now. */
+        static bool inFront();
+    };
+
+}

@@ -18,6 +18,8 @@ either.
 - Members grouped and coloured by role; a click on one opens their card with
   banner, avatar, roles, bio and a button to message them
 - Replies, mentions, image attachments and GIF search
+- Desktop notifications for mentions, replies and direct messages while the
+  window is in the background
 - Direct messages with X3DH key agreement and a Double Ratchet
 - Per-conversation **ephemeral mode** — nothing written to disk
 - Trust-on-first-use server identity pinning with fingerprint confirmation

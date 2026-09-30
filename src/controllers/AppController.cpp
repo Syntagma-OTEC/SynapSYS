@@ -4,6 +4,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/network/GifFavorites.h"
 #include "ui_mainwindow.h"
@@ -38,6 +39,7 @@ AppController::AppController(
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
+    notificationController_ = new NotificationController(mainWindow, uiController, messageController, session_, this);
 
     dmIdentityController_ = new DmIdentityController(session_, messageController, socketManager, this);
     dmSessionController_  = new DmSessionController(session_, messageController, uiController, socketManager,
@@ -168,11 +170,29 @@ void AppController::connectSignals() {
     connect(ui->dmConversationsView, &DmConversationsView::conversationSelected,
             this, &AppController::switchToDmConversation);
 
+    // --- Desktop notifications: a click brings the window back where it points
+    connect(dmMessageController_, &DmMessageController::directMessageArrived,
+            notificationController_, &NotificationController::onDirectMessageArrived);
+    auto bringBack = [this] {
+        if (mainWindow->isMinimized()) mainWindow->showNormal();
+        mainWindow->raise();
+        mainWindow->activateWindow();
+    };
+    connect(notificationController_, &NotificationController::openChannelRequested, this, [this, bringBack](const QString& channelId) {
+        bringBack();
+        uiController->openMessageLink(QLatin1String(MessageDocument::kChannelLinkScheme) + channelId, QString());
+    });
+    connect(notificationController_, &NotificationController::openDirectMessageRequested, this, [this, bringBack](const QString& peerUserId) {
+        bringBack();
+        switchToDmConversation(peerUserId);
+    });
+
     authController_->connectSignals();
     serverListController_->connectSignals();
     channelController_->connectSignals();
     typingController_->connectSignals();
     channelUnreadController_->connectSignals();
+    notificationController_->connectSignals();
     composerController_->connectSignals();
 
     dmIdentityController_->connectSignals();

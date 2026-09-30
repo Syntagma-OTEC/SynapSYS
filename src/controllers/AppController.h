@@ -31,6 +31,7 @@
 #include "src/controllers/TypingController.h"
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/ChannelUnreadController.h"
+#include "src/controllers/NotificationController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -157,6 +158,9 @@ private:
 
     /** @brief Keeps the channel list's unread and mention badges. */
     ChannelUnreadController* channelUnreadController_ = nullptr;
+
+    /** @brief Desktop notifications for mentions, replies and direct messages. */
+    NotificationController* notificationController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;

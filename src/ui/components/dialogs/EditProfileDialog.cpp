@@ -5,12 +5,14 @@
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/utils/NotificationPrefs.h"
 #include "src/theme/ThemeManager.h"
 #include "src/i18n/TranslationManager.h"
 
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QBuffer>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDebug>
 #include <QGroupBox>
@@ -92,6 +94,12 @@ void EditProfileDialog::retranslate() {
     timeBox_->setItemText(0, tr("label.time24h"));
     timeBox_->setItemText(1, tr("label.time12h"));
     displayNote_->setText(tr("label.displayDeviceOnly"));
+    notifyGroup_->setTitle(tr("label.groupNotifications"));
+    notifyEnabled_->setText(tr("label.notifyEnabled"));
+    notifyEveryone_->setText(tr("label.notifyEveryone"));
+    notifyDms_->setText(tr("label.notifyDirectMessages"));
+    notifyText_->setText(tr("label.notifyShowText"));
+    notifyNote_->setText(tr("label.notifyNote"));
     refreshDisplayPreview();
     ui->usernameLineEdit->setPlaceholderText(currentUser.username());
 }
@@ -289,6 +297,40 @@ void EditProfileDialog::addDisplayTab() {
     dateTime->addWidget(displayPreview_);
     dateTime->addWidget(displayNote_);
     outer->addWidget(dateTimeGroup_);
+
+
+    // Notifications: what reaches the desktop while the window is not in front.
+    namespace Prefs = synapsys::utils::NotificationPrefs;
+    notifyGroup_ = new QGroupBox(tr("label.groupNotifications"), displayTab_);
+    auto* notify = new QVBoxLayout(notifyGroup_);
+    notifyEnabled_  = new QCheckBox(tr("label.notifyEnabled"), notifyGroup_);
+    notifyEveryone_ = new QCheckBox(tr("label.notifyEveryone"), notifyGroup_);
+    notifyDms_      = new QCheckBox(tr("label.notifyDirectMessages"), notifyGroup_);
+    notifyText_     = new QCheckBox(tr("label.notifyShowText"), notifyGroup_);
+    notifyNote_     = new QLabel(tr("label.notifyNote"), notifyGroup_);
+    notifyNote_->setObjectName("memberNote");
+    notifyNote_->setWordWrap(true);
+    notifyEnabled_->setChecked(Prefs::enabled());
+    notifyEveryone_->setChecked(Prefs::everyone());
+    notifyDms_->setChecked(Prefs::directMessages());
+    notifyText_->setChecked(Prefs::showText());
+    notify->addWidget(notifyEnabled_);
+    for (QCheckBox* sub : { notifyEveryone_, notifyDms_, notifyText_ }) {
+        // Indented under the main switch, and only usable while it is on.
+        auto* row = new QHBoxLayout;
+        row->setContentsMargins(24, 0, 0, 0);
+        row->addWidget(sub);
+        notify->addLayout(row);
+        sub->setEnabled(notifyEnabled_->isChecked());
+        connect(notifyEnabled_, &QCheckBox::toggled, sub, &QWidget::setEnabled);
+    }
+    notify->addWidget(notifyNote_);
+    connect(notifyEnabled_,  &QCheckBox::toggled, this, [](bool on) { Prefs::setEnabled(on); });
+    connect(notifyEveryone_, &QCheckBox::toggled, this, [](bool on) { Prefs::setEveryone(on); });
+    connect(notifyDms_,      &QCheckBox::toggled, this, [](bool on) { Prefs::setDirectMessages(on); });
+    connect(notifyText_,     &QCheckBox::toggled, this, [](bool on) { Prefs::setShowText(on); });
+    outer->addWidget(notifyGroup_);
+
     outer->addStretch(1);
 
     refreshDisplayPreview();

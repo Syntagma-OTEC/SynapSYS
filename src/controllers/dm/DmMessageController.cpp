@@ -192,6 +192,7 @@ void DmMessageController::onDmMessageReceived(
         const bool isActive = (fromUserId == session_->currentDmPeerId());
         const bool seen = isActive && QGuiApplication::applicationState() == Qt::ApplicationActive;
         emit lastMessagePreviewChanged(fromUserId, previewOf(plaintext), !seen);
+        if (!seen) emit directMessageArrived(fromUserId, displayName);
 
         if (isActive) {
             uiController_->getMessageModel()->addMessage(msg);

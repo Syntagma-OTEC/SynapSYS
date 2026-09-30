@@ -130,7 +130,6 @@ a near-term roadmap item.
 
 ## Backlog
 
-- Desktop notifications for mentions and replies
 - Role mentions (`@Moderator`)
 - Link previews
 - Background images

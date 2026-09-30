@@ -1,0 +1,104 @@
+#include "NotificationController.h"
+
+#include "src/controllers/MessageController.h"
+#include "src/controllers/UiController.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/notify/DesktopNotifier.h"
+#include "src/utils/MessageMarkup.h"
+#include "src/utils/NotificationPrefs.h"
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+
+namespace synapsys::controller {
+
+namespace MessageMarkup = synapsys::utils::MessageMarkup;
+namespace Prefs = synapsys::utils::NotificationPrefs;
+
+namespace {
+    constexpr int kExcerptLength = 180;
+    const QString kChannelKey = QStringLiteral("channel:");
+    const QString kDmKey      = QStringLiteral("dm:");
+}
+
+NotificationController::NotificationController(QWidget* window, UiController* uiController, MessageController* messageController,
+                                               session::ClientSession* session, QObject* parent)
+    : QObject(parent), uiController_(uiController), messageController_(messageController), session_(session),
+      notifier_(new ui::DesktopNotifier(window, this))
+{
+    Q_ASSERT(uiController_);
+    Q_ASSERT(messageController_);
+    Q_ASSERT(session_);
+}
+
+void NotificationController::connectSignals() {
+    connect(messageController_, &MessageController::channelMessageArrived,
+            this, &NotificationController::onChannelMessageArrived);
+    connect(notifier_, &ui::DesktopNotifier::activated, this, &NotificationController::onActivated);
+}
+
+bool NotificationController::inFront() {
+    return QGuiApplication::applicationState() == Qt::ApplicationActive;
+}
+
+NotificationController::Reason NotificationController::reasonFor(const model::Message& message, QString& plaintext) const {
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
+
+    plaintext = messageController_->decryptForDisplay(message).content();
+    if (MessageMarkup::replyPing(plaintext) == me) return Reason::Reply;
+    if (MessageMarkup::mentions(plaintext, me))    return Reason::Mention;
+
+    // The server stamped whether the author could ping everyone; from anyone
+    // who could not, @everyone and @here are just words.
+    if (message.mentionEveryone() && Prefs::everyone()) {
+        const QString body = MessageMarkup::body(plaintext);
+        if (MessageMarkup::mentionsEveryone(body) || MessageMarkup::mentionsHere(body)) return Reason::Everyone;
+    }
+    return Reason::None;
+}
+
+void NotificationController::onChannelMessageArrived(const model::Message& message) {
+    if (!Prefs::enabled() || inFront()) return;
+
+    QString plaintext;
+    const Reason reason = reasonFor(message, plaintext);
+    if (reason == Reason::None) return;
+
+    UiMessageModel* model = uiController_->getMessageModel();
+    const QString channel = model->nameForChannelId(message.channelId().toULongLong());
+    const QString title = channel.isEmpty()
+        ? message.username()
+        : QCoreApplication::translate("NotificationController", "label.notificationChannelTitle").arg(message.username(), channel);
+
+    // The same excerpt the DM list shows, which also says how many images.
+    QString body;
+    if (Prefs::showText())
+        body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->nameForUserId(id); },
+                                             kExcerptLength, [model](quint64 id) { return model->nameForChannelId(id); });
+    if (body.trimmed().isEmpty()) {
+        switch (reason) {
+            case Reason::Reply:    body = QCoreApplication::translate("NotificationController", "label.notificationReplied"); break;
+            case Reason::Everyone: body = QCoreApplication::translate("NotificationController", "label.notificationEveryone"); break;
+            default:               body = QCoreApplication::translate("NotificationController", "label.notificationMentioned"); break;
+        }
+    }
+
+    notifier_->notify(kChannelKey + message.channelId(), title, body);
+}
+
+void NotificationController::onDirectMessageArrived(const QString& fromUserId, const QString& displayName) {
+    if (!Prefs::enabled() || !Prefs::directMessages() || inFront()) return;
+    // Never the text: a notification leaves the encryption and the desktop may keep it.
+    notifier_->notify(kDmKey + fromUserId, displayName,
+                      QCoreApplication::translate("NotificationController", "label.notificationDirectMessage"));
+}
+
+void NotificationController::onActivated(const QString& key) {
+    if (key.startsWith(kChannelKey))  emit openChannelRequested(key.mid(kChannelKey.size()));
+    else if (key.startsWith(kDmKey))  emit openDirectMessageRequested(key.mid(kDmKey.size()));
+}
+
+}

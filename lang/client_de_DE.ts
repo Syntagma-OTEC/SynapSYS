@@ -682,6 +682,30 @@
             <source>label.languageLabel</source>
             <translation>Sprache</translation>
         </message>
+        <message>
+            <source>label.groupNotifications</source>
+            <translation>Benachrichtigungen</translation>
+        </message>
+        <message>
+            <source>label.notifyEnabled</source>
+            <translation>Desktop-Benachrichtigungen bei Erwähnungen und Antworten</translation>
+        </message>
+        <message>
+            <source>label.notifyEveryone</source>
+            <translation>Auch bei @everyone und @here</translation>
+        </message>
+        <message>
+            <source>label.notifyDirectMessages</source>
+            <translation>Auch bei Direktnachrichten</translation>
+        </message>
+        <message>
+            <source>label.notifyShowText</source>
+            <translation>Nachricht in Kanal-Benachrichtigungen anzeigen</translation>
+        </message>
+        <message>
+            <source>label.notifyNote</source>
+            <translation>Nur solange das Fenster nicht im Vordergrund ist. Benachrichtigungen zu Direktnachrichten zeigen nie, was geschrieben wurde: Der Desktop speichert Benachrichtigungen außerhalb der Verschlüsselung.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1519,9 +1543,9 @@
             <source>messageBox.openLink.body</source>
             <translation>Dieser Link führt zu:
 
-%1
+                %1
 
-Im Browser öffnen?</translation>
+                Im Browser öffnen?</translation>
         </message>
         <message>
             <source>messageBox.linkRefused.title</source>
@@ -1531,7 +1555,7 @@ Im Browser öffnen?</translation>
             <source>messageBox.linkRefused.body</source>
             <translation>Aus Nachrichten können nur Web- und Mail-Links geöffnet werden:
 
-%1</translation>
+                %1</translation>
         </message>
         <message>
             <source>contextAction.replyMessage.text</source>
@@ -2236,6 +2260,36 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.memberSince</source>
             <translation>Mitglied seit %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotificationController</name>
+        <message>
+            <source>label.notificationChannelTitle</source>
+            <translation>%1 in #%2</translation>
+        </message>
+        <message>
+            <source>label.notificationMentioned</source>
+            <translation>Hat dich erwähnt</translation>
+        </message>
+        <message>
+            <source>label.notificationReplied</source>
+            <translation>Hat dir geantwortet</translation>
+        </message>
+        <message>
+            <source>label.notificationEveryone</source>
+            <translation>Hat @everyone erwähnt</translation>
+        </message>
+        <message>
+            <source>label.notificationDirectMessage</source>
+            <translation>Hat dir eine Direktnachricht geschickt</translation>
+        </message>
+    </context>
+    <context>
+        <name>DesktopNotifier</name>
+        <message>
+            <source>label.notificationOpen</source>
+            <translation>Öffnen</translation>
         </message>
     </context>
 </TS>
