@@ -10,32 +10,6 @@ backlog of smaller stuff.*
 
 ## Done recently
 
-### DMs: actually end-to-end encrypted
-
-The server is a mailman who can see there's an envelope going from Alice to
-Bob but has no ability to open it — it relays ciphertext, nothing more.
-
-- Everyone gets a separate keypair just for messaging, generated locally on
-  first login. The private half never leaves the device and is stored
-  encrypted at rest, under a master key the account password unlocks.
-- The first DM between two people runs an X3DH-style handshake (identity
-  key, signed prekey, one-time prekey when there is one). The agreed key
-  never crosses the wire, and it seeds a Double Ratchet, so every message
-  gets its own key: a key taken off a device today doesn't open
-  yesterday's messages.
-- Each peer's DM key is pinned on first contact, and every conversation has
-  a safety number to compare out of band. That catches a shady server admin
-  handing out a substituted key.
-- Signed prekeys rotate every 7 days; one-time prekeys are topped up before
-  they run out.
-- If the recipient is offline, the ciphertext waits in a server-side
-  mailbox and is deleted once delivered. It's a queue, not a log.
-- Per conversation, you pick **Normal** (history saved locally, encrypted)
-  or **Ephemeral** (nothing ever written to disk) up front, and the other
-  side sees which one you asked for before accepting. "Ephemeral" means
-  "not saved", not "unrecoverable from RAM" — real privacy improvement, not
-  a magic wipe.
-
 ### Roles and profiles
 
 The fixed administrator / moderator / member split is gone. Roles work like
