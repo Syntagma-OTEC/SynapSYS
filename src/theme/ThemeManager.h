@@ -3,10 +3,10 @@
  * @brief Discovers, validates, and applies built-in and user-defined themes.
  * @author SashexSRB
  *
- * Two kinds of theme exist. A built-in one is full hand-authored QSS shipped in
- * resources.qrc and applied verbatim. A user-defined one is a palette-only .ini
- * file in the user themes directory, applied by substituting @role@ tokens in
- * the embedded template.qss with the palette's hex values.
+ * Every theme is a palette rendered through the one embedded template.qss,
+ * its @role@ tokens substituted with the palette's hex values. A built-in
+ * theme's palette ships in resources.qrc; a user-defined one is an .ini file
+ * in the user themes directory.
  *
  * User theme files are untrusted input: every color is validated as a strict
  * #RRGGBB[AA] hex string before being spliced into the stylesheet, and any
@@ -23,8 +23,8 @@
 namespace synapsys::theme {
     /** @brief Where a theme came from, which decides how it is applied. */
     enum class ThemeKind {
-        BuiltIn,    ///< Full QSS shipped in resources.qrc.
-        UserDefined ///< Palette .ini rendered through the bundled template.
+        BuiltIn,    ///< Palette shipped in resources.qrc.
+        UserDefined ///< Palette .ini from the user themes directory.
     };
 
     /**
@@ -109,9 +109,9 @@ namespace synapsys::theme {
         void loadFallbackPalette();
 
         /**
-         * @brief Applies a shipped theme's QSS verbatim.
+         * @brief Applies a shipped theme's QSS verbatim. becomes * @brief Renders a shipped theme's palette through the template and applies it.
          * @param info The theme to apply.
-         * @return false if its stylesheet could not be read.
+         * @return false if its stylesheet could not be read. becomes * @return false if the template could not be read.
          */
         bool applyBuiltIn(const ThemeInfo& info);
 

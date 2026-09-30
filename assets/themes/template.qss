@@ -319,7 +319,7 @@ QComboBox QAbstractItemView {
 
 QComboBox QAbstractItemView::item {
     min-height: 26px;
-    padding: 0 8px;s
+    padding: 0 8px;
 }
 
 /* =====================
@@ -905,7 +905,7 @@ QToolButton#replyMentionToggle:checked {
 
 QToolButton#bannerClose:hover,
 QToolButton#replyMentionToggle:hover {
-    background: @accent-hover@;
+    background: rgba(255, 255, 255, 40);
     border-radius: 3px;
 }
 

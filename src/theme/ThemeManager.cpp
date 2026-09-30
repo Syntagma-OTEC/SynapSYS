@@ -23,8 +23,6 @@ namespace {
     constexpr auto kFallBackPaletteResource = ":/style/assets/themes/fallback-palette.ini";
     constexpr auto kLightPaletteResource    = ":/style/assets/themes/light-palette.ini";
     constexpr auto kTemplateResource        = ":/style/assets/themes/template.qss";
-    constexpr auto kDarkThemeResource       = ":/style/assets/themes/SynapSYS-Dark.qss";
-    constexpr auto kLightThemeResource      = ":/style/assets/themes/SynapSYS-Light.qss";
 }
 
 ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {}
@@ -148,18 +146,14 @@ QString ThemeManager::renderTemplate(const QHash<QString, QString>& palette) con
 }
 
 bool ThemeManager::applyBuiltIn(const ThemeInfo& info) {
-    const QString resource = (info.id == "light") ? kLightThemeResource : kDarkThemeResource;
+    // Built from the same template as a user theme, only from a palette
+    // shipped in the resources: one stylesheet for every theme.
+    const QHash<QString, QString> palette = info.id == "light" ? loadPalette(kLightPaletteResource, nullptr) : fallbackPalette_;
+    const QString qss = renderTemplate(palette);
+    if (qss.isEmpty()) return false;
 
-    QFile file(resource);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "Failed to open built-in theme resource: " << resource;
-        return false;
-    };
-
-    qApp->setStyleSheet(QString::fromUtf8(file.readAll()));
-    // The hand-written stylesheets are made from these palettes; hand-painted
-    // surfaces read them to match.
-    ThemeColors::instance().setPalette(info.id == "light" ? loadPalette(kLightPaletteResource, nullptr) : fallbackPalette_);
+    qApp->setStyleSheet(qss);
+    ThemeColors::instance().setPalette(palette);
     return true;
 }
 
