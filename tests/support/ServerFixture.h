@@ -95,6 +95,26 @@ namespace synapsys::test {
         bool serverStillRunning() { return process_.state() == QProcess::Running; }
 
         /**
+         * @brief Counts documents in one of this run's MongoDB collections.
+         * @param collection The collection, e.g. messageCollection() or "attachments".
+         * @param filter A mongosh filter expression, e.g. {channelId: "123"}.
+         * @return The count, or -1 if mongosh could not be run.
+         */
+        qint64 mongoCount(const QString& collection, const QString& filter) {
+            QProcess mongo;
+            mongo.start("mongosh", { env_.value("MSG_DB_HOST", "mongodb://localhost:27017"), "--quiet", "--eval",
+                                      QStringLiteral("print(db.getSiblingDB('%1').getCollection('%2').countDocuments(%3))")
+                                          .arg(mongoName_, collection, filter) });
+            if (!mongo.waitForFinished(10000) || mongo.exitCode() != 0) return -1;
+            bool ok = false;
+            const qint64 n = QString::fromUtf8(mongo.readAllStandardOutput()).trimmed().toLongLong(&ok);
+            return ok ? n : -1;
+        }
+
+        /** @return The collection channel messages are stored in. */
+        QString messageCollection() const { return env_.value("MSG_DB_COLL", "messages"); }
+
+        /**
          * @brief Runs one query against this run's users database.
          *
          * For the cases that have to see what is actually stored, such as

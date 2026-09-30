@@ -60,7 +60,9 @@ the account as well. Deleted messages no longer leave a "message deleted"
 line either: they just disappear, like on Discord. Usernames and bios are
 encrypted in the database now, under a key in the server's `.env`, and the
 old `users.role` column is gone. SECURITY.md spells out exactly what the
-server keeps, for how long and why.
+server keeps, for how long and why. Deleting a channel or category now
+takes its messages and their files along as well, instead of leaving them
+in the database where nobody could reach them.
 
 ### Hardening
 
@@ -100,10 +102,6 @@ that fails to parse just stays code. It plugs into MessageDocument right
 next to the code blocks: a math run gets drawn by MicroTeX instead of as
 text.
 
-### Voice chats
-
-TBD.
-
 ### The bigger dream: messaging across servers
 
 This is the one where someone inevitably asks "okay but what about
@@ -135,5 +133,3 @@ a near-term roadmap item.
 ## Backlog
 
 - Set up the Gitea act_runner
-- Deleting a channel or category should delete its messages and their files
-  too; today they stay in the database where no client can reach them

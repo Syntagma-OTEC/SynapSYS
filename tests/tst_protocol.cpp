@@ -823,6 +823,88 @@ private slots:
         QVERIFY2(changeRole(idA_, QStringLiteral("Administrator"), false, &why), qPrintable(why));
     }
 
+    void deletingAChannelTakesItsMessagesAndFilesWithIt() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        if (server_.mongoCount(server_.messageCollection(), "{}") < 0) QSKIP("mongosh is not available to look");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(400); owner.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Doomed"}, {"client_id", "temp-cat-d"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "doomed-one"}, {"client_id", "temp-ch-d1"}, {"category_id", "temp-cat-d"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "doomed-two"}, {"client_id", "temp-ch-d2"}, {"category_id", "temp-cat-d"} });
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-cat-d").toString();
+        const QString one = ids.value("temp-ch-d1").toString(), two = ids.value("temp-ch-d2").toString();
+        owner.collect(400); owner.forget();
+
+        // A file on a message in one channel, plain messages in both.
+        QString error;
+        const QString file = uploadBlob(owner, randomBlob(4096), QString(), &error);
+        QVERIFY2(!file.isEmpty(), qPrintable(error));
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("<img:...>kept?")}, {"channelId", one}, {"attachments", QJsonArray{ file }} });
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("first")}, {"channelId", one} });
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("second")}, {"channelId", two} });
+        owner.collect(800);
+        const QString inEither = QStringLiteral("{channelId: {$in: ['%1', '%2']}}").arg(one, two);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), inEither), 3);
+        QCOMPARE(server_.mongoCount("attachments", QStringLiteral("{_id: '%1'}").arg(file)), 1);
+
+        // Deleting one channel takes its own messages and nothing else.
+        owner.forget();
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", one} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(one)), 0);
+        QCOMPARE(server_.mongoCount("attachments", QStringLiteral("{_id: '%1'}").arg(file)), 0);
+        QCOMPARE(server_.mongoCount("attachment_chunks", QStringLiteral("{attachmentId: '%1'}").arg(file)), 0);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(two)), 1);
+
+        // Deleting the category takes every channel left in it, and theirs.
+        owner.collect(400); owner.forget();
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), inEither), 0);
+        QCOMPARE(server_.mongoCount("channels", QStringLiteral("{_id: {$in: [NumberLong('%1'), NumberLong('%2')]}}").arg(one, two)), 0);
+    }
+
+    void theDefaultChannelAndItsCategoryAreKept() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame login;
+        QVERIFY(loginOwner(owner, &login));
+        owner.collect(400); owner.forget();
+
+        // The one the server made on its first start.
+        QString channel, category;
+        for (const QJsonValue& cat : login.payload.value("channels").toArray())
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                if (ch.toObject().value("name").toString() == QLatin1String("General")) {
+                    channel = ch.toObject().value("id").toString();
+                    category = cat.toObject().value("id").toString();
+                }
+        QVERIFY2(!channel.isEmpty(), "no General channel in the tree");
+
+        for (const auto& [type, id] : { std::pair{QStringLiteral("delete_channel"), channel},
+                                        std::pair{QStringLiteral("delete_category"), category} }) {
+            owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", type}, {"id", id} } }} });
+            Frame f;
+            QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+            QVERIFY(!f.payload.value("success").toBool());
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEFAULT_CHANNEL"));
+        }
+    }
+
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
 
     void chatMessageReachesTheOtherClient() {

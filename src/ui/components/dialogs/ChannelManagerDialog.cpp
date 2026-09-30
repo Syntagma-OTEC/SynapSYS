@@ -202,8 +202,10 @@ void ChannelManagerDialog::onDeleteSelected() {
     QStandardItem *item = workingModel->itemFromIndex(idx);
     if (!item) return;
 
-    QString name = item->text();
-    QString msg = tr("label.deleteConfirmMsg").arg(name);
+    // Their messages go with them, so it says so.
+    const QString name = item->text();
+    const QString msg = idx.parent().isValid() ? tr("label.deleteChannelConfirmMsg").arg(name)
+                                               : tr("label.deleteCategoryConfirmMsg").arg(name);
 
     if (QMessageBox::question(this, tr("label.confirmTitle"), msg, QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
         return;

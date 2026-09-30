@@ -299,10 +299,6 @@
             <translation>Delete</translation>
         </message>
         <message>
-            <source>label.deleteConfirmMsg</source>
-            <translation>Delete "%1"?</translation>
-        </message>
-        <message>
             <source>label.dialogTitle</source>
             <translation>Dialog</translation>
         </message>
@@ -333,6 +329,14 @@
         <message>
             <source>button.permissions</source>
             <translation>Permissions...</translation>
+        </message>
+        <message>
+            <source>label.deleteChannelConfirmMsg</source>
+            <translation>Delete "%1"? Every message in it is deleted too, with its attachments. This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>label.deleteCategoryConfirmMsg</source>
+            <translation>Delete "%1" and every channel in it? All their messages are deleted too, with their attachments. This cannot be undone.</translation>
         </message>
     </context>
     <context>
@@ -1302,6 +1306,14 @@
         <message>
             <source>messageBox.ownerCannotDelete.error</source>
             <translation>The server's owner cannot delete their account. Ownership has to move to someone else first, from the server console.</translation>
+        </message>
+        <message>
+            <source>label.channelUpdateFailed</source>
+            <translation>Channel update failed: %1</translation>
+        </message>
+        <message>
+            <source>messageBox.defaultChannel.error</source>
+            <translation>The default channel cannot be deleted, and neither can the category that holds it. Make another channel the default first.</translation>
         </message>
     </context>
     <context>

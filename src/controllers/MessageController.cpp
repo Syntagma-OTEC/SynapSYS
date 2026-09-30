@@ -181,6 +181,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"BUILTIN",            "messageBox.roleBuiltin.error"},
         {"CANNOT_TARGET_SELF", "messageBox.cannotTargetSelf.error"},
         {"OWNER_CANNOT_DELETE","messageBox.ownerCannotDelete.error"},
+        {"DEFAULT_CHANNEL",    "messageBox.defaultChannel.error"},
         {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
@@ -512,9 +513,10 @@ void MessageController::handleChannelResponse(const QJsonObject& obj) {
 
     bool success = obj["success"].toBool();
     if (!success) {
-        QString error = obj["error"].toString("Unknown server error");
+        const QString error = obj["error"].toString("SERVER_ERROR");
         qWarning() << "Channel batch failed: " << error;
-        emit systemMessageReceived("Channel update failed: " + error);
+        emit systemMessageReceived(QApplication::translate("MessageController", "label.channelUpdateFailed")
+                                       .arg(getErrorMessage(error)));
         return;
     }
 

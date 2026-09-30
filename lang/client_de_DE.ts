@@ -299,10 +299,6 @@
             <translation>Löschen</translation>
         </message>
         <message>
-            <source>label.deleteConfirmMsg</source>
-            <translation>„%1" löschen?</translation>
-        </message>
-        <message>
             <source>label.dialogTitle</source>
             <translation>Dialog</translation>
         </message>
@@ -333,6 +329,14 @@
         <message>
             <source>button.permissions</source>
             <translation>Berechtigungen...</translation>
+        </message>
+        <message>
+            <source>label.deleteChannelConfirmMsg</source>
+            <translation>„%1“ löschen? Alle Nachrichten darin werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>label.deleteCategoryConfirmMsg</source>
+            <translation>„%1“ und alle Kanäle darin löschen? Alle ihre Nachrichten werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
         </message>
     </context>
     <context>
@@ -1302,6 +1306,14 @@
         <message>
             <source>messageBox.ownerCannotDelete.error</source>
             <translation>Wem der Server gehört, kann das eigene Konto nicht löschen. Die Besitzerrolle muss zuerst über die Serverkonsole an jemand anderen gehen.</translation>
+        </message>
+        <message>
+            <source>label.channelUpdateFailed</source>
+            <translation>Kanaländerung fehlgeschlagen: %1</translation>
+        </message>
+        <message>
+            <source>messageBox.defaultChannel.error</source>
+            <translation>Der Standardkanal kann nicht gelöscht werden, ebenso wenig die Kategorie, in der er liegt. Lege zuerst einen anderen Kanal als Standard fest.</translation>
         </message>
     </context>
     <context>
