@@ -141,12 +141,18 @@ endif()
 
 include(GNUInstallDirs)
 
-# Bakes the *installed* translations directory into the binary so App.cpp
-# can find client_*.qm even though, per Linux packaging convention, it
-# doesn't live next to the executable (see install() rules below). No-op
-# on Windows, where translations are installed alongside the .exe anyway.
+# Tells the binary where the installed translations are, since per Linux
+# packaging convention they don't live next to the executable (see the
+# install() rules below). Two forms: relative to the executable, which
+# holds wherever the tree ends up (a .deb under /usr, a .tar.gz unpacked
+# anywhere, a custom prefix), and the absolute path of this configure as
+# a fallback. No-op on Windows, where translations sit beside the .exe.
 if(NOT WIN32)
+    file(RELATIVE_PATH _translations_from_bin
+            "${CMAKE_INSTALL_FULL_BINDIR}"
+            "${CMAKE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}/translations")
     target_compile_definitions(SynapSYS_Client PRIVATE
+            APP_TRANSLATIONS_RELDIR="${_translations_from_bin}"
             APP_TRANSLATIONS_DIR="${CMAKE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}/translations"
     )
 endif()

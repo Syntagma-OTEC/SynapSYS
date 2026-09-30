@@ -5,6 +5,7 @@
 #include <QLocale>
 #include <QLibraryInfo>
 #include <QDebug>
+#include <QDir>
 
 using synapsys::i18n::TranslationManager;
 
@@ -18,11 +19,20 @@ TranslationManager::TranslationManager(QObject* parent)
 }
 
 QStringList TranslationManager::translationSearchDirs() const {
+    // Beside the executable first (a Windows install, a build tree), then
+    // where the install rules put them relative to it, which holds for a
+    // package under /usr as much as for an archive unpacked anywhere, and
+    // last the absolute path of the configure that built this binary.
+    const QString bin = QCoreApplication::applicationDirPath();
     QStringList dirs;
-    dirs << QCoreApplication::applicationDirPath();
+    dirs << bin << bin + QStringLiteral("/translations");
+#ifdef APP_TRANSLATIONS_RELDIR
+    dirs << QDir::cleanPath(bin + QLatin1Char('/') + QStringLiteral(APP_TRANSLATIONS_RELDIR));
+#endif
 #ifdef APP_TRANSLATIONS_DIR
     dirs << QStringLiteral(APP_TRANSLATIONS_DIR);
 #endif
+    dirs.removeDuplicates();
     return dirs;
 }
 
