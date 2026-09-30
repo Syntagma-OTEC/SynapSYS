@@ -8,51 +8,6 @@ backlog of smaller stuff.*
 
 ---
 
-## Done recently
-
-### Math in messages
-
-Formulas render now, in GitHub's syntax: a ```` ```math ```` block for display
-math and `` $`...`$ `` inline, drawn by MicroTeX (vendored under
-`third_party/`, static, builds on Windows too) in Latin Modern Math, as paths
-straight through QPainter. Inline formulas sit on the text's baseline,
-fractions and all. Since every formula is someone else's input, the parser
-never sees anything that defines macros, changes global state or touches
-files, formulas are capped in length, nesting and laid-out size, and anything
-refused or broken just stays code. Saved conversations carry the formulas as
-inline SVG.
-
-### Ephemeral mode, finished
-
-A conversation's history can now be switched on or off halfway through, and
-it takes both people: one asks, the other agrees. The switch rides inside the
-conversation's own encryption, and each direction flips at a marker in its
-own stream, so both sides always agree on which messages were kept, even
-with messages crossing mid-switch (a simulation throws thousands of random
-interleavings at it). Turning history off keeps what was saved; turning it
-back on doesn't bring back the ephemeral stretch, which shows as a gap.
-Conversations start with history saved, so starting one no longer asks which
-mode. And saved history can be exported as a single HTML file in the app's
-dark theme, images and all; the other person sees a line saying you saved a
-copy. Nothing ephemeral ever goes into an export.
-
-### Leaving, and what's left behind
-
-You can delete your own account now, from the Security tab, with your
-password. The account and everything the users database knows about it go;
-you choose whether your channel messages go too, and whether the server may
-keep the metadata (who wrote what, where, when). Messages that stay show as
-Deleted User with the default picture. The device you delete from forgets
-the account as well. Deleted messages no longer leave a "message deleted"
-line either: they just disappear, like on Discord. Usernames and bios are
-encrypted in the database now, under a key in the server's `.env`, and the
-old `users.role` column is gone. SECURITY.md spells out exactly what the
-server keeps, for how long and why. Deleting a channel or category now
-takes its messages and their files along as well, instead of leaving them
-in the database where nobody could reach them.
-
----
-
 ## What's next
 
 ### The bigger dream: messaging across servers
