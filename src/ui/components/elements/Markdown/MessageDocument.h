@@ -19,6 +19,7 @@
 
 #include <QColor>
 #include <QFont>
+#include <QHash>
 #include <QPointF>
 #include <QRectF>
 #include <QSet>
@@ -34,6 +35,16 @@ namespace MessageDocument {
 
     /** @brief Resolves a user id to the name a mention shows. */
     using NameForId = std::function<QString(quint64)>;
+
+    /**
+     * @struct Roles
+     * @brief What a document needs to show role mentions.
+     */
+    struct Roles {
+        NameForId                      name;    ///< The role's name; without it role tokens show as typed.
+        std::function<QColor(quint64)> colour;  ///< The role's colour; invalid for the accent.
+        QSet<quint64>                  pinging; ///< The roles the server stamped as pinging; the rest show as plain text.
+    };
 
     /**
      * @struct Style
@@ -84,6 +95,7 @@ namespace MessageDocument {
         QVector<Spoiler> spoilers;          ///< In document order.
         QVector<Spoiler> inlineCode;        ///< Inline code runs, drawn as pills.
         QVector<Spoiler> mentions;          ///< Mentions of people and channels, drawn as pills.
+        QHash<int, QColor> mentionColours;  ///< A pill's own colour by its start, for role mentions.
         QVector<BlockRun> codeBlocks;       ///< Fenced code, drawn in a box.
         QVector<BlockRun> alerts;           ///< GitHub alerts.
         int tasks = 0;                      ///< Task list items, in document order.
@@ -97,10 +109,11 @@ namespace MessageDocument {
      * @param style Fonts and colours.
      * @param width Wrap width in pixels.
      * @param nameForChannel Names for channel links; without it they show as typed.
+     * @param roles Names, colours and stamps for role mentions.
      * @return The document.
      */
     Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width,
-                const NameForId& nameForChannel = {});
+                const NameForId& nameForChannel = {}, const Roles& roles = {});
 
     /** @brief The address a channel link carries, followed by the channel's id. */
     inline constexpr const char* kChannelLinkScheme = "synapsys-channel:";
@@ -163,8 +176,10 @@ namespace MessageDocument {
      * @param nameForId Names for mentions.
      * @param maxChars Longest excerpt, before the ellipsis.
      * @param nameForChannel Names for channel links.
+     * @param nameForRole Names for role mentions.
      * @return The excerpt, with spoilers masked; for a message of only images, how many.
      */
-    QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel = {});
+    QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel = {},
+                         const NameForId& nameForRole = {});
 
 }

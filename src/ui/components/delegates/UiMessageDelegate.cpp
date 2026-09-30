@@ -227,11 +227,18 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     const MessageDocument::NameForId channelFor = [model](quint64 id) {
         return model ? model->nameForChannelId(id) : QString();
     };
+    MessageDocument::Roles roles;
+    roles.name = [model](quint64 id) { return model ? model->nameForRoleId(id) : QString(); };
+    roles.colour = [model](quint64 id) { return model ? model->colorForRoleId(id) : QColor(); };
+    for (quint64 id : index.data(UiMessageModel::MentionRolesRole).value<QVector<quint64>>()) roles.pinging.insert(id);
 
-    // Rebuilt when anything it was built from changes, the names it shows included.
-    const QString signature = body + QChar(0) + synapsys::utils::MessageMarkup::render(body, nameFor, channelFor).text
+    // Rebuilt when anything it was built from changes, the names it shows
+    // included, and each pinging role's colour.
+    QString roleColours;
+    for (quint64 id : std::as_const(roles.pinging)) roleColours += QString::number(id) + QLatin1Char(':') + roles.colour(id).name();
+    const QString signature = body + QChar(0) + synapsys::utils::MessageMarkup::render(body, nameFor, channelFor, roles.name).text
         + QChar(0) + style.font.toString() + style.text.name(QColor::HexArgb) + style.mention.name()
-        + style.link.name() + style.spoiler.name() + (everyone ? QLatin1Char('e') : QLatin1Char('-'));
+        + style.link.name() + style.spoiler.name() + (everyone ? QLatin1Char('e') : QLatin1Char('-')) + roleColours;
 
     if (CachedLayout* cached = m_layoutCache.object(key)) {
         if (cached->signature == signature) return cached;
@@ -241,7 +248,7 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     entry->signature = signature;
     entry->style = style;
     entry->built = deleted ? MessageDocument::buildPlain(body, style, availableWidth)
-                           : MessageDocument::build(body, nameFor, everyone, style, availableWidth, channelFor);
+                           : MessageDocument::build(body, nameFor, everyone, style, availableWidth, channelFor, roles);
     const QSizeF size = entry->built.doc->size();
     entry->size = QSize(availableWidth, static_cast<int>(std::ceil(size.height())));
     m_layoutCache.insert(key, entry);

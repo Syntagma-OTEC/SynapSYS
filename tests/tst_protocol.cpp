@@ -1458,6 +1458,75 @@ private slots:
         QCOMPARE(fromAlice.payload.value("message").toObject().value("authorRole").toString(), QStringLiteral("Administrator"));
     }
 
+    void roleMentionsAreStampedByTheRoleAndThePermission() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (channelId_.isEmpty() || ownerPass_.isEmpty()) QSKIP("channel or owner case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame login, ignored;
+        QVERIFY(loginOwner(owner, &login));
+        owner.collect(400); owner.forget();
+
+        // One role anybody may ping, and one only those who may ping everyone may.
+        auto create = [&](const QString& name, bool mentionable) {
+            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", name},
+                                            {"permissions", "0"}, {"mentionable", mentionable} });
+            Frame made;
+            return owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made) && made.status == 0 ? made.payload.value("roleId").toString() : QString();
+        };
+        const QString open = create(QStringLiteral("Pingable"), true);
+        const QString closed = create(QStringLiteral("Quiet"), false);
+        QVERIFY(!open.isEmpty() && !closed.isEmpty());
+
+        QVERIFY(this->login(a, userA_, passA_, &ignored));
+        QVERIFY(this->login(b, userB_, passB_, &ignored));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        const QJsonArray named{ open, closed, QString::number(kEveryoneRoleId), QStringLiteral("999999999999"), open };
+        auto stampOf = [](const Frame& f) {
+            QStringList ids;
+            for (const QJsonValue& v : f.payload.value("message").toObject().value("mentionRoles").toArray()) ids << v.toString();
+            return ids;
+        };
+
+        // A plain member: only the mentionable role survives, once.
+        b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("roles")}, {"channelId", channelId_}, {"mentionRoles", named} });
+        Frame fromBob;
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &fromBob));
+        QCOMPARE(stampOf(fromBob), QStringList{ open });
+        b.collect(400); b.forget();
+
+        // An administrator may ping every role that exists; @everyone and
+        // unknown ids never count. Alice already is one here; asking again is harmless.
+        QString why;
+        QVERIFY2(changeRole(idA_, QStringLiteral("Administrator"), true, &why), qPrintable(why));
+        a.collect(400); a.forget();
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("roles")}, {"channelId", channelId_}, {"mentionRoles", named} });
+        Frame fromAlice;
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &fromAlice));
+        QCOMPARE(stampOf(fromAlice), (QStringList{ open, closed }));
+
+        // Stored with the message: history carries the same stamp.
+        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 1} });
+        Frame history;
+        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &history));
+        const QJsonArray page = history.payload.value("messages").toArray();
+        QVERIFY(!page.isEmpty());
+        QStringList stored;
+        for (const QJsonValue& v : page.last().toObject().value("mentionRoles").toArray()) stored << v.toString();
+        QCOMPARE(stored, (QStringList{ open, closed }));
+
+        // Alice stays an administrator: the role cases after this one expect it.
+        owner.collect(300); owner.forget();
+        for (const QString& id : { open, closed }) {
+            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", id} });
+            Frame gone;
+            QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &gone));
+        }
+    }
+
     void theOwnerMayNameAndColourItsOwnRole() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

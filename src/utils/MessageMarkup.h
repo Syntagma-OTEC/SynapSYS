@@ -45,11 +45,11 @@ namespace synapsys::utils::MessageMarkup {
      */
     struct Mention {
         /** @brief What a mention names. */
-        enum class Kind { User, Everyone, Here };
+        enum class Kind { User, Everyone, Here, Role };
 
         int     start  = 0;          ///< Offset of the '@' in the rendered text.
         int     length = 0;          ///< Length of "@name".
-        quint64 userId = 0;          ///< The account mentioned; 0 for everyone and here.
+        quint64 userId = 0;          ///< The account, or for Kind::Role the role; 0 for everyone and here.
         Kind    kind   = Kind::User; ///< Whom it names.
     };
 
@@ -183,18 +183,43 @@ namespace synapsys::utils::MessageMarkup {
      * @param body The body, without a reply header.
      * @param nameForId Id lookup.
      * @param nameForChannel Channel name lookup; channel tokens are left alone without it.
+     * @param nameForRole Role name lookup; role tokens are left alone without it.
      * @return The text as the user would have typed it.
      */
-    QString decodeMentions(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {});
+    QString decodeMentions(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {},
+                           const NameForId& nameForRole = {});
+
+    /**
+     * @brief Turns typed "@Role Name" into role tokens.
+     *
+     * Role names may have spaces, so each '@' takes the longest role name
+     * that follows it, ignoring case. Run after encodeMentions(), so a user
+     * and a role of the same name resolve to the user; an '@' already in a
+     * token is left alone.
+     *
+     * @param text What the user typed, user mentions already encoded.
+     * @param roles Each role that may be mentioned here, by name and id.
+     * @return The text with tokens in place of the roles that resolved.
+     */
+    QString encodeRoleMentions(const QString& text, const QVector<QPair<QString, quint64>>& roles);
+
+    /**
+     * @brief Every role a body mentions.
+     * @param body The body, without a reply header.
+     * @return The role ids, once each, in the order they first appear.
+     */
+    QVector<quint64> mentionedRoles(const QString& body);
 
     /**
      * @brief The text to show, and where its mentions are.
      * @param body The body, without a reply header.
      * @param nameForId Id lookup.
      * @param nameForChannel Channel name lookup; channel tokens are left alone without it.
+     * @param nameForRole Role name lookup; role tokens are left alone without it.
      * @return The rendered text and its mention spans.
      */
-    Rendered render(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {});
+    Rendered render(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {},
+                    const NameForId& nameForRole = {});
 
     /**
      * @brief Every account a body mentions.

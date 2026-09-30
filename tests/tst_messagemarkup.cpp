@@ -153,6 +153,32 @@ private slots:
         QCOMPARE(MessageMarkup::decodeMentions(QStringLiteral("<#7>!"), nameFor, nameForChannel), QStringLiteral("#General Chat!"));
     }
 
+    void typedRolesBecomeTokens() {
+        const QVector<QPair<QString, quint64>> roles = { {"Moderator", 4}, {"Server Staff", 30}, {"Server", 31} };
+        // Longest name first, ignoring case, so a name with a space wins over its first word.
+        QCOMPARE(MessageMarkup::encodeRoleMentions(QStringLiteral("ping @moderator, @Server Staff and @server."), roles),
+                 QStringLiteral("ping <@&4>, <@&30> and <@&31>."));
+        // An address, a word that only starts with the name, an unknown role
+        // and an '@' already inside a user token stay as typed.
+        QCOMPARE(MessageMarkup::encodeRoleMentions(QStringLiteral("mail a@moderator.org, @Moderators, @nobody, <@11>"), roles),
+                 QStringLiteral("mail a@moderator.org, @Moderators, @nobody, <@11>"));
+    }
+
+    void roleTokensShowTheCurrentNameAndAreListedOnce() {
+        auto nameForRole = [](quint64 id) { return id == 4 ? QStringLiteral("Moderator") : QStringLiteral("deleted role"); };
+        const auto r = MessageMarkup::render(QStringLiteral("<@11> and <@&4>"), nameFor, {}, nameForRole);
+        QCOMPARE(r.text, QStringLiteral("@alice and @Moderator"));
+        QCOMPARE(r.mentions.size(), 2);
+        QCOMPARE(int(r.mentions[1].kind), int(MessageMarkup::Mention::Kind::Role));
+        QCOMPARE(r.mentions[1].userId, quint64(4));
+        QCOMPARE(r.mentions[1].start, 11);
+        // Without a way to name roles, the token stays; a role is never a user.
+        QCOMPARE(MessageMarkup::render(QStringLiteral("hi <@&4>"), nameFor).text, QStringLiteral("hi <@&4>"));
+        QVERIFY(!MessageMarkup::mentionedUsers(QStringLiteral("<@&4>")).contains(4));
+        QCOMPARE(MessageMarkup::decodeMentions(QStringLiteral("<@&4>!"), nameFor, {}, nameForRole), QStringLiteral("@Moderator!"));
+        QCOMPARE(MessageMarkup::mentionedRoles(QStringLiteral("<@&4> <@&9> <@&4> <@4>")), (QVector<quint64>{ 4, 9 }));
+    }
+
     void anAttachmentNameIsAFileNameAndNothingMore() {
         // Written by whoever sent the message, and put in front of the saver
         // as the suggested name: no directories, nothing hidden or special.

@@ -43,13 +43,20 @@ bool NotificationController::inFront() {
     return QGuiApplication::applicationState() == Qt::ApplicationActive;
 }
 
-NotificationController::Reason NotificationController::reasonFor(const model::Message& message, QString& plaintext) const {
+NotificationController::Reason NotificationController::reasonFor(const model::Message& message, QString& plaintext, quint64& roleId) const {
     const quint64 me = static_cast<quint64>(session_->user().userId());
     if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
 
     plaintext = messageController_->decryptForDisplay(message).content();
     if (MessageMarkup::replyPing(plaintext) == me) return Reason::Reply;
     if (MessageMarkup::mentions(plaintext, me))    return Reason::Mention;
+
+    // A role of ours, where the server let the author ping it.
+    const QVector<quint64> mine = session_->user().roles();
+    const QVector<quint64> stamped = message.mentionRoles();
+    for (quint64 role : MessageMarkup::mentionedRoles(MessageMarkup::body(plaintext))) {
+        if (stamped.contains(role) && mine.contains(role)) { roleId = role; return Reason::Role; }
+    }
 
     // The server stamped whether the author could ping everyone; from anyone
     // who could not, @everyone and @here are just words.
@@ -64,7 +71,8 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     if (!Prefs::enabled() || inFront()) return;
 
     QString plaintext;
-    const Reason reason = reasonFor(message, plaintext);
+    quint64 roleId = 0;
+    const Reason reason = reasonFor(message, plaintext, roleId);
     if (reason == Reason::None) return;
 
     UiMessageModel* model = uiController_->getMessageModel();
@@ -77,11 +85,13 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     QString body;
     if (Prefs::showText())
         body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->nameForUserId(id); },
-                                             kExcerptLength, [model](quint64 id) { return model->nameForChannelId(id); });
+                                             kExcerptLength, [model](quint64 id) { return model->nameForChannelId(id); },
+                                             [model](quint64 id) { return model->nameForRoleId(id); });
     if (body.trimmed().isEmpty()) {
         switch (reason) {
             case Reason::Reply:    body = QCoreApplication::translate("NotificationController", "label.notificationReplied"); break;
             case Reason::Everyone: body = QCoreApplication::translate("NotificationController", "label.notificationEveryone"); break;
+            case Reason::Role:     body = QCoreApplication::translate("NotificationController", "label.notificationRole").arg(model->nameForRoleId(roleId)); break;
             default:               body = QCoreApplication::translate("NotificationController", "label.notificationMentioned"); break;
         }
     }

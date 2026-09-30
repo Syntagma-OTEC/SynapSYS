@@ -51,6 +51,7 @@ public:
         DeletedRole,                        ///< Whether it is a tombstone.
         AuthorRoleRole,                     ///< The sender's role name.
         MentionEveryoneRole,                ///< Whether the sender could ping everyone when it was sent.
+        MentionRolesRole,                   ///< The roles it may ping, as a QVector<quint64>; see Message::mentionRoles().
         AuthorColorRole,                    ///< The sender's top role colour as a QColor, invalid for none.
         UserIdRole,                         ///< The sender's user id.
         BodyRole,                           ///< The Markdown as typed, reply header removed.
@@ -124,6 +125,12 @@ public:
     void setOwnUserId(quint64 userId);
 
     /**
+     * @brief Records the roles the logged-in account holds, so a mention of one of them counts.
+     * @param roles Role ids.
+     */
+    void setOwnRoles(const QVector<quint64>& roles);
+
+    /**
      * @brief The name to show for an account in a mention.
      * @param userId The account.
      * @return Its current name, or a placeholder if it is unknown.
@@ -136,6 +143,20 @@ public:
      * @return Its current name, or a placeholder for a channel that is gone.
      */
     QString nameForChannelId(quint64 channelId) const;
+
+    /**
+     * @brief The name a role mention shows.
+     * @param roleId The role.
+     * @return Its current name, or a placeholder for a role that is gone.
+     */
+    QString nameForRoleId(quint64 roleId) const;
+
+    /**
+     * @brief The colour a role mention is drawn in.
+     * @param roleId The role.
+     * @return Its colour, invalid for a role without one or one that is gone.
+     */
+    QColor colorForRoleId(quint64 roleId) const;
 
     /** @return Every channel's name and id, for turning typed "#name" into links. */
     QVector<QPair<QString, quint64>> channelList() const;
@@ -268,6 +289,9 @@ private:
 
     /** @brief The logged-in account; see setOwnUserId(). */
     quint64 ownUserId_ = 0;
+
+    /** @brief The roles the logged-in account holds; see setOwnRoles(). */
+    QVector<quint64> ownRoles_;
 
     /**
      * @struct Markup

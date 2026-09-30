@@ -104,6 +104,14 @@ void UiMessageModel::setOwnUserId(quint64 userId) {
         emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
 }
 
+void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
+    if (ownRoles_ == roles) return;
+    ownRoles_ = roles;
+    markupCache_.clear();
+    if (rowCount() > 0)
+        emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
+}
+
 QString UiMessageModel::nameForUserId(quint64 userId) const {
     const QString name = currentNameByUserId_.value(userId);
     return name.isEmpty() ? tr("label.unknownUser") : name;
@@ -112,6 +120,18 @@ QString UiMessageModel::nameForUserId(quint64 userId) const {
 QString UiMessageModel::nameForChannelId(quint64 channelId) const {
     const QString name = channelNames_.value(QString::number(channelId));
     return name.isEmpty() ? tr("label.unknownChannel") : name;
+}
+
+QString UiMessageModel::nameForRoleId(quint64 roleId) const {
+    for (const synapsys::model::RoleDef& r : roles_)
+        if (r.id == roleId) return r.name;
+    return tr("label.deletedRole");
+}
+
+QColor UiMessageModel::colorForRoleId(quint64 roleId) const {
+    for (const synapsys::model::RoleDef& r : roles_)
+        if (r.id == roleId) return r.color ? QColor::fromRgb(r.color) : QColor();
+    return {};
 }
 
 QVector<QPair<QString, quint64>> UiMessageModel::channelList() const {
@@ -138,6 +158,12 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
         m.mentionsMe = m.mentionsMe
             || MessageMarkup::mentionedUsers(m.body).contains(ownUserId_)
             || (broadcasts && (MessageMarkup::mentionsEveryone(m.body) || MessageMarkup::mentionsHere(m.body)));
+        // A role of ours counts only where the server let the author ping it.
+        if (!m.mentionsMe) {
+            const QVector<quint64> stamped = msg.mentionRoles();
+            for (quint64 role : MessageMarkup::mentionedRoles(m.body))
+                if (stamped.contains(role) && ownRoles_.contains(role)) { m.mentionsMe = true; break; }
+        }
     }
     return *markupCache_.insert(key, m);
 }
@@ -171,7 +197,8 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
     preview["author"]  = author;
     preview["excerpt"] = MessageDocument::plainExcerpt(parent->content(),
                                                 [this](quint64 id) { return nameForUserId(id); }, 120,
-                                                [this](quint64 id) { return nameForChannelId(id); });
+                                                [this](quint64 id) { return nameForChannelId(id); },
+                                                [this](quint64 id) { return nameForRoleId(id); });
     preview["avatar"]  = profilePictureCache.value(author);
 
     // Moved apart, by a bulk move of either one: say where the parent is now.
@@ -289,6 +316,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case DeletedRole:    return msg.deleted();
     case AuthorRoleRole: return msg.authorRole();
     case MentionEveryoneRole: return msg.mentionEveryone();
+    case MentionRolesRole: return QVariant::fromValue(msg.mentionRoles());
     case AuthorColorRole: return authorColor(msg.userId());
     case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
     case BodyRole:           return markupFor(msg).body;

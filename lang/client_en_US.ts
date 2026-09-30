@@ -1543,9 +1543,9 @@
             <source>messageBox.openLink.body</source>
             <translation>This link goes to:
 
-                %1
+%1
 
-                Open it in your browser?</translation>
+Open it in your browser?</translation>
         </message>
         <message>
             <source>messageBox.linkRefused.title</source>
@@ -1555,7 +1555,7 @@
             <source>messageBox.linkRefused.body</source>
             <translation>Only web and mail links can be opened from a message:
 
-                %1</translation>
+%1</translation>
         </message>
         <message>
             <source>contextAction.replyMessage.text</source>
@@ -1694,6 +1694,10 @@
         <message>
             <source>label.unknownUser</source>
             <translation>unknown-user</translation>
+        </message>
+        <message>
+            <source>label.deletedRole</source>
+            <translation>deleted role</translation>
         </message>
     </context>
     <context>
@@ -2283,6 +2287,10 @@
         <message>
             <source>label.notificationDirectMessage</source>
             <translation>Sent you a direct message</translation>
+        </message>
+        <message>
+            <source>label.notificationRole</source>
+            <translation>Mentioned @%1</translation>
         </message>
     </context>
     <context>

@@ -503,13 +503,16 @@ namespace {
     /** @brief Marks the characters of a mention, so their pill can be found after later edits. */
     constexpr int kMentionProperty = QTextFormat::UserProperty + 1;
 
+    /** @brief A role mention's own colour, carried on its characters to the pill. */
+    constexpr int kMentionColourProperty = QTextFormat::UserProperty + 2;
+
     // Mentions and channel links are literal "<@id>" and "<#id>" text after
     // import; each becomes "@name" or "#name", marked for a pill, unless it
     // sits in code, where it stays exactly as typed. A channel is also a link,
     // which only this client knows how to follow.
     void styleMentions(QTextDocument* doc, const NameForId& nameForId, bool allowEveryone, const Style& style,
-                       const NameForId& nameForChannel) {
-        static const QRegularExpression token(QStringLiteral("<@([0-9]{1,20}|everyone|here)>|<#([0-9]{1,20})>"));
+                       const NameForId& nameForChannel, const Roles& roles) {
+        static const QRegularExpression token(QStringLiteral("<@([0-9]{1,20}|everyone|here)>|<#([0-9]{1,20})>|<@&([0-9]{1,20})>"));
 
         QTextCharFormat mention;
         mention.setForeground(style.mentionText);
@@ -531,7 +534,21 @@ namespace {
                 QTextCharFormat f = c.charFormat();
                 QString shown;
 
-                if (m.capturedLength(2) > 0) {
+                if (m.capturedLength(3) > 0) {
+                    // A role: named when it can be, a pill in its own colour
+                    // only when the server let it ping.
+                    if (!roles.name) continue;
+                    const quint64 id = m.captured(3).toULongLong();
+                    shown = QLatin1Char('@') + roles.name(id);
+                    if (roles.pinging.contains(id)) {
+                        f.merge(mention);
+                        const QColor own = roles.colour ? roles.colour(id) : QColor();
+                        if (own.isValid()) {
+                            f.setForeground(own);
+                            f.setProperty(kMentionColourProperty, own);
+                        }
+                    }
+                } else if (m.capturedLength(2) > 0) {
                     if (!nameForChannel) continue;
                     const QString name = nameForChannel(m.captured(2).toULongLong());
                     shown = QLatin1Char('#') + name;
@@ -549,6 +566,18 @@ namespace {
                 from = m.capturedStart(0) + shown.size();
             }
         }
+    }
+
+    // Each pill that carries a colour of its own, by where it starts.
+    QHash<int, QColor> mentionColours(QTextDocument* doc, const QVector<Spoiler>& ranges) {
+        QHash<int, QColor> colours;
+        for (const Spoiler& r : ranges) {
+            QTextCursor c(doc);
+            c.setPosition(r.start + 1);
+            const QVariant own = c.charFormat().property(kMentionColourProperty);
+            if (own.isValid()) colours.insert(r.start, own.value<QColor>());
+        }
+        return colours;
     }
 
     QVector<Spoiler> mentionRanges(QTextDocument* doc) {
@@ -701,7 +730,7 @@ namespace {
 }
 
 Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width,
-            const NameForId& nameForChannel) {
+            const NameForId& nameForChannel, const Roles& roles) {
     Built built;
     built.doc = makeDocument(style, width);
     built.doc->setMarkdown(MessageMarkup::withHardLineBreaks(body), kFeatures);
@@ -711,7 +740,7 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     // Before anything records positions: a title is shorter than its marker.
     built.alerts = styleAlerts(built.doc.get(), style);
     shrinkQuoteSeparators(built.doc.get());
-    styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel);
+    styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel, roles);
     built.spoilers = extractSpoilers(built.doc.get());
     built.codeBlocks = codeRuns(built.doc.get());
     padCodeRuns(built.doc.get(), built.codeBlocks);
@@ -719,6 +748,7 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     enlargeEmoji(built.doc.get(), style);
     built.inlineCode = inlineCodeRanges(built.doc.get());
     built.mentions = mentionRanges(built.doc.get());
+    built.mentionColours = mentionColours(built.doc.get(), built.mentions);
     built.tasks = countTasks(built.doc.get());
 
     built.doc->setTextWidth(std::max(1, width));
@@ -769,10 +799,14 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
         QColor pill = style.mention;
         pill.setAlpha(style.dark ? 105 : 60);
         painter->setPen(Qt::NoPen);
-        painter->setBrush(pill);
-        for (const Spoiler& m : built.mentions)
+        for (const Spoiler& m : built.mentions) {
+            // A role in its own colour, the way Discord marks one; the rest in the accent.
+            QColor wash = built.mentionColours.value(m.start, style.mention);
+            wash.setAlpha(pill.alpha());
+            painter->setBrush(wash);
             for (const QRectF& r : rectsFor(built.doc.get(), m.start, m.end))
                 painter->drawRoundedRect(r.adjusted(-kInlinePad + 1, 1, -1, -1), 4, 4);
+        }
     }
 
     // A quote is drawn indented; the bar down its left edge is drawn here, in
@@ -864,7 +898,8 @@ int taskAt(const Built& built, const QPointF& pos) {
     return -1;
 }
 
-QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel) {
+QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel,
+                     const NameForId& nameForRole) {
     // Laid out only to strip the syntax; its fonts never matter.
     SafeDocument doc;
     doc.setMarkdown(MessageMarkup::withHardLineBreaks(MessageMarkup::body(text)), kFeatures);
@@ -878,7 +913,7 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
     // An alert's marker reads as its title.
     for (QRegularExpressionMatch m = alertMarker().match(plain); m.hasMatch(); m = alertMarker().match(plain))
         plain.replace(m.capturedStart(0), m.capturedLength(0), alertTitle(alertFrom(m.captured(1))) + QLatin1Char(':'));
-    plain = MessageMarkup::render(plain, nameForId, nameForChannel).text.simplified();
+    plain = MessageMarkup::render(plain, nameForId, nameForChannel, nameForRole).text.simplified();
 
     // Only pictures, and a preview still says something.
     if (plain.isEmpty()) {

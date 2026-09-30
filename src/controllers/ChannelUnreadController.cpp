@@ -196,8 +196,14 @@ bool ChannelUnreadController::mentionsMe(const Message& message, bool live) cons
     const Message plain = messageController_->decryptForDisplay(message);
     if (MessageMarkup::mentions(plain.content(), me)) return true;
 
-    if (!message.mentionEveryone()) return false;
     const QString body = MessageMarkup::body(plain.content());
+    // A role of ours, where the server let the author ping it.
+    const QVector<quint64> mine = session_->user().roles();
+    const QVector<quint64> stamped = message.mentionRoles();
+    for (quint64 role : MessageMarkup::mentionedRoles(body))
+        if (stamped.contains(role) && mine.contains(role)) return true;
+
+    if (!message.mentionEveryone()) return false;
     return MessageMarkup::mentionsEveryone(body) || (live && MessageMarkup::mentionsHere(body));
 }
 

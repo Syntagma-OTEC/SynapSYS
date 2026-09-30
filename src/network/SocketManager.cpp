@@ -1,4 +1,5 @@
 #include "SocketManager.h"
+#include "src/utils/MessageMarkup.h"
 
 #include <QJsonArray>
 
@@ -582,6 +583,9 @@ void SocketManager::sendMessage(const Message& msg, const QStringList& attachmen
         QString::fromStdString(crypt.msgEncrypt(msg.content().toStdString())),
         msg.channelId()
     );
+    // Which roles it names, in the clear: the server decides which of them
+    // may ping and stamps that on the message, as it does for @everyone.
+    wireMsg.setMentionRoles(synapsys::utils::MessageMarkup::mentionedRoles(synapsys::utils::MessageMarkup::body(msg.content())));
     QJsonObject body = wireMsg.toJsonObject();
     if (!attachmentIds.isEmpty()) body["attachments"] = QJsonArray::fromStringList(attachmentIds);
     sendSecureRequest(MAGIC_CHAT_SEND, QJsonDocument(body).toJson(QJsonDocument::Compact));

@@ -130,7 +130,6 @@ a near-term roadmap item.
 
 ## Backlog
 
-- Role mentions (`@Moderator`)
 - Link previews
 - Background images
 - Set up the Gitea act_runner

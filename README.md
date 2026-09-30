@@ -17,7 +17,8 @@ either.
   hierarchy the server enforces
 - Members grouped and coloured by role; a click on one opens their card with
   banner, avatar, roles, bio and a button to message them
-- Replies, mentions, image attachments and GIF search
+- Replies, mentions of people, channels and roles, image attachments and GIF
+  search
 - Desktop notifications for mentions, replies and direct messages while the
   window is in the background
 - Direct messages with X3DH key agreement and a Double Ratchet

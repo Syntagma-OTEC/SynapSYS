@@ -138,6 +138,7 @@ void EventController::applyIdentityToUi(const User& user) {
     uiController->setCurrentUsername(user.username());
     uiController->setCurrentUserId(user.userId());
     uiController->getMessageModel()->setOwnUserId(static_cast<quint64>(user.userId()));
+    uiController->getMessageModel()->setOwnRoles(user.roles());
 
     uiController->updateAdminMenu();
 

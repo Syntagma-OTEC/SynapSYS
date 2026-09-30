@@ -219,6 +219,17 @@ private:
     QStringList mentionCandidates() const;
 
     /**
+     * @brief The roles that can be mentioned in the open channel, by name and id.
+     *
+     * Every mentionable role, and every role at all for someone who may ping
+     * @everyone there. The server applies the same rule when it stamps the
+     * message; this only keeps the composer from offering what would not ping.
+     *
+     * @return The roles.
+     */
+    QVector<QPair<QString, quint64>> mentionableRoles() const;
+
+    /**
      * @brief Turns what was typed into what is sent: mentions encoded, reply header added.
      * @param typed The composer's text.
      * @param replyRef The parent's id, empty if this is not a reply.

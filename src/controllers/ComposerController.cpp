@@ -206,9 +206,25 @@ QStringList ComposerController::mentionCandidates() const {
     }
     names.removeDuplicates();
 
+    for (const auto& [name, id] : mentionableRoles()) {
+        Q_UNUSED(id)
+        if (!names.contains(name, Qt::CaseInsensitive)) names << name;
+    }
+
     if (session_->canIn(session_->currentChannelId(), synapsys::model::MentionEveryone))
         names = QStringList{ QStringLiteral("everyone"), QStringLiteral("here") } + names;
     return names;
+}
+
+QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
+    QVector<QPair<QString, quint64>> out;
+    if (!inChannel()) return out;
+    const bool any = session_->canIn(session_->currentChannelId(), synapsys::model::MentionEveryone);
+    for (const synapsys::model::RoleDef& r : session_->roles()) {
+        if (r.isEveryone()) continue;
+        if (r.mentionable || any) out.append({ r.name, r.id });
+    }
+    return out;
 }
 
 QString ComposerController::composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
@@ -229,9 +245,11 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
         }
     }
 
-    const QString encoded = MessageMarkup::encodeMentions(linked, [&idByName](const QString& name) {
+    // People first, so a user and a role of the same name resolve to the user.
+    const QString people = MessageMarkup::encodeMentions(linked, [&idByName](const QString& name) {
         return idByName.value(name.toLower(), 0);
     }, session_->canIn(session_->currentChannelId(), synapsys::model::MentionEveryone));
+    const QString encoded = MessageMarkup::encodeRoleMentions(people, mentionableRoles());
     return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments, encoded), replyPing);
 }
 
@@ -392,7 +410,8 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     UiMessageModel* model = uiController_->getMessageModel();
     ui_->inputMessage->setPlainText(MessageMarkup::decodeMentions(MessageMarkup::body(raw),
         [model](quint64 id) { return model->nameForUserId(id); },
-        [model](quint64 id) { return model->nameForChannelId(id); }));
+        [model](quint64 id) { return model->nameForChannelId(id); },
+        [model](quint64 id) { return model->nameForRoleId(id); }));
 
     QTextCursor cursor = ui_->inputMessage->textCursor();
     cursor.movePosition(QTextCursor::End);

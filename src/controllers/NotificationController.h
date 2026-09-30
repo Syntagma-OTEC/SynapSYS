@@ -85,7 +85,7 @@ namespace synapsys::controller {
 
     private:
         /** @brief What a channel message is to the user. */
-        enum class Reason { None, Mention, Reply, Everyone };
+        enum class Reason { None, Mention, Reply, Role, Everyone };
 
         UiController*           uiController_;
         MessageController*      messageController_;
@@ -96,9 +96,10 @@ namespace synapsys::controller {
          * @brief Why a channel message concerns the user, if it does.
          * @param message The message, still encrypted.
          * @param plaintext Receives the decrypted text.
+         * @param roleId Receives the role, for Reason::Role.
          * @return The reason, or Reason::None.
          */
-        Reason reasonFor(const synapsys::model::Message& message, QString& plaintext) const;
+        Reason reasonFor(const synapsys::model::Message& message, QString& plaintext, quint64& roleId) const;
 
         /** @return Whether the user is looking at the app right now. */
         static bool inFront();

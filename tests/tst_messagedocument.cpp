@@ -70,6 +70,20 @@ private slots:
         QCOMPARE(build(QStringLiteral("<@everyone>"), false).mentions.size(), 0);
     }
 
+    void aRolePingsOnlyWhereTheServerSaidSo() {
+        MessageDocument::Roles roles;
+        roles.name = [](quint64 id) { return id == 4 ? QStringLiteral("Moderator") : QStringLiteral("Crew"); };
+        roles.colour = [](quint64 id) { return id == 4 ? QColor(0x3b, 0xa5, 0x5d) : QColor(); };
+        roles.pinging = { 4 };
+        const auto b = MessageDocument::build(QStringLiteral("hey <@&4> and <@&5>, not `<@&4>`"), nameFor, false, style(), 400, {}, roles);
+        QVERIFY(b.doc->toPlainText().startsWith(QStringLiteral("hey @Moderator and @Crew, not <@&4>")));
+        // The stamped one is a pill in its own colour; the other is a plain word.
+        QCOMPARE(b.mentions.size(), 1);
+        QCOMPARE(b.mentionColours.value(b.mentions[0].start), QColor(0x3b, 0xa5, 0x5d));
+        QCOMPARE(formatAt(b.doc.get(), "@Moderator").foreground().color(), QColor(0x3b, 0xa5, 0x5d));
+        QCOMPARE(MessageDocument::plainExcerpt(QStringLiteral("ping <@&4>"), nameFor, 0, {}, roles.name), QStringLiteral("ping @Moderator"));
+    }
+
     void aChannelIsALinkByItsCurrentName() {
         const auto nameForChannel = [](quint64 id) { return id == 7 ? QStringLiteral("Off Topic") : QString(); };
         const auto b = MessageDocument::build(QStringLiteral("look in <#7> or `<#7>`"), nameFor, false, style(), 400, nameForChannel);
