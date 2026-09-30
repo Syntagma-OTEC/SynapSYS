@@ -56,7 +56,7 @@ void DmSessionController::restoreConversations() {
     for (const QString& peer : DmSessionStore::peers(session_->dmAccountId())) {
         bool ephemeral = false;
         try {
-            ephemeral = DmSessionStore::load(session_->dmAccountId(), peer, session_->dmMasterKey()).ephemeral;
+            ephemeral = DmSessionStore::load(session_->dmAccountId(), peer, session_->dmMasterKey()).ephemeral();
         } catch (const std::exception& e) {
             qWarning() << "DM: not restoring the conversation with" << peer << "-" << e.what();
             continue;

@@ -841,9 +841,22 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         dividerFont.setItalic(true);
         dividerFont.setPointSize(dividerFont.pointSize() - 1);
         painter->setFont(dividerFont);
-        painter->setPen(QColor(150, 150, 150));
 
-        painter->drawText(option.rect, Qt::AlignCenter, label);
+        // Lines either side, like a day separator, so an event reads as a
+        // break in the conversation rather than a stray line of text.
+        const QFontMetrics fm(dividerFont);
+        constexpr int kGap = 12, kMargin = 16;
+        const QRect r = option.rect.adjusted(kMargin, 0, -kMargin, 0);
+        const QString shown = fm.elidedText(label, Qt::ElideRight, std::max(0, r.width() - 2 * (kGap + 24)));
+        const int textWidth = fm.horizontalAdvance(shown);
+        const int y = r.center().y();
+        const int textLeft = r.center().x() - textWidth / 2;
+        QColor line(150, 150, 150, 70);
+        painter->setPen(line);
+        if (textLeft - kGap > r.left()) painter->drawLine(r.left(), y, textLeft - kGap, y);
+        if (textLeft + textWidth + kGap < r.right()) painter->drawLine(textLeft + textWidth + kGap, y, r.right(), y);
+        painter->setPen(QColor(150, 150, 150));
+        painter->drawText(r, Qt::AlignCenter, shown);
         painter->restore();
         return;
     }

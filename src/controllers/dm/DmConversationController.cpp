@@ -19,8 +19,15 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/model/Message.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/DmTranscriptWriter.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/controllers/dm/DmMessageController.h"
 #include "ui_mainwindow.h"
+
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QStandardPaths>
+#include <algorithm>
 
 using synapsys::model::Message;
 using synapsys::network::DmSessionStore;
@@ -87,7 +94,7 @@ bool DmConversationController::ensureRow(const QString& peerUserId) {
 
     bool ephemeral = false;
     try {
-        ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral;
+        ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral();
     } catch (const std::exception&) {
         return false;
     }
@@ -108,6 +115,8 @@ void DmConversationController::resetUnreadState() {
 void DmConversationController::connectSignals() {
     connect(ui_->dmConversationsView, &DmConversationsView::deleteHistoryRequested,
         this, &DmConversationController::onDeleteHistoryRequested);
+    connect(ui_->dmConversationsView, &DmConversationsView::exportRequested,
+        this, &DmConversationController::onExportRequested);
     connect(uiController_->getUsersTreeModel(), &UsersTreeModel::treeRebuilt,
         this, &DmConversationController::onUsersRosterChanged);
 
@@ -153,10 +162,57 @@ DmConversationController::PeerPresence DmConversationController::presenceForUser
     return result;
 }
 
-void DmConversationController::insertDivider(const QString& text) {
-    Message divider(QString(), text, QDateTime::currentDateTime());
-    divider.setId(QString("divider-%1").arg(QDateTime::currentMSecsSinceEpoch()));
-    uiController_->getMessageModel()->addMessage(divider);
+QList<Message> DmConversationController::timelineFor(const QString& peerUserId) const {
+    using Event = DmMessageController::Event;
+    const QString ownUserId = QString::number(session_->user().userId());
+    const QString peerName = usernameForUserId(peerUserId);
+
+    QList<Message> timeline;
+    bool endsWithHistoryOff = false;
+    try {
+        for (const auto& m : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey())) {
+            const QDateTime when = QDateTime::fromMSecsSinceEpoch(m.timestampMs);
+            if (!m.event.isEmpty()) {
+                const Event event = DmMessageController::eventFromName(m.event);
+                timeline.push_back(DmMessageController::divider(
+                    DmMessageController::eventText(event, m.fromUserId == ownUserId, peerName), when));
+                endsWithHistoryOff = event == Event::HistoryOff;
+                continue;
+            }
+            const bool outgoing = (m.fromUserId == ownUserId);
+            Message msg(outgoing ? session_->user().username() : peerName, m.plaintext, when);
+            msg.setId(QString::number(m.timestampMs));
+            msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
+            if (m.edited) msg.setEdited(true);
+            timeline.push_back(msg);
+            endsWithHistoryOff = false;
+        }
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
+    }
+
+    const QList<Message> held = session_->ephemeralMessages(peerUserId);
+    timeline += held;
+
+    // A conversation that is ephemeral now says so, unless its history already
+    // ends where history was switched off, or this session has said so.
+    bool ephemeral = false;
+    if (DmSessionStore::exists(session_->dmAccountId(), peerUserId)) {
+        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
+        catch (const std::exception&) {}
+    } else if (session_->hasPendingOutgoingDmMode(peerUserId)) {
+        ephemeral = session_->pendingOutgoingDmMode(peerUserId);
+    }
+    if (ephemeral && held.isEmpty() && !endsWithHistoryOff) {
+        const Message notice = DmMessageController::divider(
+            DmMessageController::eventText(Event::SessionEphemeral, false, peerName), QDateTime::currentDateTime());
+        session_->appendEphemeralMessage(peerUserId, notice);
+        timeline.push_back(notice);
+    }
+
+    std::stable_sort(timeline.begin(), timeline.end(),
+                     [](const Message& a, const Message& b) { return a.timestamp() < b.timestamp(); });
+    return timeline;
 }
 
 void DmConversationController::switchToDmConversation(const QString& peerUserId) {
@@ -185,46 +241,8 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     refreshDmComposerState();
 
-    // Persisted history survives independently of session state/mode -
-    // always try to load it, for both requester and recipient.
-    try {
-        auto history = DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
-        QString ownUserId = QString::number(session_->user().userId());
-        QList<Message> messages;
-        for (const auto& m : history) {
-            bool outgoing = (m.fromUserId == ownUserId);
-            QString displayName = outgoing ? session_->user().username() : usernameForUserId(peerUserId);
-            Message msg(displayName, m.plaintext, QDateTime::fromMSecsSinceEpoch(m.timestampMs));
-            msg.setId(QString::number(m.timestampMs));
-            msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
-            if (m.edited) msg.setEdited(true);
-            messages.push_back(msg);
-        }
-        uiController_->getMessageModel()->setMessages(messages);
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
-    }
-
-    // Prefer the live session's mode, falling back to a pending outgoing
-    // request's intended mode before it has been accepted.
-    bool sessionExists = DmSessionStore::exists(session_->dmAccountId(), peerUserId);
-    bool ephemeral = false;
-    if (sessionExists) {
-        try {
-            ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral;
-        } catch (const std::exception&) {}
-    } else if (session_->hasPendingOutgoingDmMode(peerUserId)) {
-        ephemeral = session_->pendingOutgoingDmMode(peerUserId);
-    }
-
-    if (ephemeral) {
-        if (!session_->ephemeralDividerShown(peerUserId)) {
-            insertDivider(QCoreApplication::translate("DmConversationController", "label.ephemeralSessionDivider"));
-            session_->markEphemeralDividerShown(peerUserId);
-        }
-        for (const auto& m : session_->ephemeralMessages(peerUserId))
-            uiController_->getMessageModel()->addMessage(m);
-    }
+    // What is stored and what this session holds, in the order it happened.
+    uiController_->getMessageModel()->setMessages(timelineFor(peerUserId));
 }
 
 void DmConversationController::refreshDmComposerState() {
@@ -275,7 +293,6 @@ void DmConversationController::onConversationRemoved(const QString& peerUserId) 
     model_->removeConversation(peerUserId);
     if (unread_.remove(peerUserId) > 0) unreadSaveTimer_->start(1000);
     session_->clearEphemeralMessages(peerUserId);
-    session_->clearEphemeralDividerShown(peerUserId);
     session_->clearPendingOutgoingDmMode(peerUserId);
 
     if (peerUserId == session_->currentDmPeerId()) {
@@ -288,7 +305,6 @@ void DmConversationController::onConversationDismissed(const QString& peerUserId
     model_->removeConversation(peerUserId);
     if (unread_.remove(peerUserId) > 0) unreadSaveTimer_->start(1000);
     session_->clearEphemeralMessages(peerUserId);
-    session_->clearEphemeralDividerShown(peerUserId);
     session_->clearPendingOutgoingDmMode(peerUserId);
 
     if (peerUserId == session_->currentDmPeerId()) {
@@ -299,12 +315,16 @@ void DmConversationController::onConversationDismissed(const QString& peerUserId
 }
 
 void DmConversationController::onDmSessionEstablished(const QString& peerUserId, bool ephemeral) {
-    if (peerUserId != session_->currentDmPeerId()) return;
-
-    if (ephemeral && !session_->ephemeralDividerShown(peerUserId)) {
-        insertDivider(QCoreApplication::translate("DmConversationController", "label.ephemeralSessionDivider"));
-        session_->markEphemeralDividerShown(peerUserId);
+    // Said where the session starts, and kept with what this session holds,
+    // so it is still there when the conversation is opened again.
+    if (ephemeral) {
+        const Message notice = DmMessageController::divider(
+            DmMessageController::eventText(DmMessageController::Event::SessionEphemeral, false, usernameForUserId(peerUserId)),
+            QDateTime::currentDateTime());
+        session_->appendEphemeralMessage(peerUserId, notice);
+        if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->addMessage(notice);
     }
+    if (peerUserId != session_->currentDmPeerId()) return;
 
     // Both the requester's and the responder's acceptance paths land here.
     ui_->inputMessage->setEnabled(true);
@@ -344,6 +364,63 @@ void DmConversationController::onDeleteHistoryRequested(const QString& peerUserI
     if (peerUserId == session_->currentDmPeerId()) {
         uiController_->getMessageModel()->clear();
     }
+}
+
+void DmConversationController::onHistoryModeChanged(const QString& peerUserId, bool ephemeral) {
+    if (model_->hasConversation(peerUserId))
+        model_->upsertConversation(peerUserId, usernameForUserId(peerUserId), DmConversationsModel::SessionState::Active, ephemeral);
+    if (peerUserId == session_->currentDmPeerId()) refreshDmComposerState();
+}
+
+void DmConversationController::onExportRequested(const QString& peerUserId) {
+    if (peerUserId.isEmpty()) return;
+    const QString peerName = usernameForUserId(peerUserId);
+    auto tr = [](const char* key) { return QCoreApplication::translate("DmConversationController", key); };
+
+    // The other person is told, so they have to be reachable.
+    const PeerPresence presence = presenceForUserId(peerUserId);
+    const bool reachable = DmSessionStore::exists(session_->dmAccountId(), peerUserId)
+                           && (!presence.found || presence.online || presence.mailboxEnabled);
+    if (!reachable) {
+        QMessageBox::warning(ui_->dmConversationsView->window(), tr("messageBox.exportUnavailable.title"),
+                             tr("messageBox.exportUnavailable.body").arg(peerName));
+        return;
+    }
+
+    const QString suggested = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(
+        utils::MessageMarkup::safeFileName(tr("label.exportFileName").arg(peerName, QDate::currentDate().toString(Qt::ISODate))));
+    const QString path = QFileDialog::getSaveFileName(ui_->dmConversationsView->window(), tr("dialog.exportConversation.title"),
+                                                      suggested, tr("label.exportFileFilter"));
+    if (path.isEmpty()) return;
+
+    QVector<utils::DmTranscript::Entry> entries;
+    const quint64 me = session_->user().userId();
+    for (const Message& m : timelineFor(peerUserId)) {
+        if (m.deleted()) continue;
+        utils::DmTranscript::Entry e;
+        e.id      = m.id();
+        e.divider = m.id().startsWith(QStringLiteral("divider-"));
+        e.mine    = !e.divider && m.userId() == me;
+        e.author  = e.divider ? QString() : (e.mine ? session_->user().username() : peerName);
+        e.when    = m.timestamp();
+        e.text    = m.content();
+        e.edited  = m.edited();
+        entries.push_back(e);
+    }
+
+    utils::DmTranscript::Header header{ peerName, session_->user().username(), QDateTime::currentDateTime() };
+    auto* model = uiController_->getMessageModel();
+    auto* writer = new utils::DmTranscriptWriter(header, entries, [model](quint64 id) { return model->nameForUserId(id); }, path, this);
+    connect(writer, &utils::DmTranscriptWriter::finished, this, [this, peerUserId, path, tr](bool ok, const QString& error) {
+        if (!ok) {
+            QMessageBox::warning(ui_->dmConversationsView->window(), tr("messageBox.exportFailed.title"),
+                                 tr("messageBox.exportFailed.body").arg(path, error));
+            return;
+        }
+        emit conversationExported(peerUserId);
+    });
+    utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+    writer->start();
 }
 
 void DmConversationController::onUsersRosterChanged() {

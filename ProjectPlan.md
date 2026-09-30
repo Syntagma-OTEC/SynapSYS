@@ -49,6 +49,18 @@ see-through as you like, and the picture can be blurred behind them. The
 hand-painted parts of the message view (hover, the action pill, selection)
 now read the theme's own colours instead of approximating them.
 
+### Ephemeral mode, finished
+
+A conversation's history can now be switched on or off halfway through, and
+it takes both people: one asks, the other agrees. The switch rides inside the
+conversation's own encryption, and each direction flips at a marker in its
+own stream, so both sides always agree on which messages were kept, even
+with messages crossing mid-switch (a simulation throws thousands of random
+interleavings at it). Turning history off keeps what was saved; turning it
+back on doesn't bring back the ephemeral stretch, which shows as a gap. And a
+conversation can be exported as a single HTML file in the app's dark theme,
+images and all; the other person sees a line saying you saved a copy.
+
 ### Leaving, and what's left behind
 
 You can delete your own account now, from the Security tab, with your
@@ -80,15 +92,6 @@ anything off.
 
 ## What's next
 
-### Finishing ephemeral mode
-
-Two pieces of the DM design are still open. An **export button**, so an
-ephemeral conversation can be deliberately saved — right now closing one (or
-logging out) discards it for good. And **mid-conversation mode switching**:
-turning history off without retroactively deleting what's saved, or back on
-without resurrecting an ephemeral gap. Today the mode is fixed for the
-lifetime of a session and only changes by ending it and starting a new one.
-
 ### Math in messages
 
 GitHub's syntax: a ```` ```math ```` fence for display math, and `` $`...`$ ``
@@ -101,6 +104,10 @@ untrusted input, so it gets a length cap and a nesting cap, and a formula
 that fails to parse just stays code. It plugs into MessageDocument right
 next to the code blocks: a math run gets drawn by MicroTeX instead of as
 text.
+
+### Voice chats
+
+TBD.
 
 ### The bigger dream: messaging across servers
 

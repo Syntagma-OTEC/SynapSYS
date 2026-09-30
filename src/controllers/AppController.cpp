@@ -9,6 +9,7 @@
 #include "src/network/GifFavorites.h"
 #include "src/network/LocalVault.h"
 #include "src/network/ReadStateStore.h"
+#include "src/ui/components/views/DmConversationsView.h"
 
 #include <QFile>
 #include "ui_mainwindow.h"
@@ -169,6 +170,13 @@ void AppController::connectSignals() {
             dmConversationController_, &DmConversationController::onLastMessagePreviewChanged);
     connect(dmMessageController_, &DmMessageController::composerRefreshNeeded,
             dmConversationController_, &DmConversationController::onComposerRefreshNeeded);
+    connect(dmMessageController_, &DmMessageController::historyModeChanged,
+            dmConversationController_, &DmConversationController::onHistoryModeChanged);
+    connect(ui->dmConversationsView, &DmConversationsView::historyModeRequested,
+            dmMessageController_, &DmMessageController::requestHistoryMode);
+    // Saved, then said: the other person hears of it from the conversation itself.
+    connect(dmConversationController_, &DmConversationController::conversationExported,
+            dmMessageController_, &DmMessageController::sendExportNotice);
 
     connect(dmIdentityController_, &DmIdentityController::identityReady,
             dmSessionController_, &DmSessionController::restoreConversations);

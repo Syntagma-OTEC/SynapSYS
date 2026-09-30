@@ -14,7 +14,9 @@
 #include <QString>
 
 #include "src/ui/components/models/DmConversationsModel.h"
+#include "src/model/Message.h"
 #include <QHash>
+#include <QList>
 
 class QTimer;
 
@@ -131,7 +133,30 @@ public slots:
      */
     void onComposerRefreshNeeded(const QString& peerUserId);
 
+    /**
+     * @brief Shows a conversation's new history mode in the list.
+     * @param peerUserId The conversation.
+     * @param ephemeral Whether any of it is kept off disk now.
+     */
+    void onHistoryModeChanged(const QString& peerUserId, bool ephemeral);
+
+    /**
+     * @brief Saves a conversation as an HTML file the user chooses, then tells the peer.
+     *
+     * Only while the other person can be told: saving an ephemeral
+     * conversation behind their back is not what they agreed to.
+     *
+     * @param peerUserId The conversation.
+     */
+    void onExportRequested(const QString& peerUserId);
+
 signals:
+    /**
+     * @brief A conversation was saved to a file; the other person is to be told.
+     * @param peerUserId The conversation.
+     */
+    void conversationExported(const QString& peerUserId);
+
     /**
      * @brief The removed conversation was the one on screen.
      *
@@ -201,10 +226,16 @@ private:
     bool ensureRow(const QString& peerUserId);
 
     /**
-     * @brief Appends a divider row to the message view.
-     * @param text The label to show on it.
+     * @brief Everything a conversation shows, oldest first.
+     *
+     * What is on disk, its history events included, and what this session
+     * holds in memory, in the order it happened: with history switched on
+     * and off, an ephemeral stretch sits between stored messages.
+     *
+     * @param peerUserId The conversation.
+     * @return Its messages and dividers.
      */
-    void insertDivider(const QString& text);
+    QList<model::Message> timelineFor(const QString& peerUserId) const;
 
     /**
      * @brief The display name for a user id.

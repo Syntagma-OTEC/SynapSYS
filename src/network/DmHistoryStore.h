@@ -6,9 +6,12 @@
  * The file is sealed at rest under the account's master key, so the on-disk
  * copy is useless without it. See LocalVault.h.
  *
- * Ephemeral conversations never reach this class at all: DmMessageController
- * simply does not call appendMessage for them, and keeps the messages in
- * ClientSession's in-memory cache instead.
+ * Ephemeral messages never reach this class at all: DmMessageController
+ * simply does not call appendMessage for them, and keeps them in
+ * ClientSession's in-memory cache instead. What does reach it, besides
+ * messages, is the record of history being switched on or off and of the
+ * conversation being saved elsewhere, so a gap left by an ephemeral stretch
+ * still shows as one after a restart.
  */
 
 #pragma once
@@ -36,6 +39,14 @@ namespace synapsys::network {
             QString plaintext;    ///< The message text, sealed with the rest of the file.
             qint64  timestampMs = 0; ///< Send time in milliseconds, also the record's identity.
             bool edited = false;  ///< True once the sender has edited the message.
+
+            /**
+             * @brief Set for a record that is an event, not a message.
+             *
+             * "historyOff", "historyOn" or "exported", with fromUserId naming
+             * who caused it and plaintext empty.
+             */
+            QString event {};
         };
 
         /**

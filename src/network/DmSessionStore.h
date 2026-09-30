@@ -30,7 +30,29 @@ namespace synapsys::network {
          */
         struct Session {
             crypto::DmRatchet::State ratchet; ///< The ratchet, mid-conversation.
-            bool ephemeral = false;           ///< True if history is not written to disk.
+
+            /**
+             * @brief Whether what this side sends is written to disk.
+             *
+             * History is kept, or not, per direction, and each direction
+             * switches at a marker inside its own stream of messages: the
+             * sender flips its flag as it sends the marker, the receiver as
+             * it reads it. Both ends therefore agree, message by message, on
+             * what was kept, even with messages crossing in flight.
+             */
+            bool keepOutgoing = true;
+            bool keepIncoming = true;  ///< Whether what the peer sends is written to disk.
+
+            /**
+             * @brief The mode this side has asked for or agreed to, while the switch is under way.
+             *
+             * "on", "off", or empty when nothing is being changed. A marker
+             * from the peer is honoured only for the mode agreed here.
+             */
+            QString agreedMode;
+
+            /** @return Whether any of the conversation is being kept off disk. */
+            bool ephemeral() const { return !keepOutgoing || !keepIncoming; }
         };
 
         /**
@@ -76,6 +98,19 @@ namespace synapsys::network {
         static void store(const QString& ownAccountId, const QString& peerUserId,
                            const QByteArray& masterKey,
                            const crypto::DmRatchet::State& ratchet, bool ephemeral);
+
+        /**
+         * @brief Seals and writes a whole session, its history flags included.
+         *
+         * The same rule as the other overload: after every message.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param session The session to write.
+         */
+        static void store(const QString& ownAccountId, const QString& peerUserId,
+                           const QByteArray& masterKey, const Session& session);
 
         /**
          * @brief Deletes the stored session, ending the conversation's ability to decrypt.

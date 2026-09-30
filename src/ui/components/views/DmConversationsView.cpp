@@ -45,14 +45,30 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     QString peerUserId = idx.data(DmConversationsModel::PeerUserIdRole).toString();
     if (peerUserId.isEmpty()) return;
 
+    // Offered only for a conversation that is running: a switch or a save
+    // notice travels inside it.
+    const bool active = idx.data(DmConversationsModel::SessionStateRole).toInt()
+                        == static_cast<int>(DmConversationsModel::SessionState::Active);
+    const bool ephemeral = idx.data(DmConversationsModel::EphemeralRole).toBool();
+
     QMenu menu(this);
+    QAction* historyAction = menu.addAction(QCoreApplication::translate("DmConversationsView",
+        ephemeral ? "action.historyOn.text" : "action.historyOff.text"));
+    historyAction->setEnabled(active);
+    QAction* exportAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.exportConversation.text"));
+    exportAction->setEnabled(active);
+    menu.addSeparator();
     QAction* deleteHistoryAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteHistory.text"));
     QAction* endAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.endSession.text"));
     menu.addSeparator();
     QAction* verifyAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.verifyIdentity.text"));
 
     QAction* chosen = menu.exec(viewport()->mapToGlobal(pos));
-    if (chosen == deleteHistoryAction) {
+    if (chosen == historyAction) {
+        emit historyModeRequested(peerUserId, ephemeral);
+    } else if (chosen == exportAction) {
+        emit exportRequested(peerUserId);
+    } else if (chosen == deleteHistoryAction) {
         emit deleteHistoryRequested(peerUserId);
     } else if (chosen == endAction) {
         emit endSessionRequested(peerUserId);

@@ -342,12 +342,36 @@
     <context>
         <name>DmConversationController</name>
         <message>
-            <source>label.ephemeralSessionDivider</source>
-            <translation>── Flüchtige Sitzung — hier wird nichts gespeichert ──</translation>
-        </message>
-        <message>
             <source>placeholder.messageInput.peerOffline</source>
             <translation>Diese Person nimmt offline keine Nachrichten an</translation>
+        </message>
+        <message>
+            <source>messageBox.exportUnavailable.title</source>
+            <translation>Export nicht möglich</translation>
+        </message>
+        <message>
+            <source>messageBox.exportUnavailable.body</source>
+            <translation>%1 wird benachrichtigt, wenn eine Unterhaltung gespeichert wird, und muss daher erreichbar sein. Versuche es erneut, wenn %1 online ist oder das Postfach eingeschaltet hat.</translation>
+        </message>
+        <message>
+            <source>label.exportFileName</source>
+            <translation>Unterhaltung mit %1 %2.html</translation>
+        </message>
+        <message>
+            <source>dialog.exportConversation.title</source>
+            <translation>Unterhaltung exportieren</translation>
+        </message>
+        <message>
+            <source>label.exportFileFilter</source>
+            <translation>Webseiten (*.html)</translation>
+        </message>
+        <message>
+            <source>messageBox.exportFailed.title</source>
+            <translation>Export fehlgeschlagen</translation>
+        </message>
+        <message>
+            <source>messageBox.exportFailed.body</source>
+            <translation>%1 konnte nicht geschrieben werden: %2</translation>
         </message>
     </context>
     <context>
@@ -363,6 +387,18 @@
         <message>
             <source>action.verifyIdentity.text</source>
             <translation>Sicherheitsnummer prüfen…</translation>
+        </message>
+        <message>
+            <source>action.historyOn.text</source>
+            <translation>Verlauf speichern</translation>
+        </message>
+        <message>
+            <source>action.historyOff.text</source>
+            <translation>Verlauf nicht mehr speichern</translation>
+        </message>
+        <message>
+            <source>action.exportConversation.text</source>
+            <translation>Unterhaltung exportieren…</translation>
         </message>
     </context>
     <context>
@@ -382,6 +418,82 @@
         <message>
             <source>messageBox.dmMessageNotSent.title</source>
             <translation>Nachricht nicht gesendet</translation>
+        </message>
+        <message>
+            <source>label.ephemeralSessionDivider</source>
+            <translation>Flüchtige Sitzung: hier wird nichts gespeichert</translation>
+        </message>
+        <message>
+            <source>label.historyOffDivider</source>
+            <translation>Ab hier ist der Verlauf aus: neue Nachrichten werden nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>label.historyOnDivider</source>
+            <translation>Ab hier ist der Verlauf an: neue Nachrichten werden gespeichert</translation>
+        </message>
+        <message>
+            <source>label.historyOffRequestedByMe</source>
+            <translation>Du hast %1 gebeten, den Verlauf nicht mehr zu speichern</translation>
+        </message>
+        <message>
+            <source>label.historyOffRequestedByPeer</source>
+            <translation>%1 möchte den Verlauf nicht mehr speichern</translation>
+        </message>
+        <message>
+            <source>label.historyOnRequestedByMe</source>
+            <translation>Du hast %1 gebeten, den Verlauf zu speichern</translation>
+        </message>
+        <message>
+            <source>label.historyOnRequestedByPeer</source>
+            <translation>%1 möchte den Verlauf speichern</translation>
+        </message>
+        <message>
+            <source>label.historyChangeDeclinedByMe</source>
+            <translation>Du hast die Änderung abgelehnt</translation>
+        </message>
+        <message>
+            <source>label.historyOffDeclinedByPeer</source>
+            <translation>%1 möchte den Verlauf weiter speichern</translation>
+        </message>
+        <message>
+            <source>label.historyOnDeclinedByPeer</source>
+            <translation>%1 möchte den Verlauf weiterhin nicht speichern</translation>
+        </message>
+        <message>
+            <source>label.exportedByMe</source>
+            <translation>Du hast eine Kopie dieser Unterhaltung gespeichert</translation>
+        </message>
+        <message>
+            <source>label.exportedByPeer</source>
+            <translation>%1 hat eine Kopie dieser Unterhaltung gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.historyRequestPending.title</source>
+            <translation>Anfrage ausstehend</translation>
+        </message>
+        <message>
+            <source>messageBox.historyRequestPending.body</source>
+            <translation>Du hast %1 schon gefragt. Die Antwort erscheint in der Unterhaltung.</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOnRequest.title</source>
+            <translation>Verlauf speichern?</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOnRequest.body</source>
+            <translation>%1 möchte den Verlauf dieser Unterhaltung speichern. Nachrichten ab jetzt würden auf beiden Geräten aufbewahrt; was bisher gesagt wurde, bleibt, wie es ist.
+
+Verlauf speichern?</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOffRequest.title</source>
+            <translation>Verlauf nicht mehr speichern?</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOffRequest.body</source>
+            <translation>%1 möchte den Verlauf dieser Unterhaltung nicht mehr speichern. Nachrichten ab jetzt würden auf beiden Geräten nur im Arbeitsspeicher gehalten; was schon gespeichert ist, bleibt.
+
+Nicht mehr speichern?</translation>
         </message>
     </context>
     <context>
@@ -2464,6 +2576,37 @@ Im Browser öffnen?</translation>
         <message>
             <source>dialog.deleteAccount.confirm.button</source>
             <translation>Konto löschen</translation>
+        </message>
+    </context>
+    <context>
+        <name>DmTranscript</name>
+        <message>
+            <source>label.transcriptTitle</source>
+            <translation>Unterhaltung mit %1</translation>
+        </message>
+        <message>
+            <source>label.transcriptSaved</source>
+            <translation>Gespeichert am %1 um %2 von %3</translation>
+        </message>
+        <message>
+            <source>label.transcriptNote</source>
+            <translation>Eine Kopie einer Ende-zu-Ende-verschlüsselten Unterhaltung. Diese Datei ist nicht verschlüsselt: wer sie öffnen kann, kann sie lesen.</translation>
+        </message>
+        <message>
+            <source>label.transcriptEdited</source>
+            <translation>(bearbeitet)</translation>
+        </message>
+        <message>
+            <source>label.transcriptImageMissing</source>
+            <translation>Bild nicht verfügbar: %1</translation>
+        </message>
+        <message>
+            <source>label.transcriptReplyTo</source>
+            <translation>Antwort an %1</translation>
+        </message>
+        <message>
+            <source>label.transcriptReplyMissing</source>
+            <translation>Antwort auf eine Nachricht, die nicht in dieser Kopie ist</translation>
         </message>
     </context>
 </TS>

@@ -54,6 +54,13 @@ synapsys_add_test(tst_messagemodel     ${CMAKE_SOURCE_DIR}/src/ui/components/mod
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
 target_link_libraries(tst_messagemodel PRIVATE Qt6::Gui)
+synapsys_add_test(tst_dmtranscript     ${CMAKE_SOURCE_DIR}/src/utils/DmTranscript.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
+target_link_libraries(tst_dmtranscript PRIVATE Qt6::Gui)
 synapsys_add_test(tst_codehighlighter  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp)
 synapsys_add_test(tst_imageprep        ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp)
 target_link_libraries(tst_imageprep PRIVATE Qt6::Gui)
@@ -118,3 +125,4 @@ synapsys_add_test(tst_dmpeeridentity   ${CMAKE_SOURCE_DIR}/src/network/DmPeerIde
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_role)             # header-only
+synapsys_add_test(tst_dmhistorymode)    # header-only

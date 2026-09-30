@@ -53,6 +53,19 @@ signals:
      */
     void verifyIdentityRequested(const QString& peerUserId);
 
+    /**
+     * @brief The user asked to switch the conversation's history on or off.
+     * @param peerUserId The conversation.
+     * @param keep true to keep history from here, false to stop.
+     */
+    void historyModeRequested(const QString& peerUserId, bool keep);
+
+    /**
+     * @brief The user asked to save the conversation to a file.
+     * @param peerUserId The conversation.
+     */
+    void exportRequested(const QString& peerUserId);
+
 protected:
     /**
      * @brief Draws one conversation, in bold with a count pill while it has unseen messages.

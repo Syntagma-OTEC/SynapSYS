@@ -342,27 +342,63 @@
     <context>
         <name>DmConversationController</name>
         <message>
-            <source>label.ephemeralSessionDivider</source>
-            <translation>── Ephemeral session — nothing here is saved ──</translation>
-        </message>
-        <message>
             <source>placeholder.messageInput.peerOffline</source>
             <translation>This person isn't accepting messages while offline</translation>
+        </message>
+        <message>
+            <source>messageBox.exportUnavailable.title</source>
+            <translation>Export Unavailable</translation>
+        </message>
+        <message>
+            <source>messageBox.exportUnavailable.body</source>
+            <translation>%1 is told when a conversation is saved, so they have to be reachable. Try again when they are online, or when their mailbox is on.</translation>
+        </message>
+        <message>
+            <source>label.exportFileName</source>
+            <translation>Conversation with %1 %2.html</translation>
+        </message>
+        <message>
+            <source>dialog.exportConversation.title</source>
+            <translation>Export Conversation</translation>
+        </message>
+        <message>
+            <source>label.exportFileFilter</source>
+            <translation>Web pages (*.html)</translation>
+        </message>
+        <message>
+            <source>messageBox.exportFailed.title</source>
+            <translation>Export Failed</translation>
+        </message>
+        <message>
+            <source>messageBox.exportFailed.body</source>
+            <translation>%1 could not be written: %2</translation>
         </message>
     </context>
     <context>
         <name>DmConversationsView</name>
         <message>
             <source>action.deleteHistory.text</source>
-            <translation>Delete history</translation>
+            <translation>Delete History</translation>
         </message>
         <message>
             <source>action.endSession.text</source>
-            <translation>End session</translation>
+            <translation>End Session</translation>
         </message>
         <message>
             <source>action.verifyIdentity.text</source>
-            <translation>Verify safety number…</translation>
+            <translation>Verify Safety Number…</translation>
+        </message>
+        <message>
+            <source>action.historyOn.text</source>
+            <translation>Start Saving History</translation>
+        </message>
+        <message>
+            <source>action.historyOff.text</source>
+            <translation>Stop Saving History</translation>
+        </message>
+        <message>
+            <source>action.exportConversation.text</source>
+            <translation>Export Conversation…</translation>
         </message>
     </context>
     <context>
@@ -382,6 +418,82 @@
         <message>
             <source>messageBox.dmMessageNotSent.title</source>
             <translation>Message Not Sent</translation>
+        </message>
+        <message>
+            <source>label.ephemeralSessionDivider</source>
+            <translation>Ephemeral session: nothing here is saved</translation>
+        </message>
+        <message>
+            <source>label.historyOffDivider</source>
+            <translation>History is off from here: new messages are not saved</translation>
+        </message>
+        <message>
+            <source>label.historyOnDivider</source>
+            <translation>History is on from here: new messages are saved</translation>
+        </message>
+        <message>
+            <source>label.historyOffRequestedByMe</source>
+            <translation>You asked %1 to stop saving history</translation>
+        </message>
+        <message>
+            <source>label.historyOffRequestedByPeer</source>
+            <translation>%1 asked to stop saving history</translation>
+        </message>
+        <message>
+            <source>label.historyOnRequestedByMe</source>
+            <translation>You asked %1 to start saving history</translation>
+        </message>
+        <message>
+            <source>label.historyOnRequestedByPeer</source>
+            <translation>%1 asked to start saving history</translation>
+        </message>
+        <message>
+            <source>label.historyChangeDeclinedByMe</source>
+            <translation>You declined the change</translation>
+        </message>
+        <message>
+            <source>label.historyOffDeclinedByPeer</source>
+            <translation>%1 declined to stop saving history</translation>
+        </message>
+        <message>
+            <source>label.historyOnDeclinedByPeer</source>
+            <translation>%1 declined to start saving history</translation>
+        </message>
+        <message>
+            <source>label.exportedByMe</source>
+            <translation>You saved a copy of this conversation</translation>
+        </message>
+        <message>
+            <source>label.exportedByPeer</source>
+            <translation>%1 saved a copy of this conversation</translation>
+        </message>
+        <message>
+            <source>messageBox.historyRequestPending.title</source>
+            <translation>Request Pending</translation>
+        </message>
+        <message>
+            <source>messageBox.historyRequestPending.body</source>
+            <translation>You have already asked %1. Their answer will appear in the conversation.</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOnRequest.title</source>
+            <translation>Start Saving History?</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOnRequest.body</source>
+            <translation>%1 wants to start saving this conversation's history. Messages from now on would be kept on both devices; what was said so far stays as it is.
+
+Start saving?</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOffRequest.title</source>
+            <translation>Stop Saving History?</translation>
+        </message>
+        <message>
+            <source>messageBox.historyOffRequest.body</source>
+            <translation>%1 wants to stop saving this conversation's history. Messages from now on would be kept in memory only, on both devices; what is already saved stays.
+
+Stop saving?</translation>
         </message>
     </context>
     <context>
@@ -2464,6 +2576,37 @@ Open it in your browser?</translation>
         <message>
             <source>dialog.deleteAccount.confirm.button</source>
             <translation>Delete Account</translation>
+        </message>
+    </context>
+    <context>
+        <name>DmTranscript</name>
+        <message>
+            <source>label.transcriptTitle</source>
+            <translation>Conversation with %1</translation>
+        </message>
+        <message>
+            <source>label.transcriptSaved</source>
+            <translation>Saved on %1 at %2 by %3</translation>
+        </message>
+        <message>
+            <source>label.transcriptNote</source>
+            <translation>A copy of an end-to-end encrypted conversation. This file is not encrypted: anyone who can open it can read it.</translation>
+        </message>
+        <message>
+            <source>label.transcriptEdited</source>
+            <translation>(edited)</translation>
+        </message>
+        <message>
+            <source>label.transcriptImageMissing</source>
+            <translation>Image not available: %1</translation>
+        </message>
+        <message>
+            <source>label.transcriptReplyTo</source>
+            <translation>Replying to %1</translation>
+        </message>
+        <message>
+            <source>label.transcriptReplyMissing</source>
+            <translation>Replying to a message that is not in this copy</translation>
         </message>
     </context>
 </TS>

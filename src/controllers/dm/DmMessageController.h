@@ -6,6 +6,11 @@
  * Encrypts, decrypts and relays DM content, keeps local history in step with
  * it, whether on disk or in ClientSession's ephemeral cache, and updates the
  * message list when the affected peer is the one on screen.
+ *
+ * It also carries the conversation's history mode. Switching it, either way,
+ * takes both people: one asks, the other agrees, and each direction then
+ * switches at a marker sent inside the conversation's own encryption (see
+ * DmControl.h). What each side kept is therefore always the same.
  */
 
 #pragma once
@@ -13,9 +18,16 @@
 #include <QObject>
 #include <QString>
 #include <QByteArray>
+#include <QDateTime>
+
+#include <functional>
 
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/DmRatchet.h"
+#include "src/utils/DmControl.h"
+#include "src/utils/DmHistoryMode.h"
+#include "src/network/DmSessionStore.h"
+#include "src/model/Message.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -54,13 +66,65 @@ public:
     void connectSignals();
 
     /**
-     * @brief Whether a conversation is ephemeral, kept in memory only.
+     * @brief Whether what is sent in a conversation now is kept in memory only.
      * @param peerUserId The other participant.
-     * @return true for an ephemeral one.
+     * @return true if outgoing messages are not written to disk.
      */
     bool isEphemeral(const QString& peerUserId) const;
 
+    /** @brief Events in a conversation's timeline that are not messages. */
+    using Event = utils::DmHistoryMode::Event;
+
+    /**
+     * @brief The line shown for an event.
+     * @param event What happened.
+     * @param byMe Whether this side caused it.
+     * @param peerName The other person's name.
+     * @return The translated text.
+     */
+    static QString eventText(Event event, bool byMe, const QString& peerName);
+
+    /**
+     * @brief The name an event has in the history file.
+     * @param event The event.
+     * @return Its name, empty for events never written to disk.
+     */
+    static QString eventName(Event event);
+
+    /**
+     * @brief The event named in the history file.
+     * @param name As written by eventName().
+     * @return The event, or SessionEphemeral for an unknown name.
+     */
+    static Event eventFromName(const QString& name);
+
+    /**
+     * @brief A timeline divider showing an event.
+     * @param text Its line.
+     * @param when Where it goes in the timeline.
+     * @return A message the list draws as a divider.
+     */
+    static model::Message divider(const QString& text, const QDateTime& when);
+
 public slots:
+    /**
+     * @brief Asks the other person to switch the conversation's history on or off.
+     *
+     * Nothing changes until they agree; both directions then switch at
+     * markers in the conversation itself.
+     *
+     * @param peerUserId The other participant.
+     * @param keep true to keep history from here, false to stop keeping it.
+     */
+    void requestHistoryMode(const QString& peerUserId, bool keep);
+
+    /**
+     * @brief Tells the other person the conversation was saved elsewhere.
+     * @param peerUserId The other participant.
+     * @return false if the notice could not be sent.
+     */
+    bool sendExportNotice(const QString& peerUserId);
+
     /**
      * @brief Seals and sends one direct message.
      * @param toUserId The recipient.
@@ -105,6 +169,13 @@ signals:
      * @param peerUserId The conversation affected.
      */
     void composerRefreshNeeded(const QString& peerUserId);
+
+    /**
+     * @brief A conversation's history mode changed.
+     * @param peerUserId The conversation.
+     * @param ephemeral Whether any of it is now kept off disk.
+     */
+    void historyModeChanged(const QString& peerUserId, bool ephemeral);
 
 private slots:
     /**
@@ -165,6 +236,55 @@ private:
      * @return true if the peer sent it.
      */
     bool peerAuthored(const QString& peerUserId, const QString& messageId) const;
+
+    /**
+     * @brief Advances the ratchet, seals @p plaintext and sends it.
+     *
+     * The session is written back before the message goes out, the same as
+     * for every message.
+     *
+     * @param toUserId The recipient.
+     * @param plaintext The text or marker.
+     * @param timestampMs Its send time, also its identity.
+     * @param session The loaded session, updated in place.
+     */
+    void sealAndSend(const QString& toUserId, const QString& plaintext, qint64 timestampMs,
+                     network::DmSessionStore::Session& session);
+
+    /**
+     * @brief Sends one marker, loading and writing the session around it.
+     * @param toUserId The recipient.
+     * @param kind The marker.
+     * @param change Applied to the session once the marker is out.
+     * @return false if it could not be sent.
+     */
+    bool sendControl(const QString& toUserId, utils::DmControl::Kind kind,
+                     const std::function<void(network::DmSessionStore::Session&)>& change = {});
+
+    /**
+     * @brief Acts on a marker that arrived.
+     * @param fromUserId Its sender.
+     * @param kind What it says.
+     * @param session The sender's session, ratchet already advanced; written back here.
+     */
+    void onControl(const QString& fromUserId, utils::DmControl::Kind kind, network::DmSessionStore::Session& session);
+
+    /**
+     * @brief Carries out one step of a history switch: its marker, state and event.
+     * @param peerUserId The conversation.
+     * @param step What the rules say to do.
+     * @return false if its marker could not be sent; nothing else is done then.
+     */
+    bool applyStep(const QString& peerUserId, const utils::DmHistoryMode::Step& step);
+
+    /**
+     * @brief Records an event in the timeline and shows it if the conversation is open.
+     * @param peerUserId The conversation.
+     * @param event What happened.
+     * @param byMe Whether this side caused it.
+     * @param toDisk Written to the history file, rather than kept for this session only.
+     */
+    void recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk);
 
     /** @brief The per-login session state. */
     session::ClientSession* session_;

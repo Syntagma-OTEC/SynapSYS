@@ -131,6 +131,9 @@ private slots:
     void regeneratingCodesReplacesEveryWrap();
     void purgeRemovesTheVaultAndEveryStoreFile();
 
+    void sessionHistoryFlagsRoundTrip();
+    void aSessionFromBeforeHistorySwitchingKeepsItsMode();
+
     void migratesLegacyStoreFiles();
     void discardsLegacyFilesSealedUnderALostSecret();
     void unopenableVaultResetsAndReportsIt();
@@ -256,7 +259,7 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
         DmSessionStore::load(kAccount, kPeer, reopened.masterKey);
     QCOMPARE(loaded.ratchet.rootKey,      ratchet.rootKey);
     QCOMPARE(loaded.ratchet.sendChainKey,  ratchet.sendChainKey);
-    QCOMPARE(loaded.ephemeral, false);
+    QCOMPARE(loaded.ephemeral(), false);
 }
 
 // --- Backup-code wraps - the path that preserves data ---
@@ -360,6 +363,52 @@ void TestLocalVault::regeneratingCodesReplacesEveryWrap() {
 }
 
 // --- purge - the path that destroys data, on purpose ---
+
+void TestLocalVault::sessionHistoryFlagsRoundTrip() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
+
+    // Mid-switch: this side has started keeping what it sends, the peer's
+    // marker has not arrived yet.
+    DmSessionStore::Session s;
+    s.ratchet = freshRatchetState();
+    s.keepOutgoing = true;
+    s.keepIncoming = false;
+    s.agreedMode = QStringLiteral("on");
+    DmSessionStore::store(kAccount, kPeer, masterKey, s);
+
+    const DmSessionStore::Session loaded = DmSessionStore::load(kAccount, kPeer, masterKey);
+    QCOMPARE(loaded.keepOutgoing, true);
+    QCOMPARE(loaded.keepIncoming, false);
+    QCOMPARE(loaded.agreedMode, QStringLiteral("on"));
+    QVERIFY(loaded.ephemeral());
+
+    // The one-flag overload sets both directions.
+    DmSessionStore::store(kAccount, kPeer, masterKey, s.ratchet, /*ephemeral=*/true);
+    const DmSessionStore::Session single = DmSessionStore::load(kAccount, kPeer, masterKey);
+    QCOMPARE(single.keepOutgoing, false);
+    QCOMPARE(single.keepIncoming, false);
+    QVERIFY(single.agreedMode.isEmpty());
+}
+
+void TestLocalVault::aSessionFromBeforeHistorySwitchingKeepsItsMode() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
+
+    // Written the way it was before history could change mid-conversation:
+    // one "ephemeral" flag and nothing else.
+    for (bool ephemeral : { true, false }) {
+        QJsonObject plain;
+        plain["ratchet"] = synapsys::crypto::DmRatchet::toJson(freshRatchetState());
+        plain["ephemeral"] = ephemeral;
+        QJsonObject sealed = LocalVault::seal(masterKey, QJsonDocument(plain).toJson(QJsonDocument::Compact));
+        sealed["v"] = DmSessionStore::kFormatVersion;
+        LocalVault::writeJsonAtomically(LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + ".json", sealed);
+
+        const DmSessionStore::Session loaded = DmSessionStore::load(kAccount, kPeer, masterKey);
+        QCOMPARE(loaded.keepOutgoing, !ephemeral);
+        QCOMPARE(loaded.keepIncoming, !ephemeral);
+        QCOMPARE(loaded.ephemeral(), ephemeral);
+    }
+}
 
 void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;

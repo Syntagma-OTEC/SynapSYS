@@ -8,8 +8,8 @@
  * explicit setters, and notifies interested controllers by signal, so that
  * controllers depend on it rather than on each other.
  *
- * The DM ephemeral-message cache, the divider-shown set and the pending
- * outgoing-request modes live here for the same reason: more than one of the
+ * The DM ephemeral-message cache and the pending outgoing-request modes
+ * live here for the same reason: more than one of the
  * four DM controllers reads and writes them, and none of them may hold a
  * pointer to another.
  */
@@ -305,25 +305,6 @@ public:
      */
     void clearEphemeralMessages(const QString& peerUserId);
 
-    /**
-     * @brief Whether the "ephemeral session started" divider has been shown.
-     * @param peerUserId The conversation's peer.
-     * @return true if it was already inserted.
-     */
-    bool ephemeralDividerShown(const QString& peerUserId) const;
-
-    /**
-     * @brief Records that the ephemeral divider has been shown.
-     * @param peerUserId The conversation's peer.
-     */
-    void markEphemeralDividerShown(const QString& peerUserId);
-
-    /**
-     * @brief Forgets that the ephemeral divider was shown.
-     * @param peerUserId The conversation's peer.
-     */
-    void clearEphemeralDividerShown(const QString& peerUserId);
-
     // --- DM pending-outgoing-request mode ---------------------------------------
 
     /**
@@ -424,9 +405,6 @@ private:
 
     /** @brief Messages of ephemeral conversations, which never reach disk. */
     QHash<QString, QList<model::Message>> ephemeralMessageCache_;
-
-    /** @brief Peers whose ephemeral divider has already been shown. */
-    QSet<QString> ephemeralDividerShown_;
 
     /** @brief Mode asked for by each outgoing request still awaiting an answer. */
     QHash<QString, bool> pendingOutgoingDmMode_;

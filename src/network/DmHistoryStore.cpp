@@ -31,7 +31,8 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
             m["to"].toString(),
             m["text"].toString(),
             m["ts"].toString().toLongLong(),
-            m["edited"].toBool(false)
+            m["edited"].toBool(false),
+            m["event"].toString()
         });
     }
     return result;
@@ -87,6 +88,7 @@ void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId
         o["text"] = m.plaintext;
         o["ts"]   = QString::number(m.timestampMs);
         o["edited"] = m.edited;
+        if (!m.event.isEmpty()) o["event"] = m.event;
         arr.push_back(o);
     }
     QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);

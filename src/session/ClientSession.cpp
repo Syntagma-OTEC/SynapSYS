@@ -113,18 +113,6 @@ void ClientSession::clearEphemeralMessages(const QString& peerUserId) {
     ephemeralMessageCache_.remove(peerUserId);
 }
 
-bool ClientSession::ephemeralDividerShown(const QString& peerUserId) const {
-    return ephemeralDividerShown_.contains(peerUserId);
-}
-
-void ClientSession::markEphemeralDividerShown(const QString& peerUserId) {
-    ephemeralDividerShown_.insert(peerUserId);
-}
-
-void ClientSession::clearEphemeralDividerShown(const QString& peerUserId) {
-    ephemeralDividerShown_.remove(peerUserId);
-}
-
 bool ClientSession::hasPendingOutgoingDmMode(const QString& peerUserId) const {
     return pendingOutgoingDmMode_.contains(peerUserId);
 }
@@ -156,7 +144,6 @@ void ClientSession::clear() {
     dmIdentity_.clear();
 
     ephemeralMessageCache_.clear();
-    ephemeralDividerShown_.clear();
     pendingOutgoingDmMode_.clear();
 
     roles_.clear();
