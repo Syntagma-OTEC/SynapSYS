@@ -2749,6 +2749,10 @@ Im Browser öffnen?</translation>
             <source>label.fileDownloading</source>
             <translation>Wird heruntergeladen… %1 %</translation>
         </message>
+        <message>
+            <source>tooltip.fullScreen</source>
+            <translation>Vollbild (F oder Doppelklick; Esc zum Verlassen)</translation>
+        </message>
     </context>
     <context>
         <name>SaveAttachment</name>

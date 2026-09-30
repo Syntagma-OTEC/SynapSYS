@@ -8,6 +8,10 @@
  * sealed file through a SealedFileReader, so nothing decrypted touches the
  * disk. What decodes it is Qt Multimedia's FFmpeg backend, which is why it
  * waits to be asked.
+ *
+ * Full screen moves the picture into a window of its own, with no parent:
+ * window managers make a dialog of the main window's nothing but a dialog,
+ * and some will not let one fill the screen.
  */
 
 #pragma once
@@ -50,6 +54,9 @@ protected:
     /** @brief Space plays and pauses, the arrows seek, F toggles full screen. */
     void keyPressEvent(QKeyEvent* event) override;
 
+    /** @brief The same keys in full screen, and a double click on the picture toggling it. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     /** @brief Starts playing once the file is here, or shows how far it has got. */
     void refresh();
@@ -62,6 +69,16 @@ private:
 
     /** @brief Re-reads the position line. */
     void updateTime();
+
+    /** @brief Moves the picture into a full-screen window of its own, or back. */
+    void toggleFullScreen();
+
+    /**
+     * @brief Acts on a key, wherever it was pressed.
+     * @param key The key.
+     * @return Whether it meant something.
+     */
+    bool handleKey(int key);
 
     synapsys::utils::MessageMarkup::FileAttachment video_;
     synapsys::utils::MessageMarkup::Attachment poster_;
@@ -82,4 +99,7 @@ private:
     QSlider*        volume_ = nullptr;
     QPushButton*    save_ = nullptr;
     QPushButton*    fullScreen_ = nullptr;
+
+    /** @brief The window the picture fills the screen in; null while it is in the dialog. */
+    QWidget*        fullWindow_ = nullptr;
 };

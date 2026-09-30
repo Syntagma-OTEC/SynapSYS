@@ -85,8 +85,13 @@ void WallpaperSurface::applyOverrides() {
         // Every state, so hovering or focusing a panel does not bring the solid colour back.
         const QString sel = QLatin1Char('#') + name;
         const QString rule = QStringLiteral("%1, %1:hover, %1:focus { background-color: %2; }").arg(sel, value);
-        w->setProperty(kOriginalSheet, w->styleSheet());
-        w->setStyleSheet(w->styleSheet() + QLatin1Char('\n') + rule);
+        const QString own = w->styleSheet();
+        w->setProperty(kOriginalSheet, own);
+        // A sheet of bare declarations, as Designer writes them, cannot have a
+        // rule after it; it becomes a rule of its own for the widget first.
+        const QString base = own.trimmed().isEmpty() || own.contains(QLatin1Char('{'))
+                           ? own : sel + QStringLiteral(" { ") + own + QStringLiteral(" }");
+        w->setStyleSheet(base + QLatin1Char('\n') + rule);
         touched_.append(w);
     }
 }

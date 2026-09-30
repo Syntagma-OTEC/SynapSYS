@@ -119,7 +119,9 @@ VideoPlayerDialog::VideoPlayerDialog(const synapsys::utils::MessageMarkup::FileA
         if (error != QMediaPlayer::NoError) fail(tr("label.videoCannotPlay"));
     });
     connect(save_, &QPushButton::clicked, this, [this] { SaveAttachment::ask(this, video_, dm_); });
-    connect(fullScreen_, &QPushButton::clicked, this, [this] { isFullScreen() ? showNormal() : showFullScreen(); });
+    fullScreen_->setToolTip(tr("tooltip.fullScreen"));
+    connect(fullScreen_, &QPushButton::clicked, this, &VideoPlayerDialog::toggleFullScreen);
+    screen_->installEventFilter(this);
 
     connect(&AttachmentFiles::instance(), &AttachmentFiles::changed, this, [this](const QString& id) {
         if (id == video_.id) refresh();
@@ -141,6 +143,77 @@ VideoPlayerDialog::~VideoPlayerDialog() {
     // The player reads from the reader on its own thread; it stops first.
     player_->stop();
     player_->setSourceDevice(nullptr);
+    // The picture's window has no parent to take it along.
+    delete fullWindow_;
+}
+
+void VideoPlayerDialog::toggleFullScreen() {
+    if (!started_) return;
+    if (!fullWindow_) {
+        fullWindow_ = new QWidget(nullptr, Qt::Window);
+        fullWindow_->setAttribute(Qt::WA_DeleteOnClose, false);
+        fullWindow_->setWindowTitle(windowTitle());
+        fullWindow_->setStyleSheet(QStringLiteral("background: black;"));
+        auto* l = new QVBoxLayout(fullWindow_);
+        l->setContentsMargins(0, 0, 0, 0);
+        pages_->removeWidget(screen_);
+        l->addWidget(screen_);
+        screen_->show();
+        fullWindow_->installEventFilter(this);
+        fullWindow_->showFullScreen();
+        fullWindow_->activateWindow();
+        return;
+    }
+    // Back into the dialog, and the window it filled the screen in goes.
+    QWidget* window = fullWindow_;
+    fullWindow_ = nullptr;
+    window->removeEventFilter(this);
+    pages_->addWidget(screen_);
+    pages_->setCurrentWidget(screen_);
+    window->hide();
+    window->deleteLater();
+    activateWindow();
+}
+
+bool VideoPlayerDialog::handleKey(int key) {
+    switch (key) {
+        case Qt::Key_Space:
+            play_->click();
+            return true;
+        case Qt::Key_Left:
+            player_->setPosition(std::max<qint64>(0, player_->position() - kSeekStepMs));
+            return true;
+        case Qt::Key_Right:
+            player_->setPosition(std::min(player_->duration(), player_->position() + kSeekStepMs));
+            return true;
+        case Qt::Key_F:
+            toggleFullScreen();
+            return true;
+        case Qt::Key_Escape:
+            if (fullWindow_) {
+                toggleFullScreen();
+                return true;
+            }
+            return false;
+        default:
+            return false;
+    }
+}
+
+bool VideoPlayerDialog::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == screen_ && event->type() == QEvent::MouseButtonDblClick) {
+        toggleFullScreen();
+        return true;
+    }
+    if (watched == fullWindow_ && event->type() == QEvent::KeyPress && started_)
+        if (handleKey(static_cast<QKeyEvent*>(event)->key())) return true;
+    // Closing the full-screen window, as a window manager may offer, is leaving full screen.
+    if (watched == fullWindow_ && event->type() == QEvent::Close) {
+        event->ignore();
+        toggleFullScreen();
+        return true;
+    }
+    return QDialog::eventFilter(watched, event);
 }
 
 void VideoPlayerDialog::refresh() {
@@ -192,31 +265,6 @@ void VideoPlayerDialog::updateTime() {
 }
 
 void VideoPlayerDialog::keyPressEvent(QKeyEvent* event) {
-    if (!started_) {
-        QDialog::keyPressEvent(event);
-        return;
-    }
-    switch (event->key()) {
-        case Qt::Key_Space:
-            play_->click();
-            return;
-        case Qt::Key_Left:
-            player_->setPosition(std::max<qint64>(0, player_->position() - kSeekStepMs));
-            return;
-        case Qt::Key_Right:
-            player_->setPosition(std::min(player_->duration(), player_->position() + kSeekStepMs));
-            return;
-        case Qt::Key_F:
-            fullScreen_->click();
-            return;
-        case Qt::Key_Escape:
-            if (isFullScreen()) {
-                showNormal();
-                return;
-            }
-            break;
-        default:
-            break;
-    }
+    if (started_ && handleKey(event->key())) return;
     QDialog::keyPressEvent(event);
 }
