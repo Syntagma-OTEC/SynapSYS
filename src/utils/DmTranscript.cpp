@@ -2,6 +2,7 @@
 
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/ui/components/elements/Markdown/MathFormula.h"
 
 #include <QCoreApplication>
 #include <QHash>
@@ -88,19 +89,63 @@ namespace {
         return QStringLiteral("<pre class=\"code\">%1</pre>").arg(lines.join(QLatin1Char('\n')));
     }
 
-    /** @brief A message body as HTML, fenced code set apart from the rest. */
+    /** @brief Formulas are drawn in the page's text colour, a little larger than its 15px text, as in the app. */
+    const QColor kMathColour(0xe0, 0xe0, 0xe4);
+    constexpr qreal kMathPixels = 17;
+
+    /** @brief A formula as an inline SVG element, empty if it does not render. */
+    QString mathSvg(const QString& tex, bool display, qreal* descent = nullptr) {
+        const MathFormula::Handle f = MathFormula::render(tex, kMathPixels, kMathColour, display);
+        if (!f) return {};
+        if (descent) *descent = MathFormula::descent(f);
+        return QString::fromUtf8(MathFormula::toSvg(f));
+    }
+
+    /**
+     * @brief Markdown between fences, with its inline math drawn.
+     *
+     * Each $`...`$ that renders is swapped for a marker before the Markdown
+     * is laid out, and the marker for the formula after: the formula is our
+     * own SVG, never text that went through the page's sanitising.
+     */
+    QString textHtml(const QString& text, const MessageMarkup::NameForId& names) {
+        static const QRegularExpression inlineMath(QStringLiteral("\\$`([^`\n]+)`\\$"));
+        QString marked;
+        QStringList formulas;
+        qsizetype last = 0;
+        for (auto it = inlineMath.globalMatch(text); it.hasNext();) {
+            const QRegularExpressionMatch m = it.next();
+            qreal descent = 0;
+            const QString svg = mathSvg(m.captured(1), false, &descent);
+            if (svg.isEmpty()) continue;
+            marked += text.mid(last, m.capturedStart(0) - last) + QStringLiteral("SYNMATH%1Z").arg(formulas.size());
+            formulas << QStringLiteral("<span class=\"math\" style=\"vertical-align: -%1px\">%2</span>").arg(descent).arg(svg);
+            last = m.capturedEnd(0);
+        }
+        marked += text.mid(last);
+
+        QString html = documentHtml(marked, names);
+        for (int i = formulas.size() - 1; i >= 0; --i)
+            html.replace(QStringLiteral("SYNMATH%1Z").arg(i), formulas[i]);
+        return html;
+    }
+
+    /** @brief A message body as HTML, fenced code and math set apart from the rest. */
     QString bodyHtml(const QString& body, const MessageMarkup::NameForId& names) {
-        static const QRegularExpression fence(QStringLiteral("(^|\n)(```[^\n]*\n.*?\n```)(?=\n|$)"),
+        static const QRegularExpression fence(QStringLiteral("(^|\n)(```([^\n]*)\n(.*?)\n```)(?=\n|$)"),
                                               QRegularExpression::DotMatchesEverythingOption);
         QString out;
         qsizetype last = 0;
         for (auto it = fence.globalMatch(body); it.hasNext();) {
             const QRegularExpressionMatch m = it.next();
-            out += documentHtml(body.mid(last, m.capturedStart(2) - last), names);
-            out += codeHtml(m.captured(2), names);
+            out += textHtml(body.mid(last, m.capturedStart(2) - last), names);
+            // A math block is drawn, as in the app; one that does not render stays code.
+            const QString svg = m.captured(3).trimmed().compare(QLatin1String("math"), Qt::CaseInsensitive) == 0
+                                ? mathSvg(m.captured(4), true) : QString();
+            out += svg.isEmpty() ? codeHtml(m.captured(2), names) : QStringLiteral("<div class=\"math\">%1</div>").arg(svg);
             last = m.capturedEnd(2);
         }
-        out += documentHtml(body.mid(last), names);
+        out += textHtml(body.mid(last), names);
         return out;
     }
 
@@ -185,6 +230,8 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
         "  font-style: italic; margin: 12px 16px; }\n"
         ".divider::before, .divider::after { content: ''; flex: 1; border-top: 1px dashed var(--border); }\n"
         ".missing { color: var(--warning); font-size: 13px; margin-top: 6px; }\n"
+        "div.math { margin: 6px 0; overflow-x: auto; }\n"
+        "span.math svg, div.math svg { display: inline-block; }\n"
         "</style></head><body><main>\n");
 
     out += QStringLiteral("<header><h1>%1</h1>\n<p class=\"meta\">%2</p>\n<p class=\"note\">%3</p></header>\n")

@@ -10,6 +10,18 @@ backlog of smaller stuff.*
 
 ## Done recently
 
+### Math in messages
+
+Formulas render now, in GitHub's syntax: a ```` ```math ```` block for display
+math and `` $`...`$ `` inline, drawn by MicroTeX (vendored under
+`third_party/`, static, builds on Windows too) in Latin Modern Math, as paths
+straight through QPainter. Inline formulas sit on the text's baseline,
+fractions and all. Since every formula is someone else's input, the parser
+never sees anything that defines macros, changes global state or touches
+files, formulas are capped in length, nesting and laid-out size, and anything
+refused or broken just stays code. Saved conversations carry the formulas as
+inline SVG.
+
 ### Ephemeral mode, finished
 
 A conversation's history can now be switched on or off halfway through, and
@@ -42,19 +54,6 @@ in the database where nobody could reach them.
 ---
 
 ## What's next
-
-### Math in messages
-
-GitHub's syntax: a ```` ```math ```` fence for display math, and `` $`...`$ ``
-inline. The fence already parses (it's a code block with language "math")
-and just shows as plain code until there's a renderer. The content is LaTeX,
-so it needs a real one: MicroTeX (C++, MIT) draws through QPainter with no
-browser engine, which fits. It isn't packaged for Arch, so it'd be vendored
-along with a math font, and it has to build on Windows too. The parser takes
-untrusted input, so it gets a length cap and a nesting cap, and a formula
-that fails to parse just stays code. It plugs into MessageDocument right
-next to the code blocks: a math run gets drawn by MicroTeX instead of as
-text.
 
 ### Voice chats
 

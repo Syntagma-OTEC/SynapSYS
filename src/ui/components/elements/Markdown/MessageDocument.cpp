@@ -2,6 +2,7 @@
 
 #include "src/ui/components/elements/EmojiPicker/EmojiTextUtils.h"
 #include "CodeHighlighter.h"
+#include "MathFormula.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QAbstractTextDocumentLayout>
@@ -14,6 +15,7 @@
 #include <QTextFrame>
 #include <QTextLayout>
 #include <QTextList>
+#include <QTextObjectInterface>
 #include <QTextTable>
 #include <cmath>
 
@@ -500,6 +502,154 @@ namespace {
         p->restore();
     }
 
+    /** @brief The text object a formula is laid out as. */
+    constexpr int kMathObjectType = QTextFormat::UserObject + 1;
+
+    /** @brief Which of the document's formulas an object shows. */
+    constexpr int kMathIndexProperty = QTextFormat::UserProperty + 3;
+
+    /** @brief A formula is set this much larger than the text: Latin Modern runs small beside IBM Plex. */
+    constexpr qreal kMathScale = 1.15;
+
+    /**
+     * @class MathObject
+     * @brief Sizes and draws the formulas of one document.
+     *
+     * Qt lays an inline object out either sitting on the baseline or centred
+     * on half the x-height, never with a depth of its own. Centred, it is
+     * given just enough room above and below that the formula's own baseline
+     * lands on the line's, which a fraction or a subscript needs.
+     */
+    class MathObject : public QObject, public QTextObjectInterface {
+        Q_OBJECT
+        Q_INTERFACES(QTextObjectInterface)
+    public:
+        explicit MathObject(QObject* parent) : QObject(parent) {}
+
+        QVector<MathFormula::Handle> formulas;
+
+        QSizeF intrinsicSize(QTextDocument*, int, const QTextFormat& format) override {
+            const MathFormula::Handle f = formulas.value(format.intProperty(kMathIndexProperty));
+            const QSizeF size = MathFormula::size(f);
+            const qreal depth = MathFormula::descent(f), height = size.height() - depth;
+            const qreal half = halfX(format);
+            return QSizeF(size.width(), std::max({ size.height(), 2 * height - half, 2 * depth + half }));
+        }
+
+        void drawObject(QPainter* painter, const QRectF& rect, QTextDocument*, int, const QTextFormat& format) override {
+            const MathFormula::Handle f = formulas.value(format.intProperty(kMathIndexProperty));
+            const qreal height = MathFormula::size(f).height() - MathFormula::descent(f);
+            // Where Qt put the baseline: half the x-height below the object's middle.
+            const qreal baseline = rect.top() + (rect.height() + halfX(format)) / 2;
+            MathFormula::paint(painter, f, QPointF(rect.left(), baseline - height));
+        }
+
+    private:
+        static qreal halfX(const QTextFormat& format) {
+            return QFontMetricsF(format.toCharFormat().font()).xHeight() / 2;
+        }
+    };
+
+    /** @brief The handler for a document's formulas, made on first use. */
+    MathObject* mathHandler(QTextDocument* doc) {
+        if (auto* existing = doc->findChild<MathObject*>()) return existing;
+        auto* handler = new MathObject(doc);
+        doc->documentLayout()->registerHandler(kMathObjectType, handler);
+        return handler;
+    }
+
+    /** @brief The format of the character that stands for a formula. */
+    QTextCharFormat mathFormat(QTextCharFormat base, int index, const Style& style) {
+        base.setObjectType(kMathObjectType);
+        base.setProperty(kMathIndexProperty, index);
+        base.setVerticalAlignment(QTextCharFormat::AlignMiddle);
+        base.setFont(style.font);
+        base.setFontFixedPitch(false);
+        return base;
+    }
+
+    qreal mathPixelSize(const Style& style) {
+        return QFontInfo(style.font).pixelSize() * kMathScale;
+    }
+
+    // ```math blocks, as GitHub writes display math: a run of code blocks in
+    // that language becomes one formula of its own, set at the left edge like
+    // the rest of the message, if it renders; if it does not, it stays the
+    // code it was written as.
+    void renderMathBlocks(QTextDocument* doc, const Style& style) {
+        struct Run { int first, last; };
+        QVector<Run> runs;
+        for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+            if (!isCodeBlock(b) || b.blockFormat().stringProperty(QTextFormat::BlockCodeLanguage).compare(QLatin1String("math"), Qt::CaseInsensitive) != 0)
+                continue;
+            const QTextBlock prev = b.previous();
+            if (!runs.isEmpty() && prev.isValid() && prev.blockNumber() == runs.last().last) runs.last().last = b.blockNumber();
+            else runs.append({ b.blockNumber(), b.blockNumber() });
+        }
+
+        // Back to front: collapsing a run renumbers the blocks after it.
+        for (int r = runs.size() - 1; r >= 0; --r) {
+            const QTextBlock first = doc->findBlockByNumber(runs[r].first);
+            const QTextBlock last = doc->findBlockByNumber(runs[r].last);
+            QStringList lines;
+            for (QTextBlock b = first; b.isValid() && b.blockNumber() <= runs[r].last; b = b.next()) lines << b.text();
+            const MathFormula::Handle formula = MathFormula::render(lines.join(QLatin1Char('\n')), mathPixelSize(style), style.text, true);
+            if (!formula) continue;
+
+            MathObject* handler = mathHandler(doc);
+            handler->formulas.append(formula);
+
+            QTextCursor c(doc);
+            c.setPosition(first.position());
+            c.setPosition(last.position() + last.length() - 1, QTextCursor::KeepAnchor);
+            c.removeSelectedText();
+
+            QTextBlockFormat bf;
+            bf.setAlignment(Qt::AlignLeft);
+            bf.setTopMargin(6);
+            bf.setBottomMargin(6);
+            c.setBlockFormat(bf);
+            QTextCharFormat plain;
+            plain.setFont(style.font);
+            c.setBlockCharFormat(plain);
+            c.insertText(QString(QChar::ObjectReplacementCharacter), mathFormat(plain, handler->formulas.size() - 1, style));
+        }
+    }
+
+    // $`...`$, GitHub's inline math: code between two dollar signs. The three
+    // become one formula on the line, if it renders.
+    void renderInlineMath(QTextDocument* doc, const Style& style) {
+        struct Range { int start, end; };
+        QVector<Range> ranges;
+        const auto spans = fragments(doc, [](const QTextBlock& b, QTextCharFormat& cf) { return isCode(cf) && !isCodeBlock(b); });
+        for (const auto& sp : spans) {
+            if (!ranges.isEmpty() && ranges.last().end == sp.pos) ranges.last().end += sp.len;
+            else ranges.append({ sp.pos, sp.pos + sp.len });
+        }
+
+        for (int i = ranges.size() - 1; i >= 0; --i) {
+            const Range r = ranges[i];
+            if (r.start < 1 || doc->characterAt(r.start - 1) != QLatin1Char('$') || doc->characterAt(r.end) != QLatin1Char('$')) continue;
+            if (doc->findBlock(r.start - 1) != doc->findBlock(r.end)) continue;
+
+            QTextCursor c(doc);
+            c.setPosition(r.start);
+            c.setPosition(r.end, QTextCursor::KeepAnchor);
+            const MathFormula::Handle formula = MathFormula::render(c.selectedText(), mathPixelSize(style), style.text, false);
+            if (!formula) continue;
+
+            MathObject* handler = mathHandler(doc);
+            handler->formulas.append(formula);
+            c.setPosition(r.start - 1);
+            const QTextCharFormat around = [&] { QTextCursor a(doc); a.setPosition(r.start); return a.charFormat(); }();
+            c.setPosition(r.end + 1, QTextCursor::KeepAnchor);
+            QTextCharFormat base = around;
+            base.clearProperty(QTextFormat::FontFixedPitch);
+            base.clearProperty(QTextFormat::FontFamilies);
+            c.insertText(QString(QChar::ObjectReplacementCharacter), mathFormat(base, handler->formulas.size() - 1, style));
+        }
+    }
+
     /** @brief Marks the characters of a mention, so their pill can be found after later edits. */
     constexpr int kMentionProperty = QTextFormat::UserProperty + 1;
 
@@ -740,6 +890,9 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     // Before anything records positions: a title is shorter than its marker.
     built.alerts = styleAlerts(built.doc.get(), style);
     shrinkQuoteSeparators(built.doc.get());
+    // Before code is measured and pilled: a formula is neither.
+    renderMathBlocks(built.doc.get(), style);
+    renderInlineMath(built.doc.get(), style);
     styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel, roles);
     built.spoilers = extractSpoilers(built.doc.get());
     built.codeBlocks = codeRuns(built.doc.get());
@@ -928,3 +1081,5 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
 }
 
 }
+
+#include "MessageDocument.moc"

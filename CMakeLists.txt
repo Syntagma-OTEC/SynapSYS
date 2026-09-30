@@ -67,6 +67,9 @@ if(UNIX AND NOT APPLE)
 endif()
 find_package(Sodium REQUIRED)
 
+# MicroTeX, vendored, draws the formulas in math blocks and inline math.
+add_subdirectory(third_party/microtex)
+
 qt_standard_project_setup()
 
 # ---------------------------------------------------------------------------
@@ -110,6 +113,7 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Svg
         Qt6::Concurrent
         Sodium::sodium
+        microtex
 )
 
 if(TARGET Qt6::DBus)

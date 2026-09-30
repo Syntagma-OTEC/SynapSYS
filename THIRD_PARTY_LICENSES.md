@@ -47,6 +47,32 @@ the application resources. Used unmodified and not renamed.
 - Homepage: https://github.com/IBM/plex
 - License text: `licenses/OFL-IBM-Plex.txt`
 
+## MicroTeX — MIT License
+
+Copyright (c) 2020 Nano Michael.
+
+Lays out and draws the LaTeX formulas in messages. Vendored as source in
+`third_party/microtex/` and statically linked; one small change for static
+builds on MSVC, described in `third_party/microtex/README.SynapSYS.md`.
+
+- Homepage: https://github.com/NanoMichael/MicroTeX
+- License text: `licenses/MicroTeX-LICENSE.txt`
+
+## Latin Modern Math — GUST Font License
+
+Copyright 2012–2014 B. Jackowski, P. Strzelczyk and P. Pianowski, on behalf of
+the TeX Users Groups.
+
+The math font formulas are drawn in, embedded in the application resources as
+`latinmodern-math.clm2`: MicroTeX's conversion of the font's metrics and glyph
+outlines, taken unmodified from MicroTeX's `res/lm-math/`. The font itself is
+not bundled.
+
+- License texts: `licenses/GUST-FONT-LICENSE.txt`, which places the font
+  under `licenses/LPPL-1.3c.txt`, the LaTeX Project Public License; the
+  font's own notice is `licenses/LatinModernMath-NOTICE.txt`
+  https://www.latex-project.org/lppl/
+
 ## Emoji data — Unicode Standard
 
 `assets/emojis.json` contains Unicode emoji code points with their names and

@@ -229,6 +229,48 @@ private slots:
         QCOMPARE(MessageDocument::plainExcerpt(QStringLiteral("<reply:5>") + img + img, nameFor, 0), QStringLiteral("label.manyImages"));
         QCOMPARE(MessageDocument::plainExcerpt(img + QStringLiteral("look"), nameFor, 0), QStringLiteral("look"));
     }
+
+    // --- Math ---
+
+    static int objects(QTextDocument* doc) { return doc->toPlainText().count(QChar::ObjectReplacementCharacter); }
+
+    void aMathBlockBecomesOneFormula() {
+        const auto b = build(QStringLiteral("before\n\n```math\n\\frac{a}{b}\n+ c\n```\n\nafter"));
+        QCOMPARE(objects(b.doc.get()), 1);
+        QVERIFY(b.codeBlocks.isEmpty());             // drawn, not boxed as code
+        QVERIFY(!b.doc->toPlainText().contains(QLatin1String("frac")));
+        // At the left edge, like the rest of the message.
+        const QTextBlock math = b.doc->findBlock(b.doc->toPlainText().indexOf(QChar::ObjectReplacementCharacter));
+        QVERIFY(!(math.blockFormat().alignment() & Qt::AlignHCenter));
+    }
+
+    void aMathBlockThatIsRefusedStaysCode() {
+        const auto b = build(QStringLiteral("```math\n\\newcommand{\\x}{\\x}\\x\n```"));
+        QCOMPARE(objects(b.doc.get()), 0);
+        QCOMPARE(b.codeBlocks.size(), 1);
+        QVERIFY(b.doc->toPlainText().contains(QLatin1String("newcommand")));
+    }
+
+    void inlineMathSitsInTheLine() {
+        const auto b = build(QStringLiteral("area $`\\pi r^2`$ here, but `code` and $5 stay"));
+        QCOMPARE(objects(b.doc.get()), 1);
+        QVERIFY(!b.doc->toPlainText().contains(QLatin1String("\\pi")));
+        QCOMPARE(b.inlineCode.size(), 1);            // only the real code is a pill
+        QVERIFY(b.doc->toPlainText().contains(QLatin1String("$5 stay")));
+        QVERIFY(b.doc->toPlainText().startsWith(QLatin1String("area ")));
+    }
+
+    void brokenInlineMathStaysCode() {
+        const auto b = build(QStringLiteral("$`\\frac{1}{`$"));
+        QCOMPARE(objects(b.doc.get()), 0);
+        QCOMPARE(b.inlineCode.size(), 1);
+    }
+
+    void anOtherLanguagesBlockIsNotMath() {
+        const auto b = build(QStringLiteral("```latex\n\\frac{a}{b}\n```"));
+        QCOMPARE(objects(b.doc.get()), 0);
+        QCOMPARE(b.codeBlocks.size(), 1);
+    }
 };
 
 static const int kOffscreen = (qputenv("QT_QPA_PLATFORM", "offscreen"), 0);

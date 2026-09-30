@@ -142,6 +142,12 @@ both paths behave like the seed phrase. Generating a new set of codes from
 Settings -> Profile & Settings -> Security fixes that: the wraps are written from the fresh codes,
 and backup-code recovery starts preserving messages from then on.
 
+**Formulas** in messages are LaTeX from whoever wrote them, laid out on your
+device by MicroTeX; nothing is fetched to draw them. Commands that would
+define macros, change settings for every other formula, or read files are
+refused before the parser sees them, as are formulas past a length, nesting
+or size limit; a refused formula shows as the code it was written as.
+
 **Link previews** are fetched by the sender's client when a link is pasted,
 and travel inside the message: title, description and a picture, the picture as
 an ordinary encrypted attachment. Readers never contact the site, so a link

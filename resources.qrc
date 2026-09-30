@@ -8,6 +8,9 @@
         <file>assets/fonts/IBMPlexSans-Bold.ttf</file>
         <file>assets/fonts/IBMPlexSans-Regular.ttf</file>
     </qresource>
+    <qresource prefix="/math">
+        <file alias="latinmodern-math.clm2">assets/math/latinmodern-math.clm2</file>
+    </qresource>
     <qresource prefix="/jsonResources">
         <file>assets/emojis.json</file>
     </qresource>

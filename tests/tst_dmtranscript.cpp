@@ -86,6 +86,14 @@ private slots:
         QVERIFY(!html.contains(QLatin1String("data:image/svg")));
     }
 
+    void mathIsDrawnAndBrokenMathStaysCode() {
+        const QString html = page({ message("1", "bob", "inline $`x^2`$ and\n\n```math\n\\frac{a}{b}\n```\n\nbroken $`\\frac{1}{`$") });
+        QCOMPARE(html.count(QLatin1String("<svg")), 2);
+        QVERIFY(html.contains(QLatin1String("class=\"math\" style=\"vertical-align:")));
+        QVERIFY(!html.contains(QLatin1String("SYNMATH")));
+        QVERIFY(html.contains(QLatin1String("\\frac{1}")));    // left as written, as code
+    }
+
     void dividersAndRepliesShowWhereTheyHappened() {
         DmTranscript::Entry off;
         off.divider = true; off.text = QStringLiteral("History is off from here");

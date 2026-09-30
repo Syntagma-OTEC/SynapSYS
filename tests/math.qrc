@@ -1,0 +1,6 @@
+<RCC>
+    <!-- The math font, for the tests that lay out messages. -->
+    <qresource prefix="/math">
+        <file alias="latinmodern-math.clm2">../assets/math/latinmodern-math.clm2</file>
+    </qresource>
+</RCC>

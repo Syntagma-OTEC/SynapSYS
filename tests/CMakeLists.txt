@@ -43,24 +43,32 @@ synapsys_add_test(tst_datetimeformat   ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFor
 # Rich text needs a GUI context; the test runs it on the offscreen platform.
 find_package(Qt6 REQUIRED COMPONENTS Gui)
 synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MathFormula.cpp
+        math.qrc
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp)
-target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui)
+target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_messagemodel     ${CMAKE_SOURCE_DIR}/src/ui/components/models/UiMessageModel.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MathFormula.cpp
+        math.qrc
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
-target_link_libraries(tst_messagemodel PRIVATE Qt6::Gui)
+target_link_libraries(tst_messagemodel PRIVATE Qt6::Gui Qt6::Svg microtex)
+synapsys_add_test(tst_mathformula      ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MathFormula.cpp math.qrc)
+target_link_libraries(tst_mathformula PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_dmtranscript     ${CMAKE_SOURCE_DIR}/src/utils/DmTranscript.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MathFormula.cpp
+        math.qrc
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
-target_link_libraries(tst_dmtranscript PRIVATE Qt6::Gui)
+target_link_libraries(tst_dmtranscript PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_codehighlighter  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp)
 synapsys_add_test(tst_imageprep        ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp)
 target_link_libraries(tst_imageprep PRIVATE Qt6::Gui)
