@@ -171,6 +171,13 @@ void AppController::connectSignals() {
             this, &AppController::switchToDmConversation);
     connect(dmSessionController_, &DmSessionController::dmSessionEstablished,
             dmConversationController_, &DmConversationController::onDmSessionEstablished);
+    // What is said about a conversation is said inside it: the mode at its
+    // start, and its end.
+    connect(dmSessionController_, &DmSessionController::dmSessionEstablished,
+            dmMessageController_, &DmMessageController::onSessionEstablished);
+    connect(dmMessageController_, &DmMessageController::sessionEndedByPeer,
+            dmSessionController_, &DmSessionController::onDmSessionEndedByPeer);
+    dmSessionController_->setEndMarkerSender([this](const QString& peer) { return dmMessageController_->sendEndMarker(peer); });
 
     connect(dmMessageController_, &DmMessageController::lastMessagePreviewChanged,
             dmConversationController_, &DmConversationController::onLastMessagePreviewChanged);

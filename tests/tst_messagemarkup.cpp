@@ -265,7 +265,7 @@ private slots:
         a.width = 1920;
         a.height = 1080;
         a.bytes = 345678;
-        a.name = QStringLiteral("Bildschirmfoto: 12>3 ä.png");
+        a.name = QStringLiteral("Bildschirmfoto 12-3 ä.png");
         MessageMarkup::Attachment b = a;
         b.id = QStringLiteral("fedcba9876543210fedcba9876543210");
         b.type = QStringLiteral("gif");
@@ -295,7 +295,7 @@ private slots:
         video.id = QStringLiteral("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
         video.key = QByteArray(32, '\x22');
         video.bytes = 24ll * 1024 * 1024;
-        video.name = QStringLiteral("Urlaub: Tag 1 > Tag 2.mp4");
+        video.name = QStringLiteral("Urlaub Tag 1 - Tag 2.mp4");
         video.width = 1920;
         video.height = 1080;
         video.durationMs = 83450;
@@ -373,6 +373,43 @@ private slots:
         QString zero = good;
         zero.replace(QStringLiteral("10x20"), QStringLiteral("0x20"));
         QCOMPARE(MessageMarkup::attachments(zero).size(), 0);
+    }
+
+    void claimedDimensionsHaveToBePossible() {
+        // The numbers size layouts and buffers before a pixel is decoded, so
+        // a message cannot claim a picture wider than any this client makes,
+        // or one so thin it is a line.
+        const QString key(43, QLatin1Char('A'));
+        auto image = [&](const QString& dims) {
+            return QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:%2:300:x.png>").arg(key, dims);
+        };
+        QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("16384x16384"))).size(), 1);
+        QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("16385x100"))).size(), 0);
+        QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("100x16385"))).size(), 0);
+        QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("2000000000x1"))).size(), 0);
+        QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("200x10"))).size(), 1);
+        QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("201x10"))).size(), 0);
+
+        auto video = [&](const QString& dims) {
+            return QStringLiteral("<video:0123456789abcdef0123456789abcdef:%1:%2:1000:5000:0123456789abcdef0123456789abcdee:v.mp4>")
+                .arg(key, dims);
+        };
+        QCOMPARE(MessageMarkup::files(video(QStringLiteral("1920x1080"))).size(), 1);
+        QCOMPARE(MessageMarkup::files(video(QStringLiteral("99999x1080"))).size(), 0);
+    }
+
+    void aFileNameCannotHideWhatItIs() {
+        // Windows' forbidden characters, and the invisible ones that reorder
+        // or hide a name: "gpj.exe" shown as "exe.jpg" is not a picture.
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a<b>c:d\"e|f?g*h.txt")), QStringLiteral("abcdefgh.txt"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("photo\u202Egpj.exe")), QStringLiteral("photogpj.exe"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a\u200Bb\uFEFFc.png")), QStringLiteral("abc.png"));
+        // Trailing dots and spaces are dropped by Windows; the name is what is left.
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("report.pdf. . ")), QStringLiteral("report.pdf"));
+        // Device names are not files, whatever their extension.
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("CON")), QStringLiteral("_CON"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("lpt1.txt")), QStringLiteral("_lpt1.txt"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("console.txt")), QStringLiteral("console.txt"));
     }
 };
 

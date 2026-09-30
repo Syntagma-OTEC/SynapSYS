@@ -59,6 +59,7 @@ namespace {
             || code == QLatin1String("RATE_LIMITED"))             return say("error.uploadTooMany");
         if (code == QLatin1String("RECIPIENT_OFFLINE_NO_MAILBOX")) return say("error.uploadRecipientOffline");
         if (code == QLatin1String("MAILBOX_FULL"))                return say("error.uploadMailboxFull");
+        if (code == QLatin1String("STORAGE_QUOTA"))               return say("error.uploadStorageQuota");
         if (code == QLatin1String("NO_DM_SESSION"))               return say("error.uploadNoDmSession");
         return say("error.uploadFailed");
     }

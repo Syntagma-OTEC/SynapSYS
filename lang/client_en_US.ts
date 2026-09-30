@@ -2092,6 +2092,10 @@ Open it in your browser?</translation>
             <translation>Their mailbox is full.</translation>
         </message>
         <message>
+            <source>error.uploadStorageQuota</source>
+            <translation>You have reached this server's storage limit for your files. Delete some of your attachments to send more.</translation>
+        </message>
+        <message>
             <source>error.uploadNoDmSession</source>
             <translation>There's no conversation with them to send it in.</translation>
         </message>

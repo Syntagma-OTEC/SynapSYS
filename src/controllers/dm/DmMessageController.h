@@ -143,12 +143,42 @@ public slots:
 
     /**
      * @brief Deletes a direct message for both sides.
+     *
+     * The deletion travels inside the conversation's encryption, so only its
+     * author can take a message back; the server is told as well, so a copy
+     * still waiting in its mailbox goes too.
+     *
      * @param toUserId The recipient.
      * @param messageId The message to delete.
      */
     void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
 
+    /**
+     * @brief Tells the peer, inside the conversation's encryption, that this side is ending it.
+     * @param peerUserId The other participant.
+     * @return false if the marker could not be sent.
+     */
+    bool sendEndMarker(const QString& peerUserId);
+
+    /**
+     * @brief A conversation has just been set up.
+     *
+     * Every session starts with history on, on both sides; a side that wants
+     * it off says so with a marker in its own stream, the same as later. The
+     * mode is therefore never taken from the server's copy of the request.
+     *
+     * @param peerUserId The other participant.
+     * @param ephemeral Whether this side chose not to keep what it sends.
+     */
+    void onSessionEstablished(const QString& peerUserId, bool ephemeral);
+
 signals:
+    /**
+     * @brief The peer ended the conversation, said inside the conversation itself.
+     * @param peerUserId The other participant.
+     */
+    void sessionEndedByPeer(const QString& peerUserId);
+
     /**
      * @brief The conversation list's preview for this peer should update.
      * @param peerUserId The conversation that changed.
@@ -209,14 +239,14 @@ private slots:
                                 const crypto::DmRatchet::Header& header,
                                 const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
 
-    /**
-     * @brief Applies an incoming deletion of a direct message.
-     * @param fromUserId The sender.
-     * @param messageId The message to delete.
-     */
-    void onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
-
 private:
+    /**
+     * @brief Applies a deletion the peer sent inside the conversation.
+     * @param fromUserId The sender.
+     * @param messageId The message to delete; only one of theirs is.
+     */
+    void applyPeerDelete(const QString& fromUserId, const QString& messageId);
+
     /**
      * @brief Deletes this machine's copies of a stored DM message's images.
      * @param peerUserId The other participant.

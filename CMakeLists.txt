@@ -36,11 +36,24 @@ option(ENABLE_PACKAGING "Include CPack packaging rules" ON)
 add_compile_options(-Wall -Wextra -Wpedantic)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    # Position-independent everywhere, so ASLR applies to the executable
+    # itself and not only to the libraries it loads.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    add_compile_options(-Wformat -Werror=format-security)
     add_compile_options($<$<CONFIG:Release,RelWithDebInfo>:-fstack-protector-strong>)
+    add_compile_options($<$<CONFIG:Release,RelWithDebInfo>:-fstack-clash-protection>)
     add_compile_definitions($<$<CONFIG:Release,RelWithDebInfo>:_FORTIFY_SOURCE=2>)
+    add_compile_definitions($<$<CONFIG:Release,RelWithDebInfo>:_GLIBCXX_ASSERTIONS>)
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
+        add_compile_options($<$<CONFIG:Release,RelWithDebInfo>:-fcf-protection=full>)
+    endif()
 
-    if(NOT WIN32)
-        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-Wl,-z,relro,-z,now>)
+    if(WIN32)
+        # The PE equivalents: ASLR (with the full 64-bit range), DEP.
+        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-Wl,--dynamicbase,--nxcompat,--high-entropy-va>)
+    else()
+        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-Wl,-z,relro,-z,now,-z,noexecstack>)
+        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-pie>)
     endif()
 endif()
 

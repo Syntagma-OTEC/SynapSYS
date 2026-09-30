@@ -34,7 +34,9 @@ void SelfPanel::setUser(const synapsys::model::User& user) {
     name_ = user.username();
     avatar_ = user.profilePicture();
     status_ = user.customStatus();
-    setToolTip(status_);
+    // Escaped: a tooltip would otherwise read a status as markup.
+    setToolTip(status_.isEmpty() ? QString()
+                                 : QStringLiteral("<p style=\"white-space:pre-wrap\">%1</p>").arg(status_.toHtmlEscaped()));
     update();
 }
 

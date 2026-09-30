@@ -8,11 +8,27 @@
 #include <QFileInfo>
 #include <QSaveFile>
 
+#include <QRegularExpression>
+
 #include <algorithm>
 
 using synapsys::model::User;
 
 namespace synapsys::utils {
+
+namespace {
+    /**
+     * @brief Whether a hash is one the store will use as a file name.
+     *
+     * The name comes from the server, in rosters and profiles: anything but
+     * the 64 hex digits of a checksum is refused before it can reach the
+     * file system, where "../" would mean something.
+     */
+    bool isAvatarHash(const QString& hash) {
+        static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{64}\\z"));
+        return shape.match(hash).hasMatch();
+    }
+}
 
 AvatarStore& AvatarStore::instance() {
     static AvatarStore store;
@@ -34,7 +50,7 @@ QString AvatarStore::directory() {
 }
 
 QString AvatarStore::get(const QString& hash) {
-    if (hash.isEmpty()) return {};
+    if (!isAvatarHash(hash)) return {};
 
     auto cached = memory_.constFind(hash);
     if (cached != memory_.constEnd()) return cached.value();
@@ -62,7 +78,7 @@ QString AvatarStore::get(const QString& hash) {
 }
 
 bool AvatarStore::put(const QString& hash, const QString& base64) {
-    if (hash.isEmpty() || base64.isEmpty()) return false;
+    if (!isAvatarHash(hash) || base64.isEmpty()) return false;
     if (User::avatarHashOf(base64) != hash) return false;
 
     memory_.insert(hash, base64);

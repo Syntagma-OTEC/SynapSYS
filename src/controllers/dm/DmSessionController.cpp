@@ -82,7 +82,7 @@ void DmSessionController::connectSignals() {
     connect(messageController_, &MessageController::dmRequestRejected,
         this, &DmSessionController::onDmRequestRejected);
     connect(messageController_, &MessageController::dmSessionEnded,
-        this, &DmSessionController::onDmSessionEndedByPeer);
+        this, &DmSessionController::onDmSessionEndNoticed);
 
     connect(ui_->dmConversationsView, &DmConversationsView::endSessionRequested,
         this, &DmSessionController::endDmSession);
@@ -232,9 +232,17 @@ void DmSessionController::onPrekeyBundleReceived(
     bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
     qint64 timestampMs, const QByteArray& serverSignature)
 {
+    // Only for someone this side asked about: a bundle nobody asked for
+    // would otherwise start a conversation on the server's say-so.
+    if (!session_->hasPendingOutgoingDmMode(userId)) {
+        qWarning() << "Ignoring a prekey bundle for" << userId << "that was not asked for";
+        return;
+    }
+
     QByteArray serverKey = socketManager_->currentServerIdentityKey();
     if (serverKey.isEmpty()) {
         qWarning() << "No pinned server key, refusing prekey bundle for" << userId;
+        session_->clearPendingOutgoingDmMode(userId);
         emit conversationRemoved(userId);
         return;
     }
@@ -268,6 +276,8 @@ void DmSessionController::onPrekeyBundleReceived(
 }
 
 void DmSessionController::onPrekeyBundleFailed(const QString& userId, const QString& error) {
+    if (!session_->hasPendingOutgoingDmMode(userId)) return;
+    session_->clearPendingOutgoingDmMode(userId);
     qWarning() << "Prekey bundle fetch failed for" << userId << ":" << error;
     emit conversationRemoved(userId);
 
@@ -348,7 +358,11 @@ void DmSessionController::onDmIdentityReceived(
 
         // Our signed prekey pair is our first ratchet key pair - it is what the
         // initiator addressed its opening message to.
-        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmMasterKey(), crypto::DmRatchet::responder(sessionKey, spkPriv), p.ephemeral);
+        // History on at both ends to begin with; the mode each side wants
+        // for its own messages is said by a marker inside the conversation
+        // (see DmMessageController::onSessionEstablished), never by the
+        // server's copy of the request.
+        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmMasterKey(), crypto::DmRatchet::responder(sessionKey, spkPriv), false);
         sodium_memzero(sessionKey.data(), sessionKey.size());
 
         if (p.hasOpk) {
@@ -379,7 +393,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId) {
     PendingOutgoingDmRequest p = pendingOutgoingDmRequests_.take(fromUserId);
 
     try {
-        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), crypto::DmRatchet::initiator(p.sessionKey, p.peerSpkPublicKey), p.ephemeral);
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), crypto::DmRatchet::initiator(p.sessionKey, p.peerSpkPublicKey), false);
         sodium_memzero(p.sessionKey.data(), p.sessionKey.size());
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);
@@ -399,7 +413,16 @@ void DmSessionController::onDmRequestRejected(const QString& fromUserId) {
         QCoreApplication::translate("DmSessionController", "messageBox.dmRequestDeclined.body").arg(displayName));
 }
 
+void DmSessionController::onDmSessionEndNoticed(const QString& fromUserId) {
+    // The server's word alone ends nothing: the peer says so inside the
+    // conversation, and that is what removes the session. If that marker
+    // never comes, the session lingers until the peer starts a new one.
+    if (DmSessionStore::exists(session_->dmAccountId(), fromUserId))
+        qInfo() << "Server reports the DM session with" << fromUserId << "ended; waiting for the peer's own word";
+}
+
 void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
+    if (!DmSessionStore::exists(session_->dmAccountId(), fromUserId)) return;
     DmSessionStore::remove(session_->dmAccountId(), fromUserId);
     emit conversationRemoved(fromUserId);
 
@@ -413,9 +436,16 @@ void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
 void DmSessionController::endDmSession(const QString& peerUserId) {
     if (peerUserId.isEmpty()) return;
 
+    // Said to the peer inside the conversation first, while the ratchet is
+    // still here to say it with; then the server is told to stop relaying.
+    if (endMarkerSender_) endMarkerSender_(peerUserId);
     DmSessionStore::remove(session_->dmAccountId(), peerUserId);
     socketManager_->sendDmSessionEnd(peerUserId);
     emit conversationRemoved(peerUserId);
+}
+
+void DmSessionController::setEndMarkerSender(std::function<bool(const QString&)> sender) {
+    endMarkerSender_ = std::move(sender);
 }
 
 void DmSessionController::clearPendingRequests() {

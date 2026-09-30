@@ -20,6 +20,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <stdexcept>
 #include <sodium.h>
 
 #include "src/network/LocalVault.h"
@@ -137,6 +138,7 @@ private slots:
     void migratesLegacyStoreFiles();
     void discardsLegacyFilesSealedUnderALostSecret();
     void unopenableVaultResetsAndReportsIt();
+    void anAccountIdThatCouldBeAPathIsRefused();
 
 private:
     static void wipeAccountFiles();
@@ -163,6 +165,16 @@ void TestLocalVault::wipeAccountFiles() {
     if (!dir.exists()) return;
     for (const QString& name : dir.entryList({QStringLiteral("dm_*")}, QDir::Files))
         QFile::remove(dir.absoluteFilePath(name));
+}
+
+void TestLocalVault::anAccountIdThatCouldBeAPathIsRefused() {
+    // The id becomes part of file names; one with a separator in it would
+    // name files somewhere else.
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QStringLiteral("../etc"), kSecret));
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QStringLiteral("a/b"), kSecret));
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QString(), kSecret));
+    QVERIFY(LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF")));
+    QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF.json")));
 }
 
 // --- The envelope ---
@@ -482,6 +494,13 @@ void TestLocalVault::unopenableVaultResetsAndReportsIt() {
     QVERIFY(!QFile::exists(sessionPath));
     QCOMPARE(unlocked.masterKey.size(), int(crypto_secretbox_KEYBYTES));
     QVERIFY(unlocked.masterKey != masterKey);
+
+    // Set aside, not deleted: the old material is still there under a dated
+    // suffix, still sealed, for whoever has the password that opens it.
+    const QStringList aside = QDir(LocalVault::dataDir()).entryList(
+        { QStringLiteral("dm_session_%1_%2.json.unreadable-*").arg(kAccount, kPeer) }, QDir::Files);
+    QCOMPARE(aside.size(), 1);
+    QVERIFY(QFile::exists(LocalVault::dataDir() + "/" + aside.first()));
 
     // And the fresh vault is usable from here on.
     const auto again = LocalVault::unlock(kAccount, kSecret2);

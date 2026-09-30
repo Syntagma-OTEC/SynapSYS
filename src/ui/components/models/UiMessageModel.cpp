@@ -1,4 +1,6 @@
 #include "UiMessageModel.h"
+
+#include "src/utils/AppPaths.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -414,8 +416,13 @@ void UiMessageModel::clear() {
     endResetModel();
 }
 
+QString UiMessageModel::profilePictureCachePath() {
+    // Under the app's own data, not wherever the process happened to start.
+    return synapsys::utils::appDataDir() + QStringLiteral("/profilePictureCache.cch");
+}
+
 void UiMessageModel::loadProfilePictureCache() {
-    QFile file("profilePictureCache.cch");
+    QFile file(profilePictureCachePath());
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         return; // File doesn't exist or can't be opened; start with empty cache
     }
@@ -439,7 +446,7 @@ void UiMessageModel::loadProfilePictureCache() {
 }
 
 void UiMessageModel::saveProfilePictureCache() {
-    QFile file("profilePictureCache.cch");
+    QFile file(profilePictureCachePath());
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         return; // Cannot open file for writing
     }

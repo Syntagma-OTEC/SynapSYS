@@ -85,10 +85,11 @@ private slots:
         f.id = QString(32, QLatin1Char('b'));
         f.key = QByteArray(32, '\x02');
         f.bytes = 3 * 1024 * 1024;
-        f.name = QStringLiteral("<i>report.pdf");
+        // Angle brackets never survive a file name; what does is still escaped.
+        f.name = QStringLiteral("a&b <i>report.pdf");
         const QString html = page({ message("1", "bob", MessageMarkup::withFiles({ f }, QStringLiteral("here"))) });
         QVERIFY(html.contains(QLatin1String("class=\"file\"")));
-        QVERIFY(html.contains(QLatin1String("&lt;i&gt;report.pdf")));
+        QVERIFY(html.contains(QLatin1String("a&amp;b ireport.pdf")));
         QVERIFY(!html.contains(QLatin1String("<i>report")));
         QVERIFY(html.contains(QLatin1String("label.transcriptFileNotIncluded")) || html.contains(QLatin1String("3.0 MB")));
     }

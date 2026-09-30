@@ -153,6 +153,37 @@ private slots:
         QCOMPARE(finished[0][1].toByteArray(), blob);
     }
 
+    void anIdThatIsNotAnIdIsRefused() {
+        // Ids name files on this disk from the moment they arrive.
+        AttachmentTransfer t(nullptr);
+        QSignalSpy failed(&t, &AttachmentTransfer::uploadFailed);
+        const QByteArray blob = blobOf(kChunk);
+        const QString ref = t.upload(blob, QStringLiteral("42"));
+        auto begin = take(MAGIC_ATTACH_BEGIN);
+        QCOMPARE(begin.size(), 1);
+        t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", "../../evil"},
+                                                    {"chunkSize", kChunk}, {"chunkCount", 1} });
+        QCOMPARE(failed.size(), 1);
+        QCOMPARE(failed[0][1].toString(), QStringLiteral("SERVER_ERROR"));
+        QVERIFY(take(MAGIC_ATTACH_CHUNK).isEmpty());
+
+        t.fetch(QStringLiteral("../../../etc/passwd"));
+        t.fetch(QStringLiteral("0123456789ABCDEF0123456789ABCDEF"));   // upper case is not the shape either
+        QVERIFY(take(MAGIC_ATTACH_FETCH).isEmpty());
+    }
+
+    void aChunkInMemoryIsNoBiggerThanAChunk() {
+        AttachmentTransfer t(nullptr);
+        QSignalSpy failed(&t, &AttachmentTransfer::fetchFailed);
+        const QString id(32, QLatin1Char('d'));
+        t.fetch(id);
+        take(MAGIC_ATTACH_FETCH);
+        // Two chunks promised, the first one already bigger than a chunk.
+        t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", 0}, {"chunkCount", 2},
+            {"size", kChunk + 5}, {"data", QString::fromLatin1(blobOf(kChunk + 1).toBase64())} });
+        QCOMPARE(failed.size(), 1);
+    }
+
     void aFileUploadIsReadFromDiskAChunkAtATime() {
         AttachmentTransfer t(nullptr);
         QSignalSpy finished(&t, &AttachmentTransfer::uploadFinished);

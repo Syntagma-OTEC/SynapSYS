@@ -4,10 +4,19 @@
 #include "SecureProtocol.h"
 
 #include <QDir>
+#include <QRegularExpression>
 #include <QFile>
 #include <QFileInfo>
 
 namespace synapsys::network {
+
+namespace {
+    /** @brief Whether a server-supplied attachment id has the one shape an id has: 32 hex digits. */
+    bool isAttachmentId(const QString& id) {
+        static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+        return shape.match(id).hasMatch();
+    }
+}
 
 namespace {
     /** @brief Largest chunk the server sends; anything bigger is not a chunk. */
@@ -109,7 +118,7 @@ void AttachmentTransfer::cancelUpload(const QString& ref) {
 }
 
 void AttachmentTransfer::fetchToFile(const QString& attachmentId, const QString& path, qint64 maxBytes) {
-    if (fetches_.contains(attachmentId) || path.isEmpty() || maxBytes <= 0) return;
+    if (!isAttachmentId(attachmentId) || fetches_.contains(attachmentId) || path.isEmpty() || maxBytes <= 0) return;
     targets_.insert(attachmentId, Target{ path, maxBytes });
     fetch(attachmentId);
 }
@@ -119,7 +128,7 @@ bool AttachmentTransfer::isFetching(const QString& attachmentId) const {
 }
 
 void AttachmentTransfer::fetch(const QString& attachmentId) {
-    if (fetches_.contains(attachmentId)) return;
+    if (!isAttachmentId(attachmentId) || fetches_.contains(attachmentId)) return;
     // Asked again: moved to the front, it is wanted now.
     fetchQueue_.removeAll(attachmentId);
     fetchQueue_.append(attachmentId);
@@ -172,6 +181,9 @@ bool AttachmentTransfer::takeChunk(Fetch& f, int index, const QByteArray& data) 
     if (index < 0 || index >= f.chunkCount) return false;
     if (!f.out) {
         if (!f.chunks[index].isEmpty()) return true;   // asked twice, answered twice
+        // In memory too, no chunk is bigger than a chunk, and all of them
+        // together are no more than the size that was promised.
+        if (data.isEmpty() || data.size() > kMaxChunkBytes || f.bytes + data.size() > f.size) return false;
         f.chunks[index] = data;
         ++f.received;
         f.bytes += data.size();
@@ -216,10 +228,12 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
         auto it = uploads_.find(ref);
         if (it == uploads_.end()) {
             // Cancelled while its beginning was on the way.
-            if (!id.isEmpty()) release(id);
+            if (isAttachmentId(id)) release(id);
             return;
         }
-        if (!error.isEmpty() || id.isEmpty()) return failUpload(ref, error.isEmpty() ? QStringLiteral("SERVER_ERROR") : error);
+        // The id names files on this disk from here on, so it has to be
+        // shaped like one before it is believed.
+        if (!error.isEmpty() || !isAttachmentId(id)) return failUpload(ref, error.isEmpty() ? QStringLiteral("SERVER_ERROR") : error);
         it->attachmentId = id;
         it->chunkSize = obj["chunkSize"].toInt();
         it->chunkCount = obj["chunkCount"].toInt();

@@ -2,6 +2,7 @@
 
 #include <QDebug>
 #include <sodium.h>
+#include <algorithm>
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
@@ -302,6 +303,8 @@ void DmIdentityController::clearLocalPrekeys() {
 
 void DmIdentityController::onPrekeyCountReceived(int count) {
     static constexpr int kReplenishThreshold = 20;
+    // A count from the server: below zero it would ask for more keys than a batch holds.
+    count = std::clamp(count, 0, PrekeyService::kOpkBatchSize);
     if (count >= kReplenishThreshold
         || session_->dmAccountId().isEmpty()
         || session_->dmMasterKey().isEmpty()) {

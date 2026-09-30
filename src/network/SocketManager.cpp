@@ -171,6 +171,17 @@ void SocketManager::beginConnection(
                     QString    iconB64     = obj.value("icon").toString();
                     QByteArray iconBytes   = iconB64.isEmpty() ? QByteArray() :  QByteArray::fromBase64(iconB64.toLatin1());
 
+                    // The version is in the signed transcript, so what the
+                    // server said and what we run have to be the same one:
+                    // a relay cannot announce an older protocol on its behalf.
+                    const int proto = obj.value("proto").toInt(-1);
+                    if (proto != static_cast<int>(kProtocolVersion)) {
+                        qWarning() << "Server speaks protocol" << proto << "; this client speaks" << kProtocolVersion;
+                        emit serverUnreachable(tr("The server speaks a different protocol version. Refusing to connect."));
+                        disconnectFromServer();
+                        return;
+                    }
+
                     QByteArray iconHash;
                     if (!iconBytes.isEmpty()) {
                         iconHash.resize(crypto_generichash_BYTES);
@@ -184,7 +195,8 @@ void SocketManager::beginConnection(
                     // Our own ephemeral key is in the transcript too, so a relay
                     // that swapped it toward the server fails here.
                     QByteArray signedMessage = handshakeTranscript(
-                        clientNonce, secureLayer->getPublicKey(), serverPub, serverName.toUtf8(), iconHash);
+                        clientNonce, secureLayer->getPublicKey(), serverPub, serverName.toUtf8(), iconHash,
+                        static_cast<quint8>(proto));
                     bool sigValid = identityKey.size() == crypto_sign_PUBLICKEYBYTES
                         && signature.size() == crypto_sign_BYTES
                         && crypto_sign_verify_detached(

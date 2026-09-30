@@ -6,6 +6,7 @@
 #include "src/utils/NCCrypt.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QJsonDocument>
 #include <QListView>
 #include <sodium.h>
@@ -14,6 +15,11 @@ using synapsys::controller::MessageController;
 using synapsys::utils::AvatarStore;
 
 namespace {
+    /** @brief Whether a user id the server names is shaped like one: decimal digits, no sign, no fraction. */
+    bool isServerUserId(const QString& id) {
+        static const QRegularExpression shape(QStringLiteral("\\A[0-9]{1,20}\\z"));
+        return shape.match(id).hasMatch();
+    }
     /**
      * @brief Whether a decoded key or signature is exactly the length libsodium will read.
      *
@@ -700,7 +706,7 @@ void MessageController::handleDmMessageReceive(const QJsonObject& obj) {
     header.previousChainLength = obj["prevChain"].toString().toUInt();
     header.messageNumber       = obj["msgNum"].toString().toUInt();
 
-    if (fromUserId.isEmpty() || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
+    if (!isServerUserId(fromUserId) || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
         || !sized(nonce, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES)
         || !sized(header.ratchetPublicKey, crypto_scalarmult_BYTES)) {
         qWarning() << "Malformed DM message received, ignoring";
@@ -723,7 +729,7 @@ void MessageController::handleDmRequest(const QJsonObject& obj) {
     qint64 opkKeyId = hasOpk ? obj["opkKeyId"].toString().toLongLong() : 0;
     bool ephemeral = obj["ephemeral"].toBool(false);
 
-    if (fromUserId.isEmpty() || !sized(ephemeralPublicKey, crypto_scalarmult_BYTES)) {
+    if (!isServerUserId(fromUserId) || !sized(ephemeralPublicKey, crypto_scalarmult_BYTES)) {
         qWarning() << "Malformed DM request received, ignoring";
         return;
     }
@@ -733,19 +739,19 @@ void MessageController::handleDmRequest(const QJsonObject& obj) {
 
 void MessageController::handleDmRequestAccept(const QJsonObject& obj) {
     QString fromUserId = obj["fromUserId"].toString();
-    if (fromUserId.isEmpty()) return;
+    if (!isServerUserId(fromUserId)) return;
     emit dmRequestAccepted(fromUserId);
 }
 
 void MessageController::handleDmRequestReject(const QJsonObject& obj) {
     QString fromUserId = obj["fromUserId"].toString();
-    if (fromUserId.isEmpty()) return;
+    if (!isServerUserId(fromUserId)) return;
     emit dmRequestRejected(fromUserId);
 }
 
 void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
     QString fromUserId = obj["fromUserId"].toString();
-    if (fromUserId.isEmpty()) return;
+    if (!isServerUserId(fromUserId)) return;
     emit dmSessionEnded(fromUserId);
 }
 
@@ -760,7 +766,7 @@ void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
     header.previousChainLength = obj["prevChain"].toString().toUInt();
     header.messageNumber       = obj["msgNum"].toString().toUInt();
 
-    if (fromUserId.isEmpty() || messageId.isEmpty() || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
+    if (!isServerUserId(fromUserId) || messageId.isEmpty() || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
         || !sized(nonce, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES)
         || !sized(header.ratchetPublicKey, crypto_scalarmult_BYTES)) {
         qWarning() << "Malformed DM edit received, ignoring";
@@ -770,10 +776,10 @@ void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
 }
 
 void MessageController::handleDmMessageDeleteReceive(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
-    QString messageId = obj["messageId"].toString();
-    if (fromUserId.isEmpty() || messageId.isEmpty()) return;
-    emit dmMessageDeleteReceived(fromUserId, messageId);
+    // Not acted on: a deletion is said inside the conversation, sealed by its
+    // author (DmControl::encodeDelete). The server's copy of the notice is
+    // for the server's own mailbox.
+    Q_UNUSED(obj);
 }
 
 void MessageController::handleRoleList(const QJsonObject& obj) {

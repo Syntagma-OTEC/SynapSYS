@@ -522,13 +522,6 @@ namespace synapsys::controller {
                             const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
 
         /**
-         * @brief A deletion of a direct message arrived.
-         * @param fromUserId The sender.
-         * @param messageId The message to delete.
-         */
-        void dmMessageDeleteReceived(const QString& fromUserId, const QString& messageId);
-
-        /**
          * @brief Several messages in a channel were deleted or moved at once.
          * @param channelId The channel whose history changed.
          */

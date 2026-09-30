@@ -28,7 +28,10 @@ namespace synapsys::utils::DmControl {
         SetOff,        ///< The sender stops keeping what it sends from here.
         DeclinedOn,    ///< The sender turned down keeping history.
         DeclinedOff,   ///< The sender turned down turning history off.
-        Exported       ///< The sender saved a copy of the conversation.
+        Exported,      ///< The sender saved a copy of the conversation.
+        End,           ///< The sender ended the conversation.
+        Delete,        ///< The sender takes back one of its messages; deleteTarget() says which.
+        Edit           ///< The sender rewrites one of its messages; parseEdit() says which and how.
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -48,9 +51,68 @@ namespace synapsys::utils::DmControl {
             case Kind::DeclinedOn:  name = "history:declined:on";  break;
             case Kind::DeclinedOff: name = "history:declined:off"; break;
             case Kind::Exported:    name = "exported";             break;
+            case Kind::End:         name = "end";                  break;
+            case Kind::Delete:
+            case Kind::Edit:        return {};   // carry a payload: see encodeDelete() and encodeEdit()
             case Kind::None:        return {};
         }
         return QString(kLead) + QLatin1String(name);
+    }
+
+    /** @brief What a Delete marker starts with, before the message's id. */
+    inline QString deletePrefix() { return QString(kLead) + QLatin1String("delete:"); }
+
+    /** @brief What an Edit marker starts with, before the message's id. */
+    inline QString editPrefix() { return QString(kLead) + QLatin1String("edit:"); }
+
+    /**
+     * @brief The text a deletion is sent as.
+     *
+     * Inside the ratchet like every marker, so the server cannot make one
+     * side drop the other's messages: only the author, sealed under a key the
+     * server never had, can take a message back.
+     *
+     * @param messageId The message, by its timestamp.
+     */
+    inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
+
+    /**
+     * @brief The text an edit is sent as: the target's id, then the new text.
+     *
+     * The id rides inside the ciphertext so a relay cannot point an edit at a
+     * different message than the one its author meant.
+     *
+     * @param messageId The message, by its timestamp.
+     * @param newText The replacement text, already stripped of NULs.
+     */
+    inline QString encodeEdit(const QString& messageId, const QString& newText) {
+        return editPrefix() + messageId + QLatin1Char('\n') + newText;
+    }
+
+    /**
+     * @brief The message a Delete marker names.
+     * @param plaintext What arrived.
+     * @return Its id, or empty if this is not a Delete marker.
+     */
+    inline QString deleteTarget(const QString& plaintext) {
+        if (!plaintext.startsWith(deletePrefix())) return {};
+        return plaintext.mid(deletePrefix().size());
+    }
+
+    /**
+     * @brief Splits an Edit marker into the message it names and the new text.
+     * @param plaintext What arrived.
+     * @param messageId Receives the id.
+     * @param newText Receives the text.
+     * @return false if this is not an Edit marker or it has no text.
+     */
+    inline bool parseEdit(const QString& plaintext, QString& messageId, QString& newText) {
+        if (!plaintext.startsWith(editPrefix())) return false;
+        const qsizetype nl = plaintext.indexOf(QLatin1Char('\n'), editPrefix().size());
+        if (nl < 0) return false;
+        messageId = plaintext.mid(editPrefix().size(), nl - editPrefix().size());
+        newText   = plaintext.mid(nl + 1);
+        return !messageId.isEmpty() && !newText.isEmpty();
     }
 
     /**
@@ -62,8 +124,11 @@ namespace synapsys::utils::DmControl {
     inline Kind parse(const QString& plaintext) {
         if (!plaintext.startsWith(kLead)) return Kind::None;
         for (Kind k : { Kind::RequestOn, Kind::RequestOff, Kind::SetOn, Kind::SetOff,
-                        Kind::DeclinedOn, Kind::DeclinedOff, Kind::Exported })
+                        Kind::DeclinedOn, Kind::DeclinedOff, Kind::Exported, Kind::End })
             if (plaintext == encode(k)) return k;
+        if (!deleteTarget(plaintext).isEmpty()) return Kind::Delete;
+        QString id, text;
+        if (parseEdit(plaintext, id, text)) return Kind::Edit;
         return Kind::None;
     }
 

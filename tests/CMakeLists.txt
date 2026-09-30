@@ -50,6 +50,7 @@ synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/ele
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp)
 target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_messagemodel     ${CMAKE_SOURCE_DIR}/src/ui/components/models/UiMessageModel.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MathFormula.cpp
         math.qrc
@@ -135,3 +136,4 @@ synapsys_add_test(tst_dmpeeridentity   ${CMAKE_SOURCE_DIR}/src/network/DmPeerIde
 synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_role)             # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
+synapsys_add_test(tst_dmcontrol)        # header-only

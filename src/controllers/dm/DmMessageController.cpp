@@ -61,8 +61,6 @@ void DmMessageController::connectSignals() {
         this, &DmMessageController::onDmMessageRejected);
     connect(messageController_, &MessageController::dmMessageEditReceived,
         this, &DmMessageController::onDmMessageEditReceived);
-    connect(messageController_, &MessageController::dmMessageDeleteReceived,
-        this, &DmMessageController::onDmMessageDeleteReceived);
 }
 
 QString DmMessageController::usernameForUserId(const QString& userId) const {
@@ -192,6 +190,17 @@ bool DmMessageController::sendControl(const QString& toUserId, DmControl::Kind k
         qWarning() << "Failed to send a DM control marker to" << toUserId << ":" << e.what();
         return false;
     }
+}
+
+bool DmMessageController::sendEndMarker(const QString& peerUserId) {
+    return sendControl(peerUserId, DmControl::Kind::End);
+}
+
+void DmMessageController::onSessionEstablished(const QString& peerUserId, bool ephemeral) {
+    if (!ephemeral) return;
+    // Off for this side's own direction, said in its own stream before any
+    // message: nothing this side sends is ever kept by the other.
+    sendControl(peerUserId, DmControl::Kind::SetOff, [](DmSessionStore::Session& s) { s.keepOutgoing = false; });
 }
 
 bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& typed) {
@@ -357,7 +366,18 @@ void DmMessageController::onDmMessageReceived(
         crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
 
         if (DmControl::isMarker(plaintext)) {
-            onControl(fromUserId, DmControl::parse(plaintext), dmSession);
+            const DmControl::Kind kind = DmControl::parse(plaintext);
+            if (kind == DmControl::Kind::Delete) {
+                DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+                applyPeerDelete(fromUserId, DmControl::deleteTarget(plaintext));
+                return;
+            }
+            if (kind == DmControl::Kind::End) {
+                // The ratchet step is not written back: the session is going.
+                emit sessionEndedByPeer(fromUserId);
+                return;
+            }
+            onControl(fromUserId, kind, dmSession);
             return;
         }
 
@@ -446,8 +466,10 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
 
         DmSessionStore::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(), dmSession);
 
+        // The target's id is sealed with the text: a relay cannot aim the
+        // edit at a different message than the one its author meant.
         DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
-            messageKey, newPlaintext, ownUserId, toUserId, editTimestampMs, header);
+            messageKey, DmControl::encodeEdit(messageId, newPlaintext), ownUserId, toUserId, editTimestampMs, header);
         sodium_memzero(messageKey.data(), messageKey.size());
 
         socketManager_->sendDmMessageEdit(toUserId, messageId, enc.ciphertext, enc.nonce, editTimestampMs, header);
@@ -471,6 +493,17 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
 void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
     if (toUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return;
 
+    // Sealed, so the other side knows it was this side that took it back;
+    // then the server, for whatever of it is still waiting in its mailbox.
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
+        sealAndSend(toUserId, DmControl::encodeDelete(messageId), QDateTime::currentMSecsSinceEpoch(), dmSession);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send a DM deletion to" << toUserId << ":" << e.what();
+        prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
+            QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
+        return;
+    }
     socketManager_->sendDmMessageDelete(toUserId, messageId);
 
     session_->updateEphemeralMessage(toUserId, messageId, [](Message& m) {
@@ -518,8 +551,16 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
 
         crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
         DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
-        // An edit into a marker would smuggle one past the author check.
-        if (DmControl::isMarker(plaintext)) return;
+        // The sealed id is the one that counts; the frame's has to agree
+        // with it. A new text that is itself a marker would smuggle one
+        // past the author check.
+        QString sealedId;
+        QString newText;
+        if (!DmControl::parseEdit(plaintext, sealedId, newText) || sealedId != messageId || DmControl::isMarker(newText)) {
+            qWarning() << "Ignoring a DM edit from" << fromUserId << "whose sealed target does not match";
+            return;
+        }
+        plaintext = newText;
 
         session_->updateEphemeralMessage(fromUserId, messageId, [&](Message& m) {
             m.setContent(plaintext);
@@ -535,7 +576,7 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
     }
 }
 
-void DmMessageController::onDmMessageDeleteReceived(const QString& fromUserId, const QString& messageId) {
+void DmMessageController::applyPeerDelete(const QString& fromUserId, const QString& messageId) {
     if (session_->dmAccountId().isEmpty()) return;
     if (!peerAuthored(fromUserId, messageId)) {
         qWarning() << "Ignoring a DM delete from" << fromUserId << "of a message it did not write";

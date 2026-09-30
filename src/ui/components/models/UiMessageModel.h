@@ -79,6 +79,9 @@ public:
      */
     QMap<QString, QString> profilePictureCacheMap() const;
 
+    /** @return Where the avatar cache file lives, under the app data directory. */
+    static QString profilePictureCachePath();
+
     /**
      * @brief Replaces the avatar cache.
      * @param cache Username to base64 avatar.

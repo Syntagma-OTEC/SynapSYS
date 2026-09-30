@@ -9,6 +9,8 @@
 #include <QJsonDocument>
 #include <QCryptographicHash>
 #include <QSaveFile>
+#include <QRegularExpression>
+#include <QDateTime>
 #include <QDebug>
 #include <stdexcept>
 
@@ -38,6 +40,7 @@ namespace {
 
 LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret,
                                         const QString& legacySecret) {
+    if (!isAccountId(accountId)) throw std::invalid_argument("LocalVault: account id is not shaped like one");
     Unlocked result;
     const QString path = vaultPathFor(accountId);
 
@@ -68,15 +71,19 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
             return result;
         }
 
-        // The password changed somewhere this device did not see, so nothing on disk
-        // is readable by anyone. Start over rather than failing every login.
+        // The password changed somewhere this device did not see, or the
+        // server named an account whose vault this password never opened.
+        // Either way nothing on disk is readable with what is at hand. Start
+        // over rather than failing every login, but keep what was there: a
+        // password remembered later, or a server that lied once, must not
+        // have cost the history for good.
         qWarning() << "LocalVault: vault for account" << accountId
-                   << "cannot be opened with the current password; discarding local DM material.";
+                   << "cannot be opened with the current password; setting local DM material aside.";
 
-        // Counted before the purge and excluding the vault, since this number is
+        // Counted before the move and excluding the vault, since this number is
         // shown to the user as conversations lost.
         result.discarded = static_cast<int>(storeFilesFor(accountId).size());
-        purge(accountId);
+        setAside(accountId);
         result.reset = true;
     }
 
@@ -210,6 +217,29 @@ int LocalVault::purge(const QString& accountId) {
     return removed;
 }
 
+int LocalVault::setAside(const QString& accountId) {
+    // Renamed, not removed: everything the account had, under a suffix that
+    // says when it was set aside, where somebody with the right password can
+    // still find it.
+    const QString suffix = QStringLiteral(".unreadable-")
+                         + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
+    int moved = 0;
+    QStringList files = storeFilesFor(accountId);
+    files << vaultPathFor(accountId);
+    for (const QString& f : files) {
+        if (!QFile::exists(f)) continue;
+        if (QFile::rename(f, f + suffix)) ++moved;
+        else qWarning() << "LocalVault: could not set aside" << f;
+    }
+    for (const QString& sub : { QStringLiteral("/attachments/dm/"), QStringLiteral("/gifs/") }) {
+        const QString dir = dataDir() + sub + accountId;
+        if (!QDir(dir).exists()) continue;
+        if (QDir().rename(dir, dir + suffix)) ++moved;
+        else qWarning() << "LocalVault: could not set aside" << dir;
+    }
+    return moved;
+}
+
 bool LocalVault::exists(const QString& accountId) {
     return QFile::exists(vaultPathFor(accountId));
 }
@@ -267,6 +297,14 @@ QByteArray LocalVault::open(const QByteArray& key, const QJsonObject& envelope) 
 
 QString LocalVault::dataDir() {
     return appDataDir();
+}
+
+bool LocalVault::isAccountId(const QString& accountId) {
+    // The server hands this out and it becomes part of file names here: a
+    // token of letters, digits, "-" and "_", so nothing that means anything
+    // to a path ever reaches the disk. A real one is 32 hex digits.
+    static const QRegularExpression shape(QStringLiteral("\\A[0-9A-Za-z_-]{1,64}\\z"));
+    return shape.match(accountId).hasMatch();
 }
 
 QString LocalVault::vaultPathFor(const QString& accountId) {

@@ -161,6 +161,9 @@ namespace synapsys::utils::DmHistoryMode {
                 step.event = Event::Exported;
                 step.toDisk = s.keepOutgoing && s.keepIncoming;
                 return step;
+            case Kind::End:
+            case Kind::Delete:
+            case Kind::Edit:
             case Kind::None:
                 return step;
         }

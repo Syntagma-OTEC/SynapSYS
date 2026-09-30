@@ -88,7 +88,7 @@ namespace {
             f.setPixelSize(12);
             f.setWeight(QFont::Medium);
             setFont(f);
-            setToolTip(name);
+            setToolTip(QStringLiteral("<p>%1</p>").arg(name.toHtmlEscaped()));
         }
 
         QSize sizeHint() const override {
@@ -146,8 +146,11 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     // Placed by hand beside the avatar, over what is painted; layoutStatus()
     // works out where the text below it starts.
+    // Whatever these say came from another account by way of the server:
+    // shown as text, never read as markup.
     status_ = new QLabel(this);
     status_->setObjectName("memberCardStatus");
+    status_->setTextFormat(Qt::PlainText);
     status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     // Set here, not in the theme: the bubble is measured with it before it is shown.
     QFont statusFont = status_->font();
@@ -161,6 +164,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     name_ = new QLabel(this);
     name_->setObjectName("memberCardName");
+    name_->setTextFormat(Qt::PlainText);
     name_->setWordWrap(true);
     name_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     QFont nameFont = name_->font();
@@ -171,6 +175,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     bio_ = new QLabel(this);
     bio_->setObjectName("memberCardBio");
+    bio_->setTextFormat(Qt::PlainText);
     bio_->setWordWrap(true);
     bio_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(bio_);
@@ -182,6 +187,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     since_ = new QLabel(this);
     since_->setObjectName("memberCardMeta");
+    since_->setTextFormat(Qt::PlainText);
     v->addWidget(since_);
 
     message_ = new QPushButton(tr("button.sendDirectMessage"), this);
@@ -316,7 +322,8 @@ void MemberCardView::layoutStatus() {
     // Just under the banner's edge, level with the avatar's upper half.
     bubble_ = QRect(kBubbleX, kBannerHeight + 6, textSize.width() + 2 * kBubblePadX, textSize.height() + 2 * kBubblePadY);
     status_->setText(wrapped);
-    status_->setToolTip(text);
+    // A tooltip decides for itself whether it is rich text; escaped, it never is.
+    status_->setToolTip(QStringLiteral("<p style=\"white-space:pre-wrap\">%1</p>").arg(text.toHtmlEscaped()));
     status_->setGeometry(bubble_.adjusted(kBubblePadX, kBubblePadY, -kBubblePadX, -kBubblePadY));
     status_->show();
     status_->raise();

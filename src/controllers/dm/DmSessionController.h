@@ -11,6 +11,7 @@
 #pragma once
 
 #include <QObject>
+#include <functional>
 #include <QString>
 #include <QByteArray>
 #include <QHash>
@@ -94,6 +95,13 @@ public:
     /** @brief Connects MessageController's and the DM view's session signals. Call once. */
     void connectSignals();
 
+
+    /**
+     * @brief Sets how the peer is told, inside the conversation, that this side is ending it.
+     * @param sender Sends the end marker; returns whether it went.
+     */
+    void setEndMarkerSender(std::function<bool(const QString&)> sender);
+
 public slots:
     /**
      * @brief Entry point from the users list "Send Direct Message" action.
@@ -129,6 +137,24 @@ public slots:
      * message arriving in one had nowhere to show that it had arrived.
      */
     void restoreConversations();
+
+
+    /**
+     * @brief Closes a session the peer ended.
+     * @param fromUserId The peer who ended it.
+     */
+    void onDmSessionEndedByPeer(const QString& fromUserId);
+
+
+    /**
+     * @brief The server says the peer ended the conversation.
+     *
+     * Noted, not acted on: the peer's own marker, inside the conversation,
+     * is what ends it (see onDmSessionEndedByPeer).
+     *
+     * @param fromUserId The peer.
+     */
+    void onDmSessionEndNoticed(const QString& fromUserId);
 
 signals:
     /**
@@ -254,12 +280,6 @@ private slots:
      */
     void onDmRequestRejected(const QString& fromUserId);
 
-    /**
-     * @brief Closes a session the peer ended.
-     * @param fromUserId The peer who ended it.
-     */
-    void onDmSessionEndedByPeer(const QString& fromUserId);
-
 private:
     /** @brief The per-login session state. */
     session::ClientSession* session_;
@@ -287,6 +307,8 @@ private:
 
     /** @brief Requests we sent, awaiting the peer's answer. */
     QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
+    /** @brief Sends the end marker inside the conversation; set by the app controller. */
+    std::function<bool(const QString&)> endMarkerSender_;
 
     /**
      * @brief The display name for a user id.

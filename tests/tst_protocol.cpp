@@ -1410,9 +1410,11 @@ private slots:
         b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", adminId} });
         QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        // Giving a role is targeting someone: the owner outranks staff, so
+        // the answer is about rank before it is about the role.
         b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idA_}, {"roleId", staffId} });
         QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
-        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
         b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", QString::number(kOwnerRoleId)} });
         QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
         QVERIFY(f.status != 0);

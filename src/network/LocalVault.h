@@ -81,7 +81,8 @@ namespace synapsys::network {
          *        place, AuthController::storageSecretFor().
          * @return The master key, and whether anything had to be discarded.
          * @throws std::runtime_error only on I/O or Argon2 failure; a wrong
-         *         secret resets the vault rather than throwing, because the
+         *         secret sets the old material aside and starts a fresh vault
+         *         rather than throwing, because the
          *         caller has no way to ask for a different one.
          */
         static Unlocked unlock(const QString& accountId, const QString& storageSecret,
@@ -173,6 +174,29 @@ namespace synapsys::network {
          * @return How many files and folders were deleted.
          */
         static int purge(const QString& accountId);
+
+        /**
+         * @brief Renames every file and folder of an account's DM material out of the way.
+         *
+         * What unlock() does when the vault will not open: the material is
+         * kept under a dated ".unreadable-" suffix instead of being deleted,
+         * so a mistaken password, or a server naming the wrong account, does
+         * not cost it for good.
+         *
+         * @param accountId The account.
+         * @return How many files and folders were moved.
+         */
+        static int setAside(const QString& accountId);
+
+        /**
+         * @brief Whether an account id is safe to name files with.
+         *
+         * Letters, digits, "-" and "_" only, 64 at most: the id names files
+         * here, so nothing a path could read otherwise is ever used as one.
+         *
+         * @param accountId The id, as the server gave it.
+         */
+        static bool isAccountId(const QString& accountId);
 
         // --- The envelope every store shares ------------------------------------
 

@@ -2092,6 +2092,10 @@ Im Browser öffnen?</translation>
             <translation>Ihr Postfach ist voll.</translation>
         </message>
         <message>
+            <source>error.uploadStorageQuota</source>
+            <translation>Du hast das Speicherlimit dieses Servers für deine Dateien erreicht. Lösche einige deiner Anhänge, um weitere zu senden.</translation>
+        </message>
+        <message>
             <source>error.uploadNoDmSession</source>
             <translation>Es gibt keine Unterhaltung, in der es gesendet werden könnte.</translation>
         </message>

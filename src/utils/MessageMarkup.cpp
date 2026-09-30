@@ -7,6 +7,24 @@
 namespace synapsys::utils::MessageMarkup {
 
 namespace {
+    /**
+     * @brief Whether claimed picture dimensions are ones a picture here can have.
+     *
+     * The numbers come from the message, and they size layouts and buffers
+     * before any pixel is decoded; past what ImagePrep would ever produce,
+     * or absurdly thin, they are a lie and the token is dropped.
+     */
+    bool plausibleDimensions(int width, int height) {
+        // The same bound as ImagePrep::kMaxEdge, which needs QtGui and so is
+        // not included here.
+        constexpr int kMaxEdge = 16384;
+        if (width <= 0 || height <= 0) return false;
+        if (width > kMaxEdge || height > kMaxEdge) return false;
+        return width <= 20 * height && height <= 20 * width;
+    }
+}
+
+namespace {
     const QRegularExpression& replyHeader() {
         static const QRegularExpression re(QStringLiteral("\\A<reply:([0-9]{1,20})(?:@([0-9]{1,20}))?>"));
         return re;
@@ -211,10 +229,19 @@ QString safeFileName(const QString& name, int max) {
     QString out = name;
     out.replace(QLatin1Char('\\'), QLatin1Char('/'));
     out = out.section(QLatin1Char('/'), -1);
-    out.remove(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")));
+    // Controls, what no file system or shell takes in a name, and the
+    // invisible characters that reorder or hide what a name looks like:
+    // "gpj.exe" shown as "exe.jpg" is a name, not a picture.
+    out.remove(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f<>:\"|?*\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}-\\x{2064}\\x{2066}-\\x{2069}\\x{FEFF}]")));
     while (out.startsWith(QLatin1Char('.')) || out.startsWith(QLatin1Char('-')) || out.startsWith(QLatin1Char('~')))
         out.remove(0, 1);
     out = out.trimmed();
+    // Windows drops trailing dots and spaces, which would leave "con" or ".exe" behind.
+    while (out.endsWith(QLatin1Char('.')) || out.endsWith(QLatin1Char(' '))) out.chop(1);
+    // The device names Windows reserves whatever the extension.
+    static const QRegularExpression reserved(QStringLiteral("\\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\\..*)?\\z"),
+                                             QRegularExpression::CaseInsensitiveOption);
+    if (reserved.match(out).hasMatch()) out.prepend(QLatin1Char('_'));
     if (out.size() <= max) return out;
     // Cut from the middle of the name, not off its end: "report.pdf" stays a PDF.
     const int dot = static_cast<int>(out.lastIndexOf(QLatin1Char('.')));
@@ -233,7 +260,7 @@ QVector<Attachment> attachments(const QString& text) {
         a.height = m.captured(5).toInt();
         a.bytes  = m.captured(6).toLongLong();
         a.name   = safeFileName(QUrl::fromPercentEncoding(m.captured(7).toLatin1()));
-        if (a.key.size() == 32 && a.width > 0 && a.height > 0) out.append(a);
+        if (a.key.size() == 32 && plausibleDimensions(a.width, a.height)) out.append(a);
     });
     return out;
 }
@@ -265,11 +292,13 @@ QVector<FileAttachment> files(const QString& text) {
             f.bytes      = m.captured(6).toLongLong();
             f.posterId   = m.captured(7);
             f.name       = safeFileName(QUrl::fromPercentEncoding(m.captured(8).toLatin1()), kFileNameMax);
+            // A video may not know its size; one that claims a size claims a possible one.
+            if ((f.width || f.height) && !plausibleDimensions(f.width, f.height)) return;
         } else {
             f.bytes = m.captured(3).toLongLong();
             f.name  = safeFileName(QUrl::fromPercentEncoding(m.captured(4).toLatin1()), kFileNameMax);
         }
-        if (f.key.size() == 32) out.append(f);
+        if (f.key.size() == 32 && f.bytes >= 0) out.append(f);
     });
     return out;
 }
