@@ -147,12 +147,18 @@ Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& option
     title_ = new QLabel(card_);
     title_->setObjectName("overlayTitle");
     title_->setWordWrap(true);
+    // Titles and message boxes can carry names and text from a server or a
+    // peer; as markup they could show links and formatting nobody wrote here.
+    title_->setTextFormat(Qt::PlainText);
     title_->setText(content->windowTitle());
     title_->setVisible(options_.heading && !title_->text().isEmpty());
     cardLayout->addWidget(title_);
 
     // A platform's own dialog would open in a window of its own, whatever its parent.
-    if (auto* box = qobject_cast<QMessageBox*>(content)) box->setOption(QMessageBox::Option::DontUseNativeDialog);
+    if (auto* box = qobject_cast<QMessageBox*>(content)) {
+        box->setOption(QMessageBox::Option::DontUseNativeDialog);
+        box->setTextFormat(Qt::PlainText);
+    }
     if (auto* colour = qobject_cast<QColorDialog*>(content)) colour->setOption(QColorDialog::DontUseNativeDialog);
     if (auto* files = qobject_cast<QFileDialog*>(content)) files->setOption(QFileDialog::DontUseNativeDialog);
 

@@ -17,7 +17,7 @@ class QPushButton;
  * @brief Collects a username, password and invite code for a new account.
  *
  * Stays as it is after it is sent: a refusal leaves what was typed there to
- * be corrected, and only an account made clears it.
+ * be corrected. Leaving the form, or an account made, clears it.
  */
 class RegisterForm : public QWidget {
     Q_OBJECT
@@ -34,7 +34,7 @@ public:
      */
     void setServerName(const QString& serverName);
 
-    /** @brief Empties every field, as once the account is made. */
+    /** @brief Empties every field, undo history included, as once the account is made or the form is left. */
     void clear();
 
     /** @brief Puts the focus in the first field. */

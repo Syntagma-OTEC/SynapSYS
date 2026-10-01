@@ -52,6 +52,10 @@ void LoginPage::showView(QWidget* view) {
     // as tall as its tallest page, and would stretch the others to match.
     for (QWidget* each : std::initializer_list<QWidget*>{ ui_->signInView, register_, recovery_ })
         each->setVisible(each == view);
+    // A form left behind keeps nothing: not a password, a backup code or a
+    // seed phrase for whoever opens it next.
+    if (view != register_) register_->clear();
+    if (view != recovery_) recovery_->clear();
     update();
 }
 

@@ -58,7 +58,8 @@ void RegisterForm::setServerName(const QString& serverName) {
 }
 
 void RegisterForm::clear() {
-    for (QLineEdit* field : { username_, password_, invite_ }) field->clear();
+    // setText() rather than clear(), which leaves the text in the undo history.
+    for (QLineEdit* field : { username_, password_, invite_ }) field->setText(QString());
 }
 
 void RegisterForm::focusFirst() {

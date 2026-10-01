@@ -16,6 +16,9 @@
  * after exec(). Its window title, which no title bar shows any more, heads
  * the card instead, and the control it gave the focus to has it. The overlay
  * closes when its content hides, whatever hid it.
+ *
+ * The heading and a QMessageBox's text are shown as plain text, never as
+ * markup, since either can hold a name or a message from a server or a peer.
  */
 
 #pragma once

@@ -46,6 +46,7 @@
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTest>
+#include <QTextDocument>
 #include <QTextEdit>
 #include <QTimer>
 #include <QTranslator>
@@ -154,6 +155,7 @@ private slots:
     void overlayKeepsTheDialogsChosenFocus();
 
     void noticeShowsAndCloses();
+    void noticeShowsMarkupAsText();
     void confirmRunsOnlyOnYes();
     void confirmIsDroppedWithItsAsker();
 
@@ -185,6 +187,7 @@ private slots:
     void registerChecksBeforeSending();
     void recoveryChecksBeforeSending();
     void recoveryByPhraseChecksThePhrase();
+    void loginFormsForgetWhatWasTypedWhenLeft();
 
     void pageThatCannotBeClosedByTheUser();
     void recoveryDetailsOutlastTheLogin();
@@ -638,6 +641,27 @@ void TestPages::noticeShowsAndCloses() {
     QTRY_VERIFY(box->isAncestorOf(QApplication::focusWidget()));
     QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
     QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::noticeShowsMarkupAsText() {
+    // What a server sends is shown as it is: no link to click, no formatting.
+    const QString body = QStringLiteral("<a href=\"file:///etc/passwd\">Verify your account</a>");
+    synapsys::ui::showNotice(composer, QMessageBox::Information, "<b>Official</b>", body);
+    Overlay* overlay = Overlay::topmost(window);
+    auto* box = qobject_cast<QMessageBox*>(overlay->content());
+    QVERIFY(box);
+    QCOMPARE(box->textFormat(), Qt::PlainText);
+    auto* label = box->findChild<QLabel*>("qt_msgbox_label");
+    QVERIFY(label);
+    QCOMPARE(label->textFormat(), Qt::PlainText);
+    QCOMPARE(label->text(), body);
+    QCOMPARE(overlay->findChild<QLabel*>("overlayTitle")->textFormat(), Qt::PlainText);
+    overlay->finish();
+
+    synapsys::ui::askToConfirm(composer, "Question", body, [] {});
+    box = qobject_cast<QMessageBox*>(Overlay::topmost(window)->content());
+    QCOMPARE(box->textFormat(), Qt::PlainText);
+    Overlay::topmost(window)->finish();
 }
 
 void TestPages::confirmRunsOnlyOnYes() {
@@ -1128,6 +1152,49 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
     QTest::mouseClick(submit, Qt::LeftButton);
     QCOMPARE(byPhrase.count(), 1);
     QCOMPARE(byPhrase.first().at(1).toStringList(), words);
+}
+
+void TestPages::loginFormsForgetWhatWasTypedWhenLeft() {
+    LoginPage* page = loginIn(host);
+    const auto backFrom = [](QWidget* form) {
+        for (auto* b : form->findChildren<QPushButton*>())
+            if (b->property("class") == "link") QTest::mouseClick(b, Qt::LeftButton);
+    };
+
+    page->showRegister();
+    auto fields = page->registerForm()->findChildren<QLineEdit*>();
+    for (QLineEdit* field : fields) {
+        field->setFocus();
+        QTest::keyClicks(field, "secret");
+    }
+    backFrom(page->registerForm());
+    QVERIFY(page->form()->signInView->isVisible());
+    page->showRegister();
+    for (QLineEdit* field : fields) {
+        QVERIFY(field->text().isEmpty());
+        // Not to be brought back with Ctrl+Z either.
+        QVERIFY(!field->isUndoAvailable());
+    }
+
+    page->showRecovery();
+    RecoveryForm* recovery = page->recoveryForm();
+    fields = recovery->findChildren<QLineEdit*>();
+    for (QLineEdit* field : fields) {
+        field->setFocus();
+        QTest::keyClicks(field, "secret");
+    }
+    auto* phrase = recovery->findChild<QTextEdit*>();
+    phrase->setFocus();
+    QTest::keyClicks(phrase, "abandon ability able");
+    // Signing in shown by anything else wipes it as well.
+    page->showSignIn("alice");
+    page->showRecovery();
+    for (QLineEdit* field : fields) {
+        QVERIFY(field->text().isEmpty());
+        QVERIFY(!field->isUndoAvailable());
+    }
+    QVERIFY(phrase->toPlainText().isEmpty());
+    QVERIFY(!phrase->document()->isUndoAvailable());
 }
 
 void TestPages::pageThatCannotBeClosedByTheUser() {

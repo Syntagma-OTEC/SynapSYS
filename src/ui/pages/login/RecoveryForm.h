@@ -23,6 +23,9 @@ class QTextEdit;
 /**
  * @class RecoveryForm
  * @brief Collects what either recovery method needs.
+ *
+ * Stays as it is after it is sent, for a refusal to be corrected. Leaving the
+ * form, or a recovery gone through, clears it.
  */
 class RecoveryForm : public QWidget {
     Q_OBJECT
@@ -39,7 +42,7 @@ public:
      */
     void setServerName(const QString& serverName);
 
-    /** @brief Empties every field, as once the recovery has gone through. */
+    /** @brief Empties every field, undo history included, as once the recovery has gone through or the form is left. */
     void clear();
 
     /** @brief Puts the focus in the first field. */

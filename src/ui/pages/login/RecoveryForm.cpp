@@ -123,7 +123,8 @@ void RecoveryForm::setServerName(const QString& serverName) {
 }
 
 void RecoveryForm::clear() {
-    for (QLineEdit* field : { account_, code_, newPassword_, confirm_ }) field->clear();
+    // setText() rather than clear(), which leaves the text in the undo history.
+    for (QLineEdit* field : { account_, code_, newPassword_, confirm_ }) field->setText(QString());
     phrase_->clear();
 }
 
