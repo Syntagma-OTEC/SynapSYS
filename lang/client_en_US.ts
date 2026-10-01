@@ -2472,20 +2472,56 @@ Open it in your browser?</translation>
             <translation> h</translation>
         </message>
         <message>
-            <source>placeholder.inviteCode</source>
-            <translation>The code appears here</translation>
-        </message>
-        <message>
             <source>label.inviteExpires</source>
             <translation>Expires on %1 at %2</translation>
         </message>
         <message>
             <source>label.inviteSingleUse</source>
-            <translation>A code works once. Hand it to the person you are inviting.</translation>
+            <translation>Each code lets one person create an account on this server. It works once, and only until it expires.</translation>
         </message>
         <message>
             <source>messageBox.inviteFailed.title</source>
             <translation>Could not create an invite</translation>
+        </message>
+        <message>
+            <source>button.invite1Hour</source>
+            <translation>1 Hour</translation>
+        </message>
+        <message>
+            <source>button.invite1Day</source>
+            <translation>1 Day</translation>
+        </message>
+        <message>
+            <source>button.invite3Days</source>
+            <translation>3 Days</translation>
+        </message>
+        <message>
+            <source>button.invite1Week</source>
+            <translation>1 Week</translation>
+        </message>
+        <message>
+            <source>button.invite30Days</source>
+            <translation>30 Days</translation>
+        </message>
+        <message>
+            <source>button.inviteCustom</source>
+            <translation>Custom</translation>
+        </message>
+        <message>
+            <source>button.copied</source>
+            <translation>Copied</translation>
+        </message>
+        <message>
+            <source>label.inviteLatest</source>
+            <translation>Newest code</translation>
+        </message>
+        <message>
+            <source>label.inviteEmpty</source>
+            <translation>No code yet. Choose how long it should last, then create one.</translation>
+        </message>
+        <message>
+            <source>label.inviteEarlier</source>
+            <translation>Made earlier</translation>
         </message>
     </context>
     <context>

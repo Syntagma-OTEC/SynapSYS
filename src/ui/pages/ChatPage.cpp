@@ -41,6 +41,9 @@ void ChatPage::buildSidebar() {
     sidebarPages_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     ui_->dmConversationsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 
+    // The message of the day across from it is as tall, so the two line up.
+    ui_->txtSrvBc->setFixedHeight(serverHeader_->sizeHint().height());
+
     column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);
     column->addWidget(sidebarPages_, 1);

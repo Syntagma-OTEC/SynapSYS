@@ -1,4 +1,5 @@
 #include "MemberCardView.h"
+#include "src/theme/ThemeColors.h"
 
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
@@ -141,7 +142,8 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     : QFrame(parent), session_(session)
 {
     setObjectName("memberCard");
-    setAttribute(Qt::WA_StyledBackground, true);
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
+            this, qOverload<>(&QWidget::update));
     setFixedWidth(kWidth);
 
     // Placed by hand beside the avatar, over what is painted; layoutStatus()
@@ -346,7 +348,10 @@ void MemberCardView::updateButtons() {
 void MemberCardView::paintEvent(QPaintEvent* event) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
-    const QColor cardColour = palette().window().color();
+    // From the theme, not from a stylesheet background: that would be a
+    // rectangle, and show square in the rounded corners.
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QColor cardColour = colors.color(QStringLiteral("bg-panel"));
     const QColor text = palette().text().color();
 
     // The card itself: rounded, in the panel colour the theme gives it.
@@ -411,7 +416,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
         p.drawRoundedRect(QRectF(bubble_).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9);
     }
 
-    QPen border(palette().mid().color());
+    QPen border(colors.color(QStringLiteral("border")));
     p.setPen(border);
     p.setBrush(Qt::NoBrush);
     p.drawPath(card);

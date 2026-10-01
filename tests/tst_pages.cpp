@@ -21,10 +21,15 @@
 #include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
+#include "src/ui/pages/server/InvitesSection.h"
 #include "src/utils/Bip39.h"
 #include "ui_loginPage.h"
 
+#include <QClipboard>
+#include <QApplication>
 #include <QColorDialog>
+#include <QDateTime>
+#include <QFrame>
 #include <QComboBox>
 #include <QDialog>
 #include <QInputDialog>
@@ -37,6 +42,7 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QShortcut>
+#include <QSpinBox>
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTest>
@@ -182,6 +188,8 @@ private slots:
     void pageThatCannotBeClosedByTheUser();
     void recoveryDetailsOutlastTheLogin();
     void recoveryDetailsShowWhatTheyHave();
+
+    void invitesPickTheLengthAndKeepEarlierCodes();
 
 private:
     /** @return The page the stack shows. */
@@ -1156,6 +1164,67 @@ void TestPages::recoveryDetailsShowWhatTheyHave() {
     QVERIFY(!codesOnly->findChild<QLabel*>("recoveryAccountId"));
     QCOMPARE(codesOnly->findChildren<QFrame*>("recoveryCard").size(), 1);
     delete codesOnly;
+}
+
+void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
+    InvitesSection section;
+    section.resize(600, 600);
+    section.show();
+    auto button = [&](const QString& text) -> QPushButton* {
+        for (auto* b : section.findChildren<QPushButton*>()) if (b->text() == text) return b;
+        return nullptr;
+    };
+    auto* spin = section.findChild<QSpinBox*>();
+    QVERIFY(spin);
+
+    // Three days to begin with; a length is one click, Custom shows the hours.
+    QCOMPARE(section.hours(), 72);
+    QVERIFY(!spin->isVisibleTo(&section));
+    button("button.invite1Week")->click();
+    QCOMPARE(section.hours(), 168);
+    button("button.inviteCustom")->click();
+    QVERIFY(spin->isVisibleTo(&section));
+    spin->setValue(5);
+    QCOMPARE(section.hours(), 5);
+
+    QSignalSpy asked(&section, &InvitesSection::requestInvite);
+    QPushButton* create = button("dialog.invite.create.button");
+    create->click();
+    QCOMPARE(asked.size(), 1);
+    QCOMPARE(asked.first().at(0).toInt(), 5);
+    QVERIFY(!create->isEnabled());
+
+    // The first code is the newest, with nothing earlier yet.
+    const QString soon = QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate);
+    section.onInviteCreated("AAAA-1111", soon);
+    QVERIFY(create->isEnabled());
+    auto* code = section.findChild<QLabel*>("inviteCode");
+    QCOMPARE(code->text(), QString("AAAA-1111"));
+    QFrame* earlier = nullptr;
+    for (auto* label : section.findChildren<QLabel*>())
+        if (label->text() == "label.inviteEarlier") earlier = qobject_cast<QFrame*>(label->parentWidget());
+    QVERIFY(earlier);
+    QVERIFY(!earlier->isVisibleTo(&section));
+
+    // The next one moves it down to the list.
+    section.onInviteCreated("BBBB-2222", soon);
+    QCOMPARE(code->text(), QString("BBBB-2222"));
+    QVERIFY(earlier->isVisibleTo(&section));
+    auto rows = section.findChildren<QFrame*>("inviteRow");
+    QCOMPARE(rows.size(), 1);
+    QCOMPARE(rows.first()->findChild<QLabel*>("inviteRowCode")->text(), QString("AAAA-1111"));
+
+    // Copying says so on the button.
+    QPushButton* copy = nullptr;
+    for (auto* b : code->parentWidget()->findChildren<QPushButton*>()) copy = b;
+    copy->click();
+    QCOMPARE(QApplication::clipboard()->text(), QString("BBBB-2222"));
+    QCOMPARE(copy->text(), QString("button.copied"));
+    QTRY_COMPARE_WITH_TIMEOUT(copy->text(), QString("button.copy"), 3000);
+
+    // Only the last ten earlier ones are kept.
+    for (int i = 0; i < 12; ++i) section.onInviteCreated(QString("CODE-%1").arg(i), soon);
+    QCOMPARE(section.findChildren<QFrame*>("inviteRow").size(), 10);
 }
 
 QTEST_MAIN(TestPages)

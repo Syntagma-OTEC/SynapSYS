@@ -588,31 +588,54 @@ QTableView::item:hover {
 /* =====================
    Scrollbars
    ===================== */
+/* A thin rounded handle on no track, kept off the panel's rounded corners
+   and border, brighter while it is pointed at or dragged. */
 QScrollBar:vertical {
-    width: 10px;
+    width: 12px;
     background: transparent;
-    margin: 2px 0;
+    margin: 8px 2px 8px 0;
 }
 
 QScrollBar:horizontal {
-    height: 10px;
+    height: 12px;
     background: transparent;
-    margin: 0 2px;
+    margin: 0 8px 2px 8px;
 }
 
 QScrollBar::handle {
-    background: @border@;
-    border-radius: 4px;
-    min-height: 24px;
-    min-width: 24px;
+    background: @border-hover@;
+    border-radius: 3px;
+}
+
+QScrollBar::handle:vertical {
+    min-height: 32px;
+    margin: 0 2px;
+}
+
+QScrollBar::handle:horizontal {
+    min-width: 32px;
+    margin: 2px 0;
 }
 
 QScrollBar::handle:hover {
-    background: @accent-hover@;
+    background: @text-faint@;
 }
 
 QScrollBar::handle:pressed {
-    background: @accent@;
+    background: @text-muted@;
+}
+
+/* What Qt holds a scroll bar in paints nothing, so the bar sits on the
+   panel's own rounded background instead of a square strip of page colour. */
+QAbstractScrollArea > QWidget#qt_scrollarea_vcontainer,
+QAbstractScrollArea > QWidget#qt_scrollarea_hcontainer {
+    background: transparent;
+}
+
+/* A dropdown's list draws the rounded panel; the window around it nothing. */
+QComboBoxPrivateContainer {
+    background: transparent;
+    border: none;
 }
 
 QScrollBar::add-line,
@@ -953,11 +976,11 @@ QWidget#memberDetail {
     border-radius: 8px;
 }
 
-/* Member card: the popover a click on a member opens. Painted with the
-   window colour and the mid colour as its border. */
+/* Member card: the popover a click on a member opens. It paints its own
+   rounded panel; a background here would be square and show in its corners. */
 QFrame#memberCard {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
+    background: transparent;
+    border: none;
 }
 
 QFrame#memberCard QLabel,
@@ -977,33 +1000,35 @@ QLabel#memberCardStatus {
 /* Left column: the server's name and the tabs choosing channels or
    conversations above it, and the logged-in account at its foot, framed
    like the lists between them. */
-QWidget#sidebarSwitch,
 QStackedWidget#sidebarPages {
     background: transparent;
 }
 
+/* The two tabs sit on one card like the panels around them; only the
+   chosen one is filled in. */
 QPushButton[class="sidebarTab"] {
     background-color: transparent;
     color: @text-muted@;
-    border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 6px 8px;
-    font-size: 12px;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 14px;
 }
 
 QPushButton[class="sidebarTab"]:hover {
-    background-color: @hover-surface@;
+    background-color: @bg-elevated@;
     color: @text-primary@;
 }
 
 QPushButton[class="sidebarTab"]:checked {
-    background-color: @bg-panel@;
-    border-color: @border-hover@;
+    background-color: @hover-surface@;
     color: @text-bright@;
+    font-weight: 600;
 }
 
 QWidget#selfPanel,
-QWidget#serverHeader {
+QWidget#serverHeader,
+QWidget#sidebarSwitch {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -1261,6 +1286,41 @@ QPushButton[class="link"]:focus {
 QPushButton[class="link"]:hover {
     color: @text-bright@;
     text-decoration: underline;
+}
+
+/* =====================
+   Invites
+   ===================== */
+/* A card to make a code, one with the newest code large in a fixed-width
+   font, and one listing the codes made earlier. */
+QFrame#inviteCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QFrame#inviteCard QLabel,
+QStackedWidget#inviteLatest,
+QWidget#inviteShown {
+    background: transparent;
+}
+
+QFrame#inviteCard QLabel#inviteCode {
+    color: @text-bright@;
+    background-color: @bg-base@;
+    border: 1px solid @border-subtle@;
+    border-radius: 8px;
+    padding: 12px 16px;
+}
+
+QFrame#inviteRow {
+    background-color: @bg-base@;
+    border: 1px solid @border-subtle@;
+    border-radius: 8px;
+}
+
+QLabel#inviteRowCode {
+    color: @text-bright@;
 }
 
 /* =====================

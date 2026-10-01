@@ -1,5 +1,6 @@
 #include "App.h"
 #include "src/ui/DialogFitter.h"
+#include "src/ui/RoundedPopups.h"
 
 App::App(int &argc, char **argv)
     : QApplication(argc, argv),
@@ -17,6 +18,9 @@ App::App(int &argc, char **argv)
     // Every dialog, including message boxes built on the spot, is grown to
     // fit its content when it opens.
     synapsys::ui::DialogFitter::install(this);
+    // Menus, tooltips and pickers show only their rounded shape, not the
+    // square window around it.
+    synapsys::ui::RoundedPopups::install(this);
 }
 
 int App::run() {

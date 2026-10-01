@@ -1,4 +1,5 @@
 #include "SidebarSwitch.h"
+#include "src/theme/WallpaperSurface.h"
 #include "src/ui/components/views/UnreadBadge.h"
 
 #include <QButtonGroup>
@@ -46,9 +47,12 @@ namespace {
 
 SidebarSwitch::SidebarSwitch(QWidget* parent) : QWidget(parent) {
     setObjectName("sidebarSwitch");
+    setAttribute(Qt::WA_StyledBackground, true);
+    // One card like the panels above and below it, so a wallpaper shows through it the same way.
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     auto* row = new QHBoxLayout(this);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(6);
+    row->setContentsMargins(3, 3, 3, 3);
+    row->setSpacing(3);
 
     channels_ = new TabButton(this);
     messages_ = new TabButton(this);
