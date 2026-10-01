@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 project(SynapSYS_Client
-        VERSION 0.9.1
+        VERSION 0.9.2
         LANGUAGES CXX
 )
 
