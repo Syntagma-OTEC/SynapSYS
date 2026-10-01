@@ -8,9 +8,10 @@
  * the changes can be discarded; once the server has applied them, the working
  * copy follows the tree the server sends out again.
  *
- * Categories and channels are put in order by dragging them, a channel into
- * another category as well. The order goes to the server as one layout, at
- * the end of the batch, once anything has been moved.
+ * Categories and channels are put in order with the arrows under the tree. A
+ * channel moved past the first or last place in its category goes on into
+ * the category above or below. The order goes to the server as one layout,
+ * at the end of the batch, once anything has been moved.
  */
 
 #pragma once
@@ -25,6 +26,7 @@
 
 namespace synapsys::session { class ClientSession; }
 class QPushButton;
+class QToolButton;
 
 namespace Ui {
 class ChannelsSection;
@@ -68,7 +70,7 @@ public:
     bool canMove(const QModelIndex& item, const QModelIndex& parent) const;
 
     /**
-     * @brief Moves a category or channel, as dropping it there does.
+     * @brief Moves a category or channel to a given place.
      * @param item The category or channel, in the section's tree.
      * @param parent Where it goes: a category for a channel, invalid for a category.
      * @param row Its place there, counted before it leaves where it was.
@@ -158,6 +160,10 @@ private:
     /** @brief Opens the overwrite editor for the selected item. */
     QPushButton* btnPermissions_ = nullptr;
 
+    /** @brief Move the selected item one place up or down. */
+    QToolButton* btnUp_ = nullptr;
+    QToolButton* btnDown_ = nullptr;
+
     /** @brief Working copy for edits. */
     QStandardItemModel *workingModel = nullptr;
 
@@ -175,6 +181,29 @@ private:
 
     /** @brief Builds the batch, sends it, and waits for the answer. */
     void save();
+
+    /**
+     * @brief Where the selected item would go one place up or down.
+     *
+     * A category swaps with its neighbour. A channel swaps with its
+     * neighbour, and from the first or last place in its category goes to
+     * the end of the category above or the start of the one below.
+     *
+     * @param up true for up.
+     * @param parent Set to where it would go: a category for a channel, invalid for a category.
+     * @param row Set to its place there, counted before it leaves where it was.
+     * @return false when there is nowhere to go, or the move is not allowed.
+     */
+    bool stepTarget(bool up, QModelIndex& parent, int& row) const;
+
+    /**
+     * @brief Moves the selected item one place.
+     * @param up true for up.
+     */
+    void step(bool up);
+
+    /** @brief Enables each arrow only when its move is possible and allowed. */
+    void updateOrderButtons();
 
     /** @brief Drops every change and starts again from the tree as the server has it. */
     void discard();

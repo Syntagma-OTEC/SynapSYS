@@ -188,6 +188,14 @@ New Identity: %3</translation>
     <context>
         <name>ChannelsSection</name>
         <message>
+            <source>tooltip.moveChannelUp</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>tooltip.moveChannelDown</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
             <source>errorMsg.cannotSetTempDefault</source>
             <translation>Cannot set temporary channel as default</translation>
         </message>

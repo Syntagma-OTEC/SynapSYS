@@ -188,6 +188,14 @@ Neue Identität: %3</translation>
     <context>
         <name>ChannelsSection</name>
         <message>
+            <source>tooltip.moveChannelUp</source>
+            <translation>Nach oben</translation>
+        </message>
+        <message>
+            <source>tooltip.moveChannelDown</source>
+            <translation>Nach unten</translation>
+        </message>
+        <message>
             <source>errorMsg.cannotSetTempDefault</source>
             <translation>Ein temporärer Kanal kann nicht als Standard festgelegt werden</translation>
         </message>

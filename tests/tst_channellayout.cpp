@@ -1,10 +1,9 @@
 /**
  * @file tst_channellayout.cpp
- * @brief Arranging categories and channels in the server settings by dragging.
+ * @brief Putting categories and channels in order in the server settings.
  *
- * Where a drop lands, who may make which move, and what the section sends
- * once something has moved. The drag itself is the platform's; what it
- * ends in is a move the section is asked for, and that is tested here.
+ * Where the arrows take an item, who may make which move, and what the
+ * section sends once something has moved.
  */
 
 #include <QtTest>
@@ -13,16 +12,15 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageBox>
-#include <QMimeData>
 #include <QPushButton>
+#include <QToolButton>
+#include <QTreeView>
 #include <QStandardItemModel>
 
 #include "src/model/Role.h"
 #include "src/model/User.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/views/ChannelTreeView.h"
-#include "src/ui/pages/server/ChannelLayoutView.h"
 #include "src/ui/pages/server/ChannelsSection.h"
 
 using namespace synapsys::model;
@@ -60,7 +58,9 @@ private:
         session_->setRoles({ everyone });
     }
 
-    ChannelLayoutView* tree() const { return section_->findChild<ChannelLayoutView*>("tree"); }
+    QTreeView* tree() const { return section_->findChild<QTreeView*>("tree"); }
+    QToolButton* up() const { return section_->findChild<QToolButton*>("btnMoveUp"); }
+    QToolButton* down() const { return section_->findChild<QToolButton*>("btnMoveDown"); }
     QStandardItemModel* working() const { return qobject_cast<QStandardItemModel*>(tree()->model()); }
 
     /** @brief The names in the section's tree, category by category. */
@@ -246,68 +246,57 @@ private slots:
         QVERIFY(!section_->hasUnsavedChanges());
     }
 
-    void aDropLandsWhereTheLineSays() {
-        ChannelLayoutView* view = tree();
-        const QRect general = view->visualRect(channel(0, 0));
-        const QRect random = view->visualRect(channel(0, 1));
-        const QRect other = view->visualRect(category(1));
-        const QRect memes = view->visualRect(channel(1, 0));
-        const QPoint upper(10, 2), lower(10, general.height() - 3);
-
-        // A channel over a channel: before or after it, by the half.
-        auto t = view->targetAt(channel(1, 0), random.topLeft() + upper);
-        QCOMPARE(t.parent, QPersistentModelIndex(category(0)));
-        QCOMPARE(t.row, 1);
-        t = view->targetAt(channel(1, 0), random.topLeft() + lower);
-        QCOMPARE(t.row, 2);
-        // Over the upper half of a category: the end of the one above.
-        t = view->targetAt(channel(0, 0), other.topLeft() + upper);
-        QCOMPARE(t.parent, QPersistentModelIndex(category(0)));
-        QCOMPARE(t.row, 2);
-        // Over its lower half: the top of it.
-        t = view->targetAt(channel(0, 0), other.topLeft() + lower);
-        QCOMPARE(t.parent, QPersistentModelIndex(category(1)));
-        QCOMPARE(t.row, 0);
-        // Below everything: the end of the last category.
-        t = view->targetAt(channel(0, 0), QPoint(10, memes.bottom() + 40));
-        QCOMPARE(t.parent, QPersistentModelIndex(category(1)));
-        QCOMPARE(t.row, 1);
-
-        // A category over a category, and over another category's channel.
-        t = view->targetAt(category(1), view->visualRect(category(0)).topLeft() + upper);
-        QVERIFY(!t.parent.isValid());
-        QCOMPARE(t.row, 0);
-        t = view->targetAt(category(0), memes.topLeft() + upper);
-        QCOMPARE(t.row, 2);
-
-        // Where the check refuses, there is nowhere to land.
-        grant(ManageChannels | ViewChannel);
-        QVERIFY(!view->targetAt(channel(0, 0), memes.topLeft() + upper).isValid());
-        QVERIFY(view->targetAt(channel(0, 0), random.topLeft() + lower).isValid());
+    void theArrowsMoveAChannelAlongAndIntoTheNextCategory() {
+        tree()->setCurrentIndex(channel(0, 0));
+        // general is first in Text, and Text is the first category.
+        QVERIFY(!up()->isEnabled());
+        QVERIFY(down()->isEnabled());
+        down()->click();
+        QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
+        // Still the one selected, now last in Text: down goes into Other, at the top.
+        QCOMPARE(tree()->currentIndex(), channel(0, 1));
+        down()->click();
+        QCOMPARE(layout(), (QStringList{ "Text:random", "Other:general,memes" }));
+        QCOMPARE(tree()->currentIndex(), channel(1, 0));
+        // And up from the top of Other is the end of Text again.
+        up()->click();
+        QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
+        QVERIFY(section_->hasUnsavedChanges());
     }
 
-    void onlyItsOwnDragsAreTaken() {
-        // Something dragged in from outside, a file or text, is not a move.
-        ChannelLayoutView* view = tree();
-        QMimeData mime;
-        mime.setText("101");
-        QDragEnterEvent enter(view->viewport()->rect().center(), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
-        QApplication::sendEvent(view->viewport(), &enter);
-        QVERIFY(!enter.isAccepted());
-        QDropEvent drop(QPointF(view->viewport()->rect().center()), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
-        QSignalSpy moved(view, &ChannelLayoutView::moveRequested);
-        QApplication::sendEvent(view->viewport(), &drop);
-        QCOMPARE(moved.count(), 0);
+    void theArrowsSwapCategories() {
+        tree()->setCurrentIndex(category(0));
+        QVERIFY(!up()->isEnabled());
+        down()->click();
+        QCOMPARE(layout(), (QStringList{ "Other:memes", "Text:general,random" }));
+        QCOMPARE(tree()->currentIndex(), category(1));
+        QVERIFY(!down()->isEnabled());
+        up()->click();
         QCOMPARE(layout(), (QStringList{ "Text:general,random", "Other:memes" }));
     }
 
-    void theChatPagesTreeIsNotArrangedByDragging() {
-        // The channel list beside the chat is for reading; only the settings arrange.
-        ChannelTreeView chatTree;
-        QVERIFY(!chatTree.dragEnabled());
-        QVERIFY(!chatTree.acceptDrops());
-        QCOMPARE(chatTree.dragDropMode(), QAbstractItemView::NoDragDrop);
-        QVERIFY(!qobject_cast<ChannelLayoutView*>(&chatTree));
+    void theArrowsStopAtACategoryWithoutManagePermissions() {
+        grant(ManageChannels | ViewChannel);
+        tree()->setCurrentIndex(channel(0, 1));
+        // random is last in Text: on into Other would change its permissions.
+        QVERIFY(up()->isEnabled());
+        QVERIFY(!down()->isEnabled());
+        tree()->setCurrentIndex(channel(1, 0));
+        QVERIFY(!up()->isEnabled());
+        QVERIFY(!down()->isEnabled());
+        // Without Manage Channels, nothing moves at all.
+        grant(ManagePermissions | ViewChannel);
+        tree()->setCurrentIndex(channel(0, 0));
+        QVERIFY(!up()->isEnabled());
+        QVERIFY(!down()->isEnabled());
+        tree()->setCurrentIndex(category(0));
+        QVERIFY(!down()->isEnabled());
+    }
+
+    void nothingSelectedNothingMoves() {
+        tree()->setCurrentIndex(QModelIndex());
+        QVERIFY(!up()->isEnabled());
+        QVERIFY(!down()->isEnabled());
     }
 };
 

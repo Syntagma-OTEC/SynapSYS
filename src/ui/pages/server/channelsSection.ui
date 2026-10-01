@@ -63,7 +63,7 @@
       </layout>
      </item>
      <item>
-      <widget class="ChannelLayoutView" name="tree">
+      <widget class="ChannelTreeView" name="tree">
        <property name="editTriggers">
         <set>QAbstractItemView::NoEditTriggers</set>
        </property>
@@ -118,9 +118,9 @@
  </widget>
  <customwidgets>
   <customwidget>
-   <class>ChannelLayoutView</class>
+   <class>ChannelTreeView</class>
    <extends>QTreeView</extends>
-   <header>src/ui/pages/server/ChannelLayoutView.h</header>
+   <header>src/ui/components/views/ChannelTreeView.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

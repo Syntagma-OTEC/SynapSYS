@@ -5,6 +5,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
 #include <QPushButton>
+#include <QToolButton>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -39,10 +40,20 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     ui->tree->expandAll();
     ui->tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->tree->setDragDropMode(QAbstractItemView::NoDragDrop);
-    // Dragging puts things in order; the view asks, the section decides.
-    ui->tree->setMoveCheck([this](const QModelIndex& item, const QModelIndex& parent) { return canMove(item, parent); });
-    connect(ui->tree, &ChannelLayoutView::moveRequested, this,
-            [this](const QModelIndex& item, const QModelIndex& parent, int row) { moveItem(item, parent, row); });
+
+    // The order, as for roles: one place at a time, under the tree.
+    btnUp_ = new QToolButton(this);
+    btnUp_->setObjectName("btnMoveUp");
+    btnUp_->setText(QStringLiteral("▲"));
+    btnUp_->setToolTip(tr("tooltip.moveChannelUp"));
+    btnDown_ = new QToolButton(this);
+    btnDown_->setObjectName("btnMoveDown");
+    btnDown_->setText(QStringLiteral("▼"));
+    btnDown_->setToolTip(tr("tooltip.moveChannelDown"));
+    ui->saveRow->insertWidget(0, btnUp_);
+    ui->saveRow->insertWidget(1, btnDown_);
+    connect(btnUp_, &QToolButton::clicked, this, [this] { step(true); });
+    connect(btnDown_, &QToolButton::clicked, this, [this] { step(false); });
 
     connect(ui->btnAddCategory, &QPushButton::clicked, this, &ChannelsSection::onAddCategory);
     connect(ui->btnAddChannel,  &QPushButton::clicked, this, &ChannelsSection::onAddChannel);
@@ -355,7 +366,44 @@ void ChannelsSection::onCurrentChanged(const QModelIndex &current, const QModelI
     ui->btnEdit->setEnabled(structure && hasSel);
     ui->btnDelete->setEnabled(structure && hasSel);
     btnPermissions_->setEnabled(permissions && real);
+    updateOrderButtons();
     updateSaveButtons();
+}
+
+bool ChannelsSection::stepTarget(bool up, QModelIndex& parent, int& row) const {
+    const QModelIndex current = ui->tree->currentIndex();
+    if (!current.isValid()) return false;
+    const QModelIndex from = current.parent();
+    const int count = workingModel->rowCount(from);
+    if (!from.isValid()) {
+        // A category, swapped with the one beside it.
+        if (up ? current.row() == 0 : current.row() == count - 1) return false;
+        parent = QModelIndex();
+        row = up ? current.row() - 1 : current.row() + 2;
+    } else if (up ? current.row() > 0 : current.row() < count - 1) {
+        parent = from;
+        row = up ? current.row() - 1 : current.row() + 2;
+    } else {
+        // Past the end of its category, into the next one along.
+        const int next = from.row() + (up ? -1 : 1);
+        if (next < 0 || next >= workingModel->rowCount()) return false;
+        parent = workingModel->index(next, 0);
+        row = up ? workingModel->rowCount(parent) : 0;
+    }
+    return canMove(current, parent);
+}
+
+void ChannelsSection::step(bool up) {
+    QModelIndex parent;
+    int row = -1;
+    if (stepTarget(up, parent, row)) moveItem(ui->tree->currentIndex(), parent, row);
+}
+
+void ChannelsSection::updateOrderButtons() {
+    QModelIndex parent;
+    int row = -1;
+    btnUp_->setEnabled(stepTarget(true, parent, row));
+    btnDown_->setEnabled(stepTarget(false, parent, row));
 }
 
 void ChannelsSection::onEditPermissions() {
@@ -435,6 +483,7 @@ bool ChannelsSection::moveItem(const QModelIndex& index, const QModelIndex& pare
     ui->tree->setCurrentIndex(item->index());
 
     layoutChanged_ = true;
+    updateOrderButtons();
     updateSaveButtons();
     return true;
 }
