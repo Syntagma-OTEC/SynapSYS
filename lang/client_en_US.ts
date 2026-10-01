@@ -186,73 +186,6 @@ New Identity: %3</translation>
         </message>
     </context>
     <context>
-        <name>BackupCodesDialog</name>
-        <message>
-            <source>errorMsg.fileWriteFailed</source>
-            <translation>Could not write the file.</translation>
-        </message>
-        <message>
-            <source>fileExport.backupCodesLabel</source>
-            <translation>Backup codes:</translation>
-        </message>
-        <message>
-            <source>fileExport.generated</source>
-            <translation>Generated:</translation>
-        </message>
-        <message>
-            <source>fileExport.header</source>
-            <translation>SynapSYS backup codes</translation>
-        </message>
-        <message>
-            <source>fileExport.securityWarning1</source>
-            <translation>Keep this file somewhere only you can reach.</translation>
-        </message>
-        <message>
-            <source>fileExport.securityWarning2</source>
-            <translation>Anyone holding a code can take over your account.</translation>
-        </message>
-        <message>
-            <source>label.closeButton</source>
-            <translation>Close</translation>
-        </message>
-        <message>
-            <source>label.errorTitle</source>
-            <translation>Error</translation>
-        </message>
-        <message>
-            <source>label.newBackupCodesInfo</source>
-            <translation>Your previous backup codes no longer work. Each of these can be used once to recover your account, and recovering with one keeps your direct messages.</translation>
-        </message>
-        <message>
-            <source>label.newBackupCodesTitle</source>
-            <translation>Your new backup codes</translation>
-        </message>
-        <message>
-            <source>label.newBackupCodesWarning</source>
-            <translation>These are shown once and cannot be retrieved again. Save them now.</translation>
-        </message>
-        <message>
-            <source>label.saveAsTxtButton</source>
-            <translation>Save as .txt</translation>
-        </message>
-        <message>
-            <source>label.saveCredentialsDialogTitle</source>
-            <translation>Save backup codes</translation>
-        </message>
-        <message>
-            <source>label.savedBody</source>
-            <translation>Your backup codes have been saved.</translation>
-        </message>
-        <message>
-            <source>label.savedTitle</source>
-            <translation>Saved</translation>
-        </message>
-        <message>
-            <source>label.textFilesFilter</source>
-            <translation>Text files (*.txt)</translation>
-        </message>
-    </context>
-    <context>
         <name>ChannelsSection</name>
         <message>
             <source>errorMsg.cannotSetTempDefault</source>
@@ -1625,7 +1558,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
     </context>
     <context>
-        <name>RegistrationSuccessDialog</name>
+        <name>RecoveryDetailsPage</name>
         <message>
             <source>errorMsg.fileWriteFailed</source>
             <translation>Could not open file for writing.</translation>
@@ -1660,7 +1593,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.accountIdHeader</source>
-            <translation>&lt;b&gt;Your Account ID:&lt;/b&gt;</translation>
+            <translation>Account ID</translation>
         </message>
         <message>
             <source>label.backupCodesInfo</source>
@@ -1668,7 +1601,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.closeButton</source>
-            <translation>I have saved everything — Close</translation>
+            <translation>I Have Saved Everything</translation>
         </message>
         <message>
             <source>label.dialogTitle</source>
@@ -1680,7 +1613,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.saveAsTxtButton</source>
-            <translation>Save all as .txt</translation>
+            <translation>Save as .txt</translation>
         </message>
         <message>
             <source>label.saveCredentialsDialogTitle</source>
@@ -1692,7 +1625,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.savedTitle</source>
-            <translation>Information</translation>
+            <translation>Saved</translation>
         </message>
         <message>
             <source>label.seedPhraseInfo</source>
@@ -1713,6 +1646,38 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>label.warningBanner</source>
             <translation>&lt;b&gt;⚠ Save these credentials now. They will NEVER be shown again.&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <source>label.newRecoveryTitle</source>
+            <translation>New recovery details</translation>
+        </message>
+        <message>
+            <source>label.newBackupCodesTitle</source>
+            <translation>Your new backup codes</translation>
+        </message>
+        <message>
+            <source>label.newBackupCodesWarning</source>
+            <translation>These are shown once and cannot be retrieved again. Save them now.</translation>
+        </message>
+        <message>
+            <source>label.newBackupCodesInfo</source>
+            <translation>Your previous backup codes no longer work. Each of these can be used once to recover your account, and recovering with one keeps your direct messages.</translation>
+        </message>
+        <message>
+            <source>fileExport.backupCodesHeader</source>
+            <translation>SynapSYS backup codes</translation>
+        </message>
+        <message>
+            <source>label.backupCodesSavedBody</source>
+            <translation>Your backup codes have been saved.</translation>
+        </message>
+        <message>
+            <source>label.saveBackupCodesDialogTitle</source>
+            <translation>Save Backup Codes</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Copy</translation>
         </message>
     </context>
     <context>
@@ -1956,7 +1921,7 @@ Open it in your browser?</translation>
     </context>
 
     <context>
-        <name>ForcePasswordChangeDialog</name>
+        <name>ForcePasswordPage</name>
         <message>
             <source>dialog.forcePasswordChange.title</source>
             <translation>Set your password</translation>
@@ -1979,7 +1944,7 @@ Open it in your browser?</translation>
         </message>
         <message>
             <source>button.setPassword</source>
-            <translation>Set password</translation>
+            <translation>Set Password</translation>
         </message>
         <message>
             <source>label.submitting</source>
@@ -1996,6 +1961,10 @@ Open it in your browser?</translation>
         <message>
             <source>errorMsg.passwordUnchanged</source>
             <translation>The new password has to differ from the one-time password.</translation>
+        </message>
+        <message>
+            <source>button.disconnect</source>
+            <translation>Disconnect</translation>
         </message>
     </context>
     <context>
@@ -2683,10 +2652,6 @@ Open it in your browser?</translation>
             <translation>Online</translation>
         </message>
         <message>
-            <source>tooltip.selfPanelDisconnect</source>
-            <translation>Disconnect</translation>
-        </message>
-        <message>
             <source>tooltip.selfPanelSettings</source>
             <translation>User Settings</translation>
         </message>
@@ -2780,6 +2745,10 @@ Open it in your browser?</translation>
         <message>
             <source>tooltip.serverSettings</source>
             <translation>Server Settings</translation>
+        </message>
+        <message>
+            <source>tooltip.disconnect</source>
+            <translation>Disconnect</translation>
         </message>
     </context>
 </TS>

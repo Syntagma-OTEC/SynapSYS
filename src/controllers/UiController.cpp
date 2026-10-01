@@ -190,10 +190,10 @@ void UiController::setupUiComponents() {
 
     connect(edit, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
 
-    // The ways out of the chat, from the sidebar: the settings of the account
-    // and of the server, and disconnecting.
+    // The ways out of the chat, from the sidebar: the account's settings from
+    // its panel, the server's and disconnecting from its header.
     connect(selfPanel_, &SelfPanel::settingsRequested, this, &UiController::editProfileActionTriggered);
-    connect(selfPanel_, &SelfPanel::disconnectRequested, this, &UiController::disconnectActionTriggered);
+    connect(serverHeader_, &ServerHeader::disconnectRequested, this, &UiController::disconnectActionTriggered);
     connect(serverHeader_, &ServerHeader::settingsRequested, this, &UiController::openServerSettings);
 }
 
@@ -284,6 +284,11 @@ void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mapping
     if (serverSettings_) serverSettings_->channels()->onSaved(mappings);
     channelModel->layoutChanged();
     ui->channelTree->expandAll();
+}
+
+void UiController::showRecoveryDetails(synapsys::ui::Page* page) {
+    if (synapsys::ui::Page* older = pages_->find(page->key())) pages_->close(older, true);
+    pages_->open(page);
 }
 
 void UiController::onChannelBatchFailed() {

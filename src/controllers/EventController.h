@@ -23,7 +23,6 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 
 using synapsys::model::User;
 using synapsys::model::Message;

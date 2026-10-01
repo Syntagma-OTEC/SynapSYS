@@ -3,8 +3,7 @@
 #include "src/ui/pages/LoginPage.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
-#include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
-#include "src/ui/components/dialogs/BackupCodesDialog.h"
+#include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QSignalBlocker>
 #include <QDebug>
@@ -168,21 +167,17 @@ void EventController::onRegisterSuccessful(
     login->registerForm()->clear();
     login->showSignIn(user.username());
 
-    // Deferred by one turn of the event loop. registerSuccessful has more than
-    // one slot on it, and exec() blocks here until the user closes the dialog,
-    // so everything wired after this one used to run minutes late. It is also
-    // the readyRead trap: a modal opened inside that handler stops the client
-    // reading the socket.
-    QMetaObject::invokeMethod(this, [this, accountId, backupCodes, mnemonic] {
-        RegistrationSuccessDialog dialog(accountId, backupCodes, mnemonic, mainWindow);
-        dialog.exec();
-        uiController->showAuthUI();
-    }, Qt::QueuedConnection);
+    // A page, which waits for nobody: the slots wired after this one run at
+    // once, and the socket goes on being read. It outlasts the login, so the
+    // codes stay up over the login page until they are saved.
+    uiController->showRecoveryDetails(new RecoveryDetailsPage(
+        RecoveryDetailsPage::Occasion::NewAccount, accountId, backupCodes, mnemonic));
+    uiController->showAuthUI();
 }
 
 void EventController::onBackupCodesRegenerated(const QStringList& backupCodes) {
-    BackupCodesDialog dialog(backupCodes, mainWindow);
-    dialog.exec();
+    uiController->showRecoveryDetails(new RecoveryDetailsPage(
+        RecoveryDetailsPage::Occasion::NewBackupCodes, QString(), backupCodes, QStringList()));
 }
 
 void EventController::onBackupCodeRegenerationFailed(const QString& error) {

@@ -4,8 +4,9 @@
  * @author SashexSRB
  *
  * Says which server the channels below belong to: its icon, or its initial
- * when it has none, and its name. For an account that may administer
- * anything on it, a gear at the right end opens the server's settings.
+ * when it has none, and its name. At its right end, leaving the server; and
+ * for an account that may administer anything on it, beside that, a gear
+ * that opens the server's settings.
  */
 
 #pragma once
@@ -50,18 +51,21 @@ signals:
     /** @brief The gear was clicked. */
     void settingsRequested();
 
+    /** @brief The disconnect button was clicked. */
+    void disconnectRequested();
+
 protected:
     /** @brief Paints the icon and the name. */
     void paintEvent(QPaintEvent* event) override;
 
-    /** @brief Keeps the gear at the right end. */
+    /** @brief Keeps the buttons at the right end. */
     void resizeEvent(QResizeEvent* event) override;
 
-    /** @brief Re-reads the gear's tooltip after a language switch. */
+    /** @brief Re-reads the buttons' tooltips after a language switch. */
     void changeEvent(QEvent* event) override;
 
 private:
-    /** @brief Re-reads the gear's tooltip. */
+    /** @brief Re-reads the buttons' tooltips. */
     void retranslate();
 
     QString name_;
@@ -69,4 +73,10 @@ private:
 
     /** @brief Opens the server's settings. */
     QToolButton* settings_ = nullptr;
+
+    /** @brief Disconnects from the server. */
+    QToolButton* disconnect_ = nullptr;
+
+    /** @brief Places the buttons, the gear only while it is shown. */
+    void placeButtons();
 };

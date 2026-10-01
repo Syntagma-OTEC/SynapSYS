@@ -6,8 +6,7 @@
  * The logged-in account at the foot of the left column: the account's
  * picture with its presence set into it, its name, and its custom status,
  * or the presence in words when there is none. A click opens the account's
- * own card. Two buttons at its right end open the user settings and
- * disconnect.
+ * own card. A gear at its right end opens the user settings.
  */
 
 #pragma once
@@ -50,9 +49,6 @@ signals:
     /** @brief The settings button was clicked. */
     void settingsRequested();
 
-    /** @brief The disconnect button was clicked. */
-    void disconnectRequested();
-
 protected:
     /** @brief Paints the picture, the name and the status. */
     void paintEvent(QPaintEvent* event) override;
@@ -69,21 +65,18 @@ protected:
     /** @brief Stops lighting it up. */
     void leaveEvent(QEvent* event) override;
 
-    /** @brief Re-reads the presence text and the buttons' tooltips after a language switch. */
+    /** @brief Re-reads the presence text and the button's tooltip after a language switch. */
     void changeEvent(QEvent* event) override;
 
-    /** @brief Keeps the buttons at the right end. */
+    /** @brief Keeps the button at the right end. */
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    /** @brief Re-reads the buttons' tooltips. */
+    /** @brief Re-reads the button's tooltip. */
     void retranslate();
 
     /** @brief Opens the user settings. */
     QToolButton* settings_ = nullptr;
-
-    /** @brief Disconnects. */
-    QToolButton* disconnect_ = nullptr;
 
     QString name_;
     QString avatar_;

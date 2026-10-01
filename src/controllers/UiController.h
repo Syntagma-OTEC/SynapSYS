@@ -52,7 +52,7 @@ class SidebarSwitch;
 class MainWindow;
 
 namespace synapsys::session { class ClientSession; }
-namespace synapsys::ui { class PageStack; }
+namespace synapsys::ui { class Page; class PageStack; }
 
 namespace synapsys::controller {
     /**
@@ -170,6 +170,15 @@ namespace synapsys::controller {
 
         /** @brief The server refused a channel batch; the settings page lets it be fixed. */
         void onChannelBatchFailed();
+
+        /**
+         * @brief Shows recovery details the one time they can be seen, over whatever is open.
+         *
+         * A newer set replaces one still shown, since it is what works now.
+         *
+         * @param page The page, which the page stack takes ownership of.
+         */
+        void showRecoveryDetails(synapsys::ui::Page* page);
 
         /**
          * @brief The server answered a role change; forwarded to the server settings if open.

@@ -18,6 +18,7 @@
 #include "src/ui/pages/SettingsPage.h"
 #include "src/ui/prompts/QtUserPrompts.h"
 #include "src/ui/pages/LoginPage.h"
+#include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/utils/Bip39.h"
@@ -177,6 +178,10 @@ private slots:
     void registerChecksBeforeSending();
     void recoveryChecksBeforeSending();
     void recoveryByPhraseChecksThePhrase();
+
+    void pageThatCannotBeClosedByTheUser();
+    void recoveryDetailsOutlastTheLogin();
+    void recoveryDetailsShowWhatTheyHave();
 
 private:
     /** @return The page the stack shows. */
@@ -1094,6 +1099,63 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
     QTest::mouseClick(submit, Qt::LeftButton);
     QCOMPARE(byPhrase.count(), 1);
     QCOMPARE(byPhrase.first().at(1).toStringList(), words);
+}
+
+void TestPages::pageThatCannotBeClosedByTheUser() {
+    auto* page = new TestPage("forcePassword");
+    page->setClosable(false);
+    pages->open(page);
+    QVERIFY(!page->findChild<QAbstractButton*>("pageClose")->isVisible());
+    QTest::keyClick(page->field, Qt::Key_Escape);
+    QCOMPARE(shown(), page);
+    // It closes itself once it has been dealt with.
+    page->requestClose();
+    QCOMPARE(shown(), chat);
+}
+
+void TestPages::recoveryDetailsOutlastTheLogin() {
+    const QStringList codes{ "AAAAA-11111", "BBBBB-22222", "CCCCC-33333", "DDDDD-44444" };
+    const QStringList words = synapsys::crypto::generateMnemonic();
+    auto* page = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewAccount, "ACCOUNT-ID-1", codes, words);
+    pages->open(page);
+    QVERIFY(!page->findChild<QAbstractButton*>("pageClose")->isVisible());
+    QTest::keyClick(page, Qt::Key_Escape);
+    QCOMPARE(shown(), page);
+
+    // The connection drops before anything is saved: the codes stay up.
+    pages->closeAll(Scope::Session);
+    pages->setBase(login);
+    QCOMPARE(shown(), page);
+
+    QPushButton* done = page->findChild<QPushButton*>("loginPrimary");
+    QVERIFY(done);
+    QTest::mouseClick(done, Qt::LeftButton);
+    QCOMPARE(shown(), login);
+}
+
+void TestPages::recoveryDetailsShowWhatTheyHave() {
+    const QStringList codes{ "AAAAA-11111", "BBBBB-22222", "CCCCC-33333" };
+    const QStringList words = synapsys::crypto::generateMnemonic();
+    auto values = [](QWidget* page) {
+        QStringList shown;
+        for (auto* l : page->findChildren<QLabel*>("recoveryValue")) shown << l->text();
+        return shown;
+    };
+
+    auto* all = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewAccount, "ACCOUNT-ID-1", codes, words);
+    QCOMPARE(values(all).size(), codes.size() + words.size());
+    QVERIFY(values(all).contains("AAAAA-11111"));
+    // The words numbered, so they are written down in order.
+    QVERIFY(values(all).contains(QStringLiteral(" 1. ") + words.first()));
+    QCOMPARE(all->findChild<QLabel*>("recoveryAccountId")->text(), QString("ACCOUNT-ID-1"));
+    delete all;
+
+    // Backup codes alone: no account id, no phrase.
+    auto* codesOnly = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewBackupCodes, QString(), codes, {});
+    QCOMPARE(values(codesOnly).size(), codes.size());
+    QVERIFY(!codesOnly->findChild<QLabel*>("recoveryAccountId"));
+    QCOMPARE(codesOnly->findChildren<QFrame*>("recoveryCard").size(), 1);
+    delete codesOnly;
 }
 
 QTEST_MAIN(TestPages)

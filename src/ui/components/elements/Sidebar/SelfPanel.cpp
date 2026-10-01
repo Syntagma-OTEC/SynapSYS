@@ -33,23 +33,16 @@ SelfPanel::SelfPanel(QWidget* parent) : QWidget(parent) {
     settings_ = new PanelButton(QStringLiteral(":/icons/assets/settings.svg"), QStringLiteral("text-bright"), this);
     settings_->setObjectName("selfPanelSettings");
     connect(settings_, &QToolButton::clicked, this, &SelfPanel::settingsRequested);
-    disconnect_ = new PanelButton(QStringLiteral(":/icons/assets/disconnect.svg"), QStringLiteral("danger"), this);
-    disconnect_->setObjectName("selfPanelDisconnect");
-    connect(disconnect_, &QToolButton::clicked, this, &SelfPanel::disconnectRequested);
     retranslate();
 }
 
 void SelfPanel::retranslate() {
     settings_->setToolTip(tr("tooltip.selfPanelSettings"));
     settings_->setAccessibleName(tr("tooltip.selfPanelSettings"));
-    disconnect_->setToolTip(tr("tooltip.selfPanelDisconnect"));
-    disconnect_->setAccessibleName(tr("tooltip.selfPanelDisconnect"));
 }
 
 void SelfPanel::resizeEvent(QResizeEvent* event) {
-    const int y = (height() - disconnect_->height()) / 2;
-    disconnect_->move(width() - kPad + 4 - disconnect_->width(), y);
-    settings_->move(disconnect_->x() - settings_->width(), y);
+    settings_->move(width() - kPad + 4 - settings_->width(), (height() - settings_->height()) / 2);
     QWidget::resizeEvent(event);
 }
 

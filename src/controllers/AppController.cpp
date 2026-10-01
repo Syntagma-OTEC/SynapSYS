@@ -2,10 +2,11 @@
 
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/ForcePasswordPage.h"
 #include "src/ui/pages/LoginPage.h"
 #include "src/ui/pages/PageStack.h"
+#include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -88,7 +89,7 @@ void AppController::connectSignals() {
 
     // A bootstrapped account (the owner, on the server's first run) can do
     // nothing until it has chosen a password. Queued, so identity provisioning
-    // from the same signal has already run by the time the dialog blocks.
+    // from the same signal has already run by the time the page opens.
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User& user) {
         if (user.mustChangePassword())
             QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
@@ -325,34 +326,33 @@ void AppController::onAccountDeleted() {
 }
 
 void AppController::showForcedPasswordChange(const User& user) {
-    auto* dialog = new ForcePasswordChangeDialog(QString::number(user.userId()), *socketManager, mainWindow);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    auto* page = new ForcePasswordPage(QString::number(user.userId()), *socketManager);
 
-    connect(dialog, &ForcePasswordChangeDialog::passwordChangeSubmitted,
+    connect(page, &ForcePasswordPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
     // The server made this account without a seed phrase or backup codes,
     // since only the client can hold either. Issued now, under the password
     // just chosen, and shown once like after a registration.
-    connect(dialog, &ForcePasswordChangeDialog::passwordSet,
+    connect(page, &ForcePasswordPage::passwordSet,
             socketManager, &SocketManager::sendRecoveryProvision);
     connect(messageController, &MessageController::updateSuccessful,
-            dialog, [dialog](const User&) { dialog->onUpdateSucceeded(); });
+            page, [page](const User&) { page->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,
-            dialog, &ForcePasswordChangeDialog::onUpdateFailed);
+            page, &ForcePasswordPage::onUpdateFailed);
     // Walking away from it is walking away from the session: the server will
     // refuse everything else anyway.
-    connect(dialog, &ForcePasswordChangeDialog::abandoned,
+    connect(page, &ForcePasswordPage::abandoned,
             this, &AppController::disconnectFromServer);
 
-    dialog->exec();
+    uiController->pages()->open(page);
 }
 
 void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic) {
     const QString accountId = session_->dmAccountId();
     dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
 
-    RegistrationSuccessDialog dialog(accountId, backupCodes, mnemonic, mainWindow);
-    dialog.exec();
+    uiController->showRecoveryDetails(new RecoveryDetailsPage(
+        RecoveryDetailsPage::Occasion::NewRecovery, accountId, backupCodes, mnemonic));
 }
 
 // --- DM conversation switch (cross-cutting: resets composer + typing first) ---

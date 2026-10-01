@@ -161,6 +161,12 @@ void Page::setContentMaximumWidth(int width) {
     main_->setMaximumWidth(mainWidthFor(width));
 }
 
+void Page::setClosable(bool closable) {
+    closable_ = closable;
+    close_->setVisible(closable);
+    closeHint_->setVisible(closable);
+}
+
 void Page::setNavigation(QWidget* navigation) {
     navigation->setParent(side_);
     side_->layout()->addWidget(navigation);
@@ -177,7 +183,7 @@ void Page::requestClose() {
 
 void Page::keyPressEvent(QKeyEvent* event) {
     if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) {
-        requestClose();
+        if (closable_) requestClose();
         event->accept();
         return;
     }

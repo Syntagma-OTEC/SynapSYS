@@ -27,6 +27,9 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
     settings_->setObjectName("serverHeaderSettings");
     settings_->hide();
     connect(settings_, &QToolButton::clicked, this, &ServerHeader::settingsRequested);
+    disconnect_ = new PanelButton(QStringLiteral(":/icons/assets/disconnect.svg"), QStringLiteral("danger"), this);
+    disconnect_->setObjectName("serverHeaderDisconnect");
+    connect(disconnect_, &QToolButton::clicked, this, &ServerHeader::disconnectRequested);
     retranslate();
 }
 
@@ -39,7 +42,14 @@ void ServerHeader::setServer(const QString& name, const QString& iconBase64) {
 
 void ServerHeader::setSettingsVisible(bool visible) {
     settings_->setVisible(visible);
+    placeButtons();
     update();
+}
+
+void ServerHeader::placeButtons() {
+    const int y = (height() - disconnect_->height()) / 2;
+    disconnect_->move(width() - kPad + 4 - disconnect_->width(), y);
+    settings_->move(disconnect_->x() - settings_->width(), y);
 }
 
 QSize ServerHeader::sizeHint() const {
@@ -59,7 +69,7 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     nameFont.setWeight(QFont::DemiBold);
     const QFontMetrics fm(nameFont);
     const int textX = iconRect.right() + 10;
-    const int right = settings_->isVisible() ? settings_->x() - 6 : width() - kPad;
+    const int right = (settings_->isVisibleTo(this) ? settings_->x() : disconnect_->x()) - 6;
     const int textW = std::max(0, right - textX);
     p.setFont(nameFont);
     p.setPen(palette().text().color());
@@ -68,7 +78,7 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
 }
 
 void ServerHeader::resizeEvent(QResizeEvent* event) {
-    settings_->move(width() - kPad + 4 - settings_->width(), (height() - settings_->height()) / 2);
+    placeButtons();
     QWidget::resizeEvent(event);
 }
 
@@ -80,4 +90,6 @@ void ServerHeader::changeEvent(QEvent* event) {
 void ServerHeader::retranslate() {
     settings_->setToolTip(tr("tooltip.serverSettings"));
     settings_->setAccessibleName(tr("tooltip.serverSettings"));
+    disconnect_->setToolTip(tr("tooltip.disconnect"));
+    disconnect_->setAccessibleName(tr("tooltip.disconnect"));
 }

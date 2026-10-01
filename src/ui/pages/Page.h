@@ -70,6 +70,16 @@ namespace synapsys::ui {
         void setContentMaximumWidth(int width);
 
         /**
+         * @brief Whether the user can close the page with Esc or the close button.
+         *
+         * false hides the button, for a page that has to be dealt with: it
+         * closes itself, through requestClose(), once it has been.
+         *
+         * @param closable true, the default, to let the user close it.
+         */
+        void setClosable(bool closable);
+
+        /**
          * @brief Puts a navigation column on a panel along the page's left side.
          * @param navigation The column, which the page takes ownership of.
          */
@@ -123,6 +133,9 @@ namespace synapsys::ui {
 
         /** @brief See scope(). */
         Scope scope_;
+
+        /** @brief See setClosable(). */
+        bool closable_ = true;
 
         /** @brief The panel on the left, holding the navigation if there is one. */
         QWidget* side_ = nullptr;

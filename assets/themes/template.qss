@@ -1262,3 +1262,44 @@ QPushButton[class="link"]:hover {
     color: @text-bright@;
     text-decoration: underline;
 }
+
+/* =====================
+   Recovery Details
+   ===================== */
+/* Shown once: the warning in the danger colour, each kind of secret on a
+   card of its own, the values in a fixed-width font. */
+QWidget#recoveryDetails {
+    background: transparent;
+}
+
+QLabel#recoveryWarning {
+    color: @danger@;
+}
+
+QFrame#recoveryCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QFrame#recoveryCard QLabel {
+    background: transparent;
+}
+
+QLabel#recoveryCardHeading {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+QLabel#recoveryValue,
+QLabel#recoveryAccountId {
+    color: @text-bright@;
+}
+
+QLabel#recoveryAccountId {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
