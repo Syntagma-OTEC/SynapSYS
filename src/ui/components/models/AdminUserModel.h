@@ -1,6 +1,6 @@
 /**
  * @file AdminUserModel.h
- * @brief List model over the roster, for the manage-users dialog.
+ * @brief List model over the roster, for the Members section of the server settings.
  * @author SashexSRB
  */
 
@@ -16,7 +16,7 @@
 
 /**
  * @struct AdminUserEntry
- * @brief One account as the manage-users dialog shows it.
+ * @brief One account as the Members section shows it.
  */
 struct AdminUserEntry {
     qint64      userId = 0;      ///< The account's identifier.

@@ -80,6 +80,8 @@ void EventController::connectSignals() {
             this, &EventController::onServerBroadcastReceived);
     connect(messageController, &MessageController::channelMappingsReceived,
             this, &EventController::onChannelMappingsReceived);
+    connect(messageController, &MessageController::channelBatchFailed,
+            uiController, &UiController::onChannelBatchFailed);
     connect(messageController, &MessageController::channelsLoaded,
             this, &EventController::onChannelsLoaded);
     connect(messageController, &MessageController::recoverySuccessful,
@@ -138,7 +140,7 @@ void EventController::applyIdentityToUi(const User& user) {
     uiController->getMessageModel()->setOwnUserId(static_cast<quint64>(user.userId()));
     uiController->getMessageModel()->setOwnRoles(user.roles());
 
-    uiController->updateAdminMenu();
+    uiController->updateAdminAccess();
 
     // The delegate's copies are read while painting and setting them marks
     // nothing dirty, so visible rows need an explicit repaint.
@@ -251,7 +253,7 @@ void EventController::onUserListUpdated(const QJsonObject& obj) {
 
 void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
     // The roster already carries our current roles, so reading them here is
-    // what makes a role taken away close the Administration menu before a
+    // what makes a role taken away close the server settings before a
     // reconnect. The channel tree follows on its own: the server re-sends it.
     const qint64 ownUserId = session_->user().userId();
     if (ownUserId == 0) return;
@@ -275,7 +277,7 @@ void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
             session_->setUser(updated);
             applyIdentityToUi(updated);
 
-            qDebug() << "Roles changed to" << held << "- administration menu updated.";
+            qDebug() << "Roles changed to" << held << "- server settings access updated.";
             return;
         }
     }
@@ -319,18 +321,7 @@ void EventController::onServerBroadcastReceived(const QString& msg) {
 void EventController::onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings) {
     qDebug() << "EventController received channelMappings:" << mappings.size();
 
-    if (!uiController->channelManagerDialog) {
-        qWarning() << "No active channel manager dialog to apply mappings";
-        return;
-    }
-
-    uiController->channelManagerDialog->applyServerIdMappings(mappings);
-    uiController->channelManagerDialog->close();
-    uiController->channelManagerDialog->deleteLater();
-    uiController->channelManagerDialog = nullptr;
-    uiController->getChannelModel()->layoutChanged();
-
-    qDebug() << "Mappings applied to channel manager dialog.";
+    uiController->onChannelBatchApplied(mappings);
 }
 
 void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {

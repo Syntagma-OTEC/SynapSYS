@@ -309,6 +309,9 @@ namespace synapsys::controller {
          */
         void channelMappingsReceived(const QHash<QString, uint64_t>& mappings);
 
+        /** @brief The server refused a batch of channel changes. */
+        void channelBatchFailed();
+
         /**
          * @brief The channel structure arrived.
          * @param channelsArray Categories and channels, as sent.

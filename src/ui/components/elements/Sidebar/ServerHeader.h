@@ -1,0 +1,72 @@
+/**
+ * @file ServerHeader.h
+ * @brief The server's name at the top of the left column, with the way into its settings.
+ * @author SashexSRB
+ *
+ * Says which server the channels below belong to: its icon, or its initial
+ * when it has none, and its name. For an account that may administer
+ * anything on it, a gear at the right end opens the server's settings.
+ */
+
+#pragma once
+
+#include <QWidget>
+
+class QToolButton;
+
+/**
+ * @class ServerHeader
+ * @brief Shows the connected server, and offers its settings to those who may change them.
+ */
+class ServerHeader : public QWidget {
+    Q_OBJECT
+public:
+    /**
+     * @brief Builds an empty header, its gear hidden.
+     * @param parent Parent widget.
+     */
+    explicit ServerHeader(QWidget* parent = nullptr);
+
+    /**
+     * @brief Shows a server.
+     * @param name Its name.
+     * @param iconBase64 Its icon as base64; empty for its initial instead.
+     */
+    void setServer(const QString& name, const QString& iconBase64);
+
+    /** @return The server's name. */
+    QString name() const { return name_; }
+
+    /**
+     * @brief Shows or hides the gear.
+     * @param visible true while the account may administer something.
+     */
+    void setSettingsVisible(bool visible);
+
+    /** @return The height of one line of name, with the panel's padding. */
+    QSize sizeHint() const override;
+
+signals:
+    /** @brief The gear was clicked. */
+    void settingsRequested();
+
+protected:
+    /** @brief Paints the icon and the name. */
+    void paintEvent(QPaintEvent* event) override;
+
+    /** @brief Keeps the gear at the right end. */
+    void resizeEvent(QResizeEvent* event) override;
+
+    /** @brief Re-reads the gear's tooltip after a language switch. */
+    void changeEvent(QEvent* event) override;
+
+private:
+    /** @brief Re-reads the gear's tooltip. */
+    void retranslate();
+
+    QString name_;
+    QString icon_;
+
+    /** @brief Opens the server's settings. */
+    QToolButton* settings_ = nullptr;
+};

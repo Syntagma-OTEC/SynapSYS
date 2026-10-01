@@ -84,6 +84,7 @@ int SettingsPage::addSection(QWidget* content, const QString& title) {
     navLayout_->addWidget(entry);
     sections_.append(entry);
     titles_.append(title);
+    listed_.append(true);
 
     if (current_ < 0) setCurrentSection(section);
     return section;
@@ -117,8 +118,29 @@ void SettingsPage::setSectionTitle(int section, const QString& title) {
     if (section == current_) setTitle(title);
 }
 
+void SettingsPage::setSectionVisible(int section, bool visible) {
+    if (section < 0 || section >= sections_.size() || listed_[section] == visible) return;
+    listed_[section] = visible;
+    sections_[section]->setVisible(visible);
+    if (visible || section != current_) return;
+    for (int other = 0; other < sections_.size(); ++other) {
+        if (listed_[other]) {
+            setCurrentSection(other);
+            return;
+        }
+    }
+}
+
+bool SettingsPage::isSectionVisible(int section) const {
+    return section >= 0 && section < listed_.size() && listed_[section];
+}
+
+bool SettingsPage::hasVisibleSection() const {
+    return listed_.contains(true);
+}
+
 void SettingsPage::setCurrentSection(int section) {
-    if (section < 0 || section >= sections_.size()) return;
+    if (section < 0 || section >= sections_.size() || !listed_[section]) return;
     sections_[section]->setChecked(true);
     setTitle(titles_[section]);
     if (section == current_) return;

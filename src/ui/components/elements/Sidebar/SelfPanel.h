@@ -6,8 +6,8 @@
  * The logged-in account at the foot of the left column: the account's
  * picture with its presence set into it, its name, and its custom status,
  * or the presence in words when there is none. A click opens the account's
- * own card, which leads on to the profile. A button at its right end
- * disconnects.
+ * own card. Two buttons at its right end open the user settings and
+ * disconnect.
  */
 
 #pragma once
@@ -47,6 +47,9 @@ signals:
      */
     void clicked(const QRect& globalRect);
 
+    /** @brief The settings button was clicked. */
+    void settingsRequested();
+
     /** @brief The disconnect button was clicked. */
     void disconnectRequested();
 
@@ -66,18 +69,18 @@ protected:
     /** @brief Stops lighting it up. */
     void leaveEvent(QEvent* event) override;
 
-    /** @brief Re-reads the presence text and the button's tooltip after a language switch. */
+    /** @brief Re-reads the presence text and the buttons' tooltips after a language switch. */
     void changeEvent(QEvent* event) override;
 
-    /** @brief Keeps the disconnect button at the right end. */
+    /** @brief Keeps the buttons at the right end. */
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    /** @brief Draws the button's icon in the theme's colours, muted and, when pointed at, the danger colour. */
-    void refreshDisconnectIcon();
-
-    /** @brief Re-reads the button's tooltip. */
+    /** @brief Re-reads the buttons' tooltips. */
     void retranslate();
+
+    /** @brief Opens the user settings. */
+    QToolButton* settings_ = nullptr;
 
     /** @brief Disconnects. */
     QToolButton* disconnect_ = nullptr;

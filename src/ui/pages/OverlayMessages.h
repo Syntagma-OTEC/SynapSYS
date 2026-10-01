@@ -1,11 +1,11 @@
 /**
  * @file OverlayMessages.h
- * @brief Notices and yes-or-no questions in an overlay, instead of a message box window.
+ * @brief Notices, yes-or-no questions and short answers in an overlay, instead of a window.
  * @author SashexSRB
  *
- * The same QMessageBox as before, shown over the window it concerns. Neither
- * function waits: a notice is simply shown, and what a question leads to runs
- * when it is answered yes.
+ * The same QMessageBox and QInputDialog as before, shown over the window they
+ * concern. None of these waits: a notice is simply shown, and what a question
+ * leads to runs when it is answered.
  */
 
 #pragma once
@@ -40,5 +40,20 @@ namespace synapsys::ui {
      * @param onYes What to do if the answer is yes.
      */
     void askToConfirm(QWidget* over, const QString& title, const QString& body, std::function<void()> onYes);
+
+    /**
+     * @brief Asks for one line of text, as a name.
+     *
+     * Esc or a click beside it cancels, and nothing runs.
+     *
+     * @param over Any widget of the window it concerns; if it is gone by the
+     *        time the answer comes, nothing runs.
+     * @param title Its heading, already translated.
+     * @param label What to type, already translated.
+     * @param initial The text it starts with.
+     * @param onOk What to do with the text, if it is given.
+     */
+    void askForText(QWidget* over, const QString& title, const QString& label, const QString& initial,
+                    std::function<void(const QString&)> onOk);
 
 }

@@ -12,17 +12,23 @@
 #include "ui_mainwindow.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
+#include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/PageStack.h"
+#include "src/ui/pages/ServerSettingsPage.h"
+#include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/pages/server/InvitesSection.h"
+#include "src/ui/pages/server/RolesSection.h"
 #include <QClipboard>
 #include <QUrl>
 #include <QDesktopServices>
 #include <QDebug>
 #include <QInputDialog>
+#include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
-
 
 #include <QTimer>
 
@@ -48,8 +54,6 @@ UiController::~UiController() {
 
 void UiController::setupUiComponents() {
     ui->setupUi(mainWindow);
-
-    ui->menubar->hide();
 
     auto msgDelegate = new UiMessageDelegate(this);
 
@@ -149,14 +153,6 @@ void UiController::setupUiComponents() {
             this, &UiController::onMemberClicked);
 
     adminUserModel = new AdminUserModel(this);
-    connect(ui->actionManageUsers, &QAction::triggered, this, &UiController::openManageUsersDialog);
-
-    // Not in the .ui: the two newer administration actions are added here so
-    // the form stays as Designer left it.
-    actionManageRoles_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "label.actionManageRoles"));
-    actionCreateInvite_ = ui->menuAdministration->addAction(QCoreApplication::translate("UiController", "label.actionCreateInvite"));
-    connect(actionManageRoles_, &QAction::triggered, this, &UiController::openRolesDialog);
-    connect(actionCreateInvite_, &QAction::triggered, this, &UiController::openInviteDialog);
 
     mainWindow->setMinimumSize(1280, 720);
     mainWindow->resize(1280, 720);
@@ -180,37 +176,31 @@ void UiController::setupUiComponents() {
     stackedWidget->setCurrentWidget(pgLogin);
     // After the two pages it switches between, so it is gone before any page it opens.
     pages_ = new synapsys::ui::PageStack(stackedWidget);
-    ui->actionDisconnect->setEnabled(false);
-    ui->actionChangeProfile->setEnabled(false);
-
-    ui->menuAdministration->menuAction()->setVisible(false);
-    ui->actionManageChannels->setEnabled(false);
-    ui->actionManageUsers->setEnabled(false);
 
     connect(ui->btnLogin, &QPushButton::clicked, this, &UiController::loginButtonClicked);
     connect(ui->btnRegister, &QPushButton::clicked, this, &UiController::registerButtonClicked);
-    connect(ui->actionDisconnect, &QAction::triggered, this, &UiController::disconnectActionTriggered);
-    connect(ui->actionChangeProfile, &QAction::triggered, this, &UiController::editProfileActionTriggered);
     auto* edit = qobject_cast<DynQTextEdit*>(ui->inputMessage);
     Q_ASSERT(edit);
 
     connect(edit, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
-    connect(ui->actionManageChannels, &QAction::triggered, this, &UiController::setupChannelManager);
 
-    // Theme and language are chosen in the profile dialog; the menu only
-    // has to follow a switch made there.
+    // The language is chosen in the user settings; the sidebar's tabs follow
+    // a switch made there.
     if (translationManager)
         connect(translationManager, &TranslationManager::languageChanged,
                 this, &UiController::onActiveLanguageChanged, Qt::UniqueConnection);
 
-    // Leaving the chat is also at the foot of the left column, beside who is logged in.
+    // The ways out of the chat, from the sidebar: the settings of the account
+    // and of the server, and disconnecting.
+    connect(selfPanel_, &SelfPanel::settingsRequested, this, &UiController::editProfileActionTriggered);
     connect(selfPanel_, &SelfPanel::disconnectRequested, this, &UiController::disconnectActionTriggered);
+    connect(serverHeader_, &ServerHeader::settingsRequested, this, &UiController::openServerSettings);
 }
 
 void UiController::setSession(session::ClientSession* session) {
     session_ = session;
-    connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminMenu);
-    connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminMenu);
+    connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminAccess);
+    connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::userChanged, selfPanel_, &SelfPanel::setUser);
     // Opening a conversation from anywhere, a member's card included, brings its list up.
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this](const QString& peer) {
@@ -223,6 +213,7 @@ void UiController::setupSidebar() {
     column->removeWidget(ui->channelTree);
     column->removeWidget(ui->dmConversationsView);
 
+    serverHeader_ = new ServerHeader(ui->pgChat);
     sidebarSwitch_ = new SidebarSwitch(ui->pgChat);
     sidebarPages_ = new QStackedWidget(ui->pgChat);
     sidebarPages_->setObjectName("sidebarPages");
@@ -232,13 +223,14 @@ void UiController::setupSidebar() {
 
     // As wide as the channel tree always was.
     const int width = ui->channelTree->maximumWidth();
-    for (QWidget* w : std::initializer_list<QWidget*>{ sidebarSwitch_, sidebarPages_, selfPanel_ }) {
+    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_ }) {
         w->setMaximumWidth(width);
         w->setSizePolicy(QSizePolicy::Fixed, w->sizePolicy().verticalPolicy());
     }
     sidebarPages_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     ui->dmConversationsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 
+    column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);
     column->addWidget(sidebarPages_, 1);
     column->addWidget(selfPanel_);
@@ -276,44 +268,61 @@ void UiController::showOwnCard(const QRect& anchor) {
     memberCard()->showFor(info, anchor, MemberCard::Placement::Above);
 }
 
-void UiController::updateAdminMenu() {
+void UiController::updateAdminAccess() {
     using namespace model;
-    // Each action follows the permission the server checks for it; the menu
-    // shows when any of them does.
+    // The same permissions the server settings page lists its sections by.
     const bool in = session_ && session_->isAuthenticated();
-    const bool channels = in && (session_->can(ManageChannels) || session_->can(ManagePermissions));
-    const bool users    = in && (session_->can(KickMembers) || session_->can(BanMembers) || session_->can(DeleteAccounts)
-                                 || session_->can(ManageRoles) || session_->can(ViewAccountIds));
-    const bool roles    = in && session_->can(ManageRoles);
-    const bool invites  = in && session_->can(CreateInvites);
-    const bool any      = channels || users || roles || invites;
+    const bool any = in && (session_->can(ManageChannels) || session_->can(ManagePermissions)
+                            || session_->can(KickMembers) || session_->can(BanMembers) || session_->can(DeleteAccounts)
+                            || session_->can(ManageRoles) || session_->can(ViewAccountIds) || session_->can(CreateInvites));
+    serverHeader_->setSettingsVisible(any);
 
-    ui->menuAdministration->menuAction()->setVisible(any);
+    // An open page follows the change; with nothing left to show, it closes.
+    if (serverSettings_ && !serverSettings_->updatePermissions()) pages_->close(serverSettings_, true);
+}
 
-    ui->actionManageChannels->setVisible(channels);
-    ui->actionManageChannels->setEnabled(channels);
+void UiController::setServerIdentity(const QString& name, const QString& iconBase64) {
+    serverHeader_->setServer(name, iconBase64);
+    if (serverSettings_) serverSettings_->setServerName(name);
+}
 
-    ui->actionManageUsers->setVisible(users);
-    ui->actionManageUsers->setEnabled(users);
-
-    actionManageRoles_->setVisible(roles);
-    actionManageRoles_->setEnabled(roles);
-    actionCreateInvite_->setVisible(invites);
-    actionCreateInvite_->setEnabled(invites);
-
+void UiController::openServerSettings() {
+    if (pages_->raise(ServerSettingsPage::pageKey())) return;
+    auto* page = new ServerSettingsPage(serverHeader_->name(), channelModel, adminUserModel, session_);
+    if (!page->hasVisibleSection()) {
+        delete page;
+        return;
+    }
+    connect(page, &ServerSettingsPage::requestChannelUpdate, this, &UiController::requestChannelUpdate);
+    connect(page, &ServerSettingsPage::requestRoleManage, this, &UiController::requestRoleManage);
+    connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
+    connect(page, &ServerSettingsPage::requestInvite, this, &UiController::requestInviteCreate);
+    serverSettings_ = page;
+    pages_->open(page);
 }
 
 void UiController::onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
-    if (rolesDialog_) rolesDialog_->onManageResult(success, action, roleId, error);
-    else if (!success) QMessageBox::warning(mainWindow, QCoreApplication::translate("UiController", "messageBox.roleChangeFailed.title"), error);
+    if (serverSettings_) serverSettings_->roles()->onManageResult(success, action, roleId, error);
+    else if (!success) synapsys::ui::showNotice(mainWindow, QMessageBox::Warning,
+                                                QCoreApplication::translate("UiController", "messageBox.roleChangeFailed.title"), error);
 }
 
 void UiController::onInviteCreated(const QString& code, const QString& expiresAt) {
-    if (inviteDialog_) inviteDialog_->onInviteCreated(code, expiresAt);
+    if (serverSettings_) serverSettings_->invites()->onInviteCreated(code, expiresAt);
 }
 
 void UiController::onInviteCreateFailed(const QString& error) {
-    if (inviteDialog_) inviteDialog_->onInviteFailed(error);
+    if (serverSettings_) serverSettings_->invites()->onInviteFailed(error);
+}
+
+void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mappings) {
+    if (serverSettings_) serverSettings_->channels()->onSaved(mappings);
+    channelModel->layoutChanged();
+    ui->channelTree->expandAll();
+}
+
+void UiController::onChannelBatchFailed() {
+    if (serverSettings_) serverSettings_->channels()->onSaveFailed();
 }
 
 void UiController::onImagesStored() {
@@ -345,10 +354,6 @@ QStandardItemModel* UiController::getChannelModel() const { return channelModel;
 
 void UiController::showChatUI() {
     pages_->setBase(pgChat);
-    ui->actionDisconnect->setEnabled(true);
-    ui->actionEditConnection->setEnabled(false);
-    ui->actionChangeProfile->setEnabled(true);
-    ui->menubar->show();
 
     if(!emojiPicker) {
         emojiPicker = new EmojiPicker(mainWindow);
@@ -359,26 +364,15 @@ void UiController::showChatUI() {
 }
 
 void UiController::showAuthUI() {
-    ui->menuAdministration->menuAction()->setVisible(false);
-    ui->actionManageChannels->setEnabled(false);
-    ui->actionManageUsers->setEnabled(false);
-    actionManageRoles_->setEnabled(false);
-    actionCreateInvite_->setEnabled(false);
+    serverHeader_->setSettingsVisible(false);
 
-    // Dialogs, pages and overlays that act on the server are for this login only.
-    for (QDialog* d : std::initializer_list<QDialog*>{ manageUsersDialog, rolesDialog_, inviteDialog_, channelManagerDialog })
-        if (d) d->close();
+    // Pages and overlays that act on the server are for this login only.
     pages_->closeAll(synapsys::ui::Scope::Session);
     synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);
     if (memberCard_) memberCard_->hide();
     sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
 
     pages_->setBase(pgLogin);
-    ui->actionDisconnect->setEnabled(false);
-    ui->actionEditConnection->setEnabled(true);
-    ui->actionChangeProfile->setEnabled(false);
-
-    ui->menubar->hide();
 
     if (emojiPicker) {
         emojiPicker->hide();
@@ -403,32 +397,6 @@ void UiController::handleEmojiButton(QWidget* anchor) {
     emojiPicker->move(global);
     emojiPicker->show();
     emojiPicker->raise();
-}
-
-
-void UiController::setupChannelManager() {
-    if (channelManagerDialog && !channelManagerDialog->isHidden()) {
-        channelManagerDialog->raise();
-        channelManagerDialog->activateWindow();
-        return;
-    }
-
-    if (channelManagerDialog) {
-        channelManagerDialog->deleteLater();
-        channelManagerDialog = nullptr;
-    }
-
-    channelManagerDialog = new ChannelManagerDialog(getChannelModel(), session_, mainWindow);
-
-    connect(channelManagerDialog, &ChannelManagerDialog::requestChannelUpdate, this, &UiController::requestChannelUpdate);
-
-    channelManagerDialog->exec();
-
-    int result = channelManagerDialog ? channelManagerDialog->result() : QDialog::Rejected;
-
-    if (result == QDialog::Accepted) {
-        ui->channelTree->expandAll();
-    }
 }
 
 void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif) {
@@ -536,38 +504,6 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
         menu.exec(ui->listMessages->viewport()->mapToGlobal(pos));
 }
 
-void UiController::openManageUsersDialog() {
-    if (manageUsersDialog) {
-        manageUsersDialog->raise();
-        manageUsersDialog->activateWindow();
-        return;
-    }
-
-    manageUsersDialog = new ManageUsersDialog(adminUserModel, session_, mainWindow);
-    manageUsersDialog->setAttribute(Qt::WA_DeleteOnClose);
-
-    connect(manageUsersDialog, &ManageUsersDialog::requestUserAction, this, &UiController::requestUserManagementAction);
-    connect(manageUsersDialog, &QObject::destroyed, this, [this]() {
-        manageUsersDialog = nullptr;
-    });
-
-    manageUsersDialog->show();
-}
-
-void UiController::openRolesDialog() {
-    if (rolesDialog_) {
-        rolesDialog_->raise();
-        rolesDialog_->activateWindow();
-        return;
-    }
-
-    rolesDialog_ = new RolesDialog(session_, mainWindow);
-    rolesDialog_->setAttribute(Qt::WA_DeleteOnClose);
-    connect(rolesDialog_, &RolesDialog::requestRoleManage, this, &UiController::requestRoleManage);
-    connect(rolesDialog_, &QObject::destroyed, this, [this] { rolesDialog_ = nullptr; });
-    rolesDialog_->show();
-}
-
 void UiController::saveFileAttachment(const QModelIndex& index, int fileIndex) {
     const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
     if (fileIndex < 0 || fileIndex >= files.size()) return;
@@ -586,27 +522,8 @@ void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) 
     player->show();
 }
 
-void UiController::openInviteDialog() {
-    if (inviteDialog_) {
-        inviteDialog_->raise();
-        inviteDialog_->activateWindow();
-        return;
-    }
-
-    inviteDialog_ = new InviteDialog(mainWindow);
-    inviteDialog_->setAttribute(Qt::WA_DeleteOnClose);
-    connect(inviteDialog_, &InviteDialog::requestInvite, this, &UiController::requestInviteCreate);
-    connect(inviteDialog_, &QObject::destroyed, this, [this] { inviteDialog_ = nullptr; });
-    inviteDialog_->show();
-}
-
-
 void UiController::onActiveLanguageChanged(const QString& code) {
     Q_UNUSED(code)
-    // retranslateUi covers what Designer made; the actions added in code
-    // are re-read here so a language switch reaches the whole menu.
-    actionManageRoles_->setText(QCoreApplication::translate("UiController", "label.actionManageRoles"));
-    actionCreateInvite_->setText(QCoreApplication::translate("UiController", "label.actionCreateInvite"));
     sidebarSwitch_->retranslate();
 }
 

@@ -1,0 +1,65 @@
+#include "ServerSettingsPage.h"
+
+#include "src/model/Role.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/pages/server/InvitesSection.h"
+#include "src/ui/pages/server/MembersSection.h"
+#include "src/ui/pages/server/RolesSection.h"
+
+using namespace synapsys::model;
+
+ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemModel* channels, AdminUserModel* members,
+                                       synapsys::session::ClientSession* session, QWidget* parent)
+    : SettingsPage(pageKey(), synapsys::ui::Scope::Session, parent), session_(session) {
+    channels_ = new ChannelsSection(channels, session_);
+    roles_    = new RolesSection(session_);
+    members_  = new MembersSection(members, session_);
+    invites_  = new InvitesSection;
+
+    heading_         = addHeading(serverName);
+    channelsSection_ = addSection(channels_, tr("label.navChannels"));
+    rolesSection_    = addSection(roles_, tr("label.navRoles"));
+    membersSection_  = addSection(members_, tr("label.navMembers"));
+    invitesSection_  = addSection(invites_, tr("label.navInvites"));
+
+    connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
+    connect(roles_, &RolesSection::requestRoleManage, this, &ServerSettingsPage::requestRoleManage);
+    connect(members_, &MembersSection::requestUserAction, this, &ServerSettingsPage::requestUserAction);
+    connect(invites_, &InvitesSection::requestInvite, this, &ServerSettingsPage::requestInvite);
+
+    updatePermissions();
+}
+
+bool ServerSettingsPage::updatePermissions() {
+    // The same permissions the server checks for what each section sends.
+    const bool in = session_ && session_->isAuthenticated();
+    setSectionVisible(channelsSection_, in && (session_->can(ManageChannels) || session_->can(ManagePermissions)));
+    setSectionVisible(rolesSection_, in && session_->can(ManageRoles));
+    setSectionVisible(membersSection_, in && (session_->can(KickMembers) || session_->can(BanMembers)
+                                              || session_->can(DeleteAccounts) || session_->can(ManageRoles)
+                                              || session_->can(ViewAccountIds)));
+    setSectionVisible(invitesSection_, in && session_->can(CreateInvites));
+    return hasVisibleSection();
+}
+
+void ServerSettingsPage::setServerName(const QString& serverName) {
+    setHeadingText(heading_, serverName);
+}
+
+bool ServerSettingsPage::canClose() {
+    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges())) return true;
+    synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {
+        leaveConfirmed_ = true;
+        requestClose();
+    });
+    return false;
+}
+
+void ServerSettingsPage::retranslate() {
+    setSectionTitle(channelsSection_, tr("label.navChannels"));
+    setSectionTitle(rolesSection_, tr("label.navRoles"));
+    setSectionTitle(membersSection_, tr("label.navMembers"));
+    setSectionTitle(invitesSection_, tr("label.navInvites"));
+}

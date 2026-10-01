@@ -9,7 +9,7 @@
  * name, the bio, and the roles as chips that wrap.
  *
  * A plain widget, so it can float beside the members list as a popup or
- * sit inside the profile dialog as a live preview of one's own card.
+ * sit inside the user settings as a live preview of one's own card.
  */
 
 #pragma once

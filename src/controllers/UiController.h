@@ -15,15 +15,14 @@
 #include "src/utils/MessageMarkup.h"
 
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
-#include "src/ui/components/dialogs/ChannelManagerDialog.h"
+#include <QJsonObject>
 #include <QMainWindow>
+#include <QPointer>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include "src/model/User.h"
-#include "src/ui/components/dialogs/ManageUsersDialog.h"
-#include "src/ui/components/dialogs/RolesDialog.h"
-#include "src/ui/components/dialogs/InviteDialog.h"
 #include "src/ui/components/elements/MemberCard/MemberCard.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
@@ -42,6 +41,8 @@ QT_END_NAMESPACE
 
 class EmojiPicker;
 class SelfPanel;
+class ServerHeader;
+class ServerSettingsPage;
 class SidebarSwitch;
 class MainWindow;
 
@@ -116,7 +117,7 @@ namespace synapsys::controller {
         QStandardItemModel* getChannelModel() const;
 
         /**
-         * @brief The model backing the manage-users dialog.
+         * @brief The model backing the server settings' Members section.
          * @return The model, owned here.
          */
         AdminUserModel* getAdminUserModel() const { return adminUserModel; }
@@ -145,19 +146,27 @@ namespace synapsys::controller {
          */
         void setSession(session::ClientSession* session);
 
+        /** @brief Offers the server settings as far as the session's permissions allow. */
+        void updateAdminAccess();
+
         /**
-         * @brief Pointer to the currently active channel manager dialog.
-         *
-         * This dialog is created when administrators manage channel
-         * structures and destroyed when no longer needed.
+         * @brief Shows which server is connected, at the top of the left column.
+         * @param name Its name.
+         * @param iconBase64 Its icon as base64; empty for none.
          */
-        ChannelManagerDialog* channelManagerDialog = nullptr;
-
-        /** @brief Shows and enables the administrative actions the session's permissions allow. */
-        void updateAdminMenu();
+        void setServerIdentity(const QString& name, const QString& iconBase64);
 
         /**
-         * @brief The server answered a role change; forwarded to the roles dialog if open.
+         * @brief The server applied a channel batch; the open settings page takes its new ids.
+         * @param mappings Temporary ids to the ones the server gave them.
+         */
+        void onChannelBatchApplied(const QHash<QString, uint64_t>& mappings);
+
+        /** @brief The server refused a channel batch; the settings page lets it be fixed. */
+        void onChannelBatchFailed();
+
+        /**
+         * @brief The server answered a role change; forwarded to the server settings if open.
          * @param success Whether it was applied.
          * @param action Which change.
          * @param roleId The role concerned.
@@ -166,7 +175,7 @@ namespace synapsys::controller {
         void onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
 
         /**
-         * @brief The server minted an invite; shown in the invite dialog if open.
+         * @brief The server minted an invite; shown in the server settings if open.
          * @param code The code.
          * @param expiresAt When it stops working.
          */
@@ -214,10 +223,10 @@ namespace synapsys::controller {
         /** @brief The register button was clicked. */
         void registerButtonClicked();
 
-        /** @brief The disconnect action was triggered. */
+        /** @brief Disconnecting was asked for, from the sidebar. */
         void disconnectActionTriggered();
 
-        /** @brief The profile editing action was triggered. */
+        /** @brief The user settings were asked for, from the sidebar or the account's own card. */
         void editProfileActionTriggered();
 
         /**
@@ -348,17 +357,11 @@ namespace synapsys::controller {
         /** @brief The session, for permissions; null until setSession(). */
         session::ClientSession* session_ = nullptr;
 
-        /** @brief Opens the role editor. */
-        QAction* actionManageRoles_ = nullptr;
+        /** @brief The server's name and settings, at the top of the left column. */
+        ServerHeader* serverHeader_ = nullptr;
 
-        /** @brief Opens the invite dialog. */
-        QAction* actionCreateInvite_ = nullptr;
-
-        /** @brief The roles dialog, created on first use. */
-        RolesDialog* rolesDialog_ = nullptr;
-
-        /** @brief The invite dialog, created on first use. */
-        InviteDialog* inviteDialog_ = nullptr;
+        /** @brief The server settings page while it is open. */
+        QPointer<ServerSettingsPage> serverSettings_;
 
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;
@@ -373,11 +376,10 @@ namespace synapsys::controller {
         SelfPanel* selfPanel_ = nullptr;
 
         /**
-         * @brief Puts the switch above the channel tree and the conversation
-         *        list, and the profile panel under them.
+         * @brief Puts the server's header and the switch above the channel tree
+         *        and the conversation list, and the profile panel under them.
          *
-         * Done in code, like the menu actions added here, so the form stays as
-         * Designer left it.
+         * Done in code, so the form stays as Designer left it.
          */
         void setupSidebar();
 
@@ -390,14 +392,11 @@ namespace synapsys::controller {
          */
         void showOwnCard(const QRect& anchor);
 
-        /** @brief Model backing the manage-users dialog. */
+        /** @brief Model backing the server settings' Members section. */
         AdminUserModel* adminUserModel = nullptr;
 
         /** @brief User id of the logged-in account. */
         qint64 currentUserId_ = 0;
-
-        /** @brief The manage-users dialog, created on first use. */
-        ManageUsersDialog* manageUsersDialog = nullptr;
 
 
         /** @brief True while the message view shows selection checkboxes. */
@@ -418,9 +417,6 @@ namespace synapsys::controller {
          */
         void handleEmojiButton(QWidget* anchor);
 
-        /** @brief Opens the channel manager dialog. */
-        void setupChannelManager();
-
         /**
          * @brief Opens the message view's context menu.
          * @param pos Where the menu was asked for, in view coordinates.
@@ -433,11 +429,8 @@ namespace synapsys::controller {
          */
         void toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif);
 
-        /** @brief Opens the manage-users dialog. */
-        void openManageUsersDialog();
-
-        /** @brief Opens the roles dialog. */
-        void openRolesDialog();
+        /** @brief Opens the server settings page, or brings it forward if it is open. */
+        void openServerSettings();
 
         /**
          * @brief Shows the card of a clicked member beside the members list.
@@ -445,9 +438,6 @@ namespace synapsys::controller {
          * @param rowRect Where the row is on screen.
          */
         void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
-
-        /** @brief Opens the invite dialog. */
-        void openInviteDialog();
 
         /**
          * @brief Asks where to save a file from a message, then saves it there.
@@ -464,7 +454,7 @@ namespace synapsys::controller {
         void playVideoAttachment(const QModelIndex& index, int fileIndex);
 
         /**
-         * @brief Re-reads the strings of the menu items added in code after a language switch.
+         * @brief Re-reads the sidebar's tabs after a language switch.
          * @param code The locale code now in use.
          */
         void onActiveLanguageChanged(const QString& code);

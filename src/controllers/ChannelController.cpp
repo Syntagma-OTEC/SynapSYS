@@ -6,7 +6,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/ui/components/models/UiMessageModel.h"
-#include "src/ui/components/dialogs/ChannelManagerDialog.h"
+#include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/utils/NCCrypt.h"

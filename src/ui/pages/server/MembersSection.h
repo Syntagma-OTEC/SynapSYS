@@ -1,6 +1,6 @@
 /**
- * @file ManageUsersDialog.h
- * @brief Administration dialog: a member directory with each member's actions beside it.
+ * @file MembersSection.h
+ * @brief The server settings section for members: a directory with each member's actions beside it.
  * @author SashexSRB
  *
  * A searchable, filterable list of members on the left; the selected one's
@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include <QDialog>
+#include <QWidget>
 
 #include "src/ui/components/models/AdminUserModel.h"
 
@@ -29,19 +29,19 @@ class QWidget;
 class MemberFilterProxy;
 
 /**
- * @class ManageUsersDialog
+ * @class MembersSection
  * @brief Lists every account and offers the actions the actor's role allows.
  */
-class ManageUsersDialog : public QDialog {
+class MembersSection : public QWidget {
     Q_OBJECT
 public:
     /**
-     * @brief Builds the dialog around the roster model.
+     * @brief Builds the section around the roster model.
      * @param model The accounts to list.
      * @param session The login, whose permissions and rank gate every action.
      * @param parent Parent widget.
      */
-    explicit ManageUsersDialog(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent = nullptr);
+    explicit MembersSection(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
     signals:
         /**

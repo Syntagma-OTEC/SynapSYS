@@ -1,6 +1,7 @@
-#include "InviteDialog.h"
+#include "InvitesSection.h"
 
 #include "src/utils/DateTimeFormat.h"
+#include "src/ui/pages/OverlayMessages.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -9,17 +10,15 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
-InviteDialog::InviteDialog(QWidget* parent) : QDialog(parent) {
-    setObjectName("inviteDialog");
-    setWindowTitle(tr("dialog.invite.title"));
-    setMinimumWidth(420);
+InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
+    setObjectName("invitesSection");
 
     auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(0, 0, 0, 0);
     auto* form = new QFormLayout;
     hours_ = new QSpinBox(this);
     hours_->setRange(1, 720);
@@ -59,9 +58,10 @@ InviteDialog::InviteDialog(QWidget* parent) : QDialog(parent) {
     note->setObjectName("memberNote");
     note->setWordWrap(true);
     v->addWidget(note);
+    v->addStretch(1);
 }
 
-void InviteDialog::onInviteCreated(const QString& code, const QString& expiresAt) {
+void InvitesSection::onInviteCreated(const QString& code, const QString& expiresAt) {
     create_->setEnabled(true);
     code_->setText(code);
     code_->selectAll();
@@ -74,7 +74,7 @@ void InviteDialog::onInviteCreated(const QString& code, const QString& expiresAt
         : QString());
 }
 
-void InviteDialog::onInviteFailed(const QString& error) {
+void InvitesSection::onInviteFailed(const QString& error) {
     create_->setEnabled(true);
-    QMessageBox::warning(this, tr("messageBox.inviteFailed.title"), error);
+    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.inviteFailed.title"), error);
 }

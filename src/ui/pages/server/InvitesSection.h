@@ -1,12 +1,12 @@
 /**
- * @file InviteDialog.h
- * @brief Mints a single-use invite code and shows it for copying.
+ * @file InvitesSection.h
+ * @brief The server settings section that mints a single-use invite code and shows it for copying.
  * @author SashexSRB
  */
 
 #pragma once
 
-#include <QDialog>
+#include <QWidget>
 
 class QLabel;
 class QLineEdit;
@@ -14,17 +14,17 @@ class QPushButton;
 class QSpinBox;
 
 /**
- * @class InviteDialog
+ * @class InvitesSection
  * @brief Asks how long the code should last, then shows the code the server minted.
  */
-class InviteDialog : public QDialog {
+class InvitesSection : public QWidget {
     Q_OBJECT
 public:
     /**
-     * @brief Builds the dialog.
+     * @brief Builds the section.
      * @param parent Parent widget.
      */
-    explicit InviteDialog(QWidget* parent = nullptr);
+    explicit InvitesSection(QWidget* parent = nullptr);
 
     /**
      * @brief Shows a code the server minted.

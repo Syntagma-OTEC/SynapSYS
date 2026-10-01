@@ -83,6 +83,26 @@ namespace synapsys::ui {
          */
         void setSectionTitle(int section, const QString& title);
 
+        /**
+         * @brief Shows or hides a section's entry, as when the permission it needs comes or goes.
+         *
+         * Hiding the section shown shows the first one still listed instead.
+         *
+         * @param section Its number, from addSection().
+         * @param visible false to take it off the list.
+         */
+        void setSectionVisible(int section, bool visible);
+
+        /**
+         * @brief Whether a section is listed.
+         * @param section Its number, from addSection().
+         * @return false once hidden with setSectionVisible().
+         */
+        bool isSectionVisible(int section) const;
+
+        /** @return Whether any section is listed. */
+        bool hasVisibleSection() const;
+
         /** @return The number of the section shown; -1 before there is any. */
         int currentSection() const { return current_; }
 
@@ -126,6 +146,9 @@ namespace synapsys::ui {
 
         /** @brief Each section's name, by number. */
         QVector<QString> titles_;
+
+        /** @brief Whether each section is listed, by number. */
+        QVector<bool> listed_;
 
         /** @brief See currentSection(). */
         int current_ = -1;

@@ -936,12 +936,8 @@ QLabel#unreadBadge {
 }
 
 /* =====================
-   Manage Users Dialog
+   Members
    ===================== */
-QDialog#manageUsersDialog {
-    background-color: @bg-base@;
-}
-
 QListView#memberList {
     background-color: @bg-panel@;
     border: 1px solid @border@;
@@ -977,8 +973,9 @@ QLabel#memberCardStatus {
     color: @text-primary@;
 }
 
-/* Left column: the tabs choosing channels or conversations above it, and
-   the logged-in account at its foot, framed like the lists between them. */
+/* Left column: the server's name and the tabs choosing channels or
+   conversations above it, and the logged-in account at its foot, framed
+   like the lists between them. */
 QWidget#sidebarSwitch,
 QStackedWidget#sidebarPages {
     background: transparent;
@@ -1004,7 +1001,8 @@ QPushButton[class="sidebarTab"]:checked {
     color: @text-bright@;
 }
 
-QWidget#selfPanel {
+QWidget#selfPanel,
+QWidget#serverHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;

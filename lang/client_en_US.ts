@@ -253,7 +253,7 @@ New Identity: %3</translation>
         </message>
     </context>
     <context>
-        <name>ChannelManagerDialog</name>
+        <name>ChannelsSection</name>
         <message>
             <source>errorMsg.cannotSetTempDefault</source>
             <translation>Cannot set temporary channel as default</translation>
@@ -295,10 +295,6 @@ New Identity: %3</translation>
             <translation>Delete</translation>
         </message>
         <message>
-            <source>label.dialogTitle</source>
-            <translation>Dialog</translation>
-        </message>
-        <message>
             <source>label.editButton</source>
             <translation>Edit</translation>
         </message>
@@ -333,6 +329,14 @@ New Identity: %3</translation>
         <message>
             <source>label.deleteCategoryConfirmMsg</source>
             <translation>Delete "%1" and every channel in it? All their messages are deleted too, with their attachments. This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>button.saveChanges</source>
+            <translation>Save Changes</translation>
+        </message>
+        <message>
+            <source>button.discardChanges</source>
+            <translation>Discard</translation>
         </message>
     </context>
     <context>
@@ -1051,44 +1055,12 @@ You will be shown the new codes once. Continue?</translation>
     <context>
         <name>MainWindow</name>
         <message>
-            <source>label.accountDropMenu</source>
-            <translation>Settings</translation>
-        </message>
-        <message>
-            <source>label.actionChangeProfile</source>
-            <translation>Profile &amp;&amp; Settings...</translation>
-        </message>
-        <message>
-            <source>label.actionDisconnect</source>
-            <translation>Disconnect</translation>
-        </message>
-        <message>
-            <source>label.actionEditConnection</source>
-            <translation>Edit Connection...</translation>
-        </message>
-        <message>
-            <source>label.actionManageChannels</source>
-            <translation>Manage Channels</translation>
-        </message>
-        <message>
-            <source>label.actionManageUsers</source>
-            <translation>Manage Users</translation>
-        </message>
-        <message>
             <source>label.addServerButton</source>
             <translation>Add Server</translation>
         </message>
         <message>
-            <source>label.adminDropMenu</source>
-            <translation>Admin</translation>
-        </message>
-        <message>
             <source>label.autoLoginChk</source>
             <translation>Stay logged in?</translation>
-        </message>
-        <message>
-            <source>label.connectionDropMenu</source>
-            <translation>Server</translation>
         </message>
         <message>
             <source>label.loginButton</source>
@@ -1120,7 +1092,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
     </context>
     <context>
-        <name>ManageUsersDialog</name>
+        <name>MembersSection</name>
         <message>
             <source>placeholder.searchMembers</source>
             <translation>Search members</translation>
@@ -1208,10 +1180,6 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>dialog.manageUsers.kick.button</source>
             <translation>Kick</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.title</source>
-            <translation>User Management</translation>
         </message>
         <message>
             <source>dialog.manageUsers.unban.button</source>
@@ -1850,14 +1818,6 @@ Open it in your browser?</translation>
             <translation>That channel no longer exists.</translation>
         </message>
         <message>
-            <source>label.actionManageRoles</source>
-            <translation>Manage Roles</translation>
-        </message>
-        <message>
-            <source>label.actionCreateInvite</source>
-            <translation>Create Invite</translation>
-        </message>
-        <message>
             <source>messageBox.roleChangeFailed.title</source>
             <translation>Role change failed</translation>
         </message>
@@ -2235,11 +2195,7 @@ Open it in your browser?</translation>
         </message>
     </context>
     <context>
-        <name>RolesDialog</name>
-        <message>
-            <source>dialog.roles.title</source>
-            <translation>Roles</translation>
-        </message>
+        <name>RolesSection</name>
         <message>
             <source>dialog.roles.create.button</source>
             <translation>New Role</translation>
@@ -2505,11 +2461,7 @@ Open it in your browser?</translation>
         </message>
     </context>
     <context>
-        <name>InviteDialog</name>
-        <message>
-            <source>dialog.invite.title</source>
-            <translation>Create Invite</translation>
-        </message>
+        <name>InvitesSection</name>
         <message>
             <source>dialog.invite.create.button</source>
             <translation>Create Code</translation>
@@ -2710,6 +2662,10 @@ Open it in your browser?</translation>
             <source>tooltip.selfPanelDisconnect</source>
             <translation>Disconnect</translation>
         </message>
+        <message>
+            <source>tooltip.selfPanelSettings</source>
+            <translation>User Settings</translation>
+        </message>
     </context>
     <context>
         <name>VideoPlayerDialog</name>
@@ -2766,6 +2722,40 @@ Open it in your browser?</translation>
         <message>
             <source>tooltip.pageClose</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSettingsPage</name>
+        <message>
+            <source>label.navChannels</source>
+            <translation>Channels</translation>
+        </message>
+        <message>
+            <source>label.navRoles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>label.navMembers</source>
+            <translation>Members</translation>
+        </message>
+        <message>
+            <source>label.navInvites</source>
+            <translation>Invites</translation>
+        </message>
+        <message>
+            <source>messageBox.unsavedChanges.title</source>
+            <translation>Discard Changes?</translation>
+        </message>
+        <message>
+            <source>messageBox.unsavedChanges.body</source>
+            <translation>Some changes here have not been saved. Leave anyway and lose them?</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerHeader</name>
+        <message>
+            <source>tooltip.serverSettings</source>
+            <translation>Server Settings</translation>
         </message>
     </context>
 </TS>

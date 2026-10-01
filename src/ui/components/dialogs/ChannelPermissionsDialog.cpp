@@ -109,6 +109,8 @@ QWidget* ChannelPermissionsDialog::buildPage(const RoleDef& role) {
             b->setCheckable(true);
             b->setProperty("class", "chip");
             b->setFixedSize(28, 24);
+            // A chip's padding is for a word; it would leave the mark no room.
+            b->setStyleSheet(QStringLiteral("padding: 0;"));
             b->setText(state == Deny ? QStringLiteral("✕") : state == Allow ? QStringLiteral("✓") : QStringLiteral("/"));
             b->setCursor(Qt::PointingHandCursor);
             group->addButton(b, state);

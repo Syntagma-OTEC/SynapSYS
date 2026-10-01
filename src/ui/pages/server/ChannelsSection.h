@@ -1,16 +1,19 @@
 /**
- * @file ChannelManagerDialog.h
- * @brief Dialog for managing server categories and channels.
+ * @file ChannelsSection.h
+ * @brief The server settings section for categories, channels and their permissions.
  * @author SashexSRB
  *
  * Edits categories and channels against a working copy, records every change as
- * an operation, and submits them as one batch payload.
+ * an operation, and submits them as one batch payload when saved. Until then
+ * the changes can be discarded; once the server has applied them, the working
+ * copy follows the tree the server sends out again.
  */
 
 #pragma once
 
-#include "ui_channelManagerDialog.h"
-#include <QDialog>
+#include "src/ui/components/models/ChannelTreeRoles.h"
+
+#include <QWidget>
 #include <QStandardItemModel>
 #include <QHash>
 #include <QUuid>
@@ -19,68 +22,48 @@
 namespace synapsys::session { class ClientSession; }
 class QPushButton;
 
-/**
- * @struct Channel
- * @brief Represents a single chat channel.
- */
-struct Channel {
-    uint64_t id = 0;            ///< Unique identifier
-    QString name;               ///< Channel name
-};
-
-/**
- * @struct Category
- * @brief Represents a category containing channels.
- */
-struct Category {
-    uint64_t id = 0;            ///< Unique identifier
-    QString name;               ///< Category name
-    QVector<Channel> channels;  ///< Channels under this category
-};
-
-/** @brief Role for storing persistent IDs in QStandardItem. */
-const int PersistentIdRole = Qt::UserRole + 10;
-
 namespace Ui {
-class ChannelManagerDialog;
+class ChannelsSection;
 }
 
 /**
- * @class ChannelManagerDialog
+ * @class ChannelsSection
  * @brief Edits the channel tree and submits the result as one batch.
  */
-class ChannelManagerDialog : public QDialog
+class ChannelsSection : public QWidget
 {
     Q_OBJECT
 
 public:
     /**
-     * @brief Constructs the dialog.
+     * @brief Builds the section from the channel tree as it is.
      * @param sourceModelPtr Pointer to the source QStandardItemModel representing server data.
      * @param session The login, whose permissions decide which buttons work.
      * @param parent Optional parent widget.
      */
-    explicit ChannelManagerDialog(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session, QWidget *parent = nullptr);
+    explicit ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session, QWidget *parent = nullptr);
 
     /** @brief Releases the working model and the generated UI. */
-    ~ChannelManagerDialog();
+    ~ChannelsSection();
+
+    /** @return Whether there are changes not yet sent. */
+    bool hasUnsavedChanges() const { return !operations.empty() && !saving_; }
 
     /**
-     * @brief Applies server-assigned IDs to items that were temporarily created on the client.
+     * @brief The server applied the batch: new items take the ids it gave them.
      * @param tempToReal Mapping from temporary client IDs to real server IDs.
      */
-    void applyServerIdMappings(const QHash<QString, uint64_t> &tempToReal);
+    void onSaved(const QHash<QString, uint64_t> &tempToReal);
+
+    /** @brief The server refused the batch; the changes stay, to be fixed or discarded. */
+    void onSaveFailed();
 
 signals:
     /**
-     * @brief Emitted when the user accepts changes and a payload is ready for server update.
+     * @brief The changes were saved and should go to the server.
      * @param payload JSON-encoded batch update.
      */
     void requestChannelUpdate(const QByteArray &payload);
-
-protected:
-    /** @brief Builds the batch payload, emits it, and closes. */
-    void accept() override;
 
 private:
     /**
@@ -137,7 +120,7 @@ private:
     };
 
     /** @brief UI pointer. */
-    Ui::ChannelManagerDialog *ui = nullptr;
+    Ui::ChannelsSection *ui = nullptr;
 
     /** @brief Original server model. */
     QStandardItemModel *sourceModel = nullptr;
@@ -156,6 +139,21 @@ private:
 
     /** @brief Lookup table for temp IDs. */
     QHash<QString, QStandardItem*> tempIdToItem;
+
+    /** @brief True from a save until the server answers it. */
+    bool saving_ = false;
+
+    /** @brief Builds the batch, sends it, and waits for the answer. */
+    void save();
+
+    /** @brief Drops every change and starts again from the tree as the server has it. */
+    void discard();
+
+    /** @brief Takes the tree as the server has it again, unless there are changes not yet saved. */
+    void reloadIfUnchanged();
+
+    /** @brief Enables Save and Discard while there is something to save, and nothing is being sent. */
+    void updateSaveButtons();
 
     /**
      * @brief Copies the structure of a model to another model.

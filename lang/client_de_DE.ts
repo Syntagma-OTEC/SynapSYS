@@ -253,7 +253,7 @@ Neue Identität: %3</translation>
         </message>
     </context>
     <context>
-        <name>ChannelManagerDialog</name>
+        <name>ChannelsSection</name>
         <message>
             <source>errorMsg.cannotSetTempDefault</source>
             <translation>Ein temporärer Kanal kann nicht als Standard festgelegt werden</translation>
@@ -295,10 +295,6 @@ Neue Identität: %3</translation>
             <translation>Löschen</translation>
         </message>
         <message>
-            <source>label.dialogTitle</source>
-            <translation>Dialog</translation>
-        </message>
-        <message>
             <source>label.editButton</source>
             <translation>Bearbeiten</translation>
         </message>
@@ -333,6 +329,14 @@ Neue Identität: %3</translation>
         <message>
             <source>label.deleteCategoryConfirmMsg</source>
             <translation>„%1“ und alle Kanäle darin löschen? Alle ihre Nachrichten werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>button.saveChanges</source>
+            <translation>Änderungen speichern</translation>
+        </message>
+        <message>
+            <source>button.discardChanges</source>
+            <translation>Verwerfen</translation>
         </message>
     </context>
     <context>
@@ -1051,44 +1055,12 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
     <context>
         <name>MainWindow</name>
         <message>
-            <source>label.accountDropMenu</source>
-            <translation>Einstellungen</translation>
-        </message>
-        <message>
-            <source>label.actionChangeProfile</source>
-            <translation>Profil &amp;&amp; Einstellungen...</translation>
-        </message>
-        <message>
-            <source>label.actionDisconnect</source>
-            <translation>Trennen</translation>
-        </message>
-        <message>
-            <source>label.actionEditConnection</source>
-            <translation>Verbindung bearbeiten...</translation>
-        </message>
-        <message>
-            <source>label.actionManageChannels</source>
-            <translation>Kanäle verwalten</translation>
-        </message>
-        <message>
-            <source>label.actionManageUsers</source>
-            <translation>Benutzer verwalten</translation>
-        </message>
-        <message>
             <source>label.addServerButton</source>
             <translation>Server hinzufügen</translation>
         </message>
         <message>
-            <source>label.adminDropMenu</source>
-            <translation>Admin</translation>
-        </message>
-        <message>
             <source>label.autoLoginChk</source>
             <translation>Angemeldet bleiben?</translation>
-        </message>
-        <message>
-            <source>label.connectionDropMenu</source>
-            <translation>Server</translation>
         </message>
         <message>
             <source>label.loginButton</source>
@@ -1120,7 +1092,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
     </context>
     <context>
-        <name>ManageUsersDialog</name>
+        <name>MembersSection</name>
         <message>
             <source>placeholder.searchMembers</source>
             <translation>Mitglieder suchen</translation>
@@ -1208,10 +1180,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>dialog.manageUsers.kick.button</source>
             <translation>Kicken</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.title</source>
-            <translation>Benutzerverwaltung</translation>
         </message>
         <message>
             <source>dialog.manageUsers.unban.button</source>
@@ -1850,14 +1818,6 @@ Im Browser öffnen?</translation>
             <translation>Diesen Kanal gibt es nicht mehr.</translation>
         </message>
         <message>
-            <source>label.actionManageRoles</source>
-            <translation>Rollen verwalten</translation>
-        </message>
-        <message>
-            <source>label.actionCreateInvite</source>
-            <translation>Einladung erstellen</translation>
-        </message>
-        <message>
             <source>messageBox.roleChangeFailed.title</source>
             <translation>Rollenänderung fehlgeschlagen</translation>
         </message>
@@ -2235,11 +2195,7 @@ Im Browser öffnen?</translation>
         </message>
     </context>
     <context>
-        <name>RolesDialog</name>
-        <message>
-            <source>dialog.roles.title</source>
-            <translation>Rollen</translation>
-        </message>
+        <name>RolesSection</name>
         <message>
             <source>dialog.roles.create.button</source>
             <translation>Neue Rolle</translation>
@@ -2505,11 +2461,7 @@ Im Browser öffnen?</translation>
         </message>
     </context>
     <context>
-        <name>InviteDialog</name>
-        <message>
-            <source>dialog.invite.title</source>
-            <translation>Einladung erstellen</translation>
-        </message>
+        <name>InvitesSection</name>
         <message>
             <source>dialog.invite.create.button</source>
             <translation>Code erzeugen</translation>
@@ -2710,6 +2662,10 @@ Im Browser öffnen?</translation>
             <source>tooltip.selfPanelDisconnect</source>
             <translation>Trennen</translation>
         </message>
+        <message>
+            <source>tooltip.selfPanelSettings</source>
+            <translation>Benutzereinstellungen</translation>
+        </message>
     </context>
     <context>
         <name>VideoPlayerDialog</name>
@@ -2766,6 +2722,40 @@ Im Browser öffnen?</translation>
         <message>
             <source>tooltip.pageClose</source>
             <translation>Schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSettingsPage</name>
+        <message>
+            <source>label.navChannels</source>
+            <translation>Kanäle</translation>
+        </message>
+        <message>
+            <source>label.navRoles</source>
+            <translation>Rollen</translation>
+        </message>
+        <message>
+            <source>label.navMembers</source>
+            <translation>Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.navInvites</source>
+            <translation>Einladungen</translation>
+        </message>
+        <message>
+            <source>messageBox.unsavedChanges.title</source>
+            <translation>Änderungen verwerfen?</translation>
+        </message>
+        <message>
+            <source>messageBox.unsavedChanges.body</source>
+            <translation>Einige Änderungen hier sind noch nicht gespeichert. Trotzdem verlassen und sie verlieren?</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerHeader</name>
+        <message>
+            <source>tooltip.serverSettings</source>
+            <translation>Servereinstellungen</translation>
         </message>
     </context>
 </TS>

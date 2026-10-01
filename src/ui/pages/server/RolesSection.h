@@ -1,10 +1,10 @@
 /**
- * @file RolesDialog.h
- * @brief Creating, editing, ordering and deleting roles.
+ * @file RolesSection.h
+ * @brief The server settings section for creating, editing, ordering and deleting roles.
  * @author SashexSRB
  *
  * The roles on the left, highest first; the selected one's name, colour,
- * flags and permissions on the right. What the dialog offers follows the
+ * flags and permissions on the right. What the section offers follows the
  * rules the server enforces: a role above the actor's own top is read-only,
  * the owner role always is, @everyone keeps its name and only ever changes
  * permissions, and a permission the actor does not hold cannot be handed out.
@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include <QDialog>
+#include <QWidget>
 #include <QHash>
 #include <QJsonObject>
 #include <QVector>
@@ -30,18 +30,21 @@ class QToolButton;
 class QWidget;
 
 /**
- * @class RolesDialog
+ * @class RolesSection
  * @brief Role editor over the session's role list.
  */
-class RolesDialog : public QDialog {
+class RolesSection : public QWidget {
     Q_OBJECT
 public:
     /**
-     * @brief Builds the dialog.
+     * @brief Builds the section.
      * @param session The login, whose roles, rank and permissions it reads.
      * @param parent Parent widget.
      */
-    explicit RolesDialog(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
+    explicit RolesSection(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
+
+    /** @return Whether the role being edited has changes not yet saved. */
+    bool hasUnsavedChanges() const { return dirty_; }
 
     /**
      * @brief The server answered a change sent from here.

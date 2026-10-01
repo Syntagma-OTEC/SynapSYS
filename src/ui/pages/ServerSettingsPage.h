@@ -1,0 +1,105 @@
+/**
+ * @file ServerSettingsPage.h
+ * @brief The server's channels, roles, members and invites, as a page.
+ * @author SashexSRB
+ *
+ * Opened from the gear in the server's header. Each section is listed only
+ * while the logged-in account holds a permission it needs, and the page
+ * closes once none is left. Leaving with changes not yet saved asks first.
+ */
+
+#pragma once
+
+#include "src/ui/pages/SettingsPage.h"
+
+#include <QHash>
+#include <QJsonObject>
+
+namespace synapsys::session { class ClientSession; }
+class AdminUserModel;
+class ChannelsSection;
+class InvitesSection;
+class MembersSection;
+class QStandardItemModel;
+class RolesSection;
+
+/**
+ * @class ServerSettingsPage
+ * @brief Server administration in four sections, each behind the permission it needs.
+ */
+class ServerSettingsPage : public synapsys::ui::SettingsPage
+{
+    Q_OBJECT
+
+public:
+    /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
+    static QString pageKey() { return QStringLiteral("serverSettings"); }
+
+    /**
+     * @brief Builds the page.
+     * @param serverName The server's name, as the list's heading.
+     * @param channels The channel tree, which the Channels section edits a copy of.
+     * @param members The accounts, for the Members section.
+     * @param session The login, whose permissions decide what is listed.
+     * @param parent Parent widget.
+     */
+    ServerSettingsPage(const QString& serverName, QStandardItemModel* channels, AdminUserModel* members,
+                       synapsys::session::ClientSession* session, QWidget* parent = nullptr);
+
+    /**
+     * @brief Lists the sections the session's permissions allow, and only those.
+     * @return false once none is left, and the page should close.
+     */
+    bool updatePermissions();
+
+    /**
+     * @brief Renames the list's heading.
+     * @param serverName The server's name.
+     */
+    void setServerName(const QString& serverName);
+
+    /** @brief The sections, which the server's answers are passed on to. */
+    ChannelsSection* channels() const { return channels_; }
+    RolesSection*    roles()    const { return roles_; }
+    MembersSection*  members()  const { return members_; }
+    InvitesSection*  invites()  const { return invites_; }
+
+    /** @brief Asks before closing while a section has changes not yet saved. */
+    bool canClose() override;
+
+signals:
+    /** @brief See ChannelsSection::requestChannelUpdate(). */
+    void requestChannelUpdate(const QByteArray& payload);
+
+    /** @brief See RolesSection::requestRoleManage(). */
+    void requestRoleManage(const QJsonObject& body);
+
+    /** @brief See MembersSection::requestUserAction(). */
+    void requestUserAction(const QString& action, const QString& userId, const QString& roleId);
+
+    /** @brief See InvitesSection::requestInvite(). */
+    void requestInvite(int hours);
+
+protected:
+    /** @brief Re-reads the list's names after a language switch. */
+    void retranslate() override;
+
+private:
+    /** @brief The login. */
+    synapsys::session::ClientSession* session_;
+
+    ChannelsSection* channels_ = nullptr;
+    RolesSection*    roles_    = nullptr;
+    MembersSection*  members_  = nullptr;
+    InvitesSection*  invites_  = nullptr;
+
+    /** @brief The heading and sections of the list, by number. */
+    int heading_         = -1;
+    int channelsSection_ = -1;
+    int rolesSection_    = -1;
+    int membersSection_  = -1;
+    int invitesSection_  = -1;
+
+    /** @brief True once leaving without saving was confirmed, so the next close goes through. */
+    bool leaveConfirmed_ = false;
+};

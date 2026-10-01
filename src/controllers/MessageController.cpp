@@ -515,6 +515,7 @@ void MessageController::handleChannelResponse(const QJsonObject& obj) {
     if (!success) {
         const QString error = obj["error"].toString("SERVER_ERROR");
         qWarning() << "Channel batch failed: " << error;
+        emit channelBatchFailed();
         // As an error, so it is shown as a warning.
         emit systemMessageReceived(QStringLiteral("ERROR ")
                                    + QApplication::translate("MessageController", "label.channelUpdateFailed")

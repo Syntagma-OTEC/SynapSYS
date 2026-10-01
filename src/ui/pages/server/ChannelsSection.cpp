@@ -1,27 +1,27 @@
-#include "ChannelManagerDialog.h"
-#include "ChannelPermissionsDialog.h"
+#include "ChannelsSection.h"
+#include "ui_channelsSection.h"
+#include "src/ui/components/dialogs/ChannelPermissionsDialog.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
-#include <QInputDialog>
 #include <QPushButton>
-#include <QMessageBox>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QUuid>
 #include <algorithm>
 
-ChannelManagerDialog::ChannelManagerDialog(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session, QWidget *parent)
-    : QDialog(parent)
-    , ui(new Ui::ChannelManagerDialog)
+ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session, QWidget *parent)
+    : QWidget(parent)
+    , ui(new Ui::ChannelsSection)
     , sourceModel(sourceModelPtr)
     , session_(session) {
     ui->setupUi(this);
 
     // Beside the edit and delete buttons: who may do what in the selected item.
     btnPermissions_ = new QPushButton(tr("button.permissions"), this);
-    if (QBoxLayout* row = qobject_cast<QBoxLayout*>(ui->btnDelete->parentWidget()->layout()))
-        row->insertWidget(row->indexOf(ui->btnDelete) + 1, btnPermissions_);
-    connect(btnPermissions_, &QPushButton::clicked, this, &ChannelManagerDialog::onEditPermissions);
+    ui->horizontalLayout->insertWidget(ui->horizontalLayout->indexOf(ui->btnDelete) + 1, btnPermissions_);
+    connect(btnPermissions_, &QPushButton::clicked, this, &ChannelsSection::onEditPermissions);
 
     // Styled before the tree is filled: expandAll() lays the rows out at
     // once, and with uniform row heights the first height it measures is the
@@ -39,23 +39,69 @@ ChannelManagerDialog::ChannelManagerDialog(QStandardItemModel *sourceModelPtr, s
     ui->tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->tree->setDragDropMode(QAbstractItemView::NoDragDrop);
 
-    connect(ui->btnAddCategory, &QPushButton::clicked, this, &ChannelManagerDialog::onAddCategory);
-    connect(ui->btnAddChannel,  &QPushButton::clicked, this, &ChannelManagerDialog::onAddChannel);
-    connect(ui->btnEdit,        &QPushButton::clicked, this, &ChannelManagerDialog::onEditSelected);
-    connect(ui->btnDelete,      &QPushButton::clicked, this, &ChannelManagerDialog::onDeleteSelected);
+    connect(ui->btnAddCategory, &QPushButton::clicked, this, &ChannelsSection::onAddCategory);
+    connect(ui->btnAddChannel,  &QPushButton::clicked, this, &ChannelsSection::onAddChannel);
+    connect(ui->btnEdit,        &QPushButton::clicked, this, &ChannelsSection::onEditSelected);
+    connect(ui->btnDelete,      &QPushButton::clicked, this, &ChannelsSection::onDeleteSelected);
 
     connect(ui->tree->selectionModel(), &QItemSelectionModel::currentChanged,
-            this, &ChannelManagerDialog::onCurrentChanged);
+            this, &ChannelsSection::onCurrentChanged);
+
+    connect(ui->btnSave,    &QPushButton::clicked, this, &ChannelsSection::save);
+    connect(ui->btnDiscard, &QPushButton::clicked, this, &ChannelsSection::discard);
+
+    // The server sends the tree out again after every change anyone makes.
+    // Queued, since it arrives as a reset and then one row at a time.
+    auto queueReload = [this] {
+        QMetaObject::invokeMethod(this, &ChannelsSection::reloadIfUnchanged, Qt::QueuedConnection);
+    };
+    connect(sourceModel, &QAbstractItemModel::modelReset, this, queueReload);
+    connect(sourceModel, &QAbstractItemModel::rowsInserted, this, queueReload);
+    connect(sourceModel, &QAbstractItemModel::rowsRemoved, this, queueReload);
+    connect(sourceModel, &QAbstractItemModel::dataChanged, this, queueReload);
 
     onCurrentChanged({}, {});
 }
 
-ChannelManagerDialog::~ChannelManagerDialog() {
+void ChannelsSection::reloadIfUnchanged() {
+    if (!operations.empty() || saving_) return;
+    copyModelStructure(sourceModel, workingModel);
+    ui->tree->expandAll();
+    onCurrentChanged(ui->tree->currentIndex(), {});
+}
+
+void ChannelsSection::discard() {
+    operations.clear();
+    tempIdToItem.clear();
+    reloadIfUnchanged();
+}
+
+void ChannelsSection::save() {
+    if (!hasMeaningfulChanges() || saving_) return;
+    const QByteArray payload = buildBatchUpdatePayload();
+    // Nothing more is changed here until the server has answered.
+    saving_ = true;
+    setEnabled(false);
+    emit requestChannelUpdate(payload);
+}
+
+void ChannelsSection::onSaveFailed() {
+    saving_ = false;
+    setEnabled(true);
+    updateSaveButtons();
+}
+
+void ChannelsSection::updateSaveButtons() {
+    ui->btnSave->setEnabled(hasMeaningfulChanges() && !saving_);
+    ui->btnDiscard->setEnabled(hasMeaningfulChanges() && !saving_);
+}
+
+ChannelsSection::~ChannelsSection() {
     delete workingModel;
     delete ui;
 }
 
-void ChannelManagerDialog::copyModelStructure(const QStandardItemModel *src, QStandardItemModel *dst) {
+void ChannelsSection::copyModelStructure(const QStandardItemModel *src, QStandardItemModel *dst) {
     dst->clear();
     for (int r = 0; r < src->rowCount(); ++r) {
         if (auto *cat = src->item(r)) {
@@ -64,7 +110,7 @@ void ChannelManagerDialog::copyModelStructure(const QStandardItemModel *src, QSt
     }
 }
 
-QStandardItem* ChannelManagerDialog::deepClone(const QStandardItem *src) const {
+QStandardItem* ChannelsSection::deepClone(const QStandardItem *src) const {
     if (!src) return nullptr;
     auto *clone = src->clone();
     for (int i = 0; i < src->rowCount(); ++i) {
@@ -75,7 +121,7 @@ QStandardItem* ChannelManagerDialog::deepClone(const QStandardItem *src) const {
     return clone;
 }
 
-QString ChannelManagerDialog::getItemIdString(const QStandardItem *item) const {
+QString ChannelsSection::getItemIdString(const QStandardItem *item) const {
     if (!item) return {};
     QVariant v = item->data(PersistentIdRole);
     if (v.userType() == QMetaType::QString) return v.toString();
@@ -83,29 +129,31 @@ QString ChannelManagerDialog::getItemIdString(const QStandardItem *item) const {
     return {};
 }
 
-bool ChannelManagerDialog::isTempId(const QString &idStr) const {
+bool ChannelsSection::isTempId(const QString &idStr) const {
     return idStr.startsWith("temp-");
 }
 
-void ChannelManagerDialog::onAddCategory() {
-    bool ok;
-    QString name = QInputDialog::getText(this, tr("label.newCategoryTitle"), tr("label.categoryNameLabel"), QLineEdit::Normal, "", &ok);    if (!ok || name.trimmed().isEmpty()) return;
-    name = name.trimmed();
+void ChannelsSection::onAddCategory() {
+    synapsys::ui::askForText(this, tr("label.newCategoryTitle"), tr("label.categoryNameLabel"), QString(), [this](QString name) {
+        name = name.trimmed();
+        if (name.isEmpty()) return;
 
-    QString tempId = "temp-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QString tempId = "temp-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
 
-    auto *catItem = new QStandardItem(name);
-    catItem->setData(tempId, PersistentIdRole);
-    workingModel->appendRow(catItem);
-    tempIdToItem[tempId] = catItem;
+        auto *catItem = new QStandardItem(name);
+        catItem->setData(tempId, PersistentIdRole);
+        workingModel->appendRow(catItem);
+        tempIdToItem[tempId] = catItem;
 
-    addCreateCategoryOp(tempId, name);
+        addCreateCategoryOp(tempId, name);
 
-    ui->tree->expandAll();
-    ui->tree->setCurrentIndex(catItem->index());
+        ui->tree->expandAll();
+        ui->tree->setCurrentIndex(catItem->index());
+        updateSaveButtons();
+    });
 }
 
-void ChannelManagerDialog::addCreateCategoryOp(const QString &tempId, const QString &name) {
+void ChannelsSection::addCreateCategoryOp(const QString &tempId, const QString &name) {
     operations.emplace_back(
         Operation::Type::CreateCategory,
         tempId,
@@ -115,34 +163,38 @@ void ChannelManagerDialog::addCreateCategoryOp(const QString &tempId, const QStr
         );
 }
 
-void ChannelManagerDialog::onAddChannel() {
+void ChannelsSection::onAddChannel() {
     QModelIndex idx = ui->tree->currentIndex();
     if (!idx.isValid() || idx.parent().isValid()) {
-        QMessageBox::information(this, tr("label.actionRequiredTitle"), tr("errorMsg.selectCategoryFirst"));        return;
+        synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.actionRequiredTitle"), tr("errorMsg.selectCategoryFirst"));
+        return;
     }
 
-    bool ok;
-    QString name = QInputDialog::getText(this, tr("label.newChannelTitle"), tr("label.channelNameLabel"), QLineEdit::Normal, "", &ok);
-    if (!ok || name.trimmed().isEmpty()) return;
-    name = name.trimmed();
+    // Held as a persistent index: the tree can be rebuilt while the name is asked for.
+    const QPersistentModelIndex category(idx);
+    synapsys::ui::askForText(this, tr("label.newChannelTitle"), tr("label.channelNameLabel"), QString(), [this, category](QString name) {
+        name = name.trimmed();
+        if (name.isEmpty() || !category.isValid()) return;
 
-    QStandardItem *catItem = workingModel->itemFromIndex(idx);
-    QString parentIdStr = getItemIdString(catItem);
+        QStandardItem *catItem = workingModel->itemFromIndex(category);
+        QString parentIdStr = getItemIdString(catItem);
 
-    QString tempId = "temp-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QString tempId = "temp-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
 
-    auto *chItem = new QStandardItem(name);
-    chItem->setData(tempId, PersistentIdRole);
-    catItem->appendRow(chItem);
-    tempIdToItem[tempId] = chItem;
+        auto *chItem = new QStandardItem(name);
+        chItem->setData(tempId, PersistentIdRole);
+        catItem->appendRow(chItem);
+        tempIdToItem[tempId] = chItem;
 
-    addCreateChannelOp(tempId, parentIdStr, name);
+        addCreateChannelOp(tempId, parentIdStr, name);
 
-    ui->tree->expand(idx);
-    ui->tree->setCurrentIndex(chItem->index());
+        ui->tree->expand(category);
+        ui->tree->setCurrentIndex(chItem->index());
+        updateSaveButtons();
+    });
 }
 
-void ChannelManagerDialog::addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name) {
+void ChannelsSection::addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name) {
     operations.emplace_back(
         Operation::Type::CreateChannel,
         tempId,
@@ -152,26 +204,28 @@ void ChannelManagerDialog::addCreateChannelOp(const QString &tempId, const QStri
     );
 }
 
-void ChannelManagerDialog::onEditSelected() {
+void ChannelsSection::onEditSelected() {
     QModelIndex idx = ui->tree->currentIndex();
     if (!idx.isValid()) return;
 
     QStandardItem *item = workingModel->itemFromIndex(idx);
     if (!item) return;
 
-    QString oldName = item->text();
+    const QString oldName = item->text();
+    const QPersistentModelIndex target(idx);
+    synapsys::ui::askForText(this, tr("label.renameTitle"), tr("label.newNameLabel"), oldName, [this, target, oldName](QString newName) {
+        newName = newName.trimmed();
+        if (newName.isEmpty() || newName == oldName || !target.isValid()) return;
 
-    bool ok;
-    QString newName = QInputDialog::getText(this, tr("label.renameTitle"), tr("label.newNameLabel"), QLineEdit::Normal, oldName, &ok);
-    if (!ok || newName.trimmed().isEmpty() || newName.trimmed() == oldName) return;
+        QStandardItem *item = workingModel->itemFromIndex(target);
+        item->setText(newName);
 
-    newName = newName.trimmed();
-    item->setText(newName);
-
-    addUpdateOp(item, newName);
+        addUpdateOp(item, newName);
+        updateSaveButtons();
+    });
 }
 
-void ChannelManagerDialog::addUpdateOp(QStandardItem *item, const QString &newName) {
+void ChannelsSection::addUpdateOp(QStandardItem *item, const QString &newName) {
     QString idStr = getItemIdString(item);
     if (idStr.isEmpty()) return;
 
@@ -195,7 +249,7 @@ void ChannelManagerDialog::addUpdateOp(QStandardItem *item, const QString &newNa
     );
 }
 
-void ChannelManagerDialog::onDeleteSelected() {
+void ChannelsSection::onDeleteSelected() {
     QModelIndex idx = ui->tree->currentIndex();
     if (!idx.isValid()) return;
 
@@ -207,21 +261,23 @@ void ChannelManagerDialog::onDeleteSelected() {
     const QString msg = idx.parent().isValid() ? tr("label.deleteChannelConfirmMsg").arg(name)
                                                : tr("label.deleteCategoryConfirmMsg").arg(name);
 
-    if (QMessageBox::question(this, tr("label.confirmTitle"), msg, QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
-        return;
+    const QPersistentModelIndex target(idx);
+    synapsys::ui::askToConfirm(this, tr("label.confirmTitle"), msg, [this, target] {
+        if (!target.isValid()) return;
+        addDeleteOp(workingModel->itemFromIndex(target));
 
-    addDeleteOp(item);
-
-    // Remove from model
-    if (!idx.parent().isValid()) {
-        workingModel->removeRow(idx.row());
-    } else {
-        QStandardItem *parent = workingModel->itemFromIndex(idx.parent());
-        parent->removeRow(idx.row());
-    }
+        // Remove from model
+        if (!target.parent().isValid()) {
+            workingModel->removeRow(target.row());
+        } else {
+            QStandardItem *parent = workingModel->itemFromIndex(target.parent());
+            parent->removeRow(target.row());
+        }
+        updateSaveButtons();
+    });
 }
 
-void ChannelManagerDialog::addDeleteOp(QStandardItem *item) {
+void ChannelsSection::addDeleteOp(QStandardItem *item) {
     QString idStr = getItemIdString(item);
     if (idStr.isEmpty()) return;
 
@@ -250,17 +306,17 @@ void ChannelManagerDialog::addDeleteOp(QStandardItem *item) {
     }
 }
 
-void ChannelManagerDialog::onSetDefault() {
+void ChannelsSection::onSetDefault() {
     QModelIndex idx = ui->tree->currentIndex();
     if (!idx.isValid() || !idx.parent().isValid()) {
-        QMessageBox::information(this, tr("label.invalidTitle"), tr("errorMsg.selectChannelFirst"));
+        synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.invalidTitle"), tr("errorMsg.selectChannelFirst"));
         return;
     }
 
     QStandardItem* item = workingModel->itemFromIndex(idx);
     QString idStr = getItemIdString(item);
     if (isTempId(idStr)) {
-        QMessageBox::information(this, tr("label.invalidTitle"), tr("errorMsg.cannotSetTempDefault"));
+        synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.invalidTitle"), tr("errorMsg.cannotSetTempDefault"));
         return;
     }
 
@@ -272,9 +328,10 @@ void ChannelManagerDialog::onSetDefault() {
         QString{},
         QString{}
     );
+    updateSaveButtons();
 }
 
-void ChannelManagerDialog::onCurrentChanged(const QModelIndex &current, const QModelIndex &) {
+void ChannelsSection::onCurrentChanged(const QModelIndex &current, const QModelIndex &) {
     using namespace synapsys::model;
     bool hasSel = current.isValid();
     bool isCat  = hasSel && !current.parent().isValid();
@@ -288,9 +345,10 @@ void ChannelManagerDialog::onCurrentChanged(const QModelIndex &current, const QM
     ui->btnEdit->setEnabled(structure && hasSel);
     ui->btnDelete->setEnabled(structure && hasSel);
     btnPermissions_->setEnabled(permissions && real);
+    updateSaveButtons();
 }
 
-void ChannelManagerDialog::onEditPermissions() {
+void ChannelsSection::onEditPermissions() {
     QModelIndex idx = ui->tree->currentIndex();
     if (!idx.isValid() || !session_) return;
     QStandardItem* item = workingModel->itemFromIndex(idx);
@@ -308,29 +366,31 @@ void ChannelManagerDialog::onEditPermissions() {
         if (op.type == Operation::Type::SetPermissions) current.append({ op.roleId, op.allow, op.deny });
     }
 
-    ChannelPermissionsDialog dialog(session_, item->text(), current, this);
-    if (dialog.exec() != QDialog::Accepted) return;
-
-    for (const ChannelPermissionsDialog::Change& c : dialog.changes()) {
-        // The last word on a role wins, so an earlier op on the same one goes.
-        operations.erase(std::remove_if(operations.begin(), operations.end(), [&](const Operation& op) {
-            return (op.type == Operation::Type::SetPermissions || op.type == Operation::Type::ClearPermissions)
-                && op.id == id && op.category == isCat && op.roleId == c.roleId;
-        }), operations.end());
-        Operation op(c.cleared ? Operation::Type::ClearPermissions : Operation::Type::SetPermissions, QString{}, id);
-        op.category = isCat;
-        op.roleId = c.roleId;
-        op.allow = c.allow;
-        op.deny = c.deny;
-        operations.push_back(op);
-    }
+    auto* dialog = new ChannelPermissionsDialog(session_, item->text(), current);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, id, isCat] {
+        for (const ChannelPermissionsDialog::Change& c : dialog->changes()) {
+            // The last word on a role wins, so an earlier op on the same one goes.
+            operations.erase(std::remove_if(operations.begin(), operations.end(), [&](const Operation& op) {
+                return (op.type == Operation::Type::SetPermissions || op.type == Operation::Type::ClearPermissions)
+                    && op.id == id && op.category == isCat && op.roleId == c.roleId;
+            }), operations.end());
+            Operation op(c.cleared ? Operation::Type::ClearPermissions : Operation::Type::SetPermissions, QString{}, id);
+            op.category = isCat;
+            op.roleId = c.roleId;
+            op.allow = c.allow;
+            op.deny = c.deny;
+            operations.push_back(op);
+        }
+        updateSaveButtons();
+    });
+    synapsys::ui::Overlay::open(dialog, this);
 }
 
-bool ChannelManagerDialog::hasMeaningfulChanges() const {
+bool ChannelsSection::hasMeaningfulChanges() const {
     return !operations.empty();
 }
 
-QByteArray ChannelManagerDialog::buildBatchUpdatePayload() const {
+QByteArray ChannelsSection::buildBatchUpdatePayload() const {
     QJsonArray opsArray;
 
     for (const auto &op : operations) {
@@ -395,21 +455,7 @@ QByteArray ChannelManagerDialog::buildBatchUpdatePayload() const {
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
-void ChannelManagerDialog::accept() {
-    if (!hasMeaningfulChanges()) {
-        qDebug() << "NO CHANGES -> REJECT";
-        QDialog::reject();
-        return;
-    }
-
-    QByteArray payload = buildBatchUpdatePayload();
-
-    emit requestChannelUpdate(payload);
-
-    QDialog::accept();
-}
-
-void ChannelManagerDialog::applyServerIdMappings(const QHash<QString, uint64_t> &tempToReal) {
+void ChannelsSection::onSaved(const QHash<QString, uint64_t> &tempToReal) {
     for (auto it = tempToReal.constBegin(); it != tempToReal.constEnd(); ++it) {
         QString temp = it.key();
         uint64_t real = it.value();
@@ -427,4 +473,11 @@ void ChannelManagerDialog::applyServerIdMappings(const QHash<QString, uint64_t> 
             sourceModel->appendRow(deepClone(cat));
         }
     }
+
+    // Sent and applied: what is shown is now what the server has.
+    operations.clear();
+    tempIdToItem.clear();
+    saving_ = false;
+    setEnabled(true);
+    updateSaveButtons();
 }

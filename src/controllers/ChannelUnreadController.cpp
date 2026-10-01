@@ -6,7 +6,7 @@
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/dialogs/ChannelManagerDialog.h"
+#include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/utils/MessageMarkup.h"

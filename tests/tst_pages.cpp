@@ -15,7 +15,9 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/SettingsPage.h"
 
+#include <QColorDialog>
 #include <QDialog>
+#include <QInputDialog>
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -143,6 +145,11 @@ private slots:
     void settingsSectionsScroll();
     void settingsActionsAreButtons();
     void settingsPageTakesTheFocusItself();
+    void settingsHidesSectionsAndMovesOff();
+
+    void textIsAskedForAndGiven();
+    void textAskedForCanBeCancelled();
+    void colourPickerStaysInTheWindow();
 
 private:
     /** @return The page the stack shows. */
@@ -740,6 +747,75 @@ void TestPages::settingsPageTakesTheFocusItself() {
     QTRY_COMPARE(QApplication::focusWidget(), page);
     QTest::keyClick(page, Qt::Key_Escape);
     QCOMPARE(shown(), chat);
+}
+
+void TestPages::settingsHidesSectionsAndMovesOff() {
+    auto* page = new TestSettings;
+    pages->open(page);
+    QVERIFY(page->hasVisibleSection());
+
+    // The one shown goes: the first one still listed is shown instead.
+    page->setSectionVisible(page->profile, false);
+    QVERIFY(!page->isSectionVisible(page->profile));
+    QVERIFY(!entry(page, "Profile")->isVisible());
+    QCOMPARE(page->currentSection(), page->security);
+    QCOMPARE(page->title(), QString("Security"));
+
+    // One not listed cannot be shown.
+    page->setCurrentSection(page->profile);
+    QCOMPARE(page->currentSection(), page->security);
+
+    page->setSectionVisible(page->security, false);
+    page->setSectionVisible(page->display, false);
+    QVERIFY(!page->hasVisibleSection());
+
+    // Back again, and listed where it was.
+    page->setSectionVisible(page->profile, true);
+    QVERIFY(entry(page, "Profile")->isVisible());
+    page->setCurrentSection(page->profile);
+    QCOMPARE(page->title(), QString("Profile"));
+}
+
+void TestPages::textIsAskedForAndGiven() {
+    QString given;
+    synapsys::ui::askForText(composer, "New Category", "Category name:", "General", [&](const QString& t) { given = t; });
+    auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
+    QVERIFY(dialog);
+    QVERIFY(!dialog->isWindow());
+    QCOMPARE(Overlay::topmost(window)->findChild<QLabel*>("overlayTitle")->text(), QString("New Category"));
+    auto* field = dialog->findChild<QLineEdit*>();
+    QTRY_COMPARE(QApplication::focusWidget(), field);
+    QCOMPARE(field->text(), QString("General"));
+    field->selectAll();
+    QTest::keyClicks(field, "announcements");
+    QTest::keyClick(field, Qt::Key_Return);
+    QCOMPARE(given, QString("announcements"));
+    QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::textAskedForCanBeCancelled() {
+    bool called = false;
+    synapsys::ui::askForText(composer, "Rename", "New name:", "old", [&](const QString&) { called = true; });
+    auto* field = Overlay::topmost(window)->content()->findChild<QLineEdit*>();
+    QTRY_COMPARE(QApplication::focusWidget(), field);
+    QTest::keyClick(field, Qt::Key_Escape);
+    QVERIFY(!called);
+    QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::colourPickerStaysInTheWindow() {
+    auto* picker = new QColorDialog(Qt::red);
+    QSignalSpy selected(picker, &QColorDialog::colorSelected);
+    Overlay::open(picker, composer);
+    // Qt's own picker, embedded, not one of the platform's in a window of its own.
+    QVERIFY(picker->testOption(QColorDialog::DontUseNativeDialog));
+    QVERIFY(!picker->isWindow());
+    QVERIFY(picker->isVisible());
+    picker->setCurrentColor(Qt::blue);
+    picker->accept();
+    QCOMPARE(selected.count(), 1);
+    QCOMPARE(selected.first().first().value<QColor>(), QColor(Qt::blue));
+    QCOMPARE(Overlay::topmost(window), nullptr);
 }
 
 QTEST_MAIN(TestPages)

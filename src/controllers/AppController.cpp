@@ -92,6 +92,18 @@ void AppController::connectSignals() {
         if (user.mustChangePassword())
             QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
     });
+    // Which server this is, at the top of the left column: its name and icon
+    // as the server list keeps them, the icon again whenever the server sends one.
+    connect(messageController, &MessageController::loginSuccessful, this, [this](const User&) {
+        model::SavedServer server;
+        if (serverListController_->serverManager().find(socketManager->connectedServerId(), server))
+            uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, server.iconBase64);
+    });
+    connect(socketManager, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
+        model::SavedServer server;
+        if (serverId == socketManager->connectedServerId() && serverListController_->serverManager().find(serverId, server))
+            uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, iconBase64);
+    });
     connect(socketManager, &SocketManager::recoveryProvisioned,
             this, &AppController::onRecoveryProvisioned);
     connect(messageController, &MessageController::recoveryProvisionFailed, this, [this](const QString& error) {

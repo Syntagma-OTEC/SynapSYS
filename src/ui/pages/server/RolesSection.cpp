@@ -1,6 +1,8 @@
-#include "RolesDialog.h"
+#include "RolesSection.h"
 
 #include "src/session/ClientSession.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
 
 #include <QCheckBox>
 #include <QCoreApplication>
@@ -13,7 +15,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -28,20 +29,20 @@ namespace {
     /** @brief What a permission is called in the editor. */
     QString permissionLabel(Permission p) {
         switch (p) {
-            case Administrator:     return QCoreApplication::translate("RolesDialog", "label.permissionAdministrator");
-            case ManageRoles:       return QCoreApplication::translate("RolesDialog", "label.permissionManageRoles");
-            case ManageChannels:    return QCoreApplication::translate("RolesDialog", "label.permissionManageChannels");
-            case ManagePermissions: return QCoreApplication::translate("RolesDialog", "label.permissionManagePermissions");
-            case CreateInvites:     return QCoreApplication::translate("RolesDialog", "label.permissionCreateInvites");
-            case KickMembers:       return QCoreApplication::translate("RolesDialog", "label.permissionKickMembers");
-            case BanMembers:        return QCoreApplication::translate("RolesDialog", "label.permissionBanMembers");
-            case DeleteAccounts:    return QCoreApplication::translate("RolesDialog", "label.permissionDeleteAccounts");
-            case ViewAccountIds:    return QCoreApplication::translate("RolesDialog", "label.permissionViewAccountIds");
-            case ViewChannel:       return QCoreApplication::translate("RolesDialog", "label.permissionViewChannel");
-            case SendMessages:      return QCoreApplication::translate("RolesDialog", "label.permissionSendMessages");
-            case AttachFiles:       return QCoreApplication::translate("RolesDialog", "label.permissionAttachFiles");
-            case MentionEveryone:   return QCoreApplication::translate("RolesDialog", "label.permissionMentionEveryone");
-            case ManageMessages:    return QCoreApplication::translate("RolesDialog", "label.permissionManageMessages");
+            case Administrator:     return QCoreApplication::translate("RolesSection", "label.permissionAdministrator");
+            case ManageRoles:       return QCoreApplication::translate("RolesSection", "label.permissionManageRoles");
+            case ManageChannels:    return QCoreApplication::translate("RolesSection", "label.permissionManageChannels");
+            case ManagePermissions: return QCoreApplication::translate("RolesSection", "label.permissionManagePermissions");
+            case CreateInvites:     return QCoreApplication::translate("RolesSection", "label.permissionCreateInvites");
+            case KickMembers:       return QCoreApplication::translate("RolesSection", "label.permissionKickMembers");
+            case BanMembers:        return QCoreApplication::translate("RolesSection", "label.permissionBanMembers");
+            case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "label.permissionDeleteAccounts");
+            case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "label.permissionViewAccountIds");
+            case ViewChannel:       return QCoreApplication::translate("RolesSection", "label.permissionViewChannel");
+            case SendMessages:      return QCoreApplication::translate("RolesSection", "label.permissionSendMessages");
+            case AttachFiles:       return QCoreApplication::translate("RolesSection", "label.permissionAttachFiles");
+            case MentionEveryone:   return QCoreApplication::translate("RolesSection", "label.permissionMentionEveryone");
+            case ManageMessages:    return QCoreApplication::translate("RolesSection", "label.permissionManageMessages");
         }
         return QString();
     }
@@ -49,45 +50,44 @@ namespace {
     /** @brief What a permission lets one do, shown on hover. */
     QString permissionHint(Permission p) {
         switch (p) {
-            case Administrator:     return QCoreApplication::translate("RolesDialog", "tooltip.permissionAdministrator");
-            case ManageRoles:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionManageRoles");
-            case ManageChannels:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionManageChannels");
-            case ManagePermissions: return QCoreApplication::translate("RolesDialog", "tooltip.permissionManagePermissions");
-            case CreateInvites:     return QCoreApplication::translate("RolesDialog", "tooltip.permissionCreateInvites");
-            case KickMembers:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionKickMembers");
-            case BanMembers:        return QCoreApplication::translate("RolesDialog", "tooltip.permissionBanMembers");
-            case DeleteAccounts:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionDeleteAccounts");
-            case ViewAccountIds:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionViewAccountIds");
-            case ViewChannel:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionViewChannel");
-            case SendMessages:      return QCoreApplication::translate("RolesDialog", "tooltip.permissionSendMessages");
-            case AttachFiles:       return QCoreApplication::translate("RolesDialog", "tooltip.permissionAttachFiles");
-            case MentionEveryone:   return QCoreApplication::translate("RolesDialog", "tooltip.permissionMentionEveryone");
-            case ManageMessages:    return QCoreApplication::translate("RolesDialog", "tooltip.permissionManageMessages");
+            case Administrator:     return QCoreApplication::translate("RolesSection", "tooltip.permissionAdministrator");
+            case ManageRoles:       return QCoreApplication::translate("RolesSection", "tooltip.permissionManageRoles");
+            case ManageChannels:    return QCoreApplication::translate("RolesSection", "tooltip.permissionManageChannels");
+            case ManagePermissions: return QCoreApplication::translate("RolesSection", "tooltip.permissionManagePermissions");
+            case CreateInvites:     return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateInvites");
+            case KickMembers:       return QCoreApplication::translate("RolesSection", "tooltip.permissionKickMembers");
+            case BanMembers:        return QCoreApplication::translate("RolesSection", "tooltip.permissionBanMembers");
+            case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "tooltip.permissionDeleteAccounts");
+            case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "tooltip.permissionViewAccountIds");
+            case ViewChannel:       return QCoreApplication::translate("RolesSection", "tooltip.permissionViewChannel");
+            case SendMessages:      return QCoreApplication::translate("RolesSection", "tooltip.permissionSendMessages");
+            case AttachFiles:       return QCoreApplication::translate("RolesSection", "tooltip.permissionAttachFiles");
+            case MentionEveryone:   return QCoreApplication::translate("RolesSection", "tooltip.permissionMentionEveryone");
+            case ManageMessages:    return QCoreApplication::translate("RolesSection", "tooltip.permissionManageMessages");
         }
         return QString();
     }
 }
 
-RolesDialog::RolesDialog(synapsys::session::ClientSession* session, QWidget* parent)
-    : QDialog(parent), session_(session)
+RolesSection::RolesSection(synapsys::session::ClientSession* session, QWidget* parent)
+    : QWidget(parent), session_(session)
 {
-    setObjectName("rolesDialog");
-    setWindowTitle(tr("dialog.roles.title"));
-    setMinimumSize(760, 520);
-    resize(840, 560);
+    setObjectName("rolesSection");
+    setMinimumHeight(480);
 
     auto* root = new QHBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(12);
     root->addWidget(buildListPane(), 4);
     root->addWidget(buildEditorPane(), 7);
 
-    connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &RolesDialog::reload);
-    connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &RolesDialog::updateControls);
+    connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &RolesSection::reload);
+    connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &RolesSection::updateControls);
 
     reload();
 }
 
-QWidget* RolesDialog::buildListPane() {
+QWidget* RolesSection::buildListPane() {
     auto* pane = new QWidget(this);
     auto* layout = new QVBoxLayout(pane);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -98,14 +98,21 @@ QWidget* RolesDialog::buildListPane() {
     layout->addWidget(list_, 1);
     connect(list_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current, QListWidgetItem*) {
         if (dirty_ && current && current->data(kRoleIdRole).toULongLong() != selectedId_) {
-            // Leaving edits behind is a choice, not an accident.
-            if (QMessageBox::question(this, tr("messageBox.discardChanges.title"), tr("messageBox.discardChanges.body"),
-                                      QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) {
+            // Leaving edits behind is a choice, not an accident: the selection
+            // stays until the answer is yes, and then moves.
+            const quint64 wanted = current->data(kRoleIdRole).toULongLong();
+            {
                 QSignalBlocker hold(list_);
                 for (int i = 0; i < list_->count(); ++i)
                     if (list_->item(i)->data(kRoleIdRole).toULongLong() == selectedId_) { list_->setCurrentRow(i); break; }
-                return;
             }
+            synapsys::ui::askToConfirm(this, tr("messageBox.discardChanges.title"), tr("messageBox.discardChanges.body"),
+                                       [this, wanted] {
+                dirty_ = false;
+                for (int i = 0; i < list_->count(); ++i)
+                    if (list_->item(i)->data(kRoleIdRole).toULongLong() == wanted) { list_->setCurrentRow(i); break; }
+            });
+            return;
         }
         selectedId_ = current ? current->data(kRoleIdRole).toULongLong() : 0;
         showSelected();
@@ -133,13 +140,13 @@ QWidget* RolesDialog::buildListPane() {
     buttons->addWidget(btnCreate_);
     buttons->addWidget(btnDelete_);
     layout->addLayout(buttons);
-    connect(btnCreate_, &QPushButton::clicked, this, &RolesDialog::create);
-    connect(btnDelete_, &QPushButton::clicked, this, &RolesDialog::removeSelected);
+    connect(btnCreate_, &QPushButton::clicked, this, &RolesSection::create);
+    connect(btnDelete_, &QPushButton::clicked, this, &RolesSection::removeSelected);
 
     return pane;
 }
 
-QWidget* RolesDialog::buildEditorPane() {
+QWidget* RolesSection::buildEditorPane() {
     auto* frame = new QWidget(this);
     frame->setObjectName("roleEditor");
     frame->setAttribute(Qt::WA_StyledBackground, true);
@@ -176,11 +183,17 @@ QWidget* RolesDialog::buildEditorPane() {
     connect(hoist_, &QCheckBox::toggled, this, markDirty);
     connect(mentionable_, &QCheckBox::toggled, this, markDirty);
     connect(colorButton_, &QPushButton::clicked, this, [this, markDirty] {
-        const QColor picked = QColorDialog::getColor(color_ ? QColor::fromRgb(color_) : Qt::white, this, tr("dialog.roleColor.title"));
-        if (!picked.isValid()) return;
-        color_ = static_cast<quint32>(picked.rgb()) & 0xFFFFFF;
-        paintColorButton();
-        markDirty();
+        auto* picker = new QColorDialog(color_ ? QColor::fromRgb(color_) : Qt::white);
+        picker->setWindowTitle(tr("dialog.roleColor.title"));
+        // Picked for the role it was opened on; another one selected since keeps its own.
+        const quint64 role = selectedId_;
+        connect(picker, &QColorDialog::colorSelected, this, [this, markDirty, role](const QColor& picked) {
+            if (!picked.isValid() || role != selectedId_) return;
+            color_ = static_cast<quint32>(picked.rgb()) & 0xFFFFFF;
+            paintColorButton();
+            markDirty();
+        });
+        synapsys::ui::Overlay::open(picker, this);
     });
 
     auto* serverBox = new QGroupBox(tr("label.serverPermissions"), editor_);
@@ -209,18 +222,18 @@ QWidget* RolesDialog::buildEditorPane() {
     actions->addWidget(btnRevert_);
     actions->addWidget(btnSave_);
     ev->addLayout(actions);
-    connect(btnRevert_, &QPushButton::clicked, this, &RolesDialog::showSelected);
-    connect(btnSave_, &QPushButton::clicked, this, &RolesDialog::save);
+    connect(btnRevert_, &QPushButton::clicked, this, &RolesSection::showSelected);
+    connect(btnSave_, &QPushButton::clicked, this, &RolesSection::save);
 
     v->addWidget(editor_, 1);
     return frame;
 }
 
-std::optional<RoleDef> RolesDialog::selected() const {
+std::optional<RoleDef> RolesSection::selected() const {
     return selectedId_ ? session_->role(selectedId_) : std::nullopt;
 }
 
-void RolesDialog::reload() {
+void RolesSection::reload() {
     QVector<RoleDef> roles = session_->roles();
     std::sort(roles.begin(), roles.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
 
@@ -246,7 +259,7 @@ void RolesDialog::reload() {
     else { selectedId_ = 0; showSelected(); }
 }
 
-void RolesDialog::paintColorButton() {
+void RolesSection::paintColorButton() {
     if (color_ == 0) {
         colorButton_->setText(tr("label.noColor"));
         colorButton_->setStyleSheet(QString());
@@ -258,7 +271,7 @@ void RolesDialog::paintColorButton() {
         .arg(c.name(), c.lightnessF() > 0.6 ? QStringLiteral("#000") : QStringLiteral("#fff")));
 }
 
-void RolesDialog::showSelected() {
+void RolesSection::showSelected() {
     const auto role = selected();
     filling_ = true;
     dirty_ = false;
@@ -276,7 +289,7 @@ void RolesDialog::showSelected() {
     updateControls();
 }
 
-void RolesDialog::updateControls() {
+void RolesSection::updateControls() {
     const auto role = selected();
     const bool mayManage = session_->can(ManageRoles);
     // The owner role is fixed for everyone but its holder, who may name and colour it.
@@ -327,14 +340,14 @@ void RolesDialog::updateControls() {
     btnDown_->setEnabled(identity && manageableAt(row) && manageableAt(row + 1));
 }
 
-quint64 RolesDialog::editedPermissions() const {
+quint64 RolesSection::editedPermissions() const {
     quint64 perms = 0;
     for (auto it = permissionBoxes_.constBegin(); it != permissionBoxes_.constEnd(); ++it)
         if (it.value()->isChecked()) perms |= it.key();
     return perms;
 }
 
-void RolesDialog::save() {
+void RolesSection::save() {
     const auto role = selected();
     if (!role) return;
     QJsonObject body;
@@ -357,7 +370,7 @@ void RolesDialog::save() {
     emit requestRoleManage(body);
 }
 
-void RolesDialog::create() {
+void RolesSection::create() {
     QJsonObject body;
     body["action"] = QStringLiteral("create");
     body["name"] = tr("label.newRoleName");
@@ -365,18 +378,20 @@ void RolesDialog::create() {
     emit requestRoleManage(body);
 }
 
-void RolesDialog::removeSelected() {
+void RolesSection::removeSelected() {
     const auto role = selected();
     if (!role || role->isBuiltin()) return;
-    if (QMessageBox::question(this, tr("messageBox.roleDelete.title"), tr("messageBox.roleDelete.body").arg(role->name),
-                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
-    QJsonObject body;
-    body["action"] = QStringLiteral("delete");
-    body["roleId"] = QString::number(role->id);
-    emit requestRoleManage(body);
+    const quint64 id = role->id;
+    synapsys::ui::askToConfirm(this, tr("messageBox.roleDelete.title"), tr("messageBox.roleDelete.body").arg(role->name),
+                               [this, id] {
+        QJsonObject body;
+        body["action"] = QStringLiteral("delete");
+        body["roleId"] = QString::number(id);
+        emit requestRoleManage(body);
+    });
 }
 
-void RolesDialog::move(bool up) {
+void RolesSection::move(bool up) {
     const int row = list_->currentRow();
     const int other = up ? row - 1 : row + 1;
     if (row < 0 || other < 0 || other >= list_->count()) return;
@@ -390,9 +405,9 @@ void RolesDialog::move(bool up) {
     emit requestRoleManage(body);
 }
 
-void RolesDialog::onManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
+void RolesSection::onManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
     if (!success) {
-        QMessageBox::warning(this, tr("messageBox.roleChangeFailed.title"), error);
+        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.roleChangeFailed.title"), error);
         return;
     }
     // The list itself follows the role broadcast; here only the selection moves.

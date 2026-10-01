@@ -46,5 +46,9 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
 }
 
 MainWindow::~MainWindow() {
+    // The widgets outlive the form's pointers to them, and the message view
+    // still gets events while it goes; the filter reading them through the
+    // form has to go first.
+    ui->listMessages->viewport()->removeEventFilter(uiController);
     delete ui;
 }

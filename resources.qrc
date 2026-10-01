@@ -24,5 +24,6 @@
         <file>assets/emoji.svg</file>
         <file>assets/chevron-down.svg</file>
         <file>assets/disconnect.svg</file>
+        <file>assets/settings.svg</file>
     </qresource>
 </RCC>

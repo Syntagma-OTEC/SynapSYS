@@ -4,7 +4,7 @@
  * @author SashexSRB
  *
  * A MemberCardView in a popup: a click anywhere else closes it. The view
- * itself is what the profile dialog reuses as a preview.
+ * itself is what the user settings reuse as a preview.
  */
 
 #pragma once

@@ -1,9 +1,10 @@
-#include "ManageUsersDialog.h"
+#include "MembersSection.h"
 
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/models/FilterProxyModel.h"
+#include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 
@@ -16,7 +17,6 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QMenu>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -105,13 +105,11 @@ namespace {
     }
 }
 
-ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent)
-    : QDialog(parent), model_(model), session_(session), currentUserId_(session->user().userId())
+MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent)
+    : QWidget(parent), model_(model), session_(session), currentUserId_(session->user().userId())
 {
-    setObjectName("manageUsersDialog");
-    setWindowTitle(tr("dialog.manageUsers.title"));
-    setMinimumSize(760, 500);
-    resize(820, 540);
+    setObjectName("membersSection");
+    setMinimumHeight(460);
 
     proxy_ = new MemberFilterProxy(this);
     proxy_->setSourceModel(model_);
@@ -119,6 +117,7 @@ ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, synapsys::session::C
     proxy_->sort(0);
 
     auto* root = new QHBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(12);
     root->addWidget(buildListPane(), 5);
     root->addWidget(buildDetailPane(), 6);
@@ -129,23 +128,23 @@ ManageUsersDialog::ManageUsersDialog(AdminUserModel* model, synapsys::session::C
         restoreSelection();
         updateChipCounts();
     });
-    connect(proxy_, &QAbstractItemModel::layoutChanged, this, &ManageUsersDialog::restoreSelection);
+    connect(proxy_, &QAbstractItemModel::layoutChanged, this, &MembersSection::restoreSelection);
 
     // Avatars decode off the paint thread and arrive later.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) {
         list_->viewport()->update();
         refreshDetail();
     });
-    connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, &ManageUsersDialog::refreshDetail);
+    connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, &MembersSection::refreshDetail);
     // A role taken away, or a role changed under us, changes what is offered.
-    connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &ManageUsersDialog::refreshDetail);
-    connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &ManageUsersDialog::refreshDetail);
+    connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &MembersSection::refreshDetail);
+    connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &MembersSection::refreshDetail);
 
     updateChipCounts();
     refreshDetail();
 }
 
-QWidget* ManageUsersDialog::buildListPane() {
+QWidget* MembersSection::buildListPane() {
     auto* pane = new QWidget(this);
     auto* layout = new QVBoxLayout(pane);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -197,7 +196,7 @@ QWidget* ManageUsersDialog::buildListPane() {
     return pane;
 }
 
-QWidget* ManageUsersDialog::buildDetailPane() {
+QWidget* MembersSection::buildDetailPane() {
     auto* frame = new QWidget(this);
     frame->setObjectName("memberDetail");
     frame->setAttribute(Qt::WA_StyledBackground, true);
@@ -324,16 +323,19 @@ QWidget* ManageUsersDialog::buildDetailPane() {
     connect(btnDelete_,  &QPushButton::clicked, this, [this] {
         const AdminUserEntry* e = selectedEntry();
         if (!e) return;
-        // Named, so a wrong selection is caught before it is too late.
-        if (QMessageBox::question(this, tr("messageBox.accountDelete.title"),
-                                  tr("messageBox.accountDeleteNamed.body").arg(e->username),
-                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
-            act(QStringLiteral("delete"));
+        // Named, so a wrong selection is caught before it is too late. Held
+        // by id: the roster can change while the question is up.
+        const qint64 target = e->userId;
+        synapsys::ui::askToConfirm(this, tr("messageBox.accountDelete.title"),
+                                   tr("messageBox.accountDeleteNamed.body").arg(e->username),
+                                   [this, target] {
+            if (selectedUserId_ == target) act(QStringLiteral("delete"));
+        });
     });
     return frame;
 }
 
-void ManageUsersDialog::updateChipCounts() {
+void MembersSection::updateChipCounts() {
     const QStringList labels = { tr("label.filterAll"), tr("label.filterOnline"), tr("label.filterStaff"), tr("label.filterBanned") };
     for (int id = 0; id < labels.size(); ++id) {
         int count = 0;
@@ -343,7 +345,7 @@ void ManageUsersDialog::updateChipCounts() {
     }
 }
 
-void ManageUsersDialog::restoreSelection() {
+void MembersSection::restoreSelection() {
     restoringSelection_ = true;
     QModelIndex found;
     for (int row = 0; row < proxy_->rowCount(); ++row) {
@@ -356,24 +358,24 @@ void ManageUsersDialog::restoreSelection() {
     refreshDetail();
 }
 
-const AdminUserEntry* ManageUsersDialog::selectedEntry() const {
+const AdminUserEntry* MembersSection::selectedEntry() const {
     if (selectedUserId_ == 0) return nullptr;
     for (int row = 0; row < model_->rowCount(); ++row)
         if (const AdminUserEntry* e = model_->entryAt(row); e && e->userId == selectedUserId_) return e;
     return nullptr;
 }
 
-void ManageUsersDialog::offer(QPushButton* button, bool allowed, const QString& reason) {
+void MembersSection::offer(QPushButton* button, bool allowed, const QString& reason) {
     button->setEnabled(allowed);
     button->setToolTip(allowed ? QString() : reason);
 }
 
-void ManageUsersDialog::act(const QString& action, const QString& roleId) {
+void MembersSection::act(const QString& action, const QString& roleId) {
     if (const AdminUserEntry* e = selectedEntry())
         emit requestUserAction(action, QString::number(e->userId), roleId);
 }
 
-void ManageUsersDialog::refreshRoles(const AdminUserEntry& e) {
+void MembersSection::refreshRoles(const AdminUserEntry& e) {
     auto* chips = static_cast<QHBoxLayout*>(roleChips_->layout());
     while (QLayoutItem* item = chips->takeAt(0)) {
         delete item->widget();
@@ -426,7 +428,7 @@ void ManageUsersDialog::refreshRoles(const AdminUserEntry& e) {
     btnAddRole_->setToolTip(mayManage ? (addRoleMenu_->isEmpty() ? tr("reason.noRolesToGive") : QString()) : tr("reason.noPermission"));
 }
 
-void ManageUsersDialog::refreshDetail() {
+void MembersSection::refreshDetail() {
     const AdminUserEntry* e = selectedEntry();
     detailPages_->setCurrentIndex(e ? 1 : 0);
     if (!e) return;

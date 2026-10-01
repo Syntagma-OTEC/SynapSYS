@@ -177,8 +177,8 @@ namespace synapsys::controller {
         /**
          * @brief Pushes an account into every cached copy of our own identity.
          *
-         * UiController, the message delegate and the administration menu each
-         * hold one, so all three are written whenever the session user changes.
+         * UiController, the message delegate and the server settings' access
+         * each hold one, so all three are written whenever the session user changes.
          *
          * @param user The account as it now stands.
          */
@@ -197,7 +197,7 @@ namespace synapsys::controller {
         void onServerBroadcastReceived(const QString& message);
 
         /**
-         * @brief Replaces temporary channel ids with the server's real ones.
+         * @brief Hands the server's ids for new channels to the server settings, if open.
          * @param mappings Temporary id to real id.
          */
         void onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings);
