@@ -122,6 +122,14 @@ void CropCanvas::paintEvent(QPaintEvent* /*event*/) {
         painter.drawPixmap(drawnImageRect(), sourceImage_, QRectF(sourceImage_.rect()));
     }
 
+    // A banner keeps the whole rectangle shown, so only its edge is marked.
+    if (shape_ == Shape::Rectangle) {
+        painter.setPen(QPen(QColor(255, 255, 255, 200), 2));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(QRectF(rect()).adjusted(1, 1, -1, -1));
+        return;
+    }
+
     // Dim everything outside the circular preview so the user can see how the
     // image will actually appear once clipped to a round avatar.
     QPainterPath outer;

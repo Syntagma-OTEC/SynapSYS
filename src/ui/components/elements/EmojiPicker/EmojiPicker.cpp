@@ -5,6 +5,7 @@
 #include "src/ui/components/models/EmojiModel.h"
 
 #include <QPainter>
+#include <QStyleOption>
 #include <QEvent>
 #include <QScrollBar>
 
@@ -15,6 +16,9 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     // Without this a plain QWidget ignores the theme's background, border and
     // corners, and the picker showed as a bare square.
     setAttribute(Qt::WA_StyledBackground, true);
+    // It shows as a popup window; translucent, so what is outside its rounded
+    // corners is not painted. Asked for now, before the window is made.
+    setAttribute(Qt::WA_TranslucentBackground, true);
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 10, 10, 10);
@@ -146,4 +150,13 @@ void EmojiPicker::fitToCategories() {
 void EmojiPicker::changeEvent(QEvent *event) {
     QWidget::changeEvent(event);
     if (event->type() == QEvent::StyleChange) fitToCategories();
+}
+
+void EmojiPicker::paintEvent(QPaintEvent *event) {
+    // A translucent window skips the styled background, so it is drawn here.
+    QStyleOption option;
+    option.initFrom(this);
+    QPainter painter(this);
+    style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
+    QWidget::paintEvent(event);
 }

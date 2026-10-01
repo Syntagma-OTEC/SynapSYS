@@ -6,9 +6,10 @@
  * What used to open in a window of its own opens in the main window instead,
  * over the chat, and closes back to it: with Esc, or the close button at its
  * top right. A page has a heading and a body, centred and no wider than it
- * reads well; what goes in the body is the subclass's. A page can also have a
- * navigation column, on a panel along its left side. PageStack opens and
- * closes pages, and remembers what had the focus before.
+ * reads well, or across the whole window; what goes in the body is the
+ * subclass's. A page can also have a navigation column, on a panel along its
+ * left side. PageStack opens and closes pages, and remembers what had the
+ * focus before.
  */
 
 #pragma once
@@ -21,6 +22,7 @@
 class QAbstractButton;
 class QBoxLayout;
 class QLabel;
+class QSpacerItem;
 
 namespace synapsys::ui {
 
@@ -68,6 +70,18 @@ namespace synapsys::ui {
          * @param width The width in pixels; the page centres them in what is left.
          */
         void setContentMaximumWidth(int width);
+
+        /**
+         * @brief Whether the heading and the body take all the width the window has.
+         *
+         * For a page that is worked in rather than read, as settings are: the
+         * panel keeps the width of what it holds, against the window's left
+         * edge, and the close button goes to its right edge.
+         *
+         * @param full true to fill the window; false, the default, to centre
+         *        them no wider than setContentMaximumWidth().
+         */
+        void setFullWidth(bool full);
 
         /**
          * @brief Whether the user can close the page with Esc or the close button.
@@ -145,6 +159,15 @@ namespace synapsys::ui {
 
         /** @brief The heading and the body, one above the other. */
         QWidget* column_ = nullptr;
+
+        /** @brief The space right of the main part, which keeps it centred. */
+        QSpacerItem* trailing_ = nullptr;
+
+        /** @brief See setContentMaximumWidth(). */
+        int contentMaximumWidth_;
+
+        /** @brief See setFullWidth(). */
+        bool fullWidth_ = false;
 
         /** @brief The heading. */
         QLabel* title_ = nullptr;

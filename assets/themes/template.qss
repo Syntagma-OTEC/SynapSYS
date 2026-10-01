@@ -415,31 +415,54 @@ QRadioButton::indicator:disabled {
 /* =====================
    Sliders
    ===================== */
+/* Tall enough for the handle, which is wider than the groove it rides on;
+   a ring in the accent colour, the part already covered filled in with it. */
+QSlider:horizontal {
+    min-height: 22px;
+    background: transparent;
+}
+
 QSlider::groove:horizontal {
-    height: 4px;
+    height: 6px;
     background: @border@;
-    border-radius: 2px;
+    border-radius: 3px;
 }
 
 QSlider::sub-page:horizontal {
     background: @accent@;
-    border-radius: 2px;
+    border-radius: 3px;
+}
+
+QSlider::add-page:horizontal {
+    background: @border@;
+    border-radius: 3px;
 }
 
 QSlider::handle:horizontal {
-    background: @text-primary@;
-    width: 14px;
-    height: 14px;
-    margin: -6px 0;
-    border-radius: 7px;
+    background: @text-bright@;
+    border: 3px solid @accent@;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0;
+    border-radius: 8px;
 }
 
 QSlider::handle:horizontal:hover {
-    background: @text-bright@;
+    border-color: @accent-hover@;
 }
 
 QSlider::handle:horizontal:pressed {
-    background: @accent-hover@;
+    border-color: @accent-pressed@;
+    background: @text-primary@;
+}
+
+QSlider::sub-page:horizontal:disabled {
+    background: @border-hover@;
+}
+
+QSlider::handle:horizontal:disabled {
+    background: @text-disabled@;
+    border-color: @border-hover@;
 }
 
 /* =====================

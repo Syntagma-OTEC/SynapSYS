@@ -164,6 +164,7 @@ private slots:
     void settingsActionsAreButtons();
     void settingsPageTakesTheFocusItself();
     void settingsHidesSectionsAndMovesOff();
+    void settingsFillTheWidthOthersStayCentred();
 
     void textIsAskedForAndGiven();
     void textAskedForCanBeCancelled();
@@ -787,6 +788,26 @@ void TestPages::settingsPageTakesTheFocusItself() {
     QTRY_COMPARE(QApplication::focusWidget(), page);
     QTest::keyClick(page, Qt::Key_Escape);
     QCOMPARE(shown(), chat);
+}
+
+void TestPages::settingsFillTheWidthOthersStayCentred() {
+    window->resize(2560, 1080);
+    auto* settings = new TestSettings;
+    pages->open(settings);
+    QTRY_VERIFY(settings->body()->width() > 2000);
+    // The list's panel keeps its own width, against the window's left edge.
+    auto* side = settings->findChild<QWidget*>("pageSide");
+    QCOMPARE(side->x(), 0);
+    QVERIFY(side->width() < 300);
+
+    // A page without a list stays as wide as it reads well, centred.
+    auto* plain = new TestPage("plain");
+    pages->open(plain);
+    QTRY_VERIFY(plain->body()->width() > 0);
+    QVERIFY(plain->body()->width() <= 960);
+    const QRect column = plain->findChild<QWidget*>("pageColumn")->geometry();
+    const int middle = plain->findChild<QWidget*>("pageMain")->mapTo(plain, column.center()).x();
+    QVERIFY(qAbs(middle - plain->width() / 2) < 200);
 }
 
 void TestPages::settingsHidesSectionsAndMovesOff() {

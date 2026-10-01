@@ -68,6 +68,12 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent* e) override;
 
+    /**
+     * @brief Paints the theme's rounded card, which a translucent window leaves out.
+     * @param event The paint event.
+     */
+    void paintEvent(QPaintEvent* event) override;
+
 private:
     enum class Mode { Favorites, Trending, Search };
 

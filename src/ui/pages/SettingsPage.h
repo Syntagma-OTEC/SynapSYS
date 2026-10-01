@@ -5,7 +5,8 @@
  *
  * Settings come in more parts than fit on one screen. Each part is a section
  * of its own, listed by name on the page's left panel under headings that
- * group them, with the page's heading saying which one is shown. Each
+ * group them, with the page's heading saying which one is shown. The page
+ * takes the whole width of the window, the list against its left edge. Each
  * section scrolls by itself when it is taller than the window. Below the
  * sections the list can end in actions, like disconnecting, that are buttons
  * rather than places to go.

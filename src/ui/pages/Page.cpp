@@ -10,6 +10,7 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QPainter>
+#include <QSpacerItem>
 #include <QStyle>
 #include <QVBoxLayout>
 
@@ -77,7 +78,7 @@ namespace {
 }
 
 Page::Page(const QString& key, Scope scope, QWidget* parent)
-    : QWidget(parent), key_(key), scope_(scope) {
+    : QWidget(parent), key_(key), scope_(scope), contentMaximumWidth_(kDefaultContentWidth) {
     setObjectName("page");
     // A subclass of QWidget paints no stylesheet background unless told to.
     setAttribute(Qt::WA_StyledBackground);
@@ -141,7 +142,9 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
 
     outer->addWidget(side_, 1);
     outer->addWidget(main_, 12);
-    outer->addStretch(1);
+    trailing_ = new QSpacerItem(0, 0, QSizePolicy::Expanding, QSizePolicy::Minimum);
+    outer->addSpacerItem(trailing_);
+    outer->setStretch(2, 1);
 
     connect(close_, &QAbstractButton::clicked, this, &Page::requestClose);
     retranslateFrame();
@@ -157,8 +160,20 @@ QString Page::title() const {
 }
 
 void Page::setContentMaximumWidth(int width) {
+    contentMaximumWidth_ = width;
+    if (fullWidth_) return;
     column_->setMaximumWidth(width);
     main_->setMaximumWidth(mainWidthFor(width));
+}
+
+void Page::setFullWidth(bool full) {
+    fullWidth_ = full;
+    column_->setMaximumWidth(full ? QWIDGETSIZE_MAX : contentMaximumWidth_);
+    main_->setMaximumWidth(full ? QWIDGETSIZE_MAX : mainWidthFor(contentMaximumWidth_));
+    // The panel and the space beside the main part no longer share what it leaves.
+    side_->setSizePolicy(full ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Preferred);
+    trailing_->changeSize(0, 0, full ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Minimum);
+    layout()->invalidate();
 }
 
 void Page::setClosable(bool closable) {

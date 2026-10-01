@@ -70,6 +70,12 @@ protected:
      */
     void changeEvent(QEvent *event) override;
 
+    /**
+     * @brief Paints the theme's rounded card, which a translucent window leaves out.
+     * @param event The paint event.
+     */
+    void paintEvent(QPaintEvent *event) override;
+
 private:
     /** @brief Makes the picker exactly as wide as its row of category tabs. */
     void fitToCategories();

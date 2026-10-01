@@ -21,6 +21,7 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStyleOption>
 #include <QTimer>
 #include <QToolTip>
 #include <QVBoxLayout>
@@ -281,6 +282,9 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
 {
     setObjectName("gifPicker");
     setAttribute(Qt::WA_StyledBackground, true);
+    // Translucent, so what is outside its rounded corners is not painted.
+    // Asked for now: it is shown before it is ever polished.
+    setAttribute(Qt::WA_TranslucentBackground, true);
     resize(420, 480);
 
     search_ = new QLineEdit(this);
@@ -422,6 +426,15 @@ void GifPicker::applyAvailability() {
     // to use; without KLIPY there is nothing to credit.
     search_->setPlaceholderText(klipy ? tr("placeholder.searchKlipy") : tr("placeholder.searchGifs"));
     attribution_->setVisible(klipy);
+}
+
+void GifPicker::paintEvent(QPaintEvent* event) {
+    // A translucent window skips the styled background, so it is drawn here.
+    QStyleOption option;
+    option.initFrom(this);
+    QPainter painter(this);
+    style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
+    QWidget::paintEvent(event);
 }
 
 void GifPicker::keyPressEvent(QKeyEvent* e) {

@@ -34,6 +34,8 @@ namespace {
 
 SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     : Page(key, scope, parent) {
+    // Settings are worked in, so they take the whole window, the list down its left edge.
+    setFullWidth(true);
     nav_ = new QWidget;
     nav_->setObjectName("pageNav");
     nav_->setFixedWidth(kNavWidth);

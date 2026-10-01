@@ -16,14 +16,12 @@ bool RoundedPopups::isRoundedPopup(const QObject* object) {
     if (!widget || !widget->isWindow()) return false;
     if (qobject_cast<const QMenu*>(widget)) return true;
     // Qt's own, without a public class: the tooltip and a combo box's list.
-    if (widget->inherits("QTipLabel") || widget->inherits("QComboBoxPrivateContainer")) return true;
-    const QString name = widget->objectName();
-    return name == QLatin1String("emojiPicker") || name == QLatin1String("gifPicker");
+    return widget->inherits("QTipLabel") || widget->inherits("QComboBoxPrivateContainer");
 }
 
 bool RoundedPopups::eventFilter(QObject* watched, QEvent* event) {
-    // Polished before it is first shown, which is before its window is made:
-    // translucency has to be asked for by then.
+    // Each is polished when its size is first worked out, before its window
+    // is made: translucency has to be asked for by then.
     if (event->type() == QEvent::Polish && isRoundedPopup(watched)) {
         auto* widget = static_cast<QWidget*>(watched);
         if (!widget->testAttribute(Qt::WA_TranslucentBackground) && !widget->testAttribute(Qt::WA_WState_Created))
