@@ -2769,4 +2769,11 @@ Open it in your browser?</translation>
             <translation>Save File</translation>
         </message>
     </context>
+    <context>
+        <name>Page</name>
+        <message>
+            <source>tooltip.pageClose</source>
+            <translation>Close</translation>
+        </message>
+    </context>
 </TS>

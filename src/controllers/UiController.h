@@ -46,6 +46,7 @@ class SidebarSwitch;
 class MainWindow;
 
 namespace synapsys::session { class ClientSession; }
+namespace synapsys::ui { class PageStack; }
 
 namespace synapsys::controller {
     /**
@@ -89,6 +90,12 @@ namespace synapsys::controller {
          * @return The widget, owned by the stacked widget.
          */
         QWidget* getChatPage() const;
+
+        /**
+         * @brief The pages open over the login or chat page.
+         * @return The stack, owned by the stacked widget.
+         */
+        ui::PageStack* pages() const { return pages_; }
 
         /**
          * @brief The model backing the users tree.
@@ -316,6 +323,9 @@ namespace synapsys::controller {
 
         /** @brief Chat page widget. */
         QWidget* pgChat;
+
+        /** @brief The pages open over the login or chat page. */
+        ui::PageStack* pages_ = nullptr;
 
         /** @brief Model backing the users tree. */
         UsersTreeModel* usersTreeModel = nullptr;

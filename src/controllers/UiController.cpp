@@ -13,6 +13,8 @@
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/PageStack.h"
 #include <QClipboard>
 #include <QUrl>
 #include <QDesktopServices>
@@ -176,6 +178,8 @@ void UiController::setupUiComponents() {
     stackedWidget->addWidget(pgChat);
 
     stackedWidget->setCurrentWidget(pgLogin);
+    // After the two pages it switches between, so it is gone before any page it opens.
+    pages_ = new synapsys::ui::PageStack(stackedWidget);
     ui->actionDisconnect->setEnabled(false);
     ui->actionChangeProfile->setEnabled(false);
 
@@ -348,7 +352,7 @@ UiMessageModel* UiController::getMessageModel() const { return messageModel; }
 QStandardItemModel* UiController::getChannelModel() const { return channelModel; }
 
 void UiController::showChatUI() {
-    stackedWidget->setCurrentWidget(pgChat);
+    pages_->setBase(pgChat);
     ui->actionDisconnect->setEnabled(true);
     ui->actionEditConnection->setEnabled(false);
     ui->actionChangeProfile->setEnabled(true);
@@ -369,13 +373,15 @@ void UiController::showAuthUI() {
     actionManageRoles_->setEnabled(false);
     actionCreateInvite_->setEnabled(false);
 
-    // Dialogs that act on the server are for this login only.
+    // Dialogs, pages and overlays that act on the server are for this login only.
     for (QDialog* d : std::initializer_list<QDialog*>{ manageUsersDialog, rolesDialog_, inviteDialog_, channelManagerDialog })
         if (d) d->close();
+    pages_->closeAll(synapsys::ui::Scope::Session);
+    synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);
     if (memberCard_) memberCard_->hide();
     sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
 
-    stackedWidget->setCurrentWidget(pgLogin);
+    pages_->setBase(pgLogin);
     ui->actionDisconnect->setEnabled(false);
     ui->actionEditConnection->setEnabled(true);
     ui->actionChangeProfile->setEnabled(false);

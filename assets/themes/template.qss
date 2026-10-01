@@ -1103,3 +1103,35 @@ QTableCornerButton::section {
 QDialogButtonBox QPushButton {
     min-width: 80px;
 }
+
+/* =====================
+   Pages and Overlays
+   ===================== */
+/* A page takes over the window; an overlay dims it and shows a card. */
+QWidget#page,
+QWidget#pageColumn,
+QWidget#pageBody {
+    background-color: @bg-base@;
+}
+
+QLabel#pageTitle {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QLabel#pageCloseHint {
+    color: @text-faint@;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QWidget#overlay {
+    background: transparent;
+}
+
+QFrame#overlayCard {
+    background-color: @bg-base@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}

@@ -1,0 +1,130 @@
+/**
+ * @file Page.h
+ * @brief A screen that takes over the main window, the way settings do in Discord.
+ * @author SashexSRB
+ *
+ * What used to open in a window of its own opens in the main window instead,
+ * over the chat, and closes back to it: with Esc, or the close button at its
+ * top right. A page has a heading and a body, centred and no wider than it
+ * reads well; what goes in the body is the subclass's. PageStack opens and
+ * closes pages, and remembers what had the focus before.
+ */
+
+#pragma once
+
+#include "Scope.h"
+
+#include <QString>
+#include <QWidget>
+
+class QAbstractButton;
+class QBoxLayout;
+class QLabel;
+
+namespace synapsys::ui {
+
+    /**
+     * @class Page
+     * @brief Base class of everything PageStack shows: a heading, a body and a close button.
+     */
+    class Page : public QWidget {
+        Q_OBJECT
+    public:
+        /**
+         * @brief Builds an empty page.
+         * @param key What it is, so the same page is brought forward rather than opened twice.
+         * @param scope Session for a page that acts on the server, App for one that does not.
+         * @param parent Parent widget; PageStack takes it over on open().
+         */
+        explicit Page(const QString& key, Scope scope = Scope::Session, QWidget* parent = nullptr);
+
+        /** @return What the page is, as given to the constructor. */
+        QString key() const { return key_; }
+
+        /** @return What the page belongs to. */
+        Scope scope() const { return scope_; }
+
+        /**
+         * @brief Sets the heading at the top of the page.
+         * @param title The heading, already translated.
+         */
+        void setTitle(const QString& title);
+
+        /** @return The heading. */
+        QString title() const;
+
+        /**
+         * @brief Where the subclass builds its content.
+         *
+         * It has no layout of its own; give it one.
+         *
+         * @return The body, owned by the page.
+         */
+        QWidget* body() const { return body_; }
+
+        /**
+         * @brief How wide the heading and the body may grow.
+         * @param width The width in pixels; the page centres them in what is left.
+         */
+        void setContentMaximumWidth(int width);
+
+        /**
+         * @brief Whether the page may close now.
+         *
+         * Asked before the user closes it, not when it has to close because
+         * the login ended. Override to ask about unsaved changes.
+         *
+         * @return true to let it close; the default.
+         */
+        virtual bool canClose() { return true; }
+
+    public slots:
+        /** @brief Asks for the page to be closed, as Esc and the close button do. */
+        void requestClose();
+
+    signals:
+        /** @brief The user asked to close the page; PageStack decides, asking canClose(). */
+        void closeRequested();
+
+    protected:
+        /**
+         * @brief Re-reads the page's own text after a language switch.
+         *
+         * Called after the page's frame has been retranslated. Override to set
+         * the title and the body's text again; there is nothing to call up.
+         */
+        virtual void retranslate() {}
+
+        /** @brief Closes the page on Esc, when nothing inside it took the key. */
+        void keyPressEvent(QKeyEvent* event) override;
+
+        /** @brief Retranslates the frame, then calls retranslate(). */
+        void changeEvent(QEvent* event) override;
+
+    private:
+        /** @brief Re-reads the close button's tooltip and its key hint. */
+        void retranslateFrame();
+
+        /** @brief See key(). */
+        QString key_;
+
+        /** @brief See scope(). */
+        Scope scope_;
+
+        /** @brief The heading and the body, one above the other. */
+        QWidget* column_ = nullptr;
+
+        /** @brief The heading. */
+        QLabel* title_ = nullptr;
+
+        /** @brief See body(). */
+        QWidget* body_ = nullptr;
+
+        /** @brief Closes the page. */
+        QAbstractButton* close_ = nullptr;
+
+        /** @brief The key that closes it, under the button. */
+        QLabel* closeHint_ = nullptr;
+    };
+
+}

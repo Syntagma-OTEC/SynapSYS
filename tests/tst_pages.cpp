@@ -1,0 +1,538 @@
+/**
+ * @file tst_pages.cpp
+ * @brief Pages over the main window, and overlays over it.
+ * @author SashexSRB
+ *
+ * What the single-window interface rests on: a page opens over the chat and
+ * closes back to it with the focus where it was, the end of a login closes
+ * its pages and overlays, and nothing behind an overlay can be reached while
+ * it is open.
+ */
+
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/Page.h"
+#include "src/ui/pages/PageStack.h"
+
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLineEdit>
+#include <QMainWindow>
+#include <QPushButton>
+#include <QShortcut>
+#include <QSignalSpy>
+#include <QStackedWidget>
+#include <QTest>
+#include <QTranslator>
+#include <QVBoxLayout>
+
+using synapsys::ui::Overlay;
+using synapsys::ui::OverlayOptions;
+using synapsys::ui::Page;
+using synapsys::ui::PageStack;
+using synapsys::ui::Scope;
+
+namespace {
+
+    /**
+     * @class TestPage
+     * @brief A page with one field, whose answer to canClose() the test sets.
+     */
+    class TestPage : public Page {
+    public:
+        explicit TestPage(const QString& key, Scope scope = Scope::Session) : Page(key, scope) {
+            auto* layout = new QVBoxLayout(body());
+            field = new QLineEdit(body());
+            layout->addWidget(field);
+        }
+
+        bool canClose() override { ++asked; return allowClose; }
+
+        QLineEdit* field = nullptr;
+        bool allowClose = true;
+        int asked = 0;
+        int retranslated = 0;
+
+    protected:
+        void retranslate() override { ++retranslated; }
+    };
+
+    /**
+     * @class TestDialog
+     * @brief A dialog of two fields and OK/Cancel, as the client's dialogs are built.
+     */
+    class TestDialog : public QDialog {
+    public:
+        TestDialog() {
+            auto* layout = new QVBoxLayout(this);
+            first = new QLineEdit(this);
+            second = new QLineEdit(this);
+            buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+            layout->addWidget(first);
+            layout->addWidget(second);
+            layout->addWidget(buttons);
+            connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+            connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+        }
+
+        QLineEdit* first = nullptr;
+        QLineEdit* second = nullptr;
+        QDialogButtonBox* buttons = nullptr;
+    };
+
+    /**
+     * @class AnyTranslator
+     * @brief Translates nothing, but installing it tells every widget the language changed.
+     */
+    class AnyTranslator : public QTranslator {
+    public:
+        bool isEmpty() const override { return false; }
+        QString translate(const char*, const char*, const char*, int) const override { return {}; }
+    };
+
+}
+
+class TestPages : public QObject {
+    Q_OBJECT
+
+private slots:
+    void init();
+    void cleanup();
+
+    void openShowsThePageAndCloseGoesBack();
+    void closeRestoresTheFocus();
+    void escAndTheCloseButtonClose();
+    void canCloseCanRefuse();
+    void forceDoesNotAsk();
+    void sameKeyIsRaisedNotOpenedTwice();
+    void pagesStackAndUnwind();
+    void baseChangesUnderOpenPages();
+    void endOfLoginClosesSessionPagesOnly();
+    void pageDeletedElsewhereLeaves();
+    void languageSwitchReachesOpenPages();
+
+    void overlayCoversTheWindowAndFollowsIt();
+    void dialogIsEmbeddedAndAcceptReportsBack();
+    void escRejectsADialog();
+    void clickBesideTheCardDismisses();
+    void notDismissibleStaysOpen();
+    void tabStaysInsideTheOverlay();
+    void focusTakenFromBehindComesBack();
+    void shortcutsBehindDoNotFire();
+    void shortcutsInsideStillFire();
+    void stackedOverlaysHandFocusDown();
+    void endOfLoginClosesSessionOverlays();
+    void plainWidgetClosesItsOverlay();
+    void overlayDeletedWithItsWindow();
+
+private:
+    /** @return The page the stack shows. */
+    QWidget* shown() const { return host->currentWidget(); }
+
+    QMainWindow* window = nullptr;
+    QStackedWidget* host = nullptr;
+    QWidget* login = nullptr;
+    QWidget* chat = nullptr;
+    QLineEdit* composer = nullptr;
+    PageStack* pages = nullptr;
+};
+
+void TestPages::init() {
+    window = new QMainWindow;
+    host = new QStackedWidget(window);
+    window->setCentralWidget(host);
+    login = new QWidget(host);
+    chat = new QWidget(host);
+    auto* chatLayout = new QVBoxLayout(chat);
+    composer = new QLineEdit(chat);
+    chatLayout->addWidget(composer);
+    host->addWidget(login);
+    host->addWidget(chat);
+    pages = new PageStack(host);
+    pages->setBase(chat);
+    window->resize(1000, 700);
+    window->show();
+    QVERIFY(QTest::qWaitForWindowActive(window));
+    composer->setFocus();
+    QTRY_COMPARE(QApplication::focusWidget(), composer);
+}
+
+void TestPages::cleanup() {
+    delete window;
+    window = nullptr;
+    // Whatever was closed is deleted later; let it go before the next test.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+}
+
+void TestPages::openShowsThePageAndCloseGoesBack() {
+    QSignalSpy top(pages, &PageStack::topChanged);
+    auto* page = new TestPage("profile");
+    pages->open(page);
+    QCOMPARE(shown(), page);
+    QCOMPARE(pages->top(), page);
+    QCOMPARE(pages->count(), 1);
+    QCOMPARE(top.count(), 1);
+
+    QVERIFY(pages->close(page));
+    QCOMPARE(shown(), chat);
+    QCOMPARE(pages->top(), nullptr);
+    QCOMPARE(host->indexOf(page), -1);
+    QCOMPARE(top.count(), 2);
+    QCOMPARE(top.last().first().value<Page*>(), nullptr);
+}
+
+void TestPages::closeRestoresTheFocus() {
+    auto* page = new TestPage("profile");
+    pages->open(page);
+    // The page's first control has it while it is open.
+    QTRY_COMPARE(QApplication::focusWidget(), page->field);
+    pages->close(page);
+    QTRY_COMPARE(QApplication::focusWidget(), composer);
+}
+
+void TestPages::escAndTheCloseButtonClose() {
+    auto* page = new TestPage("profile");
+    pages->open(page);
+    QTRY_COMPARE(QApplication::focusWidget(), page->field);
+    // A field does not take Esc, so it reaches the page.
+    QTest::keyClick(page->field, Qt::Key_Escape);
+    QCOMPARE(shown(), chat);
+
+    auto* again = new TestPage("profile");
+    pages->open(again);
+    auto* close = again->findChild<QAbstractButton*>("pageClose");
+    QVERIFY(close);
+    QVERIFY(!close->toolTip().isEmpty());
+    QTest::mouseClick(close, Qt::LeftButton);
+    QCOMPARE(shown(), chat);
+}
+
+void TestPages::canCloseCanRefuse() {
+    auto* page = new TestPage("roles");
+    page->allowClose = false;
+    pages->open(page);
+    QTest::keyClick(page->field, Qt::Key_Escape);
+    QCOMPARE(page->asked, 1);
+    QCOMPARE(shown(), page);
+    QVERIFY(!pages->close(page));
+    QCOMPARE(shown(), page);
+
+    page->allowClose = true;
+    QVERIFY(pages->close(page));
+    QCOMPARE(shown(), chat);
+}
+
+void TestPages::forceDoesNotAsk() {
+    auto* page = new TestPage("roles");
+    page->allowClose = false;
+    pages->open(page);
+    QVERIFY(pages->close(page, true));
+    QCOMPARE(page->asked, 0);
+    QCOMPARE(shown(), chat);
+}
+
+void TestPages::sameKeyIsRaisedNotOpenedTwice() {
+    auto* first = new TestPage("roles");
+    auto* other = new TestPage("users");
+    pages->open(first);
+    pages->open(other);
+    QCOMPARE(shown(), other);
+
+    QPointer<TestPage> duplicate = new TestPage("roles");
+    pages->open(duplicate);
+    QCOMPARE(pages->count(), 2);
+    QCOMPARE(shown(), first);
+    QCOMPARE(pages->find("roles"), first);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(!duplicate);
+
+    QVERIFY(pages->raise("users"));
+    QCOMPARE(shown(), other);
+    QVERIFY(!pages->raise("nothing"));
+}
+
+void TestPages::pagesStackAndUnwind() {
+    auto* lower = new TestPage("server");
+    pages->open(lower);
+    QTRY_COMPARE(QApplication::focusWidget(), lower->field);
+    auto* upper = new TestPage("permissions");
+    pages->open(upper);
+    QCOMPARE(shown(), upper);
+
+    pages->close(upper);
+    QCOMPARE(shown(), lower);
+    QTRY_COMPARE(QApplication::focusWidget(), lower->field);
+    pages->close(lower);
+    QCOMPARE(shown(), chat);
+    QTRY_COMPARE(QApplication::focusWidget(), composer);
+
+    // Closing one below the top leaves the top where it is.
+    auto* a = new TestPage("a");
+    auto* b = new TestPage("b");
+    pages->open(a);
+    pages->open(b);
+    pages->close(a);
+    QCOMPARE(shown(), b);
+    QCOMPARE(pages->count(), 1);
+}
+
+void TestPages::baseChangesUnderOpenPages() {
+    auto* page = new TestPage("settings", Scope::App);
+    pages->open(page);
+    pages->setBase(login);
+    // Logging out, say, while the page is up: it stays up, over the new base.
+    QCOMPARE(shown(), page);
+    pages->close(page);
+    QCOMPARE(shown(), login);
+}
+
+void TestPages::endOfLoginClosesSessionPagesOnly() {
+    auto* app = new TestPage("register", Scope::App);
+    auto* session = new TestPage("roles", Scope::Session);
+    session->allowClose = false;
+    pages->open(app);
+    pages->open(session);
+
+    pages->closeAll(Scope::Session);
+    QCOMPARE(session->asked, 0);
+    QCOMPARE(pages->count(), 1);
+    QCOMPARE(pages->top(), app);
+    QCOMPARE(shown(), app);
+}
+
+void TestPages::pageDeletedElsewhereLeaves() {
+    auto* page = new TestPage("profile");
+    pages->open(page);
+    QSignalSpy top(pages, &PageStack::topChanged);
+    delete page;
+    QCOMPARE(pages->count(), 0);
+    QCOMPARE(shown(), chat);
+    QCOMPARE(top.count(), 1);
+}
+
+void TestPages::languageSwitchReachesOpenPages() {
+    auto* page = new TestPage("profile");
+    pages->open(page);
+    AnyTranslator translator;
+    QCoreApplication::installTranslator(&translator);
+    QCoreApplication::removeTranslator(&translator);
+    QTRY_VERIFY(page->retranslated >= 1);
+}
+
+void TestPages::overlayCoversTheWindowAndFollowsIt() {
+    auto* overlay = Overlay::open(new TestDialog, composer);
+    QCOMPARE(overlay->parentWidget(), window);
+    QCOMPARE(overlay->geometry(), window->rect());
+    QCOMPARE(Overlay::topmost(window), overlay);
+
+    window->resize(1200, 800);
+    QTRY_COMPARE(overlay->geometry(), window->rect());
+
+    // The card fits its content and sits in the middle.
+    auto* card = overlay->findChild<QFrame*>("overlayCard");
+    QVERIFY(card);
+    QTRY_VERIFY(card->width() < window->width() / 2);
+    QVERIFY(qAbs(card->geometry().center().x() - overlay->rect().center().x()) <= 1);
+    QVERIFY(qAbs(card->geometry().center().y() - overlay->rect().center().y()) <= 1);
+}
+
+void TestPages::dialogIsEmbeddedAndAcceptReportsBack() {
+    auto* dialog = new TestDialog;
+    QSignalSpy finished(dialog, &QDialog::finished);
+    QPointer<Overlay> overlay = Overlay::open(dialog, composer);
+    QSignalSpy closed(overlay.data(), &Overlay::closed);
+
+    QVERIFY(!dialog->isWindow());
+    QVERIFY(dialog->isVisible());
+    QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+
+    // Enter presses the default button, as it does in a dialog window.
+    dialog->buttons->button(QDialogButtonBox::Ok)->setDefault(true);
+    QTest::keyClick(dialog->first, Qt::Key_Return);
+
+    QCOMPARE(finished.count(), 1);
+    QCOMPARE(finished.first().first().toInt(), int(QDialog::Accepted));
+    QCOMPARE(closed.count(), 1);
+    QCOMPARE(Overlay::topmost(window), nullptr);
+    QTRY_COMPARE(QApplication::focusWidget(), composer);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(!overlay);
+}
+
+void TestPages::escRejectsADialog() {
+    auto* dialog = new TestDialog;
+    QSignalSpy finished(dialog, &QDialog::finished);
+    Overlay::open(dialog, composer);
+    QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+    QTest::keyClick(dialog->first, Qt::Key_Escape);
+    QCOMPARE(finished.count(), 1);
+    QCOMPARE(finished.first().first().toInt(), int(QDialog::Rejected));
+    QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::clickBesideTheCardDismisses() {
+    auto* dialog = new TestDialog;
+    QSignalSpy finished(dialog, &QDialog::finished);
+    auto* overlay = Overlay::open(dialog, composer);
+    auto* card = overlay->findChild<QFrame*>("overlayCard");
+    QTRY_VERIFY(card->geometry().top() > 10);
+
+    // On the card: nothing.
+    QTest::mouseClick(overlay, Qt::LeftButton, {}, card->geometry().center());
+    QCOMPARE(finished.count(), 0);
+    // Beside it: rejected, as Esc would.
+    QTest::mouseClick(overlay, Qt::LeftButton, {}, QPoint(5, 5));
+    QCOMPARE(finished.count(), 1);
+    QCOMPARE(finished.first().first().toInt(), int(QDialog::Rejected));
+}
+
+void TestPages::notDismissibleStaysOpen() {
+    auto* content = new QLineEdit;
+    OverlayOptions options;
+    options.dismissible = false;
+    auto* overlay = Overlay::open(content, composer, options);
+    QTest::mouseClick(overlay, Qt::LeftButton, {}, QPoint(5, 5));
+    QTest::keyClick(content, Qt::Key_Escape);
+    QCOMPARE(Overlay::topmost(window), overlay);
+    QVERIFY(content->isVisible());
+}
+
+void TestPages::tabStaysInsideTheOverlay() {
+    auto* dialog = new TestDialog;
+    Overlay::open(dialog, composer);
+    QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+
+    // Round and round the dialog's own controls, never out to the composer.
+    QSet<QWidget*> reached;
+    for (int i = 0; i < 12; ++i) {
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+        QWidget* now = QApplication::focusWidget();
+        QVERIFY(now);
+        QVERIFY2(dialog->isAncestorOf(now), qPrintable(now->metaObject()->className()));
+        reached.insert(now);
+    }
+    QVERIFY(reached.contains(dialog->first));
+    QVERIFY(reached.contains(dialog->second));
+    for (int i = 0; i < 12; ++i) {
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Backtab);
+        QVERIFY(dialog->isAncestorOf(QApplication::focusWidget()));
+    }
+}
+
+void TestPages::focusTakenFromBehindComesBack() {
+    auto* dialog = new TestDialog;
+    Overlay::open(dialog, composer);
+    QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+    // Something behind grabs the focus, as code reacting to a message might.
+    composer->setFocus();
+    QTRY_VERIFY(dialog->isAncestorOf(QApplication::focusWidget()));
+}
+
+void TestPages::shortcutsBehindDoNotFire() {
+    auto* behind = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), chat);
+    QSignalSpy fired(behind, &QShortcut::activated);
+    QTest::keyClick(composer, Qt::Key_K, Qt::ControlModifier);
+    QCOMPARE(fired.count(), 1);
+
+    auto* dialog = new TestDialog;
+    Overlay::open(dialog, composer);
+    QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+    QTest::keyClick(dialog->first, Qt::Key_K, Qt::ControlModifier);
+    QCOMPARE(fired.count(), 1);
+
+    dialog->reject();
+    QTRY_COMPARE(QApplication::focusWidget(), composer);
+    QTest::keyClick(composer, Qt::Key_K, Qt::ControlModifier);
+    QCOMPARE(fired.count(), 2);
+}
+
+void TestPages::shortcutsInsideStillFire() {
+    auto* dialog = new TestDialog;
+    auto* inside = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_J), dialog);
+    QSignalSpy fired(inside, &QShortcut::activated);
+    Overlay::open(dialog, composer);
+    QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+    QTest::keyClick(dialog->first, Qt::Key_J, Qt::ControlModifier);
+    QCOMPARE(fired.count(), 1);
+}
+
+void TestPages::stackedOverlaysHandFocusDown() {
+    auto* lower = new TestDialog;
+    auto* lowerOverlay = Overlay::open(lower, composer);
+    QTRY_COMPARE(QApplication::focusWidget(), lower->first);
+    lower->second->setFocus();
+    QTRY_COMPARE(QApplication::focusWidget(), lower->second);
+
+    // A confirmation asked from inside a dialog.
+    auto* upper = new TestDialog;
+    auto* upperOverlay = Overlay::open(upper, lower->second);
+    QCOMPARE(Overlay::topmost(window), upperOverlay);
+    QTRY_COMPARE(QApplication::focusWidget(), upper->first);
+    // The lower one is behind too, like everything else.
+    lower->first->setFocus();
+    QTRY_VERIFY(upper->isAncestorOf(QApplication::focusWidget()));
+
+    upper->reject();
+    QCOMPARE(Overlay::topmost(window), lowerOverlay);
+    QTRY_VERIFY(lower->isAncestorOf(QApplication::focusWidget()));
+    lower->reject();
+    QCOMPARE(Overlay::topmost(window), nullptr);
+    QTRY_COMPARE(QApplication::focusWidget(), composer);
+}
+
+void TestPages::endOfLoginClosesSessionOverlays() {
+    auto* sessionDialog = new TestDialog;
+    QSignalSpy finished(sessionDialog, &QDialog::finished);
+    QPointer<Overlay> session = Overlay::open(sessionDialog, composer);
+    QSignalSpy closed(session.data(), &Overlay::closed);
+    OverlayOptions appOptions;
+    appOptions.scope = Scope::App;
+    QPointer<Overlay> app = Overlay::open(new TestDialog, composer, appOptions);
+
+    Overlay::closeAll(window, Scope::Session);
+    QCOMPARE(closed.count(), 1);
+    QCOMPARE(finished.count(), 0);
+    QCOMPARE(Overlay::topmost(window), app.data());
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(!session);
+    QVERIFY(app);
+}
+
+void TestPages::plainWidgetClosesItsOverlay() {
+    auto* content = new QPushButton("Done");
+    connect(content, &QPushButton::clicked, content, &QWidget::close);
+    auto* overlay = Overlay::open(content, composer);
+    QSignalSpy closed(overlay, &Overlay::closed);
+    QTest::mouseClick(content, Qt::LeftButton);
+    QCOMPARE(closed.count(), 1);
+
+    // Minimised with its window is not closed.
+    auto* field = new QLineEdit;
+    auto* other = Overlay::open(field, composer);
+    window->showMinimized();
+    QCoreApplication::processEvents();
+    window->showNormal();
+    QCoreApplication::processEvents();
+    QCOMPARE(Overlay::topmost(window), other);
+}
+
+void TestPages::overlayDeletedWithItsWindow() {
+    auto* dialog = new TestDialog;
+    QPointer<TestDialog> watch = dialog;
+    Overlay::open(dialog, composer);
+    delete window;
+    window = nullptr;
+    QVERIFY(!watch);
+    // Nothing it left behind gets in the way of the next window.
+    QMainWindow next;
+    auto* field = new QLineEdit(&next);
+    next.setCentralWidget(field);
+    auto* shortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), &next);
+    QSignalSpy fired(shortcut, &QShortcut::activated);
+    next.show();
+    QVERIFY(QTest::qWaitForWindowActive(&next));
+    QTest::keyClick(field, Qt::Key_K, Qt::ControlModifier);
+    QCOMPARE(fired.count(), 1);
+}
+
+QTEST_MAIN(TestPages)
+#include "tst_pages.moc"
