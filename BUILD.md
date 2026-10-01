@@ -1,32 +1,51 @@
 # Building & Packaging
 
-Two supported configurations, selected via CMake presets.
+Configurations are selected via CMake presets.
 
-| Preset          | What it does                                          | Where you run it |
-|-------------------|---------------------------------------------------------|--------------------|
-| `linux-release`   | Native Linux build (system Qt6 + libsodium via apt)     | Linux host         |
-| `linux-debug`     | Same, unoptimized, for debugging                          | Linux host         |
-| `msys2-release`   | Native Windows build via MSYS2's MinGW toolchain           | Windows VM         |
+| Preset                | What it does                                      | Where you run it |
+|-----------------------|---------------------------------------------------|------------------|
+| `linux-release`       | Native Linux build with the default C++ compiler  | Linux host       |
+| `linux-debug`         | Same, unoptimized, for debugging                  | Linux host       |
+| `linux-clang-release` | Native Linux build with Clang                     | Linux host       |
+| `linux-clang-debug`   | Same, unoptimized                                 | Linux host       |
+| `msys2-release`       | Native Windows build via MSYS2's MinGW toolchain  | Windows VM       |
 
 List them any time with `cmake --list-presets`.
 
 ## 1. Linux (native)
 
-Install the dependencies for your distro:
+### Requirements
 
-**Debian / Ubuntu (apt)**
+- CMake 3.21 or newer, and Ninja
+- A C++17 compiler: GCC or Clang, on glibc or musl
+- Qt 6.8 or newer: Core, Gui, Network, Widgets, Svg, Concurrent, Multimedia,
+  MultimediaWidgets and LinguistTools; DBus optionally (see below)
+- libsodium
+
+Configure stops early if Qt is older than 6.8. Debian 13, Ubuntu 25.04,
+Fedora 42, Alpine 3.22 and later all have it. Ubuntu 24.04 LTS and Debian 12
+ship Qt 6.4, which is too old.
+
+Qt DBus is what keeps a remembered login in the desktop's keyring (the
+Secret Service). Every distribution below includes it with Qt's base
+package. A build without it still works, and keeps a remembered login in the
+settings file instead, saying so on the log.
+
+### Dependencies
+
+**Debian 13 / Ubuntu 25.04 and later (apt)**
 
 ```bash
 sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev qt6-tools-dev \
                   qt6-l10n-tools qt6-image-formats-plugins qt6-multimedia-dev \
-                  libsodium-dev
+                  qt6-wayland libsodium-dev
 ```
 
 **Arch / Arch-based (pacman)**
 
 ```bash
 sudo pacman -S --needed cmake ninja qt6-base qt6-svg qt6-tools qt6-imageformats \
-                         qt6-multimedia qt6-multimedia-ffmpeg libsodium
+                         qt6-multimedia qt6-multimedia-ffmpeg qt6-wayland libsodium
 ```
 
 **Fedora / Fedora-based (dnf)**
@@ -34,39 +53,118 @@ sudo pacman -S --needed cmake ninja qt6-base qt6-svg qt6-tools qt6-imageformats 
 ```bash
 sudo dnf install cmake ninja-build qt6-qtbase-devel qt6-qtsvg-devel \
                   qt6-qttools-devel qt6-qtimageformats qt6-qtmultimedia-devel \
-                  libsodium-devel
+                  qt6-qtwayland libsodium-devel
 ```
 
-The image formats package is what reads and writes WebP, which images in
-messages use. It is only needed at runtime; without it, WebP images show as
-unavailable and screenshots are sent as PNG, uncompressed further.
+**Alpine 3.22 and later (apk)**
 
-Qt Multimedia plays videos sent in messages, and finds the poster frame of a
-video being sent. Its FFmpeg backend is what does the decoding: on Arch that
-is the separate `qt6-multimedia-ffmpeg` package, elsewhere it comes with the
-multimedia package. Without a backend, videos go as plain files and cannot be
-played in the app, though they can still be saved.
+```bash
+sudo apk add build-base cmake samurai qt6-qtbase-dev qt6-qtsvg-dev qt6-qttools-dev \
+             qt6-qtimageformats qt6-qtmultimedia-dev qt6-qtwayland libsodium-dev
+```
 
-Then configure and build:
+Add `clang` to any of these to build with Clang.
+
+### What is only needed at runtime
+
+Qt loads some of what the client uses as plugins, when it needs them. They
+are not linked in, so nothing fails at build time without them; they are
+listed above so that what you build also works.
+
+- **Image formats** (`qt6-image-formats-plugins`, `qt6-imageformats`,
+  `qt6-qtimageformats`) read and write WebP, which images in messages use.
+  Without it, WebP images show as unavailable and screenshots are sent as
+  PNG, uncompressed further.
+- **Qt Multimedia's FFmpeg backend** plays videos sent in messages and finds
+  the poster frame of a video being sent. On Arch that is the separate
+  `qt6-multimedia-ffmpeg` package; elsewhere it comes with the multimedia
+  package. Without a backend, videos go as plain files and cannot be played
+  in the app, though they can still be saved.
+- **Wayland** (`qt6-wayland`, `qt6-qtwayland`) lets the client run as a native
+  Wayland window. Without it, it runs through XWayland.
+
+### Build
 
 ```bash
 cmake --preset linux-release
 cmake --build --preset linux-release -j$(nproc)
 ```
 
-Package it:
+Run the unit tests with `./runtest.sh` (debug preset) or
+`./runtest.sh linux-release`.
+
+### With Clang
 
 ```bash
-cpack --preset linux-release        # -> .deb and .tar.gz in build/linux-release/
+cmake --preset linux-clang-release
+cmake --build --preset linux-clang-release -j$(nproc)
 ```
 
-The `.deb` auto-detects its runtime dependencies (Qt6, libsodium) via `dpkg-shlibdeps`,
-and installs a desktop entry + icon so the app shows up in application menus.
+Or pass `-DCMAKE_CXX_COMPILER=clang++` to any configure. Two things to know:
+
+- Clang must use the same C++ standard library as Qt was built with, which
+  is libstdc++ on every common distribution, and Clang's default there. Don't
+  add `-stdlib=libc++` unless Qt was built with libc++ too.
+- Release builds use ThinLTO under Clang. That needs `lld` or LLVM's gold
+  plugin; with neither, configure reports that LTO is not supported and the
+  build goes ahead without it.
+
+### On musl (Alpine)
+
+Nothing in the code depends on glibc, so a musl build is an ordinary build.
+musl gives each thread a 128 KiB stack where glibc gives 8 MiB, which is
+small for image decoding, math layout and Qt's own thread pools. The client
+links with `-z stack-size=8388608`, which musl honours for every thread and
+glibc ignores, so threads get the same 8 MiB on both.
+
+A binary built against glibc does not run on musl, nor the other way round,
+which is why the package name says which one it is for (see below).
+
+### Package
+
+```bash
+cpack --preset linux-release
+```
+
+In `build/linux-release/` that makes:
+
+- `SynapSYS_Client-<version>-linux-<cpu>.tar.gz`, or `...-linux-musl-<cpu>.tar.gz`
+  from a musl build: the client with `install.sh` and `uninstall.sh`. Made
+  everywhere.
+- `synapsys-client_<version>_<arch>.deb`, only when building on Debian or
+  Ubuntu. Its dependencies are read off the binary by `dpkg-shlibdeps`, from
+  Debian's own package database, so there is nothing to make one from
+  elsewhere. It recommends the platform, Wayland and image format plugins,
+  which `dpkg-shlibdeps` cannot see. It installs a menu entry and icons.
+
+Binaries in both are stripped.
+
+A package runs on systems with the same C library, the same CPU architecture,
+and libraries at least as new as the ones it was built against. One built on
+Arch is linked against Arch's current Qt and will not start on a
+distribution with an older one. To serve older distributions, build the
+package on the oldest one you target, in a container for example.
+
+### Install from the .tar.gz
+
+```bash
+tar -xzf SynapSYS_Client-0.9.1-linux-x86_64.tar.gz
+sudo ./SynapSYS_Client-0.9.1-linux-x86_64/install.sh                      # into /usr/local
+PREFIX=$HOME/.local ./SynapSYS_Client-0.9.1-linux-x86_64/install.sh       # just for you, no root
+```
+
+It can be run from any directory. It installs the binary, its translations
+and licences, a menu entry and the icons, and refreshes the menu and icon
+caches if the tools for that are there. The menu entry starts the binary by
+its full path, so it works from a prefix that is not on `PATH`.
+
+Remove it again with `uninstall.sh` and the same `PREFIX`. Your settings,
+messages and keys live in your home directory and are left alone.
 
 ## 2. Windows, native build via MSYS2
 
 **Open the "MSYS2 MINGW64" shell specifically** (Start menu shortcut, or
-`mingw64.exe` in the MSYS2 install dir) - not the plain "MSYS2" shell. The
+`mingw64.exe` in the MSYS2 install dir), not the plain "MSYS2" shell. The
 base MSYS shell provides a Cygwin-style POSIX layer (where `sys/socket.h`
 would actually exist), which is exactly what `SecureLayer.h` no longer
 depends on; MINGW64 targets native Win32 like a normal Windows build
@@ -84,7 +182,7 @@ pacman -S --needed \
   mingw-w64-x86_64-qt6-multimedia \
   mingw-w64-x86_64-libsodium \
   mingw-w64-x86_64-nsis \
-  mingw-w64-x86_64-ntlld
+  mingw-w64-x86_64-ntldd
 ```
 
 Then, from that same shell, in the project directory:
@@ -94,29 +192,33 @@ cmake --preset msys2-release
 cmake --build --preset msys2-release
 ```
 
-No toolchain file involved - `msys2-release` is a plain native-build
-preset (see `CMakePresets.json`); host and target are the same compiler,
-so `find_package(Qt6 ...)` and `find_package(Sodium)` (via pkg-config,
-which MSYS2 sets up correctly out of the box) just resolve directly.
+No toolchain file involved: `msys2-release` is a plain native-build preset
+(see `CMakePresets.json`); host and target are the same compiler, so
+`find_package(Qt6 ...)` and `find_package(Sodium)` (via pkg-config, which
+MSYS2 sets up correctly out of the box) just resolve directly.
 
 Deploy Qt DLLs and package it:
 
 ```bash
-cmake --build --preset msys2-release --target ntlld-deploy
-cpack --preset msys2-release   # NSIS installer + zip; pacman -S mingw-w64-x86_64-nsis if makensis is missing
+cmake --build --preset msys2-release --target ntldd-deploy
+cpack --preset msys2-release   # NSIS installer + zip
 ```
 
 `ntldd-deploy` bundles Qt's DLLs (via `windeployqt`) plus the transitive
-non-Qt runtime deps `windeployqt` misses on MSYS2 - harfbuzz, pcre2, zstd,
-libsodium's runtime chain, and the MinGW runtime itself
-(`libgcc_s_seh-1.dll`, `libstdc++-6.dll`, `libwinpthread-1.dll`) - so
-there's no need to statically link the compiler runtime.
+non-Qt runtime deps `windeployqt` misses on MSYS2 (harfbuzz, pcre2, zstd,
+libsodium's runtime chain, and the MinGW runtime itself:
+`libgcc_s_seh-1.dll`, `libstdc++-6.dll`, `libwinpthread-1.dll`), so there's
+no need to statically link the compiler runtime.
 
 ## Notes
 
-- Hardening flags (`-fstack-protector-strong`, `_FORTIFY_SOURCE`,
-  `-Wl,-z,relro,-z,now`) now only apply to Release/RelWithDebInfo builds, and
-  the RELRO/BIND_NOW linker flags are skipped on Windows since they're an
-  ELF-only concept that MinGW's linker doesn't support.
+- Release, RelWithDebInfo and MinSizeRel builds get stack protector, stack
+  clash protection, control-flow protection (CET on x86, BTI/PAC on
+  AArch64), `_FORTIFY_SOURCE=3` and standard library assertions; on Linux
+  also full RELRO and a non-executable stack, on Windows ASLR with the full
+  64-bit range and DEP. Every build is position-independent, and on Linux
+  gets the 8 MiB thread stack. Each flag is checked against the compiler
+  and linker first, so a toolchain that lacks one builds without it instead
+  of failing. The details are in `cmake/Hardening.cmake`.
 - LTO is enabled by default for Release builds where supported
   (`-DENABLE_LTO=OFF` to disable).

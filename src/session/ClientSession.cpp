@@ -16,14 +16,6 @@ void scrub(QByteArray& buffer) {
     buffer.clear();
 }
 
-void scrub(QString& text) {
-    if (!text.isEmpty()) {
-        text.detach();
-        sodium_memzero(text.data(), static_cast<size_t>(text.size()) * sizeof(QChar));
-    }
-    text.clear();
-}
-
 } // namespace
 
 void DmIdentity::clear() {

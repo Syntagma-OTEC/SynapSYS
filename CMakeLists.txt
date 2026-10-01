@@ -28,34 +28,16 @@ option(ENABLE_PACKAGING "Include CPack packaging rules" ON)
 # ---------------------------------------------------------------------------
 # Compiler warnings & hardening
 #
-# Warnings apply to every config. The hardening flags (stack protector,
-# fortify, RELRO/BIND_NOW) are only meaningful in optimized builds and only
-# on GNU-like toolchains targeting ELF; RELRO/BIND_NOW are linker features
-# that don't exist for PE (Windows) targets, so they're skipped there.
+# Warnings apply to every config. The hardening flags, and why each is there,
+# are in cmake/Hardening.cmake; each one is checked against the toolchain, so
+# GCC and Clang, glibc and musl, ELF and PE all get what they support.
 # ---------------------------------------------------------------------------
 add_compile_options(-Wall -Wextra -Wpedantic)
+include(Hardening)
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    # Position-independent everywhere, so ASLR applies to the executable
-    # itself and not only to the libraries it loads.
-    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-    add_compile_options(-Wformat -Werror=format-security)
-    add_compile_options($<$<CONFIG:Release,RelWithDebInfo>:-fstack-protector-strong>)
-    add_compile_options($<$<CONFIG:Release,RelWithDebInfo>:-fstack-clash-protection>)
-    add_compile_definitions($<$<CONFIG:Release,RelWithDebInfo>:_FORTIFY_SOURCE=2>)
-    add_compile_definitions($<$<CONFIG:Release,RelWithDebInfo>:_GLIBCXX_ASSERTIONS>)
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i[3-6]86")
-        add_compile_options($<$<CONFIG:Release,RelWithDebInfo>:-fcf-protection=full>)
-    endif()
-
-    if(WIN32)
-        # The PE equivalents: ASLR (with the full 64-bit range), DEP.
-        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-Wl,--dynamicbase,--nxcompat,--high-entropy-va>)
-    else()
-        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-Wl,-z,relro,-z,now,-z,noexecstack>)
-        add_link_options($<$<CONFIG:Release,RelWithDebInfo>:-pie>)
-    endif()
-endif()
+# A library installed outside the system's own directories (a self-built
+# libsodium or Qt under /opt, say) stays findable from the installed binary.
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
 
 if(ENABLE_LTO AND CMAKE_BUILD_TYPE STREQUAL "Release")
     include(CheckIPOSupported)
@@ -70,7 +52,8 @@ endif()
 # ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent Multimedia MultimediaWidgets LinguistTools)
+# 6.8 is the oldest Qt this is built and tested against.
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent Multimedia MultimediaWidgets LinguistTools)
 
 # The remembered login lives in the OS credential store: the Secret Service
 # over D-Bus on Linux, DPAPI on Windows. Optional on Linux so a build without
@@ -91,7 +74,10 @@ qt_standard_project_setup()
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
 file(GLOB_RECURSE FORMS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui")
-file(GLOB_RECURSE RESOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.qrc")
+# Named, not globbed: a recursive glob from the source root also took in
+# tests/math.qrc, embedding the math font twice, and would take in any .qrc
+# a build directory inside the source tree ever holds.
+set(RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc)
 
 set(CMAKE_AUTOUIC_SEARCH_PATHS
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
@@ -214,13 +200,14 @@ else()
     install(TARGETS SynapSYS_Client RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(FILES ${QM_FILES} DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/translations)
     install(DIRECTORY ${CMAKE_SOURCE_DIR}/assets/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/assets)
-    if(EXISTS ${CMAKE_SOURCE_DIR}/packaging/linux/synapsys.desktop)
-        install(FILES packaging/linux/synapsys.desktop
-                DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-        install(FILES assets/icon.png
-                DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
-                RENAME synapsys.png)
-    endif()
+    install(FILES packaging/linux/synapsys.desktop
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    # One icon per size the theme directory promises: menus, docks and
+    # HiDPI each pick the size they draw at instead of scaling one down.
+    foreach(size 32 48 64 128 256 512)
+        install(FILES packaging/linux/icons/${size}/synapsys.png
+                DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps)
+    endforeach()
 endif()
 
 # ---------------------------------------------------------------------------

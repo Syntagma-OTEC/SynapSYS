@@ -1,8 +1,15 @@
 [Desktop Entry]
 Type=Application
 Name=SynapSYS
-Comment=SynapSYS Client
+GenericName=Chat Client
+GenericName[de]=Chat-Client
+Comment=Chat on SynapSYS servers
+Comment[de]=Auf SynapSYS-Servern chatten
 Exec=SynapSYS_Client
 Icon=synapsys
 Terminal=false
-Categories=Network;InstantMessaging;
+StartupNotify=true
+StartupWMClass=SynapSYS
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;messaging;encrypted;
+Keywords[de]=Chat;Nachrichten;verschlüsselt;

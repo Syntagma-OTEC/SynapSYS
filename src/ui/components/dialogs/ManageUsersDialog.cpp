@@ -3,6 +3,7 @@
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/ui/components/models/FilterProxyModel.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 
@@ -17,7 +18,6 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QSortFilterProxyModel>
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -28,21 +28,19 @@ using namespace synapsys::model;
  * @class MemberFilterProxy
  * @brief Search by name, one filter chip, and staff first.
  */
-class MemberFilterProxy : public QSortFilterProxyModel {
+class MemberFilterProxy : public FilterProxyModel {
 public:
     /** @brief The filter chips. */
     enum class Filter { All, Online, Staff, Banned };
 
-    using QSortFilterProxyModel::QSortFilterProxyModel;
+    using FilterProxyModel::FilterProxyModel;
 
     /**
      * @brief Sets the text names must contain.
      * @param text The search, any case.
      */
     void setSearch(const QString& text) {
-        beginFilterChange();
-        search_ = text.trimmed();
-        endFilterChange(Direction::Rows);
+        changeRowFilter([&] { search_ = text.trimmed(); });
     }
 
     /**
@@ -50,9 +48,7 @@ public:
      * @param filter The chip.
      */
     void setFilter(Filter filter) {
-        beginFilterChange();
-        filter_ = filter;
-        endFilterChange(Direction::Rows);
+        changeRowFilter([&] { filter_ = filter; });
     }
 
     /**

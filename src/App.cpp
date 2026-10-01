@@ -9,6 +9,10 @@ App::App(int &argc, char **argv)
     setOrganizationName(QStringLiteral("Syntagma"));
     setApplicationName(QStringLiteral("SynapSYS"));
     setApplicationVersion(QStringLiteral(SYNAPSYS_VERSION));
+    // Matches the installed synapsys.desktop, so a Wayland compositor finds
+    // the entry, its name and its icon for the window. X11 matches the
+    // application name against the entry's StartupWMClass instead.
+    setDesktopFileName(QStringLiteral("synapsys"));
 
     // Every dialog, including message boxes built on the spot, is grown to
     // fit its content when it opens.

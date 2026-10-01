@@ -10,14 +10,15 @@
 
 #pragma once
 
-#include <QSortFilterProxyModel>
+#include "src/ui/components/models/FilterProxyModel.h"
+
 #include <QString>
 
 /**
  * @class EmojiFilterProxy
  * @brief Narrows the emoji list to a category, or to a search across all of them.
  */
-class EmojiFilterProxy : public QSortFilterProxyModel {
+class EmojiFilterProxy : public FilterProxyModel {
     Q_OBJECT
 
 public:

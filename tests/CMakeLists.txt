@@ -16,6 +16,12 @@ find_package(Qt6 REQUIRED COMPONENTS Test)
 # databases it runs against, and speaks to it over a socket.
 find_package(Qt6 QUIET COMPONENTS Network Sql)
 
+# Qt's test macros pass nothing to a variadic parameter, which Clang's
+# -Wpedantic reports as a C++20 extension at every QTEST_MAIN and QVERIFY.
+# Nothing to do about it in a test, so it is not reported in tests.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-Wno-variadic-macro-arguments-omitted SYNAPSYS_CXX_HAS_WNO_VARIADIC_OMITTED)
+
 # Registers <name>.cpp as a test executable, plus any production .cpp files it
 # needs linked in.
 function(synapsys_add_test name)
@@ -29,6 +35,9 @@ function(synapsys_add_test name)
             Qt6::Core
             Sodium::sodium
     )
+    if(SYNAPSYS_CXX_HAS_WNO_VARIADIC_OMITTED)
+        target_compile_options(${name} PRIVATE -Wno-variadic-macro-arguments-omitted)
+    endif()
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 

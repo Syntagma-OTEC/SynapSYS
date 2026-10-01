@@ -2,7 +2,7 @@
 #include "src/ui/components/models/EmojiModel.h"
 
 EmojiFilterProxy::EmojiFilterProxy(QObject *parent)
-    : QSortFilterProxyModel(parent) {
+    : FilterProxyModel(parent) {
     setDynamicSortFilter(true);
 }
 
@@ -10,18 +10,7 @@ void EmojiFilterProxy::setCategory(const QString &category) {
     if (activeCategory == category)
         return;
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-    beginFilterChange();
-    activeCategory = category;
-#ifdef _WIN32
-    invalidateFilter();
-#else
-    endFilterChange();
-#endif
-#else
-    activeCategory = category;
-    invalidateFilter();
-#endif
+    changeRowFilter([&] { activeCategory = category; });
 }
 
 void EmojiFilterProxy::setSearchText(const QString &text) {
@@ -29,18 +18,7 @@ void EmojiFilterProxy::setSearchText(const QString &text) {
     if (activeSearch == normalized)
         return;
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-    beginFilterChange();
-    activeSearch = normalized;
-#ifdef _WIN32
-    invalidateFilter();
-#else
-    endFilterChange();
-#endif
-#else
-    activeSearch = normalized;
-    invalidateFilter();
-#endif
+    changeRowFilter([&] { activeSearch = normalized; });
 }
 
 bool EmojiFilterProxy::isSearching() const {

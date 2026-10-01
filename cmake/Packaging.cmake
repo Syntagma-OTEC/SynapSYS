@@ -5,10 +5,12 @@ CPack configuration for producing distributable installers/archives.
 Included from the top-level CMakeLists.txt.
 
   Windows -> NSIS installer (.exe) + a plain .zip
-  Linux   -> .deb package + a plain .tar.gz
+  Linux   -> a .tar.gz with install.sh / uninstall.sh, everywhere; and a
+             .deb when built on Debian or Ubuntu
+  macOS   -> .dmg
 
 Build a package with:
-  cmake --build <builddir> --target package
+  cpack --preset linux-release
 #]=======================================================================]
 
 set(CPACK_PACKAGE_NAME "${PROJECT_NAME}")
@@ -20,6 +22,9 @@ set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE" )
 if(NOT EXISTS ${CPACK_RESOURCE_FILE_LICENSE})
     unset(CPACK_RESOURCE_FILE_LICENSE)
 endif()
+
+# Packages carry stripped binaries; the build tree keeps its symbols.
+set(CPACK_STRIP_FILES TRUE)
 
 if(WIN32)
     set(CPACK_GENERATOR "NSIS;ZIP")
@@ -35,12 +40,40 @@ if(WIN32)
 elseif(APPLE)
     set(CPACK_GENERATOR "DragNDrop")
 else()
-    set(CPACK_GENERATOR "DEB;TGZ")
-    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "SynapSYS")
-    set(CPACK_DEBIAN_PACKAGE_SECTION "net")
-    # Auto-detect runtime deps (Qt6, libsodium, ...) from the linked binary
-    # instead of hardcoding versions that will drift.
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    # The archive is named for what it runs on: a build against glibc does
+    # not start on musl (Alpine), nor an x86_64 build on ARM.
+    execute_process(COMMAND ${CMAKE_CXX_COMPILER} -dumpmachine
+                    OUTPUT_VARIABLE _synapsys_triple OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    set(_synapsys_target "linux")
+    if(_synapsys_triple MATCHES "musl")
+        string(APPEND _synapsys_target "-musl")
+    endif()
+    string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _synapsys_cpu)
+    set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-${_synapsys_target}-${_synapsys_cpu}")
+
+    # A .deb's dependencies are read off the binary by dpkg-shlibdeps, from
+    # Debian's own package database. Without one there is nothing to say what
+    # the package needs, and a binary built against another distribution's
+    # Qt would not start on Debian anyway. So: the .deb on Debian and Ubuntu,
+    # and the archive everywhere.
+    find_program(SYNAPSYS_DPKG_SHLIBDEPS dpkg-shlibdeps)
+    if(SYNAPSYS_DPKG_SHLIBDEPS)
+        set(CPACK_GENERATOR "DEB;TGZ")
+        # Debian package names are lower case, digits, '+', '-' and '.';
+        # "synapsys_client" would be refused by dpkg.
+        set(CPACK_DEBIAN_PACKAGE_NAME "synapsys-client")
+        set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+        set(CPACK_DEBIAN_PACKAGE_MAINTAINER "SynapSYS")
+        set(CPACK_DEBIAN_PACKAGE_SECTION "net")
+        set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+        # Plugins Qt loads at runtime, which dpkg-shlibdeps cannot see in the
+        # binary: the X11 and Wayland platforms, and the WebP format images in
+        # messages are sent in.
+        set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-qpa-plugins, qt6-wayland, qt6-image-formats-plugins")
+    else()
+        set(CPACK_GENERATOR "TGZ")
+        message(STATUS "dpkg-shlibdeps not found: packaging the .tar.gz only; build the .deb on Debian or Ubuntu")
+    endif()
 
     configure_file(
             "${CMAKE_SOURCE_DIR}/cmake/CPackProjectConfig.cmake.in"
