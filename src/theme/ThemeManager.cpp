@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QTemporaryDir>
 #include <QDebug>
 
 #include <algorithm>
@@ -26,6 +27,8 @@ namespace {
 }
 
 ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {}
+
+ThemeManager::~ThemeManager() = default;
 
 void ThemeManager::initialize() {
     loadFallbackPalette();
@@ -139,10 +142,44 @@ QString ThemeManager::renderTemplate(const QHash<QString, QString>& palette) con
     }
 
     QString qss = QString::fromUtf8(file.readAll());
+    // The marks first: their tokens hold a role's name, which the palette would replace.
+    const QString onAccent = palette.value(QStringLiteral("selected-text"), QStringLiteral("#ffffff"));
+    const QString disabled = palette.value(QStringLiteral("text-disabled"), QStringLiteral("#808080"));
+    qss.replace(QStringLiteral("@check-mark@"), markPath(QStringLiteral("check"), onAccent));
+    qss.replace(QStringLiteral("@check-mark-disabled@"), markPath(QStringLiteral("check"), disabled));
+    qss.replace(QStringLiteral("@radio-mark@"), markPath(QStringLiteral("radio"), onAccent));
+    qss.replace(QStringLiteral("@radio-mark-disabled@"), markPath(QStringLiteral("radio"), disabled));
     for (auto it = palette.cbegin(); it != palette.cend(); ++it) {
         qss.replace("@" + it.key() + "@", it.value());
     }
     return qss;
+}
+
+QString ThemeManager::markPath(const QString& kind, const QString& colour) const {
+    if (!isValidHexColor(colour)) return QString();
+    if (!marks_) marks_ = std::make_unique<QTemporaryDir>();
+    if (!marks_->isValid()) return QString();
+
+    // Named by the colour: Qt keeps a picture by its path, so a mark in a new
+    // colour has to be a new file.
+    const QString path = marks_->filePath(kind + QLatin1Char('-') + colour.mid(1).toLower() + QStringLiteral(".svg"));
+    if (QFileInfo::exists(path)) return path;
+
+    // SVG takes the colour and its opacity apart: #RRGGBB, then the AA if there is one.
+    const QString rgb = colour.left(7);
+    const QString opacity = colour.size() == 9
+        ? QString::number(colour.mid(7, 2).toInt(nullptr, 16) / 255.0, 'f', 3) : QStringLiteral("1");
+
+    // A 16 by 16 indicator: a tick, or a dot in the middle.
+    const QString body = kind == QLatin1String("check")
+        ? QStringLiteral("<path d=\"M3.8 8.4 L6.7 11.2 L12.2 5\" fill=\"none\" stroke=\"%1\" stroke-opacity=\"%2\" "
+                         "stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>")
+        : QStringLiteral("<circle cx=\"8\" cy=\"8\" r=\"3.5\" fill=\"%1\" fill-opacity=\"%2\"/>");
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return QString();
+    file.write(QStringLiteral("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\">%1</svg>\n")
+                   .arg(body.arg(rgb, opacity)).toUtf8());
+    return path;
 }
 
 bool ThemeManager::applyBuiltIn(const ThemeInfo& info) {

@@ -101,12 +101,15 @@ void ChannelController::connectSignals() {
 
     // Queued, so the page is in the model by the time the jump looks for its target.
     connect(messageController_, &MessageController::olderMessagesReceived, this,
-        [this](const QString&, const QVector<synapsys::model::Message>&, bool hasMore) {
+        [this](const QString& channelId, const QVector<synapsys::model::Message>&, bool hasMore) {
             loadingOlder_ = false;
+            if (!hasMore && isOpenChannel(channelId)) ui_->listMessages->historyStartReached();
             continuePendingJump(hasMore);
         }, Qt::QueuedConnection);
     connect(messageController_, &MessageController::channelHistoryReceived, this,
-        [this](const QString&, const QVector<synapsys::model::Message>& messages) {
+        [this](const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasMore) {
+            // Only once nothing older is left does the welcome go above the first message.
+            if (!hasMore && isOpenChannel(channelId)) ui_->listMessages->historyStartReached();
             continuePendingJump(!messages.isEmpty());
         }, Qt::QueuedConnection);
 
@@ -127,6 +130,10 @@ void ChannelController::connectSignals() {
         }
         switchToFirstAvailableChannel();
     }, Qt::QueuedConnection);
+}
+
+bool ChannelController::isOpenChannel(const QString& channelId) const {
+    return session_->currentDmPeerId().isEmpty() && channelId == QString::number(session_->currentChannelId());
 }
 
 void ChannelController::onChannelSelected(
@@ -177,6 +184,7 @@ void ChannelController::onChannelSelected(
     applyChannelPermissions();
     messageController_->setCurrentChannelId(QString::number(session_->currentChannelId()));
     uiController_->getMessageModel()->clear();
+    ui_->listMessages->setChannelName(item->text());
     emit composerResetRequested();
     loadMessagesForChannel(newId);
 }
@@ -206,6 +214,7 @@ void ChannelController::resetToNoChannelState() {
     emit typingResetRequested();
     session_->setCurrentChannelId(0);
     uiController_->getMessageModel()->clear();
+    ui_->listMessages->setChannelName(QString());
     ui_->listMessages->viewport()->update();
     ui_->inputMessage->setEnabled(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);

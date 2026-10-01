@@ -381,7 +381,7 @@ void MessageController::handleChannelHistory(const QJsonObject& obj) {
     if (isPagination)
         emit olderMessagesReceived(channelId, messages, hasMore);
     else
-        emit channelHistoryReceived(channelId, messages);
+        emit channelHistoryReceived(channelId, messages, hasMore);
 }
 
 void MessageController::handleUnreadResponse(const QJsonObject& obj) {

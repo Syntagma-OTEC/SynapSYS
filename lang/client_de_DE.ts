@@ -1885,6 +1885,50 @@ Im Browser öffnen?</translation>
             <source>tooltip.playVideo</source>
             <translation>Abspielen</translation>
         </message>
+        <message>
+            <source>label.welcomeHeading</source>
+            <translation>Willkommen in #%1</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine1</source>
+            <translation>Weiter graben lohnt sich nicht. Hier fängt alles an.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine2</source>
+            <translation>Du bist am Ende des Archivs angekommen. Es ist zugleich der Anfang.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine3</source>
+            <translation>Hier hat alles angefangen. Warum, weiß keiner mehr.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine4</source>
+            <translation>Hier beginnen die Geschichtsbücher. Die peinlichen Stellen kommen weiter unten.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine5</source>
+            <translation>Willkommen am Anfang. Vorsicht, Stufe.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine6</source>
+            <translation>Dieser Kanal war auch mal ganz neu. Ab hier ging es bergab.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine7</source>
+            <translation>Archäologen haben bis hierhin gegraben und nichts Älteres gefunden. Nur das hier.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine8</source>
+            <translation>Hier liegt die erste Seite. An allem darunter ist jemand schuld.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine9</source>
+            <translation>Der Anfang. Wie die erste Seite eines Buchs, nur mit mehr Tippfehlern.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine10</source>
+            <translation>Jedes große Gespräch hat irgendwo angefangen. Hier zum Beispiel.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>

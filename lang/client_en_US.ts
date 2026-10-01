@@ -1885,6 +1885,50 @@ Open it in your browser?</translation>
             <source>tooltip.playVideo</source>
             <translation>Play</translation>
         </message>
+        <message>
+            <source>label.welcomeHeading</source>
+            <translation>Welcome to #%1</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine1</source>
+            <translation>No need to dig further. This is the very beginning.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine2</source>
+            <translation>You've reached the bottom of the archive. It's also the top.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine3</source>
+            <translation>This is where it all started. Nobody remembers why.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine4</source>
+            <translation>The history books start here. The embarrassing parts are further down.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine5</source>
+            <translation>Welcome to the start. Mind the step.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine6</source>
+            <translation>This channel was brand new once. It has been downhill from here.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine7</source>
+            <translation>Archaeologists dug this far and found nothing older. Just this.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine8</source>
+            <translation>Here lies the first page. Everything below is someone's fault.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine9</source>
+            <translation>The beginning. Like a book's first page, with more typos.</translation>
+        </message>
+        <message>
+            <source>label.welcomeLine10</source>
+            <translation>Every great conversation started somewhere. This was where.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>

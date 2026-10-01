@@ -19,7 +19,7 @@ UiMessageModel::UiMessageModel(QObject *parent)
     // A new format, or midnight turning "Today" into "Yesterday", rewrites
     // every timestamp and separator.
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, [this] {
-        if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {TimestampRole, DaySeparatorRole});
+        if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {TimestampRole, DaySeparatorRole, ShortTimeRole});
     });
 
     m_saveTimer = new QTimer(this);
@@ -344,6 +344,8 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         case UsernameRole: return displayNameFor(msg);
     case ContentRole: return msg.content();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
+    case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
+    case ContinuationRole: return continuesPrevious(index.row());
     case DaySeparatorRole: {
         // Above the first message of each day, dividers aside.
         if (msg.id().startsWith(QStringLiteral("divider-"))) return QString();
@@ -386,6 +388,19 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     }
     default: return QVariant();
     }
+}
+
+bool UiMessageModel::continuesPrevious(int row) const {
+    if (row <= 0 || row >= m_messages.size()) return false;
+    const Message& msg = m_messages[row];
+    const Message& above = m_messages[row - 1];
+    const QLatin1String divider("divider-");
+    if (msg.id().startsWith(divider) || above.id().startsWith(divider)) return false;
+    if (msg.userId() != above.userId() || displayNameFor(msg) != displayNameFor(above)) return false;
+    if (!markupFor(msg).replyRef.isEmpty()) return false;
+    const qint64 gap = above.timestamp().secsTo(msg.timestamp());
+    if (gap < 0 || gap > kContinuationSeconds) return false;
+    return above.timestamp().toLocalTime().date() == msg.timestamp().toLocalTime().date();
 }
 
 void UiMessageModel::addMessage(const Message &msg) {
@@ -471,9 +486,9 @@ void UiMessageModel::prependMessages(const QList<Message>& all) {
     endInsertRows();
 
     // The message that used to open the list may share its day with the page
-    // above it now, and lose its separator.
+    // above it now, and lose its separator, or follow on from its last message.
     const QModelIndex formerFirst = index(static_cast<int>(messages.size()));
-    emit dataChanged(formerFirst, formerFirst, {DaySeparatorRole});
+    emit dataChanged(formerFirst, formerFirst, {DaySeparatorRole, ContinuationRole});
 
     // An older page can hold the parent of a reply already on screen.
     notifyReplyPreviewsChanged();
@@ -508,10 +523,11 @@ void UiMessageModel::deleteMessage(const QString& messageId) {
         rowIndexDirty_ = true;
         endRemoveRows();
 
-        // The one below may have shared its day with it, and gains a separator.
+        // The one below may have shared its day with it, and gains a separator;
+        // or followed on from it, and now starts with its name again.
         if (row < m_messages.size()) {
             const QModelIndex below = index(row);
-            emit dataChanged(below, below, {DaySeparatorRole});
+            emit dataChanged(below, below, {DaySeparatorRole, ContinuationRole});
         }
     }
 

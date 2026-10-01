@@ -98,6 +98,46 @@ private slots:
         QCOMPARE(model.data(model.index(0), UiMessageModel::ReplyPreviewRole).toMap().value("state").toString(), QStringLiteral("deleted"));
     }
 
+    void aMessageFollowsOnFromTheSameSendersLastFewMinutes() {
+        // Noon, so a few minutes either way stay on the same day.
+        const QDateTime noon(QDate::currentDate(), QTime(12, 0));
+        auto at = [](const Message& m, const QDateTime& when) {
+            Message timed(m.username(), m.content(), when, m.channelId());
+            timed.setId(m.id());
+            timed.setUserId(m.userId());
+            return timed;
+        };
+        Message reply = at(message("5", 10, "alice"), noon.addSecs(9 * 60));
+        reply.setContent(QStringLiteral("<reply:1>thanks"));
+        UiMessageModel model;
+        model.setMessages({
+            at(message("1", 10, "alice"), noon),
+            at(message("2", 10, "alice"), noon.addSecs(60)),               // a minute on
+            at(message("3", 10, "alice"), noon.addSecs(60 + 7 * 60 + 1)),  // over seven minutes on
+            at(message("4", 20, "bob"), noon.addSecs(9 * 60)),            // someone else
+            reply,                                                       // a reply shows its own name
+            at(message("6", 10, "alice"), noon.addSecs(10 * 60)),
+            at(message("7", 10, "alice"), noon.addDays(1)),                // the next day
+        });
+        auto continues = [&](int row) { return model.data(model.index(row), UiMessageModel::ContinuationRole).toBool(); };
+        QVERIFY(!continues(0));
+        QVERIFY(continues(1));
+        QVERIFY(!continues(2));
+        QVERIFY(!continues(3));
+        QVERIFY(!continues(4));
+        QVERIFY(continues(5));
+        QVERIFY(!continues(6));
+        QVERIFY(!model.data(model.index(1), UiMessageModel::ShortTimeRole).toString().isEmpty());
+
+        // The one in between taken away, the next one starts again with its name.
+        QSignalSpy changed(&model, &UiMessageModel::dataChanged);
+        model.deleteMessage("4");
+        bool told = false;
+        for (const auto& args : changed)
+            told = told || args.at(2).value<QList<int>>().contains(UiMessageModel::ContinuationRole);
+        QVERIFY(told);
+    }
+
     void anAuthorMissingFromTheMemberListIsADeletedUser() {
         UiMessageModel model;
         model.setMessages({ message("1", 10, "alice"), message("2", 20, "bob"), message("3", 30, QString()) });

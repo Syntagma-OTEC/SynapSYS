@@ -6,7 +6,10 @@
  * Every theme is a palette rendered through the one embedded template.qss,
  * its @role@ tokens substituted with the palette's hex values. A built-in
  * theme's palette ships in resources.qrc; a user-defined one is an .ini file
- * in the user themes directory.
+ * in the user themes directory. The marks inside checked checkboxes and radio
+ * buttons are pictures, which a stylesheet cannot colour; they are written in
+ * the palette's colours to a folder that lasts as long as the application,
+ * and the template names them through @check-mark@ and the like.
  *
  * User theme files are untrusted input: every color is validated as a strict
  * #RRGGBB[AA] hex string before being spliced into the stylesheet, and any
@@ -19,6 +22,10 @@
 #include <QString>
 #include <QHash>
 #include <QVector>
+
+#include <memory>
+
+class QTemporaryDir;
 
 namespace synapsys::theme {
     /** @brief Where a theme came from, which decides how it is applied. */
@@ -50,6 +57,9 @@ namespace synapsys::theme {
          * @param parent Qt parent object.
          */
         explicit ThemeManager(QObject *parent = nullptr);
+
+        /** @brief Removes the marks written for the themes applied. */
+        ~ThemeManager() override;
 
         /** @brief Scans for themes and applies the saved or default one. */
         void initialize();
@@ -109,9 +119,9 @@ namespace synapsys::theme {
         void loadFallbackPalette();
 
         /**
-         * @brief Applies a shipped theme's QSS verbatim. becomes * @brief Renders a shipped theme's palette through the template and applies it.
+         * @brief Renders a shipped theme's palette through the template and applies it.
          * @param info The theme to apply.
-         * @return false if its stylesheet could not be read. becomes * @return false if the template could not be read.
+         * @return false if the template could not be read.
          */
         bool applyBuiltIn(const ThemeInfo& info);
 
@@ -143,6 +153,17 @@ namespace synapsys::theme {
          * @return The finished stylesheet.
          */
         QString renderTemplate(const QHash<QString, QString>& palette) const;
+
+        /**
+         * @brief Writes a mark in one colour, once, and says where it is.
+         * @param kind "check" or "radio".
+         * @param colour Its colour, a validated hex string.
+         * @return The file's path, for a stylesheet's url(); empty if it could not be written.
+         */
+        QString markPath(const QString& kind, const QString& colour) const;
+
+        /** @brief Where the marks are written; made the first time one is. */
+        mutable std::unique_ptr<QTemporaryDir> marks_;
 
     };
 }

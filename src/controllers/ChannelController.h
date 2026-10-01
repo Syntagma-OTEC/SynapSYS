@@ -185,6 +185,13 @@ private:
     void continuePendingJump(bool hasMore);
 
     /**
+     * @brief Whether a page of history is for the channel open now.
+     * @param channelId The channel the page belongs to.
+     * @return false while a conversation is open instead.
+     */
+    bool isOpenChannel(const QString& channelId) const;
+
+    /**
      * @brief Scrolls a loaded message into the middle of the view and highlights it.
      * @param row Its row in the message model.
      */

@@ -394,10 +394,20 @@ QRadioButton::indicator:hover {
     border: 1px solid @accent-hover@;
 }
 
+/* A tick in a checked box and a dot in a chosen radio button, in the
+   colour text takes on the accent. */
 QCheckBox::indicator:checked,
 QRadioButton::indicator:checked {
     background-color: @accent@;
     border: 1px solid @accent@;
+}
+
+QCheckBox::indicator:checked {
+    image: url("@check-mark@");
+}
+
+QRadioButton::indicator:checked {
+    image: url("@radio-mark@");
 }
 
 QCheckBox::indicator:checked:hover,
@@ -410,6 +420,14 @@ QCheckBox::indicator:disabled,
 QRadioButton::indicator:disabled {
     background-color: @bg-elevated@;
     border: 1px solid @border-subtle@;
+}
+
+QCheckBox::indicator:checked:disabled {
+    image: url("@check-mark-disabled@");
+}
+
+QRadioButton::indicator:checked:disabled {
+    image: url("@radio-mark-disabled@");
 }
 
 /* =====================
@@ -1007,7 +1025,8 @@ QFrame#memberCard {
 }
 
 QFrame#memberCard QLabel,
-QWidget#memberCardPills {
+QWidget#memberCardPills,
+QWidget#memberCardRole {
     background: transparent;
 }
 

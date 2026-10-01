@@ -63,8 +63,13 @@ public:
         DaySeparatorRole,                   ///< The label above the first message of a day, empty for the rest.
         AttachmentsRole,                    ///< The images it carries, as a QVector<MessageMarkup::Attachment>.
         FilesRole,                          ///< The files and videos it carries, as a QVector<MessageMarkup::FileAttachment>.
-        PostersRole                         ///< Each file's poster, as a QVector<MessageMarkup::Attachment>, an empty id for none.
+        PostersRole,                        ///< Each file's poster, as a QVector<MessageMarkup::Attachment>, an empty id for none.
+        ContinuationRole,                   ///< Whether it follows on from the message above; see continuesPrevious().
+        ShortTimeRole                       ///< The time of day it was sent, as the time format writes it.
     };
+
+    /** @brief How long after the one above a message from the same sender still follows on from it. */
+    static constexpr qint64 kContinuationSeconds = 7 * 60;
 
     /**
      * @brief How many messages the model holds.
@@ -366,6 +371,17 @@ private:
      *         has not arrived yet, or "Deleted User".
      */
     QString displayNameFor(const Message& msg) const;
+
+    /**
+     * @brief Whether a message follows on from the one above it, shown without its name and picture again.
+     *
+     * The same sender, on the same day, at most kContinuationSeconds after
+     * it. A reply never does: it shows what it answers above its name.
+     *
+     * @param row The message's row.
+     * @return false for the first row and for dividers.
+     */
+    bool continuesPrevious(int row) const;
 
     /**
      * @brief Whether a message's author no longer has an account.

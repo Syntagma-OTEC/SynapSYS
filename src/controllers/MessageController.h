@@ -272,8 +272,9 @@ namespace synapsys::controller {
          * @brief A page of channel history arrived.
          * @param channelId The channel it belongs to.
          * @param messages The messages, oldest first.
+         * @param hasMore Whether older ones are left; false when the channel's history starts here.
          */
-        void channelHistoryReceived(const QString &channelId, const QVector<Message> &messages);
+        void channelHistoryReceived(const QString &channelId, const QVector<Message> &messages, bool hasMore);
 
         /**
          * @brief The roster changed.

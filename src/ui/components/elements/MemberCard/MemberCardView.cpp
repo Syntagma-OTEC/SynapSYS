@@ -85,6 +85,9 @@ namespace {
     public:
         RoleChip(const QString& name, const QColor& colour, QWidget* parent)
             : QWidget(parent), name_(name), colour_(colour) {
+            // Named, so the theme can leave it unfilled: a plain widget gets
+            // the page's square background, which showed at the rounded corners.
+            setObjectName("memberCardRole");
             QFont f = font();
             f.setPixelSize(12);
             f.setWeight(QFont::Medium);
@@ -111,7 +114,8 @@ namespace {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing, true);
             const QColor text = palette().text().color();
-            const QColor base = palette().window().color();
+            // Mixed from the card it sits on.
+            const QColor base = synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel"));
             const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
             p.setPen(QPen(mix(base, text, 0.14), 1));
             p.setBrush(mix(base, text, 0.06));

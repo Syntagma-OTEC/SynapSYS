@@ -79,6 +79,31 @@ public:
      */
     void setDmContext(bool isDm) { isDmContext_ = isDm; }
 
+    /**
+     * @brief The welcome over the first message, once the channel's history starts there.
+     * @param channelName The channel's name; empty for none, as while older messages are still to come.
+     * @param line Which of the welcome's lines it shows, from 0 to kWelcomeLines - 1.
+     */
+    void setWelcome(const QString& channelName, int line);
+
+    /** @brief How many lines the welcome picks from. */
+    static constexpr int kWelcomeLines = 10;
+
+    /**
+     * @brief The height of the welcome.
+     * @param font The list's font.
+     * @return The height, its space below included.
+     */
+    static int welcomeHeight(const QFont& font);
+
+    /**
+     * @brief Paints the welcome set with setWelcome(): a badge, the channel's name and a line under it.
+     * @param painter The painter.
+     * @param band Where it goes, welcomeHeight() high.
+     * @param font The list's font.
+     */
+    void paintWelcome(QPainter* painter, const QRect& band, const QFont& font) const;
+
     /** @return Whether the view is showing a direct message conversation. */
     bool isDmContext() const { return isDmContext_; }
 
@@ -317,11 +342,32 @@ private:
     QSize messageSizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /**
-     * @brief The height of the day separator above a row.
+     * @brief The height of what is painted above a row's message: the welcome, then the day separator.
      * @param index The message.
-     * @return The height, 0 if the row does not start a day.
+     * @return The height, 0 if the row has neither.
      */
-    int daySeparatorHeight(const QModelIndex& index) const;
+    int bandsAboveHeight(const QModelIndex& index) const;
+
+    /**
+     * @brief Whether the welcome is painted above a row.
+     * @param index The message.
+     * @return true for the first row, while a welcome is set.
+     */
+    bool showsWelcome(const QModelIndex& index) const;
+
+    /** @return The welcome's line under its heading, in the current language. */
+    QString welcomeLine() const;
+
+    /** @brief See setWelcome(). */
+    QString welcomeChannel_;
+    int welcomeLine_ = 0;
+
+    /**
+     * @brief Whether a message is shown under the one above it, without its name and picture.
+     * @param index The message.
+     * @return The model's UiMessageModel::ContinuationRole.
+     */
+    bool continues(const QModelIndex& index) const;
 
     /**
      * @brief The row's options with its rectangle shortened to below the separator.
