@@ -3,6 +3,7 @@
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/CredentialStore.h"
 #include "src/utils/RevealInFolder.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
@@ -25,13 +26,16 @@
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/RolesSection.h"
+#include <QCheckBox>
 #include <QClipboard>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QDesktopServices>
 #include <QDebug>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
+#include <QSet>
 
 #include <QTimer>
 
@@ -186,6 +190,27 @@ void UiController::setupUiComponents() {
 
     connect(loginUi_->btnLogin, &QPushButton::clicked, this, &UiController::loginButtonClicked);
     connect(loginUi_->btnRegister, &QPushButton::clicked, this, &UiController::registerButtonClicked);
+
+    // Staying logged in needs somewhere safe to keep the login. A build with
+    // no credential store never offers it; one whose store is not running
+    // says so when it is asked for, instead of quietly not remembering.
+    if (!synapsys::utils::CredentialStore::hasBackend()) {
+        loginUi_->chkAutoLogin->setChecked(false);
+        loginUi_->chkAutoLogin->setEnabled(false);
+        loginUi_->chkAutoLogin->setToolTip(
+            QCoreApplication::translate("UiController", "tooltip.autoLoginUnavailable"));
+    } else {
+        connect(loginUi_->chkAutoLogin, &QCheckBox::clicked, this, [this](bool checked) {
+            if (!checked || synapsys::utils::CredentialStore::available()) return;
+            loginUi_->chkAutoLogin->setChecked(false);
+            // Not the login's: there is none yet.
+            synapsys::ui::OverlayOptions options;
+            options.scope = synapsys::ui::Scope::App;
+            synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
+                QCoreApplication::translate("UiController", "messageBox.autoLoginUnavailable.title"),
+                QCoreApplication::translate("UiController", "messageBox.autoLoginUnavailable.body"), options);
+        });
+    }
     auto* edit = qobject_cast<DynQTextEdit*>(ui->inputMessage);
     Q_ASSERT(edit);
 
@@ -540,6 +565,26 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
         return;
     }
 
+    // Mail is always asked about, and goes with only its recipients, subject
+    // and text: cc and bcc would add people nobody sees in the message, and
+    // attach or attachment would have some mail programs pick up a local file.
+    if (scheme == QLatin1String("mailto")) {
+        QUrl mail(url);
+        const QUrlQuery given(url);
+        QUrlQuery kept;
+        for (const auto& [key, value] : given.queryItems(QUrl::FullyEncoded)) {
+            const QString name = QUrl::fromPercentEncoding(key.toUtf8()).toLower();
+            if ((name == QLatin1String("subject") || name == QLatin1String("body")) && !kept.hasQueryItem(name))
+                kept.addQueryItem(name, value);
+        }
+        mail.setQuery(kept.isEmpty() ? QString() : kept.toString(QUrl::FullyEncoded), QUrl::StrictMode);
+        synapsys::ui::askToConfirm(mainWindow,
+            QCoreApplication::translate("UiController", "messageBox.openLink.title"),
+            QCoreApplication::translate("UiController", "messageBox.openMailLink.body").arg(mail.toDisplayString()),
+            [mail] { QDesktopServices::openUrl(mail); });
+        return;
+    }
+
     // A link whose text is not its address is the classic disguise, so it
     // shows where it really goes before anything opens.
     const bool masked = text.trimmed() != href && text.trimmed() != url.toDisplayString();
@@ -599,17 +644,24 @@ void UiController::onBulkCheckToggled(const QModelIndex& index) {
 }
 
 void UiController::askForTargetChannel(std::function<void(const QString&)> onChosen) {
+    // Kept by place, not by name: two categories can hold a channel of the
+    // same name, and the messages must go to the one that was picked.
     QStringList names;
-    QHash<QString, QString> nameToId;
+    QStringList ids;
+    QSet<QString> taken;
     for (int cat = 0; cat < channelModel->rowCount(); ++cat) {
         QStandardItem* category = channelModel->item(cat);
         for (int row = 0; row < category->rowCount(); ++row) {
             QStandardItem* chItem = category->child(row);
             QString idStr = chItem->data(PersistentIdRole).toString();
             if (idStr.isEmpty() || idStr.startsWith("temp-")) continue;
-            QString label = category->text() + " / " + chItem->text();
-            names << label;
-            nameToId[label] = idStr;
+            const QString label = category->text() + " / " + chItem->text();
+            // The same words twice would leave the user guessing which is which.
+            QString shown = label;
+            for (int n = 2; taken.contains(shown); ++n) shown = label + QStringLiteral(" (%1)").arg(n);
+            taken.insert(shown);
+            names << shown;
+            ids << idStr;
         }
     }
     if (names.isEmpty()) return;
@@ -617,7 +669,7 @@ void UiController::askForTargetChannel(std::function<void(const QString&)> onCho
     synapsys::ui::askForItem(mainWindow,
         QCoreApplication::translate("UiController", "label.moveToChannelTitle"),
         QCoreApplication::translate("UiController", "label.moveToChannelPrompt"),
-        names, [names, nameToId, onChosen = std::move(onChosen)](int index) {
-            onChosen(nameToId.value(names[index]));
+        names, [ids, onChosen = std::move(onChosen)](int index) {
+            if (index >= 0 && index < ids.size()) onChosen(ids[index]);
         });
 }

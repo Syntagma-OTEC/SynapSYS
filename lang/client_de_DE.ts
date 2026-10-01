@@ -71,14 +71,6 @@
             <translation>Kein Server ausgewählt</translation>
         </message>
         <message>
-            <source>messageBox.newServerIdentity.body</source>
-            <translation>Erstmalige Verbindung zu „%1".
-
-Fingerabdruck: %2
-
-Diesem Server vertrauen?</translation>
-        </message>
-        <message>
             <source>messageBox.newServerIdentity.title</source>
             <translation>Neue Serveridentität</translation>
         </message>
@@ -168,6 +160,14 @@ Neue Identität: %3</translation>
         <message>
             <source>messageBox.accountDeleted.text</source>
             <translation>Dein Konto wurde von diesem Server gelöscht, und dieses Gerät bewahrt nichts mehr davon auf.</translation>
+        </message>
+        <message>
+            <source>messageBox.vaultOfAnotherServer.title</source>
+            <translation>Direktnachrichten nicht verfügbar</translation>
+        </message>
+        <message>
+            <source>messageBox.vaultOfAnotherServer.body</source>
+            <translation>Dieses Gerät verwahrt die Direktnachrichten eines Kontos mit dieser Kennung für einen anderen Server, deshalb wurden sie hier nicht geöffnet. Hast du das nicht erwartet, gibt sich dieser Server womöglich als dieses Konto aus. Direktnachrichten bleiben bei dieser Anmeldung aus.</translation>
         </message>
     </context>
     <context>
@@ -278,6 +278,14 @@ Neue Identität: %3</translation>
         <message>
             <source>button.discardChanges</source>
             <translation>Verwerfen</translation>
+        </message>
+        <message>
+            <source>messageBox.channelSaveFailed.title</source>
+            <translation>Änderungen nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.channelSaveFailed.body</source>
+            <translation>Der Server hat nicht alle Änderungen übernommen. Die Liste zeigt die Kanäle jetzt so, wie der Server sie hat; nimm fehlende Änderungen bitte erneut vor.</translation>
         </message>
     </context>
     <context>
@@ -444,6 +452,14 @@ Verlauf speichern?</translation>
 
 Nicht mehr speichern?</translation>
         </message>
+        <message>
+            <source>label.peerKeepsHistory</source>
+            <translation>Die App von %1 behält die eigenen Nachrichten, obwohl diese Unterhaltung hier flüchtig ist. Nichts davon wird auf diesem Gerät behalten.</translation>
+        </message>
+        <message>
+            <source>label.peerKeepsNothing</source>
+            <translation>%1 behält die eigenen Nachrichten nicht, deshalb werden sie auch auf diesem Gerät nicht behalten.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -494,6 +510,22 @@ Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du z
         <message>
             <source>messageBox.noSafetyNumber.title</source>
             <translation>Noch nichts zu vergleichen</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestReplacesSession.title</source>
+            <translation>Diese Unterhaltung ersetzen?</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestReplacesSession.body</source>
+            <translation>%1 möchte eine neue Unterhaltung beginnen, obwohl ihr bereits eine habt. Wenn du annimmst, endet die bestehende, und Nachrichten, die darin noch unterwegs sind, können nicht mehr gelesen werden. Hat %1 die App nicht gerade neu installiert oder zurückgesetzt, stammt die Anfrage womöglich nicht von %1.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSameNameNewAccount.title</source>
+            <translation>Ein anderes Konto</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSameNameNewAccount.body</source>
+            <translation>Dieses %1 ist nicht das Konto, mit dem du zuvor geschrieben hast: Es ist ein anderes Konto unter demselben Namen, mit eigenen Schlüsseln. Fahre nur fort, wenn du weißt, warum %1 ein neues Konto hat.</translation>
         </message>
     </context>
     <context>
@@ -883,6 +915,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>label.aboutBody</source>
             <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Selbst gehosteter verschlüsselter Chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;Dieses Programm ist freie Software unter der GNU Affero General Public License, Version 3 oder neuer. Du darfst es unter diesen Bedingungen weitergeben. Es kommt &lt;b&gt;OHNE JEDE GEWÄHRLEISTUNG&lt;/b&gt;, soweit gesetzlich zulässig.&lt;/p&gt;&lt;p&gt;Quellcode: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;Der vollständige Lizenztext liegt in LICENSE, installiert neben dieser Anwendung, und unter &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Komponenten von Drittanbietern&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamisch gelinkt und austauschbar&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Die vollständigen Lizenztexte liegen neben dieser Anwendung und sind in THIRD_PARTY_LICENSES.md aufgeführt.&lt;/p&gt;</translation>
         </message>
+        <message>
+            <source>errorMsg.credentialUnavailable</source>
+            <translation>Das Passwort konnte nicht geprüft werden, da keine Sitzung mit dem Server besteht. Melde dich erneut an und versuche es noch einmal.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1205,6 +1241,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Dieses Bild ist zu groß. Bitte wähle ein kleineres.</translation>
         </message>
         <message>
+            <source>messageBox.badAccountId.error</source>
+            <translation>Der Server hat ein Konto in ungültiger Form gesendet, daher wurde die Anmeldung abgelehnt.</translation>
+        </message>
+        <message>
             <source>messageBox.invalidCredentials.error</source>
             <translation>Ungültige Anmeldedaten.</translation>
         </message>
@@ -1368,6 +1408,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.statusTooLong.error</source>
             <translation>Dieser Status ist zu lang.</translation>
         </message>
+        <message>
+            <source>messageBox.tooManySessions.error</source>
+            <translation>Dieses Konto ist auf zu vielen Geräten angemeldet. Melde dich auf einem davon ab und versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>messageBox.legacyLoginRefused.error</source>
+            <translation>Der Server hat dieses Passwort in einer älteren Form angefordert, die dieses Gerät nicht mehr sendet. Wurde der Server aus einer Sicherung wiederhergestellt, stelle das Konto mit einem Backup-Code oder seiner Wiederherstellungsphrase wieder her.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1433,6 +1481,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.dmRequestEphemeral.body</source>
             <translation>%1 möchte eine Direktunterhaltung mit dir beginnen, deren Verlauf nicht gespeichert wird. Annehmen?</translation>
+        </message>
+        <message>
+            <source>label.newServerFingerprint</source>
+            <translation>Du verbindest dich zum ersten Mal mit diesem Server. Sein Identitäts-Fingerabdruck lautet:</translation>
+        </message>
+        <message>
+            <source>label.newServerNamed</source>
+            <translation>Er nennt sich „%1". Diesen Namen kann jeder Server wählen. Vertraue ihm deshalb nur, wenn der Fingerabdruck oben mit dem übereinstimmt, den dir seine Administration gegeben hat.</translation>
+        </message>
+        <message>
+            <source>label.newServerTrustQuestion</source>
+            <translation>Diesem Server vertrauen?</translation>
         </message>
     </context>
     <context>
@@ -1507,7 +1567,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>placeholder.backupCode</source>
-            <translation>XXXXX-XXXXX</translation>
+            <translation>XXXX-XXXX-XXXX</translation>
         </message>
         <message>
             <source>placeholder.seedPhrase</source>
@@ -1520,6 +1580,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>button.backToSignIn</source>
             <translation>Zurück zur Anmeldung</translation>
+        </message>
+        <message>
+            <source>errorMsg.invalidAccountId</source>
+            <translation>Eine Konto-ID ist 32 Zeichen lang: die Ziffern 0 bis 9 und die Buchstaben A bis F.</translation>
         </message>
     </context>
     <context>
@@ -1826,6 +1890,26 @@ Im Browser öffnen?</translation>
             <source>messageBox.saveFileFailed.body</source>
             <translation>Die Datei konnte nicht gespeichert werden. Vielleicht ist sie nicht mehr verfügbar, oder in den Ordner kann nicht geschrieben werden.</translation>
         </message>
+        <message>
+            <source>messageBox.openMailLink.body</source>
+            <translation>Dieser Link schreibt eine E-Mail:
+
+%1
+
+In deiner E-Mail-App öffnen?</translation>
+        </message>
+        <message>
+            <source>tooltip.autoLoginUnavailable</source>
+            <translation>Dieser Build hat keinen System-Passwortspeicher für die Anmeldung und kann dich deshalb nicht angemeldet lassen.</translation>
+        </message>
+        <message>
+            <source>messageBox.autoLoginUnavailable.title</source>
+            <translation>Angemeldet bleiben nicht möglich</translation>
+        </message>
+        <message>
+            <source>messageBox.autoLoginUnavailable.body</source>
+            <translation>Es läuft kein System-Passwortspeicher, und die Anmeldung wird nirgends weniger sicher aufbewahrt. Starte einen und versuche es erneut, oder melde dich jedes Mal an.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2017,6 +2101,10 @@ Im Browser öffnen?</translation>
         <message>
             <source>button.disconnect</source>
             <translation>Trennen</translation>
+        </message>
+        <message>
+            <source>errorMsg.credentialUnavailable</source>
+            <translation>Das Passwort konnte nicht geprüft werden, da keine Sitzung mit dem Server besteht. Melde dich erneut an und versuche es noch einmal.</translation>
         </message>
     </context>
     <context>
@@ -2790,6 +2878,10 @@ Im Browser öffnen?</translation>
             <source>tooltip.fullScreen</source>
             <translation>Vollbild (F oder Doppelklick; Esc zum Verlassen)</translation>
         </message>
+        <message>
+            <source>label.videoNotAVideo</source>
+            <translation>Diese Datei ist kein Video, das diese App abspielt, und wurde deshalb nicht geöffnet.</translation>
+        </message>
     </context>
     <context>
         <name>SaveAttachment</name>
@@ -3192,6 +3284,34 @@ Im Browser öffnen?</translation>
         <message>
             <source>audit.detail.messages</source>
             <translation>Nachrichten: %1</translation>
+        </message>
+        <message>
+            <source>label.auditSomeone</source>
+            <translation>Jemand</translation>
+        </message>
+        <message>
+            <source>label.auditSomeoneObject</source>
+            <translation>jemanden</translation>
+        </message>
+        <message>
+            <source>label.auditForgottenAccount</source>
+            <translation>Ein gelöschtes Konto (#%1)</translation>
+        </message>
+        <message>
+            <source>label.auditForgottenAccountObject</source>
+            <translation>ein gelöschtes Konto (#%1)</translation>
+        </message>
+        <message>
+            <source>audit.member.recover</source>
+            <translation>%1 hat das eigene Konto wiederhergestellt</translation>
+        </message>
+        <message>
+            <source>audit.detail.bySeed</source>
+            <translation>Mit der Wiederherstellungsphrase</translation>
+        </message>
+        <message>
+            <source>audit.detail.byBackupCode</source>
+            <translation>Mit einem Backup-Code</translation>
         </message>
     </context>
 </TS>

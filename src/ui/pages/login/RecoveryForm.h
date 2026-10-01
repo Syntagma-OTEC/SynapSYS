@@ -98,6 +98,9 @@ private:
     QPushButton* byPhrase_ = nullptr;
     QWidget* methodFields_ = nullptr;
     QLabel* accountLabel_ = nullptr;
+
+    /** @brief Under the account id: what is wrong with it, when something is. */
+    QLabel* accountError_ = nullptr;
     QLabel* codeLabel_ = nullptr;
     QLabel* phraseLabel_ = nullptr;
     QLabel* newPasswordLabel_ = nullptr;

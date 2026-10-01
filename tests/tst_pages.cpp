@@ -22,6 +22,10 @@
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/pages/server/InvitesSection.h"
+#include "src/ui/pages/server/MembersSection.h"
+#include "src/ui/components/models/AdminUserModel.h"
+#include "src/session/ClientSession.h"
+#include "src/model/Role.h"
 #include "src/utils/Bip39.h"
 #include "ui_loginPage.h"
 
@@ -29,10 +33,15 @@
 #include <QApplication>
 #include <QColorDialog>
 #include <QDateTime>
+#include <QFontDatabase>
 #include <QFrame>
 #include <QComboBox>
 #include <QDialog>
 #include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QListView>
+#include <QMenu>
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -172,11 +181,15 @@ private slots:
     void textAskedForCanBeCancelled();
     void colourPickerStaysInTheWindow();
     void itemIsAskedForAndChosen();
+    void itemIsChosenByPlaceNotByText();
+    void askedTextLabelsAreText();
     void overlayHeadingCanBeLeftOff();
 
     void promptNoticeReturnsAndOutlastsTheLogin();
     void promptQuestionWaitsForTheAnswer();
     void promptQuestionDismissedIsNo();
+    void serverIdentityShowsTheFingerprintFirstAndAlone();
+    void serverIdentityQuestionCanBeWithdrawn();
     void promptDmRequestAcceptAndReject();
     void promptQuestionEndsWithItsWindow();
 
@@ -187,6 +200,7 @@ private slots:
     void registerChecksBeforeSending();
     void recoveryChecksBeforeSending();
     void recoveryByPhraseChecksThePhrase();
+    void recoveryRefusesAnAccountIdThatIsNotOne();
     void loginFormsForgetWhatWasTypedWhenLeft();
 
     void pageThatCannotBeClosedByTheUser();
@@ -194,6 +208,10 @@ private slots:
     void recoveryDetailsShowWhatTheyHave();
 
     void invitesPickTheLengthAndKeepEarlierCodes();
+    void invitesShowCodesAsText();
+    void settingsHeadingsAreText();
+
+    void membersShowRoleNamesAsText();
 
 private:
     /** @return The page the stack shows. */
@@ -978,7 +996,7 @@ void TestPages::promptQuestionDismissedIsNo() {
     synapsys::ui::QtUserPrompts prompts(window);
     // Esc.
     answerLater(window, [](QMessageBox* box) { QTest::keyClick(box, Qt::Key_Escape); });
-    QVERIFY(!prompts.confirmNewServerIdentity("NERV HQ", "AB:CD"));
+    QVERIFY(!prompts.confirm("Leave", "Leave the conversation?"));
     // A click beside it.
     answerLater(window, [this](QMessageBox*) { QTest::mouseClick(Overlay::topmost(window), Qt::LeftButton, {}, QPoint(5, 5)); });
     QVERIFY(!prompts.confirm("Leave", "Leave the conversation?"));
@@ -1004,6 +1022,131 @@ void TestPages::promptQuestionEndsWithItsWindow() {
     // And with no window, nothing is shown and the answer is no.
     QVERIFY(!prompts.confirm("Quit", "Still there?"));
     prompts.info("Gone", "Nothing to show this over.");
+}
+
+namespace {
+    /** @brief The dialog in the overlay in front, once there is one and it is shown. */
+    QDialog* frontDialog(QWidget* window, const QString& name) {
+        Overlay* top = Overlay::topmost(window);
+        auto* dialog = top ? qobject_cast<QDialog*>(top->content()) : nullptr;
+        return dialog && dialog->objectName() == name && dialog->isVisible() ? dialog : nullptr;
+    }
+
+    /** @brief Does something with the dialog in front, from inside the wait. */
+    void withDialogLater(QWidget* window, const QString& name, std::function<void(QDialog*)> act) {
+        auto* poll = new QTimer(window);
+        QObject::connect(poll, &QTimer::timeout, poll, [poll, window, name, act] {
+            if (QDialog* dialog = frontDialog(window, name)) {
+                poll->stop();
+                poll->deleteLater();
+                act(dialog);
+            }
+        });
+        poll->start(10);
+    }
+}
+
+namespace {
+    /**
+     * @class EnglishStrings
+     * @brief The built English strings for one test, where what is checked is a sentence with a name in it.
+     */
+    class EnglishStrings {
+    public:
+        EnglishStrings() {
+            // The built translations sit beside the application, one up from the tests.
+            loaded = translator.load(QStringLiteral("client_en_US"), QStringLiteral(QT_TESTCASE_BUILDDIR "/.."));
+            if (loaded) QCoreApplication::installTranslator(&translator);
+        }
+        ~EnglishStrings() { if (loaded) QCoreApplication::removeTranslator(&translator); }
+        QTranslator translator;
+        bool loaded = false;
+    };
+}
+
+void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
+    EnglishStrings english;
+    QVERIFY(english.loaded);
+    synapsys::ui::QtUserPrompts prompts(window);
+    // A name made to look like the question, with a fingerprint of its own.
+    const QString fake = QStringLiteral("<b>x</b> Fingerprint: 00:00:00");
+    const QString print = QStringLiteral("AB:CD:EF:01");
+    QString seenPrint, seenName, printFamily;
+    int printAt = -1, nameAt = -1;
+    bool allPlain = true, found = false;
+    withDialogLater(window, "serverIdentityQuestion", [&](QDialog* dialog) {
+        // Read, then answered no matter what: a failed check in here would
+        // leave the question up and the test waiting on it.
+        auto* printLabel = dialog->findChild<QLabel*>("serverFingerprint");
+        auto* nameLabel = dialog->findChild<QLabel*>("serverClaimedName");
+        found = printLabel && nameLabel;
+        if (found) {
+            seenPrint = printLabel->text();
+            seenName = nameLabel->text();
+            printFamily = printLabel->font().family();
+            printAt = dialog->layout()->indexOf(printLabel);
+            nameAt = dialog->layout()->indexOf(nameLabel);
+        }
+        for (QLabel* l : dialog->findChildren<QLabel*>()) allPlain &= l->textFormat() == Qt::PlainText;
+        // No is where Enter lands, and Esc says no.
+        QTest::keyClick(dialog, Qt::Key_Escape);
+    });
+    QVERIFY(!prompts.confirmNewServerIdentity(fake, print));
+    QVERIFY(found);
+    QVERIFY(allPlain);
+    QCOMPARE(printFamily, QFontDatabase::systemFont(QFontDatabase::FixedFont).family());
+    // The fingerprint stands alone, before the name, which cannot reach it.
+    QCOMPARE(seenPrint, print);
+    QVERIFY(seenName.contains(fake));
+    QVERIFY(printAt >= 0 && nameAt > printAt);
+
+    withDialogLater(window, "serverIdentityQuestion", [](QDialog* dialog) {
+        if (auto* buttons = dialog->findChild<QDialogButtonBox*>()) buttons->button(QDialogButtonBox::Yes)->click();
+        else dialog->reject();
+    });
+    QVERIFY(prompts.confirmNewServerIdentity("NERV HQ", print));
+    QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::serverIdentityQuestionCanBeWithdrawn() {
+    synapsys::ui::QtUserPrompts prompts(window);
+    // The connection that asked goes while the question is up: it answers no.
+    withDialogLater(window, "serverIdentityQuestion", [&prompts](QDialog*) { prompts.withdrawServerIdentityQuestion(); });
+    QVERIFY(!prompts.confirmNewServerIdentity("NERV HQ", "AB:CD"));
+    QTRY_COMPARE(Overlay::topmost(window), nullptr);
+    // With none up, withdrawing does nothing.
+    prompts.withdrawServerIdentityQuestion();
+}
+
+void TestPages::itemIsChosenByPlaceNotByText() {
+    // Two choices that read the same: the second is the second, not the first.
+    int chosen = -1;
+    synapsys::ui::askForItem(composer, "Move Messages", "Channel:", { "Text / general", "Text / general" },
+                             [&](int index) { chosen = index; });
+    auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
+    QVERIFY(dialog);
+    dialog->findChild<QComboBox*>()->setCurrentIndex(1);
+    dialog->accept();
+    QCOMPARE(chosen, 1);
+}
+
+void TestPages::askedTextLabelsAreText() {
+    // A label can name a channel or a person: shown as typed, never as markup.
+    const QString label = QStringLiteral("<img src=\"//host/x\"> Rename:");
+    synapsys::ui::askForText(composer, "Rename Channel", label, "general", [](const QString&) {});
+    auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
+    QVERIFY(dialog);
+    bool found = false;
+    for (QLabel* l : dialog->findChildren<QLabel*>()) {
+        QCOMPARE(l->textFormat(), Qt::PlainText);
+        found |= l->text() == label;
+    }
+    QVERIFY(found);
+    dialog->reject();
+    synapsys::ui::askForItem(composer, "Move Messages", label, { "a" }, [](int) {});
+    auto* items = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
+    for (QLabel* l : items->findChildren<QLabel*>()) QCOMPARE(l->textFormat(), Qt::PlainText);
+    items->reject();
 }
 
 namespace {
@@ -1107,7 +1250,7 @@ void TestPages::recoveryChecksBeforeSending() {
     QCOMPARE(fields.size(), 4); // account, code, new password, confirmation
     QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
 
-    fields[0]->setText(" abcd1234 ");
+    fields[0]->setText(" 0123456789abcdef0123456789abcdef ");
     fields[1]->setText(" xxxxx-yyyyy ");
     fields[2]->setText("new-pass");
     fields[3]->setText("other-pass");
@@ -1119,7 +1262,7 @@ void TestPages::recoveryChecksBeforeSending() {
     QTest::mouseClick(submit, Qt::LeftButton);
     QCOMPARE(byCode.count(), 1);
     // Trimmed and upper-cased, as the vault expects them.
-    QCOMPARE(byCode.first().at(0).toString(), QString("ABCD1234"));
+    QCOMPARE(byCode.first().at(0).toString(), QString("0123456789ABCDEF0123456789ABCDEF"));
     QCOMPARE(byCode.first().at(1).toString(), QString("XXXXX-YYYYY"));
     QCOMPARE(byCode.first().at(2).toString(), QString("new-pass"));
 }
@@ -1138,7 +1281,7 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
     QTRY_VERIFY(phrase->isVisible());
     auto fields = form->findChildren<QLineEdit*>();
     QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
-    fields[0]->setText("abcd1234");
+    fields[0]->setText("0123456789abcdef0123456789abcdef");
     fields[2]->setText("new-pass");
     fields[3]->setText("new-pass");
 
@@ -1152,6 +1295,39 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
     QTest::mouseClick(submit, Qt::LeftButton);
     QCOMPARE(byPhrase.count(), 1);
     QCOMPARE(byPhrase.first().at(1).toStringList(), words);
+}
+
+void TestPages::recoveryRefusesAnAccountIdThatIsNotOne() {
+    LoginPage* page = loginIn(host);
+    page->showRecovery();
+    RecoveryForm* form = page->recoveryForm();
+    QSignalSpy byCode(form, &RecoveryForm::backupCodeRecoveryRequested);
+    auto fields = form->findChildren<QLineEdit*>();
+    QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
+    auto* error = form->findChild<QLabel*>("fieldError");
+    QVERIFY(error);
+    QVERIFY(!error->isVisibleTo(form));
+    fields[1]->setText("xxxxx-yyyyy");
+    fields[2]->setText("new-pass");
+    fields[3]->setText("new-pass");
+
+    // Too short, too long, not hex, and a path: none is sent, the field says why.
+    for (const QString& bad : { QStringLiteral("abcd1234"), QString(33, QLatin1Char('a')),
+                                QString(32, QLatin1Char('g')), QStringLiteral("../../../../etc/passwd0000000000") }) {
+        fields[0]->setText(bad);
+        QTest::mouseClick(submit, Qt::LeftButton);
+        QCOMPARE(byCode.count(), 0);
+        QVERIFY(error->isVisibleTo(form));
+        QCOMPARE(error->text(), QString("errorMsg.invalidAccountId"));
+        QCOMPARE(Overlay::topmost(window), nullptr);   // beside the field, not a notice
+    }
+    // Typing again takes the error away; a real one goes.
+    QTest::keyClicks(fields[0], "x");
+    QVERIFY(!error->isVisibleTo(form));
+    fields[0]->setText(QString(32, QLatin1Char('f')));
+    QTest::mouseClick(submit, Qt::LeftButton);
+    QCOMPARE(byCode.count(), 1);
+    QVERIFY(!error->isVisibleTo(form));
 }
 
 void TestPages::loginFormsForgetWhatWasTypedWhenLeft() {
@@ -1317,3 +1493,91 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
 
 QTEST_MAIN(TestPages)
 #include "tst_pages.moc"
+
+void TestPages::invitesShowCodesAsText() {
+    InvitesSection section;
+    section.resize(600, 600);
+    section.show();
+    const QString soon = QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate);
+    const QString markup = QStringLiteral("<img src=\"//host/x\">");
+    section.onInviteCreated(markup, soon);
+    section.onInviteCreated("BBBB-2222", soon);
+    auto* code = section.findChild<QLabel*>("inviteCode");
+    QCOMPARE(code->textFormat(), Qt::PlainText);
+    auto* earlier = section.findChild<QLabel*>("inviteRowCode");
+    QVERIFY(earlier);
+    QCOMPARE(earlier->textFormat(), Qt::PlainText);
+    QCOMPARE(earlier->text(), markup);
+}
+
+void TestPages::settingsHeadingsAreText() {
+    // A heading can be a server's name.
+    auto* page = new SettingsPage("settings", Scope::Session);
+    const QString name = QStringLiteral("<img src=\"file:///etc/passwd\">NERV");
+    const int heading = page->addHeading(name);
+    page->addSection(new QWidget, "Overview");
+    pages->open(page);
+    for (QLabel* l : page->findChildren<QLabel*>("navHeading")) {
+        QCOMPARE(l->textFormat(), Qt::PlainText);
+        QCOMPARE(l->text(), name);
+    }
+    page->setHeadingText(heading, QStringLiteral("<b>Other</b>"));
+    QCOMPARE(page->findChild<QLabel*>("navHeading")->text(), QString("<b>Other</b>"));
+    QCOMPARE(page->findChild<QLabel*>("pageTitle")->textFormat(), Qt::PlainText);
+}
+
+void TestPages::membersShowRoleNamesAsText() {
+    using namespace synapsys::model;
+    EnglishStrings english;
+    QVERIFY(english.loaded);
+    // The actor: owner of the server, so every role is in reach.
+    synapsys::session::ClientSession session;
+    session.setUser(synapsys::model::User::fromJsonObject(QJsonObject{
+        {"userId", "10"}, {"username", "admin"}, {"roles", QJsonArray{ QString::number(kOwnerRoleId) }} }));
+    RoleDef everyone; everyone.id = kEveryoneRoleId; everyone.name = "@everyone"; everyone.position = 0;
+    RoleDef owner; owner.id = kOwnerRoleId; owner.name = "Owner"; owner.position = 100; owner.permissions = Administrator;
+    RoleDef evil; evil.id = 500; evil.position = 5; evil.name = QStringLiteral("<img src=\"//host/x\">mods");
+    RoleDef rnd; rnd.id = 501; rnd.position = 4; rnd.name = QStringLiteral("R&D");
+    session.setRoles({ everyone, owner, evil, rnd });
+
+    AdminUserModel model;
+    model.setRoles(session.roles());
+    model.updateFromJson(QJsonObject{ {"activeUsers", QJsonArray{
+        QJsonObject{ {"userId", "20"}, {"username", "<b>bob</b>"}, {"accountId", "<img src=x>"},
+                     {"roles", QJsonArray{ "500" }}, {"isActive", true} } }} });
+
+    MembersSection section(&model, &session);
+    section.resize(900, 600);
+    section.show();
+    auto* list = section.findChild<QListView*>("memberList");
+    QVERIFY(list);
+    QCOMPARE(list->model()->rowCount(), 1);
+    list->setCurrentIndex(list->model()->index(0, 0));
+
+    // The pill: the role name, literally, never an image fetched from a host.
+    auto* pill = section.findChild<QLabel*>("memberRolePill");
+    QVERIFY(pill);
+    QCOMPARE(pill->textFormat(), Qt::PlainText);
+    QCOMPARE(pill->text(), evil.name);
+    // The name and the account id the same way.
+    for (QLabel* l : section.findChildren<QLabel*>()) {
+        if (l->text().contains(QLatin1String("<b>bob</b>")) || l->text() == QLatin1String("<img src=x>"))
+            QCOMPARE(l->textFormat(), Qt::PlainText);
+    }
+
+    // The chip that removes the role: '&' shown, not a shortcut; the tooltip escaped.
+    QPushButton* chip = nullptr;
+    for (auto* b : section.findChildren<QPushButton*>())
+        if (b->text().startsWith(QStringLiteral("<img"))) chip = b;
+    QVERIFY(chip);
+    QVERIFY(chip->toolTip().contains(QStringLiteral("&lt;img src=&quot;//host/x&quot;&gt;mods")));
+    QVERIFY(!chip->toolTip().contains(QStringLiteral("<img")));
+
+    // The menu of roles to give: "R&D" keeps its '&'.
+    QMenu* menu = nullptr;
+    for (auto* b : section.findChildren<QPushButton*>()) if (b->menu()) menu = b->menu();
+    QVERIFY(menu);
+    QStringList texts;
+    for (QAction* a : menu->actions()) texts << a->text();
+    QVERIFY(texts.contains(QStringLiteral("R&&D")));
+}

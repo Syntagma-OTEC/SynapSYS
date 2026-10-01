@@ -85,6 +85,20 @@ namespace synapsys::test {
             return index >= 0 && index < invites_.size() ? invites_.at(index) : QString();
         }
 
+        /**
+         * @brief What the server, running without a terminal, wrote for its operator only.
+         * @return The contents of console-secrets.txt in its working directory, or empty.
+         */
+        QString operatorSecrets() const {
+            QFile f(workDir_.path() + "/console-secrets.txt");
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+        }
+
+        /** @return The file mode of console-secrets.txt, or 0 when there is none. */
+        QFile::Permissions operatorSecretsPermissions() const {
+            return QFile::permissions(workDir_.path() + "/console-secrets.txt");
+        }
+
         /** @brief Everything the server printed, for diagnosing a failure. */
         QString serverOutput() {
             QFile f(logPath());
@@ -309,8 +323,12 @@ namespace synapsys::test {
             for (auto it = out.constBegin(); it != out.constEnd(); ++it)
                 text += it.key() + QLatin1Char('=') + it.value() + QLatin1Char('\n');
 
+            // Owner-only before anything is written to it: it holds the
+            // identity seed and the database password, and the server refuses
+            // to start from a .env that anyone else can read.
             QFile envFile(workDir_.path() + "/.env");
-            if (!envFile.open(QIODevice::WriteOnly)) {
+            if (!envFile.open(QIODevice::WriteOnly)
+                || !envFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
                 *why = QStringLiteral("cannot write the server's .env");
                 return false;
             }

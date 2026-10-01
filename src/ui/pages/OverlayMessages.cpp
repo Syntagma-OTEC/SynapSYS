@@ -1,8 +1,17 @@
 #include "OverlayMessages.h"
 #include "Overlay.h"
 
+#include <QComboBox>
 #include <QInputDialog>
+#include <QLabel>
 #include <QWidget>
+
+namespace {
+    /** @brief A question's label, as text: it can name a channel or a person. */
+    void plainLabels(QInputDialog* dialog) {
+        for (QLabel* label : dialog->findChildren<QLabel*>()) label->setTextFormat(Qt::PlainText);
+    }
+}
 
 void synapsys::ui::showNotice(QWidget* over, QMessageBox::Icon icon, const QString& title, const QString& body,
                               const OverlayOptions& options) {
@@ -26,6 +35,7 @@ void synapsys::ui::askForText(QWidget* over, const QString& title, const QString
     auto* dialog = new QInputDialog;
     dialog->setWindowTitle(title);
     dialog->setLabelText(label);
+    plainLabels(dialog);
     dialog->setTextValue(initial);
     QObject::connect(dialog, &QInputDialog::textValueSelected, over, [onOk = std::move(onOk)](const QString& text) {
         onOk(text);
@@ -38,11 +48,15 @@ void synapsys::ui::askForItem(QWidget* over, const QString& title, const QString
     auto* dialog = new QInputDialog;
     dialog->setWindowTitle(title);
     dialog->setLabelText(label);
+    plainLabels(dialog);
     dialog->setComboBoxItems(items);
     dialog->setComboBoxEditable(false);
-    QObject::connect(dialog, &QInputDialog::textValueSelected, over, [items, onChosen = std::move(onChosen)](const QString& text) {
-        const int index = items.indexOf(text);
-        if (index >= 0) onChosen(index);
+    // By the place chosen, not by its text: two choices can read the same,
+    // and the text would always find the first of them.
+    QObject::connect(dialog, &QDialog::accepted, over, [dialog, count = items.size(), onChosen = std::move(onChosen)] {
+        const auto* box = dialog->findChild<QComboBox*>();
+        const int index = box ? box->currentIndex() : -1;
+        if (index >= 0 && index < count) onChosen(index);
     });
     Overlay::open(dialog, over);
 }

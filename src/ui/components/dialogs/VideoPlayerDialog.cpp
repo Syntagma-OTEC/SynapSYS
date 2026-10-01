@@ -4,12 +4,14 @@
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/VideoSniff.h"
 
 #include <QAudioOutput>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMediaPlayer>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
@@ -25,6 +27,12 @@ using synapsys::utils::AttachmentImages;
 
 namespace {
     constexpr qint64 kSeekStepMs = 5000;
+
+    /** @brief Every player open, so the end of a login can close them. */
+    QList<QPointer<VideoPlayerDialog>>& openPlayers() {
+        static QList<QPointer<VideoPlayerDialog>> players;
+        return players;
+    }
 }
 
 VideoPlayerDialog::VideoPlayerDialog(const synapsys::utils::MessageMarkup::FileAttachment& video,
@@ -34,6 +42,7 @@ VideoPlayerDialog::VideoPlayerDialog(const synapsys::utils::MessageMarkup::FileA
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(video_.name.isEmpty() ? tr("label.videoTitle") : video_.name);
     setObjectName("videoPlayer");
+    openPlayers().append(this);
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(10, 10, 10, 10);
@@ -47,6 +56,7 @@ VideoPlayerDialog::VideoPlayerDialog(const synapsys::utils::MessageMarkup::FileA
     waitPicture_ = new QLabel(wait);
     waitPicture_->setAlignment(Qt::AlignCenter);
     waitText_ = new QLabel(wait);
+    waitText_->setTextFormat(Qt::PlainText);
     waitText_->setAlignment(Qt::AlignCenter);
     waitBar_ = new QProgressBar(wait);
     waitBar_->setRange(0, 1000);
@@ -140,11 +150,24 @@ VideoPlayerDialog::VideoPlayerDialog(const synapsys::utils::MessageMarkup::FileA
 }
 
 VideoPlayerDialog::~VideoPlayerDialog() {
+    openPlayers().removeAll(this);
     // The player reads from the reader on its own thread; it stops first.
     player_->stop();
     player_->setSourceDevice(nullptr);
     // The picture's window has no parent to take it along.
     delete fullWindow_;
+}
+
+void VideoPlayerDialog::closeAll() {
+    const QList<QPointer<VideoPlayerDialog>> players = openPlayers();
+    for (const QPointer<VideoPlayerDialog>& p : players) {
+        if (!p) continue;
+        // Now, not when the deferred delete comes round: the reader's file goes next.
+        p->player_->stop();
+        p->player_->setSourceDevice(nullptr);
+        if (p->fullWindow_) p->fullWindow_->hide();
+        p->close();
+    }
 }
 
 void VideoPlayerDialog::toggleFullScreen() {
@@ -243,11 +266,21 @@ void VideoPlayerDialog::start() {
         fail(tr("label.videoCannotPlay"));
         return;
     }
+    // Played only if its own first bytes say it is a video container; a
+    // playlist or anything else the backend would follow is refused here.
+    namespace Sniff = synapsys::utils::VideoSniff;
+    const Sniff::Container container = Sniff::container(reader_->read(Sniff::kHeadBytes));
+    if (container == Sniff::Container::Unknown || !reader_->seek(0)) {
+        reader_->deleteLater();
+        reader_ = nullptr;
+        fail(tr("label.videoNotAVideo"));
+        return;
+    }
     started_ = true;
     pages_->setCurrentWidget(screen_);
     for (QWidget* w : std::initializer_list<QWidget*>{ play_, position_, volume_ }) w->setEnabled(true);
-    // The name only as a hint to the format's guess; the bytes come from the reader.
-    player_->setSourceDevice(reader_, QUrl(QStringLiteral("file:///") + QString::fromLatin1(QUrl::toPercentEncoding(video_.name))));
+    // The hint names the container just checked, never what the sender called it.
+    player_->setSourceDevice(reader_, QUrl(Sniff::formatHint(container)));
     player_->play();
 }
 

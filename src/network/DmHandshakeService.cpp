@@ -65,7 +65,8 @@ DmHandshakeService::HandshakeResult DmHandshakeService::initiateHandshake(
     const QByteArray& targetDhPublicKey,    // their IK_dh
     const QByteArray& targetSpkPublicKey,
     bool hasOpk,
-    const QByteArray& targetOpkPublicKey)
+    const QByteArray& targetOpkPublicKey,
+    bool ephemeral)
 {
     QByteArray ekPub(crypto_box_PUBLICKEYBYTES, 0);
     QByteArray ekPriv(crypto_box_SECRETKEYBYTES, 0);
@@ -82,7 +83,7 @@ DmHandshakeService::HandshakeResult DmHandshakeService::initiateHandshake(
         dhOutputs.push_back(dh(ekPriv, targetOpkPublicKey));       // DH4
 
     HandshakeResult result;
-    result.sessionKey         = hkdf(dhOutputs);
+    result.sessionKey         = hkdf(dhOutputs, publicKeyOf(ownDhPrivateKey), targetDhPublicKey, ephemeral);
     result.ephemeralPublicKey = ekPub;
 
     sodium_memzero(ekPriv.data(), ekPriv.size());
@@ -94,7 +95,8 @@ QByteArray DmHandshakeService::completeAsResponder(
     const QByteArray& ownSpkPrivateKey,
     const QByteArray& ownOpkPrivateKey,          // empty if none used
     const QByteArray& initiatorDhPublicKey,
-    const QByteArray& initiatorEphemeralPublicKey)
+    const QByteArray& initiatorEphemeralPublicKey,
+    bool ephemeral)
 {
     QVector<QByteArray> dhOutputs;
     dhOutputs.push_back(dh(ownSpkPrivateKey, initiatorDhPublicKey));            // DH1
@@ -103,7 +105,7 @@ QByteArray DmHandshakeService::completeAsResponder(
     if (!ownOpkPrivateKey.isEmpty())
         dhOutputs.push_back(dh(ownOpkPrivateKey, initiatorEphemeralPublicKey));  // DH4
 
-    return hkdf(dhOutputs);
+    return hkdf(dhOutputs, initiatorDhPublicKey, publicKeyOf(ownDhPrivateKey), ephemeral);
 }
 
 // --- Primitives ---
@@ -123,7 +125,20 @@ QByteArray DmHandshakeService::dh(const QByteArray& privateKey, const QByteArray
     return shared;
 }
 
-QByteArray DmHandshakeService::hkdf(const QVector<QByteArray>& dhOutputs) {
+QByteArray DmHandshakeService::publicKeyOf(const QByteArray& privateKey) {
+    if (privateKey.size() != crypto_scalarmult_SCALARBYTES)
+        throw std::runtime_error("X3DH: key of the wrong length");
+    QByteArray pub(crypto_scalarmult_BYTES, 0);
+    crypto_scalarmult_base(reinterpret_cast<unsigned char*>(pub.data()),
+                           reinterpret_cast<const unsigned char*>(privateKey.constData()));
+    return pub;
+}
+
+QByteArray DmHandshakeService::hkdf(const QVector<QByteArray>& dhOutputs, const QByteArray& initiatorIdentity,
+                                    const QByteArray& responderIdentity, bool ephemeral) {
+    if (initiatorIdentity.size() != crypto_scalarmult_BYTES || responderIdentity.size() != crypto_scalarmult_BYTES)
+        throw std::runtime_error("X3DH: identity key of the wrong length");
+
     QByteArray ikm;
     for (const QByteArray& dh : dhOutputs) ikm += dh;
 
@@ -135,11 +150,18 @@ QByteArray DmHandshakeService::hkdf(const QVector<QByteArray>& dhOutputs) {
     );
     sodium_memzero(ikm.data(), ikm.size());
 
+    // Fixed lengths after the tag, so nothing in it can be read two ways.
+    // The mode is in it because the request carries it in clear: a relay
+    // that changes it leaves the two sides with different keys.
+    QByteArray info("SynapSYS-X3DH-v2", 17);   // with its terminating zero
+    info += static_cast<char>(ephemeral ? 1 : 0);
+    info += initiatorIdentity;
+    info += responderIdentity;
+
     QByteArray sessionKey(32, 0);
-    const char info[] = "SynapSYS-X3DH-v1";
     crypto_kdf_hkdf_sha256_expand(
         reinterpret_cast<unsigned char*>(sessionKey.data()), sessionKey.size(),
-        info, sizeof(info) - 1,
+        info.constData(), static_cast<size_t>(info.size()),
         reinterpret_cast<const unsigned char*>(prk.constData())
     );
     sodium_memzero(prk.data(), prk.size());

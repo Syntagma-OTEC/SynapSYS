@@ -36,6 +36,7 @@
 
 #include <QByteArray>
 #include <QHash>
+#include <QList>
 #include <QJsonObject>
 #include <QString>
 #include <QtGlobal>
@@ -83,10 +84,14 @@ namespace synapsys::crypto {
             /**
              * @brief Keys for messages that were skipped over, by "<ratchet key>|<n>".
              *
-             * A message that never arrives leaves its key here forever, which is
-             * why the size is capped rather than trusted to resolve itself.
+             * A message that never arrives leaves its key here until it is
+             * pushed out: the store holds kMaxSkippedKeys, and past that the
+             * oldest goes to make room, so that a gap can always be crossed.
              */
             QHash<QString, QByteArray> skipped;
+
+            /** @brief The ids in skipped, oldest first: the order they are pushed out in. */
+            QList<QString> skippedOrder;
 
             /**
              * @brief Whether this state was ever initialised.
@@ -168,7 +173,13 @@ namespace synapsys::crypto {
         /** @brief Most messages one header may declare missing at once. */
         static constexpr int kMaxSkip = 1000;
 
-        /** @brief Most undelivered message keys held across all chains. */
+        /**
+         * @brief Most undelivered message keys held across all chains.
+         *
+         * Past it the oldest is dropped, and its message can no longer be
+         * read. Refusing instead would end the conversation at the next gap,
+         * which a server can make by withholding messages.
+         */
         static constexpr int kMaxSkippedKeys = 2000;
 
     private:
@@ -187,6 +198,7 @@ namespace synapsys::crypto {
          * @param chainKey The chain key to step.
          * @param outNextChainKey Receives the successor chain key.
          * @param outMessageKey Receives the message key for this step.
+         * @throws std::runtime_error unless the chain key is 32 bytes.
          */
         static void kdfChainKey(const QByteArray& chainKey,
                                  QByteArray& outNextChainKey, QByteArray& outMessageKey);

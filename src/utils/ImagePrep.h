@@ -42,6 +42,20 @@ namespace synapsys::utils::ImagePrep {
     /** @brief Most pixels, sent or received: about 200 MB once decoded. */
     inline constexpr qint64 kMaxPixels = 50'000'000;
 
+    /**
+     * @brief Most pixels in one frame of an animation: about 32 MB decoded.
+     *
+     * Far below kMaxPixels, because an animation is decoded again for every
+     * frame, over and over while it plays, and several can play at once.
+     */
+    inline constexpr qint64 kMaxAnimatedPixels = 8'000'000;
+
+    /** @brief Most frames an animation may have. */
+    inline constexpr int kMaxAnimationFrames = 2000;
+
+    /** @brief Most pixels all of an animation's frames hold together, the work of playing it once through. */
+    inline constexpr qint64 kMaxAnimationTotalPixels = 400'000'000;
+
     /** @brief Why an image could not be prepared. */
     enum class Error { None, Unsupported, Unreadable, TooLarge, TooManyPixels };
 
@@ -76,7 +90,8 @@ namespace synapsys::utils::ImagePrep {
      * @param bytes The decrypted file.
      * @param type The type the message says it is.
      * @param bound Largest size wanted; an empty size means full size.
-     * @return The image, null if the bytes are not what they claim, or too big.
+     * @return The image, null if the bytes are not what they claim, or too big;
+     *         an animation is held to the animation limits as well.
      */
     QImage decode(const QByteArray& bytes, const QString& type, const QSize& bound = QSize());
 
@@ -87,6 +102,25 @@ namespace synapsys::utils::ImagePrep {
      * @return true for an animated GIF or WebP.
      */
     bool isAnimated(const QByteArray& bytes, const QString& type);
+
+    /**
+     * @brief The size an image's frames are decoded at, read from its header alone.
+     *
+     * For a GIF, the logical screen its frames are drawn onto when that is
+     * larger than the first frame, which is what decoding allocates.
+     * @param bytes The file.
+     * @param type The type the message says it is.
+     * @return The size, invalid if the header does not say.
+     */
+    QSize imageSize(const QByteArray& bytes, const QString& type);
+
+    /**
+     * @brief Whether an animation of this shape is within the limits for one.
+     * @param frameSize The size of each frame.
+     * @param frames How many frames it has.
+     * @return true within kMaxAnimatedPixels, kMaxAnimationFrames and kMaxAnimationTotalPixels.
+     */
+    bool animationWithinLimits(const QSize& frameSize, int frames);
 
     /**
      * @brief Removes metadata from a JPEG without touching its pixels.

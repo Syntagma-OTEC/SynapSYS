@@ -97,12 +97,40 @@ namespace synapsys::network {
          * @param masterKey The local account's master key.
          * @param dhPublicKey The X25519 key to pin.
          * @param signPublicKey The Ed25519 key to pin.
+         * @param name The name the peer goes by now, for nameTakenByAnother().
          */
         static void pin(const QString& ownAccountId,
                         const QString& peerUserId,
                         const QByteArray& masterKey,
                         const QByteArray& dhPublicKey,
-                        const QByteArray& signPublicKey);
+                        const QByteArray& signPublicKey,
+                        const QString& name = QString());
+
+        /**
+         * @brief Whether a peer other than @p peerUserId was pinned under @p name.
+         *
+         * Names come from the server, and so does which account goes by
+         * which. A new account under the name of someone already talked to
+         * is first contact as far as keys go, yet not the person the user
+         * thinks it is; this is how that is noticed.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The account now going by @p name.
+         * @param masterKey The local account's master key.
+         * @param name The name, compared without regard to case.
+         */
+        static bool nameTakenByAnother(const QString& ownAccountId, const QString& peerUserId,
+                                       const QByteArray& masterKey, const QString& name);
+
+        /**
+         * @brief Records the name a pinned peer goes by now, after a rename.
+         * @param ownAccountId The local account.
+         * @param peerUserId The pinned peer.
+         * @param masterKey The local account's master key.
+         * @param name Its current name.
+         */
+        static void noteName(const QString& ownAccountId, const QString& peerUserId,
+                             const QByteArray& masterKey, const QString& name);
 
         /**
          * @brief The pinned entry for a peer.

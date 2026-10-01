@@ -2,6 +2,7 @@
 
 #include "src/network/GifFavorites.h"
 #include "src/network/GifService.h"
+#include "src/ui/PlainText.h"
 
 #include <QBuffer>
 #include <QDateTime>
@@ -158,7 +159,9 @@ protected:
         if (e->type() == QEvent::ToolTip) {
             auto* help = static_cast<QHelpEvent*>(e);
             const int at = tileAt(help->pos());
-            if (at >= 0 && !tiles_[at].title.isEmpty()) QToolTip::showText(help->globalPos(), tiles_[at].title, this);
+            // The provider's title, as text: never markup.
+            if (at >= 0 && !tiles_[at].title.isEmpty())
+                QToolTip::showText(help->globalPos(), synapsys::ui::plainToolTip(tiles_[at].title), this);
             else QToolTip::hideText();
             return true;
         }

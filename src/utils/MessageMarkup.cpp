@@ -1,4 +1,5 @@
 #include "MessageMarkup.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QRegularExpression>
 #include <QUrl>
@@ -229,10 +230,24 @@ QString safeFileName(const QString& name, int max) {
     QString out = name;
     out.replace(QLatin1Char('\\'), QLatin1Char('/'));
     out = out.section(QLatin1Char('/'), -1);
-    // Controls, what no file system or shell takes in a name, and the
-    // invisible characters that reorder or hide what a name looks like:
-    // "gpj.exe" shown as "exe.jpg" is a name, not a picture.
-    out.remove(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f<>:\"|?*\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}-\\x{2064}\\x{2066}-\\x{2069}\\x{FEFF}]")));
+    // Controls (C0 and C1, and the line and paragraph separators), what no
+    // file system or shell takes in a name, and every invisible format
+    // character (Unicode Cf: the bidi marks and overrides, U+061C, the zero
+    // widths) that reorders or hides what a name looks like: "gpj.exe" shown
+    // as "exe.jpg" is a name, not a picture.
+    QString visible;
+    visible.reserve(out.size());
+    for (qsizetype i = 0; i < out.size(); ++i) {
+        const bool pair = out.at(i).isHighSurrogate() && i + 1 < out.size() && out.at(i + 1).isLowSurrogate();
+        const char32_t c = pair ? QChar::surrogateToUcs4(out.at(i), out.at(i + 1)) : out.at(i).unicode();
+        if (!synapsys::text::isLineControl(c) && !synapsys::text::isFormatChar(c)) {
+            visible += out.at(i);
+            if (pair) visible += out.at(i + 1);
+        }
+        if (pair) ++i;
+    }
+    out = visible;
+    out.remove(QRegularExpression(QStringLiteral("[<>:\"|?*]")));
     while (out.startsWith(QLatin1Char('.')) || out.startsWith(QLatin1Char('-')) || out.startsWith(QLatin1Char('~')))
         out.remove(0, 1);
     out = out.trimmed();
@@ -244,9 +259,18 @@ QString safeFileName(const QString& name, int max) {
     if (reserved.match(out).hasMatch()) out.prepend(QLatin1Char('_'));
     if (out.size() <= max) return out;
     // Cut from the middle of the name, not off its end: "report.pdf" stays a PDF.
+    // Cut by whole characters: half a surrogate pair is not a character any
+    // file system has to take.
     const int dot = static_cast<int>(out.lastIndexOf(QLatin1Char('.')));
     const QString ext = dot > 0 && out.size() - dot <= 12 ? out.mid(dot) : QString();
-    return (out.left(std::max(1, max - static_cast<int>(ext.size()))).trimmed() + ext).left(max);
+    QString head = out.left(std::max(1, max - static_cast<int>(ext.size())));
+    if (!head.isEmpty() && head.back().isHighSurrogate()) head.chop(1);
+    QString cut = head.trimmed() + ext;
+    if (cut.size() > max) {
+        cut.truncate(max);
+        if (!cut.isEmpty() && cut.back().isHighSurrogate()) cut.chop(1);
+    }
+    return cut;
 }
 
 QVector<Attachment> attachments(const QString& text) {
@@ -268,12 +292,12 @@ QVector<Attachment> attachments(const QString& text) {
 QString withAttachments(const QVector<Attachment>& attachments, const QString& body) {
     QString tokens;
     for (const Attachment& a : attachments) {
+        // One call: an id holding "%4" must not take the width's place.
         tokens += QStringLiteral("<img:%1:%2:%3:%4x%5:%6:%7>")
             .arg(a.id,
                  QString::fromLatin1(a.key.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)),
-                 a.type)
-            .arg(a.width).arg(a.height).arg(a.bytes)
-            .arg(QString::fromLatin1(QUrl::toPercentEncoding(a.name.left(64))));
+                 a.type, QString::number(a.width), QString::number(a.height), QString::number(a.bytes),
+                 QString::fromLatin1(QUrl::toPercentEncoding(a.name.left(64))));
     }
     return tokens + body;
 }
@@ -310,13 +334,14 @@ QString withFiles(const QVector<FileAttachment>& files, const QString& body) {
         const QString name = QString::fromLatin1(QUrl::toPercentEncoding(safeFileName(f.name, kFileNameMax)));
         if (f.kind == FileAttachment::Kind::Video) {
             tokens += QStringLiteral("<video:%1:%2:%3x%4:%5:%6:%7:%8>")
-                .arg(f.id, keyText(f.key))
-                .arg(std::clamp(f.width, 0, 99999)).arg(std::clamp(f.height, 0, 99999))
-                .arg(std::clamp<qint64>(f.durationMs, 0, 9999999999ll)).arg(std::max<qint64>(0, f.bytes))
-                .arg(posterId.match(f.posterId).hasMatch() ? f.posterId : QString(), name);
+                .arg(f.id, keyText(f.key),
+                     QString::number(std::clamp(f.width, 0, 99999)), QString::number(std::clamp(f.height, 0, 99999)),
+                     QString::number(std::clamp<qint64>(f.durationMs, 0, 9999999999ll)),
+                     QString::number(std::max<qint64>(0, f.bytes)),
+                     posterId.match(f.posterId).hasMatch() ? f.posterId : QString(), name);
         } else {
             tokens += QStringLiteral("<file:%1:%2:%3:%4>")
-                .arg(f.id, keyText(f.key)).arg(std::max<qint64>(0, f.bytes)).arg(name);
+                .arg(f.id, keyText(f.key), QString::number(std::max<qint64>(0, f.bytes)), name);
         }
     }
     return tokens + body;

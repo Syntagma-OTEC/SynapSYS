@@ -2,6 +2,7 @@
 
 #include "SocketManager.h"
 #include "SecureProtocol.h"
+#include "src/utils/AppPaths.h"
 
 #include <QDir>
 #include <QRegularExpression>
@@ -178,13 +179,17 @@ void AttachmentTransfer::failFetch(const QString& id, const QString& error) {
 }
 
 bool AttachmentTransfer::takeChunk(Fetch& f, int index, const QByteArray& data) {
-    if (index < 0 || index >= f.chunkCount) return false;
+    if (index < 0 || index >= f.chunkCount || index >= f.have.size()) return false;
+    // Asked twice, answered twice: the first answer stands, and the second
+    // does not count towards the whole, or a repeated chunk could stand in
+    // for a missing one.
+    if (f.have[index]) return true;
     if (!f.out) {
-        if (!f.chunks[index].isEmpty()) return true;   // asked twice, answered twice
         // In memory too, no chunk is bigger than a chunk, and all of them
         // together are no more than the size that was promised.
         if (data.isEmpty() || data.size() > kMaxChunkBytes || f.bytes + data.size() > f.size) return false;
         f.chunks[index] = data;
+        f.have[index] = true;
         ++f.received;
         f.bytes += data.size();
         return true;
@@ -194,6 +199,7 @@ bool AttachmentTransfer::takeChunk(Fetch& f, int index, const QByteArray& data) 
     const qint64 expected = index < f.chunkCount - 1 ? kMaxChunkBytes : f.size - qint64(f.chunkCount - 1) * kMaxChunkBytes;
     if (data.size() != expected) return false;
     if (!f.out->seek(qint64(index) * kMaxChunkBytes) || f.out->write(data) != data.size()) return false;
+    f.have[index] = true;
     ++f.received;
     f.bytes += data.size();
     return true;
@@ -292,8 +298,9 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
             }
             it->chunkCount = count;
             it->size = size;
+            it->have = QVector<bool>(count, false);
             if (toDisk) {
-                QDir().mkpath(QFileInfo(it->path).absolutePath());
+                synapsys::utils::makePrivateDir(QFileInfo(it->path).absolutePath());
                 it->out = std::make_shared<QFile>(it->path);
                 if (!it->out->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
                     it->out.reset();

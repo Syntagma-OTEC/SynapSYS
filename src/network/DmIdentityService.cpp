@@ -69,7 +69,7 @@ DmIdentityService::Identity DmIdentityService::generateAndStore(const QString& a
 // --- Paths ---
 
 QString DmIdentityService::pathFor(const QString& accountId) {
-    return LocalVault::dataDir() + "/dm_identity_" + accountId + ".json";
+    return LocalVault::accountFile(QStringLiteral("dm_identity_"), accountId);
 }
 
 } // namespace synapsys::network

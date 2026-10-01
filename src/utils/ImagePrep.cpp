@@ -5,6 +5,8 @@
 #include <QImageReader>
 #include <QImageWriter>
 
+#include <algorithm>
+
 namespace synapsys::utils::ImagePrep {
 
 namespace {
@@ -24,6 +26,20 @@ namespace {
         QByteArray out(4, '\0');
         for (int i = 0; i < 4; ++i) out[i] = static_cast<char>((v >> (8 * i)) & 0xFF);
         return out;
+    }
+
+    /**
+     * @brief The size an image is decoded at.
+     *
+     * Qt's GIF reader reports its first frame's size, but decodes every frame
+     * onto the logical screen the header declares, which can be far larger:
+     * the limits are held against the larger of the two.
+     */
+    QSize decodedSize(const QByteArray& d, const QString& type, const QSize& reported) {
+        if (type != QLatin1String("gif") || d.size() < 10) return reported;
+        const QSize screen(int(at(d, 6) | (at(d, 7) << 8)), int(at(d, 8) | (at(d, 9) << 8)));
+        if (!reported.isValid()) return screen;
+        return QSize(std::max(screen.width(), reported.width()), std::max(screen.height(), reported.height()));
     }
 
     bool withinLimits(const QSize& s) {
@@ -273,14 +289,20 @@ Prepared prepare(const QByteArray& source) {
     if (out.type.isEmpty()) { out.error = Error::Unsupported; return out; }
 
     QImageIOHandler::Transformations turn = QImageIOHandler::TransformationNone;
+    int frames = 1;
+    QSize canvas;
     const bool readable = withReader(source, out.type, [&](QImageReader& r) {
         out.size = r.size();
-        out.animated = r.supportsAnimation() && r.imageCount() > 1;
+        canvas = decodedSize(source, out.type, out.size);
+        frames = r.supportsAnimation() ? r.imageCount() : 1;
+        out.animated = frames > 1;
         turn = r.transformation();
         return r.canRead();
     });
     if (!readable || !out.size.isValid()) { out.error = Error::Unreadable; return out; }
-    if (!withinLimits(out.size)) { out.error = Error::TooManyPixels; return out; }
+    if (!withinLimits(out.size) || !withinLimits(canvas)) { out.error = Error::TooManyPixels; return out; }
+    // Nothing is sent that every other client would refuse to show.
+    if (out.animated && !animationWithinLimits(canvas, frames)) { out.error = Error::TooManyPixels; return out; }
 
     if (out.type == QLatin1String("jpeg")) {
         out.bytes = stripJpeg(source);
@@ -325,7 +347,14 @@ QImage decode(const QByteArray& bytes, const QString& type, const QSize& bound) 
     if (type.isEmpty() || sniff(bytes) != type) return {};
     return withReader(bytes, type, [&](QImageReader& r) -> QImage {
         const QSize size = r.size();
-        if (!withinLimits(size)) return {};
+        const QSize canvas = decodedSize(bytes, type, size);
+        if (!withinLimits(size) || !withinLimits(canvas)) return {};
+        // An animation is refused whole, its first frame too: it would be
+        // played from the same file, frame after frame.
+        if (r.supportsAnimation()) {
+            const int frames = r.imageCount();
+            if (frames > 1 && !animationWithinLimits(canvas, frames)) return {};
+        }
         if (bound.isValid() && !bound.isEmpty() && (size.width() > bound.width() || size.height() > bound.height()))
             r.setScaledSize(size.scaled(bound, Qt::KeepAspectRatio).expandedTo(QSize(1, 1)));
         return r.read();
@@ -336,6 +365,17 @@ bool isAnimated(const QByteArray& bytes, const QString& type) {
     if (type != QLatin1String("gif") && type != QLatin1String("webp")) return false;
     if (sniff(bytes) != type) return false;
     return withReader(bytes, type, [](QImageReader& r) { return r.supportsAnimation() && r.imageCount() > 1; });
+}
+
+QSize imageSize(const QByteArray& bytes, const QString& type) {
+    if (type.isEmpty() || sniff(bytes) != type) return {};
+    return withReader(bytes, type, [&](QImageReader& r) { return decodedSize(bytes, type, r.size()); });
+}
+
+bool animationWithinLimits(const QSize& frameSize, int frames) {
+    if (!frameSize.isValid() || frames < 1 || frames > kMaxAnimationFrames) return false;
+    const qint64 pixels = qint64(frameSize.width()) * frameSize.height();
+    return pixels <= kMaxAnimatedPixels && pixels * frames <= kMaxAnimationTotalPixels;
 }
 
 }

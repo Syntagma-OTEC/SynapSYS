@@ -69,6 +69,28 @@ private slots:
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, bob.send(h));
     }
 
+    void anInitiatorTakesNothingBeforeTheFirstReply() {
+        // The initiator holds the peer's signed prekey as the key it would
+        // receive on, and no chain for it. A message naming that key, which
+        // anyone who saw the bundle can do, has nothing to be read with.
+        Party alice, bob;
+        freshPair(alice, bob);
+        DmRatchet::Header forged;
+        forged.ratchetPublicKey = spkPub_;
+        forged.messageNumber = 0;
+        forged.previousChainLength = 0;
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, alice.receive(forged));
+        forged.messageNumber = 5;
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, alice.receive(forged));
+        // And the conversation is untouched: Bob's real first reply still reads.
+        DmRatchet::Header first;
+        const QByteArray opened = alice.send(first);
+        QCOMPARE(bob.receive(first), opened);
+        DmRatchet::Header reply;
+        const QByteArray answer = bob.send(reply);
+        QCOMPARE(alice.receive(reply), answer);
+    }
+
     void everyMessageGetsADifferentKey() {
         Party alice, bob;
         freshPair(alice, bob);
@@ -284,6 +306,43 @@ private slots:
         absurd.messageNumber       = DmRatchet::kMaxSkip + 5000;
 
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmRatchet::receivingKey(bob.state, absurd));
+    }
+
+    void aFullStoreOfSkippedKeysMakesRoomRatherThanBreaking() {
+        Party alice, bob;
+        freshPair(alice, bob);
+
+        // Gap after gap, as a server withholding messages would make them,
+        // until the store is full.
+        QVector<Wire> withheld;
+        auto gap = [&](int lost) {
+            for (int i = 0; i < lost; ++i) {
+                Wire w;
+                w.messageKey = alice.send(w.header);
+                withheld.append(w);
+            }
+            Wire delivered;
+            delivered.messageKey = alice.send(delivered.header);
+            QCOMPARE(bob.receive(delivered.header), delivered.messageKey);
+        };
+        gap(DmRatchet::kMaxSkip);
+        gap(DmRatchet::kMaxSkip);
+        QCOMPARE(bob.state.skipped.size(), DmRatchet::kMaxSkippedKeys);
+
+        // One more gap still goes through: the oldest keys make room.
+        gap(10);
+        QCOMPARE(bob.state.skipped.size(), DmRatchet::kMaxSkippedKeys);
+        QCOMPARE(bob.state.skippedOrder.size(), DmRatchet::kMaxSkippedKeys);
+
+        // The oldest withheld messages can no longer be read; the newest can.
+        DmRatchet::State before = bob.state;
+        QVERIFY(DmRatchet::receivingKey(before, withheld.first().header) != withheld.first().messageKey);
+        QCOMPARE(bob.receive(withheld.last().header), withheld.last().messageKey);
+        QCOMPARE(bob.receive(withheld[10].header), withheld[10].messageKey);
+
+        // And the order they go in survives a restart.
+        const DmRatchet::State reloaded = DmRatchet::fromJson(DmRatchet::toJson(bob.state));
+        QCOMPARE(reloaded.skippedOrder, bob.state.skippedOrder);
     }
 
     void rejectsAnUnusableRatchetKey() {

@@ -38,8 +38,10 @@ QStringList TranslationManager::translationSearchDirs() const {
 
 QString TranslationManager::detectInitialLanguage() const {
     QSettings settings;
+    // Only a code this client ships: the saved one goes into a file path, and
+    // the settings file is not something to build paths from unchecked.
     const QString saved = settings.value(settingsKey()).toString();
-    if (!saved.isEmpty()) return saved;
+    if (isKnown(saved)) return saved;
 
     const QStringList uiLangs = QLocale::system().uiLanguages();
     for (const QString& locale : uiLangs) {
@@ -65,7 +67,17 @@ void TranslationManager::initialize() {
     }
 }
 
+bool TranslationManager::isKnown(const QString& languageCode) const {
+    for (const auto& lang : languages_)
+        if (lang.code == languageCode) return true;
+    return false;
+}
+
 bool TranslationManager::setLanguage(const QString& languageCode) {
+    if (!isKnown(languageCode)) {
+        qWarning() << "Not a language this client has:" << languageCode;
+        return false;
+    }
     auto* newTranslator = new QTranslator(this);
     bool loaded = false;
 

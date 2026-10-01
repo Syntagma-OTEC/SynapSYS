@@ -43,7 +43,9 @@ void DmIdentityController::connectSignals() {
         this, &DmIdentityController::onRecoverySucceeded);
     connect(messageController_, &MessageController::recoveryFailed,
         this, &DmIdentityController::onRecoveryFailed);
-    connect(messageController_, &MessageController::backupCodesRegenerated,
+    // The codes are made by SocketManager, which hands them on once the
+    // server has taken their verifiers.
+    connect(socketManager_, &network::SocketManager::backupCodesIssued,
         this, &DmIdentityController::onBackupCodesRegenerated);
 }
 
@@ -155,6 +157,16 @@ void DmIdentityController::onRecoverySucceeded() {
         return;
     }
 
+    // Only this server's vault is this server's recovery to act on: what it
+    // says succeeded must not purge or re-wrap one this device keeps for
+    // another server.
+    const QString bound = LocalVault::boundServer(accountId);
+    if (!bound.isEmpty() && bound != LocalVault::serverTag(socketManager_->currentServerIdentityKey())) {
+        qWarning() << "DM: the recovered account's vault on this device belongs to another server; left as it is.";
+        forgetPendingRecovery();
+        return;
+    }
+
     if (kind == PendingRecovery::SeedPhrase) {
         // The nuclear option, working as intended. The account is back; the DM
         // material on this device is not, because that is what this path is.
@@ -198,8 +210,23 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         return;
     }
 
+    // The account id is the server's to name, and names this device's files
+    // for it. A vault this device keeps for another server's account is not
+    // this server's to open, nor to set aside when it does not open.
+    const QString serverTag = LocalVault::serverTag(socketManager_->currentServerIdentityKey());
+    const QString bound = LocalVault::boundServer(accountId);
+    if (serverTag.isEmpty() || (!bound.isEmpty() && bound != serverTag)) {
+        storageSecret.fill(QChar(u'0'));
+        legacySecret.fill(QChar(u'0'));
+        qWarning() << "DM: the vault for account" << accountId << "belongs to another server; not opened.";
+        emit identityFailed(QStringLiteral("VAULT_OF_ANOTHER_SERVER"));
+        return;
+    }
+
     try {
         const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, legacySecret);
+        // From its first opening after this, a vault is this server's.
+        if (bound.isEmpty()) LocalVault::bindToServer(accountId, serverTag);
         storageSecret.fill(QChar(u'0'));
         storageSecret.clear();
         legacySecret.fill(QChar(u'0'));
@@ -278,6 +305,22 @@ QByteArray DmIdentityController::oneTimePrekeyPrivateKey(qint64 opkKeyId) const 
     return QByteArray();
 }
 
+bool DmIdentityController::claimHandshake(qint64 spkKeyId, const QByteArray& ephemeralPublicKey) {
+    PrekeyService::SignedPrekey* spk = nullptr;
+    if (prekeyBundle_.currentSpk.keyId == spkKeyId)       spk = &prekeyBundle_.currentSpk;
+    else if (prekeyBundle_.previousSpk.keyId == spkKeyId) spk = &prekeyBundle_.previousSpk;
+    if (!spk || ephemeralPublicKey.isEmpty()) return false;
+
+    const QString name = QString::fromLatin1(ephemeralPublicKey.toHex());
+    if (spk->answered.contains(name)) return false;
+    spk->answered << name;
+    while (spk->answered.size() > PrekeyService::kMaxAnsweredRequests) spk->answered.removeFirst();
+    // Written before the request is answered: one answered and then lost to
+    // a crash would be answered again.
+    PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
+    return true;
+}
+
 void DmIdentityController::consumeOneTimePrekey(qint64 opkKeyId) {
     PrekeyService::consumeOneTimePrekey(prekeyBundle_, opkKeyId);
     PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
@@ -299,6 +342,7 @@ void DmIdentityController::clearLocalPrekeys() {
     }
 
     prekeyBundle_ = PrekeyService::PrekeyBundle();
+    lastReplenish_.invalidate();
 }
 
 void DmIdentityController::onPrekeyCountReceived(int count) {
@@ -310,9 +354,23 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
         || session_->dmMasterKey().isEmpty()) {
         return;
     }
+    // The same low count again, or one counted before the last upload landed:
+    // what that upload brought is all it needs.
+    if (lastReplenish_.isValid() && lastReplenish_.elapsed() < kReplenishQuietMs) return;
+    lastReplenish_.start();
 
     auto fresh = PrekeyService::generateOneTimePrekeys(PrekeyService::kOpkBatchSize - count);
     prekeyBundle_.oneTimePrekeys += fresh;
+    // Newest last: whatever is over the cap is the oldest, the keys most
+    // likely taken long ago by a peer who never wrote.
+    auto& kept = prekeyBundle_.oneTimePrekeys;
+    if (kept.size() > kMaxLocalOneTimePrekeys) {
+        const qsizetype drop = kept.size() - kMaxLocalOneTimePrekeys;
+        for (qsizetype i = 0; i < drop; ++i)
+            if (!kept[i].privateKey.isEmpty())
+                sodium_memzero(kept[i].privateKey.data(), static_cast<size_t>(kept[i].privateKey.size()));
+        kept.remove(0, drop);
+    }
     PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
     socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, fresh);
 }

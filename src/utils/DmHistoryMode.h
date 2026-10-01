@@ -12,10 +12,16 @@
  *
  * Because a marker travels in the same ordered stream as the messages around
  * it, both ends put every message on the same side of it, whatever crosses in
- * flight: nothing is kept by one side that the other treated as ephemeral. A
- * marker is therefore always followed for the direction it belongs to, even
- * one that arrives after this side changed its mind; agreement only decides
- * when this side moves its own direction.
+ * flight. A marker that keeps less is therefore always followed for the
+ * direction it belongs to, even one that arrives after this side changed its
+ * mind. One that keeps more is followed only by a side that asked for it or
+ * agreed to it: the other side cannot make this one keep what it sends alone.
+ *
+ * None of this is what keeps a message from disk, though. Every message
+ * carries its sender's keep bit, sealed with it (see DmEnvelope), and is kept
+ * only if that bit and this side's keepIncoming both say so. A marker that is
+ * withheld, delayed or forged therefore changes what is shown, never what is
+ * kept against either side's choice.
  *
  * Pure rules, no I/O: DmMessageController sends, stores and asks as a Step
  * says, and the simulation test drives two sides against each other.
@@ -49,7 +55,9 @@ namespace synapsys::utils::DmHistoryMode {
         RequestedOn,      ///< Someone asked to keep history.
         DeclinedOff,      ///< Someone turned down stopping it.
         DeclinedOn,       ///< Someone turned down keeping it.
-        Exported          ///< Someone saved a copy of the conversation.
+        Exported,         ///< Someone saved a copy of the conversation.
+        PeerKeeps,        ///< The other side keeps what it sends, though this side does not keep it.
+        PeerKeepsNothing  ///< The other side keeps nothing it sends, though this side would.
     };
 
     /** @brief What to do in answer to one input. */
@@ -130,10 +138,11 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::SetOn:
             case Kind::SetOff: {
                 const bool keep = kind == Kind::SetOn;
-                // The marker says how the other side now treats what it sends,
-                // so what arrives from it is treated the same, always: that
-                // keeps nothing it does not keep, and drops nothing it keeps.
-                s.keepIncoming = keep;
+                // The marker says how the other side now treats what it sends.
+                // Keeping less of it is always followed. Keeping more only
+                // if this side asked for it or agreed to it: an unasked "on"
+                // from the other side does not make this side keep anything.
+                if (!keep || s.agreed == modeName(true)) s.keepIncoming = keep;
                 // This side's own direction moves only for a switch it asked
                 // for or agreed to.
                 if (s.agreed != modeName(keep)) return step;

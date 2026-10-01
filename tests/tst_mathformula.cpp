@@ -45,6 +45,25 @@ private slots:
         QVERIFY(!draw(tex));
     }
 
+    void unboundedSpansAndCountsAreRefused_data() {
+        QTest::addColumn<QString>("tex");
+        QTest::newRow("multirow")    << QStringLiteral("\\begin{array}{c}\\multirow{99999999}{*}{x}\\end{array}");
+        QTest::newRow("multicolumn") << QStringLiteral("\\begin{array}{c}\\multicolumn{99999999}{c}{x}\\end{array}");
+        QTest::newRow("hdotsfor")    << QStringLiteral("\\begin{matrix}a & b \\\\ \\hdotsfor{99999999}\\end{matrix}");
+        QTest::newRow("roman")       << QStringLiteral("x = \\roman{999999999}");
+        QTest::newRow("Roman")       << QStringLiteral("\\Roman{999999999} + 1");
+    }
+    void unboundedSpansAndCountsAreRefused() {
+        QFETCH(QString, tex);
+        // Refused before MicroTeX sees it, so the message shows the formula as
+        // the code it was written as, and nothing is laid out or allocated.
+        QVERIFY(!MathFormula::acceptable(tex));
+        QVERIFY(!draw(tex));
+        QVERIFY(!draw(tex, true));
+        // Only these commands: their neighbours still render.
+        QVERIFY(MathFormula::acceptable(QStringLiteral("\\begin{array}{c} x \\end{array}")));
+    }
+
     void sizeAndNestingAreBounded() {
         QVERIFY(!MathFormula::acceptable(QString(MathFormula::kMaxLength + 1, QLatin1Char('x'))));
         const int deep = MathFormula::kMaxDepth + 1;

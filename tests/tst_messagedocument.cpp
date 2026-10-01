@@ -251,6 +251,15 @@ private slots:
         QVERIFY(b.doc->toPlainText().contains(QLatin1String("newcommand")));
     }
 
+    void aMathBlockWithAnUnboundedSpanStaysCode() {
+        const auto b = build(QStringLiteral("```math\n\\begin{array}{c}\\multicolumn{99999999}{c}{x}\\end{array}\n```"));
+        QCOMPARE(objects(b.doc.get()), 0);
+        QCOMPARE(b.codeBlocks.size(), 1);
+        const auto r = build(QStringLiteral("count $`\\Roman{999999999}`$ here"));
+        QCOMPARE(objects(r.doc.get()), 0);
+        QCOMPARE(r.inlineCode.size(), 1);
+    }
+
     void inlineMathSitsInTheLine() {
         const auto b = build(QStringLiteral("area $`\\pi r^2`$ here, but `code` and $5 stay"));
         QCOMPARE(objects(b.doc.get()), 1);

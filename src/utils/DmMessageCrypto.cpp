@@ -1,5 +1,7 @@
 #include "DmMessageCrypto.h"
 
+#include "src/network/SecureProtocol.h"
+
 #include <sodium.h>
 
 #include <stdexcept>
@@ -29,6 +31,7 @@ DmMessageCrypto::Encrypted DmMessageCrypto::encrypt(const QByteArray& messageKey
         reinterpret_cast<const unsigned char*>(messageKey.constData())
     );
     result.ciphertext.resize(static_cast<int>(cipherLen));
+    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
     return result;
 }
 
@@ -49,21 +52,25 @@ QString DmMessageCrypto::decrypt(const QByteArray& messageKey, const QByteArray&
             reinterpret_cast<const unsigned char*>(nonce.constData()),
             reinterpret_cast<const unsigned char*>(messageKey.constData())
         ) != 0) {
-        throw std::runtime_error("Failed to decrypt DM message — wrong message key, tampered ciphertext, or altered header");
+        throw std::runtime_error("Failed to decrypt DM message: wrong message key, tampered ciphertext, or altered header");
     }
     plain.resize(static_cast<int>(plainLen));
-    return QString::fromUtf8(plain);
+    const QString text = QString::fromUtf8(plain);
+    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    return text;
 }
 
 QByteArray DmMessageCrypto::buildAssociatedData(const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
                                                  const DmRatchet::Header& header) {
-    QByteArray ad;
-    ad += fromUserId.toUtf8();
-    ad += toUserId.toUtf8();
-    ad += QByteArray::number(timestampMs);
-    ad += header.ratchetPublicKey;
-    ad += QByteArray::number(header.previousChainLength);
-    ad += QByteArray::number(header.messageNumber);
+    // Under a domain of its own, and every field framed with its length:
+    // run together, "12" + "34" and "1" + "234" were the same bytes.
+    QByteArray ad("SynapSYS-DM-v2", 15);   // with its terminating zero
+    network::appendFramed(ad, fromUserId.toUtf8());
+    network::appendFramed(ad, toUserId.toUtf8());
+    network::appendFramed(ad, QByteArray::number(timestampMs));
+    network::appendFramed(ad, header.ratchetPublicKey);
+    network::appendFramed(ad, QByteArray::number(header.previousChainLength));
+    network::appendFramed(ad, QByteArray::number(header.messageNumber));
     return ad;
 }
 

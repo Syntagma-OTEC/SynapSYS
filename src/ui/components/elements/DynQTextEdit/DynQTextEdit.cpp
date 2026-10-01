@@ -8,6 +8,7 @@
 #include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/utils/AvatarCache.h"
+#include "src/ui/PlainText.h"
 
 #include <QTextCursor>
 #include <QTextCharFormat>
@@ -88,7 +89,8 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     applyGifIcon();
     connect(gifButton_, &QToolButton::clicked, this, [this] { emit gifButtonClicked(this); });
 
-        editBanner = new QLabel(this);
+        // Names whom a reply goes to: shown as text, never as markup.
+        editBanner = synapsys::ui::plainLabel(new QLabel(this));
     editBanner->setText(tr("label.editingIndicatorText"));
     editBanner->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     editBanner->setObjectName("editBanner");
@@ -117,9 +119,10 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     previewThumb_->setScaledContents(true);
     auto* previewText = new QVBoxLayout;
     previewText->setSpacing(0);
-    previewSite_ = new QLabel(previewBar_);
+    // What a web page says about itself: shown as text, never as markup.
+    previewSite_ = synapsys::ui::plainLabel(new QLabel(previewBar_));
     previewSite_->setObjectName("linkPreviewSite");
-    previewTitle_ = new QLabel(previewBar_);
+    previewTitle_ = synapsys::ui::plainLabel(new QLabel(previewBar_));
     previewTitle_->setObjectName("linkPreviewTitle");
     previewText->addWidget(previewSite_);
     previewText->addWidget(previewTitle_);
@@ -198,7 +201,7 @@ int DynQTextEdit::overlayHeight() const {
 void DynQTextEdit::setLinkPreview(const QString& site, const QString& title, const QPixmap& thumb) {
     previewSite_->setText(site);
     previewTitleText_ = title;
-    previewTitle_->setToolTip(title);
+    previewTitle_->setToolTip(synapsys::ui::plainToolTip(title));
     previewThumb_->setPixmap(thumb);
     previewThumb_->setVisible(!thumb.isNull());
     previewShown_ = true;

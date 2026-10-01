@@ -183,6 +183,7 @@ namespace synapsys::network {
         /** @brief A download under way. */
         struct Fetch {
             QVector<QByteArray> chunks;   ///< By index; empty until arrived.
+            QVector<bool> have;           ///< By index, whether that chunk has arrived; a second answer counts for nothing.
             int chunkCount = -1;          ///< Unknown until the first answer.
             int nextToAsk = 0;
             int received = 0;
@@ -208,6 +209,10 @@ namespace synapsys::network {
 
         /**
          * @brief Takes one chunk of a download.
+         *
+         * A chunk is counted once, whatever number of times it is answered, so
+         * a download is complete only when every one of its chunks is in.
+         *
          * @return false if the answer is not one it could have been.
          */
         bool takeChunk(Fetch& f, int index, const QByteArray& data);

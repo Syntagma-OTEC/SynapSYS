@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
 #include <QString>
@@ -78,6 +79,9 @@ public slots:
      *         stale or forged.
      */
     QByteArray signedPrekeyPrivateKey(qint64 spkKeyId) const override;
+
+    /** @copydoc IDmKeyStore::claimHandshake */
+    bool claimHandshake(qint64 spkKeyId, const QByteArray& ephemeralPublicKey) override;
 
     /**
      * @brief The private half of one one-time prekey, without consuming it.
@@ -174,6 +178,20 @@ private:
     network::PrekeyService::PrekeyBundle prekeyBundle_;
 
     /**
+     * @brief Most one-time prekeys kept on this machine.
+     *
+     * Two batches: what the server holds, and as many again taken by peers
+     * whose first message has not come yet. Beyond that the oldest go.
+     */
+    static constexpr int kMaxLocalOneTimePrekeys = 200;
+
+    /** @brief How long after a replenish another low count is taken as the same one. */
+    static constexpr qint64 kReplenishQuietMs = 60 * 1000;
+
+    /** @brief Since the last replenish; invalid before the first. */
+    QElapsedTimer lastReplenish_;
+
+    /**
      * @brief Loads or generates the prekey bundle and uploads it.
      * @param accountId The account to provision.
      * @param masterKey The account's master key.
@@ -183,6 +201,11 @@ private:
 
     /**
      * @brief Replenishes one-time prekeys when the server reports them low.
+     *
+     * Once per kReplenishQuietMs: a count sent again, or one from before the
+     * last upload arrived, asks for nothing more. The local store stays
+     * within kMaxLocalOneTimePrekeys, the oldest keys dropped first.
+     *
      * @param count How many the server says are left.
      */
     void onPrekeyCountReceived(int count);

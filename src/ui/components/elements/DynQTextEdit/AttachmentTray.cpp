@@ -1,5 +1,7 @@
 #include "AttachmentTray.h"
 
+#include "src/ui/PlainText.h"
+
 #include <QHelpEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -160,7 +162,8 @@ bool AttachmentTray::event(QEvent* e) {
             QToolTip::showText(help->globalPos(), tr("tooltip.removeAttachment"), this);
         } else if (i >= 0) {
             const Item& item = items_[i];
-            QToolTip::showText(help->globalPos(), item.error.isEmpty() ? item.name : item.name + QLatin1Char('\n') + item.error, this);
+            QToolTip::showText(help->globalPos(), synapsys::ui::plainToolTip(item.error.isEmpty() ? item.name
+                                                                                    : item.name + QLatin1Char('\n') + item.error), this);
         } else {
             QToolTip::hideText();
         }

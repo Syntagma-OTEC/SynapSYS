@@ -211,10 +211,9 @@ namespace synapsys::model {
          * @return A string in the format "username - dd.MM.yyyy at HH:mm: content"
          */
         QString toFormattedString() const {
+            // One call: a name holding "%3" must not pull the content into its place.
             return QString("%1 - %2: %3")
-                    .arg(username_)
-                    .arg(timestamp_.toString("dd.MM.yyyy 'at' HH:mm"))
-                    .arg(content_);
+                    .arg(username_, timestamp_.toString("dd.MM.yyyy 'at' HH:mm"), content_);
         }
 
     private:

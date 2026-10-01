@@ -119,7 +119,7 @@ bool PrekeyService::needsRotation(const SignedPrekey& current) {
 // --- Paths and key-id allocation ---
 
 QString PrekeyService::pathFor(const QString& accountId) {
-    return LocalVault::dataDir() + "/dm_prekeys_" + accountId + ".json";
+    return LocalVault::accountFile(QStringLiteral("dm_prekeys_"), accountId);
 }
 
 qint64 PrekeyService::reserveKeyIdBlock(int count) {
@@ -138,6 +138,7 @@ QJsonObject PrekeyService::spkToJson(const SignedPrekey& spk) {
     o["privateKey"] = QString::fromLatin1(spk.privateKey.toBase64());
     o["signature"]  = QString::fromLatin1(spk.signature.toBase64());
     o["createdAtMs"]= QString::number(spk.createdAtMs);
+    if (!spk.answered.isEmpty()) o["answered"] = QJsonArray::fromStringList(spk.answered);
     return o;
 }
 
@@ -148,6 +149,7 @@ PrekeyService::SignedPrekey PrekeyService::spkFromJson(const QJsonObject& o) {
     spk.privateKey  = QByteArray::fromBase64(o["privateKey"].toString().toLatin1());
     spk.signature   = QByteArray::fromBase64(o["signature"].toString().toLatin1());
     spk.createdAtMs = o["createdAtMs"].toString().toLongLong();
+    for (const QJsonValue& v : o["answered"].toArray()) spk.answered << v.toString();
     return spk;
 }
 

@@ -39,6 +39,13 @@ include(Hardening)
 # libsodium or Qt under /opt, say) stays findable from the installed binary.
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
 
+# The build tree gets the same RUNPATH as the install. Otherwise CMake pads the
+# build tree's (usually empty) RUNPATH with one ':' per character of the
+# install one, so it can be rewritten in place on install, and the dynamic
+# loader reads every empty entry as the current directory: a binary started
+# from a folder holding a planted libQt6Core.so.6 would load that one.
+set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
+
 if(ENABLE_LTO AND CMAKE_BUILD_TYPE STREQUAL "Release")
     include(CheckIPOSupported)
     check_ipo_supported(RESULT _ipo_supported OUTPUT _ipo_error)

@@ -16,6 +16,7 @@
 #include "src/network/LocalVault.h"
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
+#include "src/ui/components/dialogs/VideoPlayerDialog.h"
 
 #include <QFile>
 #include "ui_chatPage.h"
@@ -114,6 +115,7 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::accountDeleted,
             this, &AppController::onAccountDeleted);
     connect(messageController, &MessageController::accountDeletionFailed, this, [this](const QString& error) {
+        accountDeletionAsked_ = false;
         prompts_->warn(tr("messageBox.accountDeletionFailed.title"), error);
     });
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
@@ -189,10 +191,11 @@ void AppController::connectSignals() {
             this, &AppController::switchToDmConversation);
     connect(dmSessionController_, &DmSessionController::dmSessionEstablished,
             dmConversationController_, &DmConversationController::onDmSessionEstablished);
-    // What is said about a conversation is said inside it: the mode at its
-    // start, and its end.
-    connect(dmSessionController_, &DmSessionController::dmSessionEstablished,
-            dmMessageController_, &DmMessageController::onSessionEstablished);
+    connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
+        if (why != QLatin1String("VAULT_OF_ANOTHER_SERVER")) return;
+        prompts_->warn(tr("messageBox.vaultOfAnotherServer.title"), tr("messageBox.vaultOfAnotherServer.body"));
+    });
+    // What is said about a conversation's end is said inside it.
     connect(dmMessageController_, &DmMessageController::sessionEndedByPeer,
             dmSessionController_, &DmSessionController::onDmSessionEndedByPeer);
     dmSessionController_->setEndMarkerSender([this](const QString& peer) { return dmMessageController_->sendEndMarker(peer); });
@@ -259,6 +262,8 @@ void AppController::connectSignals() {
 
 void AppController::disconnectFromServer() {
     composerController_->resetComposerMode();
+    // A deletion asked for on this connection is not answered on the next.
+    accountDeletionAsked_ = false;
     typingController_->resetAll();
     channelUnreadController_->reset();
     uiController->getMessageModel()->setOwnUserId(0);
@@ -270,6 +275,8 @@ void AppController::disconnectFromServer() {
     dmConversationController_->model()->removeRows(0, dmConversationController_->model()->rowCount());
 
     socketManager->disconnectFromServer();
+    // Before the files they read from are cleared: they belong to this login.
+    VideoPlayerDialog::closeAll();
     attachmentTransfer_->reset();
     gifService_->reset();
     gifService_->setAvailable(false);
@@ -301,24 +308,41 @@ void AppController::onChangeProfileTriggered() {
             socketManager, &SocketManager::sendBackupCodeRegenerate);
     connect(page, &UserSettingsPage::recoveryProvisionRequested,
             socketManager, &SocketManager::sendRecoveryProvision);
-    connect(page, &UserSettingsPage::accountDeletionRequested,
-            socketManager, &SocketManager::sendAccountDelete);
+    // Remembered, so that an answer to a deletion this client never asked
+    // for, which would wipe every local trace of the account, is ignored.
+    connect(page, &UserSettingsPage::accountDeletionRequested, this,
+            [this](const QString& currentHash, bool removeMessages, bool removeMetadata) {
+                accountDeletionAsked_ = true;
+                socketManager->sendAccountDelete(currentHash, removeMessages, removeMetadata);
+            });
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::disconnectFromServer);
     pages->open(page);
 }
 
 void AppController::onAccountDeleted() {
+    // Only an answer to a request from here: the server deciding by itself
+    // that the account is gone does not get to wipe this device.
+    if (!accountDeletionAsked_) {
+        qWarning() << "Ignoring an account deletion this client did not ask for";
+        return;
+    }
+    accountDeletionAsked_ = false;
     const User account = session_->user();
     const QString serverId = socketManager->connectedServerId();
+    // Taken before logging out, which forgets the session's server.
+    const QString serverTag = synapsys::network::LocalVault::serverTag(socketManager->currentServerIdentityKey());
 
     // Logged out first, which closes the settings page with the login: the
     // stores save themselves on the way out, and what they write has to be
     // gone afterwards, not come back.
     disconnectFromServer();
 
+    // Only what this device keeps for this server's account: a vault under
+    // the same id for another server's is not this deletion's to remove.
     const QString accountId = account.accountId();
-    if (!accountId.isEmpty()) {
+    const QString bound = synapsys::network::LocalVault::boundServer(accountId);
+    if (!accountId.isEmpty() && (bound.isEmpty() || bound == serverTag)) {
         synapsys::network::LocalVault::purge(accountId);
         QFile::remove(synapsys::network::ReadStateStore::pathFor(accountId));
     }

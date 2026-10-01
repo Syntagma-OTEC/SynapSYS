@@ -47,10 +47,18 @@ namespace synapsys::i18n {
       /**
        * @brief Switches language at runtime and persists the choice.
        * @param languageCode The locale code to switch to.
-       * @return false if the .qm file failed to load, in which case the
-       *         previous language stays active.
+       * @return false if the code is not one of availableLanguages() or the
+       *         .qm file failed to load, in which case the previous language
+       *         stays active.
        */
       bool setLanguage(const QString& languageCode);
+
+      /**
+       * @brief Whether a code is one of the languages this client ships.
+       * @param languageCode The locale code, as saved or chosen.
+       * @return true for a known code.
+       */
+      bool isKnown(const QString& languageCode) const;
 
       /**
        * @brief The language currently installed.

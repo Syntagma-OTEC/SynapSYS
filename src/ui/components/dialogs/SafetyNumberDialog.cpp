@@ -37,6 +37,8 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName,
 
     auto* intro = new QLabel(
         QCoreApplication::translate("SafetyNumberDialog", "label.safetyNumberIntro").arg(peerName), this);
+    // Names the peer, in their own words: shown as text, never as markup.
+    intro->setTextFormat(Qt::PlainText);
     intro->setWordWrap(true);
     layout->addWidget(intro);
 

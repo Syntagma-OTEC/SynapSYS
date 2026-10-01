@@ -72,6 +72,10 @@ namespace synapsys::network {
          * @param targetSpkPublicKey The target's signed prekey.
          * @param hasOpk Whether a one-time prekey is being used.
          * @param targetOpkPublicKey The target's one-time prekey, if any.
+         * @param ephemeral Whether the conversation is asked for with history off.
+         *        Bound into the key with both identity keys: a relay that
+         *        changes the mode in the request leaves the two sides with
+         *        different keys, so nothing it changed is ever read.
          * @return The session key and the ephemeral key to send with it.
          */
         static HandshakeResult initiateHandshake(
@@ -79,7 +83,8 @@ namespace synapsys::network {
             const QByteArray& targetDhPublicKey,
             const QByteArray& targetSpkPublicKey,
             bool hasOpk,
-            const QByteArray& targetOpkPublicKey);
+            const QByteArray& targetOpkPublicKey,
+            bool ephemeral);
 
         /**
          * @brief Responder side. Recomputes the same secret from our own keys.
@@ -88,14 +93,17 @@ namespace synapsys::network {
          * @param ownOpkPrivateKey The one-time prekey used, empty if the initiator used none.
          * @param initiatorDhPublicKey The initiator's X25519 identity key.
          * @param initiatorEphemeralPublicKey The initiator's ephemeral key.
-         * @return The same 32-byte session key the initiator derived.
+         * @param ephemeral The mode the request said; see initiateHandshake().
+         * @return The same 32-byte session key the initiator derived, if
+         *         both sides were told the same mode.
          */
         static QByteArray completeAsResponder(
             const QByteArray& ownDhPrivateKey,
             const QByteArray& ownSpkPrivateKey,
             const QByteArray& ownOpkPrivateKey,
             const QByteArray& initiatorDhPublicKey,
-            const QByteArray& initiatorEphemeralPublicKey);
+            const QByteArray& initiatorEphemeralPublicKey,
+            bool ephemeral);
 
     private:
         /**
@@ -110,9 +118,20 @@ namespace synapsys::network {
         /**
          * @brief Concatenates the DH outputs and runs HKDF-SHA256 over them.
          * @param dhOutputs The outputs, in the order both sides agree on.
-         * @return A 32-byte session key.
+         * @param initiatorIdentity The initiator's X25519 identity key.
+         * @param responderIdentity The responder's X25519 identity key.
+         * @param ephemeral The mode asked for.
+         * @return A 32-byte session key, under a domain that names the
+         *         version, the mode and both identities.
          */
-        static QByteArray hkdf(const QVector<QByteArray>& dhOutputs);
+        static QByteArray hkdf(const QVector<QByteArray>& dhOutputs, const QByteArray& initiatorIdentity,
+                               const QByteArray& responderIdentity, bool ephemeral);
+
+        /**
+         * @brief The X25519 public key of a private one.
+         * @throws std::runtime_error if the key is of the wrong length.
+         */
+        static QByteArray publicKeyOf(const QByteArray& privateKey);
     };
 
 }

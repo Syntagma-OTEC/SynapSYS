@@ -100,7 +100,12 @@ private:
     /** @brief Builds the editor. */
     QWidget* buildEditorPane();
 
-    /** @brief Refills the list from the session, keeping the selection. */
+    /**
+     * @brief Refills the list from the session, keeping the selection.
+     *
+     * Unsaved edits to a role that is still there are kept in the editor;
+     * they go only with the role itself.
+     */
     void reload();
 
     /** @brief Fills the editor with the selected role, or hides it. */

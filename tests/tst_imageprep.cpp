@@ -220,6 +220,38 @@ private slots:
         QCOMPARE(ImagePrep::prepare(png).error, ImagePrep::Error::TooManyPixels);
     }
 
+    void anAnimationIsHeldToMuchSmallerLimits() {
+        // A GIF whose frames are 3000 x 3000, 9 MP: within the limit for a
+        // picture, over the one for an animation, which is decoded again for
+        // every frame for as long as it plays.
+        auto gif = [](int edge, int frames) {
+            QByteArray g("GIF89a", 6);
+            g += char(edge & 0xFF); g += char(edge >> 8); g += char(edge & 0xFF); g += char(edge >> 8);
+            g += QByteArray("\x80\0\0", 3) + QByteArray("\0\0\0\xFF\xFF\xFF", 6);
+            for (int i = 0; i < frames; ++i) g += QByteArray("\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0", 15);
+            return g + char(0x3B);
+        };
+        QVERIFY(!ImagePrep::decode(gif(3000, 1), QStringLiteral("gif"), QSize(64, 64)).isNull());   // a still is fine
+        QVERIFY(ImagePrep::decode(gif(3000, 2), QStringLiteral("gif"), QSize(64, 64)).isNull());    // animated is not
+        QCOMPARE(ImagePrep::prepare(gif(3000, 2)).error, ImagePrep::Error::TooManyPixels);
+        // Qt reports a GIF's first frame, 1 x 1 here, but decodes onto the
+        // screen the header declares; that is what is held to the limits.
+        QVERIFY(ImagePrep::decode(gif(20000, 1), QStringLiteral("gif"), QSize(64, 64)).isNull());
+        QCOMPARE(ImagePrep::imageSize(gif(3000, 2), QStringLiteral("gif")), QSize(3000, 3000));
+        // A small animation plays.
+        QVERIFY(!ImagePrep::decode(gif(100, 2), QStringLiteral("gif")).isNull());
+        QVERIFY(ImagePrep::isAnimated(gif(100, 2), QStringLiteral("gif")));
+
+        // The limits themselves: a frame, the frames, and all of it together.
+        QVERIFY(ImagePrep::animationWithinLimits(QSize(2000, 2000), 100));
+        QVERIFY(!ImagePrep::animationWithinLimits(QSize(3000, 3000), 2));
+        QVERIFY(!ImagePrep::animationWithinLimits(QSize(10, 10), ImagePrep::kMaxAnimationFrames + 1));
+        QVERIFY(!ImagePrep::animationWithinLimits(QSize(2000, 2000), 101));   // 404 MP in all
+        QVERIFY(!ImagePrep::animationWithinLimits(QSize(), 2));
+        // A thousand-frame flood of tiny frames is fine; a pixel count is what costs.
+        QVERIFY(ImagePrep::animationWithinLimits(QSize(64, 64), 1000));
+    }
+
     void tooLargeIsRefused() {
         QCOMPARE(ImagePrep::prepare(QByteArray(ImagePrep::kMaxSourceBytes + 1, 'x')).error, ImagePrep::Error::TooLarge);
     }

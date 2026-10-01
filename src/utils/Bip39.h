@@ -82,7 +82,8 @@ void deriveKeypairFromMnemonic(
 
 /**
  * @brief Signs a recovery challenge with a phrase-derived private key.
- * @param challenge The challenge bytes the server issued.
+ * @param challenge What to sign: synapsys::auth::recoveryMessage() over the
+ *        challenge the server issued.
  * @param privKey The 64-byte Ed25519 private key.
  * @return 64-byte detached Ed25519 signature.
  * @throws std::runtime_error if the key size is wrong or signing fails.

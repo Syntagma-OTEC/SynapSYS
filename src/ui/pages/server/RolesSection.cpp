@@ -210,6 +210,16 @@ void RolesSection::reload() {
         if (!session_->canManage(r) && !r.isEveryone()) item->setToolTip(tr("reason.roleAboveYou"));
         if (r.id == selectedId_) selectRow = list_->count() - 1;
     }
+
+    // A broadcast comes whenever anyone changes any role. Edits in progress
+    // on a role that is still there stay in the editor, unsaved, instead of
+    // being replaced by what the server sent; only the list around them is new.
+    if (dirty_ && selectRow >= 0) {
+        list_->setCurrentRow(selectRow);
+        hold.unblock();
+        updateControls();
+        return;
+    }
     hold.unblock();
 
     if (selectRow < 0 && list_->count() > 0) selectRow = 0;

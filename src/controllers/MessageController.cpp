@@ -2,6 +2,7 @@
 
 #include <QApplication>
 
+#include "src/network/LocalVault.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/NCCrypt.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -147,6 +148,7 @@ void MessageController::displayChatHistory(const QVector<Message>& messages) {
 QString MessageController::getErrorMessage(const QString& codeOrMsg) {
     static const QHash<QString, QString> kErrorKeys = {
         {"CREDENTIALS",        "messageBox.invalidCredentials.error"},
+        {"BAD_ACCOUNT_ID",     "messageBox.badAccountId.error"},
         {"USER_NOT_FOUND",     "messageBox.userNotFound.error"},
         {"MISSING_FIELDS",     "messageBox.missingFields.error"},
         {"INVALID_JSON",       "messageBox.invalidJSON.error"},
@@ -190,6 +192,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"OWNER_CANNOT_DELETE","messageBox.ownerCannotDelete.error"},
         {"DEFAULT_CHANNEL",    "messageBox.defaultChannel.error"},
         {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},
+        {"TOO_MANY_SESSIONS",  "messageBox.tooManySessions.error"},
+        {"LEGACY_LOGIN_REFUSED", "messageBox.legacyLoginRefused.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;
@@ -202,6 +206,12 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
             QJsonObject userObj = obj["user"].toObject();
             User user = User::fromJsonObject(userObj);
 
+            // The account id names this device's files for the account; one
+            // that is not shaped like an id is a server not to log in to.
+            if (!user.username().isEmpty() && !synapsys::network::LocalVault::isAccountId(user.accountId())) {
+                emit loginFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
+                return;
+            }
             if (!user.username().isEmpty()) {
                 // A reconnect is a fresh session: anything asked for on the
                 // old socket was never answered and has to be askable again.
@@ -244,15 +254,14 @@ void MessageController::handleRegisterResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj, {"success", "register_ok"})) {
         if (obj.contains("user") && obj["user"].isObject()) {
             User user = User::fromJsonObject(obj["user"].toObject());
-            if (!user.username().isEmpty()) {
-                QString accountId = obj["accountId"].toString();
-                QStringList backupCodes;
-                if (obj.contains("backupCodes") && obj["backupCodes"].isArray()) {
-                    for (const auto& v : obj["backupCodes"].toArray())
-                        backupCodes << v.toString();
-                }
-                emit registerSuccessful(user, accountId, backupCodes);
+            const QString givenId = obj["accountId"].toString();
+            if (!user.username().isEmpty()
+                && (!synapsys::network::LocalVault::isAccountId(givenId) || user.accountId() != givenId)) {
+                emit registerFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
+                return;
             }
+            if (!user.username().isEmpty())
+                emit registerSuccessful(user, givenId);
         }
         return;
     }
@@ -289,14 +298,8 @@ void MessageController::handleRecoveryResponse(const QJsonObject& obj) {
 
 void MessageController::handleBackupRegenerateResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj)) {
-        QStringList codes;
-        for (const auto& v : obj["backupCodes"].toArray())
-            codes << v.toString();
-
-        if (!codes.isEmpty()) {
-            emit backupCodesRegenerated(codes);
-            return;
-        }
+        emit backupCodeRegenerationAccepted();
+        return;
     }
 
     const QString errorMsg = obj["error"].toString("Backup code regeneration failed");
@@ -314,14 +317,8 @@ void MessageController::handleAccountDeleteResponse(const QJsonObject& obj) {
 
 void MessageController::handleRecoveryProvisionResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj)) {
-        QStringList codes;
-        for (const auto& v : obj["backupCodes"].toArray())
-            codes << v.toString();
-
-        if (!codes.isEmpty()) {
-            emit recoveryProvisioned(codes);
-            return;
-        }
+        emit recoveryProvisionAccepted();
+        return;
     }
 
     const QString errorMsg = obj["error"].toString("Recovery setup failed");
@@ -495,9 +492,13 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
     const QJsonObject avatars = obj["avatars"].toObject();
     if (avatars.isEmpty()) return;
 
+    // Only pictures this client asked for: anything else is a server filling
+    // the cache, and the disk under it, with pictures nobody will show.
     bool stored = false;
-    for (auto it = avatars.constBegin(); it != avatars.constEnd(); ++it)
+    for (auto it = avatars.constBegin(); it != avatars.constEnd(); ++it) {
+        if (!requestedAvatars.contains(it.key())) continue;
         stored |= AvatarStore::instance().put(it.key(), it.value().toString());
+    }
 
     // Re-emit rather than patch, so exactly one path turns hashes into pictures.
     if (stored && !lastUserList.isEmpty())

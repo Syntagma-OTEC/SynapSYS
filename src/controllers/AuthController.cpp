@@ -19,6 +19,8 @@
 #include <QSettings>
 #include <QCoreApplication>
 
+#include <sodium.h>
+
 using synapsys::model::User;
 
 namespace synapsys::controller {
@@ -62,21 +64,20 @@ void AuthController::connectSignals() {
         this, [this](const QString& accountId,
                      const QString& code,
                      const QString& newPassword) {
-            const QString newHash   = QString::fromStdString(hashPassword(newPassword.toStdString()));
             const QString newSecret = QString::fromStdString(storageSecretFor(newPassword.toStdString()));
             // Emitted before the request goes out, so the handler is holding the code by
             // the time the server answers.
             emit backupCodeRecoverySubmitted(accountId, code, newSecret);
-            socketManager_->sendBackupCodeRecovery(accountId, code, newHash);
+            // The credential is derived once the server has proved which one it is.
+            socketManager_->sendBackupCodeRecovery(accountId, code, newPassword);
         });
 
     connect(page_->recoveryForm(), &RecoveryForm::seedPhraseRecoveryRequested,
         this, [this](const QString& accountId,
                      const QStringList& phrase,
                      const QString& newPassword) {
-            const QString newHash = QString::fromStdString(hashPassword(newPassword.toStdString()));
             emit seedPhraseRecoverySubmitted(accountId);
-            socketManager_->sendSeedPhraseRecoveryRequest(accountId, phrase, newHash);
+            socketManager_->sendSeedPhraseRecoveryRequest(accountId, phrase, newPassword);
         });
 
     connect(messageController_, &MessageController::loginSuccessful,
@@ -100,7 +101,6 @@ void AuthController::connectSignals() {
             }
             pendingRememberFlag_ = false;
             pendingRememberUsername_.clear();
-            pendingRememberPasswordHash_.clear();
             pendingRememberStorageSecret_.fill(QChar(u'0'));
             pendingRememberStorageSecret_.clear();
             pendingRememberServerId_.clear();
@@ -139,27 +139,27 @@ void AuthController::handleLogin() {
         return;
     }
 
-    const QString passwordHash  = QString::fromStdString(hashPassword(password.toStdString()));
     const QString storageSecret = QString::fromStdString(storageSecretFor(password.toStdString()));
 
     // stash intent, written to qsettings once login is confirmed
     // successful via confirmRememberedLogin(), so a wrong password is never persisted,
     pendingRememberFlag_          = ui_->chkAutoLogin->isChecked();
     pendingRememberUsername_      = username;
-    pendingRememberPasswordHash_  = passwordHash;
     pendingRememberStorageSecret_ = storageSecret;
     pendingRememberServerId_      = serverId;
 
-    // The transport hash was the storage secret until now, so it is offered as
-    // the fallback that opens an older vault exactly once.
+    // The SHA-256 of the password was the storage secret once, so it is
+    // offered as the fallback that opens an older vault exactly once.
     pendingStorageSecret_ = storageSecret;
-    pendingLegacySecret_  = passwordHash;
+    pendingLegacySecret_  = legacyPasswordHash(password);
 
+    // The password itself: the credential can only be derived once the
+    // server has proved which server it is, and has said the salt.
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
         network::PostHandshakeAction::Login,
         username,
-        passwordHash
+        password
     );
 }
 
@@ -182,14 +182,13 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         return;
     }
 
-    const QString passwordHash  = QString::fromStdString(hashPassword(password.toStdString()));
     pendingStorageSecret_ = QString::fromStdString(storageSecretFor(password.toStdString()));
     pendingLegacySecret_.clear();
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
         network::PostHandshakeAction::Register,
-        username, passwordHash, inviteCode
+        username, password, inviteCode
     );
 }
 
@@ -202,16 +201,18 @@ void AuthController::openRecovery() {
 }
 
 void AuthController::confirmRememberedLogin() {
-    if (pendingRememberFlag_) {
+    // The credential the login was made with, which is only known once the
+    // server has said the salt.
+    const QString credential = socketManager_->sessionCredential();
+    if (pendingRememberFlag_ && !credential.isEmpty()) {
         persistRememberedCredentials(
             pendingRememberServerId_, pendingRememberUsername_,
-            pendingRememberPasswordHash_, pendingRememberStorageSecret_
+            credential, pendingRememberStorageSecret_
         );
     } else {
         clearRememberedCredentials();
     }
     pendingRememberUsername_.clear();
-    pendingRememberPasswordHash_.clear();
     pendingRememberStorageSecret_.fill(QChar(u'0'));
     pendingRememberStorageSecret_.clear();
     pendingRememberServerId_.clear();
@@ -220,9 +221,19 @@ void AuthController::confirmRememberedLogin() {
 namespace {
     constexpr auto kRememberedLoginKey = "remembered-login";
 
-    QByteArray packSecrets(const QString& passwordHash, const QString& storageSecret) {
+    /**
+     * @brief What a remembered login holds, as of the bound credential.
+     *
+     * Version 2 is the credential of LoginCredential.h. Anything older held
+     * the SHA-256 of the password, which is no longer sent unasked, and is
+     * forgotten rather than used.
+     */
+    constexpr int kRememberedLoginVersion = 2;
+
+    QByteArray packSecrets(const QString& credential, const QString& storageSecret) {
         QJsonObject o;
-        o["passwordHash"]  = passwordHash;
+        o["v"]             = kRememberedLoginVersion;
+        o["credential"]    = credential;
         o["storageSecret"] = storageSecret;
         return QJsonDocument(o).toJson(QJsonDocument::Compact);
     }
@@ -230,13 +241,13 @@ namespace {
 
 void AuthController::persistRememberedCredentials(
     const QString& serverId, const QString& username,
-    const QString& passwordHash, const QString& storageSecret)
+    const QString& credential, const QString& storageSecret)
 {
     // The secrets go to the OS credential store; only the non-secret half
     // stays in the settings file. If there is no store, CredentialStore keeps
     // them in the settings file itself and says so on the log.
     if (!utils::CredentialStore::store(QLatin1String(kRememberedLoginKey),
-                                       packSecrets(passwordHash, storageSecret),
+                                       packSecrets(credential, storageSecret),
                                        QStringLiteral("SynapSYS remembered login"))) {
         qWarning() << "Could not save the remembered login to the credential store; not remembering it.";
         clearRememberedCredentials();
@@ -278,27 +289,25 @@ void AuthController::tryAutoLogin() {
     const QString serverId = settings.value("auth/rememberedServerId").toString();
     const QString username = settings.value("auth/rememberedUsername").toString();
 
-    QString passwordHash, storageSecret;
+    QString credential, storageSecret;
     QByteArray packed;
     if (utils::CredentialStore::load(QLatin1String(kRememberedLoginKey), packed)) {
         const QJsonObject o = QJsonDocument::fromJson(packed).object();
-        passwordHash  = o.value("passwordHash").toString();
-        storageSecret = o.value("storageSecret").toString();
-    } else {
-        // A login remembered before the credential store: read it from the
-        // settings file once, move it, and clear it from there.
-        passwordHash  = settings.value("auth/rememberedPasswordHash").toString();
-        storageSecret = settings.value("auth/rememberedStorageSecret").toString();
-        if (!passwordHash.isEmpty()
-            && utils::CredentialStore::store(QLatin1String(kRememberedLoginKey),
-                                             packSecrets(passwordHash, storageSecret),
-                                             QStringLiteral("SynapSYS remembered login"))) {
-            settings.remove("auth/rememberedPasswordHash");
-            settings.remove("auth/rememberedStorageSecret");
+        if (o.value("v").toInt() == kRememberedLoginVersion) {
+            credential    = o.value("credential").toString();
+            storageSecret = o.value("storageSecret").toString();
         }
+        sodium_memzero(packed.data(), static_cast<size_t>(packed.size()));
+    }
+    // Remembered before the credential was bound to the server, so holding
+    // the SHA-256 of the password: not sent again. The password typed once
+    // more moves the account over, and remembers it afresh.
+    if (credential.isEmpty() || storageSecret.isEmpty()) {
+        clearRememberedCredentials();
+        return;
     }
 
-    if (serverId.isEmpty() || username.isEmpty() || passwordHash.isEmpty()) return;
+    if (serverId.isEmpty() || username.isEmpty()) return;
 
     model::SavedServer server;
     if (!serverListController_->serverManager().find(serverId, server)) return; // server was removed since, can't auto-login
@@ -308,22 +317,13 @@ void AuthController::tryAutoLogin() {
 
     pendingRememberFlag_          = true;
     pendingRememberUsername_      = username;
-    pendingRememberPasswordHash_  = passwordHash;
-    pendingRememberStorageSecret_ = storageSecret.isEmpty() ? passwordHash : storageSecret;
+    pendingRememberStorageSecret_ = storageSecret;
     pendingRememberServerId_      = serverId;
 
-    // A login remembered before the storage secret had its own domain has only
-    // the transport hash, which was the secret then. It opens the vault once as
-    // the legacy secret and is replaced by the real one on the way through.
-    pendingStorageSecret_ = storageSecret.isEmpty() ? passwordHash : storageSecret;
-    pendingLegacySecret_  = passwordHash;
+    pendingStorageSecret_ = storageSecret;
+    pendingLegacySecret_.clear();
 
-    socketManager_->connectAndAuthenticate(
-        server.id, server.host, server.port,
-        network::PostHandshakeAction::Login,
-        username,
-        passwordHash
-    );
+    socketManager_->connectWithCredential(server.id, server.host, server.port, username, credential);
 }
 
 } // namespace synapsys::controller

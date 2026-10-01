@@ -26,6 +26,17 @@ namespace {
     /** @brief Animations playing at once, the oldest stopped first. */
     constexpr int kMaxMovies = 12;
 
+    /**
+     * @brief Memory the playing animations may hold together, the oldest stopped first.
+     *
+     * Counted as each one's file plus a decoded frame at its full size and at
+     * the size drawn: a frame is decoded whole before it is scaled.
+     */
+    constexpr qint64 kMaxMovieBytes = 160ll * 1024 * 1024;
+
+    /** @brief Most tokens with different keys waited on for one id; more is someone trying keys. */
+    constexpr int kMaxWaitingPerId = 4;
+
     /** @brief How long an animation plays on after it was last drawn. */
     constexpr qint64 kMovieIdleMs = 1500;
 
@@ -38,11 +49,13 @@ namespace {
     int kib(qint64 bytes) { return static_cast<int>(std::max<qint64>(1, bytes / 1024)); }
 
     bool writeFile(const QString& path, const QByteArray& bytes) {
-        QDir().mkpath(QFileInfo(path).absolutePath());
+        makePrivateDir(QFileInfo(path).absolutePath());
         QSaveFile f(path);
         if (!f.open(QIODevice::WriteOnly)) return false;
         f.write(bytes);
-        return f.commit();
+        if (!f.commit()) return false;
+        makePrivateFile(path);
+        return true;
     }
 
     /** @brief What opening a sealed file produced. */
@@ -89,6 +102,19 @@ void AttachmentImages::setDmAccount(const QString& accountId) {
     dmAccount_ = accountId;
 }
 
+QString AttachmentImages::slotOf(const Attachment& a) {
+    return a.id + QLatin1Char('#') + QString::fromLatin1(a.key.toHex());
+}
+
+bool AttachmentImages::foreignKey(const Attachment& a) const {
+    const auto it = verifiedKey_.constFind(a.id);
+    return it != verifiedKey_.constEnd() && *it != a.key;
+}
+
+void AttachmentImages::fail(const Attachment& a, bool permanent) {
+    failed_.insert(slotOf(a), permanent);
+}
+
 QString AttachmentImages::pathFor(const QString& id, bool dm) const {
     const QString root = appDataDir() + QStringLiteral("/attachments/");
     if (dm) return dmAccount_.isEmpty() ? QString() : root + QStringLiteral("dm/") + dmAccount_ + QLatin1Char('/') + id;
@@ -98,7 +124,11 @@ QString AttachmentImages::pathFor(const QString& id, bool dm) const {
 AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QSize& size, bool dm) {
     Frame frame;
     if (a.id.isEmpty() || size.isEmpty()) return frame;
-    known_.insert(a.id, a);
+    // Another key already opened this id: this token is not that file.
+    if (foreignKey(a)) {
+        frame.state = State::Failed;
+        return frame;
+    }
     if (dm) dmIds_.insert(a.id);
 
     if (auto it = movies_.find(a.id); it != movies_.end()) {
@@ -124,7 +154,7 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
         return frame;
     }
 
-    if (failed_.contains(a.id)) {
+    if (failed_.contains(slotOf(a))) {
         frame.state = State::Failed;
         return frame;
     }
@@ -135,15 +165,16 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
 }
 
 QByteArray AttachmentImages::fileFor(const Attachment& a) {
-    known_.insert(a.id, a);
+    if (a.id.isEmpty() || foreignKey(a)) return {};
     if (QByteArray* f = files_.object(a.id)) return *f;
-    if (!failed_.contains(a.id)) load(a);
+    if (!failed_.contains(slotOf(a))) load(a);
     return {};
 }
 
 void AttachmentImages::load(const Attachment& a) {
-    if (loading_.contains(a.id)) return;
-    loading_.insert(a.id);
+    const QString slot = slotOf(a);
+    if (loading_.contains(slot)) return;
+    loading_.insert(slot);
 
     const bool dm = dmIds_.contains(a.id);
     const QString path = pathFor(a.id, dm);
@@ -157,11 +188,13 @@ void AttachmentImages::load(const Attachment& a) {
             open(a, blob, false);
             return;
         }
-        if (transfer_) {
+        if (transfer_ && waiting_.count(a.id) < kMaxWaitingPerId) {
+            waiting_.insert(a.id, a);
             transfer_->fetch(a.id);
         } else {
-            loading_.remove(a.id);
-            failed_.insert(a.id, false);
+            loading_.remove(slotOf(a));
+            // Without a connection it may come right later; with one, it will not.
+            fail(a, transfer_ != nullptr);
             emit changed(a.id);
         }
     });
@@ -178,18 +211,22 @@ void AttachmentImages::load(const Attachment& a) {
 }
 
 void AttachmentImages::onFetched(const QString& id, const QByteArray& blob) {
-    auto it = known_.constFind(id);
-    if (it == known_.constEnd()) {
-        loading_.remove(id);
-        return;
-    }
-    open(*it, blob, true);
+    // Every token that waited for this id tries its own key; at most one opens it.
+    const QList<Attachment> waiting = waiting_.values(id);
+    waiting_.remove(id);
+    for (const Attachment& a : waiting) open(a, blob, true);
 }
 
 void AttachmentImages::onFetchFailed(const QString& id, const QString& error) {
-    if (!loading_.remove(id)) return;
-    failed_.insert(id, error != QLatin1String("DISCONNECTED"));
-    emit changed(id);
+    const QList<Attachment> waiting = waiting_.values(id);
+    waiting_.remove(id);
+    bool any = false;
+    for (const Attachment& a : waiting) {
+        if (!loading_.remove(slotOf(a))) continue;
+        fail(a, error != QLatin1String("DISCONNECTED"));
+        any = true;
+    }
+    if (any) emit changed(id);
 }
 
 void AttachmentImages::open(const Attachment& a, const QByteArray& blob, bool fromServer) {
@@ -198,33 +235,50 @@ void AttachmentImages::open(const Attachment& a, const QByteArray& blob, bool fr
     // from disk is already there, and one that does not open is not kept.
     QString keepAt;
     if (fromServer && !(dm && ephemeralIds_.contains(a.id))) keepAt = pathFor(a.id, dm);
-    const QString stalePath = fromServer ? QString() : pathFor(a.id, dm);
 
     auto* watcher = new QFutureWatcher<Opened>(this);
     connect(watcher, &QFutureWatcher<Opened>::finished, this, [this, watcher, a, dm, fromServer, keepAt]() {
         const Opened opened = watcher->result();
         watcher->deleteLater();
-        loading_.remove(a.id);
+        const QString slot = slotOf(a);
+        loading_.remove(slot);
 
-        // The server's copy of a DM file goes once this client has one, or
-        // once it is plain that what it holds is not the file. Not while
-        // there is nowhere to keep it: then the server's is the only copy.
+        // Opened while another token was being tried: that key already won.
+        if (opened.ok && foreignKey(a)) {
+            fail(a, true);
+            emit changed(a.id);
+            return;
+        }
+
+        // The server's copy of a DM file goes once this client has one. Not
+        // while there is nowhere to keep it, and not because one token's key
+        // failed: the next token may hold the right one, and the server's
+        // may be the only copy there is.
         const bool kept = !keepAt.isEmpty() || ephemeralIds_.contains(a.id);
-        if (fromServer && dm && transfer_ && (kept || !opened.ok)) transfer_->release(a.id);
+        if (fromServer && dm && transfer_ && kept && opened.ok) transfer_->release(a.id);
 
         if (!opened.ok) {
-            failed_.insert(a.id, true);
+            // What is on disk stays; maybe the server has a copy this key opens.
+            if (!fromServer && transfer_ && waiting_.count(a.id) < kMaxWaitingPerId) {
+                loading_.insert(slot);
+                waiting_.insert(a.id, a);
+                transfer_->fetch(a.id);
+                return;
+            }
+            fail(a, true);
         } else {
+            verifiedKey_.insert(a.id, a.key);
             files_.insert(a.id, new QByteArray(opened.file), kib(opened.file.size()));
             animated_.insert(a.id, opened.animated);
             if (!keepAt.isEmpty() && !dm && ++writesSincePrune_ >= 20) pruneCache();
         }
         emit changed(a.id);
     });
-    watcher->setFuture(QtConcurrent::run([blob, a, keepAt, stalePath]() {
+    watcher->setFuture(QtConcurrent::run([blob, a, keepAt]() {
         Opened opened = openBlob(blob, a);
+        // Written only once opened, over whatever was there: a stored file is
+        // replaced by one known to be right, never deleted for failing a key.
         if (opened.ok && !keepAt.isEmpty()) writeFile(keepAt, blob);
-        if (!opened.ok && !stalePath.isEmpty()) QFile::remove(stalePath);
         return opened;
     }));
 }
@@ -243,7 +297,7 @@ void AttachmentImages::decode(const Attachment& a, const QSize& size) {
         watcher->deleteLater();
         decoding_.remove(key);
         if (img.isNull()) {
-            failed_.insert(a.id, true);
+            fail(a, true);
         } else {
             QPixmap pm = QPixmap::fromImage(img);
             pm.setDevicePixelRatio(ratio);
@@ -263,20 +317,34 @@ void AttachmentImages::decode(const Attachment& a, const QSize& size) {
     }));
 }
 
+void AttachmentImages::dropMovie(QHash<QString, Movie>::iterator it) {
+    it->movie->stop();
+    it->movie->deleteLater();
+    it->buffer->deleteLater();
+    movieBytes_ -= it->cost;
+    movies_.erase(it);
+}
+
 AttachmentImages::Movie& AttachmentImages::startMovie(const Attachment& a, const QSize& size) {
     auto it = movies_.find(a.id);
     if (it != movies_.end()) return *it;
 
-    if (movies_.size() >= kMaxMovies) {
-        auto oldest = std::min_element(movies_.begin(), movies_.end(),
-            [](const Movie& x, const Movie& y) { return x.lastShownMs < y.lastShownMs; });
-        oldest->movie->deleteLater();
-        oldest->buffer->deleteLater();
-        movies_.erase(oldest);
+    // What this one will hold: its file, and a frame at full size and at the
+    // size drawn. The oldest go until it fits among the rest.
+    const QByteArray& file = *files_.object(a.id);
+    const QSize full = ImagePrep::imageSize(file, a.type);
+    const QSize drawn = size * pixelRatio();
+    const qint64 cost = file.size() + 4 * (qint64(std::max(0, full.width())) * std::max(0, full.height())
+                                           + qint64(drawn.width()) * drawn.height());
+    while (!movies_.isEmpty() && (movies_.size() >= kMaxMovies || movieBytes_ + cost > kMaxMovieBytes)) {
+        dropMovie(std::min_element(movies_.begin(), movies_.end(),
+            [](const Movie& x, const Movie& y) { return x.lastShownMs < y.lastShownMs; }));
     }
 
     Movie m;
-    m.bytes = *files_.object(a.id);
+    m.cost = cost;
+    movieBytes_ += cost;
+    m.bytes = file;
     m.buffer = new QBuffer(this);
     m.buffer->setData(m.bytes);
     m.buffer->open(QIODevice::ReadOnly);
@@ -294,21 +362,16 @@ AttachmentImages::Movie& AttachmentImages::startMovie(const Attachment& a, const
 
 void AttachmentImages::sweepMovies() {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    for (auto it = movies_.begin(); it != movies_.end();) {
-        if (now - it->lastShownMs > kMovieIdleMs) {
-            it->movie->stop();
-            it->movie->deleteLater();
-            it->buffer->deleteLater();
-            it = movies_.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    QStringList idle;
+    for (auto it = movies_.cbegin(); it != movies_.cend(); ++it)
+        if (now - it->lastShownMs > kMovieIdleMs) idle << it.key();
+    for (const QString& id : idle)
+        if (auto it = movies_.find(id); it != movies_.end()) dropMovie(it);
     if (movies_.isEmpty()) sweep_.stop();
 }
 
 void AttachmentImages::addOwn(const Attachment& a, const QByteArray& blob, const QByteArray& file, bool dm, bool persist) {
-    known_.insert(a.id, a);
+    verifiedKey_.insert(a.id, a.key);
     if (dm) dmIds_.insert(a.id);
     if (dm && !persist) ephemeralIds_.insert(a.id);
     files_.insert(a.id, new QByteArray(file), kib(file.size()));
@@ -321,7 +384,7 @@ void AttachmentImages::addOwn(const Attachment& a, const QByteArray& blob, const
 }
 
 void AttachmentImages::collect(const Attachment& a, bool persist) {
-    known_.insert(a.id, a);
+    if (a.id.isEmpty() || foreignKey(a)) return;
     dmIds_.insert(a.id);
     if (!persist) ephemeralIds_.insert(a.id);
     if (!files_.object(a.id)) load(a);
@@ -329,13 +392,13 @@ void AttachmentImages::collect(const Attachment& a, bool persist) {
 
 void AttachmentImages::forget(const QVector<Attachment>& attachments, bool release) {
     for (const Attachment& a : attachments) {
+        // Only the copies of the file this message's key opens: a message
+        // naming someone else's id cannot take that file away.
+        if (foreignKey(a)) continue;
         if (release && transfer_) transfer_->release(a.id);
         files_.remove(a.id);
-        if (auto it = movies_.find(a.id); it != movies_.end()) {
-            it->movie->deleteLater();
-            it->buffer->deleteLater();
-            movies_.erase(it);
-        }
+        verifiedKey_.remove(a.id);
+        if (auto it = movies_.find(a.id); it != movies_.end()) dropMovie(it);
         const QString path = pathFor(a.id, true);
         if (!path.isEmpty()) QFile::remove(path);
     }
@@ -347,9 +410,11 @@ void AttachmentImages::clear() {
         m.buffer->deleteLater();
     }
     movies_.clear();
+    movieBytes_ = 0;
     files_.clear();
     pixmaps_.clear();
-    known_.clear();
+    verifiedKey_.clear();
+    waiting_.clear();
     animated_.clear();
     failed_.clear();
     loading_.clear();
@@ -361,7 +426,8 @@ void AttachmentImages::clear() {
 void AttachmentImages::retryTransient() {
     for (auto it = failed_.begin(); it != failed_.end();) {
         if (!it.value()) {
-            const QString id = it.key();
+            // The slot is the id, '#', then the key in hex, which holds no '#'.
+            const QString id = it.key().left(it.key().lastIndexOf(QLatin1Char('#')));
             it = failed_.erase(it);
             emit changed(id);
         } else {

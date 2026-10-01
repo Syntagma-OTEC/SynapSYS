@@ -76,7 +76,8 @@ namespace synapsys::crypto {
          * @param toUserId The recipient.
          * @param timestampMs The send time.
          * @param header The ratchet header.
-         * @return fromUserId || toUserId || timestampMs || header.
+         * @return A domain tag, then fromUserId, toUserId, timestampMs and
+         *         the header's three fields, each framed with its length.
          */
         static QByteArray buildAssociatedData(const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
                                                const DmRatchet::Header& header);

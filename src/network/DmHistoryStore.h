@@ -37,7 +37,7 @@ namespace synapsys::network {
             QString fromUserId;   ///< Sender's user id.
             QString toUserId;     ///< Recipient's user id.
             QString plaintext;    ///< The message text, sealed with the rest of the file.
-            qint64  timestampMs = 0; ///< Send time in milliseconds, also the record's identity.
+            qint64  timestampMs = 0; ///< Send time in milliseconds.
             bool edited = false;  ///< True once the sender has edited the message.
 
             /**
@@ -47,7 +47,34 @@ namespace synapsys::network {
              * who caused it and plaintext empty.
              */
             QString event {};
+
+            /**
+             * @brief The message's id, chosen by its sender and sealed with it; see DmEnvelope.
+             *
+             * Empty in records from before ids, which go by their timestamp; see idOf().
+             */
+            QString id {};
         };
+
+        /**
+         * @brief The id a record is named by in edits and deletions.
+         * @param record The record.
+         * @return Its id, or for a record from before ids, its timestamp.
+         */
+        static QString idOf(const MessageRecord& record) {
+            return record.id.isEmpty() ? QString::number(record.timestampMs) : record.id;
+        }
+
+        /**
+         * @brief Whether any record, whoever wrote it, already goes by @p id.
+         * @param records The conversation.
+         * @param id The id to look for.
+         */
+        static bool hasId(const QVector<MessageRecord>& records, const QString& id) {
+            for (const MessageRecord& r : records)
+                if (r.event.isEmpty() && idOf(r) == id) return true;
+            return false;
+        }
 
         /**
          * @brief Loads and unseals the whole conversation.
@@ -82,27 +109,35 @@ namespace synapsys::network {
         static void remove(const QString& ownAccountId, const QString& peerUserId);
 
         /**
-         * @brief Rewrites the text of one stored record.
+         * @brief Rewrites the text of one stored message, its author's.
+         *
+         * Matched by author and id together: one side of a conversation
+         * cannot reach a message of the other's, whatever id it names.
+         *
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.
          * @param masterKey The local account's master key.
-         * @param timestampMs Identifies the record to change.
+         * @param authorUserId Who wrote the message.
+         * @param id Its id; see idOf().
          * @param newPlaintext The replacement text.
-         * @return false if no record has that timestamp.
+         * @return false if that author has no message with that id.
          */
         static bool editMessage(const QString& ownAccountId, const QString& peerUserId,
-                                 const QByteArray& masterKey, qint64 timestampMs, const QString& newPlaintext);
+                                 const QByteArray& masterKey, const QString& authorUserId,
+                                 const QString& id, const QString& newPlaintext);
 
         /**
-         * @brief Drops one stored record.
+         * @brief Drops one stored message, its author's.
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.
          * @param masterKey The local account's master key.
-         * @param timestampMs Identifies the record to drop.
-         * @return false if no record has that timestamp.
+         * @param authorUserId Who wrote the message.
+         * @param id Its id; see idOf().
+         * @return false if that author has no message with that id.
          */
         static bool deleteMessageRecord(const QString& ownAccountId, const QString& peerUserId,
-                                         const QByteArray& masterKey, qint64 timestampMs);
+                                         const QByteArray& masterKey, const QString& authorUserId,
+                                         const QString& id);
 
     private:
         /**

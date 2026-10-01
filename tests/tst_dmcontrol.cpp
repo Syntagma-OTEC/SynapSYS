@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include "src/utils/DmControl.h"
+#include "src/utils/DmEnvelope.h"
 
 namespace DmControl = synapsys::utils::DmControl;
 using Kind = DmControl::Kind;
@@ -60,6 +61,48 @@ private slots:
     void anUnknownMarkerIsNone() {
         QCOMPARE(DmControl::parse(QString(DmControl::kLead) + QStringLiteral("something:else")), Kind::None);
         QVERIFY(DmControl::isMarker(QString(DmControl::kLead) + QStringLiteral("something:else")));
+    }
+
+    // --- The envelope every message is sealed in ---
+
+    void anEnvelopeCarriesTheKeepBitTheIdAndTheBody() {
+        namespace Env = synapsys::utils::DmEnvelope;
+        const QString id = Env::newId();
+        QVERIFY(Env::isId(id));
+        QVERIFY(Env::newId() != id);
+
+        for (bool keep : { true, false }) {
+            const auto opened = Env::open(Env::seal(keep, id, QStringLiteral("hello")));
+            QVERIFY(opened.has_value());
+            QCOMPARE(opened->keep, keep);
+            QCOMPARE(opened->id, id);
+            QCOMPARE(opened->body, QStringLiteral("hello"));
+        }
+        // A marker inside it stays a marker, and an empty body is a body.
+        const QString marker = synapsys::utils::DmControl::encode(synapsys::utils::DmControl::Kind::SetOff);
+        QCOMPARE(Env::open(Env::seal(false, id, marker))->body, marker);
+        QCOMPARE(Env::open(Env::seal(true, id, QString()))->body, QString());
+        // Text that looks like an envelope is only text inside one.
+        const QString nested = Env::seal(true, Env::newId(), QStringLiteral("x"));
+        QCOMPARE(Env::open(Env::seal(false, id, nested))->body, nested);
+    }
+
+    void anythingElseIsNotAnEnvelope() {
+        namespace Env = synapsys::utils::DmEnvelope;
+        const QString id = Env::newId();
+        const QString good = Env::seal(true, id, QStringLiteral("text"));
+        QVERIFY(!Env::open(QStringLiteral("text")).has_value());                     // from before envelopes
+        QVERIFY(!Env::open(QString()).has_value());
+        QVERIFY(!Env::open(good.left(Env::kHeaderLength - 1)).has_value());           // cut short
+        QString wrongVersion = good; wrongVersion[1] = u'1';
+        QVERIFY(!Env::open(wrongVersion).has_value());
+        QString wrongBit = good; wrongBit[2] = u'2';
+        QVERIFY(!Env::open(wrongBit).has_value());
+        QString upperId = good; upperId.replace(3, Env::kIdLength, id.toUpper());
+        QVERIFY(id == id.toUpper() || !Env::open(upperId).has_value());
+        QString notHex = good; notHex[5] = u'g';
+        QVERIFY(!Env::open(notHex).has_value());
+        QVERIFY(!Env::isId(QStringLiteral("1727780400000")));                          // a timestamp
     }
 };
 

@@ -2,6 +2,7 @@
 #include "LoginFields.h"
 
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/PlainText.h"
 
 #include <QEvent>
 #include <QLineEdit>
@@ -17,7 +18,8 @@ RegisterForm::RegisterForm(QWidget* parent) : QWidget(parent) {
     heading_ = new QLabel(this);
     heading_->setObjectName("loginHeading");
     heading_->setAlignment(Qt::AlignCenter);
-    subtitle_ = new QLabel(this);
+    // Names the server, in its own words: shown as text, never as markup.
+    subtitle_ = synapsys::ui::plainLabel(new QLabel(this));
     subtitle_->setObjectName("loginSubtitle");
     subtitle_->setAlignment(Qt::AlignCenter);
     subtitle_->setWordWrap(true);

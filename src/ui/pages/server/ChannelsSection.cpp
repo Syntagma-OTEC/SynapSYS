@@ -103,9 +103,20 @@ void ChannelsSection::save() {
 }
 
 void ChannelsSection::onSaveFailed() {
+    // Only an answer to a save made here: another admin's failed batch is not ours.
+    if (!saving_) return;
+    // The server applies a batch as far as it gets, so the operations kept
+    // here no longer match what it has; sending them again would repeat the
+    // ones that went through. What it has is shown instead.
+    operations.clear();
+    tempIdToItem.clear();
+    layoutChanged_ = false;
     saving_ = false;
     setEnabled(true);
+    reloadIfUnchanged();
     updateSaveButtons();
+    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.channelSaveFailed.title"),
+                             tr("messageBox.channelSaveFailed.body"));
 }
 
 void ChannelsSection::updateSaveButtons() {
@@ -559,8 +570,6 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         }
 
         opsArray.append(obj);
-
-        qDebug() << "Sending op:" << obj;
     }
 
     // The order, last, once anything was moved: every category and its
@@ -583,6 +592,9 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
 }
 
 void ChannelsSection::onSaved(const QHash<QString, uint64_t> &tempToReal) {
+    // Only an answer to a save made here: a batch someone else saved must not
+    // put this page's unsaved working copy in place of the server's tree.
+    if (!saving_) return;
     for (auto it = tempToReal.constBegin(); it != tempToReal.constEnd(); ++it) {
         QString temp = it.key();
         uint64_t real = it.value();

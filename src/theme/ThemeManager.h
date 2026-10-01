@@ -11,9 +11,12 @@
  * the palette's colours to a folder that lasts as long as the application,
  * and the template names them through @check-mark@ and the like.
  *
- * User theme files are untrusted input: every color is validated as a strict
- * #RRGGBB[AA] hex string before being spliced into the stylesheet, and any
- * missing or invalid role falls back to the bundled dark palette.
+ * User theme files are untrusted input. They are read by a small parser of
+ * their own, not QSettings, which would decode "@Variant(...)" values into
+ * arbitrary Qt types; a file over kMaxThemeFileBytes is not read at all.
+ * Every color is validated as a strict #RRGGBB or #AARRGGBB hex string, the
+ * way Qt and ThemeColors read one, before being spliced into the stylesheet,
+ * and any missing or invalid role falls back to the bundled dark palette.
  */
 
 #pragma once
@@ -43,6 +46,15 @@ namespace synapsys::theme {
         QString     displayName; ///< Name shown in the theme menu.
         ThemeKind   kind = ThemeKind::UserDefined; ///< Which kind of theme this is.
         QString     sourcePath;  ///< Resource or file path the theme is read from.
+    };
+
+    /**
+     * @struct ThemeFile
+     * @brief What a theme file holds, as read: its name and its colours, unchecked.
+     */
+    struct ThemeFile {
+        QString                 name;   ///< [Theme] Name, as written; empty for none.
+        QHash<QString, QString> colors; ///< [Colors], role to value, as written.
     };
 
     /**
@@ -88,6 +100,35 @@ namespace synapsys::theme {
          * @return Absolute path to the user themes directory.
          */
         static QString userThemesDirPath();
+
+        /** @brief The largest theme file read; a palette is a few hundred bytes. */
+        static constexpr qint64 kMaxThemeFileBytes = 64 * 1024;
+
+        /**
+         * @brief Reads a theme file's text: [Theme] Name and the [Colors] section.
+         *
+         * Line by line, "key=value", ';' and '#' starting a comment. Nothing is
+         * decoded: a value that starts with '@', which QSettings would turn into
+         * a Qt type, is left out, and so is everything outside those two sections.
+         *
+         * @param text The file's contents.
+         * @return What it holds; values are not yet checked as colours.
+         */
+        static ThemeFile parseThemeFile(const QByteArray& text);
+
+        /**
+         * @brief Reads a theme file from disk or the resources, as parseThemeFile() reads text.
+         * @param path The file.
+         * @return What it holds; nothing for a file that cannot be read or is over kMaxThemeFileBytes.
+         */
+        static ThemeFile readThemeFile(const QString& path);
+
+        /**
+         * @brief Whether a palette value is safe to splice into the stylesheet.
+         * @param value The value read from the file.
+         * @return true if it is a strict #RRGGBB or #AARRGGBB string.
+         */
+        static bool isValidHexColor(const QString& value);
 
     signals:
         /**
@@ -141,13 +182,6 @@ namespace synapsys::theme {
         QHash<QString, QString> loadPalette(const QString& iniPath, QString* outDisplayName) const;
 
         /**
-         * @brief Whether a palette value is safe to splice into the stylesheet.
-         * @param value The value read from the file.
-         * @return true if it is a strict #RRGGBB or #RRGGBBAA string.
-         */
-        static bool isValidHexColor(const QString& value);
-
-        /**
          * @brief Substitutes a palette into the bundled template.
          * @param palette The roles to substitute, with fallbacks already applied.
          * @return The finished stylesheet.
@@ -157,7 +191,7 @@ namespace synapsys::theme {
         /**
          * @brief Writes a mark in one colour, once, and says where it is.
          * @param kind "check" or "radio".
-         * @param colour Its colour, a validated hex string.
+         * @param colour Its colour, a validated hex string; #AARRGGBB when it has eight digits.
          * @return The file's path, for a stylesheet's url(); empty if it could not be written.
          */
         QString markPath(const QString& kind, const QString& colour) const;

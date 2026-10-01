@@ -80,11 +80,19 @@ public:
 
     /**
      * @brief The server applied the batch: new items take the ids it gave them.
+     *
+     * Does nothing unless a save made here is waiting for its answer.
      * @param tempToReal Mapping from temporary client IDs to real server IDs.
      */
     void onSaved(const QHash<QString, uint64_t> &tempToReal);
 
-    /** @brief The server refused the batch; the changes stay, to be fixed or discarded. */
+    /**
+     * @brief The server refused the batch.
+     *
+     * It applies a batch as far as it gets, so what it holds now is shown,
+     * from its tree, and the changes kept here are dropped with a notice.
+     * Does nothing unless a save made here is waiting for its answer.
+     */
     void onSaveFailed();
 
 signals:

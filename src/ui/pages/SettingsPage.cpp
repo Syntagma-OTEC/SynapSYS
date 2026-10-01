@@ -1,5 +1,7 @@
 #include "SettingsPage.h"
 
+#include "src/ui/PlainText.h"
+
 #include <QButtonGroup>
 #include <QFrame>
 #include <QLabel>
@@ -56,7 +58,8 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
 }
 
 int SettingsPage::addHeading(const QString& text) {
-    auto* heading = new QLabel(text, nav_);
+    // A heading can be a server's own name: shown as it is, never as markup.
+    auto* heading = synapsys::ui::plainLabel(new QLabel(text, nav_));
     heading->setObjectName("navHeading");
     // Space above every heading but a first one.
     if (navLayout_->count() > 0) navLayout_->addSpacing(14);

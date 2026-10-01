@@ -45,6 +45,13 @@ namespace {
             QStringLiteral("makeatletter"), QStringLiteral("makeatother"),
             QStringLiteral("fatalIfCmdConflict"), QStringLiteral("breakEverywhere"),
             QStringLiteral("debug"), QStringLiteral("undebug"),
+            // A span or a count the parser takes at its word: \multirow and
+            // \multicolumn allocate and lay out as many cells as they are
+            // told, \hdotsfor fills as many columns, and \roman / \Roman
+            // write out a numeral of millions of characters before any size
+            // is checked.
+            QStringLiteral("multirow"), QStringLiteral("multicolumn"), QStringLiteral("hdotsfor"),
+            QStringLiteral("roman"), QStringLiteral("Roman"),
         };
         return names;
     }

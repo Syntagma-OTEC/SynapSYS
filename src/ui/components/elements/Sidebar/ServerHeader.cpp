@@ -1,6 +1,7 @@
 #include "ServerHeader.h"
 
 #include "PanelButton.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/utils/AvatarCache.h"
 #include "src/theme/WallpaperSurface.h"
@@ -36,7 +37,7 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
 void ServerHeader::setServer(const QString& name, const QString& iconBase64) {
     name_ = name;
     icon_ = iconBase64;
-    setToolTip(name_);
+    setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
 

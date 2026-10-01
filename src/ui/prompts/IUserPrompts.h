@@ -89,6 +89,14 @@ public:
                                           const QString& fingerprint) = 0;
 
     /**
+     * @brief Takes down a trust question still waiting, which then answers no.
+     *
+     * For when the connection that asked has ended: an answer could no
+     * longer pin anything. Does nothing when no such question is up.
+     */
+    virtual void withdrawServerIdentityQuestion() {}
+
+    /**
      * @brief Asks whether to accept an incoming DM request.
      * @param peerDisplayName Requesting user's display name.
      * @param mode Mode the peer asked for.

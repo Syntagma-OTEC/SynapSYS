@@ -22,8 +22,8 @@ using synapsys::network::LocalVault;
 using Trust = DmPeerIdentityStore::Trust;
 
 namespace {
-    const QString kAccount = QStringLiteral("acct-1");
-    const QString kPeer    = QStringLiteral("peer-7");
+    const QString kAccount = QStringLiteral("A1B2C3D4E5F60718293A4B5C6D7E8F90");
+    const QString kPeer    = QStringLiteral("7007");
     const QString kSecret  = QStringLiteral("secret-a");
 
     QByteArray key(char fill, int len = 32) { return QByteArray(len, fill); }
@@ -41,6 +41,7 @@ private slots:
     void checkDoesNotWriteOnItsOwn();
     void acceptingAChangeClearsVerified();
     void firstSeenSurvivesAReKey();
+    void aKnownNameUnderAnotherAccountIsNoticed();
 
     void safetyNumberIsSymmetric();
     void safetyNumberChangesWithEitherKey();
@@ -117,6 +118,20 @@ void TestDmPeerIdentity::acceptingAChangeClearsVerified() {
     // Whatever was confirmed out of band was confirmed about the old key.
     DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('z'), key('y'));
     QCOMPARE(DmPeerIdentityStore::load(kAccount, kPeer, master_).verified, false);
+}
+
+void TestDmPeerIdentity::aKnownNameUnderAnotherAccountIsNoticed() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'), QStringLiteral("Alice"));
+    // Another account going by the same name, however it is spelt.
+    QVERIFY(DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("alice")));
+    // Not the same account under its own name, nor a name nobody had.
+    QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, kPeer, master_, QStringLiteral("Alice")));
+    QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("Bob")));
+    QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QString()));
+    // Renamed since: the old name is free, the new one is theirs.
+    DmPeerIdentityStore::noteName(kAccount, kPeer, master_, QStringLiteral("Alicia"));
+    QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("Alice")));
+    QVERIFY(DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("Alicia")));
 }
 
 void TestDmPeerIdentity::firstSeenSurvivesAReKey() {

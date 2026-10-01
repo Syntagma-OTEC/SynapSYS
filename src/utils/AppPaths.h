@@ -34,4 +34,22 @@ namespace synapsys::utils {
      */
     QString appDataDir();
 
+    /**
+     * @brief Creates a directory only its owner may read, write or enter, and tightens one that exists.
+     *
+     * What the client keeps (keys, servers it trusts, other people's avatars
+     * and images) is nobody else's business on a shared machine. The mode is
+     * set on the directory itself, not on parents it had to create.
+     *
+     * @param path The directory.
+     * @return true if it exists afterwards.
+     */
+    bool makePrivateDir(const QString& path);
+
+    /**
+     * @brief Gives a file read and write for its owner only.
+     * @param path The file, which has to exist.
+     */
+    void makePrivateFile(const QString& path);
+
 }

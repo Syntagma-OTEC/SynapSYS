@@ -110,18 +110,42 @@ private slots:
     void verifyBundle_rejectsServerSignatureFromAnotherServer();
     void verifyBundle_rejectsAlteredUserId();
     void verifyBundle_rejectsAlteredTimestamp();
+    void aModeChangedInTransitLeavesTheSidesWithDifferentKeys();
 };
+
+void TestDmHandshake::aModeChangedInTransitLeavesTheSidesWithDifferentKeys() {
+    const BoxPair alice = boxPair();
+    Fixture bob(true);
+
+    // Asked for with history off; the request as relayed says on.
+    auto initiated = DmHandshakeService::initiateHandshake(
+        alice.priv, bob.identityDh.pub, bob.spk.pub, true, bob.opk.pub, true);
+    const QByteArray told = DmHandshakeService::completeAsResponder(
+        bob.identityDh.priv, bob.spk.priv, bob.opk.priv, alice.pub, initiated.ephemeralPublicKey, false);
+    QVERIFY(told != initiated.sessionKey);
+
+    // Told as it was asked: the same key.
+    const QByteArray honest = DmHandshakeService::completeAsResponder(
+        bob.identityDh.priv, bob.spk.priv, bob.opk.priv, alice.pub, initiated.ephemeralPublicKey, true);
+    QCOMPARE(honest, initiated.sessionKey);
+
+    // Nor does the key come out the same under another identity claimed for the initiator.
+    const BoxPair mallory = boxPair();
+    QVERIFY(DmHandshakeService::completeAsResponder(bob.identityDh.priv, bob.spk.priv, bob.opk.priv,
+                                                    mallory.pub, initiated.ephemeralPublicKey, true)
+            != initiated.sessionKey);
+}
 
 void TestDmHandshake::bothSidesDeriveSameKey_withOpk() {
     const BoxPair alice = boxPair();
     Fixture bob(true);
 
     auto initiated = DmHandshakeService::initiateHandshake(
-        alice.priv, bob.identityDh.pub, bob.spk.pub, true, bob.opk.pub);
+        alice.priv, bob.identityDh.pub, bob.spk.pub, true, bob.opk.pub, false);
 
     const QByteArray responderKey = DmHandshakeService::completeAsResponder(
         bob.identityDh.priv, bob.spk.priv, bob.opk.priv,
-        alice.pub, initiated.ephemeralPublicKey);
+        alice.pub, initiated.ephemeralPublicKey, false);
 
     QCOMPARE(initiated.sessionKey.size(), 32);
     QCOMPARE(responderKey, initiated.sessionKey);
@@ -132,11 +156,11 @@ void TestDmHandshake::bothSidesDeriveSameKey_withoutOpk() {
     Fixture bob(false);
 
     auto initiated = DmHandshakeService::initiateHandshake(
-        alice.priv, bob.identityDh.pub, bob.spk.pub, false, QByteArray());
+        alice.priv, bob.identityDh.pub, bob.spk.pub, false, QByteArray(), false);
 
     const QByteArray responderKey = DmHandshakeService::completeAsResponder(
         bob.identityDh.priv, bob.spk.priv, QByteArray(),
-        alice.pub, initiated.ephemeralPublicKey);
+        alice.pub, initiated.ephemeralPublicKey, false);
 
     QCOMPARE(responderKey, initiated.sessionKey);
 }
@@ -148,9 +172,9 @@ void TestDmHandshake::opkChangesTheDerivedKey() {
     // Same inputs, only the OPK participates or not - the fourth DH must
     // actually feed the KDF, otherwise the one-time prekey is decorative.
     auto withOpk = DmHandshakeService::initiateHandshake(
-        alice.priv, bob.identityDh.pub, bob.spk.pub, true, bob.opk.pub);
+        alice.priv, bob.identityDh.pub, bob.spk.pub, true, bob.opk.pub, false);
     auto withoutOpk = DmHandshakeService::initiateHandshake(
-        alice.priv, bob.identityDh.pub, bob.spk.pub, false, QByteArray());
+        alice.priv, bob.identityDh.pub, bob.spk.pub, false, QByteArray(), false);
 
     QVERIFY(withOpk.sessionKey != withoutOpk.sessionKey);
 }
@@ -162,7 +186,7 @@ void TestDmHandshake::ephemeralKeyIsFreshEachHandshake() {
     QSet<QByteArray> eks, keys;
     for (int i = 0; i < 25; ++i) {
         auto r = DmHandshakeService::initiateHandshake(
-            alice.priv, bob.identityDh.pub, bob.spk.pub, true, bob.opk.pub);
+            alice.priv, bob.identityDh.pub, bob.spk.pub, true, bob.opk.pub, false);
         eks.insert(r.ephemeralPublicKey);
         keys.insert(r.sessionKey);
     }

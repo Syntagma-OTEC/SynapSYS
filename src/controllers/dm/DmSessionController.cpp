@@ -191,10 +191,27 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
     const Trust trust = network::DmPeerIdentityStore::check(
         accountId, userId, masterKey, dhPublicKey, signPublicKey);
 
-    if (trust == Trust::Match) return true;
+    // The id this name is known under from the roster; the id itself when it has none.
+    const QString knownAs = usernameForUserId(userId);
+    const QString name = knownAs == userId ? QString() : knownAs;
+
+    if (trust == Trust::Match) {
+        network::DmPeerIdentityStore::noteName(accountId, userId, masterKey, name);
+        return true;
+    }
 
     if (trust == Trust::FirstContact) {
-        network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey);
+        // First contact for these keys, but the name is one already talked
+        // to under another account: the server says who goes by which name,
+        // so the user is told, and nothing is pinned unless they go on.
+        if (network::DmPeerIdentityStore::nameTakenByAnother(accountId, userId, masterKey, name)) {
+            const bool goOn = prompts_->confirm(
+                QCoreApplication::translate("DmSessionController", "messageBox.dmSameNameNewAccount.title"),
+                QCoreApplication::translate("DmSessionController", "messageBox.dmSameNameNewAccount.body").arg(name));
+            if (!goOn) return false;
+            if (session_->dmAccountId() != accountId || session_->dmMasterKey() != masterKey) return false;
+        }
+        network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey, name);
         qInfo() << "Pinned DM identity for" << userId
                 << "- safety number"
                 << network::DmPeerIdentityStore::safetyNumber(
@@ -218,8 +235,14 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
         qWarning() << "DM identity change rejected for" << userId << "- no key agreed.";
         return false;
     }
+    // The question waited for the user, and everything went on meanwhile:
+    // the login may have ended, or another account opened its vault.
+    if (session_->dmAccountId() != accountId || session_->dmMasterKey() != masterKey) {
+        qWarning() << "The account changed while the identity question was up; not pinning for" << userId;
+        return false;
+    }
 
-    network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey);
+    network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey, name);
     qWarning() << "DM identity change accepted for" << userId << "- new safety number"
                << network::DmPeerIdentityStore::safetyNumber(
                       session_->dmIdentity().dhPublicKey,
@@ -265,7 +288,7 @@ void DmSessionController::onPrekeyBundleReceived(
         }
 
         DmHandshakeService::HandshakeResult result = DmHandshakeService::initiateHandshake(
-            session_->dmIdentity().dhPrivateKey, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey
+            session_->dmIdentity().dhPrivateKey, dhPublicKey, spkPublicKey, hasOpk, opkPublicKey, ephemeral
         );
 
         pendingOutgoingDmRequests_[userId] = { result.sessionKey, spkPublicKey, ephemeral };
@@ -295,10 +318,41 @@ void DmSessionController::onDmRequestReceived(
     qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral)
 {
     pendingIncomingDmRequests_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral };
+    const QString accountId = session_->dmAccountId();
+
+    // Answered later than asked: the answer is for this request, on this
+    // account, or for nothing. The login may have ended meanwhile, or a
+    // newer request from the same person taken this one's place; that one
+    // has its own question.
+    auto stillPending = [&]() {
+        const auto still = pendingIncomingDmRequests_.constFind(fromUserId);
+        if (session_->dmAccountId() == accountId && still != pendingIncomingDmRequests_.constEnd()
+            && still->ephemeralPublicKey == ephemeralPublicKey) return true;
+        qInfo() << "DM request from" << fromUserId << "answered after it was gone; dropped";
+        return false;
+    };
 
     QString displayName = usernameForUserId(fromUserId);
+
+    // One conversation per person. Accepting a request while one is live
+    // replaces it, and the server can send one in that person's name: so
+    // it is asked about first, plainly, with No as the answer unless the
+    // user says otherwise.
+    if (DmSessionStore::exists(accountId, fromUserId)) {
+        const bool replace = prompts_->confirm(
+            QCoreApplication::translate("DmSessionController", "messageBox.dmRequestReplacesSession.title"),
+            QCoreApplication::translate("DmSessionController", "messageBox.dmRequestReplacesSession.body").arg(displayName));
+        if (!stillPending()) return;
+        if (!replace) {
+            pendingIncomingDmRequests_.remove(fromUserId);
+            socketManager_->sendDmRequestReject(fromUserId);
+            return;
+        }
+    }
+
     const bool accepted = prompts_->askAcceptDmRequest(
         displayName, ephemeral ? ui::DmMode::Ephemeral : ui::DmMode::Normal);
+    if (!stillPending()) return;
 
     if (accepted) {
         socketManager_->requestDmIdentity(fromUserId);
@@ -332,8 +386,18 @@ void DmSessionController::onDmIdentityReceived(
         return;
     }
 
+    // The request this identity is for; trusting it can wait on the user.
+    const QByteArray requestKey = pendingIncomingDmRequests_.value(userId).ephemeralPublicKey;
     if (!trustPeerIdentity(userId, dhPublicKey, signPublicKey)) {
-        pendingIncomingDmRequests_.remove(userId);
+        // Only if it is still the one this was for.
+        if (pendingIncomingDmRequests_.value(userId).ephemeralPublicKey == requestKey)
+            pendingIncomingDmRequests_.remove(userId);
+        return;
+    }
+    // Gone, or replaced by a newer one, while the question was up.
+    if (!pendingIncomingDmRequests_.contains(userId)
+        || pendingIncomingDmRequests_.value(userId).ephemeralPublicKey != requestKey) {
+        qInfo() << "DM request from" << userId << "changed while its identity was being checked; dropped";
         return;
     }
 
@@ -342,6 +406,13 @@ void DmSessionController::onDmIdentityReceived(
     const QByteArray spkPriv = keyStore_->signedPrekeyPrivateKey(p.spkKeyId);
     if (spkPriv.isEmpty()) {
         qWarning() << "DM request from" << userId << "references unknown SPK id" << p.spkKeyId;
+        return;
+    }
+
+    // A request answered once is not answered again: without a one-time
+    // prekey it could be replayed word for word, and would be read again.
+    if (!keyStore_->claimHandshake(p.spkKeyId, p.ephemeralPublicKey)) {
+        qWarning() << "DM request from" << userId << "repeats one already answered; refused";
         return;
     }
 
@@ -355,17 +426,19 @@ void DmSessionController::onDmIdentityReceived(
     }
 
     try {
+        // The mode is bound into the key: if the request was relayed with
+        // another mode than it was sent with, nothing will ever decrypt.
         QByteArray sessionKey = DmHandshakeService::completeAsResponder(
-            session_->dmIdentity().dhPrivateKey, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey
+            session_->dmIdentity().dhPrivateKey, spkPriv, opkPriv, dhPublicKey, p.ephemeralPublicKey, p.ephemeral
         );
 
         // Our signed prekey pair is our first ratchet key pair - it is what the
         // initiator addressed its opening message to.
-        // History on at both ends to begin with; the mode each side wants
-        // for its own messages is said by a marker inside the conversation
-        // (see DmMessageController::onSessionEstablished), never by the
-        // server's copy of the request.
-        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmMasterKey(), crypto::DmRatchet::responder(sessionKey, spkPriv), false);
+        // In the mode asked for, from the first message, both directions:
+        // the mode is in the key, so if the request said otherwise than it
+        // was sent with, nothing at all will decrypt. Each message still
+        // carries its sender's keep bit; see DmEnvelope.
+        DmSessionStore::store(session_->dmAccountId(), userId, session_->dmMasterKey(), crypto::DmRatchet::responder(sessionKey, spkPriv), p.ephemeral);
         sodium_memzero(sessionKey.data(), sessionKey.size());
 
         if (p.hasOpk) {
@@ -396,7 +469,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId) {
     PendingOutgoingDmRequest p = pendingOutgoingDmRequests_.take(fromUserId);
 
     try {
-        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), crypto::DmRatchet::initiator(p.sessionKey, p.peerSpkPublicKey), false);
+        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), crypto::DmRatchet::initiator(p.sessionKey, p.peerSpkPublicKey), p.ephemeral);
         sodium_memzero(p.sessionKey.data(), p.sessionKey.size());
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);

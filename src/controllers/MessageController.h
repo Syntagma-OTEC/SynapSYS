@@ -211,9 +211,8 @@ namespace synapsys::controller {
          * @brief Registration succeeded.
          * @param user The account that was created.
          * @param accountId Its user-facing account id.
-         * @param backupCodes The plaintext backup codes, issued once.
          */
-        void registerSuccessful(const User& user, const QString& accountId, const QStringList& backupCodes);
+        void registerSuccessful(const User& user, const QString& accountId);
 
         /**
          * @brief Registration failed.
@@ -335,13 +334,12 @@ namespace synapsys::controller {
         void recoveryFailed(const QString& error);
 
         /**
-         * @brief A fresh set of backup codes was issued.
+         * @brief The server took the verifiers of a fresh set of backup codes.
          *
-         * Shown to the user once and used to rewrite the vault's backup wraps;
-         * the server keeps only Argon2 hashes, so there is no second chance to
-         * read them.
+         * The codes themselves were made on this device and never sent;
+         * SocketManager::backupCodesIssued() hands them on.
          */
-        void backupCodesRegenerated(const QStringList& backupCodes);
+        void backupCodeRegenerationAccepted();
 
         /**
          * @brief Regeneration was refused; the old codes are still valid.
@@ -359,10 +357,12 @@ namespace synapsys::controller {
         void accountDeletionFailed(const QString& error);
 
         /**
-         * @brief The server stored a new recovery key and issued fresh backup codes.
-         * @param backupCodes The plaintext codes, shown once.
+         * @brief The server stored a new recovery key and the verifiers of fresh backup codes.
+         *
+         * SocketManager::recoveryProvisioned() hands on the phrase and the
+         * codes, which were made on this device.
          */
-        void recoveryProvisioned(const QStringList& backupCodes);
+        void recoveryProvisionAccepted();
 
         /**
          * @brief Recovery provisioning was refused; nothing changed.

@@ -36,6 +36,13 @@ namespace synapsys::network {
             QByteArray privateKey;   ///< X25519 private half, never leaves the device.
             QByteArray signature;    ///< Ed25519 signature over the public half.
             qint64 createdAtMs = 0;  ///< When it was generated, for rotation.
+
+            /**
+             * @brief The requests already answered under it, by the initiator's ephemeral key, as hex.
+             *
+             * Oldest first, at most kMaxAnsweredRequests. Goes with the prekey.
+             */
+            QStringList answered;
         };
 
         /**
@@ -60,6 +67,9 @@ namespace synapsys::network {
 
         /** @brief How many one-time prekeys are generated per batch. */
         static constexpr int kOpkBatchSize = 100;
+
+        /** @brief Most answered requests remembered per signed prekey; the oldest is forgotten past it. */
+        static constexpr int kMaxAnsweredRequests = 2000;
 
         /** @brief How long a signed prekey is used before a new one is generated. */
         static constexpr qint64 kSpkRotationMs = 7LL * 24 * 60 * 60 * 1000;

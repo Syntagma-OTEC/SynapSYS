@@ -71,14 +71,6 @@
             <translation>No server selected</translation>
         </message>
         <message>
-            <source>messageBox.newServerIdentity.body</source>
-            <translation>Connecting to "%1" for the first time.
-
-Fingerprint: %2
-
-Trust this server?</translation>
-        </message>
-        <message>
             <source>messageBox.newServerIdentity.title</source>
             <translation>New server identity</translation>
         </message>
@@ -168,6 +160,14 @@ New Identity: %3</translation>
         <message>
             <source>messageBox.accountDeleted.text</source>
             <translation>Your account has been deleted from this server, and this device no longer keeps anything of it.</translation>
+        </message>
+        <message>
+            <source>messageBox.vaultOfAnotherServer.title</source>
+            <translation>Direct Messages Unavailable</translation>
+        </message>
+        <message>
+            <source>messageBox.vaultOfAnotherServer.body</source>
+            <translation>This device keeps the direct messages of an account with this id for another server, so they were not opened here. If you did not expect this, this server may be passing itself off as that account. Direct messages stay off for this login.</translation>
         </message>
     </context>
     <context>
@@ -278,6 +278,14 @@ New Identity: %3</translation>
         <message>
             <source>button.discardChanges</source>
             <translation>Discard</translation>
+        </message>
+        <message>
+            <source>messageBox.channelSaveFailed.title</source>
+            <translation>Changes Not Saved</translation>
+        </message>
+        <message>
+            <source>messageBox.channelSaveFailed.body</source>
+            <translation>The server did not take every change. The list now shows the channels as the server has them; make any change that is missing again.</translation>
         </message>
     </context>
     <context>
@@ -444,6 +452,14 @@ Start saving?</translation>
 
 Stop saving?</translation>
         </message>
+        <message>
+            <source>label.peerKeepsHistory</source>
+            <translation>%1's app is keeping what they send, though this conversation is ephemeral here. Nothing they send is kept on this device.</translation>
+        </message>
+        <message>
+            <source>label.peerKeepsNothing</source>
+            <translation>%1 is not keeping what they send, so it is not kept on this device either.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -494,6 +510,22 @@ If you did not expect this, check with them on another channel before accepting.
         <message>
             <source>messageBox.noSafetyNumber.title</source>
             <translation>Nothing to compare yet</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestReplacesSession.title</source>
+            <translation>Replace This Conversation?</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestReplacesSession.body</source>
+            <translation>%1 asked to start a new conversation, but you already have one with them. Accepting ends the current one, and messages still on their way in it can no longer be read. If %1 did not just reinstall or reset their app, the request may not be from them.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSameNameNewAccount.title</source>
+            <translation>A Different Account</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSameNameNewAccount.body</source>
+            <translation>This is not the %1 you talked to before: it is a different account under the same name, with keys of its own. Continue only if you know why %1 has a new account.</translation>
         </message>
     </context>
     <context>
@@ -883,6 +915,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.aboutBody</source>
             <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Self-hosted encrypted chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;This program is free software under the GNU Affero General Public License, version 3 or later. You may redistribute it under those terms. It comes with &lt;b&gt;NO WARRANTY&lt;/b&gt;, to the extent permitted by law.&lt;/p&gt;&lt;p&gt;Source: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;The full license is in LICENSE, installed alongside this application, and at &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Third-party components&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamically linked and replaceable&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Full license texts are installed alongside this application and listed in THIRD_PARTY_LICENSES.md.&lt;/p&gt;</translation>
         </message>
+        <message>
+            <source>errorMsg.credentialUnavailable</source>
+            <translation>The password could not be checked because there is no session with the server. Log in again and retry.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1205,6 +1241,10 @@ You will be shown the new codes once. Continue?</translation>
             <translation>That picture is too large. Please choose a smaller one.</translation>
         </message>
         <message>
+            <source>messageBox.badAccountId.error</source>
+            <translation>The server sent an account that is not shaped like one, so the login was refused.</translation>
+        </message>
+        <message>
             <source>messageBox.invalidCredentials.error</source>
             <translation>Invalid credentials.</translation>
         </message>
@@ -1368,6 +1408,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.statusTooLong.error</source>
             <translation>That status is too long.</translation>
         </message>
+        <message>
+            <source>messageBox.tooManySessions.error</source>
+            <translation>This account is logged in on too many devices. Log out on one of them and try again.</translation>
+        </message>
+        <message>
+            <source>messageBox.legacyLoginRefused.error</source>
+            <translation>The server asked for this password in an older form that this device no longer sends. If the server was restored from a backup, recover the account with a backup code or its recovery phrase.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1433,6 +1481,18 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.dmRequestEphemeral.body</source>
             <translation>%1 wants to start a direct conversation with you that saves no history. Accept?</translation>
+        </message>
+        <message>
+            <source>label.newServerFingerprint</source>
+            <translation>This is the first time you connect to this server. Its identity fingerprint is:</translation>
+        </message>
+        <message>
+            <source>label.newServerNamed</source>
+            <translation>It calls itself "%1". Any server can choose that name, so trust it only if the fingerprint above matches the one its administrator gave you.</translation>
+        </message>
+        <message>
+            <source>label.newServerTrustQuestion</source>
+            <translation>Trust this server?</translation>
         </message>
     </context>
     <context>
@@ -1507,7 +1567,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>placeholder.backupCode</source>
-            <translation>XXXXX-XXXXX</translation>
+            <translation>XXXX-XXXX-XXXX</translation>
         </message>
         <message>
             <source>placeholder.seedPhrase</source>
@@ -1520,6 +1580,10 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>button.backToSignIn</source>
             <translation>Back to Sign In</translation>
+        </message>
+        <message>
+            <source>errorMsg.invalidAccountId</source>
+            <translation>An account ID is 32 characters long: the digits 0 to 9 and the letters A to F.</translation>
         </message>
     </context>
     <context>
@@ -1826,6 +1890,26 @@ Open it in your browser?</translation>
             <source>messageBox.saveFileFailed.body</source>
             <translation>The file could not be saved. It may no longer be available, or the folder may not be writable.</translation>
         </message>
+        <message>
+            <source>messageBox.openMailLink.body</source>
+            <translation>This link writes an email:
+
+%1
+
+Open it in your mail app?</translation>
+        </message>
+        <message>
+            <source>tooltip.autoLoginUnavailable</source>
+            <translation>This build has no system password store to keep the login in, so it cannot keep you logged in.</translation>
+        </message>
+        <message>
+            <source>messageBox.autoLoginUnavailable.title</source>
+            <translation>Cannot Stay Logged In</translation>
+        </message>
+        <message>
+            <source>messageBox.autoLoginUnavailable.body</source>
+            <translation>No system password store is running, and the login is never kept anywhere less safe. Start one and try again, or log in each time.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2017,6 +2101,10 @@ Open it in your browser?</translation>
         <message>
             <source>button.disconnect</source>
             <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>errorMsg.credentialUnavailable</source>
+            <translation>The password could not be checked because there is no session with the server. Log in again and retry.</translation>
         </message>
     </context>
     <context>
@@ -2790,6 +2878,10 @@ Open it in your browser?</translation>
             <source>tooltip.fullScreen</source>
             <translation>Full screen (F or double-click; Esc to leave)</translation>
         </message>
+        <message>
+            <source>label.videoNotAVideo</source>
+            <translation>This file is not a video this app plays, so it was not opened.</translation>
+        </message>
     </context>
     <context>
         <name>SaveAttachment</name>
@@ -3192,6 +3284,34 @@ Open it in your browser?</translation>
         <message>
             <source>audit.detail.messages</source>
             <translation>Messages: %1</translation>
+        </message>
+        <message>
+            <source>label.auditSomeone</source>
+            <translation>Someone</translation>
+        </message>
+        <message>
+            <source>label.auditSomeoneObject</source>
+            <translation>someone</translation>
+        </message>
+        <message>
+            <source>label.auditForgottenAccount</source>
+            <translation>A deleted account (#%1)</translation>
+        </message>
+        <message>
+            <source>label.auditForgottenAccountObject</source>
+            <translation>a deleted account (#%1)</translation>
+        </message>
+        <message>
+            <source>audit.member.recover</source>
+            <translation>%1 recovered their account</translation>
+        </message>
+        <message>
+            <source>audit.detail.bySeed</source>
+            <translation>With the recovery phrase</translation>
+        </message>
+        <message>
+            <source>audit.detail.byBackupCode</source>
+            <translation>With a backup code</translation>
         </message>
     </context>
 </TS>

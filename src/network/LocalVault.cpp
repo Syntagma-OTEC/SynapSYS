@@ -1,5 +1,6 @@
 #include "LocalVault.h"
 #include "src/utils/AppPaths.h"
+#include "src/utils/LoginCredential.h"
 
 #include <sodium.h>
 #include <QDir>
@@ -34,6 +35,13 @@ namespace {
     QString toB64(const QByteArray& raw) {
         return QString::fromLatin1(raw.toBase64());
     }
+
+    /** @brief The secrets a pre-vault file may be sealed under: the current one, then the legacy one if any. */
+    QStringList legacySecretsTo(const QString& storageSecret, const QString& legacySecret) {
+        QStringList secrets{ storageSecret };
+        if (!legacySecret.isEmpty() && legacySecret != storageSecret) secrets << legacySecret;
+        return secrets;
+    }
 }
 
 // --- Unlocking ---
@@ -64,10 +72,9 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
 
         if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
             // Idempotent, so running it on every unlock lets an interrupted first run
-            // finish itself.
-            result.discarded = migrateLegacyFiles(accountId, storageSecret, result.masterKey);
-            if (!legacySecret.isEmpty())
-                result.discarded += migrateLegacyFiles(accountId, legacySecret, result.masterKey);
+            // finish itself. Both secrets on each file in one pass.
+            result.discarded = migrateLegacyFiles(accountId, legacySecretsTo(storageSecret, legacySecret),
+                                                  result.masterKey);
             return result;
         }
 
@@ -101,11 +108,9 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     QDir().mkpath(QFileInfo(path).absolutePath());
     writeJsonAtomically(path, vault);
 
-    if (!result.reset) {
-        result.discarded = migrateLegacyFiles(accountId, storageSecret, result.masterKey);
-        if (!legacySecret.isEmpty())
-            result.discarded += migrateLegacyFiles(accountId, legacySecret, result.masterKey);
-    }
+    if (!result.reset)
+        result.discarded = migrateLegacyFiles(accountId, legacySecretsTo(storageSecret, legacySecret),
+                                              result.masterKey);
     return result;
 }
 
@@ -131,9 +136,11 @@ void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const
 // --- Backup-code wraps ---
 
 QString LocalVault::backupCodeSecret(const QString& code) {
-    // Normalised exactly as RecoveryForm sends it, so the wrap stays in step
-    // with the string the server verifies.
-    const QByteArray normalized = code.trimmed().toUpper().toUtf8();
+    // A code of the current kind in the one form it is checked in, however
+    // it was typed. One of the older kind, which the server made, as the
+    // recovery form always sent it: its wraps were made that way.
+    const QString current = synapsys::auth::normalizedBackupCode(code);
+    const QByteArray normalized = (current.isEmpty() ? code.trimmed().toUpper() : current).toUtf8();
 
     QCryptographicHash h(QCryptographicHash::Sha256);
     h.addData(QByteArrayLiteral(kBackupDomain));
@@ -202,6 +209,9 @@ void LocalVault::recoverWithBackupCode(const QString& accountId,
 }
 
 int LocalVault::purge(const QString& accountId) {
+    // The id comes from the server. One that is not shaped like an id
+    // names nothing here, and nothing is removed for it.
+    if (!isAccountId(accountId)) return 0;
     int removed = 0;
     for (const QString& f : storeFilesFor(accountId)) {
         if (QFile::remove(f)) ++removed;
@@ -210,11 +220,18 @@ int LocalVault::purge(const QString& accountId) {
     // Kept apart in folders of their own, and as unreadable without the
     // master key as the rest: DM images, whose keys were in the history,
     // and GIF favourites, sealed under the key itself.
-    for (const QString& sub : { QStringLiteral("/attachments/dm/"), QStringLiteral("/gifs/") }) {
-        QDir dir(dataDir() + sub + accountId);
-        if (dir.exists() && dir.removeRecursively()) ++removed;
+    for (const QString& sub : { QStringLiteral("attachments/dm"), QStringLiteral("gifs") }) {
+        QDir dir(accountFolder(sub, accountId));
+        if (insideDataDir(dir) && dir.exists() && dir.removeRecursively()) ++removed;
     }
     return removed;
+}
+
+bool LocalVault::insideDataDir(const QDir& dir) {
+    // Resolved, links and all, before anything recursive is done there.
+    const QString root = QDir(dataDir()).canonicalPath();
+    const QString path = dir.canonicalPath();
+    return !root.isEmpty() && !path.isEmpty() && path.startsWith(root + QLatin1Char('/'));
 }
 
 int LocalVault::setAside(const QString& accountId) {
@@ -223,6 +240,7 @@ int LocalVault::setAside(const QString& accountId) {
     // still find it.
     const QString suffix = QStringLiteral(".unreadable-")
                          + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
+    if (!isAccountId(accountId)) return 0;
     int moved = 0;
     QStringList files = storeFilesFor(accountId);
     files << vaultPathFor(accountId);
@@ -231,9 +249,9 @@ int LocalVault::setAside(const QString& accountId) {
         if (QFile::rename(f, f + suffix)) ++moved;
         else qWarning() << "LocalVault: could not set aside" << f;
     }
-    for (const QString& sub : { QStringLiteral("/attachments/dm/"), QStringLiteral("/gifs/") }) {
-        const QString dir = dataDir() + sub + accountId;
-        if (!QDir(dir).exists()) continue;
+    for (const QString& sub : { QStringLiteral("attachments/dm"), QStringLiteral("gifs") }) {
+        const QString dir = accountFolder(sub, accountId);
+        if (!insideDataDir(QDir(dir)) || !QDir(dir).exists()) continue;
         if (QDir().rename(dir, dir + suffix)) ++moved;
         else qWarning() << "LocalVault: could not set aside" << dir;
     }
@@ -242,6 +260,34 @@ int LocalVault::setAside(const QString& accountId) {
 
 bool LocalVault::exists(const QString& accountId) {
     return QFile::exists(vaultPathFor(accountId));
+}
+
+QString LocalVault::serverTag(const QByteArray& serverIdentityKey) {
+    if (serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES) return {};
+    static const QByteArray tag("synapsys-vault-server-v1", 25);   // with its terminating zero
+    unsigned char out[16];
+    crypto_generichash_state state;
+    crypto_generichash_init(&state, nullptr, 0, sizeof(out));
+    crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(tag.constData()), static_cast<unsigned long long>(tag.size()));
+    crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(serverIdentityKey.constData()),
+                              static_cast<unsigned long long>(serverIdentityKey.size()));
+    crypto_generichash_final(&state, out, sizeof(out));
+    return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(out), sizeof(out)).toHex());
+}
+
+QString LocalVault::boundServer(const QString& accountId) {
+    if (!isAccountId(accountId) || !exists(accountId)) return {};
+    static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+    const QString tag = readJson(vaultPathFor(accountId)).value("server").toString();
+    return shape.match(tag).hasMatch() ? tag : QString();
+}
+
+void LocalVault::bindToServer(const QString& accountId, const QString& tag) {
+    if (!isAccountId(accountId) || !exists(accountId) || tag.isEmpty())
+        throw std::runtime_error("LocalVault: no vault to bind");
+    QJsonObject vault = readJson(vaultPathFor(accountId));
+    vault["server"] = tag;
+    writeJsonAtomically(vaultPathFor(accountId), vault);
 }
 
 // --- The shared envelope ---
@@ -300,15 +346,34 @@ QString LocalVault::dataDir() {
 }
 
 bool LocalVault::isAccountId(const QString& accountId) {
-    // The server hands this out and it becomes part of file names here: a
-    // token of letters, digits, "-" and "_", so nothing that means anything
-    // to a path ever reaches the disk. A real one is 32 hex digits.
-    static const QRegularExpression shape(QStringLiteral("\\A[0-9A-Za-z_-]{1,64}\\z"));
+    // The server hands this out and it becomes part of file names here, and
+    // of name filters and folders that get deleted: exactly what the server
+    // makes, 32 hex digits, so nothing that means anything to a path or a
+    // wildcard ever reaches the disk.
+    static const QRegularExpression shape(QStringLiteral("\\A[0-9A-Fa-f]{32}\\z"));
     return shape.match(accountId).hasMatch();
 }
 
+bool LocalVault::isPeerId(const QString& userId) {
+    // A user id: decimal digits, as the server sends them.
+    static const QRegularExpression shape(QStringLiteral("\\A[0-9]{1,20}\\z"));
+    return shape.match(userId).hasMatch();
+}
+
+QString LocalVault::accountFile(const QString& prefix, const QString& accountId, const QString& peerUserId) {
+    if (!isAccountId(accountId)) return QString();
+    if (peerUserId.isNull()) return dataDir() + QLatin1Char('/') + prefix + accountId + QStringLiteral(".json");
+    if (!isPeerId(peerUserId)) return QString();
+    return dataDir() + QLatin1Char('/') + prefix + accountId + QLatin1Char('_') + peerUserId + QStringLiteral(".json");
+}
+
+QString LocalVault::accountFolder(const QString& sub, const QString& accountId) {
+    if (!isAccountId(accountId)) return QString();
+    return dataDir() + QLatin1Char('/') + sub + QLatin1Char('/') + accountId;
+}
+
 QString LocalVault::vaultPathFor(const QString& accountId) {
-    return dataDir() + "/dm_vault_" + accountId + ".json";
+    return accountFile(QStringLiteral("dm_vault_"), accountId);
 }
 
 QJsonObject LocalVault::readJson(const QString& path) {
@@ -336,7 +401,8 @@ void LocalVault::writeJsonAtomically(const QString& path, const QJsonObject& obj
 
 QStringList LocalVault::storeFilesFor(const QString& accountId) {
     QDir dir(dataDir());
-    if (!dir.exists()) return {};
+    // The id goes into name filters below; only one with no wildcard in it.
+    if (!dir.exists() || !isAccountId(accountId)) return {};
 
     // dm_session_ and dm_history_ carry a peer id after the account id, so
     // these have to be prefix matches rather than exact names.
@@ -362,10 +428,12 @@ bool LocalVault::isLegacyEnvelope(const QJsonObject& obj) {
 }
 
 int LocalVault::migrateLegacyFiles(const QString& accountId,
-                                   const QString& storageSecret,
+                                   const QStringList& secrets,
                                    const QByteArray& masterKey)
 {
     int discarded = 0;
+    const QString suffix = QStringLiteral(".unreadable-")
+                         + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
 
     for (const QString& path : storeFilesFor(accountId)) {
         QJsonObject obj = readJson(path);
@@ -375,18 +443,26 @@ int LocalVault::migrateLegacyFiles(const QString& accountId,
         QByteArray plain;
 
         if (salt.size() == crypto_pwhash_SALTBYTES) {
-            QByteArray legacyKey = deriveWrappingKey(storageSecret, salt);
-            try {
-                plain = open(legacyKey, obj);
-            } catch (const std::exception&) {
-                // Sealed under a password that no longer exists.
+            for (const QString& secret : secrets) {
+                if (secret.isEmpty()) continue;
+                QByteArray legacyKey = deriveWrappingKey(secret, salt);
+                try {
+                    plain = open(legacyKey, obj);
+                } catch (const std::exception&) {
+                    // Not this secret; maybe the next.
+                }
+                sodium_memzero(legacyKey.data(), static_cast<size_t>(legacyKey.size()));
+                if (!plain.isEmpty()) break;
             }
-            sodium_memzero(legacyKey.data(), static_cast<size_t>(legacyKey.size()));
         }
 
         if (plain.isEmpty()) {
-            qWarning() << "LocalVault: discarding unreadable" << QFileInfo(path).fileName();
-            QFile::remove(path);
+            // Sealed under a password that no longer exists here. Moved out of
+            // the way, not deleted: someone who has that password can still
+            // open it.
+            qWarning() << "LocalVault: setting aside unreadable" << QFileInfo(path).fileName();
+            if (!QFile::rename(path, path + suffix))
+                qWarning() << "LocalVault: could not set aside" << QFileInfo(path).fileName();
             ++discarded;
             continue;
         }

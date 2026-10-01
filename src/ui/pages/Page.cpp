@@ -1,6 +1,7 @@
 #include "Page.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/PlainText.h"
 
 #include <QAbstractButton>
 #include <QCoreApplication>
@@ -115,7 +116,8 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
     columnLayout->setContentsMargins(0, 0, 0, 0);
     columnLayout->setSpacing(20);
 
-    title_ = new QLabel(column_);
+    // A title can carry a name from a server or a peer; never shown as markup.
+    title_ = synapsys::ui::plainLabel(new QLabel(column_));
     title_->setObjectName("pageTitle");
     title_->setWordWrap(true);
     title_->hide();

@@ -1,0 +1,266 @@
+/**
+ * @file tst_clientflows.cpp
+ * @brief The client's own connection code against a real server.
+ *
+ * tst_protocol talks to the server through a test client of its own. This
+ * drives the SocketManager the application uses: the handshake that learns
+ * who the server is inside the session, the salt fetched before a login and
+ * the credential derived from it, the backup codes made on the device and
+ * the recoveries that spend them. Skipped, like tst_protocol, without a
+ * built server and a database it may create; see support/ServerFixture.h.
+ */
+
+#include <QtTest>
+#include <QListView>
+#include <QSettings>
+
+#include "src/controllers/MessageController.h"
+#include "src/network/SocketManager.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include "src/utils/LoginCredential.h"
+#include "support/ServerFixture.h"
+
+using synapsys::controller::MessageController;
+using synapsys::network::SocketManager;
+using synapsys::network::PostHandshakeAction;
+using synapsys::test::ServerFixture;
+
+class TestClientFlows : public QObject {
+    Q_OBJECT
+
+private:
+    ServerFixture server_;
+    bool usable_ = false;
+    QString skipReason_;
+
+    UiMessageModel* model_ = nullptr;
+    QListView* view_ = nullptr;
+    MessageController* messages_ = nullptr;
+    SocketManager* socket_ = nullptr;
+
+    QString name_, password_, accountId_, userId_;
+    QStringList codes_, phrase_;
+
+    static constexpr auto kServerId = "tst_clientflows";
+
+#define REQUIRE_SERVER()                                                            \
+    do {                                                                            \
+        if (!usable_) QSKIP(qPrintable(skipReason_));                               \
+        if (!server_.serverStillRunning())                                          \
+            QFAIL(qPrintable(QStringLiteral("server died:\n%1").arg(server_.serverOutput()))); \
+    } while (false)
+
+    /** @brief Logs in through SocketManager as the application does, by password. */
+    bool login(const QString& name, const QString& password, QString* why = nullptr) {
+        QSignalSpy ok(messages_, &MessageController::loginSuccessful);
+        QSignalSpy failed(messages_, &MessageController::loginFailed);
+        socket_->connectAndAuthenticate(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                        PostHandshakeAction::Login, name, password);
+        QElapsedTimer clock;
+        clock.start();
+        while (ok.isEmpty() && failed.isEmpty() && clock.elapsed() < 15000) QTest::qWait(50);
+        if (why && !failed.isEmpty()) *why = failed.first().at(0).toString();
+        return !ok.isEmpty();
+    }
+
+    /** @brief The login salt the server holds for this run's account. */
+    QString storedSalt(int* scheme = nullptr) {
+        const auto rows = server_.query(QStringLiteral("SELECT login_salt, password_scheme FROM users WHERE user_id = %1")
+                                            .arg(userId_.toULongLong()));
+        if (rows.size() != 1) return {};
+        if (scheme) *scheme = rows.first().at(1).toInt();
+        return rows.first().at(0).toString();
+    }
+
+    /** @brief Recovers by backup code, as RecoveryForm hands it over. */
+    bool recoverWithCode(const QString& code, const QString& newPassword) {
+        QSignalSpy ok(messages_, &MessageController::recoverySuccessful);
+        QSignalSpy failed(messages_, &MessageController::recoveryFailed);
+        socket_->sendBackupCodeRecovery(accountId_, code, newPassword);
+        QElapsedTimer clock;
+        clock.start();
+        while (ok.isEmpty() && failed.isEmpty() && clock.elapsed() < 15000) QTest::qWait(50);
+        return !ok.isEmpty();
+    }
+
+private slots:
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
+        QCoreApplication::setApplicationName(QStringLiteral("tst_clientflows"));
+        QSettings().clear();
+
+        server_.setExtraEnv({ {"RECOVERY_RATE_LIMIT", "100"}, {"MAX_SESSIONS_PER_ACCOUNT", "12"} });
+        usable_ = server_.start(&skipReason_);
+        if (!usable_) {
+            qInfo().noquote() << "client flow test skipped:" << skipReason_;
+            return;
+        }
+
+        model_ = new UiMessageModel(this);
+        view_ = new QListView;
+        messages_ = new MessageController(model_, view_, this);
+        socket_ = new SocketManager(messages_, this);
+        // The trust question, answered yes, after it was asked: as the prompt would.
+        connect(socket_, &SocketManager::newServerIdentityDiscovered, this,
+                [this](const QString& id, const QString&, const QString&) {
+                    QMetaObject::invokeMethod(this, [this, id] { socket_->confirmNewServerIdentity(id, true); },
+                                              Qt::QueuedConnection);
+                });
+    }
+
+    void cleanupTestCase() {
+        if (socket_) socket_->disconnectFromServer();
+        delete view_;
+        server_.stop();
+        QSettings().clear();
+        // Test mode keeps this under ~/.qttest; only ever that folder goes.
+        const QString data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if (QStandardPaths::isTestModeEnabled() && data.contains(QLatin1String(".qttest"))
+            && data.endsWith(QLatin1String("tst_clientflows")))
+            QDir(data).removeRecursively();
+    }
+
+    void registeringMakesTheCodesHereAndSendsNoneOfThem() {
+        REQUIRE_SERVER();
+
+        name_ = QStringLiteral("flow%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000000);
+        password_ = QStringLiteral(" a password with spaces round it ");
+        QSignalSpy done(socket_, &SocketManager::registrationComplete);
+        QSignalSpy failed(messages_, &MessageController::registerFailed);
+        socket_->connectAndAuthenticate(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                        PostHandshakeAction::Register, name_, password_, server_.inviteCode(0));
+        QTRY_VERIFY_WITH_TIMEOUT(!done.isEmpty() || !failed.isEmpty(), 20000);
+        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().at(0).toString()));
+
+        accountId_ = done.first().at(1).toString();
+        const auto ids = server_.query(QStringLiteral("SELECT user_id FROM users WHERE account_id = '%1'").arg(accountId_));
+        QCOMPARE(ids.size(), 1);
+        userId_ = ids.first().at(0).toString();
+        codes_ = done.first().at(2).toStringList();
+        phrase_ = done.first().at(3).toStringList();
+        QCOMPARE(codes_.size(), synapsys::auth::kBackupCodeCount);
+        for (const QString& code : codes_) QVERIFY(!synapsys::auth::normalizedBackupCode(code).isEmpty());
+        QVERIFY(!phrase_.isEmpty());
+
+        // What the server holds is a hash of each code's verifier: neither
+        // the code nor the verifier.
+        const auto rows = server_.query(QStringLiteral("SELECT backup_codes FROM users WHERE user_id = %1").arg(userId_.toULongLong()));
+        QCOMPARE(rows.size(), 1);
+        const QString stored = rows.first().at(0).toString();
+        for (const QString& code : codes_) {
+            QVERIFY(!stored.contains(synapsys::auth::normalizedBackupCode(code)));
+            QVERIFY(!stored.contains(synapsys::auth::backupCodeVerifier(code)));
+        }
+        int scheme = 0;
+        QVERIFY(synapsys::auth::isLoginSalt(storedSalt(&scheme)));
+        QCOMPARE(scheme, 2);
+    }
+
+    void aLoginDerivesTheCredentialFromTheSaltAndTheServersKey() {
+        REQUIRE_SERVER();
+        QVERIFY2(!accountId_.isEmpty(), "registration must run first");
+
+        QString why;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        const QString expected = synapsys::auth::loginCredential(password_, storedSalt(), socket_->currentServerIdentityKey());
+        QCOMPARE(socket_->sessionCredential(), expected);
+        // The session can derive it again for the checks it makes on the password.
+        QCOMPARE(socket_->credentialFor(password_), expected);
+        // Not trimmed anywhere: the same password without its spaces is another.
+        QVERIFY(socket_->credentialFor(password_.trimmed()) != expected);
+
+        QVERIFY(!login(name_, QStringLiteral("not it"), &why));
+    }
+
+    void aRememberedCredentialLogsInWithoutThePassword() {
+        REQUIRE_SERVER();
+        QString why;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        const QString credential = socket_->sessionCredential();
+
+        QSignalSpy ok(messages_, &MessageController::loginSuccessful);
+        socket_->connectWithCredential(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                       name_, credential);
+        QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty(), 15000);
+        QCOMPARE(socket_->sessionCredential(), credential);
+    }
+
+    void freshCodesReplaceTheOldOnes() {
+        REQUIRE_SERVER();
+        QString why;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+
+        QSignalSpy issued(socket_, &SocketManager::backupCodesIssued);
+        socket_->sendBackupCodeRegenerate(socket_->credentialFor(password_));
+        QTRY_VERIFY_WITH_TIMEOUT(!issued.isEmpty(), 15000);
+        const QStringList fresh = issued.first().at(0).toStringList();
+        QCOMPARE(fresh.size(), synapsys::auth::kBackupCodeCount);
+        for (const QString& code : fresh) QVERIFY(!codes_.contains(code));
+
+        // The old set is gone; the new one works, however a code is typed.
+        QVERIFY(!recoverWithCode(codes_.at(0), QStringLiteral("never set")));
+        const QString recovered = QStringLiteral("recovered by a code");
+        QVERIFY(recoverWithCode(fresh.at(3).toLower().remove(u'-'), recovered));
+        // And only once.
+        QVERIFY(!recoverWithCode(fresh.at(3), QStringLiteral("never set either")));
+
+        password_ = recovered;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        codes_ = fresh;
+    }
+
+    void theRecoveryPhraseSignsForThisServerAccountAndPassword() {
+        REQUIRE_SERVER();
+        QVERIFY(!phrase_.isEmpty());
+
+        QSignalSpy ok(messages_, &MessageController::recoverySuccessful);
+        QSignalSpy failed(messages_, &MessageController::recoveryFailed);
+        const QString recovered = QStringLiteral("recovered by the phrase");
+        socket_->sendSeedPhraseRecoveryRequest(accountId_, phrase_, recovered);
+        QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty() || !failed.isEmpty(), 20000);
+        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().at(0).toString()));
+
+        password_ = recovered;
+        QString why;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+    }
+
+    void anAccountFromBeforeMovesOverOnceAndThenNeverAgain() {
+        REQUIRE_SERVER();
+
+        // Put back the way it was stored before the credential: Argon2 over
+        // the SHA-256 of the password, and no salt.
+        const QByteArray legacy = QCryptographicHash::hash(password_.toUtf8(), QCryptographicHash::Sha256).toHex();
+        char stored[crypto_pwhash_STRBYTES];
+        QVERIFY(crypto_pwhash_str(stored, legacy.constData(), static_cast<unsigned long long>(legacy.size()),
+                                  crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE) == 0);
+        auto putBack = [&] {
+            QString why;
+            server_.query(QStringLiteral("UPDATE users SET hashed_password = '%1', login_salt = NULL, password_scheme = 1 WHERE user_id = %2")
+                              .arg(QString::fromLatin1(stored)).arg(userId_.toULongLong()), &why);
+            return why;
+        };
+
+        // This device has logged in to the account with its credential, so a
+        // server asking for the old hash now is not given it.
+        QCOMPARE(putBack(), QString());
+        QString why;
+        QVERIFY(!login(name_, password_, &why));
+        QVERIFY2(why.contains(QLatin1String("legacyLoginRefused")), qPrintable(why));
+
+        // A device that never did moves the account over, once.
+        QSettings settings;
+        for (const QString& key : settings.allKeys())
+            if (key.startsWith(QLatin1String("auth/boundLogins/"))) settings.remove(key);
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        int scheme = 0;
+        const QString salt = storedSalt(&scheme);
+        QCOMPARE(scheme, 2);
+        QCOMPARE(socket_->sessionCredential(),
+                 synapsys::auth::loginCredential(password_, salt, socket_->currentServerIdentityKey()));
+    }
+};
+
+QTEST_MAIN(TestClientFlows)
+#include "tst_clientflows.moc"

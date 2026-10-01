@@ -89,8 +89,15 @@ synapsys_add_test(tst_filecrypto ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
 # the modules SocketManager.h pulls in.
 find_package(Qt6 REQUIRED COMPONENTS Network Widgets)
 synapsys_add_test(tst_attachmenttransfer ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
-        ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.h)
+        ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.h
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 target_link_libraries(tst_attachmenttransfer PRIVATE Qt6::Network Qt6::Widgets)
+# SocketManager is stubbed here, so its vtable and typeinfo, which come with
+# its moc output, are not built; UBSan's vptr check needs the typeinfo. Off
+# for this test alone, and a no-op in a build without sanitizers.
+if(CMAKE_CXX_FLAGS MATCHES "-fsanitize=[^ ]*undefined")
+    target_compile_options(tst_attachmenttransfer PRIVATE -fno-sanitize=vptr)
+endif()
 synapsys_add_test(tst_linkpreview ${CMAKE_SOURCE_DIR}/src/network/LinkPreviewFetcher.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LinkPreviewFetcher.h
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
@@ -113,10 +120,22 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/utils/Bip39.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/RecoveryDetailsPage.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/RecoveryDetailsPage.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/MembersSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/MembersSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
+        ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.cpp ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.h
+        ${CMAKE_SOURCE_DIR}/src/session/ClientSession.cpp ${CMAKE_SOURCE_DIR}/src/session/ClientSession.h
+        # The recovery form checks account ids the way the vault does.
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
-target_link_libraries(tst_pages PRIVATE Qt6::Widgets)
+target_link_libraries(tst_pages PRIVATE Qt6::Widgets Qt6::Concurrent)
 set_tests_properties(tst_pages PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The built translations, for the tests that read a sentence with a name in it.
+add_dependencies(tst_pages SynapSYS_Client)
 # The audit log section, read with the English strings.
 synapsys_add_test(tst_auditlog
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/AuditLogSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/AuditLogSection.h
@@ -170,11 +189,34 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
 # missing - see tests/support/ServerFixture.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    synapsys_add_test(tst_protocol ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
+    synapsys_add_test(tst_protocol ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp)
     target_link_libraries(tst_protocol PRIVATE Qt6::Network Qt6::Sql)
     target_compile_definitions(tst_protocol PRIVATE
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     set_tests_properties(tst_protocol PROPERTIES TIMEOUT 300)
+
+    # The client's own connection code against a real server: every source
+    # of the application but its entry point, built as the application is.
+    file(GLOB_RECURSE SYNAPSYS_CLIENT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
+    list(FILTER SYNAPSYS_CLIENT_SOURCES EXCLUDE REGEX "/src/main\\.cpp$")
+    # The headers too, so a class declared and moc'd in a header alone is built.
+    file(GLOB_RECURSE SYNAPSYS_CLIENT_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.h")
+    file(GLOB_RECURSE SYNAPSYS_CLIENT_FORMS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.ui")
+    synapsys_add_test(tst_clientflows ${SYNAPSYS_CLIENT_SOURCES} ${SYNAPSYS_CLIENT_HEADERS}
+            ${SYNAPSYS_CLIENT_FORMS} ${CMAKE_SOURCE_DIR}/resources.qrc)
+    target_include_directories(tst_clientflows PRIVATE
+            ${CMAKE_SOURCE_DIR}/src/ui/components
+            ${CMAKE_BINARY_DIR})
+    target_compile_definitions(tst_clientflows PRIVATE SYNAPSYS_VERSION="${PROJECT_VERSION}"
+            SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_link_libraries(tst_clientflows PRIVATE
+            Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex)
+    if(TARGET Qt6::DBus)
+        target_link_libraries(tst_clientflows PRIVATE Qt6::DBus)
+        target_compile_definitions(tst_clientflows PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
+    endif()
+    set_tests_properties(tst_clientflows PROPERTIES TIMEOUT 300)
 else()
     message(STATUS "Qt6 Network/Sql not found - skipping the protocol integration test")
 endif()
@@ -182,7 +224,22 @@ endif()
 synapsys_add_test(tst_dmpeeridentity   ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# What the avatar store keeps, how large, and who may read it.
+synapsys_add_test(tst_avatarstore ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Which received videos are handed to the player, and what it is told they are.
+synapsys_add_test(tst_videosniff)       # header-only
+# Names on one line: controls, separators and invisible characters, cut by code point.
+synapsys_add_test(tst_textsanitize)     # header-only
+target_link_libraries(tst_textsanitize PRIVATE Qt6::Gui)
+# How theme files are read: no QSettings, no @Variant, nothing too large.
+synapsys_add_test(tst_themefile ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.h
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+target_link_libraries(tst_themefile PRIVATE Qt6::Widgets)
+set_tests_properties(tst_themefile PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_secureprotocol)   # header-only
+synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only

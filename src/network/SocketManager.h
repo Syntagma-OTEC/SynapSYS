@@ -58,18 +58,44 @@ namespace synapsys::network {
         ~SocketManager();
 
         /**
-         * @brief Sends a login request.
+         * @brief Sends a login request with a credential already derived.
          * @param username The account name.
-         * @param passwordHash The SHA-256 of the password.
+         * @param credential The login credential; see LoginCredential.h.
          */
-        void sendLogin(const QString& username, const QString& passwordHash);
+        void sendLogin(const QString& username, const QString& credential);
 
         /**
          * @brief Sends a registration request.
+         *
+         * Chooses the account's login salt, derives the credential from the
+         * password under this server's key, and makes the backup codes,
+         * of which the server is sent only the verifiers.
+         *
          * @param username The account name to claim.
-         * @param passwordHash The SHA-256 of the password.
+         * @param password The password, exactly as typed.
          */
-        void sendRegister(const QString& username, const QString& passwordHash);
+        void sendRegister(const QString& username, const QString& password);
+
+        /**
+         * @brief The login credential for @p password on this session's account.
+         *
+         * For the requests a session makes on the current password: a
+         * password change, new backup codes, a new phrase, deleting the account.
+         *
+         * @param password The password, exactly as typed.
+         * @return The credential, or an empty string if there is no session to derive it for.
+         */
+        QString credentialFor(const QString& password) const;
+
+        /**
+         * @brief The credential this session logged in with, for remembering the login.
+         *
+         * While a login is being answered, the one it was made with, so that
+         * it does not matter which hears of the answer first.
+         *
+         * @return It, or an empty string when there is none.
+         */
+        QString sessionCredential() const { return pendingCredential_.isEmpty() ? sessionPasswordHash_ : pendingCredential_; }
 
         /**
          * @brief Encrypts a body and writes it as one frame.
@@ -100,13 +126,26 @@ namespace synapsys::network {
          * @param port Port to connect to.
          * @param action What to do once the handshake completes.
          * @param username The account name, if @p action needs one.
-         * @param passwordHash The SHA-256 of the password, if @p action needs one.
+         * @param password The password as typed, if @p action needs one. It
+         *        is turned into the credential once the server has proved
+         *        which server it is, and wiped then.
          * @param inviteCode The invite code, if registration needs one.
          */
         void connectAndAuthenticate(const QString& serverId, const QString& host, quint16 port,
                              PostHandshakeAction action,
-                             const QString& username = {}, const QString& passwordHash = {},
+                             const QString& username = {}, const QString& password = {},
                              const QString& inviteCode = {});
+
+        /**
+         * @brief Connects and logs in with a credential derived before, as a remembered login does.
+         * @param serverId Stable identifier for the saved-server entry.
+         * @param host Hostname or address to connect to.
+         * @param port Port to connect to.
+         * @param username The account name.
+         * @param credential The login credential.
+         */
+        void connectWithCredential(const QString& serverId, const QString& host, quint16 port,
+                                   const QString& username, const QString& credential);
 
         /** @brief Closes the connection on purpose and stops retrying. */
         void disconnectFromServer();
@@ -123,8 +162,8 @@ namespace synapsys::network {
          * @brief Sends a profile update.
          * @param userId The account being updated.
          * @param username The new display name.
-         * @param currentHash The SHA-256 of the current password.
-         * @param newHash The SHA-256 of the new password, empty to keep it.
+         * @param currentHash The current password's credential; see credentialFor().
+         * @param newHash The new password's credential, empty to keep it.
          * @param email The new email address.
          * @param base64Image The new avatar, empty to keep the current one.
          * @param bio The new bio, or nothing to leave it; empty clears it.
@@ -152,26 +191,30 @@ namespace synapsys::network {
 
         /**
          * @brief Sends a backup-code recovery request.
+         *
+         * The server is sent the code's verifier, not the code; a code of the
+         * older kind, which the server made itself, goes as it is.
+         *
          * @param accountId The account to recover.
          * @param code The backup code the user supplied.
-         * @param newPasswordHash The SHA-256 of the new password.
+         * @param newPassword The new password, exactly as typed.
          */
         void sendBackupCodeRecovery(
             const QString& accountId,
             const QString& code,
-            const QString& newPasswordHash
+            const QString& newPassword
         );
 
         /**
          * @brief Starts seed-phrase recovery by asking for a challenge.
          * @param accountId The account to recover.
          * @param phrase The seed phrase, used to sign the challenge when it arrives.
-         * @param newPasswordHash The SHA-256 of the new password.
+         * @param newPassword The new password, exactly as typed.
          */
         void sendSeedPhraseRecoveryRequest(
             const QString& accountId,
             const QStringList& phrase,
-            const QString& newPasswordHash
+            const QString& newPassword
         );
 
         /**
@@ -202,9 +245,16 @@ namespace synapsys::network {
 
         /**
          * @brief Answers the prompt raised by newServerIdentityDiscovered().
+         *
+         * The answer counts only for the connection that asked: the question
+         * waits for a person, and by the time it is answered that connection
+         * may have dropped, or another may have begun.
+         *
+         * @param serverId The server the question was about.
          * @param trust true to pin the key and continue, false to abort.
+         * @return true if the key was pinned and the handshake goes on.
          */
-        void confirmNewServerIdentity(bool trust);
+        bool confirmNewServerIdentity(const QString& serverId, bool trust);
 
         /**
          * @brief Drops a server's pinned identity key.
@@ -337,12 +387,14 @@ namespace synapsys::network {
         void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
 
         /**
-         * @brief Asks the server for a fresh set of backup codes.
+         * @brief Replaces the account's backup codes with a fresh set made here.
          *
-         * Account self-service: the server wants the current password with
-         * it, since a backup code is one, so a session alone cannot mint one.
+         * The server is sent their verifiers, never the codes, and wants the
+         * current password with them, since a backup code is one, so a
+         * session alone cannot mint one. The codes are emitted through
+         * backupCodesIssued() once the server has taken them.
          *
-         * @param currentHash The SHA-256 of the current password.
+         * @param currentHash The current password's credential; see credentialFor().
          */
         void sendBackupCodeRegenerate(const QString& currentHash);
 
@@ -353,7 +405,7 @@ namespace synapsys::network {
          * be undone. The answer is MAGIC_ACCOUNT_DELETE_RESPONSE; after a
          * success the session is logged out.
          *
-         * @param currentHash The SHA-256 of the current password.
+         * @param currentHash The current password's credential; see credentialFor().
          * @param removeMessages Whether the account's channel messages go too.
          * @param removeMetadata Whether nothing may be kept that names it.
          */
@@ -363,13 +415,14 @@ namespace synapsys::network {
          * @brief Gives the account a new seed phrase and a fresh set of backup codes.
          *
          * Generates the phrase and a random salt here, derives the recovery
-         * keypair, and sends the public half with the salt. The server checks
-         * the password, stores both, and answers with new backup codes; the
-         * phrase is then emitted with them through recoveryProvisioned().
-         * The owner account the server creates on its first run has neither
-         * until this runs; any account can use it to replace its phrase.
+         * keypair, and sends the public half with the salt, and the verifiers
+         * of a fresh set of backup codes. The server checks the password and
+         * stores all of it; the phrase and the codes are then emitted through
+         * recoveryProvisioned(). The owner account the server creates on its
+         * first run has neither until this runs; any account can use it to
+         * replace its phrase.
          *
-         * @param currentHash The SHA-256 of the current password.
+         * @param currentHash The current password's credential; see credentialFor().
          */
         void sendRecoveryProvision(const QString& currentHash);
 
@@ -386,7 +439,7 @@ namespace synapsys::network {
          * @brief A registration completed and the account exists.
          * @param user The new account.
          * @param accountId The user-facing account id.
-         * @param backupCodes The plaintext backup codes, shown once.
+         * @param backupCodes The backup codes made here, shown once.
          * @param mnemonic The seed phrase, shown once.
          */
         void registrationComplete(
@@ -398,10 +451,16 @@ namespace synapsys::network {
 
         /**
          * @brief A new seed phrase and backup codes are in force for this account.
-         * @param backupCodes The plaintext backup codes, shown once.
+         * @param backupCodes The backup codes made here, shown once.
          * @param mnemonic The seed phrase, shown once.
          */
         void recoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic);
+
+        /**
+         * @brief The server has taken a fresh set of backup codes in place of the old.
+         * @param backupCodes The codes made here, shown once.
+         */
+        void backupCodesIssued(const QStringList& backupCodes);
 
         /**
          * @brief The server could not be reached, or dropped before login.
@@ -420,6 +479,16 @@ namespace synapsys::network {
          * @param fingerprint The identity key, formatted for comparison.
          */
         void newServerIdentityDiscovered(const QString& serverId, const QString& serverName, const QString& fingerprint);
+
+        /**
+         * @brief The connection that raised newServerIdentityDiscovered() is gone.
+         *
+         * An answer to the question can no longer pin anything, so it should
+         * be taken down rather than left waiting for one.
+         *
+         * @param serverId The server the question was about.
+         */
+        void serverIdentityQuestionWithdrawn(const QString& serverId);
 
         /**
          * @brief A trusted server presented a different identity key.
@@ -465,10 +534,23 @@ namespace synapsys::network {
 
     private:
         /**
-         * @brief Completes the handshake once the server's ephemeral key arrives.
-         * @param serverEphemeralPub The server's X25519 public key.
+         * @brief Completes the handshake once the server is known and trusted:
+         *        requests may flow, and the pending action is taken.
          */
-        void finishHandshake(const QByteArray& serverEphemeralPub);
+        void finishHandshake();
+
+        /**
+         * @brief Checks who the server says it is, and decides whether to go on.
+         *
+         * The answer to MAGIC_SERVER_INFO_REQUEST, the first frame of the
+         * session. Its signature covers this connection's handshake, so it
+         * also proves that the session key is shared with the holder of the
+         * identity key and nobody in between. Then as before: a pinned key
+         * must match, and a new one is put to the user.
+         *
+         * @param plain The decrypted MAGIC_SERVER_INFO.
+         */
+        void onServerInfo(const QByteArray& plain);
 
         /**
          * @brief Everything connectAndAuthenticate does, minus disarming the retry.
@@ -480,13 +562,40 @@ namespace synapsys::network {
          * @param port Port to connect to.
          * @param action What to do once the handshake completes.
          * @param username The account name, if @p action needs one.
-         * @param passwordHash The SHA-256 of the password, if @p action needs one.
+         * @param password The password as typed, if @p action needs one and there is no @p credential.
+         * @param credential A credential derived before, for a remembered login or a retry.
          * @param inviteCode The invite code, if registration needs one.
          */
         void beginConnection(const QString& serverId, const QString& host, quint16 port,
                              PostHandshakeAction action,
-                             const QString& username, const QString& passwordHash,
-                             const QString& inviteCode);
+                             const QString& username, const QString& password,
+                             const QString& credential, const QString& inviteCode);
+
+        /**
+         * @brief Derives the credential from the salt the server answered with, and logs in.
+         *
+         * An account the server says is still on the SHA-256 of its password
+         * is sent that too, once, unless this device has logged in to it with
+         * its credential before: then the server is asking for something it
+         * no longer needs, and is not given it.
+         *
+         * @param plain The decrypted MAGIC_LOGIN_SALT_RESPONSE.
+         */
+        void onLoginSalt(const QByteArray& plain);
+
+        /**
+         * @brief Where this device notes that it logged in to an account with its credential.
+         * @param identityKey The server's identity key.
+         * @param username The account name.
+         * @return The settings key, which names neither.
+         */
+        static QString boundLoginKey(const QByteArray& identityKey, const QString& username);
+
+        /** @brief Overwrites and empties every pending password, credential and code. */
+        void wipePendingSecrets();
+
+        /** @brief Overwrites and empties the backup codes made for a request in flight. */
+        void wipePendingBackupCodes();
 
         /** @brief Closes and forgets the socket, leaving the retry state alone. */
         void teardownSocket();
@@ -559,13 +668,13 @@ namespace synapsys::network {
         /** @brief Backup code supplied for that recovery. */
         QString pendingBackupCode;
 
-        /** @brief New password hash for that recovery. */
+        /** @brief New password for that recovery, as typed, until the handshake completes. */
         QString pendingBackupNewPassword;
 
         /** @brief Account being recovered by seed phrase. */
         QString    pendingRecoveryAccountId;
 
-        /** @brief New password hash for the seed-phrase recovery. */
+        /** @brief New password for the seed-phrase recovery, as typed, until the challenge arrives. */
         QString    pendingRecoveryNewPassword;
 
         /** @brief Key derived from the seed phrase, used to sign the challenge. */
@@ -580,14 +689,32 @@ namespace synapsys::network {
         /** @brief What to do once the handshake completes. */
         PostHandshakeAction pendingAction = PostHandshakeAction::None;
 
-        /** @brief True once the session key is agreed. */
+        /** @brief True once the session key is agreed, before the server has said who it is. */
+        bool keyAgreed_ = false;
+
+        /** @brief True once the server is known and trusted, and requests may flow. */
         bool handshakeCompleted = false;
 
         /** @brief Account name held until the handshake completes. */
         QString pendingUsername;
 
-        /** @brief Password hash held until the handshake completes. */
-        QString pendingPasswordHash;
+        /** @brief The password as typed, held until it has been turned into a credential. */
+        QString pendingPassword_;
+
+        /** @brief The credential of the login in flight, kept until it is answered. */
+        QString pendingCredential_;
+
+        /** @brief The login salt of the login in flight. */
+        QString pendingLoginSalt_;
+
+        /** @brief The account's login salt, from its login, for credentialFor(). */
+        QString sessionLoginSalt_;
+
+        /** @brief A new credential sent with a password change, kept until it is accepted. */
+        QString pendingNewCredential_;
+
+        /** @brief The backup codes made for a registration, regeneration or provisioning in flight. */
+        QStringList pendingBackupCodes_;
 
         /** @brief Invite code held until the handshake completes. */
         QString pendingInviteCode;
@@ -613,8 +740,9 @@ namespace synapsys::network {
          * @brief One decrypted frame waiting to be handed to MessageController.
          */
         struct PendingFrame {
-            quint32    magic; ///< The frame's protocol identifier.
-            QByteArray body;  ///< Its decrypted body.
+            quint32    magic;      ///< The frame's protocol identifier.
+            QByteArray body;       ///< Its decrypted body.
+            quint64    generation; ///< The connection it came on; see connectionGeneration_.
         };
 
         /**
@@ -627,6 +755,21 @@ namespace synapsys::network {
          */
         QList<PendingFrame> pendingFrames_;
 
+        /** @brief Bytes held in pendingFrames_, against kMaxPendingBytes. */
+        qint64 pendingFrameBytes_ = 0;
+
+        /**
+         * @brief Counts connections; a new one, or the end of one, moves it on.
+         *
+         * A handler can wait in a nested event loop for the user, and the
+         * connection it came on can end meanwhile. Frames left over from it are
+         * dropped instead of being handed on as if the next connection sent them.
+         */
+        quint64 connectionGeneration_ = 0;
+
+        /** @brief A seed-phrase recovery request went out on this connection and its challenge is awaited. */
+        bool awaitingRecoveryChallenge_ = false;
+
         /** @brief A drain is already posted; do not post a second. */
         bool drainScheduled_ = false;
 
@@ -637,8 +780,17 @@ namespace synapsys::network {
          * @brief Queues a decoded frame and schedules a drain if needed.
          * @param magic The frame's protocol identifier.
          * @param body Its decrypted body.
+         * @return false if the queue is full, and the connection has to end.
          */
-        void queueFrame(quint32 magic, const QByteArray& body);
+        bool queueFrame(quint32 magic, const QByteArray& body);
+
+        /**
+         * @brief Forgets a trust question still waiting for its answer.
+         *
+         * Called whenever the connection that asked it ends, so a late "trust"
+         * cannot pin a key on a connection that is no longer there.
+         */
+        void abandonIdentityQuestion();
 
         /** @brief Hands queued frames to MessageController, in order. */
         void drainPendingFrames();
@@ -652,7 +804,7 @@ namespace synapsys::network {
         /** @brief Our handshake nonce, checked against the server's reply. */
         QByteArray clientNonce;
 
-        /** @brief The server's ephemeral key, held while the user confirms its identity. */
+        /** @brief The server's ephemeral key, for the transcript its signature covers. */
         QByteArray pendingServerEphemeralPub;
 
         /** @brief The server's identity key, held while the user confirms it. */

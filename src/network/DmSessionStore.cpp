@@ -95,7 +95,7 @@ QStringList DmSessionStore::peers(const QString& ownAccountId) {
 }
 
 QString DmSessionStore::pathFor(const QString& ownAccountId, const QString& peerUserId) {
-    return LocalVault::dataDir() + "/dm_session_" + ownAccountId + "_" + peerUserId + ".json";
+    return LocalVault::accountFile(QStringLiteral("dm_session_"), ownAccountId, peerUserId);
 }
 
 } // namespace synapsys::network

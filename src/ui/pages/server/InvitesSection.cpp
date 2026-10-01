@@ -2,6 +2,7 @@
 
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/PlainText.h"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -123,7 +124,8 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     shownLayout->setSpacing(8);
     auto* codeRow = new QHBoxLayout;
     codeRow->setSpacing(10);
-    code_ = new QLabel(shown);
+    // The code is the server's text: shown as it is, never as markup.
+    code_ = synapsys::ui::plainLabel(new QLabel(shown));
     code_->setObjectName("inviteCode");
     code_->setFont(monospace(1.6));
     code_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -134,7 +136,7 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     codeRow->addWidget(code_, 1);
     codeRow->addWidget(copy_);
     shownLayout->addLayout(codeRow);
-    expires_ = new QLabel(shown);
+    expires_ = synapsys::ui::plainLabel(new QLabel(shown));
     expires_->setObjectName("memberNote");
     shownLayout->addWidget(expires_);
     latest_->addWidget(shown);
@@ -187,11 +189,11 @@ void InvitesSection::addEarlier(const QString& code, const QString& expires) {
     auto* h = new QHBoxLayout(row);
     h->setContentsMargins(10, 6, 6, 6);
     h->setSpacing(10);
-    auto* codeLabel = new QLabel(code, row);
+    auto* codeLabel = synapsys::ui::plainLabel(new QLabel(code, row));
     codeLabel->setObjectName("inviteRowCode");
     codeLabel->setFont(monospace(1.0));
     codeLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    auto* expiresLabel = new QLabel(expires, row);
+    auto* expiresLabel = synapsys::ui::plainLabel(new QLabel(expires, row));
     expiresLabel->setObjectName("memberNote");
     auto* copy = new QPushButton(tr("button.copy"), row);
     copy->setProperty("class", "chip");

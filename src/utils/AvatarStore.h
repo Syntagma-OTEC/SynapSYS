@@ -22,7 +22,7 @@
 #pragma once
 
 #include <QByteArray>
-#include <QHash>
+#include <QCache>
 #include <QSet>
 #include <QString>
 
@@ -55,13 +55,22 @@ namespace synapsys::utils {
          * @brief Records an image under its hash.
          *
          * Verifies the content against the name before writing, so a corrupted
-         * transfer is not stored and served as genuine from then on.
+         * transfer is not stored and served as genuine from then on, and
+         * refuses anything larger than the server lets anyone upload.
          *
          * @param hash The image's content hash.
          * @param base64 The image to store.
-         * @return false if the content did not match the name.
+         * @return false if the content did not match the name, or is too large.
          */
         bool put(const QString& hash, const QString& base64);
+
+        /**
+         * @brief The largest image taken, as base64.
+         *
+         * The banner's limit on the server (768 KiB of base64), the larger of
+         * the two kinds of picture that come through here; an avatar's is 256 KiB.
+         */
+        static constexpr qsizetype kMaxEntryBase64 = 768 * 1024;
 
         /**
          * @brief Which of these hashes this store cannot answer.
@@ -83,21 +92,37 @@ namespace synapsys::utils {
         /**
          * @brief Deletes the oldest files once the directory exceeds kMaxBytes.
          *
-         * Runs once per session; the cost of pruning something still wanted is
-         * one refetch.
+         * Runs on first use and again whenever a write takes the running total
+         * over the budget; the cost of pruning something still wanted is one
+         * refetch.
          *
          * @param dir The directory to prune.
          */
         void pruneToBudget(const QString& dir);
 
+        /**
+         * @brief Notes a hash as not held, within kMaxKnownAbsent.
+         * @param hash The hash.
+         */
+        void rememberAbsent(const QString& hash);
+
         /** @brief Disk budget for the whole directory, in bytes. */
         static constexpr qint64 kMaxBytes = 64 * 1024 * 1024;
 
-        /** @brief Images already read this session, by hash. */
-        QHash<QString, QString> memory_;
+        /** @brief Memory budget for images held after reading, in base64 characters. */
+        static constexpr qsizetype kMaxMemoryChars = 32 * 1024 * 1024;
+
+        /** @brief Most hashes remembered as absent before the list starts over. */
+        static constexpr qsizetype kMaxKnownAbsent = 8192;
+
+        /** @brief Images already read this session, by hash; the least recently used go first. */
+        QCache<QString, QString> memory_{kMaxMemoryChars};
 
         /** @brief Hashes known not to be on disk, so they are not restatted. */
         QSet<QString>           knownAbsent_;
+
+        /** @brief What the directory holds, in bytes, as of the last prune and every write since. */
+        qint64                  diskBytes_ = 0;
 
         /** @brief The avatar directory, resolved on first use. */
         QString                 dir_;

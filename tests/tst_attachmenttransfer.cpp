@@ -246,6 +246,48 @@ private slots:
         QCOMPARE(f.readAll(), blob);
     }
 
+    void aChunkAnsweredTwiceCountsOnce() {
+        // To disk: the server answers chunk 2 twice and never sends chunk 1.
+        // The download is not complete, so nothing is saved, and nothing that
+        // relies on it being whole (the release of a DM's server copy) follows.
+        AttachmentTransfer t(nullptr);
+        QSignalSpy saved(&t, &AttachmentTransfer::fetchSaved);
+        QTemporaryDir dir;
+        const QByteArray blob = blobOf(3 * kChunk + 5);
+        const QString id(32, QLatin1Char('d'));
+        t.fetchToFile(id, dir.filePath(QStringLiteral("blob")), blob.size());
+        auto answer = [&](int i) {
+            t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", i}, {"chunkCount", 4},
+                {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
+        };
+        take(MAGIC_ATTACH_FETCH);
+        answer(0);
+        answer(2);
+        answer(2);
+        answer(3);
+        QVERIFY(saved.isEmpty());
+        QVERIFY(t.isFetching(id));
+        answer(1);
+        QCOMPARE(saved.size(), 1);
+
+        // In memory, the same.
+        QSignalSpy finished(&t, &AttachmentTransfer::fetchFinished);
+        const QString other(32, QLatin1Char('f'));
+        t.fetch(other);
+        auto inMemory = [&](int i) {
+            t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", other}, {"index", i}, {"chunkCount", 4},
+                {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
+        };
+        inMemory(0);
+        inMemory(3);
+        inMemory(3);
+        inMemory(2);
+        QVERIFY(finished.isEmpty());
+        inMemory(1);
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(finished[0][1].toByteArray(), blob);
+    }
+
     void aDownloadToDiskIsHeldToWhatTheMessageSaid() {
         AttachmentTransfer t(nullptr);
         QSignalSpy failed(&t, &AttachmentTransfer::fetchFailed);

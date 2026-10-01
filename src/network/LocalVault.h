@@ -37,6 +37,7 @@
 
 #include <QByteArray>
 #include <QJsonObject>
+#include <QDir>
 #include <QString>
 #include <QStringList>
 
@@ -76,9 +77,9 @@ namespace synapsys::network {
          * open (see @ref Unlocked::reset).
          *
          * @param accountId The account whose vault to open.
-         * @param storageSecret The account's storage secret, the SHA-256 of the
-         *        password that the server also holds. Derived in exactly one
-         *        place, AuthController::storageSecretFor().
+         * @param storageSecret The account's storage secret, derived from the
+         *        password under a domain of its own, which the server never
+         *        sees; see storageSecretFor() in AuthUtils.h.
          * @return The master key, and whether anything had to be discarded.
          * @throws std::runtime_error only on I/O or Argon2 failure; a wrong
          *         secret sets the old material aside and starts a fresh vault
@@ -112,13 +113,43 @@ namespace synapsys::network {
          */
         static bool exists(const QString& accountId);
 
+        /**
+         * @brief What a vault records of the server it belongs to.
+         *
+         * The account id that names a vault is the server's to choose, so a
+         * server could name an account of another server's. A vault records
+         * the server it was opened for, and is opened, or set aside when it
+         * will not open, only for that one.
+         *
+         * @param serverIdentityKey The server's pinned identity key.
+         * @return 32 hex characters; empty for a key of the wrong length.
+         */
+        static QString serverTag(const QByteArray& serverIdentityKey);
+
+        /**
+         * @brief The server this account's vault belongs to.
+         * @param accountId The account.
+         * @return Its serverTag(), or empty if the vault records none or there is no vault.
+         */
+        static QString boundServer(const QString& accountId);
+
+        /**
+         * @brief Records the server this account's vault belongs to.
+         * @param accountId The account.
+         * @param tag The server's serverTag().
+         * @throws std::runtime_error if there is no vault, or it cannot be written.
+         */
+        static void bindToServer(const QString& accountId, const QString& tag);
+
         // --- Backup-code wraps ---------------------------------------------------
 
         /**
          * @brief Derives the wrapping secret for one backup code.
          *
-         * Trims and upper-cases the code exactly as RecoveryForm does before
-         * sending it, and is domain-separated from every other use of the code.
+         * Reads a code of the current kind however it was typed, as
+         * synapsys::auth::normalizedBackupCode() does, and one of the older
+         * kind trimmed and upper-cased, as its wraps were made. Domain-separated
+         * from every other use of the code, the verifier the server holds included.
          *
          * @param code One backup code, as the user typed it.
          * @return The secret that wraps the master key for that code.
@@ -189,14 +220,47 @@ namespace synapsys::network {
         static int setAside(const QString& accountId);
 
         /**
-         * @brief Whether an account id is safe to name files with.
+         * @brief Whether a string is an account id as the server makes them.
          *
-         * Letters, digits, "-" and "_" only, 64 at most: the id names files
-         * here, so nothing a path could read otherwise is ever used as one.
+         * Exactly 32 hex digits. The server hands it out, and it becomes part
+         * of file names, name filters and folders that get deleted here.
          *
-         * @param accountId The id, as the server gave it.
+         * @param accountId The id.
+         * @return true if it is shaped like one.
          */
         static bool isAccountId(const QString& accountId);
+
+        /**
+         * @brief Whether a string is a user id as the server sends them: decimal digits.
+         * @param userId The id.
+         * @return true if it is shaped like one.
+         */
+        static bool isPeerId(const QString& userId);
+
+        /**
+         * @brief A file of an account's under the data directory.
+         * @param prefix What the name starts with, as "dm_vault_".
+         * @param accountId The account; see isAccountId().
+         * @param peerUserId The peer, for files kept per conversation; null for none.
+         * @return The path, or empty when either id is not shaped like one.
+         */
+        static QString accountFile(const QString& prefix, const QString& accountId,
+                                   const QString& peerUserId = QString());
+
+        /**
+         * @brief A folder of an account's under the data directory.
+         * @param sub The folder it is in, as "gifs".
+         * @param accountId The account; see isAccountId().
+         * @return The path, or empty when the id is not shaped like one.
+         */
+        static QString accountFolder(const QString& sub, const QString& accountId);
+
+        /**
+         * @brief Whether a folder is inside the data directory, resolved.
+         * @param dir The folder, which must exist.
+         * @return false for anything outside it, or for the directory itself.
+         */
+        static bool insideDataDir(const QDir& dir);
 
         // --- The envelope every store shares ------------------------------------
 
@@ -307,15 +371,22 @@ namespace synapsys::network {
         static QStringList storeFilesFor(const QString& accountId);
 
         /**
-         * @brief Re-seals pre-vault files under @p masterKey, discarding the
-         *        ones @p storageSecret does not open.
+         * @brief Re-seals pre-vault files under @p masterKey, setting aside the
+         *        ones none of @p secrets opens.
+         *
+         * Every secret is tried on every file before the file is given up on:
+         * one sealed under the legacy secret is not lost to having been tried
+         * with the current one first. A file nothing opens is renamed out of
+         * the way under a dated ".unreadable-" suffix, as setAside() does, not
+         * deleted.
+         *
          * @param accountId The account whose files to migrate.
-         * @param storageSecret The secret the old files were sealed under.
+         * @param secrets The secrets the old files may be sealed under, in the order to try them.
          * @param masterKey The key to re-seal them under.
-         * @return How many were discarded.
+         * @return How many were set aside.
          */
         static int migrateLegacyFiles(const QString& accountId,
-                                      const QString& storageSecret,
+                                      const QStringList& secrets,
                                       const QByteArray& masterKey);
 
         /**

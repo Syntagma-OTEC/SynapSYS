@@ -89,6 +89,10 @@ private:
     QWidget*     roleChips_     = nullptr;
     QPushButton* btnAddRole_    = nullptr;
     QMenu*       addRoleMenu_   = nullptr;
+
+    /** @brief The add-role menu was left as it was while open, and is rebuilt once it closes. */
+    bool addRoleMenuStale_ = false;
+
     QWidget*     modSection_    = nullptr;
     QWidget*     dangerSection_ = nullptr;
 

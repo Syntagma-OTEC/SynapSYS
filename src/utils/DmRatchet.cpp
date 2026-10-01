@@ -1,5 +1,7 @@
 #include "DmRatchet.h"
 
+#include <QSet>
+
 #include <sodium.h>
 
 #include <QJsonArray>
@@ -46,19 +48,29 @@ void DmRatchet::kdfChainKey(const QByteArray& chainKey,
     const unsigned char messageConstant = 0x01;
     const unsigned char chainConstant   = 0x02;
 
+    // A key of any other length would have HMAC read past it: an empty one,
+    // as an initiator has before the first reply, reads whatever happens to
+    // sit at the empty array's address, which is the same on every install.
+    if (chainKey.size() != crypto_auth_hmacsha256_KEYBYTES)
+        throw std::runtime_error("DmRatchet: chain key of the wrong length");
+    // A copy, since the next chain key is often written over the one it is
+    // derived from.
+    QByteArray key(chainKey.constData(), chainKey.size());
+
     outMessageKey.resize(crypto_auth_hmacsha256_BYTES);
     crypto_auth_hmacsha256(
         reinterpret_cast<unsigned char*>(outMessageKey.data()),
         &messageConstant, 1,
-        reinterpret_cast<const unsigned char*>(chainKey.constData())
+        reinterpret_cast<const unsigned char*>(key.constData())
     );
 
     outNextChainKey.resize(crypto_auth_hmacsha256_BYTES);
     crypto_auth_hmacsha256(
         reinterpret_cast<unsigned char*>(outNextChainKey.data()),
         &chainConstant, 1,
-        reinterpret_cast<const unsigned char*>(chainKey.constData())
+        reinterpret_cast<const unsigned char*>(key.constData())
     );
+    sodium_memzero(key.data(), static_cast<size_t>(key.size()));
 }
 
 QByteArray DmRatchet::dh(const QByteArray& privateKey, const QByteArray& publicKey) {
@@ -146,12 +158,23 @@ void DmRatchet::skipMessageKeys(State& state, quint32 until) {
         throw std::runtime_error("DmRatchet: header skips too many messages");
 
     while (state.receiveCount < until) {
-        if (state.skipped.size() >= kMaxSkippedKeys)
-            throw std::runtime_error("DmRatchet: too many undelivered message keys held");
+        // Full: the oldest makes room. A message that has not come in this
+        // long most likely never will; holding on to it would leave every
+        // later gap impossible to cross.
+        while (state.skipped.size() >= kMaxSkippedKeys) {
+            const QString oldest = state.skippedOrder.isEmpty() ? state.skipped.constBegin().key()
+                                                                : state.skippedOrder.takeFirst();
+            auto it = state.skipped.find(oldest);
+            if (it == state.skipped.end()) continue;
+            sodium_memzero(it.value().data(), static_cast<size_t>(it.value().size()));
+            state.skipped.erase(it);
+        }
 
         QByteArray messageKey;
         kdfChainKey(state.receiveChainKey, state.receiveChainKey, messageKey);
-        state.skipped.insert(skippedKeyFor(state.receivePublicKey, state.receiveCount), messageKey);
+        const QString id = skippedKeyFor(state.receivePublicKey, state.receiveCount);
+        state.skipped.insert(id, messageKey);
+        state.skippedOrder.append(id);
         ++state.receiveCount;
     }
 }
@@ -188,6 +211,13 @@ QByteArray DmRatchet::receivingKey(State& state, const Header& header) {
         stepDhRatchet(state, header);
     }
 
+    // A message that names the ratchet key already held, before any chain
+    // was received on it, has nothing to be decrypted with. The initiator is
+    // in exactly that state until the first reply, and the key it holds is
+    // the peer's signed prekey, which anyone can name.
+    if (state.receiveChainKey.size() != crypto_auth_hmacsha256_KEYBYTES)
+        throw std::runtime_error("DmRatchet: no receiving chain for this ratchet key yet");
+
     skipMessageKeys(state, header.messageNumber);
 
     QByteArray messageKey;
@@ -197,7 +227,12 @@ QByteArray DmRatchet::receivingKey(State& state, const Header& header) {
 }
 
 void DmRatchet::consumeSkipped(State& state, const Header& header) {
-    state.skipped.remove(skippedKeyFor(header.ratchetPublicKey, header.messageNumber));
+    const QString id = skippedKeyFor(header.ratchetPublicKey, header.messageNumber);
+    auto it = state.skipped.find(id);
+    if (it == state.skipped.end()) return;
+    sodium_memzero(it.value().data(), static_cast<size_t>(it.value().size()));
+    state.skipped.erase(it);
+    state.skippedOrder.removeOne(id);
 }
 
 QJsonObject DmRatchet::toJson(const State& state) {
@@ -212,13 +247,20 @@ QJsonObject DmRatchet::toJson(const State& state) {
     obj["receiveCount"]      = QString::number(state.receiveCount);
     obj["previousSendCount"] = QString::number(state.previousSendCount);
 
+    // Oldest first, so the order they are pushed out in survives a restart.
     QJsonArray skipped;
-    for (auto it = state.skipped.constBegin(); it != state.skipped.constEnd(); ++it) {
+    QSet<QString> written;
+    auto write = [&](const QString& id) {
+        const auto it = state.skipped.constFind(id);
+        if (it == state.skipped.constEnd() || written.contains(id)) return;
         QJsonObject entry;
-        entry["id"]  = it.key();
+        entry["id"]  = id;
         entry["key"] = QString::fromLatin1(b64(it.value()));
         skipped.append(entry);
-    }
+        written.insert(id);
+    };
+    for (const QString& id : state.skippedOrder) write(id);
+    for (auto it = state.skipped.constBegin(); it != state.skipped.constEnd(); ++it) write(it.key());
     obj["skipped"] = skipped;
 
     return obj;
@@ -238,7 +280,10 @@ DmRatchet::State DmRatchet::fromJson(const QJsonObject& obj) {
 
     for (const QJsonValue& v : obj["skipped"].toArray()) {
         const QJsonObject entry = v.toObject();
-        state.skipped.insert(entry["id"].toString(), unb64(entry["key"].toString()));
+        const QString id = entry["id"].toString();
+        if (state.skipped.contains(id)) continue;
+        state.skipped.insert(id, unb64(entry["key"].toString()));
+        state.skippedOrder.append(id);
     }
 
     return state;

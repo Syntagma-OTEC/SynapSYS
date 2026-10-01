@@ -23,6 +23,7 @@
 #include <stdexcept>
 #include <sodium.h>
 
+#include "src/utils/LoginCredential.h"
 #include "src/network/LocalVault.h"
 #include "src/network/DmSessionStore.h"
 #include "src/utils/DmRatchet.h"
@@ -31,8 +32,8 @@ using synapsys::network::LocalVault;
 using synapsys::network::DmSessionStore;
 
 namespace {
-    const QString kAccount = QStringLiteral("acct-1");
-    const QString kPeer    = QStringLiteral("peer-7");
+    const QString kAccount = QStringLiteral("A1B2C3D4E5F60718293A4B5C6D7E8F90");
+    const QString kPeer    = QStringLiteral("7007");
     const QString kSecret  = QStringLiteral("secret-a");
     const QString kSecret2 = QStringLiteral("secret-b");
     const QString kSecret3 = QStringLiteral("secret-c");
@@ -125,6 +126,8 @@ private slots:
     void passwordChangeKeepsStoresReadable();
 
     void backupCodeSecretIsNormalisedAndSeparated();
+    void aCurrentBackupCodeOpensItsWrapHoweverItIsTyped();
+    void aVaultRecordsTheServerItBelongsTo();
     void backupCodeRecoveryKeepsStoresReadable();
     void backupCodeWrapsSurviveAPasswordChange();
     void aUsedBackupCodeStopsWorking();
@@ -136,9 +139,11 @@ private slots:
     void aSessionFromBeforeHistorySwitchingKeepsItsMode();
 
     void migratesLegacyStoreFiles();
+    void legacyFilesTryEverySecretBeforeGivingUp();
     void discardsLegacyFilesSealedUnderALostSecret();
     void unopenableVaultResetsAndReportsIt();
     void anAccountIdThatCouldBeAPathIsRefused();
+    void purgeTouchesNothingOutsideTheDataDirectory();
 
 private:
     static void wipeAccountFiles();
@@ -175,6 +180,32 @@ void TestLocalVault::anAccountIdThatCouldBeAPathIsRefused() {
     QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QString(), kSecret));
     QVERIFY(LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF")));
     QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF.json")));
+    // Nothing that a path, a name filter or a folder walk could take apart.
+    QVERIFY(!LocalVault::isAccountId(QStringLiteral("*")));
+    QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDE?")));
+    QVERIFY(!LocalVault::isAccountId(QStringLiteral("../../../../../../../../../../..")));
+    QVERIFY(LocalVault::accountFile(QStringLiteral("dm_vault_"), QStringLiteral("..")).isEmpty());
+    QVERIFY(LocalVault::accountFile(QStringLiteral("dm_session_"), kAccount, QStringLiteral("../x")).isEmpty());
+    QVERIFY(LocalVault::accountFolder(QStringLiteral("gifs"), QStringLiteral("../..")).isEmpty());
+}
+
+void TestLocalVault::purgeTouchesNothingOutsideTheDataDirectory() {
+    // A folder beside the data directory, and an account id that would climb
+    // out to it: the purge removes nothing, wherever the id points.
+    const QString data = LocalVault::dataDir();
+    QDir().mkpath(data + QStringLiteral("/attachments/dm"));
+    const QString outside = QFileInfo(data).absolutePath() + QStringLiteral("/purge-target");
+    QDir().mkpath(outside);
+    QFile marker(outside + QStringLiteral("/keep.txt"));
+    QVERIFY(marker.open(QIODevice::WriteOnly));
+    marker.write("still here");
+    marker.close();
+    const QString climbing = QStringLiteral("../../") + QFileInfo(outside).fileName();
+    QCOMPARE(LocalVault::purge(climbing), 0);
+    QCOMPARE(LocalVault::purge(QStringLiteral("*")), 0);
+    QCOMPARE(LocalVault::setAside(climbing), 0);
+    QVERIFY(QFile::exists(outside + QStringLiteral("/keep.txt")));
+    QDir(outside).removeRecursively();
 }
 
 // --- The envelope ---
@@ -292,6 +323,45 @@ void TestLocalVault::backupCodeSecretIsNormalisedAndSeparated() {
     QVERIFY(canonical != QString::fromLatin1(
         QCryptographicHash::hash(QByteArrayLiteral("ABCDE-FGHIJ"),
                                  QCryptographicHash::Sha256).toHex()));
+}
+
+void TestLocalVault::aVaultRecordsTheServerItBelongsTo() {
+    const QByteArray serverA(crypto_sign_PUBLICKEYBYTES, '\x0a'), serverB(crypto_sign_PUBLICKEYBYTES, '\x0b');
+    const QString tagA = LocalVault::serverTag(serverA);
+    QCOMPARE(tagA.size(), 32);
+    QVERIFY(tagA != LocalVault::serverTag(serverB));
+    QVERIFY(LocalVault::serverTag(QByteArray(31, '\x0a')).isEmpty());
+
+    LocalVault::unlock(kAccount, kSecret);
+    QVERIFY(LocalVault::boundServer(kAccount).isEmpty());          // from before servers were recorded
+    LocalVault::bindToServer(kAccount, tagA);
+    QCOMPARE(LocalVault::boundServer(kAccount), tagA);
+    // Still opens as before: the record is beside the wraps, not in them.
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret).reset, false);
+    QCOMPARE(LocalVault::boundServer(kAccount), tagA);
+    // No vault, nothing to bind.
+    QVERIFY(LocalVault::boundServer(QStringLiteral("00000000000000000000000000000000")).isEmpty());
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::bindToServer(QStringLiteral("00000000000000000000000000000000"), tagA));
+}
+
+void TestLocalVault::aCurrentBackupCodeOpensItsWrapHoweverItIsTyped() {
+    // Codes made on this device are read the way the server reads their
+    // verifiers: case, spaces and dashes aside, O as 0, I and L as 1.
+    const QString shown = QStringLiteral("7K2M-Q9XB-41TZ");
+    const QString canonical = LocalVault::backupCodeSecret(shown);
+    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7k2m q9xb 41tz")), canonical);
+    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7K2MQ9XB4ITZ")), canonical);
+    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7K2M-Q9XB-4LTZ")), canonical);
+
+    // Not the verifier the server holds: what the server is sent never opens the vault.
+    QVERIFY(canonical != synapsys::auth::backupCodeVerifier(shown));
+
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret).masterKey;
+    QStringList codes = synapsys::auth::newBackupCodes();
+    LocalVault::setBackupCodeWraps(kAccount, masterKey, codes);
+    LocalVault::recoverWithBackupCode(kAccount, codes.at(5).toLower().remove(u'-'), kSecret2);
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret2).masterKey, masterKey);
+    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), synapsys::auth::kBackupCodeCount - 1);
 }
 
 void TestLocalVault::backupCodeRecoveryKeepsStoresReadable() {
@@ -477,6 +547,25 @@ void TestLocalVault::discardsLegacyFilesSealedUnderALostSecret() {
     QCOMPARE(unlocked.reset, false);      // the vault itself was fine, it just did not exist yet
     QCOMPARE(unlocked.discarded, 1);
     QVERIFY(!QFile::exists(path));
+    // Set aside, not deleted: still sealed, for whoever has that password.
+    const QStringList aside = QDir(LocalVault::dataDir()).entryList(
+        { QStringLiteral("dm_session_%1_%2.json.unreadable-*").arg(kAccount, kPeer) }, QDir::Files);
+    QCOMPARE(aside.size(), 1);
+}
+
+void TestLocalVault::legacyFilesTryEverySecretBeforeGivingUp() {
+    // One file under the current secret and one under the legacy one: the
+    // second is not lost to having been tried with the first secret first.
+    const QString current = LocalVault::dataDir() + "/dm_identity_" + kAccount + ".json";
+    const QString legacy = LocalVault::dataDir() + "/dm_prekeys_" + kAccount + ".json";
+    LocalVault::writeJsonAtomically(current, legacySeal(kSecret, QByteArrayLiteral("current-part")));
+    LocalVault::writeJsonAtomically(legacy, legacySeal(kSecret2, QByteArrayLiteral("legacy-part")));
+
+    const auto unlocked = LocalVault::unlock(kAccount, kSecret, kSecret2);
+    QCOMPARE(unlocked.reset, false);
+    QCOMPARE(unlocked.discarded, 0);
+    QCOMPARE(LocalVault::open(unlocked.masterKey, readFile(current)), QByteArrayLiteral("current-part"));
+    QCOMPARE(LocalVault::open(unlocked.masterKey, readFile(legacy)), QByteArrayLiteral("legacy-part"));
 }
 
 void TestLocalVault::unopenableVaultResetsAndReportsIt() {

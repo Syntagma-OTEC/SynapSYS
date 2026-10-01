@@ -2,6 +2,8 @@
 #include "LoginFields.h"
 
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/PlainText.h"
+#include "src/network/LocalVault.h"
 #include "src/utils/Bip39.h"
 
 #include <QButtonGroup>
@@ -27,7 +29,7 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     heading_ = new QLabel(this);
     heading_->setObjectName("loginHeading");
     heading_->setAlignment(Qt::AlignCenter);
-    subtitle_ = new QLabel(this);
+    subtitle_ = synapsys::ui::plainLabel(new QLabel(this));
     subtitle_->setObjectName("loginSubtitle");
     subtitle_->setAlignment(Qt::AlignCenter);
     subtitle_->setWordWrap(true);
@@ -55,7 +57,17 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
 
     account_ = new QLineEdit(this);
     accountLabel_ = fieldLabel(QString(), this);
-    addField(v, accountLabel_, account_);
+    v->addWidget(accountLabel_);
+    v->addWidget(account_);
+    accountLabel_->setBuddy(account_);
+    accountError_ = synapsys::ui::plainLabel(new QLabel(this));
+    accountError_->setObjectName("fieldError");
+    accountError_->setWordWrap(true);
+    accountError_->hide();
+    v->addWidget(accountError_);
+    v->addSpacing(10);
+    // Typing again is fixing it; the error goes until the next try.
+    connect(account_, &QLineEdit::textEdited, accountError_, &QWidget::hide);
 
     // One method's fields shown at a time, the other hidden rather than
     // stacked, so the shorter one is not stretched to the taller's height.
@@ -126,6 +138,7 @@ void RecoveryForm::clear() {
     // setText() rather than clear(), which leaves the text in the undo history.
     for (QLineEdit* field : { account_, code_, newPassword_, confirm_ }) field->setText(QString());
     phrase_->clear();
+    accountError_->hide();
 }
 
 void RecoveryForm::focusFirst() {
@@ -151,6 +164,15 @@ void RecoveryForm::submit() {
         warn(tr("label.missingFieldsTitle"), tr("errorMsg.missingFields"));
         return;
     }
+    // Checked here, beside the field: the server would only refuse it, and
+    // the id also names files on this machine once the account is back.
+    if (!synapsys::network::LocalVault::isAccountId(accountId)) {
+        accountError_->setText(tr("errorMsg.invalidAccountId"));
+        accountError_->show();
+        account_->setFocus(Qt::OtherFocusReason);
+        return;
+    }
+    accountError_->hide();
     if (newPassword != confirmed) {
         warn(tr("label.passwordMismatchTitle"), tr("errorMsg.passwordMismatch"));
         return;
@@ -173,6 +195,7 @@ void RecoveryForm::retranslate() {
     byCode_->setText(tr("label.tabBackupCode"));
     byPhrase_->setText(tr("label.tabSeedPhrase"));
     accountLabel_->setText(tr("label.accountIdInput"));
+    if (accountError_->isVisibleTo(this)) accountError_->setText(tr("errorMsg.invalidAccountId"));
     account_->setPlaceholderText(tr("placeholder.accountId"));
     codeLabel_->setText(tr("label.backupCodeInput"));
     code_->setPlaceholderText(tr("placeholder.backupCode"));

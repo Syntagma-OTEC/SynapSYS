@@ -8,6 +8,7 @@
 #include <QApplication>
 #include <QPainter>
 #include "src/utils/MessageMarkup.h"
+#include "src/ui/PlainText.h"
 #include <cmath>
 #include <QAbstractItemView>
 #include <QHelpEvent>
@@ -471,11 +472,12 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             } else if (cards[i].poster.contains(event->pos())) {
                 tip = tr("tooltip.playVideo");
             }
-            QToolTip::showText(event->globalPos(), tip, view);
+            QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tip), view);
             return true;
         }
         if (previewCardRect(rowOption.rect, index).contains(event->pos())) {
-            QToolTip::showText(event->globalPos(), index.data(UiMessageModel::LinkPreviewRole).toMap().value(QStringLiteral("url")).toString(), view);
+            QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(
+                index.data(UiMessageModel::LinkPreviewRole).toMap().value(QStringLiteral("url")).toString()), view);
             return true;
         }
         CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect));
@@ -483,7 +485,8 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         if (!link.href.isEmpty()) {
             // A channel link's address means nothing to a person; its name says it all.
             const bool channel = link.href.startsWith(QLatin1String(MessageDocument::kChannelLinkScheme));
-            QToolTip::showText(event->globalPos(), channel ? tr("tooltip.openChannel") : link.href, view);
+            // The address is the author's text: shown as it is, never as markup.
+            QToolTip::showText(event->globalPos(), channel ? tr("tooltip.openChannel") : synapsys::ui::plainToolTip(link.href), view);
             return true;
         }
     }

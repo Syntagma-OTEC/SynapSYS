@@ -10,8 +10,11 @@
 #include <QPointer>
 #include <QWidget>
 
+#include <functional>
+
 #include "IUserPrompts.h"
 
+class QDialog;
 class QMessageBox;
 
 namespace synapsys::ui {
@@ -77,6 +80,9 @@ public:
     bool confirmNewServerIdentity(const QString& serverName,
                                   const QString& fingerprint) override;
 
+    /** @brief Takes down the trust question if one is up; it answers no. */
+    void withdrawServerIdentityQuestion() override;
+
     /**
      * @brief Asks whether to accept an incoming DM request.
      * @param peerDisplayName Requesting user's display name.
@@ -102,13 +108,20 @@ private:
 
     /**
      * @brief Shows a question and waits for its answer.
-     * @param box The question; deleted with its overlay.
-     * @return The button it was answered with, as QMessageBox reports it; 0 when dismissed or not shown.
+     * @param dialog The question; deleted with its overlay.
+     * @param wire Connects whatever reads the answer, given the object to use as
+     *        the connections' context: it lives exactly as long as the wait, so
+     *        nothing connected through it can outlive the caller's frame.
+     * @return What the dialog finished with: the button for a QMessageBox, Accepted
+     *         or Rejected otherwise; 0 when dismissed or not shown.
      */
-    int ask(QMessageBox* box);
+    int ask(QDialog* dialog, const std::function<void(QObject* context)>& wire = {});
 
     /** @brief The main window, held weakly so teardown cannot dangle it. */
     QPointer<QWidget> parent_;
+
+    /** @brief The trust question while it is up, so it can be withdrawn. */
+    QPointer<QDialog> identityQuestion_;
 };
 
 } // namespace synapsys::ui

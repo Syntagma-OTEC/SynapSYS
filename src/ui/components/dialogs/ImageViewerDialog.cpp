@@ -4,6 +4,7 @@
 #include "src/utils/ImagePrep.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/PlainText.h"
 
 #include <QApplication>
 #include <QBuffer>
@@ -172,10 +173,11 @@ ImageViewerDialog::ImageViewerDialog(const QVector<Attachment>& images, int star
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(tr("title.imageViewer"));
 
-    title_ = new QLabel(this);
+    // The name is whatever the sender called the file: text, never markup.
+    title_ = synapsys::ui::plainLabel(new QLabel(this));
     title_->setObjectName("imageViewerTitle");
     title_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    details_ = new QLabel(this);
+    details_ = synapsys::ui::plainLabel(new QLabel(this));
     details_->setObjectName("imageViewerDetails");
 
     save_ = new QPushButton(tr("button.saveImage"), this);

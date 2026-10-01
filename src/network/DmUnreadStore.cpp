@@ -47,7 +47,7 @@ void DmUnreadStore::save(const QString& ownAccountId, const QByteArray& masterKe
 }
 
 QString DmUnreadStore::pathFor(const QString& ownAccountId) {
-    return LocalVault::dataDir() + "/dm_unread_" + ownAccountId + ".json";
+    return LocalVault::accountFile(QStringLiteral("dm_unread_"), ownAccountId);
 }
 
 }

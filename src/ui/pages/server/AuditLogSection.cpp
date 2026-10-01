@@ -4,7 +4,9 @@
 #include "src/model/Role.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/utils/TextSanitize.h"
 
+#include <QRegularExpression>
 #include <QAbstractItemModel>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -15,17 +17,22 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 namespace {
-    /** @brief How many entries one page asks for. */
+    /** @brief How many entries one page asks for, and the most one page may add. */
     constexpr int kPageSize = 50;
 
+    /** @brief Most entries kept and shown at once; paging stops there. */
+    constexpr int kMaxEntries = 2000;
+
+    /** @brief Longest a name or a label is shown, in characters. */
+    constexpr qsizetype kMaxShown = 100;
+
     /** @brief The console's actor id, as the server sends it; see AuditEntry.h on the server. */
-    const QString kConsoleId = QStringLiteral("1");
+    const QString kConsoleId = QStringLiteral("2");
 
     QString tr(const char* key) {
         return QCoreApplication::translate("AuditLogSection", key);
@@ -34,15 +41,18 @@ namespace {
     /**
      * @brief Someone's own text as it may be shown.
      *
-     * Without the invisible characters that turn text around or hide it, so
-     * a name cannot pass for another, and cut short when far too long.
+     * On one line, so a name cannot start a line of its own that passes for
+     * another entry: control characters, CR and LF, U+0085, U+2028 and
+     * U+2029 become a space. Without the invisible format characters
+     * (Unicode Cf, U+061C and the bidi controls among them) that turn text
+     * around or hide it, so a name cannot pass for another. And cut short
+     * when far too long, between characters, never through a surrogate pair.
      */
-    QString clean(QString text) {
-        static const QRegularExpression format(QStringLiteral(
-            "[\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}-\\x{2064}\\x{2066}-\\x{2069}\\x{FEFF}]"));
-        text.remove(format);
-        if (text.size() > 100) text = text.left(100) + QStringLiteral("…");
-        return text;
+    QString clean(const QString& text) {
+        bool cut = false;
+        QString out = synapsys::text::leftCodePoints(synapsys::text::withoutControls(text), kMaxShown, &cut);
+        if (cut) out += QStringLiteral("…");
+        return out;
     }
 
     /**
@@ -52,8 +62,18 @@ namespace {
      */
     QString who(const QJsonObject& person, bool subject) {
         if (person["console"].toBool()) return subject ? tr("label.auditConsoleActor") : tr("label.auditConsole");
+        // Someone this reader may not be told of, such as whose message went
+        // in a channel they cannot see.
+        if (person["hidden"].toBool()) return subject ? tr("label.auditSomeone") : tr("label.auditSomeoneObject");
         const QString name = clean(person["name"].toString());
         if (!name.isEmpty()) return name;
+        // An account deleted with its metadata keeps a few digits of a random
+        // alias, so that what it did still reads as one account. Shown only
+        // if it is that and nothing else.
+        static const QRegularExpression aliasShape(QStringLiteral("\\A[0-9A-F]{1,6}\\z"));
+        const QString alias = person["alias"].toString();
+        if (person["forgotten"].toBool() && aliasShape.match(alias).hasMatch())
+            return (subject ? tr("label.auditForgottenAccount") : tr("label.auditForgottenAccountObject")).arg(alias);
         return subject ? tr("label.auditDeletedAccount") : tr("label.auditDeletedAccountObject");
     }
 
@@ -195,8 +215,12 @@ void AuditLogSection::reload() {
 }
 
 void AuditLogSection::loadMore() {
-    if (entries_.isEmpty() || !pending_.isEmpty()) return;
-    request(entries_.last()["id"].toString());
+    if (entries_.isEmpty() || !pending_.isEmpty() || entries_.size() >= kMaxEntries) return;
+    // Paged by the id of the oldest entry shown; without one there is no
+    // "older than" to ask for, and asking for nothing would start again.
+    const QString before = entries_.last()["id"].toString();
+    if (before.isEmpty()) return;
+    request(before);
 }
 
 void AuditLogSection::request(const QString& before) {
@@ -234,14 +258,22 @@ void AuditLogSection::onPage(const QJsonObject& response) {
     }
 
     if (!append) entries_.clear();
+    // No more than a page was asked for, and no more than kMaxEntries are
+    // kept: a server sending more is not given the memory, or the widgets.
+    // An entry without a string id cannot be paged from and is left out.
     QVector<QJsonObject> page;
-    for (const QJsonValue& v : response["entries"].toArray())
-        if (v.isObject()) page.append(v.toObject());
+    for (const QJsonValue& v : response["entries"].toArray()) {
+        if (page.size() >= kPageSize || entries_.size() + page.size() >= kMaxEntries) break;
+        if (!v.isObject()) continue;
+        const QJsonObject e = v.toObject();
+        if (!e["id"].isString() || e["id"].toString().isEmpty()) continue;
+        page.append(e);
+    }
     entries_ += page;
     if (append) for (const QJsonObject& e : page) addRow(e);
     else rebuildRows();
 
-    hasMore_ = response["hasMore"].toBool() && !page.isEmpty();
+    hasMore_ = response["hasMore"].toBool() && !page.isEmpty() && entries_.size() < kMaxEntries;
     more_->setVisible(hasMore_);
     more_->setEnabled(true);
     updateStatus();
@@ -365,6 +397,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
 
     static const QStringList known = {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
+        "member.recover",
         "member.owner", "member.force_password",
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
@@ -425,6 +458,10 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d.contains("hoist")) lines << tr(d["hoist"].toBool() ? "audit.detail.nowHoisted" : "audit.detail.noLongerHoisted");
         if (d.contains("mentionable"))
             lines << tr(d["mentionable"].toBool() ? "audit.detail.nowMentionable" : "audit.detail.noLongerMentionable");
+    } else if (action == QLatin1String("member.recover")) {
+        const QString by = d["by"].toString();
+        if (by == QLatin1String("seed")) lines << tr("audit.detail.bySeed");
+        else if (by == QLatin1String("backupCode")) lines << tr("audit.detail.byBackupCode");
     } else if (action == QLatin1String("invite.create")) {
         if (d["hours"].toInt() > 0) lines << tr("audit.detail.validFor").arg(d["hours"].toInt());
     } else if (action == QLatin1String("message.delete")) {

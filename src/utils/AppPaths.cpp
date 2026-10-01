@@ -2,6 +2,7 @@
 
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
 
@@ -32,7 +33,7 @@ QString appDataDir() {
     static const QString dir = [] {
         const QString local =
             QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-        QDir().mkpath(local);
+        makePrivateDir(local);
 
         const QString roaming =
             QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -46,6 +47,16 @@ QString appDataDir() {
     }();
 
     return dir;
+}
+
+bool makePrivateDir(const QString& path) {
+    if (path.isEmpty() || !QDir().mkpath(path)) return false;
+    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    return true;
+}
+
+void makePrivateFile(const QString& path) {
+    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 }
 
 } // namespace synapsys::utils

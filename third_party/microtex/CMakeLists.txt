@@ -1,8 +1,13 @@
 # MicroTeX, vendored: the core library and its Qt backend, as one static
 # library. See README.SynapSYS.md for where it comes from and what changed.
 
-# Third-party code is not held to the client's own warning flags.
-set_property(DIRECTORY PROPERTY COMPILE_OPTIONS "")
+# Third-party code is not held to the client's own warning flags, but it is
+# held to the hardening ones: this parses formulas that come from other
+# people's messages. Only the warning options are taken out of what the top
+# level set; -w below silences the rest.
+get_property(_microtex_options DIRECTORY PROPERTY COMPILE_OPTIONS)
+list(REMOVE_ITEM _microtex_options -Wall -Wextra -Wpedantic)
+set_property(DIRECTORY PROPERTY COMPILE_OPTIONS "${_microtex_options}")
 set(CMAKE_AUTOMOC OFF)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC OFF)

@@ -246,6 +246,43 @@ private slots:
         QVERIFY(!section_->hasUnsavedChanges());
     }
 
+    void anAnswerNobodyWaitedForChangesNothing() {
+        // Edited here, not saved; then another admin's batch is answered.
+        QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));
+        QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
+        section_->onSaved({});
+        // The server's tree is still the server's, and the edit is still here.
+        QCOMPARE(source_->item(0)->child(0)->text(), QString("general"));
+        QVERIFY(section_->hasUnsavedChanges());
+        section_->onSaveFailed();
+        QVERIFY(section_->hasUnsavedChanges());
+        QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
+        QVERIFY(!section_->window()->findChild<QMessageBox*>());
+    }
+
+    void aFailedSaveShowsWhatTheServerHas() {
+        QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));
+        QCOMPARE(save().size(), 1);
+        // Refused, part applied: what the server sends again is what it has,
+        // and nothing kept here is sent a second time.
+        source_->item(0)->child(0)->setText("general-renamed");
+        section_->onSaveFailed();
+        QCoreApplication::processEvents();
+        QVERIFY(!section_->hasUnsavedChanges());
+        QVERIFY(section_->isEnabled());
+        QCOMPARE(layout(), (QStringList{ "Text:general-renamed,random", "Other:memes" }));
+        // And says so.
+        auto* box = section_->window()->findChild<QMessageBox*>();
+        QVERIFY(box);
+        QCOMPARE(box->text(), QString("messageBox.channelSaveFailed.body"));
+        box->button(QMessageBox::Ok)->click();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        // Nothing left to save.
+        QSignalSpy sent(section_, &ChannelsSection::requestChannelUpdate);
+        section_->findChild<QPushButton*>("btnSave")->click();
+        QCOMPARE(sent.count(), 0);
+    }
+
     void theArrowsMoveAChannelAlongAndIntoTheNextCategory() {
         tree()->setCurrentIndex(channel(0, 0));
         // general is first in Text, and Text is the first category.

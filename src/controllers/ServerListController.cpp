@@ -60,8 +60,9 @@ void ServerListController::connectSignals() {
                 if (s.host == dialog->host() && s.port == dialog->port()) {
                     prompts_->info(
                         QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
+                        // One call: a name holding "%2" must not take the host's place.
                         QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
-                            .arg(s.name).arg(s.host).arg(s.port)
+                            .arg(s.name, s.host, QString::number(s.port))
                     );
                     return;
                 }
@@ -87,23 +88,34 @@ void ServerListController::connectSignals() {
         this, [this](const QString& serverId, const QString& serverName, const QString& fingerprint) {
             const bool trusted = prompts_->confirmNewServerIdentity(serverName, fingerprint);
 
-            if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
-                serverManager_.addWithId(serverId, serverName, pendingAddHost_, pendingAddPort_);
-            }
+            // Read after the answer: while the question was up, another server
+            // may have been added in its place.
+            const bool adding = serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty();
+            // Listed before the handshake goes on, which sets its icon.
+            if (trusted && adding) serverManager_.addWithId(serverId, serverName, pendingAddHost_, pendingAddPort_);
 
-            socketManager_->confirmNewServerIdentity(trusted);
+            // The socket has the last word: if the connection that asked has
+            // gone meanwhile, nothing was pinned, and the server is not kept.
+            const bool pinned = socketManager_->confirmNewServerIdentity(serverId, trusted);
+            if (trusted && adding && !pinned) serverManager_.remove(serverId);
 
-            if (trusted && serverId == pendingAddServerId_ && !pendingAddHost_.isEmpty()) {
+            if (pinned && adding) {
                 populateServerList();
                 int row = serverListModel_->rowForId(serverId);
                 if (row >= 0) ui_->serverListView->setCurrentIndex(serverListModel_->index(row));
                 socketManager_->disconnectFromServer();
             }
 
-            pendingAddServerId_.clear();
-            pendingAddHost_.clear();
-            pendingAddPort_ = 0;
+            if (serverId == pendingAddServerId_) {
+                pendingAddServerId_.clear();
+                pendingAddHost_.clear();
+                pendingAddPort_ = 0;
+            }
         });
+
+    // The connection that asked has ended: the question can only answer no now.
+    connect(socketManager_, &network::SocketManager::serverIdentityQuestionWithdrawn,
+        this, [this](const QString&) { prompts_->withdrawServerIdentityQuestion(); });
 
     connect(socketManager_, &network::SocketManager::serverIdentityChanged,
         this, [this](const QString& serverId, const QString& oldFp, const QString& newFp) {
@@ -112,8 +124,9 @@ void ServerListController::connectSignals() {
 
             prompts_->error(
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.title"),
+                // One call: a name holding "%2" must not stand in for a fingerprint.
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.body")
-                    .arg(displayName).arg(oldFp).arg(newFp)
+                    .arg(displayName, oldFp, newFp)
             );
         });
 

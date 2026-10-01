@@ -92,7 +92,7 @@ void EventController::connectSignals() {
             this, &EventController::onRecoverySuccessful);
     connect(messageController, &MessageController::recoveryFailed,
             this, &EventController::onRecoveryFailed);
-    connect(messageController, &MessageController::backupCodesRegenerated,
+    connect(socketManager, &SocketManager::backupCodesIssued,
             this, &EventController::onBackupCodesRegenerated);
     connect(messageController, &MessageController::backupCodeRegenerationFailed,
             this, &EventController::onBackupCodeRegenerationFailed);
@@ -196,9 +196,16 @@ void EventController::onRegisterFailed(const QString& error) {
     );
 }
 
-void EventController::onUpdateSuccessful(const User& user) {
+void EventController::onUpdateSuccessful(const User& received) {
     // The server sends back the record it stored; dropping it left the session
-    // holding the old username and avatar.
+    // holding the old username and avatar. Who the account is stays as the
+    // login said: an update changes how it looks, never which files are its.
+    if (received.userId() != session_->user().userId()) {
+        qWarning() << "Ignoring a profile update for an account other than the one logged in";
+        return;
+    }
+    User user = received;
+    user.setAccountId(session_->user().accountId());
     session_->setUser(user);
     applyIdentityToUi(user);
 

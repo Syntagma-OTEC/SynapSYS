@@ -24,6 +24,7 @@
 #include <limits>
 
 #include "src/utils/FileCrypto.h"
+#include "src/utils/NCCrypt.h"
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
 #include "support/FakeKlipy.h"
@@ -37,6 +38,8 @@
 
 #include <QCryptographicHash>
 
+#include "src/utils/LoginCredential.h"
+
 using synapsys::test::ProtocolClient;
 using synapsys::test::ServerFixture;
 using synapsys::test::FakeKlipy;
@@ -46,6 +49,43 @@ namespace {
     QString sha256Hex(const QString& text) {
         return QString::fromLatin1(
             QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha256).toHex());
+    }
+
+    /** @brief 64 random hex characters: all a credential or a verifier is to the server. */
+    QString randomHex64() {
+        QByteArray k(32, 0);
+        randombytes_buf(k.data(), k.size());
+        return QString::fromLatin1(k.toHex());
+    }
+
+    /**
+     * @brief The verifiers of a set of backup codes, as a client sends them.
+     *
+     * The server keeps a hash of each and never derives one, so random ones
+     * do: what is tested is what it does with them.
+     */
+    QJsonArray verifierSet(QStringList* out = nullptr) {
+        QJsonArray set;
+        for (int i = 0; i < synapsys::auth::kBackupCodeCount; ++i) {
+            const QString v = randomHex64();
+            set.append(v);
+            if (out) *out << v;
+        }
+        return set;
+    }
+
+    /**
+     * @brief A registration as a client sends it: with the login salt it
+     *        chose and the verifiers of the backup codes it made.
+     */
+    QJsonObject registration(const QString& name, const QString& credential, const QString& invite,
+                             QStringList* verifiers = nullptr, QString* salt = nullptr) {
+        const QString loginSalt = synapsys::auth::newLoginSalt();
+        if (salt) *salt = loginSalt;
+        return QJsonObject{
+            {"username", name}, {"password", credential}, {"inviteCode", invite},
+            {"salt", loginSalt}, {"verifiers", verifierSet(verifiers)},
+        };
     }
 
     /** @brief A hex X25519 public key, for the DM key upload cases. */
@@ -79,6 +119,8 @@ private:
     QString messageId_;     ///< A message sent by the chat case.
 
     QString ownerPass_;     ///< The owner's password once the bootstrap case chose one.
+    QString saltA_;         ///< The login salt the first account registered with.
+    QStringList verifiersA_; ///< The verifiers of the first account's backup codes.
     QString ownerId_;       ///< The owner's user id, from its first login.
 
     /**
@@ -104,6 +146,20 @@ private:
         }
         client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass} });
         return client.await(MAGIC_LOGIN_RESPONSE, out);
+    }
+
+    /**
+     * @brief Asks for the salt a login by @p name is derived with.
+     * @param client An open connection.
+     * @param scheme Set to the scheme the server answered with.
+     * @return The salt, or an empty string if there was no answer.
+     */
+    static QString loginSaltOf(ProtocolClient& client, const QString& name, int* scheme = nullptr) {
+        client.send(MAGIC_LOGIN_SALT, { {"username", name} });
+        Frame f;
+        if (!client.await(MAGIC_LOGIN_SALT_RESPONSE, &f) || f.status != 0) return {};
+        if (scheme) *scheme = f.payload.value("scheme").toInt();
+        return f.payload.value("salt").toString();
     }
 
     /** @brief Logs in as the bootstrapped owner, once the bootstrap case chose its password. */
@@ -246,6 +302,43 @@ private:
         return out;
     }
 
+    /** @brief Creates a role as the owner and returns its id, or empty. */
+    QString makeRole(ProtocolClient& owner, const QString& name, quint64 permissions) {
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", name},
+                                        {"permissions", QString::number(permissions)} });
+        Frame made;
+        if (!owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made) || made.status != 0) return {};
+        owner.collect(300); owner.forget();
+        return made.payload.value("roleId").toString();
+    }
+
+    /** @brief Deletes roles as the owner. */
+    void dropRoles(ProtocolClient& owner, const QStringList& ids) {
+        for (const QString& id : ids) {
+            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", id} });
+            Frame f;
+            owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f);
+        }
+        owner.collect(300); owner.forget();
+    }
+
+    /** @brief A channel's key from a tree, as the client reads it. */
+    static uint32_t keyIn(const Frame& tree, const QString& channelId) {
+        for (const QJsonValue& cat : tree.payload.value("channels").toArray())
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                if (ch.toObject().value("id").toString() == channelId)
+                    return static_cast<uint32_t>(ch.toObject().value("key").toString().toULongLong());
+        return 0;
+    }
+
+    /** @brief Logs a throwaway account in, or fails the case. */
+    bool loginAs(ProtocolClient& c, const QString& name, const QString& pass) {
+        Frame f;
+        if (!login(c, name, pass, &f) || f.status != 0) return false;
+        c.collect(300); c.forget();
+        return true;
+    }
+
     static QByteArray randomBlob(int size) {
         QByteArray b(size, Qt::Uninitialized);
         randombytes_buf(b.data(), b.size());
@@ -267,7 +360,17 @@ private slots:
             {"SEND_STALL_SECS", "3"},
             {"SOCKET_SEND_BUFFER_KB", "64"},
             {"PRELOGIN_TIMEOUT_SECS", "4"},
+            {"HANDSHAKE_TIMEOUT_SECS", "2"},
             {"MAX_CONNECTIONS_PER_ADDRESS", "40"},
+            // The cases log the same accounts in many times in a row, and a
+            // closed connection takes a moment to be gone; the cap has a case of its own.
+            {"MAX_SESSIONS_PER_ACCOUNT", "12"},
+            // Every recovery case spends some of the address's budget.
+            {"RECOVERY_RATE_LIMIT", "100"},
+            // Every case connects from the loopback, so the per-address
+            // pre-login cap has to leave room for the crowd cases, which
+            // handshake two dozen clients before logging any of them in.
+            {"MAX_PRELOGIN_PER_ADDRESS", "30"},
         });
         usable_ = server_.start(&skipReason_);
         if (!usable_) {
@@ -309,6 +412,55 @@ private slots:
         QVERIFY2(first.open(server_.port(), &error), qPrintable(error));
         QVERIFY2(second.open(server_.port(), &error), qPrintable(error));
         QCOMPARE(first.serverIdentityKey(), second.serverIdentityKey());
+        QVERIFY(first.serverSignature() != second.serverSignature());
+    }
+
+    void theLineSaysNeitherWhichServerNorWhatIsAsked() {
+        REQUIRE_SERVER();
+
+        // In clear, the handshake's answer is the version and an ephemeral
+        // key: no identity key, no name, no icon, nothing that tells one
+        // server from another.
+        QTcpSocket raw;
+        raw.connectToHost(QHostAddress::LocalHost, server_.port());
+        QVERIFY(raw.waitForConnected(5000));
+        QByteArray nonce(32, '\0'), pub(crypto_box_PUBLICKEYBYTES, '\0'), priv(crypto_box_SECRETKEYBYTES, '\0');
+        randombytes_buf(nonce.data(), static_cast<size_t>(nonce.size()));
+        crypto_box_keypair(reinterpret_cast<unsigned char*>(pub.data()), reinterpret_cast<unsigned char*>(priv.data()));
+        raw.write(QJsonDocument(QJsonObject{ {"type", "HANDSHAKE"}, {"pubkey", QString::fromLatin1(pub.toBase64())},
+                                             {"nonce", QString::fromLatin1(nonce.toBase64())} }).toJson(QJsonDocument::Compact));
+        QByteArray answer;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 5000 && !QJsonDocument::fromJson(answer).isObject()) {
+            raw.waitForReadyRead(200);
+            answer += raw.readAll();
+        }
+        const QJsonObject ok = QJsonDocument::fromJson(answer).object();
+        QCOMPARE(ok.value("type").toString(), QStringLiteral("HANDSHAKE_OK"));
+        QStringList keys = ok.keys();
+        keys.sort();
+        QCOMPARE(keys, (QStringList{ "proto", "pubkey", "type" }));
+        QVERIFY(!answer.contains("TestServer"));
+        raw.abort();
+
+        // Frames carry no kind and no status in clear, and are padded: two
+        // short requests of different kinds and lengths look the same.
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+        const QByteArray typing = client.layerSealForTest(MAGIC_TYPING_START, QByteArrayLiteral("{}"));
+        const QByteArray salt = client.layerSealForTest(MAGIC_LOGIN_SALT, QJsonDocument(QJsonObject{
+            {"username", QString(40, u'x')} }).toJson(QJsonDocument::Compact));
+        QCOMPARE(typing.size(), salt.size());
+        QCOMPARE(typing.size(), 4 + AEAD_NONCE_SIZE + 256 + 16);
+        // Nowhere in the frame is the magic of what it is.
+        QByteArray magic(4, '\0');
+        qToBigEndian<quint32>(MAGIC_TYPING_START, reinterpret_cast<uchar*>(magic.data()));
+        QVERIFY(!typing.left(4 + AEAD_NONCE_SIZE).contains(magic));
+        // A larger body goes to the next size up, not to its own length.
+        const QByteArray longer = client.layerSealForTest(MAGIC_CHAT_SEND, QByteArray(300, 'a'));
+        QCOMPARE(longer.size(), 4 + AEAD_NONCE_SIZE + 512 + 16);
     }
 
     // --- MAGIC_REGISTER / MAGIC_REGISTER_RESPONSE ---
@@ -320,11 +472,8 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_REGISTER, {
-            {"username", QStringLiteral("nobody%1").arg(QDateTime::currentMSecsSinceEpoch())},
-            {"password", sha256Hex("whatever")},
-            {"inviteCode", QStringLiteral("NOT-A-REAL-CODE")}
-        });
+        client.send(MAGIC_REGISTER, registration(QStringLiteral("nobody%1").arg(QDateTime::currentMSecsSinceEpoch()),
+                                                 sha256Hex("whatever"), QStringLiteral("NOT-A-REAL-CODE")));
 
         Frame f;
         QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
@@ -339,12 +488,9 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_REGISTER, {
-            {"username", userA_},
-            {"password", passA_},
-            {"inviteCode", server_.inviteCode(0)},
-            {"recoveryKey", QString::fromLatin1(QByteArray(32, '\x07').toHex())}
-        });
+        QJsonObject request = registration(userA_, passA_, server_.inviteCode(0), &verifiersA_, &saltA_);
+        request["recoveryKey"] = QString::fromLatin1(QByteArray(32, '\x07').toHex());
+        client.send(MAGIC_REGISTER, request);
 
         Frame f;
         QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
@@ -359,11 +505,8 @@ private slots:
         idA_ = user.value("userId").toString();
         QVERIFY(idA_.toULongLong() != 0);
 
-        // Backup codes are shown once and never again. Their absence here is
-        // what would silently lock a user out of recovery.
-        const QJsonArray codes = f.payload.value("backupCodes").toArray();
-        QCOMPARE(codes.size(), 8);
-        for (const QJsonValue& c : codes) QVERIFY(!c.toString().isEmpty());
+        // The codes were made by the client, and the server never knew them.
+        QVERIFY2(!f.payload.contains("backupCodes"), "the server answered with backup codes it should never have had");
 
         // The record must name the avatar, not carry it - that is the whole
         // point of the roster change.
@@ -378,11 +521,7 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_REGISTER, {
-            {"username", userA_},
-            {"password", passA_},
-            {"inviteCode", server_.inviteCode(1)}
-        });
+        client.send(MAGIC_REGISTER, registration(userA_, passA_, server_.inviteCode(1)));
 
         Frame f;
         QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
@@ -397,11 +536,8 @@ private slots:
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
         // Code 0 was consumed by the successful registration above.
-        client.send(MAGIC_REGISTER, {
-            {"username", QStringLiteral("reuse%1").arg(QDateTime::currentMSecsSinceEpoch())},
-            {"password", sha256Hex("whatever")},
-            {"inviteCode", server_.inviteCode(0)}
-        });
+        client.send(MAGIC_REGISTER, registration(QStringLiteral("reuse%1").arg(QDateTime::currentMSecsSinceEpoch()),
+                                                 sha256Hex("whatever"), server_.inviteCode(0)));
 
         Frame f;
         QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
@@ -415,12 +551,9 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_REGISTER, {
-            {"username", userB_},
-            {"password", passB_},
-            {"inviteCode", server_.inviteCode(2)},
-            {"recoveryKey", QString::fromLatin1(QByteArray(32, '\x09').toHex())}
-        });
+        QJsonObject request = registration(userB_, passB_, server_.inviteCode(2));
+        request["recoveryKey"] = QString::fromLatin1(QByteArray(32, '\x09').toHex());
+        client.send(MAGIC_REGISTER, request);
 
         Frame f;
         QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
@@ -498,6 +631,8 @@ private slots:
         Frame motd;
         QVERIFY(client.await(MAGIC_SERVER_BROADCAST, &motd));
         QVERIFY(motd.payload.value("message").toString().contains(QStringLiteral("test server")));
+        // The message and nothing else: not the login answer a second time.
+        QCOMPARE(motd.payload.keys(), QStringList{ QStringLiteral("message") });
 
         Frame roster;
         QVERIFY(client.await(MAGIC_USER_LIST_UPDATE, &roster));
@@ -770,17 +905,42 @@ private slots:
     void theBootstrappedOwnerMustSetAPasswordFirst() {
         REQUIRE_SERVER();
 
-        // The server created the owner on its first run and printed the
-        // one-time password to its console, which the fixture captured.
+        // The server created the owner on its first run. Without a terminal
+        // it writes the one-time password to a file only its user can read,
+        // and only says where: never to its output, which a service manager
+        // or a container would keep.
         static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
-        const QRegularExpressionMatch m = pattern.match(server_.serverOutput());
-        QVERIFY2(m.hasMatch(), "no owner one-time password in the server output");
+        QVERIFY2(!pattern.match(server_.serverOutput()).hasMatch(), "the owner's one-time password reached the server output");
+        const QRegularExpressionMatch m = pattern.match(server_.operatorSecrets());
+        QVERIFY2(m.hasMatch(), "no owner one-time password in console-secrets.txt");
+        const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup
+                                          | QFile::ReadOther | QFile::WriteOther | QFile::ExeOther;
+        QVERIFY2(!(server_.operatorSecretsPermissions() & others), "console-secrets.txt is readable by others");
         const QString oneTime = m.captured(1);
 
+        // What the owner logs in with is the credential of LoginCredential.h,
+        // bound to this server's key, not the SHA-256 of the password, which
+        // any server it was ever sent to could have used elsewhere.
         ProtocolClient owner;
+        QString error;
+        QVERIFY2(owner.open(server_.port(), &error), qPrintable(error));
+        int scheme = 0;
+        const QString salt = loginSaltOf(owner, QStringLiteral("admin"), &scheme);
+        QVERIFY2(synapsys::auth::isLoginSalt(salt), "no login salt for the owner");
+        QCOMPARE(scheme, 2);
+        const QString credential = synapsys::auth::loginCredential(oneTime, salt, owner.serverIdentityKey());
+        {
+            ProtocolClient old;
+            Frame refused;
+            QVERIFY(this->login(old, QStringLiteral("admin"), sha256Hex(oneTime), &refused));
+            QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
+        }
+        owner.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", credential} });
         Frame login;
-        QVERIFY(this->login(owner, QStringLiteral("admin"), sha256Hex(oneTime), &login));
+        QVERIFY(owner.await(MAGIC_LOGIN_RESPONSE, &login));
         QCOMPARE(login.status, quint8(0));
+        // Told back, for the password checks a session makes later.
+        QCOMPARE(login.payload.value("loginSalt").toString(), salt);
         QVERIFY2(login.payload.value("user").toObject().value("mustChangePassword").toBool(),
                  "the owner was not told to change its password");
         QCOMPARE(login.payload.value("user").toObject().value("role").toString(), QStringLiteral("Owner"));
@@ -800,7 +960,7 @@ private slots:
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("PASSWORD_CHANGE_REQUIRED"));
 
         // Choosing a password clears the requirement.
-        owner.send(MAGIC_UPDATE, { {"current", sha256Hex(oneTime)}, {"new", sha256Hex("owner-chose-this")} });
+        owner.send(MAGIC_UPDATE, { {"current", credential}, {"new", sha256Hex("owner-chose-this")} });
         Frame updated;
         QVERIFY(owner.await(MAGIC_UPDATE_RESPONSE, &updated));
         QCOMPARE(updated.status, quint8(0));
@@ -1911,13 +2071,20 @@ private slots:
         b.collect(400); b.forget();
         QVERIFY(auditPage(b, { {"group", "channels"}, {"limit", 100} }, &f));
         QCOMPARE(f.status, quint8(0));
-        const QList<QJsonObject> bobsView = aboutTarget(f, plans);
-        QVERIFY(!bobsView.isEmpty());
-        for (const QJsonObject& e : bobsView) {
-            QVERIFY(e.value("target").toObject().value("hidden").toBool());
-            QVERIFY(!e.value("target").toObject().contains("name"));
-            QVERIFY(e.value("details").toObject().isEmpty());
+        // Bob is told that something happened somewhere hidden, and nothing
+        // that names it, not even its id, which is all it takes to act on it.
+        int hiddenSeen = 0;
+        for (const QJsonValue& v : f.payload.value("entries").toArray()) {
+            const QJsonObject target = v.toObject().value("target").toObject();
+            if (!target.value("hidden").toBool()) continue;
+            ++hiddenSeen;
+            QVERIFY(!target.contains("id"));
+            QVERIFY(!target.contains("name"));
+            QVERIFY(v.toObject().value("details").toObject().isEmpty());
         }
+        QVERIFY(hiddenSeen >= 2);
+        QVERIFY2(!QJsonDocument(f.payload).toJson().contains(plans.toUtf8()), "a hidden channel's id reached someone who cannot see it");
+        QVERIFY2(!QJsonDocument(f.payload).toJson().contains(privateCat.toUtf8()), "a hidden category's id reached someone who cannot see it");
         QVERIFY2(!QJsonDocument(f.payload).toJson().contains("plans"), "a hidden channel's name reached someone who cannot see it");
         QVERIFY2(!QJsonDocument(f.payload).toJson().contains("Audit Private"), "a hidden category's name reached someone who cannot see it");
 
@@ -1944,6 +2111,315 @@ private slots:
         owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", auditorId} });
         QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
+    }
+
+    void aBatchDoesExactlyWhatWasChecked() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        // A category nobody but administrators sees, with a channel in it.
+        QJsonArray make;
+        make.append(QJsonObject{ {"type", "create_category"}, {"name", "Z Secret"}, {"client_id", "temp-zs"} });
+        make.append(QJsonObject{ {"type", "create_channel"}, {"name", "zsecret"}, {"client_id", "temp-zc"}, {"category_id", "temp-zs"} });
+        make.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-zs"}, {"kind", "category"},
+                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        QVERIFY(channelBatch(owner, make, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString secretCat = f.payload.value("mappings").toObject().value("temp-zs").toString();
+        const QString secret = f.payload.value("mappings").toObject().value("temp-zc").toString();
+        owner.collect(300); owner.forget();
+
+        // Someone who may set permissions, and nothing else.
+        const QString permsRole = makeRole(owner, QStringLiteral("Perms Only"), ManagePermissions);
+        QVERIFY(!permsRole.isEmpty());
+        QString name, pass, id, why;
+        QVERIFY(registerThrowaway(QStringLiteral("perms"), &name, &pass, &id));
+        QVERIFY2(changeRole(id, QStringLiteral("Perms Only"), true, &why), qPrintable(why));
+        ProtocolClient p;
+        QVERIFY(loginAs(p, name, pass));
+
+        // An operation names its item one way, by an id or by a client id
+        // made in the same batch: never both, never an empty one, never one
+        // that was not made. Each of these used to reach the hidden channel.
+        const QJsonObject open{ {"type", "set_permissions"}, {"kind", "channel"},
+                                {"roleId", QString::number(kEveryoneRoleId)},
+                                {"allow", QString::number(ViewChannel)}, {"deny", "0"} };
+        QJsonObject emptyClient = open;  emptyClient["id"] = secret; emptyClient["client_id"] = "";
+        QJsonObject both = open;         both["id"] = secret;        both["client_id"] = "temp-zc";
+        QJsonObject unmade = open;       unmade["client_id"] = "temp-never-made";
+        QJsonObject numeric = open;      numeric["id"] = secret;     numeric["client_id"] = 5;
+        for (const QJsonObject& op : { emptyClient, both, unmade, numeric }) {
+            QVERIFY(channelBatch(p, { op }, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
+        // And named properly, it is somewhere they cannot see.
+        QJsonObject plain = open; plain["id"] = secret;
+        QVERIFY(channelBatch(p, { plain }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Still hidden from a member.
+        ProtocolClient b;
+        QVERIFY(this->login(b, userB_, passB_, &f));
+        QVERIFY(!QJsonDocument(f.payload).toJson().contains(secret.toUtf8()));
+
+        // Structure needs sight too: someone who may manage channels, and
+        // nothing else, cannot rename, delete, pick as the default or add to
+        // what they cannot see.
+        const QString channelsRole = makeRole(owner, QStringLiteral("Channels Only"), ManageChannels);
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("chans"), &mName, &mPass, &mId));
+        QVERIFY2(changeRole(mId, QStringLiteral("Channels Only"), true, &why), qPrintable(why));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        const QList<QJsonObject> blind = {
+            { {"type", "update_channel"}, {"id", secret}, {"name", "renamed"} },
+            { {"type", "delete_channel"}, {"id", secret} },
+            { {"type", "set_default_channel"}, {"id", secret} },
+            { {"type", "update_category"}, {"id", secretCat}, {"name", "renamed"} },
+            { {"type", "delete_category"}, {"id", secretCat} },
+            { {"type", "create_channel"}, {"name", "planted"}, {"client_id", "temp-pl"}, {"category_id", secretCat} },
+        };
+        for (const QJsonObject& op : blind) {
+            QVERIFY(channelBatch(m, { op }, &f));
+            QVERIFY2(f.payload.value("error").toString() == QStringLiteral("FORBIDDEN"),
+                     qPrintable(QJsonDocument(op).toJson(QJsonDocument::Compact)));
+        }
+        // A category they see is deleted only with every channel in it seen too.
+        QJsonArray mixed;
+        mixed.append(QJsonObject{ {"type", "create_category"}, {"name", "Z Mixed"}, {"client_id", "temp-zm"} });
+        mixed.append(QJsonObject{ {"type", "create_channel"}, {"name", "zopen"}, {"client_id", "temp-zo"}, {"category_id", "temp-zm"} });
+        mixed.append(QJsonObject{ {"type", "create_channel"}, {"name", "zclosed"}, {"client_id", "temp-zx"}, {"category_id", "temp-zm"} });
+        mixed.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-zx"}, {"kind", "channel"},
+                                  {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        QVERIFY(channelBatch(owner, mixed, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString mixedCat = f.payload.value("mappings").toObject().value("temp-zm").toString();
+        owner.collect(300); owner.forget();
+        m.collect(300); m.forget();
+        QVERIFY(channelBatch(m, { QJsonObject{ {"type", "delete_category"}, {"id", mixedCat} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Back as it was.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", secretCat} },
+                                      QJsonObject{ {"type", "delete_category"}, {"id", mixedCat} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(300); owner.forget();
+        dropRoles(owner, { permsRole, channelsRole });
+    }
+
+    void aRoleIsHandedOnWithWhatItsOverwritesAllow() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        // An insider role that sees a hidden channel, and a lead above it who
+        // may hand roles out but cannot see that channel.
+        const QString insider = makeRole(owner, QStringLiteral("Insider"), 0);
+        const QString plainRole = makeRole(owner, QStringLiteral("Plain"), 0);
+        const QString lead = makeRole(owner, QStringLiteral("Lead"), ManageRoles);
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ lead, insider, plainRole }} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        owner.collect(300); owner.forget();
+        QJsonArray make;
+        make.append(QJsonObject{ {"type", "create_category"}, {"name", "Z Inner"}, {"client_id", "temp-zi"} });
+        make.append(QJsonObject{ {"type", "create_channel"}, {"name", "zinner"}, {"client_id", "temp-zn"}, {"category_id", "temp-zi"} });
+        make.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-zi"}, {"kind", "category"},
+                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        make.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-zi"}, {"kind", "category"},
+                                 {"roleId", insider}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} });
+        QVERIFY(channelBatch(owner, make, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString innerCat = f.payload.value("mappings").toObject().value("temp-zi").toString();
+        owner.collect(300); owner.forget();
+
+        QString name, pass, id, why;
+        QVERIFY(registerThrowaway(QStringLiteral("lead"), &name, &pass, &id));
+        QVERIFY2(changeRole(id, QStringLiteral("Lead"), true, &why), qPrintable(why));
+        QString pName, pPass, pId;
+        QVERIFY(registerThrowaway(QStringLiteral("pleb"), &pName, &pPass, &pId));
+        ProtocolClient l;
+        QVERIFY(loginAs(l, name, pass));
+
+        // The insider role would hand on sight of the hidden channel, which
+        // the lead does not have: not to themselves, not to anyone.
+        for (const QString& target : { id, pId }) {
+            l.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", target}, {"roleId", insider} });
+            QVERIFY(l.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+        }
+        // A role that carries nothing they lack goes through.
+        l.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", pId}, {"roleId", plainRole} });
+        QVERIFY(l.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QVERIFY2(f.status == 0, qPrintable(f.payload.value("error").toString()));
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", innerCat} } }, &f));
+        owner.collect(300); owner.forget();
+        dropRoles(owner, { lead, insider, plainRole });
+    }
+
+    void movingOrDeletingSomeoneElsesMessageNeedsRankAndKeepsTheirWords() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty() || channelId_.isEmpty()) QSKIP("owner or channel case did not run");
+
+        ProtocolClient owner;
+        Frame tree, f;
+        QVERIFY(loginOwner(owner, &tree));
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "create_category"}, {"name", "Z Dest"}, {"client_id", "temp-zd"} },
+                                      QJsonObject{ {"type", "create_channel"}, {"name", "zdest"}, {"client_id", "temp-zdc"}, {"category_id", "temp-zd"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString destCat = f.payload.value("mappings").toObject().value("temp-zd").toString();
+        const QString dest = f.payload.value("mappings").toObject().value("temp-zdc").toString();
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t sourceKey = keyIn(tree, channelId_);
+        const uint32_t destKey = keyIn(tree, dest);
+        QVERIFY(sourceKey != 0 && destKey != 0);
+        owner.collect(300); owner.forget();
+
+        const QString moversRole = makeRole(owner, QStringLiteral("Movers"), ManageMessages);
+        QString modName, modPass, modId, why;
+        QVERIFY(registerThrowaway(QStringLiteral("mover"), &modName, &modPass, &modId));
+        QVERIFY2(changeRole(modId, QStringLiteral("Movers"), true, &why), qPrintable(why));
+        QString pName, pPass, pId;
+        QVERIFY(registerThrowaway(QStringLiteral("author"), &pName, &pPass, &pId));
+        ProtocolClient mod, pleb;
+        QVERIFY(loginAs(mod, modName, modPass));
+        QVERIFY(loginAs(pleb, pName, pPass));
+
+        // A member's message and the owner's, in the source channel, as the client encodes them.
+        const QString plebText = QStringLiteral("what the author really said");
+        const QString plebMsg = sendAndHear(pleb, mod, QString::fromStdString(NCCrypt(sourceKey).msgEncrypt(plebText.toStdString())));
+        const QString ownerMsg = sendAndHear(owner, mod, QString::fromStdString(NCCrypt(sourceKey).msgEncrypt("the owner's words")));
+        QVERIFY(!plebMsg.isEmpty() && !ownerMsg.isEmpty());
+
+        // The mover sends both, with words of their own: those are not used.
+        const QString forged = QString::fromStdString(NCCrypt(destKey).msgEncrypt("words nobody said"));
+        mod.forget();
+        mod.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", dest}, {"items", QJsonArray{
+            QJsonObject{ {"messageId", plebMsg}, {"content", forged} },
+            QJsonObject{ {"messageId", ownerMsg}, {"content", forged} } }} });
+        QVERIFY(mod.await(MAGIC_MSG_BULK_MOVE_BROADCAST, &f));
+        mod.collect(400); mod.forget();
+
+        const QJsonObject moved = messageById(historyOf(mod, dest), plebMsg);
+        QVERIFY2(!moved.isEmpty(), "the member's message did not move");
+        QCOMPARE(QString::fromStdString(NCCrypt(destKey).msgDecrypt(moved.value("content").toString().toStdString())), plebText);
+        QVERIFY(moved.value("content").toString() != forged);
+        // The owner outranks the mover: theirs stays where it was.
+        QVERIFY(messageById(historyOf(mod, dest), ownerMsg).isEmpty());
+        QVERIFY(!messageById(historyOf(mod, channelId_), ownerMsg).isEmpty());
+
+        // Nor may the mover delete it.
+        mod.send(MAGIC_MSG_DELETE, { {"messageId", ownerMsg}, {"channelId", channelId_} });
+        QVERIFY(mod.await(MAGIC_MSG_DELETE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", destCat} } }, &f));
+        owner.collect(300); owner.forget();
+        dropRoles(owner, { moversRole });
+    }
+
+    void typingIsOnlyWhereOneCanSee() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "create_category"}, {"name", "Z Quiet"}, {"client_id", "temp-zq"} },
+                                      QJsonObject{ {"type", "create_channel"}, {"name", "zquiet"}, {"client_id", "temp-zqc"}, {"category_id", "temp-zq"} },
+                                      QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-zqc"}, {"kind", "channel"},
+                                                   {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"},
+                                                   {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString quietCat = f.payload.value("mappings").toObject().value("temp-zq").toString();
+        const QString quiet = f.payload.value("mappings").toObject().value("temp-zqc").toString();
+        owner.collect(300); owner.forget();
+
+        // A member who may send messages but not see the channel types into it: nobody hears.
+        ProtocolClient b;
+        QVERIFY(this->login(b, userB_, passB_, &f));
+        b.collect(300); b.forget();
+        b.send(MAGIC_TYPING_START, { {"channelId", quiet} });
+        for (const Frame& heard : owner.collect(800))
+            QVERIFY2(heard.magic != MAGIC_TYPING_INDICATOR, "a member's typing reached a channel they cannot see");
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", quietCat} } }, &f));
+    }
+
+    void loginIsByNameAndNamesThatLookAlikeAreTaken() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        // Not by account id, in any spelling.
+        for (const QString& who : { accountA_, accountA_.toLower() }) {
+            ProtocolClient c;
+            QString error;
+            QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
+            c.send(MAGIC_LOGIN, { {"username", who}, {"password", passA_} });
+            Frame f;
+            QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
+        }
+
+        // A name that passes for one taken is taken: 0 for o, 1 and i for l.
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("lookalike"), &name, &pass, &id));
+        QString twin = name;
+        twin.replace(QLatin1Char('o'), QLatin1Char('0'));
+        twin.replace(QLatin1Char('l'), QLatin1Char('1'));
+        QVERIFY(twin != name);
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_INVITE_CREATE, { {"hours", 1} });
+        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        const QString invite = f.payload.value("code").toString();
+        ProtocolClient c;
+        QString error;
+        QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
+        c.send(MAGIC_REGISTER, registration(twin, pass, invite));
+        QVERIFY(c.await(MAGIC_REGISTER_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("USER_EXISTS"));
+        // Nor can an account rename itself into one.
+        ProtocolClient b;
+        QVERIFY(this->login(b, userB_, passB_, &f));
+        b.collect(300); b.forget();
+        b.send(MAGIC_UPDATE, { {"username", twin} });
+        QVERIFY(b.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("USER_EXISTS"));
+    }
+
+    void anAccountHasOnlySoManySessions() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("many"), &name, &pass, &id));
+        // Twelve here, as the fixture sets it; the thirteenth is refused.
+        std::vector<std::unique_ptr<ProtocolClient>> sessions;
+        for (int i = 0; i < 12; ++i) {
+            sessions.push_back(std::make_unique<ProtocolClient>());
+            QVERIFY2(loginAs(*sessions.back(), name, pass), qPrintable(QStringLiteral("session %1").arg(i + 1)));
+        }
+        ProtocolClient one;
+        Frame f;
+        QVERIFY(this->login(one, name, pass, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_MANY_SESSIONS"));
     }
 
     void everyoneMentionsAreStampedByPermission() {
@@ -2840,7 +3316,8 @@ private slots:
 
         // 0x80000000 is INT_MIN once cast to int, which used to walk the parser
         // backwards off the front of its buffer.
-        QByteArray header = synapsys::network::SecureRequest::headerBytes(MAGIC_TYPING_START, 0, 0x80000000u, LAYER_AEAD);
+        QByteArray header(synapsys::network::SecureRequest::kHeaderSize, '\0');
+        qToBigEndian<quint32>(0x80000000u, reinterpret_cast<uchar*>(header.data()));
         header.append(QByteArray(AEAD_NONCE_SIZE, 0));
         client.sendRaw(header);
         QVERIFY2(client.awaitDisconnect(), "a frame declaring a 2 GiB body was tolerated");
@@ -2885,17 +3362,24 @@ private slots:
         const QString saltHex = QString::fromLatin1(salt.toHex());
 
         // A session alone is not enough: the password has to come with it.
-        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", sha256Hex("not it")}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
+        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", sha256Hex("not it")}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex},
+                                               {"verifiers", verifierSet()} });
         Frame refused;
         QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &refused));
         QVERIFY(refused.status != 0);
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
 
+        // The phrase and the codes are one set: without the codes' verifiers, neither.
         owner.send(MAGIC_RECOVERY_PROVISION, { {"current", ownerPass_}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
+        QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+
+        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", ownerPass_}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex},
+                                               {"verifiers", verifierSet()} });
         Frame issued;
         QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &issued));
         QCOMPARE(issued.status, quint8(0));
-        QCOMPARE(issued.payload.value("backupCodes").toArray().size(), 8);
+        QVERIFY2(!issued.payload.contains("backupCodes"), "the server answered with backup codes it should never have had");
 
         // The key answers a recovery challenge, and the password it sets logs in.
         ProtocolClient recover;
@@ -2906,26 +3390,61 @@ private slots:
         QVERIFY(recover.await(MAGIC_RECOVERY_CHALLENGE, &challenge));
         QCOMPARE(challenge.payload.value("salt").toString(), saltHex);
 
-        const QByteArray challengeBytes = QByteArray::fromHex(challenge.payload.value("challenge").toString().toLatin1());
-        QByteArray signature(crypto_sign_BYTES, '\0');
-        crypto_sign_detached(reinterpret_cast<unsigned char*>(signature.data()), nullptr,
-                             reinterpret_cast<const unsigned char*>(challengeBytes.constData()),
-                             static_cast<unsigned long long>(challengeBytes.size()),
-                             reinterpret_cast<const unsigned char*>(priv.constData()));
+        auto sign = [&priv](const QByteArray& message) {
+            QByteArray signature(crypto_sign_BYTES, '\0');
+            crypto_sign_detached(reinterpret_cast<unsigned char*>(signature.data()), nullptr,
+                                 reinterpret_cast<const unsigned char*>(message.constData()),
+                                 static_cast<unsigned long long>(message.size()),
+                                 reinterpret_cast<const unsigned char*>(priv.constData()));
+            return QString::fromLatin1(signature.toHex());
+        };
+        auto freshChallenge = [&recover, &accountId]() {
+            recover.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountId} });
+            Frame f;
+            if (!recover.await(MAGIC_RECOVERY_CHALLENGE, &f)) return QByteArray();
+            return QByteArray::fromHex(f.payload.value("challenge").toString().toLatin1());
+        };
+        const QString newSalt = synapsys::auth::newLoginSalt();
+        const QString newCredential = sha256Hex("owner-recovered");
+        Frame recovered;
+
+        // The bare challenge, as it was signed before, is refused: what the
+        // key signs names this server, the account and what is being set,
+        // so a signature over anything else is good for nothing here.
+        const QByteArray bare = QByteArray::fromHex(challenge.payload.value("challenge").toString().toLatin1());
+        recover.send(MAGIC_RECOVERY_VERIFY, { {"accountId", accountId}, {"signature", sign(bare)},
+                                              {"newPassword", newCredential}, {"newSalt", newSalt} });
+        QVERIFY(recover.await(MAGIC_RECOVERY_RESPONSE, &recovered));
+        QCOMPARE(recovered.payload.value("error").toString(), QStringLiteral("INVALID_SIGNATURE"));
+
+        // Signed for one credential, sent with another.
+        QByteArray c = freshChallenge();
+        QCOMPARE(c.size(), 32);
         recover.send(MAGIC_RECOVERY_VERIFY, {
             {"accountId", accountId},
-            {"signature", QString::fromLatin1(signature.toHex())},
-            {"newPassword", sha256Hex("owner-recovered")}
-        });
-        Frame recovered;
+            {"signature", sign(synapsys::auth::recoveryMessage(recover.serverIdentityKey(), accountId, c, newSalt, newCredential))},
+            {"newPassword", sha256Hex("somebody else's")}, {"newSalt", newSalt} });
+        QVERIFY(recover.await(MAGIC_RECOVERY_RESPONSE, &recovered));
+        QCOMPARE(recovered.payload.value("error").toString(), QStringLiteral("INVALID_SIGNATURE"));
+
+        c = freshChallenge();
+        recover.send(MAGIC_RECOVERY_VERIFY, {
+            {"accountId", accountId},
+            {"signature", sign(synapsys::auth::recoveryMessage(recover.serverIdentityKey(), accountId, c, newSalt, newCredential))},
+            {"newPassword", newCredential}, {"newSalt", newSalt} });
         QVERIFY(recover.await(MAGIC_RECOVERY_RESPONSE, &recovered));
         QCOMPARE(recovered.status, quint8(0));
 
+        // The salt the client chose is the account's now.
         ProtocolClient again;
+        QString err;
+        QVERIFY2(again.open(server_.port(), &err), qPrintable(err));
+        QCOMPARE(loginSaltOf(again, QStringLiteral("admin")), newSalt);
+        ProtocolClient relog;
         Frame relogin;
-        QVERIFY(this->login(again, QStringLiteral("admin"), sha256Hex("owner-recovered"), &relogin));
+        QVERIFY(this->login(relog, QStringLiteral("admin"), newCredential, &relogin));
         QCOMPARE(relogin.status, quint8(0));
-        ownerPass_ = sha256Hex("owner-recovered");
+        ownerPass_ = newCredential;
     }
 
     void dmMessageWithoutAnAcceptedSessionIsRefused() {
@@ -3019,10 +3538,7 @@ private slots:
             ProtocolClient client;
             QString error;
             QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
-            client.send(MAGIC_REGISTER, {
-                {"username", name}, {"password", sha256Hex("pw")},
-                {"inviteCode", server_.inviteCode(20)}
-            });
+            client.send(MAGIC_REGISTER, registration(name, sha256Hex("pw"), server_.inviteCode(20)));
             Frame f;
             QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
             QVERIFY2(f.status != 0, qPrintable(QStringLiteral("accepted '%1'").arg(name)));
@@ -3040,30 +3556,41 @@ private slots:
         QVERIFY(login(client, userA_, passA_, &ignored));
         client.collect(500); client.forget();
 
-        // A backup code is a password, so a session alone does not get new
-        // ones: the current password has to come with the request.
+        // The codes are made by the client; what it sends is their
+        // verifiers, a full set of distinct ones, or nothing changes.
         client.send(MAGIC_BACKUP_REGENERATE, {});
         Frame refused;
         QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
         QVERIFY(refused.status != 0);
-        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
 
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", sha256Hex("not it either")} });
+        QJsonArray seven = verifierSet();
+        seven.removeLast();
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", seven} });
+        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+
+        QJsonArray oneEightTimes;
+        const QString one = randomHex64();
+        for (int i = 0; i < synapsys::auth::kBackupCodeCount; ++i) oneEightTimes.append(one);
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", oneEightTimes} });
+        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+
+        // A backup code is a password, so a session alone does not get new
+        // ones: the current password has to come with the request.
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", sha256Hex("not it either")}, {"verifiers", verifierSet()} });
         QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
 
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_} });
+        QStringList fresh;
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", verifierSet(&fresh)} });
 
         Frame f;
         QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
-
-        const QJsonArray codes = f.payload.value("backupCodes").toArray();
-        QCOMPARE(codes.size(), 8);
-
-        QSet<QString> unique;
-        for (const QJsonValue& c : codes) unique.insert(c.toString());
-        QCOMPARE(unique.size(), 8);
+        QVERIFY2(!f.payload.contains("backupCodes"), "the server answered with backup codes it should never have had");
+        verifiersA_ = fresh;
     }
 
     void regeneratingBackupCodesRequiresALogin() {
@@ -3075,12 +3602,10 @@ private slots:
 
         client.send(MAGIC_BACKUP_REGENERATE, {});
 
-        // On the request's own response channel, so a client waiting for that
-        // response hears the refusal rather than timing out.
-        Frame f;
-        QVERIFY2(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f),
-                 "an unauthenticated request was not refused");
-        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));
+        // Not one of the requests a connection may make before logging in,
+        // so the connection ends rather than being answered.
+        QVERIFY2(client.awaitDisconnect(3000), "an unauthenticated request kept the connection");
+        QVERIFY2(!client.sawAny(MAGIC_BACKUP_REGENERATE_RESPONSE), "an unauthenticated request was answered");
     }
 
     // --- MAGIC_BACKUP_RECOVERY / MAGIC_RECOVERY_REQUEST / _VERIFY ---
@@ -3092,15 +3617,170 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
+        // Neither a code of the older kind the account does not have, nor a
+        // verifier of a code it does not have.
         client.send(MAGIC_BACKUP_RECOVERY, {
             {"accountId", accountA_},
             {"code", QStringLiteral("AAAAA-BBBBB")},
-            {"newPassword", sha256Hex("something new")}
+            {"newPassword", sha256Hex("something new")},
+            {"newSalt", synapsys::auth::newLoginSalt()}
         });
-
         Frame f;
         QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
-        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_CODE"));
+
+        client.send(MAGIC_BACKUP_RECOVERY, {
+            {"accountId", accountA_},
+            {"verifier", randomHex64()},
+            {"newPassword", sha256Hex("something new")},
+            {"newSalt", synapsys::auth::newLoginSalt()}
+        });
+        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_CODE"));
+    }
+
+    void aBackupCodeIsSpentOnceByItsVerifierAndSetsTheSaltSent() {
+        REQUIRE_SERVER();
+
+        QString name, pass, id, accountId;
+        QStringList verifiers;
+        QVERIFY(registerThrowaway(QStringLiteral("coded"), &name, &pass, &id, &verifiers, nullptr, &accountId));
+        QCOMPARE(verifiers.size(), synapsys::auth::kBackupCodeCount);
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+        const QString newSalt = synapsys::auth::newLoginSalt();
+        const QString newCredential = sha256Hex(name + QStringLiteral(" recovered"));
+        Frame f;
+
+        // The salt the new credential was derived with comes with it, or nothing changes.
+        client.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
+                                             {"newPassword", newCredential} });
+        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+
+        client.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
+                                             {"newPassword", newCredential}, {"newSalt", newSalt} });
+        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        // Spent.
+        client.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
+                                             {"newPassword", sha256Hex("again")}, {"newSalt", newSalt} });
+        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_CODE"));
+
+        // What is stored is a hash of each verifier, not the verifier.
+        QString why;
+        const auto rows = server_.query(QStringLiteral("SELECT backup_codes, login_salt, password_scheme FROM users WHERE user_id = %1").arg(id.toULongLong()), &why);
+        QVERIFY2(rows.size() == 1, qPrintable(why));
+        const QString stored = rows.first().at(0).toString();
+        for (const QString& v : verifiers) QVERIFY2(!stored.contains(v), "a verifier is stored as it was sent");
+        QCOMPARE(QJsonDocument::fromJson(stored.toUtf8()).array().size(), synapsys::auth::kBackupCodeCount - 1);
+        QCOMPARE(rows.first().at(1).toString(), newSalt);
+        QCOMPARE(rows.first().at(2).toInt(), 2);
+
+        // The account logs in with what it was given, under the salt it was given.
+        ProtocolClient again;
+        QVERIFY2(again.open(server_.port(), &error), qPrintable(error));
+        QCOMPARE(loginSaltOf(again, name), newSalt);
+        ProtocolClient relog;
+        QVERIFY(login(relog, name, newCredential, &f));
+        QCOMPARE(f.status, quint8(0));
+    }
+
+    void theLoginSaltSaysNothingOfWhetherAnAccountExists() {
+        REQUIRE_SERVER();
+        QVERIFY2(!saltA_.isEmpty(), "registration case must run first");
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+
+        // An account's own salt, the one it registered with, however the name is spelt.
+        int scheme = 0;
+        QCOMPARE(loginSaltOf(client, userA_, &scheme), saltA_);
+        QCOMPARE(scheme, 2);
+        QCOMPARE(loginSaltOf(client, userA_.toUpper()), saltA_);
+
+        // A name nobody has gets one too, the same each time, and unlike another's.
+        const QString nobody = QStringLiteral("nobody%1").arg(QDateTime::currentMSecsSinceEpoch());
+        const QString decoy = loginSaltOf(client, nobody, &scheme);
+        QVERIFY(synapsys::auth::isLoginSalt(decoy));
+        QCOMPARE(scheme, 2);
+        QCOMPARE(loginSaltOf(client, nobody), decoy);
+        QVERIFY(loginSaltOf(client, nobody + QStringLiteral("x")) != decoy);
+        QVERIFY(decoy != saltA_);
+
+        // The same shape either way.
+        client.send(MAGIC_LOGIN_SALT, { {"username", userA_} });
+        Frame real, fake;
+        QVERIFY(client.await(MAGIC_LOGIN_SALT_RESPONSE, &real));
+        client.send(MAGIC_LOGIN_SALT, { {"username", nobody} });
+        QVERIFY(client.await(MAGIC_LOGIN_SALT_RESPONSE, &fake));
+        QCOMPARE(real.payload.keys(), fake.payload.keys());
+        QCOMPARE(real.status, fake.status);
+    }
+
+    void anAccountFromBeforeMovesToItsCredentialAtItsNextLogin() {
+        REQUIRE_SERVER();
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("elder"), &name, &pass, &id));
+
+        // Put back the way an account from before was stored: Argon2 over
+        // the SHA-256 of its password, and no salt.
+        const QString password = QStringLiteral("an elder password");
+        const QString legacy = sha256Hex(password);
+        char stored[crypto_pwhash_STRBYTES];
+        const QByteArray legacyBytes = legacy.toLatin1();
+        QVERIFY(crypto_pwhash_str(stored, legacyBytes.constData(), static_cast<unsigned long long>(legacyBytes.size()),
+                                  crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE) == 0);
+        QString why;
+        server_.query(QStringLiteral("UPDATE users SET hashed_password = '%1', login_salt = NULL, password_scheme = 1 WHERE user_id = %2")
+                          .arg(QString::fromLatin1(stored)).arg(id.toULongLong()), &why);
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+        int scheme = 0;
+        const QString salt = loginSaltOf(client, name, &scheme);
+        QCOMPARE(scheme, 1);
+        QVERIFY(synapsys::auth::isLoginSalt(salt));
+        const QString credential = synapsys::auth::loginCredential(password, salt, client.serverIdentityKey());
+
+        // The old hash has to be right: the credential alone proves nothing
+        // about an account stored under something else.
+        Frame f;
+        client.send(MAGIC_LOGIN, { {"username", name}, {"password", credential},
+                                   {"legacyPassword", sha256Hex("not the elder password")}, {"salt", salt} });
+        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
+
+        client.send(MAGIC_LOGIN, { {"username", name}, {"password", credential}, {"legacyPassword", legacy}, {"salt", salt} });
+        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("loginSalt").toString(), salt);
+
+        // Moved over: the credential under that salt, and the old hash no more.
+        const auto rows = server_.query(QStringLiteral("SELECT login_salt, password_scheme FROM users WHERE user_id = %1").arg(id.toULongLong()), &why);
+        QVERIFY2(rows.size() == 1, qPrintable(why));
+        QCOMPARE(rows.first().at(0).toString(), salt);
+        QCOMPARE(rows.first().at(1).toInt(), 2);
+
+        ProtocolClient next;
+        QVERIFY2(next.open(server_.port(), &error), qPrintable(error));
+        QCOMPARE(loginSaltOf(next, name, &scheme), salt);
+        QCOMPARE(scheme, 2);
+        next.send(MAGIC_LOGIN, { {"username", name}, {"password", credential} });
+        QVERIFY(next.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        ProtocolClient old;
+        QVERIFY(login(old, name, legacy, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
     }
 
     void seedPhraseRecoveryIssuesAChallenge() {
@@ -3135,12 +3815,13 @@ private slots:
         client.send(MAGIC_RECOVERY_VERIFY, {
             {"accountId", accountA_},
             {"signature", QString::fromLatin1(QByteArray(crypto_sign_BYTES, '\x00').toHex())},
-            {"newPassword", sha256Hex("nope")}
+            {"newPassword", sha256Hex("nope")},
+            {"newSalt", synapsys::auth::newLoginSalt()}
         });
 
         Frame f;
         QVERIFY(client.await(MAGIC_RECOVERY_RESPONSE, &f));
-        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_SIGNATURE"));
     }
 
     // --- MAGIC_USER_MGMT_ACTION / _RESPONSE, and MAGIC_ERROR as a forced disconnect ---
@@ -3154,7 +3835,8 @@ private:
      * @brief Registers an account nobody else uses, on an invite from the owner.
      * @return false if any step failed.
      */
-    bool registerThrowaway(const QString& prefix, QString* name, QString* pass, QString* id) {
+    bool registerThrowaway(const QString& prefix, QString* name, QString* pass, QString* id,
+                           QStringList* verifiers = nullptr, QString* salt = nullptr, QString* accountId = nullptr) {
         ProtocolClient owner;
         Frame f;
         if (!loginOwner(owner, &f) || f.status != 0) return false;
@@ -3168,9 +3850,10 @@ private:
         ProtocolClient c;
         QString error;
         if (!c.open(server_.port(), &error)) return false;
-        c.send(MAGIC_REGISTER, { {"username", *name}, {"password", *pass}, {"inviteCode", invite} });
+        c.send(MAGIC_REGISTER, registration(*name, *pass, invite, verifiers, salt));
         if (!c.await(MAGIC_REGISTER_RESPONSE, &f) || f.status != 0) return false;
         *id = f.payload.value("user").toObject().value("userId").toString();
+        if (accountId) *accountId = f.payload.value("accountId").toString();
         return !id->isEmpty();
     }
 
@@ -3469,37 +4152,129 @@ private slots:
         QVERIFY2(client.await(MAGIC_AVATAR_RESPONSE, &f), "the connection stopped answering");
     }
 
-    void requestsBeforeLoginAreRefused() {
+    void aStreamOfUnknownMagicsEndsTheConnection() {
         REQUIRE_SERVER();
 
         ProtocolClient client;
-        QString error;
-        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
 
-        // Every authenticated magic goes through the same guard; a sample of
-        // clusters is enough to show the guard is on the shared path. The
-        // refusal arrives on the request's own response channel where it has
-        // one, and on MAGIC_ERROR where it has none.
-        const QVector<QPair<quint32, quint32>> cases = {
-            { MAGIC_CHAT_SEND,         MAGIC_ERROR },
-            { MAGIC_CHANNEL_HISTORY,   MAGIC_ERROR },
-            { MAGIC_USER_MGMT_ACTION,  MAGIC_USER_MGMT_ACTION_RESPONSE },
-            { MAGIC_AVATAR_REQUEST,    MAGIC_AVATAR_RESPONSE },
-            { MAGIC_DM_MESSAGE_SEND,   MAGIC_DM_MESSAGE_SEND_RESPONSE },
-            { MAGIC_CHANNEL_UNREAD_QUERY, MAGIC_CHANNEL_UNREAD_RESPONSE },
-            { MAGIC_MSG_LOOKUP,        MAGIC_MSG_LOOKUP_RESPONSE },
+        // One is a newer client; a stream of them is something else, and
+        // each one used to be a line in the log.
+        for (int i = 0; i < 20; ++i) client.send(0x0BADF00D + quint32(i), { {"nonsense", i} });
+        QVERIFY2(client.awaitDisconnect(5000), "twenty unknown magics kept the connection");
+    }
+
+    void aFrameLargerThanItsKindNeedsEndsTheConnection() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        // A typing notice is a channel id. One that is 64 KiB is not one.
+        client.send(MAGIC_TYPING_START, { {"channelId", channelId_}, {"pad", QString(64 * 1024, QLatin1Char('p'))} });
+        QVERIFY2(client.awaitDisconnect(3000), "an oversized typing notice kept the connection");
+    }
+
+    void anOversizedHeaderIsRefusedBeforeItsBodyArrives() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        Frame ignored;
+        QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(400); client.forget();
+
+        // Only the header, declaring a body larger than any request needs. What
+        // kind of request it is, is sealed inside, so the bound before the body
+        // is the largest there is. The body is never sent: the server must not
+        // wait for it, holding the buffer open, before deciding.
+        QByteArray header(synapsys::network::SecureRequest::kHeaderSize, '\0');
+        qToBigEndian<quint32>(6u * 1024u * 1024u, reinterpret_cast<uchar*>(header.data()));
+        header.append(QByteArray(AEAD_NONCE_SIZE, '\0'));
+        client.sendRaw(header);
+        QVERIFY2(client.awaitDisconnect(3000), "the server waited for a body its header should have been refused for");
+
+        // Before login, nothing allowed needs even 64 KiB.
+        ProtocolClient fresh;
+        QString error;
+        QVERIFY2(fresh.open(server_.port(), &error), qPrintable(error));
+        QByteArray small(synapsys::network::SecureRequest::kHeaderSize, '\0');
+        qToBigEndian<quint32>(64u * 1024u, reinterpret_cast<uchar*>(small.data()));
+        small.append(QByteArray(AEAD_NONCE_SIZE, '\0'));
+        fresh.sendRaw(small);
+        QVERIFY2(fresh.awaitDisconnect(3000), "a connection not logged in was let declare a frame no login needs");
+    }
+
+    void requestsBeforeLoginEndTheConnection() {
+        REQUIRE_SERVER();
+
+        // Before login only login, registration and recovery are accepted.
+        // Anything else used to be refused with an answer, and every answer
+        // is a frame the server has to write to a peer that may never read
+        // it; now the connection simply ends, with nothing written. A sample
+        // of clusters is enough to show the gate is on the shared path.
+        const QVector<quint32> magics = {
+            MAGIC_CHAT_SEND, MAGIC_CHANNEL_HISTORY, MAGIC_USER_MGMT_ACTION, MAGIC_AVATAR_REQUEST,
+            MAGIC_DM_MESSAGE_SEND, MAGIC_CHANNEL_UNREAD_QUERY, MAGIC_MSG_LOOKUP, 0x0BADF00D,
         };
 
-        for (const auto& [magic, refusal] : cases) {
+        for (const quint32 magic : magics) {
+            ProtocolClient client;
+            QString error;
+            QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
             client.forget();
             client.send(magic, { {"channelId", QStringLiteral("1")}, {"toUserId", idB_} });
 
-            Frame f;
-            QVERIFY2(client.await(refusal, &f, 3000),
-                     qPrintable(QStringLiteral("magic 0x%1 was not refused before login")
+            QVERIFY2(client.awaitDisconnect(3000),
+                     qPrintable(QStringLiteral("magic 0x%1 before login kept the connection")
                                     .arg(magic, 8, 16, QLatin1Char('0'))));
-            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_CONNECTED"));
+            const auto frames = client.collect(0);
+            if (!frames.isEmpty())
+                QFAIL(qPrintable(QStringLiteral("magic 0x%1 before login was answered with 0x%2")
+                                     .arg(magic, 8, 16, QLatin1Char('0'))
+                                     .arg(frames.first().magic, 8, 16, QLatin1Char('0'))));
         }
+    }
+
+    void aLoginCanStillBeRetriedOnTheSameConnection() {
+        REQUIRE_SERVER();
+
+        // The gate counts frames, and a person who mistypes a password tries
+        // again without reconnecting.
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+        client.send(MAGIC_LOGIN, { {"username", userA_}, {"password", sha256Hex(QStringLiteral("not it"))} });
+        Frame f;
+        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        client.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_} });
+        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+    }
+
+    void tooManyFramesBeforeLoginEndTheConnection() {
+        REQUIRE_SERVER();
+
+        // Requests that are allowed before login, but more of them than any
+        // login or recovery needs. Empty ones, which are refused before any
+        // limiter or database is involved, so this costs the rest of the
+        // suite nothing.
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+        QByteArray burst;
+        for (int i = 0; i < 40; ++i) burst += client.layerSealForTest(MAGIC_LOGIN, QByteArrayLiteral("{}"));
+        client.sendRaw(burst);
+
+        QVERIFY2(client.awaitDisconnect(5000), "forty frames before login kept the connection");
+        int answered = 0;
+        for (const Frame& f : client.collect(0))
+            if (f.magic == MAGIC_LOGIN_RESPONSE) ++answered;
+        QVERIFY2(answered <= 16, qPrintable(QStringLiteral("%1 frames before login were answered").arg(answered)));
     }
 
     // --- Budgets: what one account or one address may do to the rest ---
@@ -3534,7 +4309,7 @@ private slots:
             ProtocolClient reg;
             QString error;
             QVERIFY2(reg.open(server_.port(), &error), qPrintable(error));
-            reg.send(MAGIC_REGISTER, { {"username", name}, {"password", pass}, {"inviteCode", server_.inviteCode(21)} });
+            reg.send(MAGIC_REGISTER, registration(name, pass, server_.inviteCode(21)));
             Frame f;
             QVERIFY(reg.await(MAGIC_REGISTER_RESPONSE, &f));
             QCOMPARE(f.status, quint8(0));
@@ -3603,6 +4378,81 @@ private slots:
             if (bundle.payload.contains("opk"))
                 QVERIFY(bundle.payload.value("opk").toObject().value("keyId").toString() != QLatin1String("78"));
         }
+    }
+
+    /**
+     * @brief Sends a burst of large messages and then one more, and times the last one's arrival.
+     * @return Milliseconds from sending the last message to @p listener having it, or -1.
+     */
+    qint64 timeAMessageBehindFiller(ProtocolClient& talker, ProtocolClient& listener, int fillers) {
+        const QString filler(8000, QLatin1Char('y'));
+        for (int i = 0; i < fillers; ++i)
+            talker.send(MAGIC_CHAT_SEND, { {"content", filler}, {"channelId", channelId_} });
+
+        const QString marker = QStringLiteral("after the filler %1").arg(QDateTime::currentMSecsSinceEpoch());
+        QElapsedTimer clock;
+        clock.start();
+        talker.send(MAGIC_CHAT_SEND, { {"content", marker}, {"channelId", channelId_} });
+
+        QElapsedTimer sinceTalkerRead;
+        sinceTalkerRead.start();
+        while (clock.elapsed() < 15000) {
+            // The talker reads too, now and then, as a real client does: its
+            // own messages come back to it, and it must not become a silent
+            // peer itself.
+            if (sinceTalkerRead.elapsed() > 500) {
+                talker.collect(1);
+                sinceTalkerRead.restart();
+            }
+            Frame f;
+            if (!listener.await(MAGIC_CHAT_MESSAGE, &f, 100)) continue;
+            if (f.payload.value("message").toObject().value("content").toString() == marker) return clock.elapsed();
+        }
+        return -1;
+    }
+
+    void aMemberWhoStopsReadingDoesNotHoldUpTheOthers() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        // Three members of one channel. One logs in and then takes nothing
+        // more off the wire; the other two go on talking. The server used to
+        // write every broadcast to every member in turn, waiting on each, so
+        // once the silent one's buffers were full each message between the
+        // other two waited out the silent one's stall budget first.
+        ProtocolClient listener, talker;
+        Frame ignored;
+        QVERIFY(login(listener, userA_, passA_, &ignored));
+        QVERIFY(login(talker, userB_, passB_, &ignored));
+        listener.collect(300); listener.forget();
+        talker.collect(300); talker.forget();
+
+        // First with nobody silent, for how long the same burst takes anyway.
+        constexpr int kFillers = 40;
+        const qint64 alone = timeAMessageBehindFiller(talker, listener, kFillers);
+        QVERIFY2(alone >= 0, "the message after the filler never arrived, with nobody silent");
+        talker.collect(300); listener.collect(300);
+
+        ProtocolClient silent;
+        QString error;
+        QVERIFY2(silent.open(server_.port(), &error), qPrintable(error));
+        silent.pinReceiveBuffer(64 * 1024);
+        silent.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_} });
+        QVERIFY(silent.await(MAGIC_LOGIN_RESPONSE, &ignored));
+        silent.collect(300); silent.forget();
+        listener.collect(300); talker.collect(300);
+
+        // Several times what the silent member's pinned receive buffer and
+        // the server's send buffer for it can hold between them.
+        const qint64 beside = timeAMessageBehindFiller(talker, listener, kFillers);
+        qInfo().noquote() << QStringLiteral("a message behind %1 large ones took %2 ms, and %3 ms beside a member not reading")
+                                 .arg(kFillers).arg(alone).arg(beside);
+
+        QVERIFY2(beside >= 0, "the message after the filler never reached the member who was reading");
+        QVERIFY2(beside < alone + 1500,
+                 qPrintable(QStringLiteral("a message took %1 ms beside a member not reading, %2 ms without")
+                                .arg(beside).arg(alone)));
+        QVERIFY2(server_.serverStillRunning(), "the server died");
     }
 
     void aPeerThatStopsReadingIsDroppedAndTheRestGoOn() {
@@ -3697,40 +4547,188 @@ private slots:
         qInfo().noquote() << QStringLiteral("idle connections were dropped after %1 ms").arg(clock.elapsed());
     }
 
-    void oneAddressCannotHoldEveryConnection() {
+    void aSocketThatNeverHandshakesGoesBeforeTheLoginDeadline() {
         REQUIRE_SERVER();
 
-        // The suite's cap is forty per address. Connections past it are
-        // refused the way a full server refuses, so a client shows it.
-        // All opened first, quickly, so they are open at the same time: the
-        // suite's pre-login timeout is four seconds, and a case that opened
-        // them one by one with a wait each would have the early ones dropped
-        // before the late ones arrived, and never reach the cap.
+        // Two budgets: the suite gives a handshake two seconds and a login
+        // four. A real client handshakes in a round trip, so a socket that
+        // has not is gone well before one that has and is still deciding.
+        QTcpSocket silent;
+        silent.connectToHost(QHostAddress::LocalHost, server_.port());
+        QVERIFY(silent.waitForConnected(3000));
+
+        ProtocolClient shaken;
+        QString error;
+        QVERIFY2(shaken.open(server_.port(), &error), qPrintable(error));
+
+        QElapsedTimer clock;
+        clock.start();
+        while (silent.state() == QAbstractSocket::ConnectedState && clock.elapsed() < 3500) {
+            silent.waitForReadyRead(100);
+            silent.readAll();
+        }
+        QVERIFY2(silent.state() != QAbstractSocket::ConnectedState,
+                 "a socket that never handshook outlived the handshake deadline");
+        qInfo().noquote() << QStringLiteral("a socket without a handshake was dropped after %1 ms").arg(clock.elapsed());
+        shaken.collect(50);   // reads, so a hangup would be noticed
+        QVERIFY2(shaken.connected(), "a handshaken connection was dropped before its login deadline");
+    }
+
+    void connectionsWaitingToLogInMakeWayForNewOnes() {
+        REQUIRE_SERVER();
+
+        // The suite allows thirty connections per address that have not
+        // logged in. Past that, a new one is not refused: the oldest is
+        // dropped instead, so a host sitting on idle sockets pushes out its
+        // own and never keeps a real client from getting in.
+        constexpr int kOpened = 36;
         std::vector<std::unique_ptr<QTcpSocket>> held;
-        for (int i = 0; i < 60; ++i) {
+        for (int i = 0; i < kOpened; ++i) {
             auto s = std::make_unique<QTcpSocket>();
             s->connectToHost(QHostAddress::LocalHost, server_.port());
             QVERIFY(s->waitForConnected(3000));
             held.push_back(std::move(s));
         }
+        QTest::qWait(300);
 
-        int refused = 0, firstRefused = 0;
-        for (int i = 0; i < int(held.size()); ++i) {
-            QTcpSocket& s = *held[i];
-            // The refusal arrives and the server hangs up in one go, and Qt
-            // may report the hangup rather than the data: read either way.
-            s.waitForReadyRead(50);
-            const QByteArray reply = s.readAll();
-            if (reply.contains("SERVER_FULL") || s.state() != QAbstractSocket::ConnectedState) {
-                if (refused == 0) firstRefused = i + 1;
-                ++refused;
-            }
+        // Under the handshake deadline still, so whatever is gone was evicted.
+        QVector<bool> alive;
+        for (auto& s : held) {
+            s->waitForReadyRead(20);
+            s->readAll();
+            alive << (s->state() == QAbstractSocket::ConnectedState);
         }
-        qInfo().noquote() << QStringLiteral("%1 of 60 connections refused, the first being number %2").arg(refused).arg(firstRefused);
-        QVERIFY2(refused > 0, "sixty connections from one address were all admitted");
-        QVERIFY2(firstRefused >= 40, "refused before the per-address cap");
+        const int kept = int(alive.count(true));
+        qInfo().noquote() << QStringLiteral("%1 of %2 connections waiting to log in were kept").arg(kept).arg(kOpened);
+
+        QVERIFY2(kept <= 30, qPrintable(QStringLiteral("%1 connections from one address were left waiting").arg(kept)));
+        for (int i = kOpened - 5; i < kOpened; ++i)
+            QVERIFY2(alive[i], qPrintable(QStringLiteral("connection %1, one of the newest, was dropped").arg(i + 1)));
+        // Oldest first: once one is kept, every later one is too.
+        const int firstKept = int(alive.indexOf(true));
+        for (int i = firstKept; i < kOpened; ++i)
+            QVERIFY2(alive[i], qPrintable(QStringLiteral("connection %1 was dropped while older ones were kept").arg(i + 1)));
+
+        // And a client gets in regardless.
+        ProtocolClient client;
+        Frame f;
+        QVERIFY2(login(client, userA_, passA_, &f), "a client could not log in past the idle sockets");
+        QCOMPARE(f.status, quint8(0));
 
         for (auto& s : held) s->abort();
+    }
+
+    void aPeerPipeliningBeforeLoginDoesNotDelayAnotherLogin() {
+        REQUIRE_SERVER();
+
+        // Peers that handshake, then pipeline thousands of requests and read
+        // none of the answers. Every answer used to be written by the worker
+        // handling the request, blocking on a peer that would never take it,
+        // so a score of these held the whole pool and nobody could log in.
+        // Half send requests that are not allowed before login, half send
+        // empty logins, which are, but far more than any login needs.
+        constexpr int kPeers = 28;
+        constexpr int kFrames = 15000;
+
+        // How long a login takes here anyway, for comparison: it is an Argon2
+        // and several database round trips, and on a busy machine that alone
+        // can be a second or more.
+        qint64 unhindered = 0;
+        {
+            ProtocolClient control;
+            QElapsedTimer clock;
+            clock.start();
+            Frame f;
+            QVERIFY2(login(control, userB_, passB_, &f), "no login with nobody pipelining");
+            unhindered = clock.elapsed();
+        }
+
+        std::vector<std::unique_ptr<ProtocolClient>> peers;
+        std::vector<QByteArray> bursts;
+        for (int i = 0; i < kPeers; ++i) {
+            auto c = std::make_unique<ProtocolClient>();
+            QString error;
+            QVERIFY2(c->open(server_.port(), &error), qPrintable(error));
+            c->pinReceiveBuffer(64 * 1024);
+            const quint32 magic = (i % 2) ? MAGIC_LOGIN : MAGIC_AVATAR_REQUEST;
+            const QByteArray body = (i % 2) ? QByteArrayLiteral("{}") : QByteArrayLiteral("{\"hashes\":[]}");
+            QByteArray burst;
+            for (int f = 0; f < kFrames; ++f) burst += c->layerSealForTest(magic, body);
+            bursts.push_back(burst);
+            peers.push_back(std::move(c));
+        }
+        // All at once, so they are all at it together, the way a pool is
+        // exhausted; sealed beforehand, because sealing this much takes a
+        // while and the first would otherwise be over before the last began.
+        for (int i = 0; i < kPeers; ++i) peers[i]->sendRaw(bursts[i]);
+        QElapsedTimer sinceBurst;
+        sinceBurst.start();
+        // Long enough for the event loop to write what Qt still holds of
+        // each burst, as far as the server takes it.
+        QTest::qWait(500);
+
+        ProtocolClient client;
+        QElapsedTimer clock;
+        clock.start();
+        Frame f;
+        QVERIFY2(login(client, userB_, passB_, &f), "no login while peers pipelined requests");
+        const qint64 took = clock.elapsed();
+        qInfo().noquote() << QStringLiteral("a login took %1 ms beside %2 peers pipelining before login, %3 ms without")
+                                 .arg(took).arg(kPeers).arg(unhindered);
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(took < unhindered + 1500,
+                 qPrintable(QStringLiteral("a login took %1 ms beside them, %2 ms without").arg(took).arg(unhindered)));
+
+        // Cut off at the first request it may not make, or the first past
+        // the cap, not after a stall budget spent waiting on it.
+        for (auto& c : peers)
+            QVERIFY2(c->awaitDisconnect(int(std::max<qint64>(1, 2500 - sinceBurst.elapsed()))),
+                     qPrintable(QStringLiteral("a peer pipelining before login still had its connection %1 ms on")
+                                    .arg(sinceBurst.elapsed())));
+        QVERIFY2(server_.serverStillRunning(), "the server died");
+    }
+
+    void oneAddressCannotHoldEveryConnection() {
+        REQUIRE_SERVER();
+
+        // The suite's cap is forty per address. Connections past it are
+        // refused the way a full server refuses, so a client shows it.
+        // Logged in one at a time: connections that have not logged in are
+        // capped well below forty on their own, and make way for each other
+        // rather than being refused, which has its own case above.
+        //
+        // Each reads what it is sent, as a real client would. One that stops
+        // is dropped once its peer has taken nothing for the stall budget,
+        // and a login is followed by history, DM state and a roster each
+        // time anyone else arrives.
+        std::vector<std::unique_ptr<ProtocolClient>> held;
+        for (int i = 0; i < 40; ++i) {
+            auto c = std::make_unique<ProtocolClient>();
+            Frame f;
+            if (!login(*c, userB_, passB_, &f)) break;
+            c->collect(200);
+            held.push_back(std::move(c));
+            if (i % 4 == 3)
+                for (auto& h : held) h->collect(1);
+        }
+        qInfo().noquote() << QStringLiteral("%1 connections from one address logged in").arg(held.size());
+
+        QTcpSocket extra;
+        extra.connectToHost(QHostAddress::LocalHost, server_.port());
+        QVERIFY(extra.waitForConnected(3000));
+        // The refusal arrives and the server hangs up in one go, and Qt may
+        // report the hangup rather than the data: read either way.
+        QByteArray reply;
+        QElapsedTimer clock;
+        clock.start();
+        while (extra.state() == QAbstractSocket::ConnectedState && clock.elapsed() < 2000) {
+            extra.waitForReadyRead(100);
+            reply += extra.readAll();
+        }
+        QVERIFY2(held.size() >= 39, qPrintable(QStringLiteral("refused after only %1 connections").arg(held.size())));
+        QVERIFY2(reply.contains("SERVER_FULL") || extra.state() != QAbstractSocket::ConnectedState,
+                 "a connection past the per-address cap was admitted");
+
         held.clear();
         QTest::qWait(500);
 
@@ -3770,6 +4768,63 @@ private slots:
         Frame f;
         QVERIFY2(survivor.await(MAGIC_AVATAR_RESPONSE, &f), "a neighbouring client stopped being answered");
         QVERIFY2(server_.serverStillRunning(), "the server died");
+    }
+
+    void aBurstOfLoginsSendsFewerRosters() {
+        REQUIRE_SERVER();
+
+        ProtocolClient observer;
+        Frame ignored;
+        QVERIFY(login(observer, userA_, passA_, &ignored));
+        // Past any interval a previous case left running.
+        observer.collect(1500); observer.forget();
+
+        // Handshaken first and then logged in together, so the logins land
+        // close together however busy the machine is: one a second apart
+        // would rightly be a roster each.
+        constexpr int kLogins = 6;
+        std::vector<std::unique_ptr<ProtocolClient>> crowd;
+        for (int i = 0; i < kLogins; ++i) {
+            auto c = std::make_unique<ProtocolClient>();
+            QString error;
+            QVERIFY2(c->open(server_.port(), &error), qPrintable(error));
+            crowd.push_back(std::move(c));
+        }
+        for (auto& c : crowd) c->send(MAGIC_LOGIN, { {"username", userB_}, {"password", passB_} });
+        // Read in turns, as clients each reading their own socket would: one
+        // left unread while the others are waited on in sequence is dropped
+        // once it has taken nothing for the stall budget.
+        std::vector<bool> answered(kLogins, false);
+        int done = 0;
+        QElapsedTimer clock;
+        clock.start();
+        while (done < kLogins && clock.elapsed() < 15000) {
+            for (int i = 0; i < kLogins; ++i) {
+                if (answered[i]) { crowd[i]->collect(1); continue; }
+                if (crowd[i]->await(MAGIC_LOGIN_RESPONSE, &ignored, 1)) { answered[i] = true; ++done; }
+            }
+        }
+        QCOMPARE(done, kLogins);
+        for (auto& c : crowd) c->collect(100);
+
+        // A roster reads every account and goes to every connection, and each
+        // of these logins used to send one of its own.
+        int rosters = 0;
+        QJsonObject last;
+        QStringList sizes;
+        for (const Frame& f : observer.collect(2500)) {
+            if (f.magic != MAGIC_USER_LIST_UPDATE) continue;
+            ++rosters;
+            last = f.payload;
+            sizes << QString::number(f.payload.value("activeUsers").toArray().size());
+        }
+        qInfo().noquote() << QStringLiteral("%1 logins in a row sent %2 roster(s), listing %3 sessions")
+                                 .arg(kLogins).arg(rosters).arg(sizes.join(QStringLiteral(", ")));
+        QVERIFY2(rosters >= 1, "nobody was told about a burst of logins");
+        QVERIFY2(rosters < kLogins, qPrintable(QStringLiteral("%1 logins sent %2 rosters").arg(kLogins).arg(rosters)));
+        // Folded, not dropped: the last one has every session in it.
+        QVERIFY2(last.value("activeUsers").toArray().size() >= kLogins + 1,
+                 "the last roster after the burst did not have every session in it");
     }
 
     /**

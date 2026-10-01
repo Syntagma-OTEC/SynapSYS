@@ -636,17 +636,26 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
 }
 
 void UserSettingsPage::onSavePasswordButtonClicked() {
-    QString currentHash = QString::fromStdString(processPassword(ui->currentPasswordLineEdit->text().toStdString()));
-    QString newHash     = QString::fromStdString(processPassword(ui->newPasswordLineEdit->text().toStdString()));
-    QString confirmHash = QString::fromStdString(processPassword(ui->confirmPasswordLineEdit->text().toStdString()));
+    // Exactly as typed, as the login takes it: a password is not trimmed
+    // in one place and not in another.
+    const QString current = ui->currentPasswordLineEdit->text();
+    const QString next    = ui->newPasswordLineEdit->text();
+    const QString confirm = ui->confirmPasswordLineEdit->text();
 
-    if (currentHash.isEmpty() || newHash.isEmpty() || confirmHash.isEmpty()) {
+    if (current.trimmed().isEmpty() || next.trimmed().isEmpty() || confirm.isEmpty()) {
         showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.missingPasswordFields"));
         return;
     }
 
-    if (!validateUser(newHash.toStdString(), confirmHash.toStdString())) {
+    if (next != confirm) {
         showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.passwordMismatch"));
+        return;
+    }
+
+    const QString currentHash = socketManager.credentialFor(current);
+    const QString newHash     = socketManager.credentialFor(next);
+    if (currentHash.isEmpty() || newHash.isEmpty()) {
+        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
         return;
     }
 
@@ -658,33 +667,41 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
     );
 
     // The vault is sealed under the domain-separated storage secret, not the
-    // transport hash the server sees; the old hash is offered as a fallback
-    // for a vault that has not been re-wrapped yet.
-    const QString oldSecret = QString::fromStdString(storageSecretFor(trim_copy(ui->currentPasswordLineEdit->text().toStdString())));
-    const QString newSecret = QString::fromStdString(storageSecretFor(trim_copy(ui->newPasswordLineEdit->text().toStdString())));
-    emit passwordChangeSubmitted(oldSecret, newSecret, currentHash);
+    // credential the server sees; the SHA-256 of the old password is offered
+    // as a fallback for a vault from before the storage secret.
+    const QString oldSecret = QString::fromStdString(storageSecretFor(current.toStdString()));
+    const QString newSecret = QString::fromStdString(storageSecretFor(next.toStdString()));
+    emit passwordChangeSubmitted(oldSecret, newSecret, legacyPasswordHash(current));
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {
-    const std::string current = trim_copy(ui->currentPasswordLineEdit->text().toStdString());
-    if (current.empty()) {
+    const QString current = ui->currentPasswordLineEdit->text();
+    if (current.trimmed().isEmpty()) {
         showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
         return;
     }
 
-    const QString hash = QString::fromStdString(hashPassword(current));
+    const QString hash = socketManager.credentialFor(current);
+    if (hash.isEmpty()) {
+        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
+        return;
+    }
     askToConfirm(this, tr("label.regenerateBackupCodesConfirmTitle"), tr("label.regenerateBackupCodesConfirmBody"),
                  [this, hash] { emit backupCodeRegenerationRequested(hash); });
 }
 
 void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
-    const std::string current = trim_copy(ui->currentPasswordLineEdit->text().toStdString());
-    if (current.empty()) {
+    const QString current = ui->currentPasswordLineEdit->text();
+    if (current.trimmed().isEmpty()) {
         showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
         return;
     }
 
-    const QString hash = QString::fromStdString(hashPassword(current));
+    const QString hash = socketManager.credentialFor(current);
+    if (hash.isEmpty()) {
+        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
+        return;
+    }
     askToConfirm(this, tr("label.regenerateRecoveryPhraseConfirmTitle"), tr("label.regenerateRecoveryPhraseConfirmBody"),
                  [this, hash] { emit recoveryProvisionRequested(hash); });
 }
@@ -692,10 +709,14 @@ void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
 void UserSettingsPage::onDeleteAccountClicked() {
     auto* confirm = new DeleteAccountDialog;
     connect(confirm, &QDialog::accepted, this, [this, confirm] {
-        const std::string current = trim_copy(confirm->password().toStdString());
-        if (current.empty()) return;
-        emit accountDeletionRequested(QString::fromStdString(hashPassword(current)),
-                                      confirm->removeMessages(), confirm->removeMetadata());
+        const QString current = confirm->password();
+        if (current.trimmed().isEmpty()) return;
+        const QString hash = socketManager.credentialFor(current);
+        if (hash.isEmpty()) {
+            showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
+            return;
+        }
+        emit accountDeletionRequested(hash, confirm->removeMessages(), confirm->removeMetadata());
     });
     Overlay::open(confirm, this);
 }

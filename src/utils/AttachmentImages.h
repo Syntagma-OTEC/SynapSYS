@@ -16,6 +16,13 @@
  *
  * Received bytes are decoded as the type the message names and nothing else,
  * through ImagePrep, and an animation plays only while it is on screen.
+ *
+ * An id names a sealed file, and only one key opens it. Anyone can write a
+ * token naming an id with another key, so once a key has opened an id's file,
+ * that id is that key's: a token with another one is a failure of its own, and
+ * never displaces the file, its key, or the copy on disk. A stored file is
+ * never deleted because a key failed to open it; a fresh copy from the server
+ * that opens takes its place instead.
  */
 
 #pragma once
@@ -100,14 +107,14 @@ namespace synapsys::utils {
          * @param a The image.
          * @return true for a known animation.
          */
-        bool isAnimated(const Attachment& a) const { return animated_.value(a.id, false); }
+        bool isAnimated(const Attachment& a) const { return !foreignKey(a) && animated_.value(a.id, false); }
 
         /**
          * @brief Whether an image could not be had.
          * @param a The image.
          * @return true once loading it has failed.
          */
-        bool hasFailed(const Attachment& a) const { return failed_.contains(a.id); }
+        bool hasFailed(const Attachment& a) const { return foreignKey(a) || failed_.contains(slotOf(a)); }
 
         /**
          * @brief Records a file this client has just sent, so it is never fetched back.
@@ -161,15 +168,45 @@ namespace synapsys::utils {
             QByteArray bytes;       ///< What the buffer reads from.
             QSize    size;          ///< Logical size it is drawn at.
             qint64   lastShownMs = 0;
+            qint64   cost = 0;      ///< Its share of movieBytes_.
         };
 
         /** @brief Where a file sits on disk, whether or not it exists. */
         QString pathFor(const QString& id, bool dm) const;
 
+        /**
+         * @brief An image as one id and one key, which is what can fail or load.
+         * @param a The image.
+         * @return A key for failed_ and loading_.
+         */
+        static QString slotOf(const Attachment& a);
+
+        /**
+         * @brief Whether a token names an id another key has already opened.
+         * @param a The image, as one message names it.
+         * @return true if the id is known to open with a different key.
+         */
+        bool foreignKey(const Attachment& a) const;
+
+        /**
+         * @brief Records a failure for one id and key.
+         * @param a The image.
+         * @param permanent false when it may come right once connected again.
+         */
+        void fail(const Attachment& a, bool permanent);
+
+        /** @brief Stops one animation and lets its memory go. */
+        void dropMovie(QHash<QString, Movie>::iterator it);
+
         /** @brief Starts loading a file: from memory, disk or the server. */
         void load(const Attachment& a);
 
-        /** @brief Opens a sealed file off the UI thread and keeps it, writing it where it belongs. */
+        /**
+         * @brief Opens a sealed file off the UI thread and keeps it, writing it where it belongs.
+         *
+         * A file from disk that does not open is left where it is and fetched
+         * again; it may be the right file under a token with the wrong key.
+         */
         void open(const Attachment& a, const QByteArray& blob, bool fromServer);
 
         /** @brief Scales a file to a size off the UI thread. */
@@ -190,14 +227,16 @@ namespace synapsys::utils {
 
         QCache<QString, QByteArray> files_;          ///< Decrypted files by id, cost in KiB.
         QCache<QString, QPixmap> pixmaps_;            ///< Scaled pictures by id and size, cost in KiB.
-        QHash<QString, Attachment> known_;            ///< The descriptor last seen for each id.
+        QHash<QString, QByteArray> verifiedKey_;      ///< The key each id's file opened with.
+        QMultiHash<QString, Attachment> waiting_;     ///< Descriptors waiting on the server, by id.
         QHash<QString, bool> animated_;               ///< Whether each loaded file animates.
-        QHash<QString, bool> failed_;                 ///< Failed ids; true when it will not come right.
-        QSet<QString> loading_;                       ///< Ids being read, opened or fetched.
+        QHash<QString, bool> failed_;                 ///< Failed slots; true when it will not come right.
+        QSet<QString> loading_;                       ///< Slots being read, opened or fetched.
         QSet<QString> decoding_;                      ///< Picture keys being scaled.
         QSet<QString> dmIds_;                         ///< Ids that belong to DMs.
         QSet<QString> ephemeralIds_;                  ///< DM ids never to be written down.
         QHash<QString, Movie> movies_;                ///< Playing animations by id.
+        qint64 movieBytes_ = 0;                       ///< What the playing animations hold, as movieCost() counts it.
         QTimer sweep_;
         int writesSincePrune_ = 0;
     };

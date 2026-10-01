@@ -1,6 +1,7 @@
 #include "RecoveryDetailsPage.h"
 
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/PlainText.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -56,7 +57,8 @@ namespace {
         grid->setVerticalSpacing(6);
         const int rows = (values.size() + 1) / 2;
         for (int i = 0; i < values.size(); ++i) {
-            auto* value = new QLabel(numbered ? QStringLiteral("%1. %2").arg(i + 1, 2).arg(values[i]) : values[i], card);
+            // The codes come from the server: shown as text, never as markup.
+            auto* value = synapsys::ui::plainLabel(new QLabel(numbered ? QStringLiteral("%1. %2").arg(i + 1, 2).arg(values[i]) : values[i], card));
             value->setObjectName("recoveryValue");
             value->setFont(monospace());
             value->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -98,7 +100,7 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
         accountIdLabel_ = new QLabel(content);
         accountIdLabel_->setProperty("class", "fieldLabel");
         auto* row = new QHBoxLayout;
-        auto* id = new QLabel(accountId_, content);
+        auto* id = synapsys::ui::plainLabel(new QLabel(accountId_, content));
         id->setObjectName("recoveryAccountId");
         id->setFont(monospace());
         id->setTextInteractionFlags(Qt::TextSelectableByMouse);

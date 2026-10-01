@@ -82,6 +82,8 @@ namespace {
 
 bool CredentialStore::available() { return true; }
 
+bool CredentialStore::hasBackend() { return true; }
+
 bool CredentialStore::store(const QString& key, const QByteArray& secret, const QString& label) {
     Q_UNUSED(label);
     DATA_BLOB in;
@@ -226,6 +228,8 @@ namespace {
     }
 }
 
+bool CredentialStore::hasBackend() { return true; }
+
 bool CredentialStore::available() {
     registerTypes();
     if (!QDBusConnection::sessionBus().isConnected()) return false;
@@ -302,29 +306,35 @@ bool CredentialStore::remove(const QString& key) {
 // ---------------------------------------------------------------------------
 #else
 
+// ---------------------------------------------------------------------------
+// No credential store in this build. Nothing is kept: the settings file is
+// readable by anything running as the user, and by anyone who copies it.
+// What an older build left there is wiped whenever it is looked for.
+// ---------------------------------------------------------------------------
 namespace {
     QString settingsKeyFor(const QString& key) { return QStringLiteral("credentials/") + key; }
 }
 
 bool CredentialStore::available() { return false; }
 
+bool CredentialStore::hasBackend() { return false; }
+
 bool CredentialStore::store(const QString& key, const QByteArray& secret, const QString& label) {
+    Q_UNUSED(secret);
     Q_UNUSED(label);
-    qWarning() << "CredentialStore: no platform credential store in this build; keeping" << key << "in the settings file";
-    QSettings settings;
-    settings.setValue(settingsKeyFor(key), secret.toBase64());
-    return true;
+    qWarning() << "CredentialStore: no credential store in this build; not keeping" << key;
+    QSettings().remove(settingsKeyFor(key));
+    return false;
 }
 
 bool CredentialStore::load(const QString& key, QByteArray& out) {
-    QSettings settings;
-    out = QByteArray::fromBase64(settings.value(settingsKeyFor(key)).toByteArray());
-    return !out.isEmpty();
+    out.clear();
+    QSettings().remove(settingsKeyFor(key));
+    return false;
 }
 
 bool CredentialStore::remove(const QString& key) {
-    QSettings settings;
-    settings.remove(settingsKeyFor(key));
+    QSettings().remove(settingsKeyFor(key));
     return true;
 }
 

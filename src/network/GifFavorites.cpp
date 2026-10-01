@@ -1,6 +1,7 @@
 #include "GifFavorites.h"
 
 #include "LocalVault.h"
+#include "src/utils/AppPaths.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -25,7 +26,7 @@ GifFavorites& GifFavorites::instance() {
 }
 
 QString GifFavorites::dirFor(const QString& accountId) {
-    return LocalVault::dataDir() + QStringLiteral("/gifs/") + accountId;
+    return LocalVault::accountFolder(QStringLiteral("gifs"), accountId);
 }
 
 QString GifFavorites::hashOf(const QByteArray& file) {
@@ -33,7 +34,8 @@ QString GifFavorites::hashOf(const QByteArray& file) {
 }
 
 void GifFavorites::open(const QString& accountId, const QByteArray& masterKey) {
-    if (accountId.isEmpty() || masterKey.isEmpty()) return;
+    // The folder is named after the id: only one shaped like an account id.
+    if (!LocalVault::isAccountId(accountId) || masterKey.isEmpty()) return;
     if (accountId == accountId_ && masterKey == masterKey_) return;
     close();
     accountId_ = accountId;
@@ -97,7 +99,7 @@ bool GifFavorites::add(const QByteArray& file, const QString& name, const QSize&
         return true;
     }
 
-    QDir().mkpath(dir);
+    synapsys::utils::makePrivateDir(dir);
     LocalVault::writeJsonAtomically(filePath(dir, hash), LocalVault::seal(masterKey_, file));
     files_.insert(hash, new QByteArray(file), static_cast<int>(std::max<qsizetype>(1, file.size() / 1024)));
     entries_.prepend({ hash, name, size, QDateTime::currentMSecsSinceEpoch(), source });
@@ -142,7 +144,7 @@ void GifFavorites::saveIndex() {
         list.append(QJsonObject{ {"hash", e.hash}, {"name", e.name}, {"width", e.size.width()},
                                  {"height", e.size.height()}, {"added", e.addedMs}, {"source", e.source} });
     const QString dir = dirFor(accountId_);
-    QDir().mkpath(dir);
+    synapsys::utils::makePrivateDir(dir);
     LocalVault::writeJsonAtomically(indexPath(dir),
         LocalVault::seal(masterKey_, QJsonDocument(list).toJson(QJsonDocument::Compact)));
 }

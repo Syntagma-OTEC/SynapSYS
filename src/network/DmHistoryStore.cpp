@@ -32,7 +32,8 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
             m["text"].toString(),
             m["ts"].toString().toLongLong(),
             m["edited"].toBool(false),
-            m["event"].toString()
+            m["event"].toString(),
+            m["id"].toString()
         });
     }
     return result;
@@ -50,13 +51,21 @@ void DmHistoryStore::remove(const QString& ownAccountId, const QString& peerUser
     QFile::remove(pathFor(ownAccountId, peerUserId));
 }
 
+namespace {
+    /** @brief Whether @p m is the message @p authorUserId wrote under @p id. */
+    bool isMessage(const DmHistoryStore::MessageRecord& m, const QString& authorUserId, const QString& id) {
+        return m.event.isEmpty() && m.fromUserId == authorUserId && DmHistoryStore::idOf(m) == id;
+    }
+}
+
 bool DmHistoryStore::editMessage(const QString& ownAccountId, const QString& peerUserId,
-                         const QByteArray& masterKey, qint64 timestampMs, const QString& newPlaintext)
+                         const QByteArray& masterKey, const QString& authorUserId,
+                         const QString& id, const QString& newPlaintext)
 {
     QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
     bool found = false;
     for (auto& m : existing) {
-        if (m.timestampMs == timestampMs) { m.plaintext = newPlaintext; m.edited = true; found = true; break; }
+        if (isMessage(m, authorUserId, id)) { m.plaintext = newPlaintext; m.edited = true; found = true; break; }
     }
     if (!found) return false;
     save(ownAccountId, peerUserId, masterKey, existing);
@@ -64,12 +73,13 @@ bool DmHistoryStore::editMessage(const QString& ownAccountId, const QString& pee
 }
 
 bool DmHistoryStore::deleteMessageRecord(const QString& ownAccountId, const QString& peerUserId,
-                                 const QByteArray& masterKey, qint64 timestampMs)
+                                 const QByteArray& masterKey, const QString& authorUserId,
+                                 const QString& id)
 {
     QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
     int before = existing.size();
     existing.erase(std::remove_if(existing.begin(), existing.end(),
-        [&](const MessageRecord& m) { return m.timestampMs == timestampMs; }), existing.end());
+        [&](const MessageRecord& m) { return isMessage(m, authorUserId, id); }), existing.end());
     if (existing.size() == before) return false;
     save(ownAccountId, peerUserId, masterKey, existing);
     return true;
@@ -89,6 +99,7 @@ void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId
         o["ts"]   = QString::number(m.timestampMs);
         o["edited"] = m.edited;
         if (!m.event.isEmpty()) o["event"] = m.event;
+        if (!m.id.isEmpty()) o["id"] = m.id;
         arr.push_back(o);
     }
     QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);
@@ -100,7 +111,7 @@ void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId
 }
 
 QString DmHistoryStore::pathFor(const QString& ownAccountId, const QString& peerUserId) {
-    return LocalVault::dataDir() + "/dm_history_" + ownAccountId + "_" + peerUserId + ".json";
+    return LocalVault::accountFile(QStringLiteral("dm_history_"), ownAccountId, peerUserId);
 }
 
 } // namespace synapsys::network

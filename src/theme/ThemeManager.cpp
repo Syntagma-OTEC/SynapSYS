@@ -1,6 +1,7 @@
 #include "ThemeManager.h"
 #include "ThemeColors.h"
 #include "src/utils/AppPaths.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QApplication>
 #include <QDir>
@@ -16,6 +17,7 @@
 using synapsys::utils::appDataDir;
 using synapsys::theme::ThemeManager;
 using synapsys::theme::ThemeInfo;
+using synapsys::theme::ThemeFile;
 using synapsys::theme::ThemeKind;
 
 namespace {
@@ -24,6 +26,25 @@ namespace {
     constexpr auto kFallBackPaletteResource = ":/style/assets/themes/fallback-palette.ini";
     constexpr auto kLightPaletteResource    = ":/style/assets/themes/light-palette.ini";
     constexpr auto kTemplateResource        = ":/style/assets/themes/template.qss";
+
+    /** @brief The longest theme name shown in the menu. */
+    constexpr qsizetype kThemeNameMax = 48;
+
+    /**
+     * @brief A theme file's contents, or nothing if it cannot be read or is far too large.
+     * @param path The file, on disk or in the resources.
+     */
+    QByteArray readThemeText(const QString& path) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) return {};
+        if (file.size() > ThemeManager::kMaxThemeFileBytes) {
+            qWarning() << "Ignoring theme file over" << ThemeManager::kMaxThemeFileBytes << "bytes:" << path;
+            return {};
+        }
+        // Read no more than the cap even if the size lied, as a pipe's would.
+        const QByteArray text = file.read(ThemeManager::kMaxThemeFileBytes + 1);
+        return text.size() > ThemeManager::kMaxThemeFileBytes ? QByteArray() : text;
+    }
 }
 
 ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {}
@@ -55,10 +76,10 @@ void ThemeManager::registerBuiltInThemes() {
 
 void ThemeManager::scanUserThemes() {
     QDir dir(userThemesDirPath());
-    if (!dir.exists()) {
-        dir.mkpath(".");
-        return;
-    }
+    const bool existed = dir.exists();
+    // The owner's alone, and tightened if an older client made it open.
+    synapsys::utils::makePrivateDir(dir.absolutePath());
+    if (!existed) return;
 
     const QStringList files = dir.entryList(QStringList() << "*.ini", QDir::Files, QDir::Name);
 
@@ -87,49 +108,67 @@ void ThemeManager::scanUserThemes() {
 }
 
 void ThemeManager::loadFallbackPalette() {
-    QSettings ini(kFallBackPaletteResource, QSettings::IniFormat);
-    ini.beginGroup("Colors");
-    for (const QString& key : ini.childKeys()) {
-        const QString value = ini.value(key).toString();
-        if (isValidHexColor(value)) {
-            fallbackPalette_.insert(key, value);
+    const ThemeFile file = readThemeFile(QString::fromLatin1(kFallBackPaletteResource));
+    for (auto it = file.colors.cbegin(); it != file.colors.cend(); ++it) {
+        if (isValidHexColor(it.value())) {
+            fallbackPalette_.insert(it.key(), it.value());
         } else {
             // Should not happen for bundled resource. Indicates packaging bug.
-            qWarning() << "Invalid hex in bundled fallback palette for role " << key;
+            qWarning() << "Invalid hex in bundled fallback palette for role " << it.key();
         }
     }
-    ini.endGroup();
 }
 
 bool ThemeManager::isValidHexColor(const QString& value) {
     return kHexColorRE.match(value).hasMatch();
 }
 
+ThemeFile ThemeManager::readThemeFile(const QString& path) {
+    return parseThemeFile(readThemeText(path));
+}
+
+ThemeFile ThemeManager::parseThemeFile(const QByteArray& text) {
+    ThemeFile out;
+    QString section;
+    for (const QByteArray& raw : text.split('\n')) {
+        const QString line = QString::fromUtf8(raw).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char(';')) || line.startsWith(QLatin1Char('#'))) continue;
+        if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
+            section = line.mid(1, line.size() - 2).trimmed();
+            continue;
+        }
+        const qsizetype eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0) continue;
+        const QString key = line.left(eq).trimmed();
+        QString value = line.mid(eq + 1).trimmed();
+        if (value.size() >= 2 && value.startsWith(QLatin1Char('"')) && value.endsWith(QLatin1Char('"')))
+            value = value.mid(1, value.size() - 2);
+        // What QSettings would decode into a type: never taken as text either.
+        if (value.startsWith(QLatin1Char('@'))) continue;
+        if (section == QLatin1String("Theme") && key == QLatin1String("Name")) out.name = value;
+        else if (section == QLatin1String("Colors")) out.colors.insert(key, value);
+    }
+    return out;
+}
+
 QHash<QString,QString> ThemeManager::loadPalette(const QString& iniPath, QString* outDisplayName) const {
     // Every role starts pre-filled from the fallback so a theme with gaps (or corrupted/partial file) always resolves to something coherent.
     QHash<QString, QString> palette = fallbackPalette_;
 
-    QSettings ini(iniPath, QSettings::IniFormat);
+    const ThemeFile file = readThemeFile(iniPath);
+    // Shown in the theme menu: one line, nothing invisible, not too long.
+    if (outDisplayName) *outDisplayName = synapsys::text::displayName(file.name, kThemeNameMax);
 
-    if (outDisplayName) {
-        ini.beginGroup("Theme");
-        *outDisplayName = ini.value("Name").toString();
-        ini.endGroup();
-    }
+    for (auto it = file.colors.cbegin(); it != file.colors.cend(); ++it) {
+        if (!fallbackPalette_.contains(it.key())) continue;
 
-    ini.beginGroup("Colors");
-    for (const QString& key : ini.childKeys()) {
-        if (!fallbackPalette_.contains(key)) continue;
-
-        const QString value = ini.value(key).toString();
-        if (isValidHexColor(value)) {
-            palette.insert(key, value);
+        if (isValidHexColor(it.value())) {
+            palette.insert(it.key(), it.value());
         } else {
-            qWarning() << "Ignoring invalid color for role" << key << "in" << iniPath
-                      << "(expected #RRGGBB or #RRGGBBAA, got:" << value << ") — using fallback";
+            qWarning() << "Ignoring invalid color for role" << it.key() << "in" << iniPath
+                      << "(expected #RRGGBB or #AARRGGBB, got:" << it.value() << ") — using fallback";
         }
     }
-    ini.endGroup();
 
     return palette;
 }
@@ -165,10 +204,12 @@ QString ThemeManager::markPath(const QString& kind, const QString& colour) const
     const QString path = marks_->filePath(kind + QLatin1Char('-') + colour.mid(1).toLower() + QStringLiteral(".svg"));
     if (QFileInfo::exists(path)) return path;
 
-    // SVG takes the colour and its opacity apart: #RRGGBB, then the AA if there is one.
-    const QString rgb = colour.left(7);
-    const QString opacity = colour.size() == 9
-        ? QString::number(colour.mid(7, 2).toInt(nullptr, 16) / 255.0, 'f', 3) : QStringLiteral("1");
+    // SVG takes the colour and its opacity apart. Eight digits are #AARRGGBB,
+    // as Qt and ThemeColors read them, so the mark matches what is drawn beside it.
+    const bool alpha = colour.size() == 9;
+    const QString rgb = alpha ? QLatin1Char('#') + colour.mid(3, 6) : colour;
+    const QString opacity = alpha
+        ? QString::number(colour.mid(1, 2).toInt(nullptr, 16) / 255.0, 'f', 3) : QStringLiteral("1");
 
     // A 16 by 16 indicator: a tick, or a dot in the middle.
     const QString body = kind == QLatin1String("check")

@@ -174,11 +174,11 @@ private:
      * @brief Saves credentials for auto-login.
      * @param serverId The server they belong to.
      * @param username The account name.
-     * @param passwordHash The transport hash of the password.
+     * @param credential The login credential, bound to that server.
      * @param storageSecret The local vault secret derived from the password.
      */
     void persistRememberedCredentials(const QString& serverId, const QString& username,
-                                      const QString& passwordHash, const QString& storageSecret);
+                                      const QString& credential, const QString& storageSecret);
 
     /** @brief Zeroes and drops both pending vault secrets. */
     void clearPendingSecrets();
@@ -194,9 +194,6 @@ private:
 
     /** @brief Account name of the pending login, saved if it succeeds. */
     QString pendingRememberUsername_;
-
-    /** @brief Password hash of the pending login, saved if it succeeds. */
-    QString pendingRememberPasswordHash_;
 
     /** @brief Server of the pending login, saved if it succeeds. */
     QString pendingRememberServerId_;

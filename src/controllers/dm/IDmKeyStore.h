@@ -52,6 +52,20 @@ namespace synapsys::controller {
          * @param opkKeyId The prekey a handshake has used.
          */
         virtual void consumeOneTimePrekey(qint64 opkKeyId) = 0;
+
+        /**
+         * @brief Records that a request under one signed prekey has been answered.
+         *
+         * A request that used no one-time prekey can be sent again, word for
+         * word, for as long as the signed prekey lives, and would derive the
+         * same key and read the same first messages. One answered already is
+         * therefore refused.
+         *
+         * @param spkKeyId The signed prekey the request used.
+         * @param ephemeralPublicKey The initiator's ephemeral key, which names the request.
+         * @return false if this request was answered before; nothing changes then.
+         */
+        virtual bool claimHandshake(qint64 spkKeyId, const QByteArray& ephemeralPublicKey) = 0;
     };
 
 } // namespace synapsys::controller

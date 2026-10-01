@@ -2,6 +2,7 @@
 
 #include "src/network/SocketManager.h"
 #include "src/ui/pages/login/LoginFields.h"
+#include "src/ui/PlainText.h"
 #include "src/utils/AuthUtils.h"
 
 #include <QLineEdit>
@@ -37,7 +38,8 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     addField(v, newLabel_, newPassword_);
     addField(v, confirmLabel_, confirmPassword_);
 
-    status_ = new QLabel(body());
+    // The error can be the server's own words: shown as text.
+    status_ = synapsys::ui::plainLabel(new QLabel(body()));
     status_->setWordWrap(true);
     status_->setObjectName(QStringLiteral("statusLabel"));
     v->addWidget(status_);
@@ -60,11 +62,12 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
 
 void ForcePasswordPage::submit() {
     if (pending_) return;
-    const std::string current = trim_copy(currentPassword_->text().toStdString());
-    const std::string next    = trim_copy(newPassword_->text().toStdString());
-    const std::string confirm = trim_copy(confirmPassword_->text().toStdString());
+    // Exactly as typed, as the login takes it.
+    const QString current = currentPassword_->text();
+    const QString next    = newPassword_->text();
+    const QString confirm = confirmPassword_->text();
 
-    if (current.empty() || next.empty() || confirm.empty()) {
+    if (current.trimmed().isEmpty() || next.trimmed().isEmpty() || confirm.isEmpty()) {
         status_->setText(tr("errorMsg.missingPasswordFields"));
         return;
     }
@@ -77,13 +80,17 @@ void ForcePasswordPage::submit() {
         return;
     }
 
-    // Transport hashes for the server; storage secrets for the vault. The
+    // Credentials for the server; storage secrets for the vault. The
     // one-time password the server printed was never used for a vault, so
     // the legacy secret is offered only for completeness.
-    const QString currentHash = QString::fromStdString(hashPassword(current));
-    const QString newHash     = QString::fromStdString(hashPassword(next));
-    const QString oldSecret   = QString::fromStdString(storageSecretFor(current));
-    const QString newSecret   = QString::fromStdString(storageSecretFor(next));
+    const QString currentHash = socketManager_.credentialFor(current);
+    const QString newHash     = socketManager_.credentialFor(next);
+    if (currentHash.isEmpty() || newHash.isEmpty()) {
+        status_->setText(tr("errorMsg.credentialUnavailable"));
+        return;
+    }
+    const QString oldSecret   = QString::fromStdString(storageSecretFor(current.toStdString()));
+    const QString newSecret   = QString::fromStdString(storageSecretFor(next.toStdString()));
 
     pending_ = true;
     pendingNewHash_ = newHash;
@@ -91,7 +98,7 @@ void ForcePasswordPage::submit() {
     disconnect_->setEnabled(false);
     status_->setText(tr("label.submitting"));
 
-    emit passwordChangeSubmitted(oldSecret, newSecret, currentHash);
+    emit passwordChangeSubmitted(oldSecret, newSecret, legacyPasswordHash(current));
     socketManager_.sendUpdateProfile(userId_, QString(), currentHash, newHash, QString(), QString());
 }
 

@@ -50,6 +50,14 @@ public:
     /** @brief Stops playing before the reader goes. */
     ~VideoPlayerDialog() override;
 
+    /**
+     * @brief Stops and closes every player still open.
+     *
+     * For the end of a login: what they play belongs to it, and the files
+     * they read from are about to be cleared.
+     */
+    static void closeAll();
+
 protected:
     /** @brief Space plays and pauses, the arrows seek, F toggles full screen. */
     void keyPressEvent(QKeyEvent* event) override;

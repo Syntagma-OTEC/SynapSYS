@@ -63,7 +63,8 @@ void DmPeerIdentityStore::pin(const QString& ownAccountId,
                               const QString& peerUserId,
                               const QByteArray& masterKey,
                               const QByteArray& dhPublicKey,
-                              const QByteArray& signPublicKey)
+                              const QByteArray& signPublicKey,
+                              const QString& name)
 {
     const QString path = pathFor(ownAccountId);
     QJsonObject peers = readPeers(path, masterKey);
@@ -71,6 +72,7 @@ void DmPeerIdentityStore::pin(const QString& ownAccountId,
     QJsonObject entry;
     entry["dhPublicKey"]   = toB64(dhPublicKey);
     entry["signPublicKey"] = toB64(signPublicKey);
+    if (!name.isEmpty()) entry["name"] = name;
 
     // Keep the original first-seen when re-pinning, so the UI can still say how
     // long this conversation has been going even after a key change.
@@ -120,6 +122,30 @@ void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
     writePeers(path, masterKey, peers);
 }
 
+bool DmPeerIdentityStore::nameTakenByAnother(const QString& ownAccountId, const QString& peerUserId,
+                                             const QByteArray& masterKey, const QString& name) {
+    if (name.isEmpty()) return false;
+    const QJsonObject peers = readPeers(pathFor(ownAccountId), masterKey);
+    for (auto it = peers.constBegin(); it != peers.constEnd(); ++it) {
+        if (it.key() == peerUserId) continue;
+        if (it.value().toObject().value("name").toString().compare(name, Qt::CaseInsensitive) == 0) return true;
+    }
+    return false;
+}
+
+void DmPeerIdentityStore::noteName(const QString& ownAccountId, const QString& peerUserId,
+                                   const QByteArray& masterKey, const QString& name) {
+    if (name.isEmpty()) return;
+    const QString path = pathFor(ownAccountId);
+    QJsonObject peers = readPeers(path, masterKey);
+    if (!peers.contains(peerUserId)) return;
+    QJsonObject entry = peers[peerUserId].toObject();
+    if (entry.value("name").toString() == name) return;
+    entry["name"] = name;
+    peers[peerUserId] = entry;
+    writePeers(path, masterKey, peers);
+}
+
 QString DmPeerIdentityStore::safetyNumber(const QByteArray& ownDhPublicKey,
                                           const QByteArray& ownSignPublicKey,
                                           const QByteArray& peerDhPublicKey,
@@ -136,7 +162,7 @@ QString DmPeerIdentityStore::safetyNumber(const QByteArray& ownDhPublicKey,
 }
 
 QString DmPeerIdentityStore::pathFor(const QString& ownAccountId) {
-    return LocalVault::dataDir() + "/dm_peers_" + ownAccountId + ".json";
+    return LocalVault::accountFile(QStringLiteral("dm_peers_"), ownAccountId);
 }
 
 } // namespace synapsys::network

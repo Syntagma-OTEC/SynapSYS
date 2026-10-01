@@ -402,6 +402,26 @@ private slots:
         // Windows' forbidden characters, and the invisible ones that reorder
         // or hide a name: "gpj.exe" shown as "exe.jpg" is not a picture.
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a<b>c:d\"e|f?g*h.txt")), QStringLiteral("abcdefgh.txt"));
+        // Every invisible format character goes, not only the ones once listed:
+        // U+061C turns a name around as well as U+202E does.
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("photo") + QChar(0x061C) + QStringLiteral("gpj.exe")),
+                 QStringLiteral("photogpj.exe"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a") + QChar(0x2067) + QChar(0x00AD) + QChar(0x180E)
+                                             + QStringLiteral("b.txt")), QStringLiteral("ab.txt"));
+        // C1 controls and the line separators too.
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a") + QChar(0x0085) + QChar(0x009B) + QChar(0x2028)
+                                             + QChar(0x2029) + QStringLiteral("b.txt")), QStringLiteral("ab.txt"));
+        // Cut by whole characters: no half of a surrogate pair at the end.
+        QString emoji;
+        for (int i = 0; i < 40; ++i) emoji += QString::fromUcs4(U"\U0001F600");
+        for (int max : { 9, 10, 11, 63, 64 }) {
+            const QString cut = MessageMarkup::safeFileName(emoji, max);
+            QVERIFY(cut.size() <= max);
+            QVERIFY(cut.isValidUtf16());
+            const QString withExt = MessageMarkup::safeFileName(emoji + QStringLiteral(".png"), max);
+            QVERIFY(withExt.size() <= max);
+            QVERIFY(withExt.isValidUtf16());
+        }
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("photo\u202Egpj.exe")), QStringLiteral("photogpj.exe"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a\u200Bb\uFEFFc.png")), QStringLiteral("abc.png"));
         // Trailing dots and spaces are dropped by Windows; the name is what is left.

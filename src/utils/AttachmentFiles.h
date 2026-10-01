@@ -16,6 +16,12 @@
  * message goes. In an ephemeral conversation they go into a folder emptied
  * at every login and logout: sealed under keys that exist only in memory,
  * what is left there after that is noise.
+ *
+ * As with the images, an id is one sealed file and only one key opens it.
+ * State is kept per id and key, a download is checked segment by segment
+ * against each key waiting for it, and once a key has opened an id's file a
+ * token with another key gets nothing of it: not its status, not a reader,
+ * and not the power to delete it.
  */
 
 #pragma once
@@ -190,6 +196,20 @@ namespace synapsys::utils {
         /** @brief Where an existing copy is, if any: its own place, or the other one. */
         QString existing(const QString& id, bool dm) const;
 
+        /**
+         * @brief A file as one id and one key, which is what can load, fail or be saved.
+         * @param f The file.
+         * @return A key for status_, failed_ and pendingSaves_.
+         */
+        static QString slotOf(const File& f);
+
+        /**
+         * @brief Whether a token names an id another key has already opened.
+         * @param f The file, as one message names it.
+         * @return true if the id is known to open with a different key.
+         */
+        bool foreignKey(const File& f) const;
+
         void onSaved(const QString& id, const QString& partPath);
         void onFailed(const QString& id, const QString& error);
         void onProgress(const QString& id, qint64 received, qint64 total);
@@ -203,12 +223,13 @@ namespace synapsys::utils {
         network::AttachmentTransfer* transfer_ = nullptr;
         QString dmAccount_;
 
-        QHash<QString, File> known_;              ///< The descriptor last seen for each id.
-        QHash<QString, Status> status_;           ///< By id, for what is loading, failed or saved.
-        QHash<QString, bool> failed_;             ///< Failed ids; true when it will not come right.
+        QHash<QString, QByteArray> verifiedKey_;  ///< The key each id's file opened with.
+        QMultiHash<QString, File> waiting_;       ///< Descriptors waiting on a download, by id.
+        QHash<QString, Status> status_;           ///< By slot, for what is loading, failed or saved.
+        QHash<QString, bool> failed_;             ///< Failed slots; true when it will not come right.
         QSet<QString> dmIds_;                     ///< Ids that belong to DMs.
         QSet<QString> ephemeralIds_;              ///< DM ids never to be kept past this login.
-        QHash<QString, QString> pendingSaves_;    ///< Paths to save to once a fetch lands, by id.
+        QHash<QString, QString> pendingSaves_;    ///< Paths to save to once a fetch lands, by slot.
         int writesSincePrune_ = 0;
     };
 

@@ -5,6 +5,7 @@
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/models/FilterProxyModel.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 
@@ -224,12 +225,14 @@ QWidget* MembersSection::buildDetailPane() {
     header->addWidget(avatar_);
     auto* nameCol = new QVBoxLayout;
     nameCol->setSpacing(4);
-    name_ = new QLabel(page);
+    // Names, role names and account ids are other people's text: plain, never markup.
+    name_ = synapsys::ui::plainLabel(new QLabel(page));
     QFont nameFont = name_->font();
     nameFont.setPointSizeF(nameFont.pointSizeF() * 1.35);
     nameFont.setBold(true);
     name_->setFont(nameFont);
-    rolePill_ = new QLabel(page);
+    rolePill_ = synapsys::ui::plainLabel(new QLabel(page));
+    rolePill_->setObjectName("memberRolePill");
     nameCol->addStretch(1);
     nameCol->addWidget(name_);
     nameCol->addWidget(rolePill_, 0, Qt::AlignLeft);
@@ -247,7 +250,7 @@ QWidget* MembersSection::buildDetailPane() {
     accountRow_->setObjectName("memberAccountRow");
     auto* acc = new QHBoxLayout(accountRow_);
     acc->setContentsMargins(0, 0, 0, 0);
-    accountId_ = new QLabel(accountRow_);
+    accountId_ = synapsys::ui::plainLabel(new QLabel(accountRow_));
     accountId_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     QFont mono(QStringLiteral("monospace"));
     mono.setStyleHint(QFont::Monospace);
@@ -280,6 +283,14 @@ QWidget* MembersSection::buildDetailPane() {
     btnAddRole_ = actionButton(tr("dialog.manageUsers.addRole.button"), roleSection_);
     addRoleMenu_ = new QMenu(btnAddRole_);
     btnAddRole_->setMenu(addRoleMenu_);
+    // A roster or role update that came while the menu was open rebuilds it
+    // once it has closed; later, so the entry just chosen is still there to fire.
+    connect(addRoleMenu_, &QMenu::aboutToHide, this, [this] {
+        if (!addRoleMenuStale_) return;
+        QMetaObject::invokeMethod(this, [this] {
+            if (addRoleMenuStale_ && !addRoleMenu_->isVisible()) refreshDetail();
+        }, Qt::QueuedConnection);
+    });
     roleButtons->addWidget(btnAddRole_);
     roleButtons->addStretch(1);
     roleLayout->addLayout(roleButtons);
@@ -377,11 +388,19 @@ void MembersSection::act(const QString& action, const QString& roleId) {
 
 void MembersSection::refreshRoles(const AdminUserEntry& e) {
     auto* chips = static_cast<QHBoxLayout*>(roleChips_->layout());
+    // Later, not now: this can run from inside a chip's own clicked().
     while (QLayoutItem* item = chips->takeAt(0)) {
-        delete item->widget();
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
         delete item;
     }
-    addRoleMenu_->clear();
+    // Never under the user's pointer: clearing an open menu deletes the entry
+    // they are about to choose, and rebuilding it moves the rest under them.
+    const bool menuOpen = addRoleMenu_->isVisible();
+    addRoleMenuStale_ = menuOpen;
+    if (!menuOpen) addRoleMenu_->clear();
 
     const QPalette pal = palette();
     const bool mayManage = session_->can(ManageRoles);
@@ -395,11 +414,12 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
     for (const RoleDef& r : held) {
         const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(r.color ? QColor::fromRgb(r.color) : QColor(), pal);
         const bool removable = mayManage && session_->canManage(r);
-        auto* chip = new QPushButton(removable ? r.name + QStringLiteral("  \u2715") : r.name, roleChips_);
+        const QString label = synapsys::ui::literalMnemonic(r.name);
+        auto* chip = new QPushButton(removable ? label + QStringLiteral("  \u2715") : label, roleChips_);
         chip->setFlat(true);
         chip->setCursor(removable ? Qt::PointingHandCursor : Qt::ArrowCursor);
         chip->setEnabled(removable);
-        chip->setToolTip(removable ? tr("tooltip.removeRole").arg(r.name) : tr("reason.roleAboveYou"));
+        chip->setToolTip(removable ? synapsys::ui::plainToolTip(tr("tooltip.removeRole").arg(r.name)) : tr("reason.roleAboveYou"));
         chip->setStyleSheet(QStringLiteral("QPushButton { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
                                            " padding: 2px 10px; font-weight: bold; border: none; }"
                                            "QPushButton:disabled { color: %5; }")
@@ -417,12 +437,14 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
     chips->addStretch(1);
 
     // What may be handed out: below the actor's top, not the owner role, not already held.
-    for (const RoleDef& r : session_->roles()) {
-        if (r.isEveryone() || r.isOwner() || e.roles.contains(r.id)) continue;
-        if (!session_->canManage(r)) continue;
-        QAction* add = addRoleMenu_->addAction(r.name);
-        const QString roleId = QString::number(r.id);
-        connect(add, &QAction::triggered, this, [this, roleId] { act(QStringLiteral("add_role"), roleId); });
+    if (!menuOpen) {
+        for (const RoleDef& r : session_->roles()) {
+            if (r.isEveryone() || r.isOwner() || e.roles.contains(r.id)) continue;
+            if (!session_->canManage(r)) continue;
+            QAction* add = addRoleMenu_->addAction(synapsys::ui::literalMnemonic(r.name));
+            const QString roleId = QString::number(r.id);
+            connect(add, &QAction::triggered, this, [this, roleId] { act(QStringLiteral("add_role"), roleId); });
+        }
     }
     btnAddRole_->setEnabled(mayManage && !addRoleMenu_->isEmpty());
     btnAddRole_->setToolTip(mayManage ? (addRoleMenu_->isEmpty() ? tr("reason.noRolesToGive") : QString()) : tr("reason.noPermission"));

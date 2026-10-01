@@ -167,7 +167,7 @@ namespace {
                 .arg(esc(tr("label.transcriptImageMissing").arg(name.isEmpty() ? a.id : name)));
         const QString type = a.type;
         return QStringLiteral("<img src=\"data:image/%1;base64,%2\" width=\"%3\" height=\"%4\" alt=\"%5\">")
-            .arg(type, QString::fromLatin1(file.toBase64())).arg(w).arg(h).arg(esc(name));
+            .arg(type, QString::fromLatin1(file.toBase64()), QString::number(w), QString::number(h), esc(name));
     }
 }
 

@@ -14,7 +14,7 @@ using synapsys::network::GifFavorites;
 using synapsys::network::LocalVault;
 
 namespace {
-    const QString kAccount = QStringLiteral("ACCOUNT0001");
+    const QString kAccount = QStringLiteral("ACC0000000000000000000000000000A");
 
     QByteArray gif(const QByteArray& tag) {
         return QByteArray("GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xFF\xFF\xFF", 19)

@@ -110,9 +110,28 @@ private slots:
                  QString("A deleted account kicked a deleted account"));
         QCOMPARE(AuditLogSection::summary(entry("member.self_delete", QJsonObject{ {"id", "0"}, {"forgotten", true} })),
                  QString("An account was deleted by its holder"));
+        // One forgotten account still reads as one, by its alias, and only an alias.
+        QCOMPARE(AuditLogSection::summary(entry("member.kick", QJsonObject{ {"id", "0"}, {"forgotten", true}, {"alias", "3FA9C1"} }, 1,
+                                                person("bob"))),
+                 QString("A deleted account (#3FA9C1) kicked bob"));
+        QCOMPARE(AuditLogSection::summary(entry("member.kick", QJsonObject{ {"id", "0"}, {"forgotten", true}, {"alias", "\u202Eevil"} }, 1,
+                                                person("bob"))),
+                 QString("A deleted account kicked bob"));
+        // Whose message it was, in a channel the reader cannot see, is not said.
+        const QJsonObject unseen = entry("message.delete", person("alice"), 1, QJsonObject{ {"hidden", true} },
+                                         { {"inChannel", QJsonObject{ {"hidden", true} }} });
+        QCOMPARE(AuditLogSection::summary(unseen), QString("alice deleted a message by someone"));
         // Something this version has not heard of is still shown, not dropped.
         QCOMPARE(AuditLogSection::summary(entry("member.timeout", person("alice"))),
                  QString("alice did something this version does not know yet (member.timeout)"));
+    }
+
+    void aRecoveryIsShownWithHowItWasDone() {
+        const QJsonObject seed = entry("member.recover", person("bob"), 1, person("bob"), { {"by", "seed"} });
+        QCOMPARE(AuditLogSection::summary(seed), QString("bob recovered their account"));
+        QCOMPARE(AuditLogSection::detailLines(seed), QStringList{ "With the recovery phrase" });
+        const QJsonObject code = entry("member.recover", person("bob"), 1, person("bob"), { {"by", "backupCode"} });
+        QCOMPARE(AuditLogSection::detailLines(code), QStringList{ "With a backup code" });
     }
 
     void whatChangedIsSpelledOut() {
@@ -186,7 +205,8 @@ private slots:
         QCOMPARE(asked.last().at(0).toJsonObject()["group"].toString(), QString("roles"));
         // The accounts sorted by name, after anyone and the console.
         auto* actor = section_->findChild<QComboBox*>("auditActor");
-        QCOMPARE(actor->itemData(1).toString(), QString("1"));
+        // The console's id, as AuditEntry.h on the server has it.
+        QCOMPARE(actor->itemData(1).toString(), QString("2"));
         QCOMPARE(actor->itemText(2), QString("alice"));
         QCOMPARE(actor->itemText(3), QString("zoe"));
         actor->setCurrentIndex(2);
@@ -223,6 +243,73 @@ private slots:
         section_->onPage({ {"ref", query["ref"].toString()}, {"hasMore", false},
                            {"entries", QJsonArray{ entry("role.reorder", person("c"), 0, {}, {}, "901") }} });
         QCOMPARE(section_->findChildren<QLabel*>("auditSummary").size(), 3);
+        QVERIFY(!more->isVisibleTo(section_));
+    }
+
+    void namesStayOnOneLineAndShowEverything() {
+        // Every way to break a line becomes a space: a name cannot start a
+        // line of its own that passes for another entry.
+        const QString lines = QStringLiteral("eve") + QChar(0x000A) + QStringLiteral("alice banned bob")
+                            + QChar(0x000D) + QChar(0x0085) + QChar(0x2028) + QChar(0x2029) + QChar(0x0007)
+                            + QChar(0x009B) + QStringLiteral("x");
+        const QString said = AuditLogSection::summary(entry("member.kick", person(lines), 1, person("bob", "200")));
+        QCOMPARE(said, QStringLiteral("eve alice banned bob") + QString(6, QLatin1Char(' ')) + QStringLiteral("x kicked bob"));
+        for (QChar c : said) QVERIFY(c.category() != QChar::Other_Control && c != QChar(0x2028) && c != QChar(0x2029));
+
+        // Invisible format characters go, U+061C and the isolates among them.
+        const QString hidden = QStringLiteral("ad") + QChar(0x061C) + QStringLiteral("m") + QChar(0x2066)
+                             + QStringLiteral("in") + QChar(0x2069) + QChar(0x200B) + QChar(0xFEFF) + QChar(0x00AD);
+        QCOMPARE(AuditLogSection::summary(entry("member.kick", person(hidden), 1, person("bob", "200"))),
+                 QString("admin kicked bob"));
+
+        // Cut short between characters: an emoji at the cut is whole or gone,
+        // never half a surrogate pair.
+        const QString emoji = QString::fromUcs4(U"\U0001F600");
+        const QString longName = QString(99, QLatin1Char('a')) + emoji + emoji;
+        const QString cut = AuditLogSection::summary(entry("member.kick", person(longName), 1, person("bob", "200")));
+        QCOMPARE(cut, QString(99, QLatin1Char('a')) + emoji + QStringLiteral("… kicked bob"));
+        QVERIFY(cut.isValidUtf16());
+    }
+
+    void aPageIsHeldToWhatWasAskedFor() {
+        const QString ref = shownAndAsked()["ref"].toString();
+        // Twice the page, some without an id: no more than a page is kept, and
+        // none without an id.
+        QJsonArray flood;
+        for (int i = 0; i < 100; ++i) {
+            QJsonObject e = entry("role.reorder", person("p"), 0, {}, {}, QString::number(10000 - i));
+            if (i % 10 == 0) e.remove("id");
+            if (i % 10 == 5) e["id"] = 5;   // a number is not an id
+            flood.append(e);
+        }
+        section_->onPage({ {"ref", ref}, {"hasMore", true}, {"entries", flood} });
+        QCOMPARE(section_->findChildren<QLabel*>("auditSummary").size(), 50);
+
+        // The last entry kept has an id, and paging goes on from it.
+        QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);
+        auto* more = section_->findChild<QPushButton*>("auditMore");
+        QVERIFY(more->isVisibleTo(section_));
+        more->click();
+        QCOMPARE(asked.size(), 1);
+        QVERIFY(!asked.last().at(0).toJsonObject()["before"].toString().isEmpty());
+    }
+
+    void pagingStopsAtTheCap() {
+        QString ref = shownAndAsked()["ref"].toString();
+        auto* more = section_->findChild<QPushButton*>("auditMore");
+        int id = 1000000;
+        // Page after page, each claiming there is more.
+        for (int page = 0; page < 45; ++page) {
+            QJsonArray entries;
+            for (int i = 0; i < 50; ++i) entries.append(entry("role.reorder", person("p"), 0, {}, {}, QString::number(--id)));
+            section_->onPage({ {"ref", ref}, {"hasMore", true}, {"entries", entries} });
+            if (!more->isVisibleTo(section_)) break;
+            QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);
+            more->click();
+            if (asked.isEmpty()) break;
+            ref = asked.last().at(0).toJsonObject()["ref"].toString();
+        }
+        QCOMPARE(section_->findChildren<QLabel*>("auditSummary").size(), 2000);
         QVERIFY(!more->isVisibleTo(section_));
     }
 

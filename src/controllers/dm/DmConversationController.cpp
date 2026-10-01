@@ -174,7 +174,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
             }
             const bool outgoing = (m.fromUserId == ownUserId);
             Message msg(outgoing ? session_->user().username() : peerName, m.plaintext, when);
-            msg.setId(QString::number(m.timestampMs));
+            msg.setId(DmHistoryStore::idOf(m));
             msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
             if (m.edited) msg.setEdited(true);
             timeline.push_back(msg);

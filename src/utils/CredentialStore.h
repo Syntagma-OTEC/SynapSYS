@@ -5,8 +5,11 @@
  *
  * On Linux this is the Secret Service (GNOME Keyring, KWallet's compatibility
  * layer) over D-Bus; on Windows it is DPAPI, which ties the blob to the user
- * account. Where neither exists the fallback is the settings file, which is
- * what it was before, and available() says so, so the caller can warn.
+ * account. Where neither exists (a Linux build without QtDBus, a macOS build)
+ * nothing is kept at all: a remembered login in the plain settings file would
+ * be a password hash and a storage secret anyone who can read the file has.
+ * store() refuses, load() finds nothing, and hasBackend() lets the login page
+ * say so before anyone asks.
  */
 
 #pragma once
@@ -27,6 +30,16 @@ namespace synapsys::utils {
          * @return true on a platform backend.
          */
         static bool available();
+
+        /**
+         * @brief Whether this build has a credential store to talk to at all.
+         *
+         * Known when the client is built, unlike available(), which also asks
+         * whether the store is running.
+         *
+         * @return false where remembering a login is never possible.
+         */
+        static bool hasBackend();
 
         /**
          * @brief Saves a secret under @p key, replacing any previous one.

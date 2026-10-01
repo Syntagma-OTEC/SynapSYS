@@ -4,6 +4,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
+#include "src/ui/PlainText.h"
 
 #include <QEvent>
 #include <QPainter>
@@ -17,6 +18,8 @@ namespace {
 LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) {
     setObjectName("loginPage");
     ui_->setupUi(this);
+    // Names the server, in its own words: shown as text, never as markup.
+    synapsys::ui::plainLabel(ui_->loginSubtitle);
 
     register_ = new RegisterForm(ui_->loginViews);
     recovery_ = new RecoveryForm(ui_->loginViews);

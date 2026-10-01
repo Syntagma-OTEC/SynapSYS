@@ -111,21 +111,33 @@ namespace synapsys::test {
                 return false;
             }
 
-            serverPub_   = QByteArray::fromBase64(ack.value("pubkey").toString().toLatin1());
-            identityKey_ = QByteArray::fromBase64(ack.value("identityKey").toString().toLatin1());
-            serverName_  = ack.value("serverName").toString();
-            iconB64_     = ack.value("icon").toString();
-            const QByteArray signature = QByteArray::fromBase64(ack.value("signature").toString().toLatin1());
-
-            if (!verifySignature(signature)) {
-                *error = QStringLiteral("server identity signature did not verify");
+            if (ack.value("proto").toInt(-1) != static_cast<int>(network::kProtocolVersion)) {
+                *error = QStringLiteral("server speaks protocol %1").arg(ack.value("proto").toInt(-1));
                 return false;
             }
-
+            serverPub_ = QByteArray::fromBase64(ack.value("pubkey").toString().toLatin1());
             try {
                 layer_.deriveSessionKey(serverPub_);
             } catch (const std::exception& e) {
                 *error = QStringLiteral("key agreement failed: %1").arg(e.what());
+                return false;
+            }
+
+            // Who the server is comes inside the session, and its signature
+            // over this handshake proves the key is shared with it.
+            send(MAGIC_SERVER_INFO_REQUEST, {});
+            Frame info;
+            if (!await(MAGIC_SERVER_INFO, &info, 8000)) {
+                *error = QStringLiteral("no MAGIC_SERVER_INFO after the handshake");
+                return false;
+            }
+            identityKey_ = QByteArray::fromBase64(info.payload.value("identityKey").toString().toLatin1());
+            serverName_  = info.payload.value("serverName").toString();
+            iconB64_     = info.payload.value("icon").toString();
+            lastSignature_ = QByteArray::fromBase64(info.payload.value("signature").toString().toLatin1());
+
+            if (!verifySignature(lastSignature_)) {
+                *error = QStringLiteral("server identity signature did not verify");
                 return false;
             }
             return true;
@@ -270,6 +282,7 @@ namespace synapsys::test {
 
         QByteArray serverIdentityKey() const { return identityKey_; }
         QString    serverName()        const { return serverName_; }
+        QByteArray serverSignature()   const { return lastSignature_; }
         QString    serverIconBase64()  const { return iconB64_; }
 
     private:
@@ -306,10 +319,11 @@ namespace synapsys::test {
                 offset += consumed;
 
                 Frame frame;
-                frame.magic  = req.header.magic;
-                frame.status = req.header.status;
                 try {
                     const QByteArray plain = layer_.openFrame(req);
+                    // Known only once open: the magic and status are sealed too.
+                    frame.magic  = req.header.magic;
+                    frame.status = req.header.status;
                     frame.payload = QJsonDocument::fromJson(plain).object();
                 } catch (const std::exception&) {
                     // Kept with an empty payload rather than dropped: a frame
@@ -327,6 +341,7 @@ namespace synapsys::test {
         QByteArray nonce_;
         QByteArray serverPub_;
         QByteArray identityKey_;
+        QByteArray lastSignature_;
         QString    serverName_;
         QString    iconB64_;
         QByteArray rx_;

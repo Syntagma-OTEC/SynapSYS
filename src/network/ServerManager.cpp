@@ -1,11 +1,13 @@
 #include "ServerManager.h"
 #include "src/utils/AppPaths.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QUuid>
 #include <algorithm>
 
@@ -20,7 +22,7 @@ ServerManager::ServerManager(const QString& filePath) : path(filePath) {
 model::SavedServer ServerManager::add(const QString& name, const QString& host, quint16 port) {
     model::SavedServer s;
     s.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    s.name = name;
+    s.name = synapsys::text::serverName(name);
     s.host = host;
     s.port = port;
     servers_.push_back(s);
@@ -31,7 +33,7 @@ model::SavedServer ServerManager::add(const QString& name, const QString& host, 
 model::SavedServer ServerManager::addWithId(const QString& id, const QString& name, const QString& host, quint16 port) {
     model::SavedServer s;
     s.id = id;
-    s.name = name;
+    s.name = synapsys::text::serverName(name);
     s.host = host;
     s.port = port;
     servers_.push_back(s);
@@ -75,7 +77,9 @@ void ServerManager::load() {
         QJsonObject o = v.toObject();
         model::SavedServer s;
         s.id = o["id"].toString();
-        s.name = o["name"].toString();
+        // Cleaned again on the way in: a list saved by an older client kept
+        // whatever the server announced, line breaks and all.
+        s.name = synapsys::text::serverName(o["name"].toString());
         s.host = o["host"].toString();
         s.port = static_cast<quint16>(o["port"].toInt());
         s.iconBase64 = o["icon"].toString();
@@ -94,9 +98,11 @@ void ServerManager::save() const {
         o["icon"] = s.iconBase64;
         arr.append(o);
     }
-    QFile f(path);
-    if (f.open(QIODevice::WriteOnly))
-        f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    // Whole or not at all, and the owner's alone.
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly)) return;
+    f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    if (f.commit()) synapsys::utils::makePrivateFile(path);
 }
 
 } // namespace synapsys::network

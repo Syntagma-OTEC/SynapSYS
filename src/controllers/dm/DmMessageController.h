@@ -19,6 +19,7 @@
 #include <QString>
 #include <QByteArray>
 #include <QDateTime>
+#include <QHash>
 
 #include <functional>
 
@@ -160,18 +161,6 @@ public slots:
      */
     bool sendEndMarker(const QString& peerUserId);
 
-    /**
-     * @brief A conversation has just been set up.
-     *
-     * Every session starts with history on, on both sides; a side that wants
-     * it off says so with a marker in its own stream, the same as later. The
-     * mode is therefore never taken from the server's copy of the request.
-     *
-     * @param peerUserId The other participant.
-     * @param ephemeral Whether this side chose not to keep what it sends.
-     */
-    void onSessionEstablished(const QString& peerUserId, bool ephemeral);
-
 signals:
     /**
      * @brief The peer ended the conversation, said inside the conversation itself.
@@ -250,10 +239,11 @@ private:
     /**
      * @brief Deletes this machine's copies of a stored DM message's images.
      * @param peerUserId The other participant.
-     * @param messageId The message, by its timestamp.
+     * @param authorUserId Who wrote the message.
+     * @param messageId The message's id.
      * @param release Also have the server drop what it still holds of them.
      */
-    void forgetImagesOf(const QString& peerUserId, const QString& messageId, bool release);
+    void forgetImagesOf(const QString& peerUserId, const QString& authorUserId, const QString& messageId, bool release);
 
     /**
      * @brief Whether a message in a conversation was written by the peer.
@@ -262,24 +252,47 @@ private:
      * messages; without this check they could rewrite ours.
      *
      * @param peerUserId The other participant.
-     * @param messageId The message, by its timestamp.
+     * @param messageId The message's id.
      * @return true if the peer sent it.
      */
     bool peerAuthored(const QString& peerUserId, const QString& messageId) const;
 
     /**
-     * @brief Advances the ratchet, seals @p plaintext and sends it.
+     * @brief Whether any message in the conversation, by either side, already has @p messageId.
      *
-     * The session is written back before the message goes out, the same as
-     * for every message.
+     * A message that arrives under an id already used is dropped: it could
+     * only be meant to make an edit or a deletion land on the other one.
+     */
+    bool idTaken(const QString& peerUserId, const QString& messageId) const;
+
+    /**
+     * @brief Notes, once, a peer whose keep bit says other than this side expects.
+     *
+     * They differ only if the two sides were told different modes, or one
+     * side is not doing what it said. Either way the message is kept only if
+     * both say so; this tells the user that the two sides disagree.
+     *
+     * @param peerUserId The other participant.
+     * @param peerKeeps The bit the message came with.
+     * @param keepIncoming Whether this side has agreed to keep what the peer sends.
+     */
+    void noteKeepBit(const QString& peerUserId, bool peerKeeps, bool keepIncoming);
+
+    /**
+     * @brief Advances the ratchet, seals @p body in its envelope and sends it.
+     *
+     * The envelope carries this side's keep bit and the message's id, sealed
+     * with the text; see DmEnvelope. The session is written back before the
+     * message goes out, the same as for every message.
      *
      * @param toUserId The recipient.
-     * @param plaintext The text or marker.
-     * @param timestampMs Its send time, also its identity.
+     * @param body The text or marker.
+     * @param timestampMs Its send time.
      * @param session The loaded session, updated in place.
+     * @param messageId The message's id; a fresh one when empty.
      */
-    void sealAndSend(const QString& toUserId, const QString& plaintext, qint64 timestampMs,
-                     network::DmSessionStore::Session& session);
+    void sealAndSend(const QString& toUserId, const QString& body, qint64 timestampMs,
+                     network::DmSessionStore::Session& session, const QString& messageId = {});
 
     /**
      * @brief Sends one marker, loading and writing the session around it.
@@ -330,6 +343,14 @@ private:
 
     /** @brief How the user is asked questions. */
     ui::IUserPrompts*       prompts_;
+
+    /**
+     * @brief Per peer, the disagreement last noted by noteKeepBit().
+     *
+     * 0 none, 1 the peer keeps what this side does not, 2 the peer keeps
+     * nothing although this side would. For this login only.
+     */
+    QHash<QString, int> keepNotices_;
 
     /**
      * @brief The display name for a user id.

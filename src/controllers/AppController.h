@@ -91,6 +91,9 @@ public slots:
     void switchToDmConversation(const QString& peerUserId);
 
 private:
+    /** @brief True from asking the server to delete the account until it answers. */
+    bool accountDeletionAsked_ = false;
+
     /** @brief The chat page's Designer form, for its widgets. */
     Ui::ChatPage*      ui;
 

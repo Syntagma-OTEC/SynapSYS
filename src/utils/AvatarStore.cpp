@@ -38,7 +38,7 @@ AvatarStore& AvatarStore::instance() {
 QString AvatarStore::directory() {
     if (dir_.isEmpty()) {
         dir_ = appDataDir() + QStringLiteral("/avatars");
-        QDir().mkpath(dir_);
+        makePrivateDir(dir_);
     }
 
     if (!pruned_) {
@@ -52,44 +52,57 @@ QString AvatarStore::directory() {
 QString AvatarStore::get(const QString& hash) {
     if (!isAvatarHash(hash)) return {};
 
-    auto cached = memory_.constFind(hash);
-    if (cached != memory_.constEnd()) return cached.value();
+    if (const QString* cached = memory_.object(hash)) return *cached;
     if (knownAbsent_.contains(hash)) return {};
 
     QFile file(directory() + QLatin1Char('/') + hash);
-    if (!file.open(QIODevice::ReadOnly)) {
-        knownAbsent_.insert(hash);
+    // One too large was not written by put(); it is not read whole either.
+    if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxEntryBase64) {
+        rememberAbsent(hash);
         return {};
     }
 
-    const QString base64 = QString::fromLatin1(file.readAll());
+    const QString base64 = QString::fromLatin1(file.read(kMaxEntryBase64));
     file.close();
 
     // The file name is the checksum, so verifying is what makes the name mean
     // anything: a truncated write would otherwise be served as that image forever.
     if (User::avatarHashOf(base64) != hash) {
         QFile::remove(file.fileName());
-        knownAbsent_.insert(hash);
+        rememberAbsent(hash);
         return {};
     }
 
-    memory_.insert(hash, base64);
+    memory_.insert(hash, new QString(base64), base64.size());
     return base64;
 }
 
 bool AvatarStore::put(const QString& hash, const QString& base64) {
-    if (!isAvatarHash(hash) || base64.isEmpty()) return false;
+    if (!isAvatarHash(hash) || base64.isEmpty() || base64.size() > kMaxEntryBase64) return false;
     if (User::avatarHashOf(base64) != hash) return false;
 
-    memory_.insert(hash, base64);
+    memory_.insert(hash, new QString(base64), base64.size());
     knownAbsent_.remove(hash);
 
-    QSaveFile file(directory() + QLatin1Char('/') + hash);
+    const QString path = directory() + QLatin1Char('/') + hash;
+    const bool existed = QFileInfo::exists(path);
+    QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return true; // usable this run, just not the next
     file.write(base64.toLatin1());
-    file.commit();
+    if (!file.commit()) return true;
+    makePrivateFile(path);
+
+    // A running total, so a server sending picture after picture cannot fill
+    // the disk between one session's prune and the next.
+    if (!existed) diskBytes_ += base64.size();
+    if (diskBytes_ > kMaxBytes) pruneToBudget(dir_);
 
     return true;
+}
+
+void AvatarStore::rememberAbsent(const QString& hash) {
+    if (knownAbsent_.size() >= kMaxKnownAbsent) knownAbsent_.clear();
+    knownAbsent_.insert(hash);
 }
 
 QSet<QString> AvatarStore::missing(const QSet<QString>& wanted) {
@@ -106,6 +119,7 @@ void AvatarStore::pruneToBudget(const QString& dir) {
 
     qint64 total = 0;
     for (const QFileInfo& info : files) total += info.size();
+    diskBytes_ = total;
     if (total <= kMaxBytes) return;
 
     std::sort(files.begin(), files.end(), [](const QFileInfo& a, const QFileInfo& b) {
@@ -117,9 +131,9 @@ void AvatarStore::pruneToBudget(const QString& dir) {
     for (const QFileInfo& info : files) {
         if (total <= kMaxBytes) break;
         const qint64 size = info.size();
-        if (QFile::remove(info.absoluteFilePath()))
-            total -= size;
+        if (QFile::remove(info.absoluteFilePath())) total -= size;
     }
+    diskBytes_ = total;
 }
 
 } // namespace synapsys::utils
