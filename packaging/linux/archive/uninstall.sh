@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Removes what install.sh installed. Use the same PREFIX it was installed with:
 #
 #   sudo ./uninstall.sh                    from /usr/local
@@ -6,7 +6,9 @@
 #
 # Your settings, messages and keys are not touched: they live in your home
 # directory, not under PREFIX.
-set -euo pipefail
+#
+# Plain POSIX sh, like install.sh, for GNU, BusyBox and BSD userlands alike.
+set -eu
 
 PREFIX="${PREFIX:-/usr/local}"
 NAME=SynapSYS_Client

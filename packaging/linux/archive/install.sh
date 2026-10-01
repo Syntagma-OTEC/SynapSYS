@@ -1,14 +1,18 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Installs the SynapSYS client from this unpacked archive.
 #
 #   sudo ./install.sh                      system-wide, into /usr/local
 #   PREFIX=$HOME/.local ./install.sh       for you alone, no root needed
 #
 # Uninstall with uninstall.sh and the same PREFIX.
-set -euo pipefail
+#
+# Plain POSIX sh and POSIX tools only, so it runs the same on GNU, BusyBox
+# (Alpine) and BSD (Chimera) userlands: no bash, and no install -D, which
+# BSD's install reads as something else entirely.
+set -eu
 
 # Everything is relative to the archive, wherever the script is run from.
-cd "$(dirname "$(readlink -f "$0")")"
+cd -- "$(dirname -- "$0")"
 
 PREFIX="${PREFIX:-/usr/local}"
 NAME=SynapSYS_Client
@@ -26,9 +30,16 @@ if [ ! -w "$PREFIX" ]; then
     exit 1
 fi
 
+# Copies one file, creating its directory, with the given mode.
+put() {
+    mkdir -p "$(dirname -- "$2")"
+    cp -- "$1" "$2"
+    chmod "$3" "$2"
+}
+
 echo "Installing SynapSYS Client to $PREFIX..."
 
-install -Dm755 "bin/$NAME" "$PREFIX/bin/$NAME"
+put "bin/$NAME" "$PREFIX/bin/$NAME" 755
 
 # Translations, licences and assets, which the binary finds relative to
 # itself. Replaced, not merged, so nothing an older version shipped lingers.
@@ -51,7 +62,7 @@ done < share/applications/synapsys.desktop > "$PREFIX/share/applications/synapsy
 chmod 644 "$PREFIX/share/applications/synapsys.desktop"
 
 for icon in share/icons/hicolor/*/apps/synapsys.png; do
-    install -Dm644 "$icon" "$PREFIX/$icon"
+    put "$icon" "$PREFIX/$icon" 644
 done
 
 # Menus and icon themes cache what they found; refresh what is there to refresh.
