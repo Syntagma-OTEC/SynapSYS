@@ -117,6 +117,20 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
 target_link_libraries(tst_pages PRIVATE Qt6::Widgets)
 set_tests_properties(tst_pages PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The server settings' channel tree, arranged by dragging, and what it sends.
+synapsys_add_test(tst_channellayout
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelLayoutView.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelLayoutView.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/ChannelPermissionsDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/ChannelPermissionsDialog.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
+        ${CMAKE_SOURCE_DIR}/src/session/ClientSession.cpp ${CMAKE_SOURCE_DIR}/src/session/ClientSession.h
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
+target_link_libraries(tst_channellayout PRIVATE Qt6::Widgets)
+set_tests_properties(tst_channellayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault

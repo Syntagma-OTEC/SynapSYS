@@ -199,6 +199,37 @@ private:
         return out;
     }
 
+    /** @brief Sends one channel batch and waits for its answer. */
+    static bool channelBatch(ProtocolClient& c, const QJsonArray& ops, Frame* answer) {
+        c.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+        return c.await(MAGIC_CHANNEL_RESPONSE, answer);
+    }
+
+    /** @brief The categories of a tree, in order, each with its channels in order. */
+    static QStringList treeLayout(const Frame& tree) {
+        QStringList out;
+        for (const QJsonValue& cat : tree.payload.value("channels").toArray()) {
+            QStringList names;
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                names << ch.toObject().value("name").toString();
+            out << cat.toObject().value("name").toString() + ":" + names.join(',');
+        }
+        return out;
+    }
+
+    /** @brief Only the entries of a layout whose category is named one of @p names, in order. */
+    static QStringList only(const QStringList& layout, const QStringList& names) {
+        QStringList out;
+        for (const QString& entry : layout)
+            if (names.contains(entry.section(':', 0, 0))) out << entry;
+        return out;
+    }
+
+    /** @brief One layout entry: a category and its channels, in order. */
+    static QJsonObject laid(const QString& category, const QStringList& channels) {
+        return QJsonObject{ {"category", category}, {"channels", QJsonArray::fromStringList(channels)} };
+    }
+
     static QByteArray randomBlob(int size) {
         QByteArray b(size, Qt::Uninitialized);
         randombytes_buf(b.data(), b.size());
@@ -1557,6 +1588,196 @@ private slots:
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &bobTree));
         QVERIFY2(listed(bobTree), "the channel did not come back once the overwrite was cleared");
+    }
+
+    void channelsAreArrangedByALayout() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, b;
+        Frame login, ignored, f, tree;
+        QVERIFY(loginOwner(owner, &login));
+        QVERIFY(this->login(b, userB_, passB_, &ignored));
+        owner.collect(400); owner.forget();
+        b.collect(400); b.forget();
+
+        QJsonArray make;
+        make.append(QJsonObject{ {"type", "create_category"}, {"name", "Layout A"}, {"client_id", "temp-la"} });
+        make.append(QJsonObject{ {"type", "create_category"}, {"name", "Layout B"}, {"client_id", "temp-lb"} });
+        make.append(QJsonObject{ {"type", "create_category"}, {"name", "Layout Empty"}, {"client_id", "temp-le"} });
+        make.append(QJsonObject{ {"type", "create_channel"}, {"name", "a1"}, {"client_id", "temp-a1"}, {"category_id", "temp-la"} });
+        make.append(QJsonObject{ {"type", "create_channel"}, {"name", "a2"}, {"client_id", "temp-a2"}, {"category_id", "temp-la"} });
+        make.append(QJsonObject{ {"type", "create_channel"}, {"name", "b1"}, {"client_id", "temp-b1"}, {"category_id", "temp-lb"} });
+        QVERIFY(channelBatch(owner, make, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString la = ids.value("temp-la").toString(), lb = ids.value("temp-lb").toString(), le = ids.value("temp-le").toString();
+        const QString a1 = ids.value("temp-a1").toString(), a2 = ids.value("temp-a2").toString(), b1 = ids.value("temp-b1").toString();
+        const QStringList mine{ "Layout A", "Layout B", "Layout Empty" };
+
+        // Made in order, and kept in it. An empty category is shown to
+        // whoever may fill it, and to nobody else.
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QCOMPARE(only(treeLayout(tree), mine), (QStringList{ "Layout A:a1,a2", "Layout B:b1", "Layout Empty:" }));
+        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QCOMPARE(only(treeLayout(tree), mine), (QStringList{ "Layout A:a1,a2", "Layout B:b1" }));
+        owner.collect(300); owner.forget();
+        b.collect(300); b.forget();
+
+        // B first, a2 moved into it ahead of b1, and a channel made in the
+        // same batch placed by the id it was made under. What the layout
+        // leaves out keeps its order, after what it names.
+        QJsonArray arrange;
+        arrange.append(QJsonObject{ {"type", "create_channel"}, {"name", "a0"}, {"client_id", "temp-a0"}, {"category_id", la} });
+        arrange.append(QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lb, { a2, b1 }), laid(la, { "temp-a0", a1 }) }} });
+        QVERIFY(channelBatch(owner, arrange, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QCOMPARE(treeLayout(tree).mid(0, 2), (QStringList{ "Layout B:a2,b1", "Layout A:a0,a1" }));
+        QCOMPARE(only(treeLayout(tree), { "Layout Empty" }), (QStringList{ "Layout Empty:" }));
+        owner.collect(300); owner.forget();
+
+        // A layout that names a channel twice, one that does not exist, a
+        // second layout, or no layout at all is refused, and nothing moves.
+        const QList<QJsonArray> refused = {
+            { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(la, { a1, a1 }) }} } },
+            { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(la, { "1234567" }) }} } },
+            { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid("7654321", { a1 }) }} } },
+            { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(la, { a1 }) }} },
+              QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lb, { b1 }) }} } },
+            { QJsonObject{ {"type", "set_layout"}, {"layout", "everything"} } },
+            { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ QJsonObject{ {"category", la}, {"channels", QJsonArray{ 5 }} } }} } },
+        };
+        for (const QJsonArray& ops : refused) {
+            QVERIFY(channelBatch(owner, ops, &f));
+            QVERIFY2(!f.payload.value("success").toBool(), qPrintable(QJsonDocument(ops).toJson(QJsonDocument::Compact)));
+        }
+        owner.collect(400); owner.forget();
+        // As a login that comes later sees it.
+        ProtocolClient check;
+        QVERIFY(loginOwner(check, &tree));
+        QCOMPARE(treeLayout(tree).mid(0, 2), (QStringList{ "Layout B:a2,b1", "Layout A:a0,a1" }));
+        QVERIFY(!le.isEmpty());
+    }
+
+    void movingAChannelElsewhereIsAPermissionChange() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame login, ignored, f, tree;
+        QVERIFY(loginOwner(owner, &login));
+        owner.collect(400); owner.forget();
+
+        // Where the last case left things, by id.
+        auto idOf = [](const Frame& t, const QString& category, const QString& channel) {
+            for (const QJsonValue& cat : t.payload.value("channels").toArray()) {
+                if (cat.toObject().value("name").toString() != category) continue;
+                if (channel.isEmpty()) return cat.toObject().value("id").toString();
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("name").toString() == channel) return ch.toObject().value("id").toString();
+            }
+            return QString();
+        };
+        // The tree comes with the login.
+        ProtocolClient look;
+        QVERIFY(loginOwner(look, &tree));
+        const QString la = idOf(tree, "Layout A", {}), lb = idOf(tree, "Layout B", {});
+        const QString a0 = idOf(tree, "Layout A", "a0"), a1 = idOf(tree, "Layout A", "a1");
+        const QString a2 = idOf(tree, "Layout B", "a2"), b1 = idOf(tree, "Layout B", "b1");
+        if (la.isEmpty() || a2.isEmpty()) QSKIP("layout case did not run");
+
+        // A private category with a channel in it, and a category where
+        // @everyone may ping everyone, which a member cannot.
+        QJsonArray make;
+        make.append(QJsonObject{ {"type", "create_category"}, {"name", "Layout Private"}, {"client_id", "temp-lp"} });
+        make.append(QJsonObject{ {"type", "create_channel"}, {"name", "p1"}, {"client_id", "temp-p1"}, {"category_id", "temp-lp"} });
+        make.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-lp"}, {"kind", "category"},
+                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        make.append(QJsonObject{ {"type", "create_category"}, {"name", "Layout Loud"}, {"client_id", "temp-ll"} });
+        make.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-ll"}, {"kind", "category"},
+                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", QString::number(MentionEveryone)}, {"deny", "0"} });
+        QVERIFY(channelBatch(owner, make, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString lp = ids.value("temp-lp").toString(), p1 = ids.value("temp-p1").toString(), ll = ids.value("temp-ll").toString();
+        owner.collect(400); owner.forget();
+
+        // Bob may arrange channels, and nothing more.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Arranger")},
+                                        {"permissions", QString::number(ManageChannels)} });
+        Frame made;
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QCOMPARE(made.status, quint8(0));
+        const QString arrangerId = made.payload.value("roleId").toString();
+        QString why;
+        QVERIFY2(changeRole(idB_, QStringLiteral("Arranger"), true, &why), qPrintable(why));
+
+        ProtocolClient b;
+        QVERIFY(this->login(b, userB_, passB_, &ignored));
+        b.collect(400); b.forget();
+
+        // Within a category is an order, and that is his to set.
+        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lb, { b1, a2 }) }} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        b.collect(300); b.forget();
+        // Into another category is a change of who may do what there.
+        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(la, { a2, a0, a1 }) }} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        // And he arranges nothing he cannot see, not even in place.
+        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lp, { p1 }) }} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        // Nor a category of which he sees nothing, even to put it first.
+        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lp, {}) }} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.collect(300); b.forget();
+
+        // With Manage Permissions as well, a move is held to what he holds.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", arrangerId},
+                                        {"permissions", QString::number(ManageChannels | ManagePermissions)} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        b.collect(400); b.forget();
+        // Into the loud category, a2 would let @everyone ping, which Bob cannot.
+        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(ll, { a2 }) }} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+        // Out of the private category would show p1 to everyone; Bob cannot see it to move it.
+        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lb, { p1, b1, a2 }) }} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        // Nor into a category made in the same batch, which sees nothing yet.
+        QJsonArray sneaky;
+        sneaky.append(QJsonObject{ {"type", "create_category"}, {"name", "Layout Sneaky"}, {"client_id", "temp-ls"} });
+        sneaky.append(QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid("temp-ls", { p1 }) }} });
+        QVERIFY(channelBatch(b, sneaky, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        // Between two plain categories it is no change at all, and goes through.
+        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(la, { a2, a0, a1 }) }} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        b.collect(400); b.forget();
+
+        // The owner may move p1 out, and then Bob sees it.
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lb, { p1, b1 }) }} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(!idOf(tree, "Layout B", "p1").isEmpty());
+
+        // Back as it was: Bob a plain member, and the categories gone.
+        QVERIFY2(changeRole(idB_, QStringLiteral("Arranger"), false, &why), qPrintable(why));
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", arrangerId} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QJsonArray gone;
+        ProtocolClient last;
+        QVERIFY(loginOwner(last, &tree));
+        for (const QString& name : QStringList{ "Layout A", "Layout B", "Layout Empty", "Layout Private", "Layout Loud" }) {
+            const QString id = idOf(tree, name, {});
+            if (!id.isEmpty()) gone.append(QJsonObject{ {"type", "delete_category"}, {"id", id} });
+        }
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, gone, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
     }
 
     void everyoneMentionsAreStampedByPermission() {

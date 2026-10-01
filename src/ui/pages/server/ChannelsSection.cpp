@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSet>
 #include <QUuid>
 #include <algorithm>
 
@@ -38,6 +39,10 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     ui->tree->expandAll();
     ui->tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->tree->setDragDropMode(QAbstractItemView::NoDragDrop);
+    // Dragging puts things in order; the view asks, the section decides.
+    ui->tree->setMoveCheck([this](const QModelIndex& item, const QModelIndex& parent) { return canMove(item, parent); });
+    connect(ui->tree, &ChannelLayoutView::moveRequested, this,
+            [this](const QModelIndex& item, const QModelIndex& parent, int row) { moveItem(item, parent, row); });
 
     connect(ui->btnAddCategory, &QPushButton::clicked, this, &ChannelsSection::onAddCategory);
     connect(ui->btnAddChannel,  &QPushButton::clicked, this, &ChannelsSection::onAddChannel);
@@ -64,7 +69,7 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
 }
 
 void ChannelsSection::reloadIfUnchanged() {
-    if (!operations.empty() || saving_) return;
+    if (hasMeaningfulChanges() || saving_) return;
     copyModelStructure(sourceModel, workingModel);
     ui->tree->expandAll();
     onCurrentChanged(ui->tree->currentIndex(), {});
@@ -73,6 +78,7 @@ void ChannelsSection::reloadIfUnchanged() {
 void ChannelsSection::discard() {
     operations.clear();
     tempIdToItem.clear();
+    layoutChanged_ = false;
     reloadIfUnchanged();
 }
 
@@ -283,19 +289,23 @@ void ChannelsSection::addDeleteOp(QStandardItem *item) {
 
     bool isCat = !item->parent();
 
-    if (isTempId(idStr)) {
-        // Remove pending create operation if exists
-        auto it = std::remove_if(
-            operations.begin(), operations.end(),
-            [&](const Operation &op) {
-                return (op.type == Operation::Type::CreateCategory || op.type == Operation::Type::CreateChannel) && op.tempId == idStr;
-            }
-        );
-        operations.erase(it, operations.end());
-
-        tempIdToItem.remove(idStr);
+    // What was not made yet goes from the batch, every operation on it with
+    // it: a channel made in a category that is deleted is deleted too, and
+    // its item with the category's, so nothing may point at it afterwards.
+    QSet<QString> unmade;
+    if (isTempId(idStr)) unmade.insert(idStr);
+    for (int i = 0; i < item->rowCount(); ++i) {
+        const QString childId = getItemIdString(item->child(i));
+        if (isTempId(childId)) unmade.insert(childId);
     }
-    else {
+    if (!unmade.isEmpty()) {
+        operations.erase(std::remove_if(operations.begin(), operations.end(),
+                                        [&](const Operation &op) { return unmade.contains(op.tempId); }),
+                         operations.end());
+        for (const QString& id : unmade) tempIdToItem.remove(id);
+    }
+
+    if (!isTempId(idStr)) {
         operations.emplace_back(
             isCat ? Operation::Type::DeleteCategory : Operation::Type::DeleteChannel,
             QString{},
@@ -387,13 +397,68 @@ void ChannelsSection::onEditPermissions() {
 }
 
 bool ChannelsSection::hasMeaningfulChanges() const {
-    return !operations.empty();
+    return !operations.empty() || layoutChanged_;
+}
+
+bool ChannelsSection::canMove(const QModelIndex& item, const QModelIndex& parent) const {
+    using namespace synapsys::model;
+    if (!item.isValid() || item.model() != workingModel || saving_) return false;
+    if (!session_ || !session_->can(ManageChannels)) return false;
+    // A category stays among the categories, and a channel goes into one.
+    if (!item.parent().isValid()) return !parent.isValid();
+    if (!parent.isValid() || parent.model() != workingModel || parent.parent().isValid()) return false;
+    if (parent == item.parent()) return true;
+    // Elsewhere it takes on another category's permissions, which the server
+    // allows only with Manage Permissions. One not made yet has none to change.
+    return isTempId(getItemIdString(workingModel->itemFromIndex(item))) || session_->can(ManagePermissions);
+}
+
+bool ChannelsSection::moveItem(const QModelIndex& index, const QModelIndex& parent, int row) {
+    if (!canMove(index, parent)) return false;
+    QStandardItem* item = workingModel->itemFromIndex(index);
+    QStandardItem* from = item->parent() ? item->parent() : workingModel->invisibleRootItem();
+    QStandardItem* to = parent.isValid() ? workingModel->itemFromIndex(parent) : workingModel->invisibleRootItem();
+    const int fromRow = index.row();
+    row = std::clamp(row, 0, to->rowCount());
+    if (from == to) {
+        if (row == fromRow || row == fromRow + 1) return false; // where it already is
+        if (row > fromRow) --row;
+    }
+
+    const bool category = from == workingModel->invisibleRootItem();
+    const bool wasExpanded = ui->tree->isExpanded(index);
+    // Taken and put back, the same item: its children, its data and every
+    // pointer to it stay as they were.
+    to->insertRow(row, from->takeRow(fromRow));
+    if (category) ui->tree->setExpanded(item->index(), wasExpanded);
+    else ui->tree->expand(to->index());
+    ui->tree->setCurrentIndex(item->index());
+
+    layoutChanged_ = true;
+    updateSaveButtons();
+    return true;
 }
 
 QByteArray ChannelsSection::buildBatchUpdatePayload() const {
     QJsonArray opsArray;
 
+    // What is made comes first, so everything after can name it, and a
+    // channel is made in the category it is in by now.
+    std::vector<Operation> ordered;
+    for (const auto &op : operations)
+        if (op.type == Operation::Type::CreateCategory) ordered.push_back(op);
     for (const auto &op : operations) {
+        if (op.type != Operation::Type::CreateChannel) continue;
+        QStandardItem* item = tempIdToItem.value(op.tempId, nullptr);
+        if (!item || !item->parent()) continue;
+        Operation placed = op;
+        placed.parentId = getItemIdString(item->parent());
+        ordered.push_back(placed);
+    }
+    for (const auto &op : operations)
+        if (op.type != Operation::Type::CreateCategory && op.type != Operation::Type::CreateChannel) ordered.push_back(op);
+
+    for (const auto &op : ordered) {
         QJsonObject obj;
 
         QString typeStr;
@@ -449,6 +514,19 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         qDebug() << "Sending op:" << obj;
     }
 
+    // The order, last, once anything was moved: every category and its
+    // channels as they stand, made ones by the ids they were made under.
+    if (layoutChanged_) {
+        QJsonArray layout;
+        for (int r = 0; r < workingModel->rowCount(); ++r) {
+            const QStandardItem* category = workingModel->item(r);
+            QJsonArray channels;
+            for (int c = 0; c < category->rowCount(); ++c) channels.append(getItemIdString(category->child(c)));
+            layout.append(QJsonObject{ {"category", getItemIdString(category)}, {"channels", channels} });
+        }
+        opsArray.append(QJsonObject{ {"type", "set_layout"}, {"layout", layout} });
+    }
+
     QJsonObject root;
     root["ops"] = opsArray;
 
@@ -477,6 +555,7 @@ void ChannelsSection::onSaved(const QHash<QString, uint64_t> &tempToReal) {
     // Sent and applied: what is shown is now what the server has.
     operations.clear();
     tempIdToItem.clear();
+    layoutChanged_ = false;
     saving_ = false;
     setEnabled(true);
     updateSaveButtons();

@@ -7,6 +7,10 @@
  * an operation, and submits them as one batch payload when saved. Until then
  * the changes can be discarded; once the server has applied them, the working
  * copy follows the tree the server sends out again.
+ *
+ * Categories and channels are put in order by dragging them, a channel into
+ * another category as well. The order goes to the server as one layout, at
+ * the end of the batch, once anything has been moved.
  */
 
 #pragma once
@@ -47,7 +51,30 @@ public:
     ~ChannelsSection();
 
     /** @return Whether there are changes not yet sent. */
-    bool hasUnsavedChanges() const { return !operations.empty() && !saving_; }
+    bool hasUnsavedChanges() const { return hasMeaningfulChanges() && !saving_; }
+
+    /**
+     * @brief Whether an item may be moved under a parent.
+     *
+     * Arranging needs Manage Channels. A category stays among the
+     * categories and a channel goes into a category. Into another category,
+     * a channel takes on that category's permissions, so that needs Manage
+     * Permissions too, unless it is not made yet and has none.
+     *
+     * @param item The category or channel, in the section's tree.
+     * @param parent Where it would go: a category for a channel, invalid for a category.
+     * @return true if allowed.
+     */
+    bool canMove(const QModelIndex& item, const QModelIndex& parent) const;
+
+    /**
+     * @brief Moves a category or channel, as dropping it there does.
+     * @param item The category or channel, in the section's tree.
+     * @param parent Where it goes: a category for a channel, invalid for a category.
+     * @param row Its place there, counted before it leaves where it was.
+     * @return true if it moved; false if refused or already there.
+     */
+    bool moveItem(const QModelIndex& item, const QModelIndex& parent, int row);
 
     /**
      * @brief The server applied the batch: new items take the ids it gave them.
@@ -143,6 +170,9 @@ private:
     /** @brief True from a save until the server answers it. */
     bool saving_ = false;
 
+    /** @brief True once something was moved, so the order goes with the next save. */
+    bool layoutChanged_ = false;
+
     /** @brief Builds the batch, sends it, and waits for the answer. */
     void save();
 
@@ -207,18 +237,27 @@ private:
 
     /**
      * @brief Records a delete operation for an item.
+     *
+     * What was not made yet, the item or anything in it, is dropped from the
+     * batch instead, every operation on it included.
+     *
      * @param item Item to delete.
      */
     void addDeleteOp(QStandardItem *item);
 
     /**
      * @brief Whether anything was actually changed.
-     * @return true if at least one operation was recorded.
+     * @return true if at least one operation was recorded or something was moved.
      */
     bool hasMeaningfulChanges() const;
 
     /**
      * @brief Builds a JSON payload representing all operations for server update.
+     *
+     * What is made comes first, categories before channels, each channel in
+     * the category it is in by now, so that everything after can name it.
+     * The layout, if anything moved, comes last.
+     *
      * @return JSON-encoded QByteArray.
      */
     QByteArray buildBatchUpdatePayload() const;
