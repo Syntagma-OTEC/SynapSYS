@@ -23,7 +23,7 @@ class QTimer;
 namespace synapsys::session { class ClientSession; }
 
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class ChatPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -50,7 +50,7 @@ public:
         session::ClientSession* session,
         MessageController*      messageController,
         UiController*           uiController,
-        Ui::MainWindow*         ui,
+        Ui::ChatPage*         ui,
         QObject*                parent = nullptr
     );
 
@@ -195,7 +195,7 @@ private:
     UiController*           uiController_;
 
     /** @brief Qt Designer UI pointer for direct widget access. */
-    Ui::MainWindow*         ui_;
+    Ui::ChatPage*         ui_;
 
     /** @brief Model backing the conversation list, owned here. */
     DmConversationsModel* model_;

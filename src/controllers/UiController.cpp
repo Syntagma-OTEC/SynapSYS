@@ -9,11 +9,14 @@
 #include "src/network/GifFavorites.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
+#include "ui_loginPage.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/LoginPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/PageStack.h"
@@ -41,9 +44,10 @@ using synapsys::controller::UiController;
 using synapsys::theme::ThemeInfo;
 using synapsys::i18n::LanguageInfo;
 
-UiController::UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent)
-    : QObject(parent), ui(ui), mainWindow(mainWindow), themeManager(themeManager), translationManager(translationManager), stackedWidget(nullptr),
-      pgLogin(nullptr), pgChat(nullptr), messageModel(nullptr) {
+UiController::UiController(LoginPage* loginPage, ChatPage* chatPage, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent)
+    : QObject(parent), ui(chatPage->form()), loginUi_(loginPage->form()), mainWindow(mainWindow),
+      themeManager(themeManager), translationManager(translationManager), stackedWidget(nullptr),
+      loginPage_(loginPage), chatPage_(chatPage), messageModel(nullptr) {
     setupUiComponents();
 }
 
@@ -52,8 +56,6 @@ UiController::~UiController() {
 }
 
 void UiController::setupUiComponents() {
-    ui->setupUi(mainWindow);
-
     auto msgDelegate = new UiMessageDelegate(this);
 
     messageModel = new UiMessageModel(this);
@@ -147,7 +149,11 @@ void UiController::setupUiComponents() {
     ui->channelTree->setDropIndicatorShown(false);
     ui->channelTree->setDragDropMode(QAbstractItemView::NoDragDrop);
 
-    setupSidebar();
+    // The left column is the chat page's own; the controller only wires it.
+    serverHeader_ = chatPage_->serverHeader();
+    sidebarSwitch_ = chatPage_->sidebarSwitch();
+    selfPanel_ = chatPage_->selfPanel();
+    connect(selfPanel_, &SelfPanel::clicked, this, &UiController::showOwnCard);
 
     usersTreeModel = new UsersTreeModel(this);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
@@ -163,35 +169,26 @@ void UiController::setupUiComponents() {
     stackedWidget = new QStackedWidget(mainWindow);
     mainWindow->setCentralWidget(stackedWidget);
 
-    pgLogin = ui->pgLogin;
-    pgChat = ui->pgChat;
-
     // An optional wallpaper behind the chat, and hand-painted colours that
     // follow the theme (and the panels' opacity) whenever either changes.
-    new synapsys::theme::WallpaperSurface(pgChat, this);
+    new synapsys::theme::WallpaperSurface(chatPage_, this);
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
         ui->listMessages->viewport()->update();
     });
 
-    stackedWidget->addWidget(pgLogin);
-    stackedWidget->addWidget(pgChat);
+    stackedWidget->addWidget(loginPage_);
+    stackedWidget->addWidget(chatPage_);
 
-    stackedWidget->setCurrentWidget(pgLogin);
+    stackedWidget->setCurrentWidget(loginPage_);
     // After the two pages it switches between, so it is gone before any page it opens.
     pages_ = new synapsys::ui::PageStack(stackedWidget);
 
-    connect(ui->btnLogin, &QPushButton::clicked, this, &UiController::loginButtonClicked);
-    connect(ui->btnRegister, &QPushButton::clicked, this, &UiController::registerButtonClicked);
+    connect(loginUi_->btnLogin, &QPushButton::clicked, this, &UiController::loginButtonClicked);
+    connect(loginUi_->btnRegister, &QPushButton::clicked, this, &UiController::registerButtonClicked);
     auto* edit = qobject_cast<DynQTextEdit*>(ui->inputMessage);
     Q_ASSERT(edit);
 
     connect(edit, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
-
-    // The language is chosen in the user settings; the sidebar's tabs follow
-    // a switch made there.
-    if (translationManager)
-        connect(translationManager, &TranslationManager::languageChanged,
-                this, &UiController::onActiveLanguageChanged, Qt::UniqueConnection);
 
     // The ways out of the chat, from the sidebar: the settings of the account
     // and of the server, and disconnecting.
@@ -209,41 +206,6 @@ void UiController::setSession(session::ClientSession* session) {
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this](const QString& peer) {
         if (!peer.isEmpty()) sidebarSwitch_->setPage(SidebarSwitch::Page::Messages);
     });
-}
-
-void UiController::setupSidebar() {
-    QVBoxLayout* column = ui->leftSideLayout;
-    column->removeWidget(ui->channelTree);
-    column->removeWidget(ui->dmConversationsView);
-
-    serverHeader_ = new ServerHeader(ui->pgChat);
-    sidebarSwitch_ = new SidebarSwitch(ui->pgChat);
-    sidebarPages_ = new QStackedWidget(ui->pgChat);
-    sidebarPages_->setObjectName("sidebarPages");
-    sidebarPages_->addWidget(ui->channelTree);
-    sidebarPages_->addWidget(ui->dmConversationsView);
-    selfPanel_ = new SelfPanel(ui->pgChat);
-
-    // As wide as the channel tree always was.
-    const int width = ui->channelTree->maximumWidth();
-    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_ }) {
-        w->setMaximumWidth(width);
-        w->setSizePolicy(QSizePolicy::Fixed, w->sizePolicy().verticalPolicy());
-    }
-    sidebarPages_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-    ui->dmConversationsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-
-    column->addWidget(serverHeader_);
-    column->addWidget(sidebarSwitch_);
-    column->addWidget(sidebarPages_, 1);
-    column->addWidget(selfPanel_);
-
-    connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
-        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages
-            ? static_cast<QWidget*>(ui->dmConversationsView) : static_cast<QWidget*>(ui->channelTree));
-    });
-    connect(ui->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);
-    connect(selfPanel_, &SelfPanel::clicked, this, &UiController::showOwnCard);
 }
 
 MemberCard* UiController::memberCard() {
@@ -350,13 +312,12 @@ void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRec
 }
 
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
-QWidget* UiController::getLoginPage() const { return pgLogin; }
-QWidget* UiController::getChatPage() const { return pgChat; }
+
 UiMessageModel* UiController::getMessageModel() const { return messageModel; }
 QStandardItemModel* UiController::getChannelModel() const { return channelModel; }
 
 void UiController::showChatUI() {
-    pages_->setBase(pgChat);
+    pages_->setBase(chatPage_);
 
     if(!emojiPicker) {
         emojiPicker = new EmojiPicker(mainWindow);
@@ -375,7 +336,7 @@ void UiController::showAuthUI() {
     if (memberCard_) memberCard_->hide();
     sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
 
-    pages_->setBase(pgLogin);
+    pages_->setBase(loginPage_);
 
     if (emojiPicker) {
         emojiPicker->hide();
@@ -524,11 +485,6 @@ void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) 
                                          fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
                                          delegate->isDmContext(), mainWindow);
     player->show();
-}
-
-void UiController::onActiveLanguageChanged(const QString& code) {
-    Q_UNUSED(code)
-    sidebarSwitch_->retranslate();
 }
 
 void UiController::setBulkSelectModeActive(bool active) {

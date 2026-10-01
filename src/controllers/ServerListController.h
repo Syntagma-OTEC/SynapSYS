@@ -20,7 +20,7 @@
 namespace synapsys::network { class SocketManager; }
 
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class LoginPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -41,7 +41,7 @@ public:
      * @param parent Qt parent object.
      */
     explicit ServerListController(
-        Ui::MainWindow*         ui,
+        Ui::LoginPage*         ui,
         network::SocketManager* socketManager,
         ui::IUserPrompts*       prompts,
         QMainWindow*            mainWindow,
@@ -80,9 +80,16 @@ public slots:
      */
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
 
+signals:
+    /**
+     * @brief Another server was chosen, or none is any more.
+     * @param name Its display name; empty when none is chosen.
+     */
+    void serverSelected(const QString& name);
+
 private:
     /** @brief Qt Designer UI pointer for direct widget access. */
-    Ui::MainWindow*         ui_;
+    Ui::LoginPage*         ui_;
 
     /** @brief The connection to the server. */
     network::SocketManager* socketManager_;

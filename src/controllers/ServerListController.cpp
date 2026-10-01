@@ -5,7 +5,7 @@
 #include "src/ui/components/dialogs/AddServerDialog.h"
 #include "src/ui/components/delegates/ServerCardDelegate.h"
 #include "src/ui/pages/Overlay.h"
-#include "ui_mainwindow.h"
+#include "ui_loginPage.h"
 
 #include <QMenu>
 #include <QSettings>
@@ -15,7 +15,7 @@
 namespace synapsys::controller {
 
 ServerListController::ServerListController(
-    Ui::MainWindow*         ui,
+    Ui::LoginPage*         ui,
     network::SocketManager* socketManager,
     ui::IUserPrompts*       prompts,
     QMainWindow*            mainWindow,
@@ -187,10 +187,12 @@ void ServerListController::onServerSelectionChanged(const QModelIndex& current, 
         if (!lastSelectedServerId_.isEmpty()) {
             restoreServerSelection();
         }
+        if (!ui_->serverListView->currentIndex().isValid()) emit serverSelected(QString());
         return;
     }
 
     lastSelectedServerId_ = current.data(ui::ServerListModel::IdRole).toString();
+    emit serverSelected(current.data(ui::ServerListModel::NameRole).toString());
 
     QSettings settings;
     settings.setValue(kLastServerSettingsKey, lastSelectedServerId_);

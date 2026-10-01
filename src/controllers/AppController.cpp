@@ -3,6 +3,8 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/LoginPage.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -15,12 +17,11 @@
 #include "src/ui/components/views/DmConversationsView.h"
 
 #include <QFile>
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
 
 using synapsys::controller::AppController;
 
 AppController::AppController(
-    Ui::MainWindow*    ui,
     UiController*      uiController,
     MessageController* messageController,
     SocketManager*     socketManager,
@@ -30,7 +31,7 @@ AppController::AppController(
     QObject*           parent
 )
     : QObject(parent),
-      ui(ui),
+      ui(uiController->chatPage()->form()),
       uiController(uiController),
       messageController(messageController),
       socketManager(socketManager),
@@ -41,8 +42,8 @@ AppController::AppController(
     Q_ASSERT(session);
     Q_ASSERT(prompts);
 
-    serverListController_ = new ServerListController(ui, socketManager, prompts, mainWindow, this);
-    authController_       = new AuthController(ui, messageController, socketManager, session_,
+    serverListController_ = new ServerListController(uiController->loginPage()->form(), socketManager, prompts, mainWindow, this);
+    authController_       = new AuthController(uiController->loginPage(), messageController, socketManager, session_,
                                                 serverListController_, prompts, mainWindow, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
@@ -72,7 +73,7 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::loginButtonClicked,
             authController_, &AuthController::handleLogin);
     connect(uiController, &UiController::registerButtonClicked,
-            authController_, &AuthController::openRegisterDialog);
+            authController_, &AuthController::openRegistration);
     connect(uiController, &UiController::disconnectActionTriggered,
             this, &AppController::disconnectFromServer);
     connect(uiController, &UiController::editProfileActionTriggered,
@@ -233,6 +234,9 @@ void AppController::connectSignals() {
 
     authController_->connectSignals();
     serverListController_->connectSignals();
+    // The login card names the server it signs in to.
+    connect(serverListController_, &ServerListController::serverSelected,
+            uiController->loginPage(), &LoginPage::setServerName);
     channelController_->connectSignals();
     typingController_->connectSignals();
     channelUnreadController_->connectSignals();

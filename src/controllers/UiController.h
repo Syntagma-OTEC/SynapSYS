@@ -36,9 +36,13 @@ using synapsys::i18n::TranslationManager;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
-class MainWindow;
+class ChatPage;
+class LoginPage;
 }
 QT_END_NAMESPACE
+
+class ChatPage;
+class LoginPage;
 
 class EmojiPicker;
 class SelfPanel;
@@ -63,14 +67,15 @@ namespace synapsys::controller {
         Q_OBJECT
     public:
         /**
-         * @brief Builds every widget, model and menu the interface needs.
-         * @param ui Qt Designer UI pointer for direct widget access.
+         * @brief Sets up the models and views of both pages and switches between them.
+         * @param loginPage The page before a login.
+         * @param chatPage The page for a login.
          * @param mainWindow The application's main window.
          * @param themeManager Owns theme discovery and application.
          * @param translationManager Owns language discovery and application.
          * @param parent Qt parent object.
          */
-        explicit UiController(Ui::MainWindow* ui, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent = nullptr);
+        explicit UiController(LoginPage* loginPage, ChatPage* chatPage, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent = nullptr);
 
         /** @brief Releases the models this controller allocated. */
         ~UiController();
@@ -83,15 +88,15 @@ namespace synapsys::controller {
 
         /**
          * @brief The login page.
-         * @return The widget, owned by the stacked widget.
+         * @return The page, owned by the stacked widget.
          */
-        QWidget* getLoginPage() const;
+        LoginPage* loginPage() const { return loginPage_; }
 
         /**
          * @brief The chat page.
-         * @return The widget, owned by the stacked widget.
+         * @return The page, owned by the stacked widget.
          */
-        QWidget* getChatPage() const;
+        ChatPage* chatPage() const { return chatPage_; }
 
         /**
          * @brief The pages open over the login or chat page.
@@ -313,8 +318,11 @@ namespace synapsys::controller {
         /** @brief Builds the widgets, models and view configuration. */
         void setupUiComponents();
 
-        /** @brief Pointer to the Qt Designer generated UI structure. */
-        Ui::MainWindow* ui;
+        /** @brief The chat page's Designer form, for its widgets. */
+        Ui::ChatPage* ui;
+
+        /** @brief The login page's Designer form, for its widgets. */
+        Ui::LoginPage* loginUi_;
 
         /** @brief Pointer to the main application window. */
         QMainWindow* mainWindow;
@@ -328,11 +336,11 @@ namespace synapsys::controller {
         /** @brief Main stacked widget controlling login/chat page switching. */
         QStackedWidget* stackedWidget;
 
-        /** @brief Login page widget. */
-        QWidget* pgLogin;
+        /** @brief The page before a login. */
+        LoginPage* loginPage_;
 
-        /** @brief Chat page widget. */
-        QWidget* pgChat;
+        /** @brief The page for a login. */
+        ChatPage* chatPage_;
 
         /** @brief The pages open over the login or chat page. */
         ui::PageStack* pages_ = nullptr;
@@ -370,19 +378,8 @@ namespace synapsys::controller {
         /** @brief Chooses between the channels and the conversations in the left column. */
         SidebarSwitch* sidebarSwitch_ = nullptr;
 
-        /** @brief Holds the channel tree and the conversation list, one shown at a time. */
-        QStackedWidget* sidebarPages_ = nullptr;
-
         /** @brief The logged-in account, at the foot of the left column. */
         SelfPanel* selfPanel_ = nullptr;
-
-        /**
-         * @brief Puts the server's header and the switch above the channel tree
-         *        and the conversation list, and the profile panel under them.
-         *
-         * Done in code, so the form stays as Designer left it.
-         */
-        void setupSidebar();
 
         /** @return The member card, created and wired on first use. */
         MemberCard* memberCard();
@@ -453,12 +450,6 @@ namespace synapsys::controller {
          * @param fileIndex Which of its files.
          */
         void playVideoAttachment(const QModelIndex& index, int fileIndex);
-
-        /**
-         * @brief Re-reads the sidebar's tabs after a language switch.
-         * @param code The locale code now in use.
-         */
-        void onActiveLanguageChanged(const QString& code);
 
         /**
          * @brief Adds or removes one message from the multi-select set.

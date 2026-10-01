@@ -279,7 +279,7 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
 void TestLocalVault::backupCodeSecretIsNormalisedAndSeparated() {
     const QString canonical = LocalVault::backupCodeSecret(QStringLiteral("ABCDE-FGHIJ"));
 
-    // RecoveryDialog sends trimmed().toUpper(); typing it any other way must
+    // RecoveryForm sends trimmed().toUpper(); typing it any other way must
     // still open the wrap, or the everyday recovery path breaks on a stray
     // space.
     QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("  abcde-fghij  ")), canonical);

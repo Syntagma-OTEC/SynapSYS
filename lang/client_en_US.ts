@@ -1053,22 +1053,22 @@ You will be shown the new codes once. Continue?</translation>
         </message>
     </context>
     <context>
-        <name>MainWindow</name>
+        <name>LoginPage</name>
         <message>
             <source>label.addServerButton</source>
             <translation>Add Server</translation>
         </message>
         <message>
             <source>label.autoLoginChk</source>
-            <translation>Stay logged in?</translation>
+            <translation>Stay logged in</translation>
         </message>
         <message>
             <source>label.loginButton</source>
-            <translation>Login</translation>
+            <translation>Log In</translation>
         </message>
         <message>
             <source>label.passwordInput</source>
-            <translation>Password:</translation>
+            <translation>Password</translation>
         </message>
         <message>
             <source>label.recoverButton</source>
@@ -1080,15 +1080,23 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
-            <translation>Username:</translation>
+            <translation>Username</translation>
         </message>
         <message>
             <source>label.welcomeString</source>
             <translation>Welcome to SynapSYS</translation>
         </message>
         <message>
-            <source>windowTitle</source>
-            <translation>SynapSYS</translation>
+            <source>label.serversHeading</source>
+            <translation>Servers</translation>
+        </message>
+        <message>
+            <source>label.signInTo</source>
+            <translation>Sign in to %1</translation>
+        </message>
+        <message>
+            <source>label.noServerChosen</source>
+            <translation>Choose a server on the left, or add one.</translation>
         </message>
     </context>
     <context>
@@ -1487,7 +1495,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
     </context>
     <context>
-        <name>RecoveryDialog</name>
+        <name>RecoveryForm</name>
         <message>
             <source>errorMsg.invalidPhrase</source>
             <translation>The seed phrase is invalid. Please check all 10 words.</translation>
@@ -1502,19 +1510,15 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.accountIdInput</source>
-            <translation>Account ID:</translation>
+            <translation>Account ID</translation>
         </message>
         <message>
             <source>label.backupCodeInput</source>
-            <translation>Backup Code:</translation>
-        </message>
-        <message>
-            <source>label.cancelButton</source>
-            <translation>Cancel</translation>
+            <translation>Backup code</translation>
         </message>
         <message>
             <source>label.confirmPasswordInput</source>
-            <translation>Confirm Password:</translation>
+            <translation>Confirm password</translation>
         </message>
         <message>
             <source>label.dialogTitle</source>
@@ -1534,7 +1538,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.newPasswordInput</source>
-            <translation>New Password:</translation>
+            <translation>New password</translation>
         </message>
         <message>
             <source>label.passwordMismatchTitle</source>
@@ -1546,7 +1550,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.seedPhraseInput</source>
-            <translation>Seed Phrase:</translation>
+            <translation>Seed phrase</translation>
         </message>
         <message>
             <source>label.tabBackupCode</source>
@@ -1568,9 +1572,17 @@ You will be shown the new codes once. Continue?</translation>
             <source>placeholder.seedPhrase</source>
             <translation>Enter your 10 recovery words separated by spaces</translation>
         </message>
+        <message>
+            <source>label.noServerChosen</source>
+            <translation>Choose a server on the left, or add one.</translation>
+        </message>
+        <message>
+            <source>button.backToSignIn</source>
+            <translation>Back to Sign In</translation>
+        </message>
     </context>
     <context>
-        <name>RegisterDialog</name>
+        <name>RegisterForm</name>
         <message>
             <source>label.dialogTitle</source>
             <translation>Create Account</translation>
@@ -1585,19 +1597,31 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.inviteCodeInput</source>
-            <translation>Invite Code:</translation>
+            <translation>Invite code</translation>
         </message>
         <message>
             <source>label.passwordInput</source>
-            <translation>Password:</translation>
+            <translation>Password</translation>
         </message>
         <message>
             <source>label.registerButton</source>
-            <translation>Submit</translation>
+            <translation>Create Account</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
-            <translation>Username:</translation>
+            <translation>Username</translation>
+        </message>
+        <message>
+            <source>label.registerOn</source>
+            <translation>A new account on %1</translation>
+        </message>
+        <message>
+            <source>label.noServerChosen</source>
+            <translation>Choose a server on the left, or add one.</translation>
+        </message>
+        <message>
+            <source>button.backToSignIn</source>
+            <translation>Back to Sign In</translation>
         </message>
     </context>
     <context>

@@ -3,12 +3,12 @@
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
 #include "src/controllers/MessageController.h"
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
 
 namespace synapsys::controller {
 
 TypingController::TypingController(
-    Ui::MainWindow*          ui,
+    Ui::ChatPage*          ui,
     MessageController*       messageController,
     network::SocketManager*  socketManager,
     session::ClientSession*  session,

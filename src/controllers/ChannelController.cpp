@@ -10,7 +10,7 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/utils/NCCrypt.h"
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
 
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -23,7 +23,7 @@
 namespace synapsys::controller {
 
 ChannelController::ChannelController(
-    Ui::MainWindow*          ui,
+    Ui::ChatPage*          ui,
     UiController*            uiController,
     MessageController*       messageController,
     network::SocketManager*  socketManager,

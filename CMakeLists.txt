@@ -82,6 +82,7 @@ set(RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc)
 set(CMAKE_AUTOUIC_SEARCH_PATHS
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/components
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pages
 )
 
 qt_add_executable(SynapSYS_Client

@@ -1,0 +1,92 @@
+/**
+ * @file LoginPage.h
+ * @brief The main window's page before a login: the servers, and signing in to one.
+ * @author SashexSRB
+ *
+ * The saved servers down the left; on the right, on a card, signing in to
+ * the one chosen, or in its place creating an account there or recovering
+ * one. The page lays that out and switches between the three; what any of it
+ * does is the controllers', which reach the sign-in widgets through form()
+ * and the other two through their forms' signals.
+ */
+
+#pragma once
+
+#include <QWidget>
+
+class RecoveryForm;
+class RegisterForm;
+
+namespace Ui {
+class LoginPage;
+}
+
+/**
+ * @class LoginPage
+ * @brief Signing in, creating an account and recovering one, as one page of the main window.
+ */
+class LoginPage : public QWidget {
+    Q_OBJECT
+public:
+    /**
+     * @brief Builds the page, signing in shown.
+     * @param parent Parent widget.
+     */
+    explicit LoginPage(QWidget* parent = nullptr);
+
+    /** @brief Releases the generated form. */
+    ~LoginPage() override;
+
+    /** @return The Designer form, whose widgets the controllers work with. */
+    Ui::LoginPage* form() const { return ui_; }
+
+    /** @return The form for creating an account. */
+    RegisterForm* registerForm() const { return register_; }
+
+    /** @return The form for recovering an account. */
+    RecoveryForm* recoveryForm() const { return recovery_; }
+
+    /**
+     * @brief Says which server the card is for, in each of its forms.
+     * @param serverName Its name; empty when none is chosen.
+     */
+    void setServerName(const QString& serverName);
+
+public slots:
+    /**
+     * @brief Shows signing in.
+     * @param username Put in the username field, as after creating an account; empty to leave it.
+     */
+    void showSignIn(const QString& username = QString());
+
+    /** @brief Shows creating an account. */
+    void showRegister();
+
+    /** @brief Shows recovering an account. */
+    void showRecovery();
+
+protected:
+    /** @brief Paints the background, with a glow in the theme's accent behind the card. */
+    void paintEvent(QPaintEvent* event) override;
+
+    /** @brief Re-reads the form's text after a language switch. */
+    void changeEvent(QEvent* event) override;
+
+private:
+    /**
+     * @brief Shows one of the card's views, the card sized to it.
+     * @param view Signing in, or one of the two forms.
+     */
+    void showView(QWidget* view);
+
+    /** @brief Sets the text the form does not hold itself. */
+    void retranslate();
+
+    /** @brief Draws the application's icon over the heading. */
+    void refreshLogo();
+
+    Ui::LoginPage* ui_;
+    RegisterForm* register_ = nullptr;
+    RecoveryForm* recovery_ = nullptr;
+    QString serverName_;
+};

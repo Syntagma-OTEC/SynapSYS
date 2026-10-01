@@ -20,7 +20,7 @@ namespace synapsys::network {
 namespace synapsys::session { class ClientSession; }
 
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class ChatPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -43,7 +43,7 @@ namespace synapsys::controller {
          * @param parent Qt parent object.
          */
         explicit TypingController(
-            Ui::MainWindow*          ui,
+            Ui::ChatPage*          ui,
             MessageController*       messageController,
             network::SocketManager*  socketManager,
             session::ClientSession*  session,
@@ -73,7 +73,7 @@ namespace synapsys::controller {
 
     private:
         /** @brief Qt Designer UI pointer for direct widget access. */
-        Ui::MainWindow*         ui_;
+        Ui::ChatPage*         ui_;
 
         /** @brief Parses server frames and emits application events. */
         MessageController*      messageController_;

@@ -1053,14 +1053,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
     </context>
     <context>
-        <name>MainWindow</name>
+        <name>LoginPage</name>
         <message>
             <source>label.addServerButton</source>
             <translation>Server hinzufügen</translation>
         </message>
         <message>
             <source>label.autoLoginChk</source>
-            <translation>Angemeldet bleiben?</translation>
+            <translation>Angemeldet bleiben</translation>
         </message>
         <message>
             <source>label.loginButton</source>
@@ -1068,7 +1068,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.passwordInput</source>
-            <translation>Passwort:</translation>
+            <translation>Passwort</translation>
         </message>
         <message>
             <source>label.recoverButton</source>
@@ -1080,15 +1080,23 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
-            <translation>Benutzername:</translation>
+            <translation>Benutzername</translation>
         </message>
         <message>
             <source>label.welcomeString</source>
             <translation>Willkommen bei SynapSYS</translation>
         </message>
         <message>
-            <source>windowTitle</source>
-            <translation>SynapSYS</translation>
+            <source>label.serversHeading</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.signInTo</source>
+            <translation>Bei %1 anmelden</translation>
+        </message>
+        <message>
+            <source>label.noServerChosen</source>
+            <translation>Wähle links einen Server oder füge einen hinzu.</translation>
         </message>
     </context>
     <context>
@@ -1487,7 +1495,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
     </context>
     <context>
-        <name>RecoveryDialog</name>
+        <name>RecoveryForm</name>
         <message>
             <source>errorMsg.invalidPhrase</source>
             <translation>Die Seed-Phrase ist ungültig. Bitte überprüfe alle 10 Wörter.</translation>
@@ -1502,19 +1510,15 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.accountIdInput</source>
-            <translation>Konto-ID:</translation>
+            <translation>Konto-ID</translation>
         </message>
         <message>
             <source>label.backupCodeInput</source>
-            <translation>Backup-Code:</translation>
-        </message>
-        <message>
-            <source>label.cancelButton</source>
-            <translation>Abbrechen</translation>
+            <translation>Backup-Code</translation>
         </message>
         <message>
             <source>label.confirmPasswordInput</source>
-            <translation>Passwort bestätigen:</translation>
+            <translation>Passwort bestätigen</translation>
         </message>
         <message>
             <source>label.dialogTitle</source>
@@ -1534,7 +1538,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.newPasswordInput</source>
-            <translation>Neues Passwort:</translation>
+            <translation>Neues Passwort</translation>
         </message>
         <message>
             <source>label.passwordMismatchTitle</source>
@@ -1546,7 +1550,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.seedPhraseInput</source>
-            <translation>Seed-Phrase:</translation>
+            <translation>Seed-Phrase</translation>
         </message>
         <message>
             <source>label.tabBackupCode</source>
@@ -1568,9 +1572,17 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>placeholder.seedPhrase</source>
             <translation>Gib deine 10 Wiederherstellungswörter durch Leerzeichen getrennt ein</translation>
         </message>
+        <message>
+            <source>label.noServerChosen</source>
+            <translation>Wähle links einen Server oder füge einen hinzu.</translation>
+        </message>
+        <message>
+            <source>button.backToSignIn</source>
+            <translation>Zurück zur Anmeldung</translation>
+        </message>
     </context>
     <context>
-        <name>RegisterDialog</name>
+        <name>RegisterForm</name>
         <message>
             <source>label.dialogTitle</source>
             <translation>Konto erstellen</translation>
@@ -1585,19 +1597,31 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.inviteCodeInput</source>
-            <translation>Einladungscode:</translation>
+            <translation>Einladungscode</translation>
         </message>
         <message>
             <source>label.passwordInput</source>
-            <translation>Passwort:</translation>
+            <translation>Passwort</translation>
         </message>
         <message>
             <source>label.registerButton</source>
-            <translation>Absenden</translation>
+            <translation>Konto erstellen</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
-            <translation>Benutzername:</translation>
+            <translation>Benutzername</translation>
+        </message>
+        <message>
+            <source>label.registerOn</source>
+            <translation>Ein neues Konto auf %1</translation>
+        </message>
+        <message>
+            <source>label.noServerChosen</source>
+            <translation>Wähle links einen Server oder füge einen hinzu.</translation>
+        </message>
+        <message>
+            <source>button.backToSignIn</source>
+            <translation>Zurück zur Anmeldung</translation>
         </message>
     </context>
     <context>

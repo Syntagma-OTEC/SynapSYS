@@ -462,7 +462,8 @@ QProgressBar::chunk {
 /* =====================
    Labels
    ===================== */
-QLabel#welcomeLabel {
+QLabel#welcomeLabel,
+QLabel#loginHeading {
     font-size: 24px;
     font-weight: 700;
     color: @text-bright@;
@@ -1183,4 +1184,81 @@ QLabel#overlayTitle {
     font-size: 16px;
     font-weight: 700;
     padding: 8px 10px 2px 10px;
+}
+
+
+/* =====================
+   Login Page
+   ===================== */
+/* The servers down the left, on the panel colour; the card on the right,
+   over the page's own glow. */
+QFrame#serverRail {
+    background-color: @bg-panel@;
+    border: none;
+    border-right: 1px solid @border@;
+}
+
+QLabel#railHeading {
+    background: transparent;
+    color: @text-faint@;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0 4px;
+}
+
+QListView#serverListView {
+    background: transparent;
+    border: none;
+}
+
+QWidget#loginStage {
+    background: transparent;
+}
+
+QFrame#loginCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 16px;
+}
+
+QWidget#loginViews,
+QWidget#signInView,
+QWidget#registerForm,
+QWidget#recoveryForm,
+QWidget#recoveryMethods,
+QWidget#recoveryBackupCode,
+QWidget#recoverySeedPhrase,
+QFrame#loginCard QLabel,
+QFrame#loginCard QCheckBox {
+    background: transparent;
+}
+
+QLabel#loginSubtitle {
+    color: @text-muted@;
+}
+
+QLabel[class="fieldLabel"] {
+    color: @text-muted@;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QPushButton#btnLogin,
+QPushButton#loginPrimary {
+    min-height: 36px;
+    font-weight: 600;
+}
+
+/* Going elsewhere on the page: quiet, until pointed at. */
+QPushButton[class="link"],
+QPushButton[class="link"]:focus {
+    background: transparent;
+    border: none;
+    color: @text-muted@;
+    padding: 4px 2px;
+}
+
+QPushButton[class="link"]:hover {
+    color: @text-bright@;
+    text-decoration: underline;
 }

@@ -131,7 +131,7 @@ void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const
 // --- Backup-code wraps ---
 
 QString LocalVault::backupCodeSecret(const QString& code) {
-    // Normalised exactly as RecoveryDialog sends it, so the wrap stays in step
+    // Normalised exactly as RecoveryForm sends it, so the wrap stays in step
     // with the string the server verifies.
     const QByteArray normalized = code.trimmed().toUpper().toUtf8();
 

@@ -28,7 +28,7 @@ namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; class AttachmentTransfer; class GifService; class LinkPreviewFetcher; }
 
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class ChatPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -59,7 +59,7 @@ public:
      * @param parent Qt parent object.
      */
     explicit ComposerController(
-        Ui::MainWindow*         ui,
+        Ui::ChatPage*         ui,
         UiController*           uiController,
         network::SocketManager* socketManager,
         session::ClientSession* session,
@@ -127,7 +127,7 @@ public slots:
 
 private:
     /** @brief Qt Designer UI pointer for direct widget access. */
-    Ui::MainWindow*         ui_;
+    Ui::ChatPage*         ui_;
 
     /** @brief Manages page switching and the UI models. */
     UiController*           uiController_;

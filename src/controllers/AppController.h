@@ -39,7 +39,7 @@ using synapsys::controller::MessageController;
 using synapsys::network::SocketManager;
 
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class ChatPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -53,8 +53,7 @@ class AppController : public QObject {
 public:
     /**
      * @brief Constructs every controller the application needs.
-     * @param ui Qt Designer UI pointer for direct widget access.
-     * @param uiController Manages page switching and the UI models.
+     * @param uiController Manages page switching and the UI models, and holds the pages.
      * @param messageController Parses server frames and emits application events.
      * @param socketManager The connection to the server.
      * @param session The per-login session state.
@@ -63,7 +62,6 @@ public:
      * @param parent Qt parent object.
      */
     explicit AppController(
-        Ui::MainWindow*    ui,
         UiController*      uiController,
         MessageController* messageController,
         SocketManager*     socketManager,
@@ -94,8 +92,8 @@ public slots:
     void switchToDmConversation(const QString& peerUserId);
 
 private:
-    /** @brief Qt Designer UI pointer for direct widget access. */
-    Ui::MainWindow*    ui;
+    /** @brief The chat page's Designer form, for its widgets. */
+    Ui::ChatPage*      ui;
 
     /** @brief Manages page switching and the UI models. */
     UiController*      uiController;

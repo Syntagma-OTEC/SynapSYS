@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.h
- * @brief Main application window: widget ownership and signal wiring only.
+ * @brief Main application window: its two pages, the controllers, and the wiring between them.
  * @author SashexSRB
  */
 
@@ -27,13 +27,12 @@ using synapsys::network::SocketManager;
 
 namespace synapsys::i18n { class TranslationManager;}
 
-QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
-QT_END_NAMESPACE
+class ChatPage;
+class LoginPage;
 
 /**
  * @class MainWindow
- * @brief Owns the widgets and the controllers, and connects the two.
+ * @brief Owns the login and chat pages and the controllers, and connects them.
  */
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -58,8 +57,11 @@ private:
     /** @brief Owns theme discovery and application. */
     synapsys::theme::ThemeManager* themeManager = nullptr;
 
-    /** @brief Qt Designer UI pointer. */
-    Ui::MainWindow*    ui;
+    /** @brief The page before a login; the stacked widget takes it over. */
+    LoginPage*         loginPage;
+
+    /** @brief The page for a login; the stacked widget takes it over. */
+    ChatPage*          chatPage;
 
     // Declared before the controllers: members are initialised in declaration
     // order and every controller below takes these in its constructor.

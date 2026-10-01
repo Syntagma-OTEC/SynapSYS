@@ -6,8 +6,9 @@
  * What the single-window interface rests on: a page opens over the chat and
  * closes back to it with the focus where it was, the end of a login closes
  * its pages and overlays, nothing behind an overlay can be reached while it
- * is open, a settings page shows the section chosen from its list, and the
- * prompts every controller asks through wait or not as they promise.
+ * is open, a settings page shows the section chosen from its list, the
+ * prompts every controller asks through wait or not as they promise, and the
+ * login page switches between signing in, registering and recovering.
  */
 
 #include "src/ui/pages/Overlay.h"
@@ -16,6 +17,11 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/SettingsPage.h"
 #include "src/ui/prompts/QtUserPrompts.h"
+#include "src/ui/pages/LoginPage.h"
+#include "src/ui/pages/login/RecoveryForm.h"
+#include "src/ui/pages/login/RegisterForm.h"
+#include "src/utils/Bip39.h"
+#include "ui_loginPage.h"
 
 #include <QColorDialog>
 #include <QComboBox>
@@ -33,6 +39,7 @@
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTest>
+#include <QTextEdit>
 #include <QTimer>
 #include <QTranslator>
 #include <QVBoxLayout>
@@ -162,6 +169,14 @@ private slots:
     void promptQuestionDismissedIsNo();
     void promptDmRequestAcceptAndReject();
     void promptQuestionEndsWithItsWindow();
+
+    void loginStartsOnSignInAndSwitches();
+    void loginNamesTheServer();
+    void loginEnterSignsIn();
+    void loginAfterRegisteringFillsTheName();
+    void registerChecksBeforeSending();
+    void recoveryChecksBeforeSending();
+    void recoveryByPhraseChecksThePhrase();
 
 private:
     /** @return The page the stack shows. */
@@ -931,6 +946,154 @@ void TestPages::promptQuestionEndsWithItsWindow() {
     // And with no window, nothing is shown and the answer is no.
     QVERIFY(!prompts.confirm("Quit", "Still there?"));
     prompts.info("Gone", "Nothing to show this over.");
+}
+
+namespace {
+    /** @brief A login page in the test's window, as the main window holds one. */
+    LoginPage* loginIn(QStackedWidget* host) {
+        auto* page = new LoginPage;
+        host->addWidget(page);
+        host->setCurrentWidget(page);
+        return page;
+    }
+}
+
+void TestPages::loginStartsOnSignInAndSwitches() {
+    LoginPage* page = loginIn(host);
+    auto* form = page->form();
+    QTRY_VERIFY(form->signInView->isVisible());
+    QVERIFY(!page->registerForm()->isVisible());
+    QVERIFY(!page->recoveryForm()->isVisible());
+
+    page->showRegister();
+    QVERIFY(page->registerForm()->isVisible());
+    QVERIFY(!form->signInView->isVisible());
+    // The card is as tall as what it shows, not as the tallest view.
+    const int registerHeight = form->loginCard->sizeHint().height();
+    page->showRecovery();
+    QVERIFY(page->recoveryForm()->isVisible());
+    QVERIFY(form->loginCard->sizeHint().height() != registerHeight);
+
+    // Back to signing in from either form's link.
+    QPushButton* back = nullptr;
+    for (auto* b : page->recoveryForm()->findChildren<QPushButton*>())
+        if (b->property("class") == "link") back = b;
+    QVERIFY(back);
+    QTest::mouseClick(back, Qt::LeftButton);
+    QVERIFY(form->signInView->isVisible());
+    QVERIFY(!page->recoveryForm()->isVisible());
+}
+
+void TestPages::loginNamesTheServer() {
+    LoginPage* page = loginIn(host);
+    const QString none = page->form()->loginSubtitle->text();
+    page->setServerName("NERV HQ");
+    QVERIFY(page->form()->loginSubtitle->text().contains("NERV HQ") || page->form()->loginSubtitle->text() != none);
+    page->setServerName(QString());
+    QCOMPARE(page->form()->loginSubtitle->text(), none);
+}
+
+void TestPages::loginEnterSignsIn() {
+    LoginPage* page = loginIn(host);
+    QSignalSpy clicked(page->form()->btnLogin, &QPushButton::clicked);
+    page->form()->inputPass->setFocus();
+    QTest::keyClick(page->form()->inputPass, Qt::Key_Return);
+    QTest::keyClick(page->form()->inputUname, Qt::Key_Enter);
+    QCOMPARE(clicked.count(), 2);
+}
+
+void TestPages::loginAfterRegisteringFillsTheName() {
+    LoginPage* page = loginIn(host);
+    page->showRegister();
+    page->showSignIn("alice");
+    QVERIFY(page->form()->signInView->isVisible());
+    QCOMPARE(page->form()->inputUname->text(), QString("alice"));
+    QTRY_COMPARE(QApplication::focusWidget(), page->form()->inputPass);
+}
+
+void TestPages::registerChecksBeforeSending() {
+    LoginPage* page = loginIn(host);
+    page->showRegister();
+    RegisterForm* form = page->registerForm();
+    QSignalSpy sent(form, &RegisterForm::submitted);
+    auto fields = form->findChildren<QLineEdit*>();
+    QCOMPARE(fields.size(), 3);
+    QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
+
+    // Something missing: a notice in the window, and nothing sent.
+    fields[0]->setText("alice");
+    QTest::mouseClick(submit, Qt::LeftButton);
+    QCOMPARE(sent.count(), 0);
+    QVERIFY(qobject_cast<QMessageBox*>(Overlay::topmost(window)->content()));
+    Overlay::topmost(window)->finish();
+
+    fields[1]->setText("hunter2");
+    fields[2]->setText("INVITE-1");
+    QTest::keyClick(fields[2], Qt::Key_Return);
+    QCOMPARE(sent.count(), 1);
+    QCOMPARE(sent.first().at(0).toString(), QString("alice"));
+    QCOMPARE(sent.first().at(1).toString(), QString("hunter2"));
+    QCOMPARE(sent.first().at(2).toString(), QString("INVITE-1"));
+    // Kept until the account is made, then cleared.
+    QCOMPARE(fields[0]->text(), QString("alice"));
+    form->clear();
+    QVERIFY(fields[0]->text().isEmpty());
+}
+
+void TestPages::recoveryChecksBeforeSending() {
+    LoginPage* page = loginIn(host);
+    page->showRecovery();
+    RecoveryForm* form = page->recoveryForm();
+    QSignalSpy byCode(form, &RecoveryForm::backupCodeRecoveryRequested);
+    auto fields = form->findChildren<QLineEdit*>();
+    QCOMPARE(fields.size(), 4); // account, code, new password, confirmation
+    QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
+
+    fields[0]->setText(" abcd1234 ");
+    fields[1]->setText(" xxxxx-yyyyy ");
+    fields[2]->setText("new-pass");
+    fields[3]->setText("other-pass");
+    QTest::mouseClick(submit, Qt::LeftButton);
+    QCOMPARE(byCode.count(), 0);
+    Overlay::topmost(window)->finish();
+
+    fields[3]->setText("new-pass");
+    QTest::mouseClick(submit, Qt::LeftButton);
+    QCOMPARE(byCode.count(), 1);
+    // Trimmed and upper-cased, as the vault expects them.
+    QCOMPARE(byCode.first().at(0).toString(), QString("ABCD1234"));
+    QCOMPARE(byCode.first().at(1).toString(), QString("XXXXX-YYYYY"));
+    QCOMPARE(byCode.first().at(2).toString(), QString("new-pass"));
+}
+
+void TestPages::recoveryByPhraseChecksThePhrase() {
+    LoginPage* page = loginIn(host);
+    page->showRecovery();
+    RecoveryForm* form = page->recoveryForm();
+    QSignalSpy byPhrase(form, &RecoveryForm::seedPhraseRecoveryRequested);
+    QPushButton* chip = nullptr;
+    for (auto* b : form->findChildren<QPushButton*>())
+        if (b->property("class") == "chip" && !b->isChecked()) chip = b;
+    QVERIFY(chip);
+    QTest::mouseClick(chip, Qt::LeftButton);
+    auto* phrase = form->findChild<QTextEdit*>();
+    QTRY_VERIFY(phrase->isVisible());
+    auto fields = form->findChildren<QLineEdit*>();
+    QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
+    fields[0]->setText("abcd1234");
+    fields[2]->setText("new-pass");
+    fields[3]->setText("new-pass");
+
+    phrase->setPlainText("not a real phrase at all just ten words here ok");
+    QTest::mouseClick(submit, Qt::LeftButton);
+    QCOMPARE(byPhrase.count(), 0);
+    Overlay::topmost(window)->finish();
+
+    const QStringList words = synapsys::crypto::generateMnemonic();
+    phrase->setPlainText(QStringLiteral("  ") + words.join(QStringLiteral("   ")).toUpper());
+    QTest::mouseClick(submit, Qt::LeftButton);
+    QCOMPARE(byPhrase.count(), 1);
+    QCOMPARE(byPhrase.first().at(1).toStringList(), words);
 }
 
 QTEST_MAIN(TestPages)

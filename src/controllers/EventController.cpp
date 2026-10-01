@@ -1,5 +1,8 @@
 #include "EventController.h"
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
+#include "src/ui/pages/LoginPage.h"
+#include "src/ui/pages/login/RecoveryForm.h"
+#include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
 #include "src/ui/components/dialogs/BackupCodesDialog.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -16,7 +19,7 @@
 using synapsys::controller::EventController;
 
 EventController::EventController(
-    Ui::MainWindow* ui,
+    Ui::ChatPage* ui,
     UiController* uiController,
     MessageController* messageController,
     SocketManager* socketManager,
@@ -160,7 +163,10 @@ void EventController::onRegisterSuccessful(
     const QStringList& backupCodes,
     const QStringList& mnemonic)
 {
-    Q_UNUSED(user)
+    // The form is done with; signing in is next, under the new name.
+    LoginPage* login = uiController->loginPage();
+    login->registerForm()->clear();
+    login->showSignIn(user.username());
 
     // Deferred by one turn of the event loop. registerSuccessful has more than
     // one slot on it, and exec() blocks here until the user closes the dialog,
@@ -435,6 +441,9 @@ void EventController::onReconnectAbandoned() {
 
 void EventController::onRecoverySuccessful() {
     socketManager->disconnectFromServer();
+    // Recovered: what was typed is done with, and signing in is next.
+    uiController->loginPage()->recoveryForm()->clear();
+    uiController->loginPage()->showSignIn();
     prompts_->info(
         QCoreApplication::translate("EventController", "messageBox.recoverySuccess.title"),
         QCoreApplication::translate("EventController", "messageBox.recoverySuccess.body")

@@ -24,7 +24,7 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/ui/pages/OverlayMessages.h"
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
 
 #include <QFileDialog>
 #include <QStandardPaths>
@@ -41,7 +41,7 @@ DmConversationController::DmConversationController(
     session::ClientSession* session,
     MessageController*      messageController,
     UiController*           uiController,
-    Ui::MainWindow*         ui,
+    Ui::ChatPage*         ui,
     QObject*                parent
 )
     : QObject(parent),

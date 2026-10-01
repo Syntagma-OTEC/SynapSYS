@@ -16,7 +16,7 @@
 #include "src/controllers/dm/IDmKeyStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/models/UsersTreeModel.h"
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
 
 using synapsys::network::DmHandshakeService;
 using synapsys::network::DmSessionStore;
@@ -30,7 +30,7 @@ DmSessionController::DmSessionController(
     network::SocketManager* socketManager,
     IDmKeyStore*            keyStore,
     ui::IUserPrompts*       prompts,
-    Ui::MainWindow*         ui,
+    Ui::ChatPage*         ui,
     QObject*                parent
 )
     : QObject(parent),

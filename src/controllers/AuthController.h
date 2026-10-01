@@ -19,8 +19,10 @@
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 
+class LoginPage;
+
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class LoginPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -37,17 +39,17 @@ class AuthController : public QObject {
 public:
     /**
      * @brief Builds the controller.
-     * @param ui Qt Designer UI pointer for direct widget access.
+     * @param page The login page: its sign-in fields, and its forms for registering and recovering.
      * @param messageController Parses server frames and emits application events.
      * @param socketManager The connection to the server.
      * @param session The per-login session state.
      * @param serverListController Resolves which saved server is selected.
      * @param prompts How the user is asked questions.
-     * @param mainWindow Parent window for dialogs.
+     * @param mainWindow The main window.
      * @param parent Qt parent object.
      */
     explicit AuthController(
-        Ui::MainWindow*         ui,
+        LoginPage*              page,
         MessageController*      messageController,
         network::SocketManager* socketManager,
         session::ClientSession* session,
@@ -75,8 +77,8 @@ public slots:
      */
     void handleRegister(const QString& username, const QString& password, const QString& inviteCode);
 
-    /** @brief Opens the registration dialog. */
-    void openRegisterDialog();
+    /** @brief Shows the login page's form for creating an account. */
+    void openRegistration();
 
     /**
      * @brief Forgets the remembered login, if it is this account's.
@@ -89,8 +91,8 @@ public slots:
      */
     void forgetRememberedLoginFor(const QString& serverId, const QString& username);
 
-    /** @brief Opens the account recovery dialog. */
-    void openRecoveryDialog();
+    /** @brief Shows the login page's form for recovering an account. */
+    void openRecovery();
 
 signals:
     /**
@@ -144,8 +146,11 @@ private slots:
     void confirmRememberedLogin();
 
 private:
-    /** @brief Qt Designer UI pointer for direct widget access. */
-    Ui::MainWindow*         ui_;
+    /** @brief The login page. */
+    LoginPage*              page_;
+
+    /** @brief Its Designer form, for the sign-in fields. */
+    Ui::LoginPage*          ui_;
 
     /** @brief Parses server frames and emits application events. */
     MessageController*      messageController_;

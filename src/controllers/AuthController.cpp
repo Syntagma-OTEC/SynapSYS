@@ -5,11 +5,12 @@
 #include "src/network/ServerManager.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/ServerListController.h"
-#include "src/ui/components/dialogs/RegisterDialog.h"
-#include "src/ui/components/dialogs/RecoveryDialog.h"
+#include "src/ui/pages/LoginPage.h"
+#include "src/ui/pages/login/RecoveryForm.h"
+#include "src/ui/pages/login/RegisterForm.h"
 #include "src/utils/AuthUtils.h"
 #include "src/model/User.h"
-#include "ui_mainwindow.h"
+#include "ui_loginPage.h"
 
 #include "src/utils/CredentialStore.h"
 
@@ -23,7 +24,7 @@ using synapsys::model::User;
 namespace synapsys::controller {
 
 AuthController::AuthController(
-    Ui::MainWindow*         ui,
+    LoginPage*              page,
     MessageController*      messageController,
     network::SocketManager* socketManager,
     session::ClientSession* session,
@@ -33,7 +34,8 @@ AuthController::AuthController(
     QObject*                parent
 )
     : QObject(parent),
-      ui_(ui),
+      page_(page),
+      ui_(page->form()),
       messageController_(messageController),
       socketManager_(socketManager),
       session_(session),
@@ -52,7 +54,30 @@ AuthController::AuthController(
 
 void AuthController::connectSignals() {
     connect(ui_->btnRecover, &QPushButton::clicked,
-            this, &AuthController::openRecoveryDialog);
+            this, &AuthController::openRecovery);
+
+    connect(page_->registerForm(), &RegisterForm::submitted, this, &AuthController::handleRegister);
+
+    connect(page_->recoveryForm(), &RecoveryForm::backupCodeRecoveryRequested,
+        this, [this](const QString& accountId,
+                     const QString& code,
+                     const QString& newPassword) {
+            const QString newHash   = QString::fromStdString(hashPassword(newPassword.toStdString()));
+            const QString newSecret = QString::fromStdString(storageSecretFor(newPassword.toStdString()));
+            // Emitted before the request goes out, so the handler is holding the code by
+            // the time the server answers.
+            emit backupCodeRecoverySubmitted(accountId, code, newSecret);
+            socketManager_->sendBackupCodeRecovery(accountId, code, newHash);
+        });
+
+    connect(page_->recoveryForm(), &RecoveryForm::seedPhraseRecoveryRequested,
+        this, [this](const QString& accountId,
+                     const QStringList& phrase,
+                     const QString& newPassword) {
+            const QString newHash = QString::fromStdString(hashPassword(newPassword.toStdString()));
+            emit seedPhraseRecoverySubmitted(accountId);
+            socketManager_->sendSeedPhraseRecoveryRequest(accountId, phrase, newHash);
+        });
 
     connect(messageController_, &MessageController::loginSuccessful,
         this, [this](const User& user) {
@@ -168,37 +193,12 @@ void AuthController::handleRegister(const QString& username, const QString& pass
     );
 }
 
-void AuthController::openRegisterDialog() {
-    RegisterDialog dialog(mainWindow_);
-    if (dialog.exec() == QDialog::Accepted)
-        handleRegister(dialog.getUsername(), dialog.getPassword(), dialog.getInviteCode());
+void AuthController::openRegistration() {
+    page_->showRegister();
 }
 
-void AuthController::openRecoveryDialog() {
-    RecoveryDialog dialog(mainWindow_);
-
-    connect(&dialog, &RecoveryDialog::backupCodeRecoveryRequested,
-        this, [this](const QString& accountId,
-                     const QString& code,
-                     const QString& newPassword) {
-            const QString newHash   = QString::fromStdString(hashPassword(newPassword.toStdString()));
-            const QString newSecret = QString::fromStdString(storageSecretFor(newPassword.toStdString()));
-            // Emitted before the request goes out, so the handler is holding the code by
-            // the time the server answers.
-            emit backupCodeRecoverySubmitted(accountId, code, newSecret);
-            socketManager_->sendBackupCodeRecovery(accountId, code, newHash);
-        });
-
-    connect(&dialog, &RecoveryDialog::seedPhraseRecoveryRequested,
-        this, [this](const QString& accountId,
-                     const QStringList& phrase,
-                     const QString& newPassword) {
-            const QString newHash = QString::fromStdString(hashPassword(newPassword.toStdString()));
-            emit seedPhraseRecoverySubmitted(accountId);
-            socketManager_->sendSeedPhraseRecoveryRequest(accountId, phrase, newHash);
-        });
-
-    dialog.exec();
+void AuthController::openRecovery() {
+    page_->showRecovery();
 }
 
 void AuthController::confirmRememberedLogin() {

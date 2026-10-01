@@ -32,7 +32,7 @@ using synapsys::controller::MessageController;
 using synapsys::network::SocketManager;
 
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class ChatPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -59,7 +59,7 @@ namespace synapsys::controller {
          * @param parent Qt parent object.
          */
         explicit EventController(
-            Ui::MainWindow* ui,
+            Ui::ChatPage* ui,
             UiController* uiController,
             MessageController* messageController,
             SocketManager* socketManager,
@@ -287,7 +287,7 @@ namespace synapsys::controller {
 
 
         /** @brief Qt Designer UI pointer for direct widget access. */
-        Ui::MainWindow* ui;
+        Ui::ChatPage* ui;
 
         /** @brief Manages page switching and the UI models. */
         UiController* uiController;

@@ -10,7 +10,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/utils/MessageMarkup.h"
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
 
 #include <QGuiApplication>
 #include <QJsonDocument>
@@ -31,7 +31,7 @@ namespace {
     }
 }
 
-ChannelUnreadController::ChannelUnreadController(Ui::MainWindow*         ui,
+ChannelUnreadController::ChannelUnreadController(Ui::ChatPage*         ui,
                                                  UiController*           uiController,
                                                  MessageController*      messageController,
                                                  network::SocketManager* socketManager,

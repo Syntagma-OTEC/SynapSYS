@@ -1,0 +1,91 @@
+#include "RegisterForm.h"
+#include "LoginFields.h"
+
+#include "src/ui/pages/OverlayMessages.h"
+
+#include <QEvent>
+#include <QLineEdit>
+
+using namespace synapsys::ui::login;
+
+RegisterForm::RegisterForm(QWidget* parent) : QWidget(parent) {
+    setObjectName("registerForm");
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(6);
+
+    heading_ = new QLabel(this);
+    heading_->setObjectName("loginHeading");
+    heading_->setAlignment(Qt::AlignCenter);
+    subtitle_ = new QLabel(this);
+    subtitle_->setObjectName("loginSubtitle");
+    subtitle_->setAlignment(Qt::AlignCenter);
+    subtitle_->setWordWrap(true);
+    v->addWidget(heading_);
+    v->addWidget(subtitle_);
+    v->addSpacing(22);
+
+    username_ = new QLineEdit(this);
+    password_ = new QLineEdit(this);
+    password_->setEchoMode(QLineEdit::Password);
+    invite_ = new QLineEdit(this);
+    usernameLabel_ = fieldLabel(QString(), this);
+    passwordLabel_ = fieldLabel(QString(), this);
+    inviteLabel_ = fieldLabel(QString(), this);
+    addField(v, usernameLabel_, username_);
+    addField(v, passwordLabel_, password_);
+    addField(v, inviteLabel_, invite_);
+    v->addSpacing(6);
+
+    submit_ = new QPushButton(this);
+    submit_->setObjectName("loginPrimary");
+    submit_->setDefault(true);
+    v->addWidget(submit_);
+    v->addSpacing(8);
+    back_ = linkButton(QString(), this);
+    v->addWidget(back_, 0, Qt::AlignHCenter);
+
+    connect(submit_, &QPushButton::clicked, this, &RegisterForm::submit);
+    for (QLineEdit* field : { username_, password_, invite_ })
+        connect(field, &QLineEdit::returnPressed, this, &RegisterForm::submit);
+    connect(back_, &QPushButton::clicked, this, &RegisterForm::cancelled);
+    retranslate();
+}
+
+void RegisterForm::setServerName(const QString& serverName) {
+    serverName_ = serverName;
+    retranslate();
+}
+
+void RegisterForm::clear() {
+    for (QLineEdit* field : { username_, password_, invite_ }) field->clear();
+}
+
+void RegisterForm::focusFirst() {
+    username_->setFocus(Qt::OtherFocusReason);
+}
+
+void RegisterForm::submit() {
+    if (username_->text().isEmpty() || password_->text().isEmpty() || invite_->text().isEmpty()) {
+        synapsys::ui::OverlayOptions options;
+        options.scope = synapsys::ui::Scope::App;
+        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.invalidInputTitle"), tr("label.invalidInputBody"), options);
+        return;
+    }
+    emit submitted(username_->text(), password_->text(), invite_->text());
+}
+
+void RegisterForm::retranslate() {
+    heading_->setText(tr("label.dialogTitle"));
+    subtitle_->setText(serverName_.isEmpty() ? tr("label.noServerChosen") : tr("label.registerOn").arg(serverName_));
+    usernameLabel_->setText(tr("label.usernameInput"));
+    passwordLabel_->setText(tr("label.passwordInput"));
+    inviteLabel_->setText(tr("label.inviteCodeInput"));
+    submit_->setText(tr("label.registerButton"));
+    back_->setText(tr("button.backToSignIn"));
+}
+
+void RegisterForm::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::LanguageChange) retranslate();
+    QWidget::changeEvent(event);
+}

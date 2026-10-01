@@ -27,7 +27,7 @@ namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; class ReadStateStore; }
 
 QT_BEGIN_NAMESPACE
-namespace Ui { class MainWindow; }
+namespace Ui { class ChatPage; }
 QT_END_NAMESPACE
 
 namespace synapsys::controller {
@@ -51,7 +51,7 @@ namespace synapsys::controller {
          * @param session The per-login session state.
          * @param parent Qt parent object.
          */
-        ChannelUnreadController(Ui::MainWindow*         ui,
+        ChannelUnreadController(Ui::ChatPage*         ui,
                                 UiController*           uiController,
                                 MessageController*      messageController,
                                 network::SocketManager* socketManager,
@@ -141,7 +141,7 @@ namespace synapsys::controller {
         /** @brief Writes the positions shortly, once a burst of reads has settled. */
         void scheduleSave();
 
-        Ui::MainWindow*         ui_;
+        Ui::ChatPage*         ui_;
         UiController*           uiController_;
         MessageController*      messageController_;
         network::SocketManager* socketManager_;

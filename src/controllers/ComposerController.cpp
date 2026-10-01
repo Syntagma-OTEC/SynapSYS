@@ -19,7 +19,7 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/utils/AvatarCache.h"
 #include <QStandardItemModel>
-#include "ui_mainwindow.h"
+#include "ui_chatPage.h"
 
 #include <QCoreApplication>
 #include <QFileDialog>
@@ -33,7 +33,7 @@ namespace MessageMarkup = synapsys::utils::MessageMarkup;
 namespace synapsys::controller {
 
 ComposerController::ComposerController(
-    Ui::MainWindow*         ui,
+    Ui::ChatPage*         ui,
     UiController*           uiController,
     network::SocketManager* socketManager,
     session::ClientSession* session,

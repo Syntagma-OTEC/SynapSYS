@@ -1,24 +1,23 @@
-
 #include "MainWindow.h"
 
-#include <QInputDialog>
-
-#include "ui_mainwindow.h"
 #include "src/i18n/TranslationManager.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/LoginPage.h"
+#include "ui_chatPage.h"
 
 MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, synapsys::theme::ThemeManager* themeManager, QWidget* parent)
     : QMainWindow(parent), translationManager(translationManager), themeManager(themeManager)
-    , ui(new Ui::MainWindow)
+    , loginPage(new LoginPage(this))
+    , chatPage(new ChatPage(this))
     , session(new synapsys::session::ClientSession(this))
     , prompts(std::make_unique<synapsys::ui::QtUserPrompts>(this))
-    , uiController(new UiController(ui, this, themeManager, translationManager, this))
+    , uiController(new UiController(loginPage, chatPage, this, themeManager, translationManager, this))
     , messageController(new MessageController(
           uiController->getMessageModel(),
-          ui->listMessages,
+          chatPage->form()->listMessages,
           this))
     , socketManager(new SocketManager(messageController, this))
     , appController(new AppController(
-          ui,
           uiController,
           messageController,
           socketManager,
@@ -27,7 +26,7 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
           this,
           this))
     , eventController(new EventController(
-          ui,
+          chatPage->form(),
           uiController,
           messageController,
           socketManager,
@@ -36,19 +35,14 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
           this,
           this))
 {
+    // The product's name, in every language.
+    setWindowTitle(QStringLiteral("SynapSYS"));
     eventController->connectSignals();
     appController->connectSignals();
-
-    connect(translationManager, &synapsys::i18n::TranslationManager::languageChanged,
-            this, [this](const QString&) {
-                ui->retranslateUi(this);
-    });
 }
 
 MainWindow::~MainWindow() {
-    // The widgets outlive the form's pointers to them, and the message view
-    // still gets events while it goes; the filter reading them through the
-    // form has to go first.
-    ui->listMessages->viewport()->removeEventFilter(uiController);
-    delete ui;
+    // The message view still gets events while the window goes, and the
+    // filter reading them through the chat page's form has to go first.
+    chatPage->form()->listMessages->viewport()->removeEventFilter(uiController);
 }

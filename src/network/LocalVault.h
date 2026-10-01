@@ -117,7 +117,7 @@ namespace synapsys::network {
         /**
          * @brief Derives the wrapping secret for one backup code.
          *
-         * Trims and upper-cases the code exactly as RecoveryDialog does before
+         * Trims and upper-cases the code exactly as RecoveryForm does before
          * sending it, and is domain-separated from every other use of the code.
          *
          * @param code One backup code, as the user typed it.
