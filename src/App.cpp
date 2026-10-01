@@ -23,7 +23,7 @@ int App::run() {
     themeManager_.initialize();
 
     setWindowIcon(QIcon(":/style/assets/icon.png"));
-    initializeUiFont(":/style/assets/fonts/IBMPlexSans-Regular.ttf");
+    initializeUiFont(":/style/assets/fonts/IBMPlexSansCondensed-Regular.ttf");
 
     translationManager_.initialize();
 

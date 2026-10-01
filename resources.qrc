@@ -7,6 +7,8 @@
         <file>assets/themes/light-palette.ini</file>
         <file>assets/fonts/IBMPlexSans-Bold.ttf</file>
         <file>assets/fonts/IBMPlexSans-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansCondensed-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSansCondensed-Regular.ttf</file>
     </qresource>
     <qresource prefix="/math">
         <file alias="latinmodern-math.clm2">assets/math/latinmodern-math.clm2</file>
