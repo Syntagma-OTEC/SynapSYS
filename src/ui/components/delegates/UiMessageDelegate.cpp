@@ -59,7 +59,7 @@ static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
 static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
 static const QLatin1String kReplyIcon(":/icons/assets/reply.svg");
 
-// Discord's mention yellow: a warm wash that reads in both themes.
+// The mention yellow: a warm wash that reads in both themes.
 static const QColor kMentionWash(250, 168, 26);
 
 enum Action { ReplyAction = 0, EditAction = 1, DeleteAction = 2 };
@@ -137,7 +137,7 @@ QRect UiMessageDelegate::actionBarRect(const QRect& r, const QModelIndex& index)
     const int w = BAR_PAD * 2 + buttons * BTN_SIZE + (buttons - 1) * BTN_SPACING;
     const int h = BAR_PAD * 2 + BTN_SIZE;
     // Flush with the row's top edge rather than inset, so it reads as perched on
-    // the message the way Discord's does, without painting outside the row.
+    // the message, without painting outside the row.
     return QRect(r.right() - BTN_MARGIN - w, r.top(), w, h);
 }
 
@@ -209,7 +209,7 @@ MessageDocument::Style UiMessageDelegate::documentStyleFor(const QStyleOptionVie
     s.mention     = accent;
     s.mentionText = mix(text, accent, 0.35f);
     // The themes define no link colour, and Qt's default blue does not read on
-    // a dark background; Discord's two blues, picked by the background.
+    // a dark background; two blues, picked by the background.
     s.link = option.palette.base().color().lightness() < 128 ? QColor(0, 168, 252) : QColor(0, 103, 224);
     s.dark = option.palette.base().color().lightness() < 128;
     QColor tint = text;
@@ -396,7 +396,7 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
     const bool hovered = strip.contains(hoveredPos_);
     const int midY = strip.center().y();
 
-    // The elbow Discord draws: up out of the avatar column, then across to the
+    // An elbow: up out of the avatar column, then across to the
     // parent's name, so the eye follows it back to what is being answered.
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1276,7 +1276,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     int y = rect.top() + padding + replyHeight;
     int headerBaselineY = y + boldMetrics.capHeight();
     painter->setFont(boldFont);
-    // The author's highest coloured role colours the name, as Discord does.
+    // The author's highest coloured role colours the name.
     const QColor roleColour = index.data(UiMessageModel::AuthorColorRole).value<QColor>();
     painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
     painter->drawText(textX, headerBaselineY, username);

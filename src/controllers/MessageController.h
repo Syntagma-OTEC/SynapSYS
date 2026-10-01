@@ -628,11 +628,6 @@ namespace synapsys::controller {
          */
         void handleLookupResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a single user's presence change.
-         * @param obj The parsed payload.
-         */
-        void handleUserStatusUpdate(const QJsonObject& obj);
 
         /**
          * @brief Reads a full roster and asks for any avatars it names.

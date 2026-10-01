@@ -5,7 +5,7 @@
  *
  * GitHub-flavoured Markdown through Qt's own importer: emphasis, headings,
  * lists and task lists, quotes, code, tables, links. On top of it, the
- * message markup (mentions), Discord's ||spoilers||, GitHub's alerts
+ * message markup (mentions), ||spoilers||, GitHub's alerts
  * (> [!NOTE] and the rest), syntax colouring in fenced code, and the emoji
  * enlargement plain messages always had.
  *

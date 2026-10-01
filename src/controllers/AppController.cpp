@@ -3,6 +3,8 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/dialogs/RegistrationSuccessDialog.h"
+#include "src/ui/pages/PageStack.h"
+#include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
@@ -267,36 +269,33 @@ void AppController::disconnectFromServer() {
 // --- Profile ---
 
 void AppController::onChangeProfileTriggered() {
-    if (!editProfileDialog) {
-        editProfileDialog = new EditProfileDialog(session_->user(), *socketManager, session_,
-                                                  uiController->getThemeManager(), uiController->getTranslationManager(), mainWindow);
-        // Rebuilt on every open: a dialog kept from an earlier open stays in
-        // the language it was built in and shows the profile as it was then.
-        editProfileDialog->setAttribute(Qt::WA_DeleteOnClose);
-        connect(editProfileDialog, &EditProfileDialog::passwordChangeSubmitted,
-                dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
-        connect(editProfileDialog, &EditProfileDialog::backupCodeRegenerationRequested,
-                socketManager, &SocketManager::sendBackupCodeRegenerate);
-        connect(editProfileDialog, &EditProfileDialog::recoveryProvisionRequested,
-                socketManager, &SocketManager::sendRecoveryProvision);
-        connect(editProfileDialog, &EditProfileDialog::accountDeletionRequested,
-                socketManager, &SocketManager::sendAccountDelete);
-        connect(editProfileDialog, &QDialog::destroyed, this, [this]() {
-                editProfileDialog = nullptr;
-        });
-    }
-    editProfileDialog->show();
-    editProfileDialog->raise();
-    editProfileDialog->activateWindow();
+    ui::PageStack* pages = uiController->pages();
+    if (pages->raise(UserSettingsPage::pageKey())) return;
+
+    // Built on every open, and gone on close: one kept from an earlier open
+    // would show the profile as it was then.
+    auto* page = new UserSettingsPage(session_->user(), *socketManager, session_,
+                                      uiController->getThemeManager(), uiController->getTranslationManager());
+    connect(page, &UserSettingsPage::passwordChangeSubmitted,
+            dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
+    connect(page, &UserSettingsPage::backupCodeRegenerationRequested,
+            socketManager, &SocketManager::sendBackupCodeRegenerate);
+    connect(page, &UserSettingsPage::recoveryProvisionRequested,
+            socketManager, &SocketManager::sendRecoveryProvision);
+    connect(page, &UserSettingsPage::accountDeletionRequested,
+            socketManager, &SocketManager::sendAccountDelete);
+    connect(page, &UserSettingsPage::disconnectRequested,
+            this, &AppController::disconnectFromServer);
+    pages->open(page);
 }
 
 void AppController::onAccountDeleted() {
     const User account = session_->user();
     const QString serverId = socketManager->connectedServerId();
-    if (editProfileDialog) editProfileDialog->close();
 
-    // Logged out first: the stores save themselves on the way out, and what
-    // they write has to be gone afterwards, not come back.
+    // Logged out first, which closes the settings page with the login: the
+    // stores save themselves on the way out, and what they write has to be
+    // gone afterwards, not come back.
     disconnectFromServer();
 
     const QString accountId = account.accountId();

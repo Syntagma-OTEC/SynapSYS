@@ -3,7 +3,7 @@
  * @brief The body of a member card: banner, avatar, status, name, bio, roles.
  * @author SashexSRB
  *
- * Laid out the way Discord's profile popout is: the banner across the top,
+ * Laid out as a profile card: the banner across the top,
  * the avatar straddling its lower edge with the presence dot set into it,
  * the member's custom status in a thought bubble beside the avatar, then the
  * name, the bio, and the roles as chips that wrap.

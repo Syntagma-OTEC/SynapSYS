@@ -468,7 +468,7 @@ void ComposerController::openGifPicker(QWidget* anchor) {
 
 void ComposerController::sendGif(const GifPicker::Choice& choice) {
     if (!socketManager_->isConnected()) return;
-    // Sent as a reply when one is being written, the way Discord does, and
+    // Sent as a reply when one is being written, and
     // the reply is done with; whatever was typed stays.
     if (gifSend_->isEmpty() && gifsToSend_.isEmpty()) {
         gifReplyRef_ = replyingToId_;

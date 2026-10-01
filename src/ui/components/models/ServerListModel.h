@@ -1,6 +1,6 @@
 /**
  * @file ServerListModel.h
- * @brief List model over ServerManager's saved servers, for the Discord-style server rail.
+ * @brief List model over ServerManager's saved servers, for the server rail down the window's left edge.
  * @author SashexSRB
  */
 #pragma once

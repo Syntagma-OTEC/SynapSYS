@@ -3,17 +3,19 @@
  * @brief A popup inside the main window: its content on a card, the window dimmed behind.
  * @author SashexSRB
  *
- * What Discord shows as a modal, an image viewer, a confirmation, a form of a
- * few fields, opens here over the window it belongs to instead of in a window
- * of its own. While it is open nothing behind it can be clicked, typed into,
- * tabbed to or triggered by a shortcut, and when it closes the focus goes back
- * to where it was.
+ * What has to be dealt with before going on, an image viewer, a
+ * confirmation, a form of a few fields, opens here over the window it belongs
+ * to instead of in a window of its own. While it is open nothing behind it
+ * can be clicked, typed into, tabbed to or triggered by a shortcut, and when
+ * it closes the focus goes back to where it was.
  *
  * Any widget can be the content. A QDialog works unchanged: it stops being a
  * window of its own, and accept(), reject(), Esc, Enter for the default button
  * and finished() all behave as they did, so a dialog moves into an overlay by
  * opening it with open() and reading its result in finished() instead of
- * after exec(). The overlay closes when its content hides, whatever hid it.
+ * after exec(). Its window title, which no title bar shows any more, heads
+ * the card instead, and the control it gave the focus to has it. The overlay
+ * closes when its content hides, whatever hid it.
  */
 
 #pragma once
@@ -24,6 +26,7 @@
 #include <QWidget>
 
 class QFrame;
+class QLabel;
 
 namespace synapsys::ui {
 
@@ -99,7 +102,7 @@ namespace synapsys::ui {
         void closed();
 
     protected:
-        /** @brief Follows the window's size, and notices the content hiding. */
+        /** @brief Follows the window's size, the content's title, and the content hiding. */
         bool eventFilter(QObject* watched, QEvent* event) override;
 
         /** @brief Dims what is behind. */
@@ -137,6 +140,12 @@ namespace synapsys::ui {
 
         /** @brief The panel the content sits on. */
         QFrame* card_ = nullptr;
+
+        /** @brief The content's window title, over it; hidden while there is none. */
+        QLabel* title_ = nullptr;
+
+        /** @brief The control the content had given the focus to, before it was shown here. */
+        QPointer<QWidget> initialFocus_;
 
         /** @brief What had the focus before it opened. */
         QPointer<QWidget> focusBefore_;

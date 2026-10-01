@@ -72,8 +72,6 @@ void EventController::connectSignals() {
             socketManager, &SocketManager::requestAvatars);
     connect(socketManager, &SocketManager::reconnecting,
             this, &EventController::onReconnecting);
-    connect(socketManager, &SocketManager::reconnected,
-            this, &EventController::onReconnected);
     connect(socketManager, &SocketManager::reconnectAbandoned,
             this, &EventController::onReconnectAbandoned);
     connect(messageController, &MessageController::systemMessageReceived,
@@ -218,8 +216,7 @@ void EventController::onUpdateFailed(const QString& error) {
 }
 
 void EventController::onLogoutReceived(const QString& message) {
-    QString formatted = message.arg(session_->user().username());
-    ui->txtSysMsg->append(formatted);
+    Q_UNUSED(message)
     uiController->showAuthUI();
 }
 
@@ -306,7 +303,12 @@ void EventController::onSystemMessageReceived(const QString& msg) {
             msg.mid(6)
         );
     } else {
-        ui->txtSysMsg->append(msg);
+        // What the server or its operator says to everyone, or to this
+        // account: the shutdown notice, a message from the console.
+        prompts_->info(
+            QCoreApplication::translate("EventController", "messageBox.serverMessage.title"),
+            msg
+        );
     }
 }
 
@@ -426,19 +428,10 @@ bool EventController::selectChannelById(quint64 channelId) {
 void EventController::onReconnecting(int attempt, int maxAttempts, int seconds) {
     // Only on the first attempt: later ones would read back zero, since the
     // failed re-login already reset it.
+    Q_UNUSED(maxAttempts)
+    Q_UNUSED(seconds)
     if (attempt == 1 && session_->currentChannelId() != 0)
         channelToRestore_ = session_->currentChannelId();
-
-    ui->txtSysMsg->append(
-        QCoreApplication::translate("EventController", "label.reconnecting")
-            .arg(seconds).arg(attempt).arg(maxAttempts)
-    );
-}
-
-void EventController::onReconnected() {
-    ui->txtSysMsg->append(
-        QCoreApplication::translate("EventController", "label.reconnected")
-    );
 }
 
 void EventController::onReconnectAbandoned() {

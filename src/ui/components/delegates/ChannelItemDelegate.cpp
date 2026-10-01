@@ -21,7 +21,7 @@ namespace {
         p.setPen(QPen(colour, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         const qreal c = kGlyph / 2.0, r = kGlyph * 0.22;
         QPolygonF v;
-        // Pointing down when open, right when shut, the way file trees and Discord do.
+        // Pointing down when open, right when shut, the way file trees do.
         if (open) v << QPointF(c - r * 1.4, c - r * 0.6) << QPointF(c, c + r * 0.8) << QPointF(c + r * 1.4, c - r * 0.6);
         else      v << QPointF(c - r * 0.6, c - r * 1.4) << QPointF(c + r * 0.8, c) << QPointF(c - r * 0.6, c + r * 1.4);
         p.drawPolyline(v);

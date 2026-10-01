@@ -268,7 +268,7 @@ public:
      * @brief Takes a deleted message off the view.
      *
      * Whether the server keeps a tombstone or not, nobody reading sees one:
-     * the message is gone, as in Discord. A reply to it says its original
+     * the message is gone. A reply to it says its original
      * was deleted.
      *
      * @param messageId The message to remove.

@@ -410,7 +410,7 @@ void GifPicker::popUp(QWidget* anchor) {
     show();
     raise();
     search_->setFocus();
-    // Favourites first when there are any, the way Discord opens, and
+    // Favourites first when there are any, and
     // always when the server has no search to show instead.
     if (search_->text().isEmpty())
         setMode(GifFavorites::instance().entries().isEmpty() && gifs_->available() ? Mode::Trending : Mode::Favorites);

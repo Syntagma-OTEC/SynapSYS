@@ -67,7 +67,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const int blockH = custom.isEmpty() ? nfm.height() : nfm.height() + sfm.height();
     const int top = rect.top() + (rect.height() - blockH) / 2;
 
-    // The highest coloured role colours the name, as Discord does.
+    // The highest coloured role colours the name.
     const QColor roleColour = index.data(UsersTreeModel::RoleColorRole).value<QColor>();
     painter->setFont(nameFont);
     painter->setPen(option.state & QStyle::State_Selected

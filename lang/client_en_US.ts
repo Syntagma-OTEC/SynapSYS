@@ -74,10 +74,9 @@
             <source>messageBox.newServerIdentity.body</source>
             <translation>Connecting to "%1" for the first time.
 
-                Fingerprint: %2
+Fingerprint: %2
 
-                Trust this server?
-            </translation>
+Trust this server?</translation>
         </message>
         <message>
             <source>messageBox.newServerIdentity.title</source>
@@ -94,8 +93,7 @@
         <message>
             <source>messageBox.removeServer.body</source>
             <translation>Remove "%1" from your server list?
-                This does not affect the server itself, and you can add it again later.
-            </translation>
+This does not affect the server itself, and you can add it again later.</translation>
         </message>
         <message>
             <source>messageBox.removeServer.title</source>
@@ -104,10 +102,9 @@
         <message>
             <source>messageBox.retrustServer.body</source>
             <translation>This clears the saved identity for "%1".
-                You'll be asked to verify its fingerprint again the next time you connect.
+You'll be asked to verify its fingerprint again the next time you connect.
 
-                Continue?
-            </translation>
+Continue?</translation>
         </message>
         <message>
             <source>messageBox.retrustServer.title</source>
@@ -125,13 +122,12 @@
             <source>messageBox.serverIdentityChanged.body</source>
             <translation>WARNING: %1's identity key has changed.
 
-                This could mean that the server was reinstalled, or that someone is intercepting your connection.
+This could mean that the server was reinstalled, or that someone is intercepting your connection.
 
-                The connection has been refused for your safety.
+The connection has been refused for your safety.
 
-                Old Identity: %2
-                New Identity: %3
-            </translation>
+Old Identity: %2
+New Identity: %3</translation>
         </message>
         <message>
             <source>messageBox.serverIdentityChanged.title</source>
@@ -510,9 +506,9 @@ Stop saving?</translation>
             <source>messageBox.dmIdentityChanged.body</source>
             <translation>%1's encryption key is not the one you saw before.
 
-                This happens when someone reinstalls the app or recovers their account. It is also exactly what it looks like when a server operator substitutes their own key in order to read your messages.
+This happens when someone reinstalls the app or recovers their account. It is also exactly what it looks like when a server operator substitutes their own key in order to read your messages.
 
-                If you did not expect this, check with them on another channel before accepting. Accept the new key?</translation>
+If you did not expect this, check with them on another channel before accepting. Accept the new key?</translation>
         </message>
         <message>
             <source>messageBox.dmIdentityChanged.title</source>
@@ -603,7 +599,7 @@ Stop saving?</translation>
         </message>
     </context>
     <context>
-        <name>EditProfileDialog</name>
+        <name>UserSettingsPage</name>
         <message>
             <source>label.tabDisplay</source>
             <translation>Display</translation>
@@ -677,10 +673,6 @@ Stop saving?</translation>
             <translation>Current Password:</translation>
         </message>
         <message>
-            <source>label.dialogTitle</source>
-            <translation>Profile &amp; Settings</translation>
-        </message>
-        <message>
             <source>label.imagesFilter</source>
             <translation>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
         </message>
@@ -712,7 +704,7 @@ Stop saving?</translation>
             <source>label.regenerateBackupCodesConfirmBody</source>
             <translation>All eight of your current backup codes will stop working immediately. Anything you have written down or stored will be out of date.
 
-                You will be shown the new codes once. Continue?</translation>
+You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesConfirmTitle</source>
@@ -926,6 +918,26 @@ Stop saving?</translation>
             <source>placeholder.customStatus</source>
             <translation>What are you up to?</translation>
         </message>
+        <message>
+            <source>label.navUserSettings</source>
+            <translation>User settings</translation>
+        </message>
+        <message>
+            <source>label.navAppSettings</source>
+            <translation>App settings</translation>
+        </message>
+        <message>
+            <source>button.navDisconnect</source>
+            <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>label.tabAbout</source>
+            <translation>About</translation>
+        </message>
+        <message>
+            <source>label.aboutBody</source>
+            <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Self-hosted encrypted chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;This program is free software under the GNU Affero General Public License, version 3 or later. You may redistribute it under those terms. It comes with &lt;b&gt;NO WARRANTY&lt;/b&gt;, to the extent permitted by law.&lt;/p&gt;&lt;p&gt;Source: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;The full license is in LICENSE, installed alongside this application, and at &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Third-party components&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamically linked and replaceable&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Full license texts are installed alongside this application and listed in THIRD_PARTY_LICENSES.md.&lt;/p&gt;</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -939,14 +951,6 @@ Stop saving?</translation>
         <message>
             <source>label.reconnectFailed</source>
             <translation>Could not reconnect. Please log in again.</translation>
-        </message>
-        <message>
-            <source>label.reconnected</source>
-            <translation>Reconnected.</translation>
-        </message>
-        <message>
-            <source>label.reconnecting</source>
-            <translation>Connection lost. Reconnecting in %1 s (attempt %2 of %3)...</translation>
         </message>
         <message>
             <source>messageBox.accountDisabled.text</source>
@@ -1023,6 +1027,10 @@ Stop saving?</translation>
         <message>
             <source>messageBox.passwordChanged.text</source>
             <translation>Your password was changed elsewhere. This session has been ended; log in again with the new password.</translation>
+        </message>
+        <message>
+            <source>messageBox.serverMessage.title</source>
+            <translation>Message from the Server</translation>
         </message>
     </context>
     <context>
@@ -1267,10 +1275,6 @@ Stop saving?</translation>
     </context>
     <context>
         <name>MessageController</name>
-        <message>
-            <source>label.loginMessage</source>
-            <translation>%1 has connected</translation>
-        </message>
         <message>
             <source>label.logoutMessage</source>
             <translation>%1 has disconnected</translation>
@@ -1786,10 +1790,6 @@ Open it in your browser?</translation>
             <translation>Reply</translation>
         </message>
         <message>
-            <source>action.about.text</source>
-            <translation>About</translation>
-        </message>
-        <message>
             <source>contextAction.copyMessageId.text</source>
             <translation>Copy Message ID</translation>
         </message>
@@ -1824,18 +1824,6 @@ Open it in your browser?</translation>
         <message>
             <source>label.moveToChannelTitle</source>
             <translation>Move Messages</translation>
-        </message>
-        <message>
-            <source>menu.help.text</source>
-            <translation>Help</translation>
-        </message>
-        <message>
-            <source>messageBox.about.body</source>
-            <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Self-hosted encrypted chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;This program is free software under the GNU Affero General Public License, version 3 or later. You may redistribute it under those terms. It comes with &lt;b&gt;NO WARRANTY&lt;/b&gt;, to the extent permitted by law.&lt;/p&gt;&lt;p&gt;Source: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;The full license is in LICENSE, installed alongside this application, and at &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Third-party components&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamically linked and replaceable&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Full license texts are installed alongside this application and listed in THIRD_PARTY_LICENSES.md.&lt;/p&gt;</translation>
-        </message>
-        <message>
-            <source>messageBox.about.title</source>
-            <translation>About SynapSYS</translation>
         </message>
         <message>
             <source>contextAction.saveImage.text</source>
@@ -2717,6 +2705,10 @@ Open it in your browser?</translation>
         <message>
             <source>label.presenceOnline</source>
             <translation>Online</translation>
+        </message>
+        <message>
+            <source>tooltip.selfPanelDisconnect</source>
+            <translation>Disconnect</translation>
         </message>
     </context>
     <context>

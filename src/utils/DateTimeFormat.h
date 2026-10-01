@@ -3,7 +3,7 @@
  * @brief How dates and times are written in the message list, as the user chose.
  * @author SashexSRB
  *
- * One place for the Discord-style rules: a message from today shows only its
+ * One place for the rules: a message from today shows only its
  * time, one from yesterday says so, and anything older shows its date; days
  * are separated by "Today", "Yesterday" or "Monday, 28.09.2026". The date and
  * time styles are a preference of this device, kept in the settings file.

@@ -203,15 +203,8 @@ void UiController::setupUiComponents() {
         connect(translationManager, &TranslationManager::languageChanged,
                 this, &UiController::onActiveLanguageChanged, Qt::UniqueConnection);
 
-    helpMenu_ = ui->menubar->addMenu(QCoreApplication::translate("UiController", "menu.help.text"));
-    aboutAction_ = helpMenu_->addAction(QCoreApplication::translate("UiController", "action.about.text"));
-
-    connect(aboutAction_, &QAction::triggered, this, [this] {
-        QMessageBox::about(mainWindow,
-            QCoreApplication::translate("UiController", "messageBox.about.title"),
-            QCoreApplication::translate("UiController", "messageBox.about.body")
-                .arg(QStringLiteral(SYNAPSYS_VERSION)));
-    });
+    // Leaving the chat is also at the foot of the left column, beside who is logged in.
+    connect(selfPanel_, &SelfPanel::disconnectRequested, this, &UiController::disconnectActionTriggered);
 }
 
 void UiController::setSession(session::ClientSession* session) {
@@ -308,7 +301,6 @@ void UiController::updateAdminMenu() {
     actionCreateInvite_->setVisible(invites);
     actionCreateInvite_->setEnabled(invites);
 
-    ui->txtSysMsg->setVisible(any);
 }
 
 void UiController::onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
@@ -615,8 +607,6 @@ void UiController::onActiveLanguageChanged(const QString& code) {
     // are re-read here so a language switch reaches the whole menu.
     actionManageRoles_->setText(QCoreApplication::translate("UiController", "label.actionManageRoles"));
     actionCreateInvite_->setText(QCoreApplication::translate("UiController", "label.actionCreateInvite"));
-    helpMenu_->setTitle(QCoreApplication::translate("UiController", "menu.help.text"));
-    aboutAction_->setText(QCoreApplication::translate("UiController", "action.about.text"));
     sidebarSwitch_->retranslate();
 }
 

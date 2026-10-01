@@ -252,13 +252,6 @@ QLineEdit#searchEdit {
     padding: 6px 12px;
 }
 
-QTextEdit#txtSysMsg:focus {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 8px;
-}
-
 QLineEdit#txtSrvBc {
     background-color: @bg-panel@;
     border: 1px solid @border@;
@@ -1126,6 +1119,57 @@ QLabel#pageCloseHint {
     font-weight: 600;
 }
 
+/* The panel down a page's left side, drawn only when it holds a list. */
+QWidget#pageSide[navigation="true"] {
+    background-color: @bg-panel@;
+}
+
+QWidget#pageNav,
+QStackedWidget#pageSections {
+    background: transparent;
+}
+
+QLabel#navHeading {
+    background: transparent;
+    color: @text-faint@;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0 10px 4px 10px;
+}
+
+QPushButton[class="navItem"] {
+    background-color: transparent;
+    color: @text-muted@;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 10px;
+    text-align: left;
+    font-weight: 500;
+}
+
+QPushButton[class="navItem"]:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton[class="navItem"]:checked {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+}
+
+QPushButton[class="navItem"]:focus {
+    border: 1px solid @border-hover@;
+}
+
+QPushButton[class="navItem"][destructive="true"] {
+    color: @danger@;
+}
+
+QFrame#navSeparator {
+    background-color: @border@;
+    border: none;
+}
+
 QWidget#overlay {
     background: transparent;
 }
@@ -1134,4 +1178,11 @@ QFrame#overlayCard {
     background-color: @bg-base@;
     border: 1px solid @border@;
     border-radius: 12px;
+}
+
+QLabel#overlayTitle {
+    color: @text-bright@;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 8px 10px 2px 10px;
 }

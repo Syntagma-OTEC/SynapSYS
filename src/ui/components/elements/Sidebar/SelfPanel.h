@@ -3,15 +3,18 @@
  * @brief The logged-in account at the foot of the left column.
  * @author SashexSRB
  *
- * Discord's user area, without the voice buttons there is no voice for yet:
- * the account's picture with its presence set into it, its name, and its
- * custom status, or the presence in words when there is none. A click opens
- * the account's own card, which leads on to the profile.
+ * The logged-in account at the foot of the left column: the account's
+ * picture with its presence set into it, its name, and its custom status,
+ * or the presence in words when there is none. A click opens the account's
+ * own card, which leads on to the profile. A button at its right end
+ * disconnects.
  */
 
 #pragma once
 
 #include <QWidget>
+
+class QToolButton;
 
 namespace synapsys::model { class User; }
 
@@ -44,6 +47,9 @@ signals:
      */
     void clicked(const QRect& globalRect);
 
+    /** @brief The disconnect button was clicked. */
+    void disconnectRequested();
+
 protected:
     /** @brief Paints the picture, the name and the status. */
     void paintEvent(QPaintEvent* event) override;
@@ -60,10 +66,22 @@ protected:
     /** @brief Stops lighting it up. */
     void leaveEvent(QEvent* event) override;
 
-    /** @brief Re-reads the presence text after a language switch. */
+    /** @brief Re-reads the presence text and the button's tooltip after a language switch. */
     void changeEvent(QEvent* event) override;
 
+    /** @brief Keeps the disconnect button at the right end. */
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
+    /** @brief Draws the button's icon in the theme's colours, muted and, when pointed at, the danger colour. */
+    void refreshDisconnectIcon();
+
+    /** @brief Re-reads the button's tooltip. */
+    void retranslate();
+
+    /** @brief Disconnects. */
+    QToolButton* disconnect_ = nullptr;
+
     QString name_;
     QString avatar_;
     QString status_;

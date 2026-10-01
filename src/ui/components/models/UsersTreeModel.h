@@ -3,7 +3,7 @@
  * @brief Model behind the users tree, grouped by hoisted role.
  * @author SashexSRB
  *
- * The way Discord lists a server: members who are connected are grouped by
+ * How a server's members are listed: those who are connected are grouped by
  * the highest role that asks to be shown separately, highest role first,
  * with everyone else connected under Online; everyone not connected goes
  * under Offline at the end, whatever roles they hold.

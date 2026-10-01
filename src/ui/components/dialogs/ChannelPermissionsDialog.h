@@ -4,7 +4,7 @@
  * @author SashexSRB
  *
  * Each role gets a row of three-way switches, one per channel permission:
- * allow, inherit or deny, the way Discord edits a channel. Roles the actor
+ * allow, inherit or deny. Roles the actor
  * cannot manage are shown as they are; bits the actor does not hold cannot
  * be allowed.
  */

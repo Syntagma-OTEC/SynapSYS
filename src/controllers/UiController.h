@@ -354,12 +354,6 @@ namespace synapsys::controller {
         /** @brief Opens the invite dialog. */
         QAction* actionCreateInvite_ = nullptr;
 
-        /** @brief The help menu, added in code and retranslated on a language switch. */
-        QMenu* helpMenu_ = nullptr;
-
-        /** @brief The about action, likewise. */
-        QAction* aboutAction_ = nullptr;
-
         /** @brief The roles dialog, created on first use. */
         RolesDialog* rolesDialog_ = nullptr;
 

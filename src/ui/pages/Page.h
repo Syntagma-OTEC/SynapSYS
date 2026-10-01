@@ -1,12 +1,13 @@
 /**
  * @file Page.h
- * @brief A screen that takes over the main window, the way settings do in Discord.
+ * @brief A screen that takes over the main window, over the chat.
  * @author SashexSRB
  *
  * What used to open in a window of its own opens in the main window instead,
  * over the chat, and closes back to it: with Esc, or the close button at its
  * top right. A page has a heading and a body, centred and no wider than it
- * reads well; what goes in the body is the subclass's. PageStack opens and
+ * reads well; what goes in the body is the subclass's. A page can also have a
+ * navigation column, on a panel along its left side. PageStack opens and
  * closes pages, and remembers what had the focus before.
  */
 
@@ -69,6 +70,18 @@ namespace synapsys::ui {
         void setContentMaximumWidth(int width);
 
         /**
+         * @brief Puts a navigation column on a panel along the page's left side.
+         * @param navigation The column, which the page takes ownership of.
+         */
+        void setNavigation(QWidget* navigation);
+
+        /**
+         * @brief Where the focus goes when the page opens.
+         * @return The widget; nullptr, the default, for the first control in tab order.
+         */
+        virtual QWidget* initialFocus() { return nullptr; }
+
+        /**
          * @brief Whether the page may close now.
          *
          * Asked before the user closes it, not when it has to close because
@@ -110,6 +123,12 @@ namespace synapsys::ui {
 
         /** @brief See scope(). */
         Scope scope_;
+
+        /** @brief The panel on the left, holding the navigation if there is one. */
+        QWidget* side_ = nullptr;
+
+        /** @brief The heading, the body and the close button, beside the panel. */
+        QWidget* main_ = nullptr;
 
         /** @brief The heading and the body, one above the other. */
         QWidget* column_ = nullptr;

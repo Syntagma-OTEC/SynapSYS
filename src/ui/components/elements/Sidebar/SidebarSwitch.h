@@ -3,10 +3,10 @@
  * @brief The two tabs above the left column: the server's channels, or direct messages.
  * @author SashexSRB
  *
- * Discord keeps conversations behind its Home button, apart from any
- * server's channels; this is the same split within one column. The Messages
- * tab carries the count of unseen messages, so a conversation waiting for an
- * answer shows while the channels are up.
+ * Conversations are kept apart from the server's channels, the two sharing
+ * one column with a tab each. The Messages tab carries the count of unseen
+ * messages, so a conversation waiting for an answer shows while the channels
+ * are up.
  */
 
 #pragma once

@@ -119,7 +119,7 @@ namespace synapsys::ui {
         void forget(QObject* gone);
 
         /**
-         * @brief Gives the focus to a page's first control, or the page itself.
+         * @brief Gives the focus to where the page wants it, else its first control, else the page.
          * @param page The page just shown.
          */
         static void focusInto(Page* page);

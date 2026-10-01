@@ -115,6 +115,10 @@ void PageStack::forget(QObject* gone) {
 }
 
 void PageStack::focusInto(Page* page) {
+    if (QWidget* chosen = page->initialFocus()) {
+        chosen->setFocus(Qt::OtherFocusReason);
+        return;
+    }
     // The first control in tab order, as Tab would reach it.
     QWidget* w = page;
     for (int guard = 0; guard < 10000; ++guard) {

@@ -3,7 +3,7 @@
  * @brief Styles Markdown in the composer as it is typed.
  * @author SashexSRB
  *
- * What Discord's composer does: **bold** shows bold, with its asterisks
+ * Formatting shows while it is typed: **bold** shows bold, with its asterisks
  * still there but dimmed, and the same for the rest of what a message
  * renders. It is an overlay on the layout only; the text, and so what is
  * sent, is exactly what was typed.

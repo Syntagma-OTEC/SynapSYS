@@ -4,7 +4,7 @@
  * @author SashexSRB
  *
  * Construction, cross-controller signal wiring, the full session reset, and
- * the profile dialog, which stays here because EditProfileDialog needs a
+ * the user settings page, which opens from here because it needs a
  * SocketManager and no other controller has one.
  */
 
@@ -19,7 +19,6 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/ui/components/dialogs/EditProfileDialog.h"
 #include "src/ui/components/dialogs/ForcePasswordChangeDialog.h"
 #include "src/controllers/dm/DmIdentityController.h"
 #include "src/controllers/dm/DmSessionController.h"
@@ -81,7 +80,7 @@ public slots:
     /** @brief Tears down the session across every controller and returns to the auth UI. */
     void disconnectFromServer();
 
-    /** @brief Opens the profile editor. */
+    /** @brief Opens the user settings page, or brings it forward if it is open. */
     void onChangeProfileTriggered();
 
     /**
@@ -112,9 +111,6 @@ private:
 
     /** @brief Parent window for dialogs. */
     QMainWindow*       mainWindow;
-
-    /** @brief Profile editor dialog, owned here rather than by MainWindow. */
-    EditProfileDialog* editProfileDialog = nullptr;
 
     /** @brief How the user is asked questions and warned. */
     ui::IUserPrompts*  prompts_;

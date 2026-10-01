@@ -1,6 +1,6 @@
 /**
  * @file PresenceAvatar.h
- * @brief A round avatar with the presence dot set into its corner, as Discord draws it.
+ * @brief A round avatar with the presence dot set into its corner.
  * @author SashexSRB
  *
  * Shared by every list that shows people beside their picture: the members

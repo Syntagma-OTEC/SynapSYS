@@ -389,19 +389,6 @@
             </property>
            </widget>
           </item>
-          <item>
-           <widget class="QTextEdit" name="txtSysMsg">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="readOnly">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
          </layout>
         </item>
        </layout>
@@ -508,7 +495,6 @@
   <tabstop>serverListView</tabstop>
   <tabstop>inputMessage</tabstop>
   <tabstop>usrTreeView</tabstop>
-  <tabstop>txtSysMsg</tabstop>
   <tabstop>listMessages</tabstop>
  </tabstops>
  <resources/>

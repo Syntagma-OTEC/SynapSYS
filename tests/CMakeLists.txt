@@ -103,6 +103,8 @@ set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsPage.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsPage.h
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
 target_link_libraries(tst_pages PRIVATE Qt6::Widgets)
 set_tests_properties(tst_pages PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

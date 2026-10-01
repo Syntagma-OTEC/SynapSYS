@@ -5,19 +5,25 @@
  *
  * What the single-window interface rests on: a page opens over the chat and
  * closes back to it with the focus where it was, the end of a login closes
- * its pages and overlays, and nothing behind an overlay can be reached while
- * it is open.
+ * its pages and overlays, nothing behind an overlay can be reached while it
+ * is open, and a settings page shows the section chosen from its list.
  */
 
 #include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/Page.h"
 #include "src/ui/pages/PageStack.h"
+#include "src/ui/pages/SettingsPage.h"
 
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QLabel>
 #include <QLineEdit>
+#include <QScrollArea>
 #include <QMainWindow>
+#include <QMessageBox>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QShortcut>
 #include <QSignalSpy>
 #include <QStackedWidget>
@@ -30,6 +36,7 @@ using synapsys::ui::OverlayOptions;
 using synapsys::ui::Page;
 using synapsys::ui::PageStack;
 using synapsys::ui::Scope;
+using synapsys::ui::SettingsPage;
 
 namespace {
 
@@ -123,6 +130,19 @@ private slots:
     void endOfLoginClosesSessionOverlays();
     void plainWidgetClosesItsOverlay();
     void overlayDeletedWithItsWindow();
+    void overlayShowsTheDialogsTitle();
+    void overlayKeepsTheDialogsChosenFocus();
+
+    void noticeShowsAndCloses();
+    void confirmRunsOnlyOnYes();
+    void confirmIsDroppedWithItsAsker();
+
+    void settingsShowsTheFirstSection();
+    void settingsSwitchesSectionsAndTitle();
+    void settingsRenamesForALanguageSwitch();
+    void settingsSectionsScroll();
+    void settingsActionsAreButtons();
+    void settingsPageTakesTheFocusItself();
 
 private:
     /** @return The page the stack shows. */
@@ -532,6 +552,194 @@ void TestPages::overlayDeletedWithItsWindow() {
     QVERIFY(QTest::qWaitForWindowActive(&next));
     QTest::keyClick(field, Qt::Key_K, Qt::ControlModifier);
     QCOMPARE(fired.count(), 1);
+}
+
+void TestPages::overlayShowsTheDialogsTitle() {
+    auto* dialog = new TestDialog;
+    dialog->setWindowTitle("Edit Image");
+    auto* overlay = Overlay::open(dialog, composer);
+    auto* title = overlay->findChild<QLabel*>("overlayTitle");
+    QVERIFY(title);
+    QCOMPARE(title->text(), QString("Edit Image"));
+    QVERIFY(title->isVisible());
+    // It follows a retitled dialog, as one retranslated is.
+    dialog->setWindowTitle("Bild bearbeiten");
+    QCOMPARE(title->text(), QString("Bild bearbeiten"));
+
+    // None, no heading.
+    auto* plain = Overlay::open(new QLineEdit, composer);
+    QVERIFY(!plain->findChild<QLabel*>("overlayTitle")->isVisible());
+}
+
+void TestPages::overlayKeepsTheDialogsChosenFocus() {
+    // A dialog that put the focus on its second field, as one asking for a password does.
+    auto* dialog = new TestDialog;
+    dialog->second->setFocus();
+    Overlay::open(dialog, composer);
+    QTRY_COMPARE(QApplication::focusWidget(), dialog->second);
+}
+
+void TestPages::noticeShowsAndCloses() {
+    synapsys::ui::showNotice(composer, QMessageBox::Warning, "Invalid Image", "That file could not be read as an image.");
+    Overlay* overlay = Overlay::topmost(window);
+    QVERIFY(overlay);
+    auto* box = qobject_cast<QMessageBox*>(overlay->content());
+    QVERIFY(box);
+    QCOMPARE(box->text(), QString("That file could not be read as an image."));
+    QCOMPARE(overlay->findChild<QLabel*>("overlayTitle")->text(), QString("Invalid Image"));
+    QTRY_VERIFY(box->isAncestorOf(QApplication::focusWidget()));
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+    QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::confirmRunsOnlyOnYes() {
+    int yes = 0;
+    const auto ask = [&] {
+        synapsys::ui::askToConfirm(composer, "Generate new backup codes?", "All eight stop working.", [&] { ++yes; });
+        return qobject_cast<QMessageBox*>(Overlay::topmost(window)->content());
+    };
+
+    // Enter takes the default, which is no.
+    QMessageBox* box = ask();
+    QTRY_VERIFY(box->isAncestorOf(QApplication::focusWidget()));
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+    QCOMPARE(yes, 0);
+
+    // Esc is no.
+    box = ask();
+    QTRY_VERIFY(box->isAncestorOf(QApplication::focusWidget()));
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+    QCOMPARE(yes, 0);
+    QCOMPARE(Overlay::topmost(window), nullptr);
+
+    // A click beside it is no.
+    box = ask();
+    QTest::mouseClick(Overlay::topmost(window), Qt::LeftButton, {}, QPoint(5, 5));
+    QCOMPARE(yes, 0);
+
+    box = ask();
+    QTest::mouseClick(box->button(QMessageBox::Yes), Qt::LeftButton);
+    QCOMPARE(yes, 1);
+    QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::confirmIsDroppedWithItsAsker() {
+    auto* asker = new QLineEdit(chat);
+    asker->show();
+    int yes = 0;
+    synapsys::ui::askToConfirm(asker, "Delete?", "Really?", [&] { ++yes; });
+    auto* box = qobject_cast<QMessageBox*>(Overlay::topmost(window)->content());
+    delete asker;
+    QTest::mouseClick(box->button(QMessageBox::Yes), Qt::LeftButton);
+    QCOMPARE(yes, 0);
+}
+
+namespace {
+    /** @brief A settings page of two headings, three sections and one action. */
+    class TestSettings : public SettingsPage {
+    public:
+        TestSettings() : SettingsPage("settings") {
+            user = addHeading("User settings");
+            profileField = new QLineEdit;
+            profile = addSection(profileField, "Profile");
+            tall = new QWidget;
+            tall->setMinimumHeight(3000);
+            security = addSection(tall, "Security");
+            app = addHeading("App settings");
+            display = addSection(new QLabel("Display"), "Display");
+            addSeparator();
+            disconnect = addAction("Disconnect");
+        }
+        int user, app, profile, security, display;
+        QLineEdit* profileField;
+        QWidget* tall;
+        QPushButton* disconnect;
+    };
+
+    /** @return The list entry that says @p text. */
+    QPushButton* entry(QWidget* page, const QString& text) {
+        for (auto* b : page->findChildren<QPushButton*>())
+            if (b->text() == text && b->property("class") == "navItem") return b;
+        return nullptr;
+    }
+}
+
+void TestPages::settingsShowsTheFirstSection() {
+    auto* page = new TestSettings;
+    pages->open(page);
+    QCOMPARE(page->currentSection(), page->profile);
+    QCOMPARE(page->title(), QString("Profile"));
+    QVERIFY(entry(page, "Profile")->isChecked());
+    QVERIFY(page->profileField->isVisible());
+    QVERIFY(!page->tall->isVisible());
+    // The list sits on the page's left panel, left of the heading.
+    QVERIFY(entry(page, "Profile")->mapTo(page, QPoint()).x() < page->findChild<QLabel*>("pageTitle")->mapTo(page, QPoint()).x());
+}
+
+void TestPages::settingsSwitchesSectionsAndTitle() {
+    auto* page = new TestSettings;
+    pages->open(page);
+    QSignalSpy changed(page, &SettingsPage::currentSectionChanged);
+    QTest::mouseClick(entry(page, "Display"), Qt::LeftButton);
+    QCOMPARE(page->currentSection(), page->display);
+    QCOMPARE(page->title(), QString("Display"));
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(!entry(page, "Profile")->isChecked());
+    QVERIFY(entry(page, "Display")->isChecked());
+
+    page->setCurrentSection(page->security);
+    QCOMPARE(page->title(), QString("Security"));
+    QVERIFY(page->tall->isVisible());
+    // The same one again changes nothing.
+    page->setCurrentSection(page->security);
+    QCOMPARE(changed.count(), 2);
+    page->setCurrentSection(99);
+    QCOMPARE(page->currentSection(), page->security);
+}
+
+void TestPages::settingsRenamesForALanguageSwitch() {
+    auto* page = new TestSettings;
+    pages->open(page);
+    page->setSectionTitle(page->profile, "Profil");
+    page->setSectionTitle(page->display, "Anzeige");
+    page->setHeadingText(page->user, "Benutzereinstellungen");
+    QCOMPARE(page->title(), QString("Profil"));
+    QVERIFY(entry(page, "Anzeige"));
+    bool headed = false;
+    for (auto* l : page->findChildren<QLabel*>("navHeading")) headed |= l->text() == "Benutzereinstellungen";
+    QVERIFY(headed);
+}
+
+void TestPages::settingsSectionsScroll() {
+    auto* page = new TestSettings;
+    pages->open(page);
+    page->setCurrentSection(page->security);
+    // Taller than the window, it scrolls inside the page instead of stretching it.
+    QScrollArea* scroll = nullptr;
+    for (QWidget* w = page->tall; w && !scroll; w = w->parentWidget()) scroll = qobject_cast<QScrollArea*>(w);
+    QVERIFY(scroll);
+    QTRY_VERIFY(scroll->verticalScrollBar()->maximum() > 0);
+    QVERIFY(page->height() <= window->height());
+}
+
+void TestPages::settingsActionsAreButtons() {
+    auto* page = new TestSettings;
+    pages->open(page);
+    QSignalSpy clicked(page->disconnect, &QPushButton::clicked);
+    QTest::mouseClick(page->disconnect, Qt::LeftButton);
+    QCOMPARE(clicked.count(), 1);
+    // Not a section: what is shown stays.
+    QCOMPARE(page->currentSection(), page->profile);
+    QVERIFY(!page->disconnect->isCheckable());
+}
+
+void TestPages::settingsPageTakesTheFocusItself() {
+    auto* page = new TestSettings;
+    pages->open(page);
+    // Not the first entry of the list, which would show a focus frame on opening.
+    QTRY_COMPARE(QApplication::focusWidget(), page);
+    QTest::keyClick(page, Qt::Key_Escape);
+    QCOMPARE(shown(), chat);
 }
 
 QTEST_MAIN(TestPages)

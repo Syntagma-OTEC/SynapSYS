@@ -1,13 +1,12 @@
 /**
- * @file EditProfileDialog.h
- * @brief Dialog for editing the logged-in account's profile.
+ * @file UserSettingsPage.h
+ * @brief The logged-in account's profile and security, and this device's settings, as a page.
  * @author SashexSRB
  */
 
 #pragma once
 
 #include <QLineEdit>
-#include <QDialog>
 #include <QPixmap>
 #include <QLabel>
 #include <QPlainTextEdit>
@@ -16,6 +15,7 @@
 #include "src/network/SocketManager.h"
 #include "src/model/User.h"
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
+#include "src/ui/pages/SettingsPage.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::theme { class ThemeManager; }
@@ -29,35 +29,44 @@ using synapsys::model::User;
 using synapsys::network::SocketManager;
 
 namespace Ui {
-class EditProfileDialog;
+class UserSettingsPage;
 }
 
 /**
- * @class EditProfileDialog
- * @brief Edits the username, avatar, password and mailbox preference.
+ * @class UserSettingsPage
+ * @brief Edits the profile, the password and recovery, and the display and chat preferences.
  *
- * Submits through SocketManager and reports what it submitted by signal, since
- * it never learns whether the server agreed.
+ * Four sections: the account's profile and its security, which go to the
+ * server, and this device's display and chat settings, which apply as they
+ * are picked. Submits through SocketManager and reports what it submitted by
+ * signal, since it never learns whether the server agreed. What it asks
+ * along the way, a crop, a confirmation, opens over the window.
  */
-class EditProfileDialog : public QDialog
+class UserSettingsPage : public synapsys::ui::SettingsPage
 {
     Q_OBJECT
 
 public:
+    /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
+    static QString pageKey() { return QStringLiteral("userSettings"); }
+
     /**
-     * @brief Builds the dialog from the account's current profile.
+     * @brief Builds the page from the account's current profile.
      * @param user The logged-in account, held by reference.
      * @param socketManager The connection updates are sent over.
+     * @param session The login, for the owner check and the card preview's roles.
+     * @param themeManager Owns theme discovery and application.
+     * @param translationManager Owns language discovery and application.
      * @param parent Parent widget.
      */
-    explicit EditProfileDialog(const User& user, SocketManager& socketManager,
-                               synapsys::session::ClientSession* session,
-                               synapsys::theme::ThemeManager* themeManager,
-                               synapsys::i18n::TranslationManager* translationManager,
-                               QWidget *parent = nullptr);
+    explicit UserSettingsPage(const User& user, SocketManager& socketManager,
+                              synapsys::session::ClientSession* session,
+                              synapsys::theme::ThemeManager* themeManager,
+                              synapsys::i18n::TranslationManager* translationManager,
+                              QWidget *parent = nullptr);
 
     /** @brief Releases the generated UI. */
-    ~EditProfileDialog();
+    ~UserSettingsPage();
 
 signals:
     /**
@@ -89,6 +98,14 @@ signals:
      * @param removeMetadata Whether nothing may be kept that names them.
      */
     void accountDeletionRequested(const QString& currentHash, bool removeMessages, bool removeMetadata);
+
+    /** @brief The user asked to disconnect from the server, from the foot of the list. */
+    void disconnectRequested();
+
+protected:
+    /** @brief Re-reads every string after a language switch, made here or anywhere. */
+    void retranslate() override;
+
 private slots:
     /**
      * @brief Picks an image file, then crops it into the preview.
@@ -118,11 +135,20 @@ private slots:
     /** @brief Confirms, then asks for a new seed phrase. */
     void onRegenerateRecoveryPhraseClicked();
 
+    /** @brief Asks what to delete and for the password, then asks the server to delete the account. */
     void onDeleteAccountClicked();
 
 private:
     /** @brief Auto-generated UI pointer. */
-    Ui::EditProfileDialog *ui;
+    Ui::UserSettingsPage *ui;
+
+    /**
+     * @brief What the Designer form was built on.
+     *
+     * Its two sections are taken into the page; it stays, empty and hidden,
+     * because retranslateUi() names it.
+     */
+    QWidget* form_ = nullptr;
 
     /** @brief Reference to the current user. */
     const User& currentUser;
@@ -130,35 +156,8 @@ private:
     /** @brief Reference to the socket manager for server communication. */
     SocketManager& socketManager;
 
-    /** @brief Input for username. */
-    QLineEdit *usernameLineEdit;
-
-    /** @brief Label displaying profile picture. */
-    QLabel *profilePicLabel;
-
-    /** @brief Button to change profile picture. */
-    QPushButton *changePicButton;
-
-    /** @brief Button to save username/profile picture changes. */
-    QPushButton *saveProfileButton;
-
-    /** @brief Input for current password when changing password. */
-    QLineEdit *currentPasswordLineEdit;
-
-    /** @brief Input for new password. */
-    QLineEdit *newPasswordLineEdit;
-
-    /** @brief Input to confirm new password. */
-    QLineEdit *confirmPasswordLineEdit;
-
-    /** @brief Button to save password change.*/
-    QPushButton *savePasswordButton;
-
     /** @brief The cropped avatar, which is both the preview and what is sent. */
     QPixmap profilePicture;
-
-    /** @brief Path the avatar was chosen from, kept for reference only. */
-    QString profilePicturePath;
 
     /** @brief The banner as chosen here; null when none or removed. */
     QPixmap banner_;
@@ -181,6 +180,18 @@ private:
     QLabel*         statusLabel_ = nullptr;
     QLineEdit*      statusEdit_ = nullptr;
 
+    /** @brief The headings and sections of the list, by number. */
+    int userHeading_       = -1;
+    int appHeading_        = -1;
+    int profileSection_    = -1;
+    int securitySection_   = -1;
+    int displaySection_    = -1;
+    int chatSection_       = -1;
+    int aboutSection_      = -1;
+
+    /** @brief Disconnects, at the foot of the list. */
+    QPushButton* disconnectButton_ = nullptr;
+
     /** @brief Adds the status, banner and bio rows to the profile form. */
     void addMemberCardRows();
 
@@ -197,15 +208,12 @@ private:
     void updateProfilePicturePreview();
 
     /**
-     * @brief Adds the Display tab: date and time formats, applied as they are picked.
+     * @brief Builds the Display and Chat sections, applied as they are picked.
      *
-     * A preference of this device, not of the account, so it takes effect at
-     * once and needs no save button or server round trip.
+     * Preferences of this device, not of the account, so they take effect at
+     * once and need no save button or server round trip.
      */
-    void addDisplayTab();
-
-    /** @brief Re-reads every string after a language switch made in the dialog. */
-    void retranslate();
+    void addDeviceSections();
 
     /** @brief Fills the account-deletion group; the owner is told why it is closed to them. */
     void refreshDeleteAccountGroup();
@@ -216,7 +224,7 @@ private:
     /** @brief Owns language discovery and application. */
     synapsys::i18n::TranslationManager* translationManager_;
 
-    QWidget*   displayTab_        = nullptr;
+    QWidget*   displayContent_    = nullptr;
     QGroupBox* appearanceGroup_   = nullptr;
     QGroupBox* dateTimeGroup_     = nullptr;
     QLabel*    themeLabel_        = nullptr;
@@ -229,7 +237,7 @@ private:
     QComboBox* timeBox_           = nullptr;
     QLabel*    displayPreview_    = nullptr;
     QLabel*    displayNote_       = nullptr;
-    QWidget*   chatTab_           = nullptr;
+    QWidget*   chatContent_       = nullptr;
     QGroupBox* notifyGroup_       = nullptr;
     QCheckBox* notifyEnabled_     = nullptr;
     QCheckBox* notifyEveryone_    = nullptr;
@@ -250,6 +258,16 @@ private:
 
     /** @brief Enables the wallpaper's sliders only while there is one, and shows their values. */
     void refreshWallpaperControls();
+
+    /** @brief The version, the licence and the components, in the About section. */
+    QWidget*   aboutContent_      = nullptr;
+    QLabel*    aboutText_         = nullptr;
+
+    /** @brief Builds the About section. */
+    void addAboutSection();
+
+    /** @brief Fills the About text, its links in the theme's link colour. */
+    void refreshAboutText();
 
     QGroupBox* previewGroup_      = nullptr;
     QCheckBox* previewEnabled_    = nullptr;

@@ -1,6 +1,6 @@
 /**
  * @file UsersItemDelegate.h
- * @brief Paints one roster row the way Discord lists members.
+ * @brief Paints one roster row: avatar, name and status.
  * @author SashexSRB
  *
  * A round avatar with the presence dot set into its corner, the name in the

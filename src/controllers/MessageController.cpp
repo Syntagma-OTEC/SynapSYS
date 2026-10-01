@@ -409,15 +409,6 @@ void MessageController::handleLookupResponse(const QJsonObject& obj) {
     emit messagesLookedUp(messages, missing);
 }
 
-void MessageController::handleUserStatusUpdate(const QJsonObject& obj) {
-    QString event = obj["event"].toString();
-    QString username = obj["username"].toString();
-
-    if (event == "login") {
-        QString msg = QApplication::translate("MessageController", "label.loginMessage").arg(username);
-        emit systemMessageReceived(msg);
-    }
-}
 
 void MessageController::handleUserListUpdate(const QJsonObject& obj) {
     lastUserList = obj;
@@ -524,8 +515,10 @@ void MessageController::handleChannelResponse(const QJsonObject& obj) {
     if (!success) {
         const QString error = obj["error"].toString("SERVER_ERROR");
         qWarning() << "Channel batch failed: " << error;
-        emit systemMessageReceived(QApplication::translate("MessageController", "label.channelUpdateFailed")
-                                       .arg(getErrorMessage(error)));
+        // As an error, so it is shown as a warning.
+        emit systemMessageReceived(QStringLiteral("ERROR ")
+                                   + QApplication::translate("MessageController", "label.channelUpdateFailed")
+                                         .arg(getErrorMessage(error)));
         return;
     }
 
@@ -839,7 +832,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
     case MAGIC_CHANNEL_STRUCTURE:           handleChannelStructure(obj); break;
     case MAGIC_MSG_LOOKUP_RESPONSE:         handleLookupResponse(obj); break;
-    case MAGIC_USER_STATUS_UPDATE:          handleUserStatusUpdate(obj); break;
+    // Who comes and goes shows in the members list, from the roster.
+    case MAGIC_USER_STATUS_UPDATE:          break;
     case MAGIC_USER_LIST_UPDATE:            handleUserListUpdate(obj); break;
     case MAGIC_AVATAR_RESPONSE:             handleAvatarResponse(obj); break;
     case MAGIC_CHANNEL_RESPONSE:            handleChannelResponse(obj); break;

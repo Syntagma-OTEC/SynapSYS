@@ -74,10 +74,9 @@
             <source>messageBox.newServerIdentity.body</source>
             <translation>Erstmalige Verbindung zu „%1".
 
-                Fingerabdruck: %2
+Fingerabdruck: %2
 
-                Diesem Server vertrauen?
-            </translation>
+Diesem Server vertrauen?</translation>
         </message>
         <message>
             <source>messageBox.newServerIdentity.title</source>
@@ -94,8 +93,7 @@
         <message>
             <source>messageBox.removeServer.body</source>
             <translation>„%1" aus deiner Serverliste entfernen?
-                Dies betrifft nicht den Server selbst, du kannst ihn später erneut hinzufügen.
-            </translation>
+Dies betrifft nicht den Server selbst, du kannst ihn später erneut hinzufügen.</translation>
         </message>
         <message>
             <source>messageBox.removeServer.title</source>
@@ -104,10 +102,9 @@
         <message>
             <source>messageBox.retrustServer.body</source>
             <translation>Dies löscht die gespeicherte Identität für „%1".
-                Du wirst bei der nächsten Verbindung erneut gebeten, den Fingerabdruck zu bestätigen.
+Du wirst bei der nächsten Verbindung erneut gebeten, den Fingerabdruck zu bestätigen.
 
-                Fortfahren?
-            </translation>
+Fortfahren?</translation>
         </message>
         <message>
             <source>messageBox.retrustServer.title</source>
@@ -125,13 +122,12 @@
             <source>messageBox.serverIdentityChanged.body</source>
             <translation>WARNUNG: Der Identitätsschlüssel von %1 hat sich geändert.
 
-                Dies könnte bedeuten, dass der Server neu installiert wurde, oder dass jemand deine Verbindung abfängt.
+Dies könnte bedeuten, dass der Server neu installiert wurde, oder dass jemand deine Verbindung abfängt.
 
-                Die Verbindung wurde zu deiner Sicherheit verweigert.
+Die Verbindung wurde zu deiner Sicherheit verweigert.
 
-                Alte Identität: %2
-                Neue Identität: %3
-            </translation>
+Alte Identität: %2
+Neue Identität: %3</translation>
         </message>
         <message>
             <source>messageBox.serverIdentityChanged.title</source>
@@ -510,9 +506,9 @@ Nicht mehr speichern?</translation>
             <source>messageBox.dmIdentityChanged.body</source>
             <translation>Der Schlüssel von %1 ist nicht der, den du zuvor gesehen hast.
 
-                Das passiert, wenn jemand die App neu installiert oder sein Konto wiederherstellt. Genauso sieht es aber auch aus, wenn ein Serverbetreiber seinen eigenen Schlüssel unterschiebt, um deine Nachrichten mitzulesen.
+Das passiert, wenn jemand die App neu installiert oder sein Konto wiederherstellt. Genauso sieht es aber auch aus, wenn ein Serverbetreiber seinen eigenen Schlüssel unterschiebt, um deine Nachrichten mitzulesen.
 
-                Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du zustimmst. Neuen Schlüssel akzeptieren?</translation>
+Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du zustimmst. Neuen Schlüssel akzeptieren?</translation>
         </message>
         <message>
             <source>messageBox.dmIdentityChanged.title</source>
@@ -603,7 +599,7 @@ Nicht mehr speichern?</translation>
         </message>
     </context>
     <context>
-        <name>EditProfileDialog</name>
+        <name>UserSettingsPage</name>
         <message>
             <source>label.tabDisplay</source>
             <translation>Anzeige</translation>
@@ -677,10 +673,6 @@ Nicht mehr speichern?</translation>
             <translation>Aktuelles Passwort:</translation>
         </message>
         <message>
-            <source>label.dialogTitle</source>
-            <translation>Profil &amp; Einstellungen</translation>
-        </message>
-        <message>
             <source>label.imagesFilter</source>
             <translation>Bilder (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
         </message>
@@ -712,7 +704,7 @@ Nicht mehr speichern?</translation>
             <source>label.regenerateBackupCodesConfirmBody</source>
             <translation>Alle acht aktuellen Backup-Codes werden sofort ungültig. Alles, was du notiert oder gespeichert hast, ist damit veraltet.
 
-                Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
+Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesConfirmTitle</source>
@@ -926,6 +918,26 @@ Nicht mehr speichern?</translation>
             <source>placeholder.customStatus</source>
             <translation>Was machst du gerade?</translation>
         </message>
+        <message>
+            <source>label.navUserSettings</source>
+            <translation>Benutzereinstellungen</translation>
+        </message>
+        <message>
+            <source>label.navAppSettings</source>
+            <translation>App-Einstellungen</translation>
+        </message>
+        <message>
+            <source>button.navDisconnect</source>
+            <translation>Trennen</translation>
+        </message>
+        <message>
+            <source>label.tabAbout</source>
+            <translation>Über</translation>
+        </message>
+        <message>
+            <source>label.aboutBody</source>
+            <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Selbst gehosteter verschlüsselter Chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;Dieses Programm ist freie Software unter der GNU Affero General Public License, Version 3 oder neuer. Du darfst es unter diesen Bedingungen weitergeben. Es kommt &lt;b&gt;OHNE JEDE GEWÄHRLEISTUNG&lt;/b&gt;, soweit gesetzlich zulässig.&lt;/p&gt;&lt;p&gt;Quellcode: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;Der vollständige Lizenztext liegt in LICENSE, installiert neben dieser Anwendung, und unter &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Komponenten von Drittanbietern&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamisch gelinkt und austauschbar&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Die vollständigen Lizenztexte liegen neben dieser Anwendung und sind in THIRD_PARTY_LICENSES.md aufgeführt.&lt;/p&gt;</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -939,14 +951,6 @@ Nicht mehr speichern?</translation>
         <message>
             <source>label.reconnectFailed</source>
             <translation>Verbindung konnte nicht wiederhergestellt werden. Bitte erneut anmelden.</translation>
-        </message>
-        <message>
-            <source>label.reconnected</source>
-            <translation>Wieder verbunden.</translation>
-        </message>
-        <message>
-            <source>label.reconnecting</source>
-            <translation>Verbindung verloren. Neuer Versuch in %1 s (Versuch %2 von %3)...</translation>
         </message>
         <message>
             <source>messageBox.accountDisabled.text</source>
@@ -1023,6 +1027,10 @@ Nicht mehr speichern?</translation>
         <message>
             <source>messageBox.passwordChanged.text</source>
             <translation>Dein Passwort wurde an anderer Stelle geändert. Diese Sitzung wurde beendet; melde dich mit dem neuen Passwort erneut an.</translation>
+        </message>
+        <message>
+            <source>messageBox.serverMessage.title</source>
+            <translation>Nachricht vom Server</translation>
         </message>
     </context>
     <context>
@@ -1267,10 +1275,6 @@ Nicht mehr speichern?</translation>
     </context>
     <context>
         <name>MessageController</name>
-        <message>
-            <source>label.loginMessage</source>
-            <translation>%1 hat sich verbunden</translation>
-        </message>
         <message>
             <source>label.logoutMessage</source>
             <translation>%1 hat die Verbindung getrennt</translation>
@@ -1786,10 +1790,6 @@ Im Browser öffnen?</translation>
             <translation>Antworten</translation>
         </message>
         <message>
-            <source>action.about.text</source>
-            <translation>Über</translation>
-        </message>
-        <message>
             <source>contextAction.copyMessageId.text</source>
             <translation>Nachrichten-ID kopieren</translation>
         </message>
@@ -1824,18 +1824,6 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.moveToChannelTitle</source>
             <translation>Nachrichten verschieben</translation>
-        </message>
-        <message>
-            <source>menu.help.text</source>
-            <translation>Hilfe</translation>
-        </message>
-        <message>
-            <source>messageBox.about.body</source>
-            <translation>&lt;h3&gt;SynapSYS Client %1&lt;/h3&gt;&lt;p&gt;Selbst gehosteter verschlüsselter Chat.&lt;/p&gt;&lt;p&gt;Copyright &amp;copy; 2026 Syntagma&lt;/p&gt;&lt;p&gt;Dieses Programm ist freie Software unter der GNU Affero General Public License, Version 3 oder neuer. Du darfst es unter diesen Bedingungen weitergeben. Es kommt &lt;b&gt;OHNE JEDE GEWÄHRLEISTUNG&lt;/b&gt;, soweit gesetzlich zulässig.&lt;/p&gt;&lt;p&gt;Quellcode: &lt;a href="https://git.syntagma.site/sashex/SynapSYS-Client"&gt;git.syntagma.site/sashex/SynapSYS-Client&lt;/a&gt;&lt;br&gt;Der vollständige Lizenztext liegt in LICENSE, installiert neben dieser Anwendung, und unter &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Komponenten von Drittanbietern&lt;/b&gt;&lt;br&gt;Qt 6 &amp;mdash; LGPL v3, dynamisch gelinkt und austauschbar&lt;br&gt;libsodium &amp;mdash; ISC License&lt;br&gt;IBM Plex Sans &amp;mdash; SIL Open Font License 1.1&lt;/p&gt;&lt;p&gt;Die vollständigen Lizenztexte liegen neben dieser Anwendung und sind in THIRD_PARTY_LICENSES.md aufgeführt.&lt;/p&gt;</translation>
-        </message>
-        <message>
-            <source>messageBox.about.title</source>
-            <translation>Über SynapSYS</translation>
         </message>
         <message>
             <source>contextAction.saveImage.text</source>
@@ -2717,6 +2705,10 @@ Im Browser öffnen?</translation>
         <message>
             <source>label.presenceOnline</source>
             <translation>Online</translation>
+        </message>
+        <message>
+            <source>tooltip.selfPanelDisconnect</source>
+            <translation>Trennen</translation>
         </message>
     </context>
     <context>

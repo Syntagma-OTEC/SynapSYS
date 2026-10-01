@@ -946,14 +946,14 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
         }
     }
 
-    // Mentions are a pill in the accent's colour, the way Discord marks them,
+    // Mentions are a pill in the accent's colour,
     // so they stand out of the line without shouting.
     if (!built.mentions.isEmpty()) {
         QColor pill = style.mention;
         pill.setAlpha(style.dark ? 105 : 60);
         painter->setPen(Qt::NoPen);
         for (const Spoiler& m : built.mentions) {
-            // A role in its own colour, the way Discord marks one; the rest in the accent.
+            // A role in its own colour; the rest in the accent.
             QColor wash = built.mentionColours.value(m.start, style.mention);
             wash.setAlpha(pill.alpha());
             painter->setBrush(wash);

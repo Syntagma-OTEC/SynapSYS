@@ -106,7 +106,7 @@ void UiMessageModel::setRoles(const QVector<synapsys::model::RoleDef>& roles) {
 
 QColor UiMessageModel::authorColor(quint64 userId) const {
     if (userId == 0 || roles_.isEmpty()) return {};
-    // The highest role with a colour, the way Discord colours names.
+    // The highest role with a colour colours the name.
     const QVector<quint64> held = rolesByUserId_.value(userId);
     const bool owner = held.contains(synapsys::model::kOwnerRoleId);
     int bestPosition = -1;
@@ -345,7 +345,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case ContentRole: return msg.content();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case DaySeparatorRole: {
-        // Above the first message of each day, dividers aside, as Discord does.
+        // Above the first message of each day, dividers aside.
         if (msg.id().startsWith(QStringLiteral("divider-"))) return QString();
         const QDate day = msg.timestamp().toLocalTime().date();
         for (int i = index.row() - 1; i >= 0; --i) {

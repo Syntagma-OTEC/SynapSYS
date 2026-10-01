@@ -10,6 +10,7 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QPainter>
+#include <QStyle>
 #include <QVBoxLayout>
 
 using synapsys::ui::Page;
@@ -20,6 +21,23 @@ namespace {
 
     /** @brief The close button's diameter. */
     constexpr int kCloseSize = 36;
+
+    /** @brief Space between the close button and the column. */
+    constexpr int kCloseGap = 24;
+
+    /** @brief Space around the column and the close button. */
+    constexpr int kSideMargin = 40;
+    constexpr int kTopMargin = 36;
+    constexpr int kBottomMargin = 24;
+
+    /**
+     * @brief How wide the column and the close button are at most, with their margins.
+     * @param column The column's own maximum width.
+     * @return The width.
+     */
+    int mainWidthFor(int column) {
+        return column + kCloseGap + kCloseSize + 2 * kSideMargin;
+    }
 
     /**
      * @class CloseButton
@@ -66,11 +84,29 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
     // So it can hold the focus itself, and Esc reaches it, when nothing in it takes the focus.
     setFocusPolicy(Qt::ClickFocus);
 
+    // Side panel, column with the close button, and space: the panel and
+    // the space share what the column does not take, so the column stays
+    // centred whether or not the panel holds anything.
     auto* outer = new QHBoxLayout(this);
-    outer->setContentsMargins(40, 56, 40, 40);
-    outer->setSpacing(24);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
 
-    column_ = new QWidget(this);
+    side_ = new QWidget(this);
+    side_->setObjectName("pageSide");
+    side_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    auto* sideLayout = new QVBoxLayout(side_);
+    sideLayout->setContentsMargins(16, kTopMargin, 12, 16);
+    sideLayout->setSpacing(0);
+
+    main_ = new QWidget(this);
+    main_->setObjectName("pageMain");
+    main_->setMaximumWidth(mainWidthFor(kDefaultContentWidth));
+    main_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    auto* mainLayout = new QHBoxLayout(main_);
+    mainLayout->setContentsMargins(kSideMargin, kTopMargin, kSideMargin, kBottomMargin);
+    mainLayout->setSpacing(kCloseGap);
+
+    column_ = new QWidget(main_);
     column_->setObjectName("pageColumn");
     column_->setMaximumWidth(kDefaultContentWidth);
     column_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -92,18 +128,19 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
     auto* closeColumn = new QVBoxLayout;
     closeColumn->setContentsMargins(0, 0, 0, 0);
     closeColumn->setSpacing(6);
-    close_ = new CloseButton(this);
-    closeHint_ = new QLabel(this);
+    close_ = new CloseButton(main_);
+    closeHint_ = new QLabel(main_);
     closeHint_->setObjectName("pageCloseHint");
     closeHint_->setAlignment(Qt::AlignHCenter);
     closeColumn->addWidget(close_, 0, Qt::AlignHCenter);
     closeColumn->addWidget(closeHint_, 0, Qt::AlignHCenter);
     closeColumn->addStretch(1);
 
-    // The column takes the width up to its maximum, the space either side the rest.
-    outer->addStretch(1);
-    outer->addWidget(column_, 12);
-    outer->addLayout(closeColumn);
+    mainLayout->addWidget(column_, 1);
+    mainLayout->addLayout(closeColumn);
+
+    outer->addWidget(side_, 1);
+    outer->addWidget(main_, 12);
     outer->addStretch(1);
 
     connect(close_, &QAbstractButton::clicked, this, &Page::requestClose);
@@ -121,6 +158,17 @@ QString Page::title() const {
 
 void Page::setContentMaximumWidth(int width) {
     column_->setMaximumWidth(width);
+    main_->setMaximumWidth(mainWidthFor(width));
+}
+
+void Page::setNavigation(QWidget* navigation) {
+    navigation->setParent(side_);
+    side_->layout()->addWidget(navigation);
+    static_cast<QVBoxLayout*>(side_->layout())->setAlignment(navigation, Qt::AlignTop | Qt::AlignRight);
+    // The panel is drawn only once it holds something.
+    side_->setProperty("navigation", true);
+    side_->style()->unpolish(side_);
+    side_->style()->polish(side_);
 }
 
 void Page::requestClose() {

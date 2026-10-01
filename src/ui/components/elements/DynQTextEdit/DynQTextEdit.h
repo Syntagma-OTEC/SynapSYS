@@ -54,7 +54,7 @@ public:
     /**
      * @brief Shows or hides the "replying to" banner.
      *
-     * Each new reply starts with the mention switched on, as Discord's does.
+     * Each new reply starts with the mention switched on.
      *
      * @param author Who is being replied to; empty to hide it.
      * @param offerMention Whether to show the switch for mentioning them.

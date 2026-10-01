@@ -135,7 +135,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Returns to the auth interface after a logout.
-         * @param message Why the session ended.
+         * @param message Why the session ended; not shown.
          */
         void onLogoutReceived(const QString& message);
 
@@ -185,8 +185,8 @@ namespace synapsys::controller {
         void applyIdentityToUi(const model::User& user);
 
         /**
-         * @brief Shows a system notice in the message view.
-         * @param message The text to show.
+         * @brief Acts on a control string, or shows what the server says as a notice.
+         * @param message "DISCONNECTED", "ERROR " and a reason, or text to show.
          */
         void onSystemMessageReceived(const QString& message);
 
@@ -254,15 +254,12 @@ namespace synapsys::controller {
         void onForcedDisconnectReceived(const QString& reasonCode);
 
         /**
-         * @brief Tells the user a retry is coming and when.
+         * @brief Remembers which channel to go back to once a retry logs back in.
          * @param attempt Which attempt is about to be made.
          * @param maxAttempts How many will be made in total.
          * @param seconds How long until this one starts.
          */
         void onReconnecting(int attempt, int maxAttempts, int seconds);
-
-        /** @brief Restores the view once a retry has logged back in. */
-        void onReconnected();
 
         /** @brief Returns to the auth interface once the retries run out. */
         void onReconnectAbandoned();

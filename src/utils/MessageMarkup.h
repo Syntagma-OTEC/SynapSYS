@@ -12,10 +12,10 @@
  * one `<reply:id>` header at the very start of the text, where id is the
  * parent's message id in a channel and its timestamp in a DM. A reply that
  * notifies the parent's author says so in the header, `<reply:id@userId>`,
- * the way Discord's "mention on reply" does. `<@everyone>` and `<@here>`
- * name everybody and everybody online. Whether those notify is decided by
- * whoever reads them, from the author's role: the server cannot see them to
- * enforce anything.
+ * which is what the composer's mention switch on a reply sets.
+ * `<@everyone>` and `<@here>` name everybody and everybody online. Whether
+ * those notify is decided by whoever reads them, from the author's role: the
+ * server cannot see them to enforce anything.
  *
  * A channel is `<#channelId>`, typed as "#" and its name, and shown by the
  * channel's current name, so it follows a rename.

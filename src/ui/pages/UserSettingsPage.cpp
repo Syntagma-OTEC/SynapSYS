@@ -1,7 +1,9 @@
-#include "EditProfileDialog.h"
-#include "ui_editProfileDialog.h"
-#include "ImageCropDialog.h"
-#include "DeleteAccountDialog.h"
+#include "UserSettingsPage.h"
+#include "ui_userSettingsPage.h"
+#include "src/ui/components/dialogs/ImageCropDialog.h"
+#include "src/ui/components/dialogs/DeleteAccountDialog.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
 #include "src/utils/AuthUtils.h"
 #include "src/utils/AvatarCache.h"
@@ -11,10 +13,10 @@
 #include "src/utils/LinkPreviewPrefs.h"
 #include "src/theme/Wallpaper.h"
 #include "src/theme/ThemeManager.h"
+#include "src/theme/ThemeColors.h"
 #include "src/i18n/TranslationManager.h"
 
 #include <QFileDialog>
-#include <QMessageBox>
 #include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
@@ -27,19 +29,27 @@
 #include <QLabel>
 #include <QVBoxLayout>
 
-EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketManager,
-                                     synapsys::session::ClientSession* session,
-                                     synapsys::theme::ThemeManager* themeManager,
-                                     synapsys::i18n::TranslationManager* translationManager,
-                                     QWidget *parent)
-    : QDialog(parent)
-    , ui(new Ui::EditProfileDialog)
+using synapsys::ui::Overlay;
+using synapsys::ui::askToConfirm;
+using synapsys::ui::showNotice;
+
+UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManager,
+                                   synapsys::session::ClientSession* session,
+                                   synapsys::theme::ThemeManager* themeManager,
+                                   synapsys::i18n::TranslationManager* translationManager,
+                                   QWidget *parent)
+    : SettingsPage(pageKey(), synapsys::ui::Scope::Session, parent)
+    , ui(new Ui::UserSettingsPage)
+    , form_(new QWidget(this))
     , currentUser(user)
     , socketManager(socketManager)
     , session_(session)
     , themeManager_(themeManager)
     , translationManager_(translationManager) {
-    ui->setupUi(this);
+    // The form holds the profile and security sections; they move into the
+    // page's list below, and the form stays behind, empty.
+    ui->setupUi(form_);
+    form_->hide();
 
     // The picture the server holds is base64, not a file; decoded through
     // the one strict decoder, like every picture from the roster.
@@ -49,55 +59,67 @@ EditProfileDialog::EditProfileDialog(const User& user, SocketManager& socketMana
     }
 
     connect(ui->changePicButton, &QPushButton::clicked,
-            this, &EditProfileDialog::onChangePictureButtonClicked);
+            this, &UserSettingsPage::onChangePictureButtonClicked);
 
     connect(ui->saveProfileButton, &QPushButton::clicked,
-            this, &EditProfileDialog::onSaveProfileButtonClicked);
+            this, &UserSettingsPage::onSaveProfileButtonClicked);
 
     connect(ui->savePasswordButton, &QPushButton::clicked,
-            this, &EditProfileDialog::onSavePasswordButtonClicked);
+            this, &UserSettingsPage::onSavePasswordButtonClicked);
 
     ui->dmMailboxCheckBox->setChecked(currentUser.dmMailboxEnabled());
-    connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, this, &EditProfileDialog::onDmMailboxToggled);
+    connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, this, &UserSettingsPage::onDmMailboxToggled);
 
     connect(ui->regenerateBackupCodesButton, &QPushButton::clicked,
-            this, &EditProfileDialog::onRegenerateBackupCodesClicked);
+            this, &UserSettingsPage::onRegenerateBackupCodesClicked);
     connect(ui->regenerateRecoveryPhraseButton, &QPushButton::clicked,
-            this, &EditProfileDialog::onRegenerateRecoveryPhraseClicked);
+            this, &UserSettingsPage::onRegenerateRecoveryPhraseClicked);
     connect(ui->deleteAccountButton, &QPushButton::clicked,
-            this, &EditProfileDialog::onDeleteAccountClicked);
+            this, &UserSettingsPage::onDeleteAccountClicked);
     refreshDeleteAccountGroup();
 
     addMemberCardRows();
-    addDisplayTab();
+    addDeviceSections();
+    addAboutSection();
     seedPreview();
     updateProfilePicturePreview();
 
-    // Sized to what the profile tab needs, so nothing has to scroll to be seen.
+    // What belongs to the account, then what belongs to this device.
+    userHeading_     = addHeading(tr("label.navUserSettings"));
+    profileSection_  = addSection(ui->profileSection, tr("label.tabProfile"));
+    securitySection_ = addSection(ui->securitySection, tr("label.tabSecurity"));
+    appHeading_      = addHeading(tr("label.navAppSettings"));
+    displaySection_  = addSection(displayContent_, tr("label.tabDisplay"));
+    chatSection_     = addSection(chatContent_, tr("label.tabChat"));
+    aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"));
+    addSeparator();
+    disconnectButton_ = addAction(tr("button.navDisconnect"));
+    connect(disconnectButton_, &QPushButton::clicked, this, &UserSettingsPage::disconnectRequested);
+
     ui->usernameLineEdit->setPlaceholderText(currentUser.username());
-    adjustSize();
-    setMinimumSize(sizeHint().expandedTo(QSize(900, 620)));
-    resize(minimumSize());
 
     connect(ui->usernameLineEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
         preview_->setUsername(text.trimmed().isEmpty() ? currentUser.username() : text.trimmed());
     });
-
-    // The language is switched from inside this dialog, so it re-reads itself.
-    if (translationManager_)
-        connect(translationManager_, &synapsys::i18n::TranslationManager::languageChanged, this, [this](const QString&) { retranslate(); });
 }
 
-void EditProfileDialog::retranslate() {
-    ui->retranslateUi(this);
+void UserSettingsPage::retranslate() {
+    ui->retranslateUi(form_);
     changeBannerButton_->setText(tr("label.changeBannerButton"));
     removeBannerButton_->setText(tr("label.removeBannerButton"));
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioCounter_->setText(tr("label.bioCounter").arg(bioEdit_->toPlainText().size()).arg(User::kBioMaxLength));
     statusLabel_->setText(tr("label.customStatus"));
     statusEdit_->setPlaceholderText(tr("placeholder.customStatus"));
-    ui->tabWidget->setTabText(ui->tabWidget->indexOf(displayTab_), tr("label.tabDisplay"));
-    ui->tabWidget->setTabText(ui->tabWidget->indexOf(chatTab_), tr("label.tabChat"));
+    setHeadingText(userHeading_, tr("label.navUserSettings"));
+    setHeadingText(appHeading_, tr("label.navAppSettings"));
+    setSectionTitle(profileSection_, tr("label.tabProfile"));
+    setSectionTitle(securitySection_, tr("label.tabSecurity"));
+    setSectionTitle(displaySection_, tr("label.tabDisplay"));
+    setSectionTitle(chatSection_, tr("label.tabChat"));
+    setSectionTitle(aboutSection_, tr("label.tabAbout"));
+    refreshAboutText();
+    disconnectButton_->setText(tr("button.navDisconnect"));
     appearanceGroup_->setTitle(tr("label.groupAppearance"));
     dateTimeGroup_->setTitle(tr("label.groupDateTime"));
     themeLabel_->setText(tr("label.themeLabel"));
@@ -128,7 +150,7 @@ void EditProfileDialog::retranslate() {
     ui->usernameLineEdit->setPlaceholderText(currentUser.username());
 }
 
-void EditProfileDialog::refreshDeleteAccountGroup() {
+void UserSettingsPage::refreshDeleteAccountGroup() {
     // Ownership moves only from the server console, and a server is never
     // left without an owner, so the owner's account is not deleted from here.
     const bool owner = session_ && session_->isOwner();
@@ -136,7 +158,7 @@ void EditProfileDialog::refreshDeleteAccountGroup() {
     ui->labelDeleteAccountInfo->setText(owner ? tr("label.deleteAccountOwnerInfo") : tr("label.deleteAccountInfo"));
 }
 
-void EditProfileDialog::seedPreview() {
+void UserSettingsPage::seedPreview() {
     MemberCardView::Info info;
     info.userId       = static_cast<quint64>(currentUser.userId());
     info.username     = currentUser.username();
@@ -158,7 +180,7 @@ namespace {
 
 }
 
-void EditProfileDialog::addMemberCardRows() {
+void UserSettingsPage::addMemberCardRows() {
     // The card itself is the preview, in its own column beside the form,
     // following every edit made there.
     preview_ = new MemberCardView(session_, this);
@@ -184,7 +206,7 @@ void EditProfileDialog::addMemberCardRows() {
     ui->bannerButtonsLayout->addWidget(removeBannerButton_);
     ui->bannerButtonsLayout->addStretch(1);
 
-    connect(changeBannerButton_, &QPushButton::clicked, this, &EditProfileDialog::onChangeBannerClicked);
+    connect(changeBannerButton_, &QPushButton::clicked, this, &UserSettingsPage::onChangeBannerClicked);
     connect(removeBannerButton_, &QPushButton::clicked, this, [this] {
         banner_ = QPixmap();
         bannerCleared_ = true;
@@ -229,7 +251,7 @@ void EditProfileDialog::addMemberCardRows() {
     refreshCounter();
 }
 
-void EditProfileDialog::updateBannerPreview() {
+void UserSettingsPage::updateBannerPreview() {
     // Removed: the preview drops back to the colour band, not to the old banner.
     if (bannerCleared_) {
         MemberCardView::Info info = preview_->info();
@@ -240,30 +262,33 @@ void EditProfileDialog::updateBannerPreview() {
     removeBannerButton_->setEnabled(!banner_.isNull());
 }
 
-void EditProfileDialog::onChangeBannerClicked() {
+void UserSettingsPage::onChangeBannerClicked() {
     const QString filePath = QFileDialog::getOpenFileName(this, tr("label.selectBannerTitle"), QString(), tr("label.imagesFilter"));
     if (filePath.isEmpty()) return;
 
     const QPixmap selected(filePath);
     if (selected.isNull()) {
-        QMessageBox::warning(this, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
-    ImageCropDialog cropDialog(selected, QSize(kBannerWidth, kBannerHeight), this);
-    if (cropDialog.exec() != QDialog::Accepted) return;
-    banner_ = cropDialog.croppedPixmap();
-    bannerChanged_ = true;
-    bannerCleared_ = false;
-    updateBannerPreview();
+    auto* crop = new ImageCropDialog(selected, QSize(kBannerWidth, kBannerHeight));
+    connect(crop, &QDialog::accepted, this, [this, crop] {
+        banner_ = crop->croppedPixmap();
+        bannerChanged_ = true;
+        bannerCleared_ = false;
+        updateBannerPreview();
+    });
+    Overlay::open(crop, this);
 }
 
-void EditProfileDialog::addDisplayTab() {
-    displayTab_ = new QWidget(this);
-    auto* outer = new QVBoxLayout(displayTab_);
+void UserSettingsPage::addDeviceSections() {
+    displayContent_ = new QWidget(this);
+    auto* outer = new QVBoxLayout(displayContent_);
+    outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(12);
 
     // Appearance: the theme and the language, applied as they are picked.
-    appearanceGroup_ = new QGroupBox(tr("label.groupAppearance"), displayTab_);
+    appearanceGroup_ = new QGroupBox(tr("label.groupAppearance"), displayContent_);
     auto* appearance = new QFormLayout(appearanceGroup_);
     themeBox_ = new QComboBox(appearanceGroup_);
     if (themeManager_) {
@@ -301,7 +326,7 @@ void EditProfileDialog::addDisplayTab() {
 
     // Wallpaper: an optional picture behind the chat, the panels see-through over it.
     auto& wallpaper = synapsys::theme::Wallpaper::instance();
-    wallpaperGroup_ = new QGroupBox(tr("label.groupWallpaper"), displayTab_);
+    wallpaperGroup_ = new QGroupBox(tr("label.groupWallpaper"), displayContent_);
     auto* wall = new QVBoxLayout(wallpaperGroup_);
     auto* wallButtons = new QHBoxLayout;
     wallpaperChoose_ = new QPushButton(tr("label.chooseWallpaperButton"), wallpaperGroup_);
@@ -345,14 +370,14 @@ void EditProfileDialog::addDisplayTab() {
         const QString path = QFileDialog::getOpenFileName(this, tr("label.selectWallpaperTitle"), QString(), tr("label.imagesFilter"));
         if (path.isEmpty()) return;
         if (!synapsys::theme::Wallpaper::instance().setImage(path))
-            QMessageBox::warning(this, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+            showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         refreshWallpaperControls();
     });
     connect(wallpaperRemove_, &QPushButton::clicked, this, [this] {
         synapsys::theme::Wallpaper::instance().clear();
         refreshWallpaperControls();
     });
-    // Live: the chat behind the dialog changes as the slider moves.
+    // Live: the chat changes as the slider moves, and shows it once the page is closed.
     connect(opacitySlider_, &QSlider::valueChanged, this, [this](int v) {
         synapsys::theme::Wallpaper::instance().setOpacity(v);
         refreshWallpaperControls();
@@ -364,7 +389,7 @@ void EditProfileDialog::addDisplayTab() {
     refreshWallpaperControls();
 
     // Date and time: each choice shows today in that style, which says more than a pattern.
-    dateTimeGroup_ = new QGroupBox(tr("label.groupDateTime"), displayTab_);
+    dateTimeGroup_ = new QGroupBox(tr("label.groupDateTime"), displayContent_);
     auto* dateTime = new QVBoxLayout(dateTimeGroup_);
     auto* form = new QFormLayout;
     dateTime->addLayout(form);
@@ -410,11 +435,12 @@ void EditProfileDialog::addDisplayTab() {
 
     // Notifications: what reaches the desktop while the window is not in front.
     namespace Prefs = synapsys::utils::NotificationPrefs;
-    // Notifications and link previews: their own tab, so neither tab outgrows a small screen.
-    chatTab_ = new QWidget(this);
-    auto* chat = new QVBoxLayout(chatTab_);
+    // Notifications and link previews: their own section, so neither outgrows a small screen.
+    chatContent_ = new QWidget(this);
+    auto* chat = new QVBoxLayout(chatContent_);
+    chat->setContentsMargins(0, 0, 0, 0);
     chat->setSpacing(12);
-    notifyGroup_ = new QGroupBox(tr("label.groupNotifications"), chatTab_);
+    notifyGroup_ = new QGroupBox(tr("label.groupNotifications"), chatContent_);
     auto* notify = new QVBoxLayout(notifyGroup_);
     notifyEnabled_  = new QCheckBox(tr("label.notifyEnabled"), notifyGroup_);
     notifyEveryone_ = new QCheckBox(tr("label.notifyEveryone"), notifyGroup_);
@@ -446,7 +472,7 @@ void EditProfileDialog::addDisplayTab() {
 
     // Link previews: fetched by this device for the links it sends, never by readers.
     namespace PreviewPrefs = synapsys::utils::LinkPreviewPrefs;
-    previewGroup_ = new QGroupBox(tr("label.groupLinkPreviews"), chatTab_);
+    previewGroup_ = new QGroupBox(tr("label.groupLinkPreviews"), chatContent_);
     auto* previews = new QVBoxLayout(previewGroup_);
     previewEnabled_ = new QCheckBox(tr("label.linkPreviewsEnabled"), previewGroup_);
     previewEnabled_->setChecked(PreviewPrefs::enabled());
@@ -471,12 +497,34 @@ void EditProfileDialog::addDisplayTab() {
         DateTimeFormat::instance().setTimeStyle(static_cast<DateTimeFormat::TimeStyle>(timeBox_->currentData().toInt()));
         refreshDisplayPreview();
     });
-
-    ui->tabWidget->addTab(displayTab_, tr("label.tabDisplay"));
-    ui->tabWidget->addTab(chatTab_, tr("label.tabChat"));
 }
 
-void EditProfileDialog::refreshWallpaperControls() {
+void UserSettingsPage::addAboutSection() {
+    aboutContent_ = new QWidget(this);
+    auto* about = new QVBoxLayout(aboutContent_);
+    about->setContentsMargins(0, 0, 0, 0);
+    aboutText_ = new QLabel(aboutContent_);
+    aboutText_->setTextFormat(Qt::RichText);
+    aboutText_->setWordWrap(true);
+    aboutText_->setOpenExternalLinks(true);
+    aboutText_->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    about->addWidget(aboutText_);
+    about->addStretch(1);
+    refreshAboutText();
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
+            this, &UserSettingsPage::refreshAboutText);
+}
+
+void UserSettingsPage::refreshAboutText() {
+    // A label draws links in the palette's blue, which no theme sets; the
+    // colour goes into the text instead.
+    const QString link = synapsys::theme::ThemeColors::instance().color("link").name();
+    QString text = tr("label.aboutBody").arg(QStringLiteral(SYNAPSYS_VERSION));
+    text.replace(QStringLiteral("<a "), QStringLiteral("<a style=\"color:%1\" ").arg(link));
+    aboutText_->setText(text);
+}
+
+void UserSettingsPage::refreshWallpaperControls() {
     const auto& wallpaper = synapsys::theme::Wallpaper::instance();
     const bool on = wallpaper.enabled();
     wallpaperRemove_->setEnabled(on);
@@ -486,7 +534,7 @@ void EditProfileDialog::refreshWallpaperControls() {
     blurValue_->setText(wallpaper.blur() == 0 ? tr("label.blurOff") : tr("label.pixelValue").arg(wallpaper.blur()));
 }
 
-void EditProfileDialog::refreshDisplayPreview() {
+void UserSettingsPage::refreshDisplayPreview() {
     const DateTimeFormat& f = DateTimeFormat::instance();
     const QDateTime now = QDateTime::currentDateTime();
     displayPreview_->setText(tr("label.displayPreview").arg(
@@ -495,11 +543,11 @@ void EditProfileDialog::refreshDisplayPreview() {
         f.messageTimestamp(now)));
 }
 
-EditProfileDialog::~EditProfileDialog() {
+UserSettingsPage::~UserSettingsPage() {
     delete ui;
 }
 
-void EditProfileDialog::onChangePictureButtonClicked() {
+void UserSettingsPage::onChangePictureButtonClicked() {
     QString filePath = QFileDialog::getOpenFileName(
         this,
         tr("label.selectProfilePictureTitle"),
@@ -512,25 +560,24 @@ void EditProfileDialog::onChangePictureButtonClicked() {
 
     QPixmap selected(filePath);
     if (selected.isNull()) {
-        QMessageBox::warning(this, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
 
-    ImageCropDialog cropDialog(selected, this);
-    if (cropDialog.exec() != QDialog::Accepted) {
-        return; // user cancelled the crop, keep whatever picture was previously set
-    }
-
-    profilePicture = cropDialog.croppedPixmap();
-    profilePicturePath = filePath; // kept for reference; not used to build the payload anymore
-    updateProfilePicturePreview();
+    // Cancelled, the picture stays whatever it was.
+    auto* crop = new ImageCropDialog(selected);
+    connect(crop, &QDialog::accepted, this, [this, crop] {
+        profilePicture = crop->croppedPixmap();
+        updateProfilePicturePreview();
+    });
+    Overlay::open(crop, this);
 }
 
-void EditProfileDialog::updateProfilePicturePreview() {
+void UserSettingsPage::updateProfilePicturePreview() {
     if (preview_) preview_->setAvatarOverride(profilePicture);
 }
 
-QString EditProfileDialog::pixmapToBase64(const QPixmap& pixmap) const {
+QString UserSettingsPage::pixmapToBase64(const QPixmap& pixmap) const {
     if (pixmap.isNull()) {
         return QString();
     }
@@ -550,7 +597,7 @@ QString EditProfileDialog::pixmapToBase64(const QPixmap& pixmap) const {
     return QString::fromLatin1(bytes.toBase64());
 }
 
-void EditProfileDialog::onSaveProfileButtonClicked() {
+void UserSettingsPage::onSaveProfileButtonClicked() {
     QString username = ui->usernameLineEdit->text();
     if (username.isEmpty()) {
         username = currentUser.username();
@@ -588,18 +635,18 @@ void EditProfileDialog::onSaveProfileButtonClicked() {
     );
 }
 
-void EditProfileDialog::onSavePasswordButtonClicked() {
+void UserSettingsPage::onSavePasswordButtonClicked() {
     QString currentHash = QString::fromStdString(processPassword(ui->currentPasswordLineEdit->text().toStdString()));
     QString newHash     = QString::fromStdString(processPassword(ui->newPasswordLineEdit->text().toStdString()));
     QString confirmHash = QString::fromStdString(processPassword(ui->confirmPasswordLineEdit->text().toStdString()));
 
     if (currentHash.isEmpty() || newHash.isEmpty() || confirmHash.isEmpty()) {
-        QMessageBox::warning(this, tr("label.missingInfoTitle"), tr("errorMsg.missingPasswordFields"));
+        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.missingPasswordFields"));
         return;
     }
 
     if (!validateUser(newHash.toStdString(), confirmHash.toStdString())) {
-        QMessageBox::warning(this, tr("label.validationFailedTitle"), tr("errorMsg.passwordMismatch"));
+        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.passwordMismatch"));
         return;
     }
 
@@ -618,54 +665,41 @@ void EditProfileDialog::onSavePasswordButtonClicked() {
     emit passwordChangeSubmitted(oldSecret, newSecret, currentHash);
 }
 
-void EditProfileDialog::onRegenerateBackupCodesClicked() {
+void UserSettingsPage::onRegenerateBackupCodesClicked() {
     const std::string current = trim_copy(ui->currentPasswordLineEdit->text().toStdString());
     if (current.empty()) {
-        QMessageBox::warning(this, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
         return;
     }
 
-    const auto answer = QMessageBox::question(
-        this,
-        tr("label.regenerateBackupCodesConfirmTitle"),
-        tr("label.regenerateBackupCodesConfirmBody"),
-        QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::No
-    );
-    if (answer != QMessageBox::Yes) return;
-
-    emit backupCodeRegenerationRequested(QString::fromStdString(hashPassword(current)));
+    const QString hash = QString::fromStdString(hashPassword(current));
+    askToConfirm(this, tr("label.regenerateBackupCodesConfirmTitle"), tr("label.regenerateBackupCodesConfirmBody"),
+                 [this, hash] { emit backupCodeRegenerationRequested(hash); });
 }
 
-void EditProfileDialog::onRegenerateRecoveryPhraseClicked() {
+void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
     const std::string current = trim_copy(ui->currentPasswordLineEdit->text().toStdString());
     if (current.empty()) {
-        QMessageBox::warning(this, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
         return;
     }
 
-    const auto answer = QMessageBox::question(
-        this,
-        tr("label.regenerateRecoveryPhraseConfirmTitle"),
-        tr("label.regenerateRecoveryPhraseConfirmBody"),
-        QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::No
-    );
-    if (answer != QMessageBox::Yes) return;
-
-    emit recoveryProvisionRequested(QString::fromStdString(hashPassword(current)));
+    const QString hash = QString::fromStdString(hashPassword(current));
+    askToConfirm(this, tr("label.regenerateRecoveryPhraseConfirmTitle"), tr("label.regenerateRecoveryPhraseConfirmBody"),
+                 [this, hash] { emit recoveryProvisionRequested(hash); });
 }
 
-void EditProfileDialog::onDeleteAccountClicked() {
-    DeleteAccountDialog confirm(this);
-    if (confirm.exec() != QDialog::Accepted) return;
-
-    const std::string current = trim_copy(confirm.password().toStdString());
-    if (current.empty()) return;
-    emit accountDeletionRequested(QString::fromStdString(hashPassword(current)),
-                                  confirm.removeMessages(), confirm.removeMetadata());
+void UserSettingsPage::onDeleteAccountClicked() {
+    auto* confirm = new DeleteAccountDialog;
+    connect(confirm, &QDialog::accepted, this, [this, confirm] {
+        const std::string current = trim_copy(confirm->password().toStdString());
+        if (current.empty()) return;
+        emit accountDeletionRequested(QString::fromStdString(hashPassword(current)),
+                                      confirm->removeMessages(), confirm->removeMetadata());
+    });
+    Overlay::open(confirm, this);
 }
 
-void EditProfileDialog::onDmMailboxToggled(bool checked) {
+void UserSettingsPage::onDmMailboxToggled(bool checked) {
     socketManager.sendDmMailboxPreference(checked);
 }

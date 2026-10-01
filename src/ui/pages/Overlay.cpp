@@ -7,6 +7,7 @@
 #include <QFrame>
 #include <QGridLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QShortcut>
@@ -139,6 +140,16 @@ Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& option
     auto* cardLayout = new QVBoxLayout(card_);
     // Inside the rounded corners, which square content would paint over.
     cardLayout->setContentsMargins(kCardPadding, kCardPadding, kCardPadding, kCardPadding);
+    cardLayout->setSpacing(0);
+    title_ = new QLabel(card_);
+    title_->setObjectName("overlayTitle");
+    title_->setWordWrap(true);
+    title_->setText(content->windowTitle());
+    title_->setVisible(!title_->text().isEmpty());
+    cardLayout->addWidget(title_);
+
+    // Asked before the move: a dialog's chosen control is forgotten with its window.
+    initialFocus_ = content->focusWidget();
     // A dialog stops being a window here; everything QDialog does besides stays.
     content->setParent(card_, Qt::Widget);
     cardLayout->addWidget(content);
@@ -196,6 +207,9 @@ void Overlay::finish() {
 bool Overlay::eventFilter(QObject* watched, QEvent* event) {
     if (watched == window_ && event->type() == QEvent::Resize) {
         setGeometry(window_->rect());
+    } else if (watched == content_ && event->type() == QEvent::WindowTitleChange) {
+        title_->setText(content_->windowTitle());
+        title_->setVisible(!title_->text().isEmpty());
     } else if (watched == content_ && event->type() == QEvent::Hide && !finishing_) {
         // Hidden by itself, closed or done; not merely minimised with the window.
         if (content_->isHidden()) finish();
@@ -237,6 +251,10 @@ bool Overlay::focusNextPrevChild(bool next) {
 void Overlay::focusFirst() {
     QWidget* focus = QApplication::focusWidget();
     if (focus && card_->isAncestorOf(focus)) return;
+    if (initialFocus_ && card_->isAncestorOf(initialFocus_) && tabbable(initialFocus_, card_)) {
+        initialFocus_->setFocus(Qt::OtherFocusReason);
+        return;
+    }
     QWidget* w = card_;
     for (int guard = 0; guard < 10000; ++guard) {
         w = w->nextInFocusChain();
