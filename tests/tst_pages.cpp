@@ -6,7 +6,8 @@
  * What the single-window interface rests on: a page opens over the chat and
  * closes back to it with the focus where it was, the end of a login closes
  * its pages and overlays, nothing behind an overlay can be reached while it
- * is open, and a settings page shows the section chosen from its list.
+ * is open, a settings page shows the section chosen from its list, and the
+ * prompts every controller asks through wait or not as they promise.
  */
 
 #include "src/ui/pages/Overlay.h"
@@ -14,8 +15,10 @@
 #include "src/ui/pages/Page.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/SettingsPage.h"
+#include "src/ui/prompts/QtUserPrompts.h"
 
 #include <QColorDialog>
+#include <QComboBox>
 #include <QDialog>
 #include <QInputDialog>
 #include <QDialogButtonBox>
@@ -30,6 +33,7 @@
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTest>
+#include <QTimer>
 #include <QTranslator>
 #include <QVBoxLayout>
 
@@ -150,6 +154,14 @@ private slots:
     void textIsAskedForAndGiven();
     void textAskedForCanBeCancelled();
     void colourPickerStaysInTheWindow();
+    void itemIsAskedForAndChosen();
+    void overlayHeadingCanBeLeftOff();
+
+    void promptNoticeReturnsAndOutlastsTheLogin();
+    void promptQuestionWaitsForTheAnswer();
+    void promptQuestionDismissedIsNo();
+    void promptDmRequestAcceptAndReject();
+    void promptQuestionEndsWithItsWindow();
 
 private:
     /** @return The page the stack shows. */
@@ -816,6 +828,109 @@ void TestPages::colourPickerStaysInTheWindow() {
     QCOMPARE(selected.count(), 1);
     QCOMPARE(selected.first().first().value<QColor>(), QColor(Qt::blue));
     QCOMPARE(Overlay::topmost(window), nullptr);
+}
+
+void TestPages::itemIsAskedForAndChosen() {
+    int chosen = -1;
+    synapsys::ui::askForItem(composer, "Move Messages", "Channel:", { "Text / general", "Text / random" },
+                             [&](int index) { chosen = index; });
+    auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
+    QVERIFY(dialog);
+    auto* box = dialog->findChild<QComboBox*>();
+    QVERIFY(box);
+    QCOMPARE(box->count(), 2);
+    box->setCurrentIndex(1);
+    dialog->accept();
+    QCOMPARE(chosen, 1);
+}
+
+void TestPages::overlayHeadingCanBeLeftOff() {
+    auto* dialog = new TestDialog;
+    dialog->setWindowTitle("Image");
+    OverlayOptions options;
+    options.heading = false;
+    options.fill = true;
+    auto* overlay = Overlay::open(dialog, composer, options);
+    QVERIFY(!overlay->findChild<QLabel*>("overlayTitle")->isVisible());
+    // Filling the window, less its margin.
+    auto* card = overlay->findChild<QFrame*>("overlayCard");
+    QTRY_VERIFY(card->width() > window->width() - 100);
+}
+
+namespace {
+    /** @brief The question box in the overlay in front, once there is one. */
+    QMessageBox* frontBox(QWidget* window) {
+        Overlay* top = Overlay::topmost(window);
+        return top ? qobject_cast<QMessageBox*>(top->content()) : nullptr;
+    }
+
+    /** @brief Answers the question in front with a button, from inside the wait. */
+    void answerLater(QWidget* window, std::function<void(QMessageBox*)> answer) {
+        auto* poll = new QTimer(window);
+        QObject::connect(poll, &QTimer::timeout, poll, [poll, window, answer] {
+            if (QMessageBox* box = frontBox(window); box && box->isVisible()) {
+                poll->stop();
+                poll->deleteLater();
+                answer(box);
+            }
+        });
+        poll->start(10);
+    }
+}
+
+void TestPages::promptNoticeReturnsAndOutlastsTheLogin() {
+    synapsys::ui::QtUserPrompts prompts(window);
+    prompts.warn("Kicked", "You were removed from the server.");
+    // Returned at once, and shown.
+    QMessageBox* box = frontBox(window);
+    QVERIFY(box);
+    QCOMPARE(box->icon(), QMessageBox::Warning);
+    QCOMPARE(box->text(), QString("You were removed from the server."));
+    // The login ends, as it does right after such a notice: it stays.
+    Overlay::closeAll(window, Scope::Session);
+    QCOMPARE(frontBox(window), box);
+}
+
+void TestPages::promptQuestionWaitsForTheAnswer() {
+    synapsys::ui::QtUserPrompts prompts(window);
+    answerLater(window, [](QMessageBox* box) { box->button(QMessageBox::Yes)->click(); });
+    QVERIFY(prompts.confirm("Delete Message", "Delete this message?"));
+    QCOMPARE(Overlay::topmost(window), nullptr);
+
+    answerLater(window, [](QMessageBox* box) { box->button(QMessageBox::No)->click(); });
+    QVERIFY(!prompts.confirm("Delete Message", "Delete this message?"));
+}
+
+void TestPages::promptQuestionDismissedIsNo() {
+    synapsys::ui::QtUserPrompts prompts(window);
+    // Esc.
+    answerLater(window, [](QMessageBox* box) { QTest::keyClick(box, Qt::Key_Escape); });
+    QVERIFY(!prompts.confirmNewServerIdentity("NERV HQ", "AB:CD"));
+    // A click beside it.
+    answerLater(window, [this](QMessageBox*) { QTest::mouseClick(Overlay::topmost(window), Qt::LeftButton, {}, QPoint(5, 5)); });
+    QVERIFY(!prompts.confirm("Leave", "Leave the conversation?"));
+}
+
+void TestPages::promptDmRequestAcceptAndReject() {
+    synapsys::ui::QtUserPrompts prompts(window);
+    answerLater(window, [](QMessageBox* box) {
+        for (QAbstractButton* b : box->buttons()) if (box->buttonRole(b) == QMessageBox::AcceptRole) b->click();
+    });
+    QVERIFY(prompts.askAcceptDmRequest("bob", synapsys::ui::DmMode::Normal));
+    answerLater(window, [](QMessageBox* box) {
+        for (QAbstractButton* b : box->buttons()) if (box->buttonRole(b) == QMessageBox::RejectRole) b->click();
+    });
+    QVERIFY(!prompts.askAcceptDmRequest("bob", synapsys::ui::DmMode::Normal));
+}
+
+void TestPages::promptQuestionEndsWithItsWindow() {
+    synapsys::ui::QtUserPrompts prompts(window);
+    // The window goes while the question is up, as at quitting: no, and no hang.
+    QTimer::singleShot(50, this, [this] { delete window; window = nullptr; });
+    QVERIFY(!prompts.confirm("Quit", "Still there?"));
+    // And with no window, nothing is shown and the answer is no.
+    QVERIFY(!prompts.confirm("Quit", "Still there?"));
+    prompts.info("Gone", "Nothing to show this over.");
 }
 
 QTEST_MAIN(TestPages)

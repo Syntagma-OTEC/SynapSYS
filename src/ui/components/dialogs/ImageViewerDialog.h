@@ -29,10 +29,10 @@ public:
     using Attachment = synapsys::utils::MessageMarkup::Attachment;
 
     /**
-     * @brief Opens on one of a message's images.
+     * @brief Opens on one of a message's images; shown in an overlay over the window.
      * @param images All of the message's images, so the arrows can step through them.
      * @param start The one to show first.
-     * @param parent The window it belongs to.
+     * @param parent Parent widget; the overlay takes it over.
      */
     ImageViewerDialog(const QVector<Attachment>& images, int start, QWidget* parent = nullptr);
 

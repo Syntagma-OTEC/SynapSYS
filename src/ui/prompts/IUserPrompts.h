@@ -1,16 +1,15 @@
 /**
  * @file IUserPrompts.h
- * @brief Abstraction over blocking user prompts (message boxes, confirmations).
+ * @brief Abstraction over user prompts (notices, confirmations).
  * @author SashexSRB
  *
  * Controllers depend on this rather than on QMessageBox, so every path that can
  * prompt, including the DM handshake and the trust decision, can be exercised
  * without a display server. Production wires @ref synapsys::ui::QtUserPrompts;
- * tests wire @ref synapsys::ui::FakeUserPrompts and script the answers.
+ * a test can wire its own implementation and script the answers.
  *
- * All methods block and must be called from the GUI thread. A std::nullopt
- * result means the user dismissed the prompt, which is deliberately distinct
- * from choosing "no".
+ * Every method must be called from the GUI thread. Notices return at once;
+ * decisions wait for the answer, and dismissing one answers no.
  */
 
 #pragma once

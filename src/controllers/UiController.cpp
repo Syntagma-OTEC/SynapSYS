@@ -25,7 +25,6 @@
 #include <QUrl>
 #include <QDesktopServices>
 #include <QDebug>
-#include <QInputDialog>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -102,8 +101,11 @@ void UiController::setupUiComponents() {
         const auto images = index.data(UiMessageModel::AttachmentsRole)
                                 .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
         if (image < 0 || image >= images.size()) return;
-        auto* viewer = new ImageViewerDialog(images, image, mainWindow);
-        viewer->show();
+        // Over the whole window, the viewer showing its own title.
+        synapsys::ui::OverlayOptions options;
+        options.fill = true;
+        options.heading = false;
+        synapsys::ui::Overlay::open(new ImageViewerDialog(images, image), mainWindow, options);
     });
 
     // Images arrive and animations advance off the paint path; one repaint
@@ -129,8 +131,9 @@ void UiController::setupUiComponents() {
     });
     connect(msgDelegate, &UiMessageDelegate::videoPlayRequested, this, &UiController::playVideoAttachment);
     connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::saveFailed, this, [this](const QString&) {
-        QMessageBox::warning(mainWindow, QCoreApplication::translate("UiController", "messageBox.saveFileFailed.title"),
-                             QCoreApplication::translate("UiController", "messageBox.saveFileFailed.body"));
+        synapsys::ui::showNotice(mainWindow, QMessageBox::Warning,
+                                 QCoreApplication::translate("UiController", "messageBox.saveFileFailed.title"),
+                                 QCoreApplication::translate("UiController", "messageBox.saveFileFailed.body"));
     });
 
     channelModel = new QStandardItemModel(this);
@@ -491,11 +494,12 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 setBulkSelectModeActive(false);
             });
             menu.addAction(QCoreApplication::translate("UiController", "contextAction.moveSelected.text"), [this]{
-                QString target = promptForTargetChannel();
-                if (!target.isEmpty()) {
-                    emit bulkMoveMessagesRequested(bulkSelectedIds_.values(), target);
+                // The messages as selected now, whatever happens while the channel is chosen.
+                const QStringList ids = bulkSelectedIds_.values();
+                askForTargetChannel([this, ids](const QString& target) {
+                    emit bulkMoveMessagesRequested(ids, target);
                     setBulkSelectModeActive(false);
-                }
+                });
             });
         }
     }
@@ -549,7 +553,7 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
                 return;
             }
         }
-        QMessageBox::information(mainWindow,
+        synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
             QCoreApplication::translate("UiController", "messageBox.channelGone.title"),
             QCoreApplication::translate("UiController", "messageBox.channelGone.body"));
         return;
@@ -562,7 +566,7 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
     const QString scheme = url.scheme().toLower();
     if (!url.isValid() || (scheme != QLatin1String("http") && scheme != QLatin1String("https")
                            && scheme != QLatin1String("mailto"))) {
-        QMessageBox::information(mainWindow,
+        synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
             QCoreApplication::translate("UiController", "messageBox.linkRefused.title"),
             QCoreApplication::translate("UiController", "messageBox.linkRefused.body").arg(href));
         return;
@@ -572,11 +576,11 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
     // shows where it really goes before anything opens.
     const bool masked = text.trimmed() != href && text.trimmed() != url.toDisplayString();
     if (masked) {
-        const auto answer = QMessageBox::question(mainWindow,
+        synapsys::ui::askToConfirm(mainWindow,
             QCoreApplication::translate("UiController", "messageBox.openLink.title"),
             QCoreApplication::translate("UiController", "messageBox.openLink.body").arg(url.toDisplayString()),
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-        if (answer != QMessageBox::Yes) return;
+            [url] { QDesktopServices::openUrl(url); });
+        return;
     }
 
     QDesktopServices::openUrl(url);
@@ -626,7 +630,7 @@ void UiController::onBulkCheckToggled(const QModelIndex& index) {
     ui->listMessages->viewport()->update(ui->listMessages->visualRect(index));
 }
 
-QString UiController::promptForTargetChannel() {
+void UiController::askForTargetChannel(std::function<void(const QString&)> onChosen) {
     QStringList names;
     QHash<QString, QString> nameToId;
     for (int cat = 0; cat < channelModel->rowCount(); ++cat) {
@@ -640,12 +644,12 @@ QString UiController::promptForTargetChannel() {
             nameToId[label] = idStr;
         }
     }
-    if (names.isEmpty()) return {};
+    if (names.isEmpty()) return;
 
-    bool ok = false;
-    QString picked = QInputDialog::getItem(mainWindow,
+    synapsys::ui::askForItem(mainWindow,
         QCoreApplication::translate("UiController", "label.moveToChannelTitle"),
         QCoreApplication::translate("UiController", "label.moveToChannelPrompt"),
-        names, 0, false, &ok);
-    return (ok && !picked.isEmpty()) ? nameToId.value(picked) : QString();
+        names, [names, nameToId, onChosen = std::move(onChosen)](int index) {
+            onChosen(nameToId.value(names[index]));
+        });
 }

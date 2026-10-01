@@ -9,6 +9,7 @@
 #include "src/network/DmHandshakeService.h"
 #include "src/network/DmPeerIdentityStore.h"
 #include "src/ui/components/dialogs/SafetyNumberDialog.h"
+#include "src/ui/pages/Overlay.h"
 #include "src/network/DmSessionStore.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
@@ -110,15 +111,17 @@ void DmSessionController::showSafetyNumber(const QString& userId) {
         peer.dhPublicKey, peer.signPublicKey);
 
     const QString peerName = usernameForUserId(userId);
-    SafetyNumberDialog dialog(peerName.isEmpty() ? userId : peerName,
-                              number, peer.verified, ui_->dmConversationsView);
+    auto* dialog = new SafetyNumberDialog(peerName.isEmpty() ? userId : peerName, number, peer.verified);
 
     // Rejected means the user closed without deciding - leave the stored state
-    // exactly as it was rather than rewriting it with itself.
-    if (dialog.exec() != QDialog::Accepted) return;
-
-    network::DmPeerIdentityStore::setVerified(accountId, userId, masterKey, dialog.verified());
-    emit conversationVerifiedChanged(userId, dialog.verified());
+    // exactly as it was rather than rewriting it with itself. The key is read
+    // again when the answer comes, so it is not held while the number is up.
+    connect(dialog, &QDialog::accepted, this, [this, dialog, accountId, userId] {
+        if (session_->dmAccountId() != accountId) return;
+        network::DmPeerIdentityStore::setVerified(accountId, userId, session_->dmMasterKey(), dialog->verified());
+        emit conversationVerifiedChanged(userId, dialog->verified());
+    });
+    ui::Overlay::open(dialog, ui_->dmConversationsView);
 }
 
     void DmSessionController::refreshVerifiedBadge(const QString& userId) {

@@ -5,13 +5,18 @@
  *
  * The same QMessageBox and QInputDialog as before, shown over the window they
  * concern. None of these waits: a notice is simply shown, and what a question
- * leads to runs when it is answered.
+ * leads to runs when it is answered. Each belongs to the login by default, and
+ * closes with it; a notice the user must see whatever happens next takes
+ * Scope::App.
  */
 
 #pragma once
 
+#include "Overlay.h"
+
 #include <QMessageBox>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 
@@ -25,8 +30,10 @@ namespace synapsys::ui {
      * @param icon Information, Warning or Critical.
      * @param title Its heading, already translated.
      * @param body What it says, already translated.
+     * @param options How the overlay behaves; Scope::App for one that has to outlast the login.
      */
-    void showNotice(QWidget* over, QMessageBox::Icon icon, const QString& title, const QString& body);
+    void showNotice(QWidget* over, QMessageBox::Icon icon, const QString& title, const QString& body,
+                    const OverlayOptions& options = {});
 
     /**
      * @brief Asks a question to be answered yes or no.
@@ -55,5 +62,20 @@ namespace synapsys::ui {
      */
     void askForText(QWidget* over, const QString& title, const QString& label, const QString& initial,
                     std::function<void(const QString&)> onOk);
+
+    /**
+     * @brief Asks for one choice from a list.
+     *
+     * Esc or a click beside it cancels, and nothing runs.
+     *
+     * @param over Any widget of the window it concerns; if it is gone by the
+     *        time the answer comes, nothing runs.
+     * @param title Its heading, already translated.
+     * @param label What to choose, already translated.
+     * @param items The choices, as shown; the first is chosen to begin with.
+     * @param onChosen What to do with the choice, by its place in @p items.
+     */
+    void askForItem(QWidget* over, const QString& title, const QString& label, const QStringList& items,
+                    std::function<void(int)> onChosen);
 
 }

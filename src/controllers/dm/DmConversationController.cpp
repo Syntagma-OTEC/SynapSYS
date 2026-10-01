@@ -23,10 +23,10 @@
 #include "src/utils/DmTranscriptWriter.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/controllers/dm/DmMessageController.h"
+#include "src/ui/pages/OverlayMessages.h"
 #include "ui_mainwindow.h"
 
 #include <QFileDialog>
-#include <QMessageBox>
 #include <QStandardPaths>
 #include <algorithm>
 
@@ -385,7 +385,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     try { ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
     catch (const std::exception&) {}
     if (ephemeral) {
-        QMessageBox::information(ui_->dmConversationsView->window(), tr("messageBox.exportEphemeral.title"),
+        synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Information, tr("messageBox.exportEphemeral.title"),
                                  tr("messageBox.exportEphemeral.body"));
         return;
     }
@@ -395,8 +395,8 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     const bool reachable = DmSessionStore::exists(session_->dmAccountId(), peerUserId)
                            && (!presence.found || presence.online || presence.mailboxEnabled);
     if (!reachable) {
-        QMessageBox::warning(ui_->dmConversationsView->window(), tr("messageBox.exportUnavailable.title"),
-                             tr("messageBox.exportUnavailable.body").arg(peerName));
+        synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportUnavailable.title"),
+                                 tr("messageBox.exportUnavailable.body").arg(peerName));
         return;
     }
 
@@ -427,8 +427,8 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     auto* writer = new utils::DmTranscriptWriter(header, entries, [model](quint64 id) { return model->nameForUserId(id); }, path, this);
     connect(writer, &utils::DmTranscriptWriter::finished, this, [this, peerUserId, path, tr](bool ok, const QString& error) {
         if (!ok) {
-            QMessageBox::warning(ui_->dmConversationsView->window(), tr("messageBox.exportFailed.title"),
-                                 tr("messageBox.exportFailed.body").arg(path, error));
+            synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportFailed.title"),
+                                     tr("messageBox.exportFailed.body").arg(path, error));
             return;
         }
         emit conversationExported(peerUserId);

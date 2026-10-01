@@ -148,7 +148,7 @@ Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& option
     title_->setObjectName("overlayTitle");
     title_->setWordWrap(true);
     title_->setText(content->windowTitle());
-    title_->setVisible(!title_->text().isEmpty());
+    title_->setVisible(options_.heading && !title_->text().isEmpty());
     cardLayout->addWidget(title_);
 
     // A platform's own dialog would open in a window of its own, whatever its parent.
@@ -217,7 +217,7 @@ bool Overlay::eventFilter(QObject* watched, QEvent* event) {
         setGeometry(window_->rect());
     } else if (watched == content_ && event->type() == QEvent::WindowTitleChange) {
         title_->setText(content_->windowTitle());
-        title_->setVisible(!title_->text().isEmpty());
+        title_->setVisible(options_.heading && !title_->text().isEmpty());
     } else if (watched == content_ && event->type() == QEvent::Hide && !finishing_) {
         // Hidden by itself, closed or done; not merely minimised with the window.
         if (content_->isHidden()) finish();

@@ -4,6 +4,7 @@
 #include "src/network/SocketManager.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"
 #include "src/ui/components/delegates/ServerCardDelegate.h"
+#include "src/ui/pages/Overlay.h"
 #include "ui_mainwindow.h"
 
 #include <QMenu>
@@ -51,30 +52,35 @@ void ServerListController::connectSignals() {
         this, &ServerListController::onServerContextMenuRequested);
 
     connect(ui_->btnAddServer, &QPushButton::clicked, this, [this]() {
-        ui::AddServerDialog dialog(mainWindow_);
-        if (dialog.exec() != QDialog::Accepted) return;
-        if (dialog.host().isEmpty()) return;
+        auto* dialog = new ui::AddServerDialog;
+        connect(dialog, &QDialog::accepted, this, [this, dialog] {
+            if (dialog->host().isEmpty()) return;
 
-        for (const auto& s : serverManager_.servers()) {
-            if (s.host == dialog.host() && s.port == dialog.port()) {
-                prompts_->info(
-                    QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
-                    QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
-                        .arg(s.name).arg(s.host).arg(s.port)
-                );
-                return;
+            for (const auto& s : serverManager_.servers()) {
+                if (s.host == dialog->host() && s.port == dialog->port()) {
+                    prompts_->info(
+                        QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
+                        QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
+                            .arg(s.name).arg(s.host).arg(s.port)
+                    );
+                    return;
+                }
             }
-        }
 
-        pendingAddServerId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        pendingAddHost_     = dialog.host();
-        pendingAddPort_     = dialog.port();
+            pendingAddServerId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            pendingAddHost_     = dialog->host();
+            pendingAddPort_     = dialog->port();
 
-        // Probe-only connection: handshake and trust check, no login/register.
-        socketManager_->connectAndAuthenticate(
-            pendingAddServerId_, pendingAddHost_, pendingAddPort_,
-            network::PostHandshakeAction::None
-        );
+            // Probe-only connection: handshake and trust check, no login/register.
+            socketManager_->connectAndAuthenticate(
+                pendingAddServerId_, pendingAddHost_, pendingAddPort_,
+                network::PostHandshakeAction::None
+            );
+        });
+        // Not a login's: there is none yet.
+        ui::OverlayOptions options;
+        options.scope = ui::Scope::App;
+        ui::Overlay::open(dialog, mainWindow_, options);
     });
 
     connect(socketManager_, &network::SocketManager::newServerIdentityDiscovered,

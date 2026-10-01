@@ -18,6 +18,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include <QJsonObject>
+#include <functional>
 #include <QMainWindow>
 #include <QPointer>
 #include <QStackedWidget>
@@ -407,9 +408,9 @@ namespace synapsys::controller {
 
         /**
          * @brief Asks which channel to move the selected messages to.
-         * @return The chosen channel's id, empty if the user cancelled.
+         * @param onChosen Given the chosen channel's id; not called if the user cancels.
          */
-        QString promptForTargetChannel();
+        void askForTargetChannel(std::function<void(const QString&)> onChosen);
     private slots:
         /**
          * @brief Shows the emoji picker anchored to a widget.

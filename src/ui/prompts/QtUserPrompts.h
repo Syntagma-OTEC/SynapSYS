@@ -1,6 +1,6 @@
 /**
  * @file QtUserPrompts.h
- * @brief QMessageBox-backed implementation of IUserPrompts.
+ * @brief IUserPrompts shown inside the main window, over what is behind.
  * @author SashexSRB
  */
 
@@ -12,14 +12,21 @@
 
 #include "IUserPrompts.h"
 
+class QMessageBox;
+
 namespace synapsys::ui {
 
 /**
  * @class QtUserPrompts
- * @brief Shows real modal dialogs parented to the main window.
+ * @brief Shows notices and questions as message boxes in an overlay on the main window.
  *
- * Holds the parent as a QPointer so that a prompt raised while the window is
- * being torn down degrades to a parentless dialog instead of dereferencing a
+ * A notice is shown and the call returns. A question waits for its answer, as
+ * QMessageBox::exec() did, with the same nested event loop: what asks it
+ * goes on from the answer exactly as before. Both outlast the login, since
+ * what they say often comes as it ends.
+ *
+ * Holds the window as a QPointer, so a prompt raised while it is being torn
+ * down is not shown, and a question answers no, instead of dereferencing a
  * dangling pointer.
  */
 class QtUserPrompts final : public IUserPrompts {
@@ -80,10 +87,25 @@ public:
 
 private:
     /**
-     * @brief The window to parent dialogs to.
+     * @brief The window the prompts are shown over.
      * @return The widget, or null if it has already been destroyed.
      */
     QWidget* parent() const { return parent_.data(); }
+
+    /**
+     * @brief Shows a notice and returns.
+     * @param icon Information, Warning or Critical.
+     * @param title Its heading.
+     * @param body What it says.
+     */
+    void notice(int icon, const QString& title, const QString& body);
+
+    /**
+     * @brief Shows a question and waits for its answer.
+     * @param box The question; deleted with its overlay.
+     * @return The button it was answered with, as QMessageBox reports it; 0 when dismissed or not shown.
+     */
+    int ask(QMessageBox* box);
 
     /** @brief The main window, held weakly so teardown cannot dangle it. */
     QPointer<QWidget> parent_;

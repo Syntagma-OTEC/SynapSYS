@@ -3,6 +3,7 @@
 #include "src/utils/AttachmentImages.h"
 #include "src/utils/ImagePrep.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/ui/pages/OverlayMessages.h"
 
 #include <QApplication>
 #include <QBuffer>
@@ -14,7 +15,6 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLocale>
-#include <QMessageBox>
 #include <QMovie>
 #include <QPainter>
 #include <QPushButton>
@@ -215,7 +215,6 @@ ImageViewerDialog::ImageViewerDialog(const QVector<Attachment>& images, int star
         if (images_.value(current_).id == id && canvas_) refresh();
     });
 
-    if (parent) resize(parent->window()->size() * 0.8);
     showImage(std::clamp(start, 0, int(images_.size()) - 1));
 }
 
@@ -293,7 +292,8 @@ void ImageViewerDialog::saveAs(const Attachment& image, QWidget* parent) {
 
     QFile out(path);
     if (!out.open(QIODevice::WriteOnly) || out.write(file) != file.size())
-        QMessageBox::warning(parent, tr("messageBox.saveImageFailed.title"), tr("messageBox.saveImageFailed.body").arg(path));
+        synapsys::ui::showNotice(parent, QMessageBox::Warning, tr("messageBox.saveImageFailed.title"),
+                                 tr("messageBox.saveImageFailed.body").arg(path));
 }
 
 void ImageViewerDialog::copy(const Attachment& image) {

@@ -47,6 +47,9 @@ namespace synapsys::ui {
 
         /** @brief true to fill the window, less a margin, instead of fitting the content. */
         bool fill = false;
+
+        /** @brief false for content that shows its own title, so the card has no heading. */
+        bool heading = true;
     };
 
     /**

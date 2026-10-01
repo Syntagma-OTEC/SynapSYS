@@ -4,9 +4,10 @@
 #include <QInputDialog>
 #include <QWidget>
 
-void synapsys::ui::showNotice(QWidget* over, QMessageBox::Icon icon, const QString& title, const QString& body) {
+void synapsys::ui::showNotice(QWidget* over, QMessageBox::Icon icon, const QString& title, const QString& body,
+                              const OverlayOptions& options) {
     auto* box = new QMessageBox(icon, title, body, QMessageBox::Ok);
-    Overlay::open(box, over);
+    Overlay::open(box, over, options);
 }
 
 void synapsys::ui::askToConfirm(QWidget* over, const QString& title, const QString& body, std::function<void()> onYes) {
@@ -28,6 +29,20 @@ void synapsys::ui::askForText(QWidget* over, const QString& title, const QString
     dialog->setTextValue(initial);
     QObject::connect(dialog, &QInputDialog::textValueSelected, over, [onOk = std::move(onOk)](const QString& text) {
         onOk(text);
+    });
+    Overlay::open(dialog, over);
+}
+
+void synapsys::ui::askForItem(QWidget* over, const QString& title, const QString& label, const QStringList& items,
+                              std::function<void(int)> onChosen) {
+    auto* dialog = new QInputDialog;
+    dialog->setWindowTitle(title);
+    dialog->setLabelText(label);
+    dialog->setComboBoxItems(items);
+    dialog->setComboBoxEditable(false);
+    QObject::connect(dialog, &QInputDialog::textValueSelected, over, [items, onChosen = std::move(onChosen)](const QString& text) {
+        const int index = items.indexOf(text);
+        if (index >= 0) onChosen(index);
     });
     Overlay::open(dialog, over);
 }
