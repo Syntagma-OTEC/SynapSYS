@@ -17,13 +17,13 @@ List them any time with `cmake --list-presets`.
 ### Requirements
 
 - CMake 3.21 or newer, and Ninja
-- A C++17 compiler: GCC or Clang, on glibc or musl
+- A C++17 compiler: GCC or Clang, on glibc or musl, with libstdc++ or libc++
 - Qt 6.8 or newer: Core, Gui, Network, Widgets, Svg, Concurrent, Multimedia,
   MultimediaWidgets and LinguistTools; DBus optionally (see below)
 - libsodium
 
 Configure stops early if Qt is older than 6.8. Debian 13, Ubuntu 25.04,
-Fedora 42, Alpine 3.22 and later all have it. Ubuntu 24.04 LTS and Debian 12
+Fedora 42, Alpine 3.22 and later, and Chimera Linux all have it. Ubuntu 24.04 LTS and Debian 12
 ship Qt 6.4, which is too old.
 
 Qt DBus is what keeps a remembered login in the desktop's keyring (the
@@ -63,7 +63,18 @@ sudo apk add build-base cmake samurai qt6-qtbase-dev qt6-qtsvg-dev qt6-qttools-d
              qt6-qtimageformats qt6-qtmultimedia-dev qt6-qtwayland libsodium-dev
 ```
 
-Add `clang` to any of these to build with Clang.
+**Chimera Linux (apk, as root)**
+
+```bash
+apk add clang cmake ninja pkgconf qt6-qtbase-devel qt6-qtsvg-devel qt6-qttools-devel \
+        qt6-qtimageformats qt6-qtmultimedia-devel qt6-qtwayland libsodium-devel \
+        libarchive-progs
+```
+
+`libarchive-progs` provides `tar`, which Chimera's base system does not have.
+
+Add `clang` to any of these to build with Clang. On Chimera it is the only
+compiler, and the default.
 
 ### What is only needed at runtime
 
@@ -102,14 +113,15 @@ cmake --build --preset linux-clang-release -j$(nproc)
 
 Or pass `-DCMAKE_CXX_COMPILER=clang++` to any configure. Two things to know:
 
-- Clang must use the same C++ standard library as Qt was built with, which
-  is libstdc++ on every common distribution, and Clang's default there. Don't
-  add `-stdlib=libc++` unless Qt was built with libc++ too.
+- Clang must use the same C++ standard library as Qt was built with:
+  libstdc++ on most distributions, libc++ on Chimera, and in each case
+  Clang's default there, so there is nothing to pass. Don't add
+  `-stdlib=libc++` unless Qt was built with libc++ too.
 - Release builds use ThinLTO under Clang. That needs `lld` or LLVM's gold
   plugin; with neither, configure reports that LTO is not supported and the
   build goes ahead without it.
 
-### On musl (Alpine)
+### On musl (Alpine, Chimera)
 
 Nothing in the code depends on glibc, so a musl build is an ordinary build.
 musl gives each thread a 128 KiB stack where glibc gives 8 MiB, which is
@@ -153,13 +165,17 @@ sudo ./SynapSYS_Client-0.9.1-linux-x86_64/install.sh                      # into
 PREFIX=$HOME/.local ./SynapSYS_Client-0.9.1-linux-x86_64/install.sh       # just for you, no root
 ```
 
-It can be run from any directory. It installs the binary, its translations
+`install.sh` can be run from any directory. It installs the binary, its translations
 and licences, a menu entry and the icons, and refreshes the menu and icon
 caches if the tools for that are there. The menu entry starts the binary by
 its full path, so it works from a prefix that is not on `PATH`.
 
 Remove it again with `uninstall.sh` and the same `PREFIX`. Your settings,
 messages and keys live in your home directory and are left alone.
+
+Both scripts are plain POSIX `sh`, so they run the same with GNU, BusyBox
+(Alpine) and BSD (Chimera) tools. On Chimera, `tar` comes from
+`libarchive-progs`.
 
 ## 2. Windows, native build via MSYS2
 
