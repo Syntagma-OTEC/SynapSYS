@@ -866,6 +866,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_ROLE_LIST:                   handleRoleList(obj); break;
     case MAGIC_ROLE_MANAGE_RESPONSE:        handleRoleManageResponse(obj); break;
     case MAGIC_INVITE_CREATE_RESPONSE:      handleInviteCreateResponse(obj); break;
+    case MAGIC_AUDIT_LOG_RESPONSE:          emit auditLogReceived(obj); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
 }

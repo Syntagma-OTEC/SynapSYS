@@ -1,0 +1,239 @@
+/**
+ * @file tst_auditlog.cpp
+ * @brief The audit log section: what each entry says, and how pages are asked for.
+ *
+ * Read with the English strings, so what is checked is what a reader sees.
+ * The server decides what may be known; these check that what it sends,
+ * hidden places and deleted accounts included, is said the way it should
+ * be, and that nobody's name can become markup or run backwards.
+ */
+
+#include <QtTest>
+#include <QComboBox>
+#include <QJsonArray>
+#include <QLabel>
+#include <QPushButton>
+#include <QStandardItemModel>
+#include <QTranslator>
+
+#include "src/model/Role.h"
+#include "src/ui/components/models/AdminUserModel.h"
+#include "src/ui/pages/server/AuditLogSection.h"
+
+using namespace synapsys::model;
+
+namespace {
+    QJsonObject person(const QString& name, const QString& id = QStringLiteral("100")) {
+        return QJsonObject{ {"id", id}, {"name", name} };
+    }
+
+    QJsonObject entry(const QString& action, const QJsonObject& actor, int kind = 0,
+                      const QJsonObject& target = {}, const QJsonObject& details = {}, const QString& id = QStringLiteral("900")) {
+        return QJsonObject{ {"id", id}, {"at", "2026-10-01T12:00:00.000Z"}, {"action", action},
+                            {"actor", actor}, {"targetKind", kind}, {"target", target}, {"details", details} };
+    }
+}
+
+class TestAuditLog : public QObject {
+    Q_OBJECT
+
+private:
+    QTranslator english_;
+    QStandardItemModel* members_ = nullptr;
+    AuditLogSection* section_ = nullptr;
+
+    /** @brief Shows the section and returns the request it made. */
+    QJsonObject shownAndAsked() {
+        QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);
+        section_->show();
+        if (asked.count() != 1) return {};
+        return asked.first().at(0).toJsonObject();
+    }
+
+private slots:
+    void initTestCase() {
+        // The built translations sit beside the application, one up from the tests.
+        QVERIFY(english_.load(QStringLiteral("client_en_US"), QStringLiteral(QT_TESTCASE_BUILDDIR "/..")));
+        QCoreApplication::installTranslator(&english_);
+    }
+
+    void init() {
+        members_ = new QStandardItemModel;
+        auto add = [this](const QString& name, qint64 id) {
+            auto* item = new QStandardItem(name);
+            item->setData(id, AdminUserModel::UserIdRole);
+            members_->appendRow(item);
+        };
+        add("zoe", 300);
+        add("alice", 100);
+        section_ = new AuditLogSection(members_);
+    }
+
+    void cleanup() {
+        delete section_;
+        delete members_;
+    }
+
+    void whoDidWhatToWhom() {
+        QCOMPARE(AuditLogSection::summary(entry("member.ban", person("alice"), 1, person("bob", "200"))),
+                 QString("alice banned bob"));
+        QCOMPARE(AuditLogSection::summary(entry("member.register", person("bob"), 1, person("bob"))),
+                 QString("bob joined the server"));
+        QCOMPARE(AuditLogSection::summary(entry("member.role_add", person("alice"), 1, person("bob"),
+                                                { {"role", QJsonObject{ {"id", "5"}, {"name", "Crew"} }} })),
+                 QString("alice gave bob the role Crew"));
+        QCOMPARE(AuditLogSection::summary(entry("channel.create", person("alice"), 3,
+                                                { {"id", "7"}, {"name", "general"} })),
+                 QString("alice created #general"));
+        // Gone, and named to an administrator: the sentence already says it went.
+        QCOMPARE(AuditLogSection::summary(entry("category.delete", person("alice"), 4,
+                                                { {"id", "8"}, {"name", "Old"}, {"deleted", true} })),
+                 QString("alice deleted the category “Old”"));
+        QCOMPARE(AuditLogSection::summary(entry("channel.rename", person("alice"), 3,
+                                                { {"id", "7"}, {"name", "old"}, {"deleted", true} })),
+                 QString("alice renamed #old (deleted)"));
+        QCOMPARE(AuditLogSection::summary(entry("role.reorder", QJsonObject{ {"id", "1"}, {"console", true} })),
+                 QString("The server console reordered the roles"));
+    }
+
+    void whatTheServerKeptBackStaysBack() {
+        // A hidden channel is named as one, and its details never came.
+        const QJsonObject hidden = entry("channel.rename", person("alice"), 3, { {"id", "7"}, {"hidden", true} });
+        QCOMPARE(AuditLogSection::summary(hidden), QString("alice renamed a hidden channel"));
+        QVERIFY(AuditLogSection::detailLines(hidden).isEmpty());
+        // A deleted one without its name, as everyone but an administrator gets it.
+        QCOMPARE(AuditLogSection::summary(entry("channel.delete", person("alice"), 3, { {"id", "7"}, {"deleted", true} })),
+                 QString("alice deleted a channel"));
+        // Accounts that are gone, or that asked to be forgotten.
+        QCOMPARE(AuditLogSection::summary(entry("member.kick", QJsonObject{ {"id", "0"}, {"forgotten", true} }, 1,
+                                                QJsonObject{ {"id", "200"}, {"deleted", true} })),
+                 QString("A deleted account kicked a deleted account"));
+        QCOMPARE(AuditLogSection::summary(entry("member.self_delete", QJsonObject{ {"id", "0"}, {"forgotten", true} })),
+                 QString("An account was deleted by its holder"));
+        // Something this version has not heard of is still shown, not dropped.
+        QCOMPARE(AuditLogSection::summary(entry("member.timeout", person("alice"))),
+                 QString("alice did something this version does not know yet (member.timeout)"));
+    }
+
+    void whatChangedIsSpelledOut() {
+        using namespace synapsys::model;
+        const QJsonObject overwrite = entry("overwrite.set", person("alice"), 4, { {"id", "8"}, {"name", "Staff"} }, {
+            {"role", QJsonObject{ {"id", "1"}, {"name", "@everyone"} }},
+            {"allowBefore", QString::number(SendMessages)}, {"denyBefore", "0"},
+            {"allow", "0"}, {"deny", QString::number(ViewChannel)},
+        });
+        QCOMPARE(AuditLogSection::summary(overwrite), QString("alice changed role permissions on the category “Staff”"));
+        QCOMPARE(AuditLogSection::detailLines(overwrite),
+                 (QStringList{ "Role: @everyone", "Now denied: View channel", "No longer allowed: Send messages" }));
+
+        const QJsonObject role = entry("role.update", person("alice"), 2, { {"id", "5"}, {"name", "Crew"} }, {
+            {"name", QJsonObject{ {"from", "Crew"}, {"to", "Deck"} }},
+            {"permissions", QJsonObject{ {"added", QString::number(KickMembers)}, {"removed", "0"} }},
+            {"hoist", true},
+        });
+        QCOMPARE(AuditLogSection::detailLines(role),
+                 (QStringList{ "From “Crew” to “Deck”", "Permissions given: Kick members",
+                               "Now shown separately in the member list" }));
+
+        const QJsonObject move = entry("channel.move", person("alice"), 3, { {"id", "7"}, {"name", "general"} }, {
+            {"fromCategory", QJsonObject{ {"id", "8"}, {"hidden", true} }},
+            {"toCategory", QJsonObject{ {"id", "9"}, {"name", "Public"} }},
+        });
+        QCOMPARE(AuditLogSection::detailLines(move), (QStringList{ "From: Hidden", "To: Public" }));
+
+        QCOMPARE(AuditLogSection::detailLines(entry("invite.create", person("alice"), 5, {}, { {"hours", 72} })),
+                 QStringList{ "Valid for 72 hours" });
+        // Nothing about an invite but how long it lasts: the code is never in the log.
+        QCOMPARE(AuditLogSection::summary(entry("invite.create", person("alice"), 5)), QString("alice created an invite"));
+    }
+
+    void namesAreTextAndNothingElse() {
+        // Markup stays as typed, and a name cannot turn the line around.
+        // Built, not written: the override would turn this source line around too.
+        const QString sneaky = QStringLiteral("<b>mod</b>") + QChar(0x202E) + QStringLiteral("nimda");
+        QCOMPARE(AuditLogSection::summary(entry("member.kick", person(sneaky), 1, person("bob", "200"))),
+                 QString("<b>mod</b>nimda kicked bob"));
+        // A name that looks like an argument stays a name.
+        QCOMPARE(AuditLogSection::summary(entry("member.kick", person("%2"), 1, person("bob", "200"))),
+                 QString("%2 kicked bob"));
+
+        section_->show();
+        QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);
+        section_->reload();
+        const QString ref = asked.last().at(0).toJsonObject()["ref"].toString();
+        section_->onPage({ {"ref", ref}, {"hasMore", false},
+                           {"entries", QJsonArray{ entry("member.kick", person(sneaky), 1, person("bob", "200")) }} });
+        for (QLabel* label : section_->findChildren<QLabel*>())
+            if (label->objectName().startsWith(QLatin1String("audit")))
+                QCOMPARE(label->textFormat(), Qt::PlainText);
+        QVERIFY(section_->findChild<QLabel*>("auditSummary"));
+    }
+
+    void theNewestPageIsAskedForWhenShown() {
+        const QJsonObject query = shownAndAsked();
+        QVERIFY(!query["ref"].toString().isEmpty());
+        QCOMPARE(query["limit"].toInt(), 50);
+        QVERIFY(!query.contains("before"));
+        QVERIFY(!query.contains("group"));
+        QVERIFY(!query.contains("actorId"));
+    }
+
+    void filtersGoIntoTheQuery() {
+        shownAndAsked();
+        QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);
+        auto* group = section_->findChild<QComboBox*>("auditGroup");
+        group->setCurrentIndex(group->findData("roles"));
+        QCOMPARE(asked.last().at(0).toJsonObject()["group"].toString(), QString("roles"));
+        // The accounts sorted by name, after anyone and the console.
+        auto* actor = section_->findChild<QComboBox*>("auditActor");
+        QCOMPARE(actor->itemData(1).toString(), QString("1"));
+        QCOMPARE(actor->itemText(2), QString("alice"));
+        QCOMPARE(actor->itemText(3), QString("zoe"));
+        actor->setCurrentIndex(2);
+        QCOMPARE(asked.last().at(0).toJsonObject()["actorId"].toString(), QString("100"));
+        QCOMPARE(asked.last().at(0).toJsonObject()["group"].toString(), QString("roles"));
+    }
+
+    void anOldAnswerIsDropped() {
+        const QString first = shownAndAsked()["ref"].toString();
+        QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);
+        section_->reload();
+        const QString second = asked.last().at(0).toJsonObject()["ref"].toString();
+        QVERIFY(first != second);
+        // The first comes late: under filters since changed, it is not shown.
+        section_->onPage({ {"ref", first}, {"hasMore", false}, {"entries", QJsonArray{ entry("role.reorder", person("old")) }} });
+        QVERIFY(!section_->findChild<QLabel*>("auditSummary"));
+        section_->onPage({ {"ref", second}, {"hasMore", false}, {"entries", QJsonArray{ entry("role.reorder", person("new")) }} });
+        QCOMPARE(section_->findChild<QLabel*>("auditSummary")->text(), QString("new reordered the roles"));
+        // And nothing answered twice.
+        section_->onPage({ {"ref", second}, {"hasMore", false}, {"entries", QJsonArray{ entry("role.reorder", person("again")) }} });
+        QCOMPARE(section_->findChildren<QLabel*>("auditSummary").size(), 1);
+    }
+
+    void loadMoreAsksForWhatCameBefore() {
+        const QString ref = shownAndAsked()["ref"].toString();
+        auto* more = section_->findChild<QPushButton*>("auditMore");
+        section_->onPage({ {"ref", ref}, {"hasMore", true}, {"entries", QJsonArray{
+            entry("role.reorder", person("a"), 0, {}, {}, "905"), entry("role.reorder", person("b"), 0, {}, {}, "903") }} });
+        QVERIFY(more->isVisibleTo(section_));
+        QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);
+        more->click();
+        const QJsonObject query = asked.last().at(0).toJsonObject();
+        QCOMPARE(query["before"].toString(), QString("903"));
+        section_->onPage({ {"ref", query["ref"].toString()}, {"hasMore", false},
+                           {"entries", QJsonArray{ entry("role.reorder", person("c"), 0, {}, {}, "901") }} });
+        QCOMPARE(section_->findChildren<QLabel*>("auditSummary").size(), 3);
+        QVERIFY(!more->isVisibleTo(section_));
+    }
+
+    void aRefusalSaysSo() {
+        const QString ref = shownAndAsked()["ref"].toString();
+        section_->onPage({ {"ref", ref}, {"error", "FORBIDDEN"} });
+        auto* status = section_->findChild<QLabel*>("memberNote");
+        QCOMPARE(status->text(), QString("The audit log could not be loaded."));
+        QVERIFY(!section_->findChild<QLabel*>("auditSummary"));
+    }
+};
+
+QTEST_MAIN(TestAuditLog)
+#include "tst_auditlog.moc"

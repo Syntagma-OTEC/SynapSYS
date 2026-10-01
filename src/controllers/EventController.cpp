@@ -67,6 +67,8 @@ void EventController::connectSignals() {
             uiController, &UiController::onInviteCreated);
     connect(messageController, &MessageController::inviteCreateFailed,
             uiController, &UiController::onInviteCreateFailed);
+    connect(messageController, &MessageController::auditLogReceived,
+            uiController, &UiController::onAuditLogReceived);
     connect(messageController, &MessageController::imagesStored,
             uiController, &UiController::onImagesStored);
     uiController->setSession(session_);

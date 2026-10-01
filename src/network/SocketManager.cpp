@@ -736,6 +736,11 @@ void SocketManager::sendInviteCreate(int hours) {
     sendSecureRequest(MAGIC_INVITE_CREATE, QJsonDocument(QJsonObject{ {"hours", hours} }).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendAuditLogRequest(const QJsonObject& query) {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_AUDIT_LOG_REQUEST, QJsonDocument(query).toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::forgetServerIdentity(const QString &serverId) {
     trustStore.forget(serverId);
 }

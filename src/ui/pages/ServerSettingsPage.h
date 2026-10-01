@@ -1,6 +1,6 @@
 /**
  * @file ServerSettingsPage.h
- * @brief The server's channels, roles, members and invites, as a page.
+ * @brief The server's channels, roles, members, invites and audit log, as a page.
  * @author SashexSRB
  *
  * Opened from the gear in the server's header. Each section is listed only
@@ -17,6 +17,7 @@
 
 namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
+class AuditLogSection;
 class ChannelsSection;
 class InvitesSection;
 class MembersSection;
@@ -25,7 +26,7 @@ class RolesSection;
 
 /**
  * @class ServerSettingsPage
- * @brief Server administration in four sections, each behind the permission it needs.
+ * @brief Server administration in five sections, each behind the permission it needs.
  */
 class ServerSettingsPage : public synapsys::ui::SettingsPage
 {
@@ -63,6 +64,7 @@ public:
     RolesSection*    roles()    const { return roles_; }
     MembersSection*  members()  const { return members_; }
     InvitesSection*  invites()  const { return invites_; }
+    AuditLogSection* auditLog() const { return auditLog_; }
 
     /** @brief Asks before closing while a section has changes not yet saved. */
     bool canClose() override;
@@ -80,6 +82,9 @@ signals:
     /** @brief See InvitesSection::requestInvite(). */
     void requestInvite(int hours);
 
+    /** @brief See AuditLogSection::requestAuditLog(). */
+    void requestAuditLog(const QJsonObject& query);
+
 protected:
     /** @brief Re-reads the list's names after a language switch. */
     void retranslate() override;
@@ -92,6 +97,7 @@ private:
     RolesSection*    roles_    = nullptr;
     MembersSection*  members_  = nullptr;
     InvitesSection*  invites_  = nullptr;
+    AuditLogSection* auditLog_ = nullptr;
 
     /** @brief The heading and sections of the list, by number. */
     int heading_         = -1;
@@ -99,6 +105,7 @@ private:
     int rolesSection_    = -1;
     int membersSection_  = -1;
     int invitesSection_  = -1;
+    int auditLogSection_ = -1;
 
     /** @brief True once leaving without saving was confirmed, so the next close goes through. */
     bool leaveConfirmed_ = false;

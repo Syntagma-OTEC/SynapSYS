@@ -21,6 +21,8 @@
 #include <QBuffer>
 #include <QRegularExpression>
 
+#include <limits>
+
 #include "src/utils/FileCrypto.h"
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
@@ -228,6 +230,20 @@ private:
     /** @brief One layout entry: a category and its channels, in order. */
     static QJsonObject laid(const QString& category, const QStringList& channels) {
         return QJsonObject{ {"category", category}, {"channels", QJsonArray::fromStringList(channels)} };
+    }
+
+    /** @brief Asks for a page of the audit log and waits for it. */
+    static bool auditPage(ProtocolClient& c, const QJsonObject& query, Frame* answer) {
+        c.send(MAGIC_AUDIT_LOG_REQUEST, query);
+        return c.await(MAGIC_AUDIT_LOG_RESPONSE, answer);
+    }
+
+    /** @brief The entries of an audit log page whose target has this id. */
+    static QList<QJsonObject> aboutTarget(const Frame& page, const QString& id) {
+        QList<QJsonObject> out;
+        for (const QJsonValue& v : page.payload.value("entries").toArray())
+            if (v.toObject().value("target").toObject().value("id").toString() == id) out << v.toObject();
+        return out;
     }
 
     static QByteArray randomBlob(int size) {
@@ -1780,6 +1796,156 @@ private slots:
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
     }
 
+    void theAuditLogIsReadOnlyWithThePermissionAndOnlyAsFarAsOneMaySee() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, b;
+        Frame login, ignored, f;
+        QVERIFY(loginOwner(owner, &login));
+        QVERIFY(this->login(b, userB_, passB_, &ignored));
+        owner.collect(400); owner.forget();
+        b.collect(400); b.forget();
+
+        // A member without View Audit Log reads nothing, and is told so.
+        QVERIFY(auditPage(b, { {"ref", "member"} }, &f));
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("member"));
+
+        // The owner reads it newest first, with people named as they are now.
+        QVERIFY(auditPage(owner, { {"ref", "all"}, {"action", "member.register"}, {"limit", 100} }, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("all"));
+        const QJsonArray registered = f.payload.value("entries").toArray();
+        QVERIFY(registered.size() >= 2);
+        quint64 previous = std::numeric_limits<quint64>::max();
+        bool sawB = false;
+        for (const QJsonValue& v : registered) {
+            const QJsonObject e = v.toObject();
+            QCOMPARE(e.value("action").toString(), QStringLiteral("member.register"));
+            const quint64 id = e.value("id").toString().toULongLong();
+            QVERIFY2(id < previous, "entries are not newest first");
+            previous = id;
+            if (e.value("actor").toObject().value("id").toString() == idB_) {
+                sawB = true;
+                QCOMPARE(e.value("actor").toObject().value("name").toString(), userB_);
+            }
+        }
+        QVERIFY2(sawB, "Bob's registration is not in the log");
+
+        // The filters: by group, by who, and a page at a time.
+        QVERIFY(auditPage(owner, { {"group", "roles"}, {"limit", 100} }, &f));
+        QVERIFY(!f.payload.value("entries").toArray().isEmpty());
+        for (const QJsonValue& v : f.payload.value("entries").toArray())
+            QVERIFY(v.toObject().value("action").toString().startsWith(QLatin1String("role.")));
+        QVERIFY(auditPage(owner, { {"actorId", ownerId_}, {"limit", 100} }, &f));
+        QVERIFY(!f.payload.value("entries").toArray().isEmpty());
+        for (const QJsonValue& v : f.payload.value("entries").toArray())
+            QCOMPARE(v.toObject().value("actor").toObject().value("id").toString(), ownerId_);
+        QVERIFY(auditPage(owner, { {"limit", 2} }, &f));
+        QCOMPARE(f.payload.value("entries").toArray().size(), 2);
+        QVERIFY(f.payload.value("hasMore").toBool());
+        const QString last = f.payload.value("entries").toArray().at(1).toObject().value("id").toString();
+        QVERIFY(auditPage(owner, { {"limit", 2}, {"before", last} }, &f));
+        for (const QJsonValue& v : f.payload.value("entries").toArray())
+            QVERIFY(v.toObject().value("id").toString().toULongLong() < last.toULongLong());
+
+        // A filter that is not one there is goes no further.
+        const QList<QJsonObject> junk = {
+            { {"group", "everything"} },
+            { {"action", "member.drop_table"} },
+            { {"group", "roles"}, {"action", "member.kick"} },
+            { {"before", "1; DELETE FROM audit_log"} },
+            { {"actorId", 42} },
+            { {"actorId", "-1"} },
+        };
+        for (const QJsonObject& query : junk) {
+            QVERIFY(auditPage(owner, query, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
+
+        // An invite is logged by how long it lasts, never by its code.
+        owner.send(MAGIC_INVITE_CREATE, { {"hours", 5} });
+        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        const QString code = f.payload.value("code").toString();
+        QVERIFY(!code.isEmpty());
+        QVERIFY(auditPage(owner, { {"group", "invites"}, {"limit", 100} }, &f));
+        const QJsonObject newest = f.payload.value("entries").toArray().first().toObject();
+        QCOMPARE(newest.value("action").toString(), QStringLiteral("invite.create"));
+        QCOMPARE(newest.value("details").toObject().value("hours").toInt(), 5);
+        QVERIFY2(!QJsonDocument(f.payload).toJson().contains(code.toUtf8()), "an invite code is in the audit log");
+
+        // Bob may read the log now, and a private channel is made and renamed.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Auditor")},
+                                        {"permissions", QString::number(ViewAuditLog)} });
+        Frame made;
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QCOMPARE(made.status, quint8(0));
+        const QString auditorId = made.payload.value("roleId").toString();
+        QString why;
+        QVERIFY2(changeRole(idB_, QStringLiteral("Auditor"), true, &why), qPrintable(why));
+        owner.collect(300); owner.forget();
+        QJsonArray secret;
+        secret.append(QJsonObject{ {"type", "create_category"}, {"name", "Audit Private"}, {"client_id", "temp-ap"} });
+        secret.append(QJsonObject{ {"type", "create_channel"}, {"name", "plans"}, {"client_id", "temp-plans"}, {"category_id", "temp-ap"} });
+        secret.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-ap"}, {"kind", "category"},
+                                   {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        QVERIFY(channelBatch(owner, secret, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString privateCat = f.payload.value("mappings").toObject().value("temp-ap").toString();
+        const QString plans = f.payload.value("mappings").toObject().value("temp-plans").toString();
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "update_channel"}, {"id", plans}, {"name", "plans-v2"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(300); owner.forget();
+
+        // The owner sees what happened there; Bob that something did, and nothing more.
+        QVERIFY(auditPage(owner, { {"group", "channels"}, {"limit", 100} }, &f));
+        const QList<QJsonObject> ownersView = aboutTarget(f, plans);
+        QVERIFY(!ownersView.isEmpty());
+        QCOMPARE(ownersView.first().value("action").toString(), QStringLiteral("channel.rename"));
+        QCOMPARE(ownersView.first().value("target").toObject().value("name").toString(), QStringLiteral("plans-v2"));
+        QCOMPARE(ownersView.first().value("details").toObject().value("from").toString(), QStringLiteral("plans"));
+        b.collect(400); b.forget();
+        QVERIFY(auditPage(b, { {"group", "channels"}, {"limit", 100} }, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QList<QJsonObject> bobsView = aboutTarget(f, plans);
+        QVERIFY(!bobsView.isEmpty());
+        for (const QJsonObject& e : bobsView) {
+            QVERIFY(e.value("target").toObject().value("hidden").toBool());
+            QVERIFY(!e.value("target").toObject().contains("name"));
+            QVERIFY(e.value("details").toObject().isEmpty());
+        }
+        QVERIFY2(!QJsonDocument(f.payload).toJson().contains("plans"), "a hidden channel's name reached someone who cannot see it");
+        QVERIFY2(!QJsonDocument(f.payload).toJson().contains("Audit Private"), "a hidden category's name reached someone who cannot see it");
+
+        // Once it is gone, its old name is for administrators only.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", privateCat} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(300); owner.forget();
+        b.collect(400); b.forget();
+        QVERIFY(auditPage(b, { {"group", "channels"}, {"limit", 100} }, &f));
+        for (const QJsonObject& e : aboutTarget(f, plans)) {
+            QVERIFY(e.value("target").toObject().value("deleted").toBool());
+            QVERIFY(!e.value("target").toObject().contains("name"));
+        }
+        QVERIFY2(!QJsonDocument(f.payload).toJson().contains("plans"), "a deleted hidden channel's name reached a non-administrator");
+        QVERIFY(auditPage(owner, { {"group", "channels"}, {"limit", 100} }, &f));
+        const QList<QJsonObject> gone = aboutTarget(f, privateCat);
+        QVERIFY(!gone.isEmpty());
+        QCOMPARE(gone.first().value("action").toString(), QStringLiteral("category.delete"));
+        QCOMPARE(gone.first().value("target").toObject().value("name").toString(), QStringLiteral("Audit Private"));
+
+        // Back as it was.
+        QVERIFY2(changeRole(idB_, QStringLiteral("Auditor"), false, &why), qPrintable(why));
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", auditorId} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+    }
+
     void everyoneMentionsAreStampedByPermission() {
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
@@ -3213,6 +3379,17 @@ private slots:
         QVERIFY2(!kept.isEmpty(), "the message went although only the metadata was to go");
         QCOMPARE(kept.value("userId").toString(), QString::number(synapsys::model::User::kDeletedUserId));
         QCOMPARE(kept.value("username").toString(), QString());
+
+        // Nor does the audit log name it: that it joined and left stays, by nobody.
+        ProtocolClient owner;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        QVERIFY(auditPage(owner, { {"group", "members"}, {"limit", 100} }, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(!QJsonDocument(f.payload).toJson().contains(id.toUtf8()), "the audit log still names an account deleted without its metadata");
+        QCOMPARE(f.payload.value("entries").toArray().first().toObject().value("action").toString(),
+                 QStringLiteral("member.self_delete"));
+        QVERIFY(f.payload.value("entries").toArray().first().toObject().value("actor").toObject().value("forgotten").toBool());
     }
 
     void moderationIsRefusedToAPlainMember() {

@@ -1,4 +1,5 @@
 #include "RolesSection.h"
+#include "PermissionNames.h"
 
 #include "src/session/ClientSession.h"
 #include "src/ui/pages/Overlay.h"
@@ -25,48 +26,6 @@ using namespace synapsys::model;
 
 namespace {
     constexpr int kRoleIdRole = Qt::UserRole + 1;
-
-    /** @brief What a permission is called in the editor. */
-    QString permissionLabel(Permission p) {
-        switch (p) {
-            case Administrator:     return QCoreApplication::translate("RolesSection", "label.permissionAdministrator");
-            case ManageRoles:       return QCoreApplication::translate("RolesSection", "label.permissionManageRoles");
-            case ManageChannels:    return QCoreApplication::translate("RolesSection", "label.permissionManageChannels");
-            case ManagePermissions: return QCoreApplication::translate("RolesSection", "label.permissionManagePermissions");
-            case CreateInvites:     return QCoreApplication::translate("RolesSection", "label.permissionCreateInvites");
-            case KickMembers:       return QCoreApplication::translate("RolesSection", "label.permissionKickMembers");
-            case BanMembers:        return QCoreApplication::translate("RolesSection", "label.permissionBanMembers");
-            case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "label.permissionDeleteAccounts");
-            case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "label.permissionViewAccountIds");
-            case ViewChannel:       return QCoreApplication::translate("RolesSection", "label.permissionViewChannel");
-            case SendMessages:      return QCoreApplication::translate("RolesSection", "label.permissionSendMessages");
-            case AttachFiles:       return QCoreApplication::translate("RolesSection", "label.permissionAttachFiles");
-            case MentionEveryone:   return QCoreApplication::translate("RolesSection", "label.permissionMentionEveryone");
-            case ManageMessages:    return QCoreApplication::translate("RolesSection", "label.permissionManageMessages");
-        }
-        return QString();
-    }
-
-    /** @brief What a permission lets one do, shown on hover. */
-    QString permissionHint(Permission p) {
-        switch (p) {
-            case Administrator:     return QCoreApplication::translate("RolesSection", "tooltip.permissionAdministrator");
-            case ManageRoles:       return QCoreApplication::translate("RolesSection", "tooltip.permissionManageRoles");
-            case ManageChannels:    return QCoreApplication::translate("RolesSection", "tooltip.permissionManageChannels");
-            case ManagePermissions: return QCoreApplication::translate("RolesSection", "tooltip.permissionManagePermissions");
-            case CreateInvites:     return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateInvites");
-            case KickMembers:       return QCoreApplication::translate("RolesSection", "tooltip.permissionKickMembers");
-            case BanMembers:        return QCoreApplication::translate("RolesSection", "tooltip.permissionBanMembers");
-            case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "tooltip.permissionDeleteAccounts");
-            case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "tooltip.permissionViewAccountIds");
-            case ViewChannel:       return QCoreApplication::translate("RolesSection", "tooltip.permissionViewChannel");
-            case SendMessages:      return QCoreApplication::translate("RolesSection", "tooltip.permissionSendMessages");
-            case AttachFiles:       return QCoreApplication::translate("RolesSection", "tooltip.permissionAttachFiles");
-            case MentionEveryone:   return QCoreApplication::translate("RolesSection", "tooltip.permissionMentionEveryone");
-            case ManageMessages:    return QCoreApplication::translate("RolesSection", "tooltip.permissionManageMessages");
-        }
-        return QString();
-    }
 }
 
 RolesSection::RolesSection(synapsys::session::ClientSession* session, QWidget* parent)
@@ -202,8 +161,8 @@ QWidget* RolesSection::buildEditorPane() {
     auto* channelGrid = new QGridLayout(channelBox);
     int serverRow = 0, channelRow = 0;
     for (Permission p : allPermissions()) {
-        auto* box = new QCheckBox(permissionLabel(p), editor_);
-        box->setToolTip(permissionHint(p));
+        auto* box = new QCheckBox(synapsys::ui::permissionLabel(p), editor_);
+        box->setToolTip(synapsys::ui::permissionHint(p));
         permissionBoxes_.insert(p, box);
         connect(box, &QCheckBox::toggled, this, markDirty);
         if (kChannelPermissions & p) channelGrid->addWidget(box, channelRow / 2, channelRow % 2), ++channelRow;

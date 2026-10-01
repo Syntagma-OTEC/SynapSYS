@@ -3,6 +3,7 @@
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/ChannelsSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/MembersSection.h"
@@ -17,17 +18,20 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     roles_    = new RolesSection(session_);
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;
+    auditLog_ = new AuditLogSection(members);
 
     heading_         = addHeading(serverName);
     channelsSection_ = addSection(channels_, tr("label.navChannels"));
     rolesSection_    = addSection(roles_, tr("label.navRoles"));
     membersSection_  = addSection(members_, tr("label.navMembers"));
     invitesSection_  = addSection(invites_, tr("label.navInvites"));
+    auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"));
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
     connect(roles_, &RolesSection::requestRoleManage, this, &ServerSettingsPage::requestRoleManage);
     connect(members_, &MembersSection::requestUserAction, this, &ServerSettingsPage::requestUserAction);
     connect(invites_, &InvitesSection::requestInvite, this, &ServerSettingsPage::requestInvite);
+    connect(auditLog_, &AuditLogSection::requestAuditLog, this, &ServerSettingsPage::requestAuditLog);
 
     updatePermissions();
 }
@@ -41,6 +45,7 @@ bool ServerSettingsPage::updatePermissions() {
                                               || session_->can(DeleteAccounts) || session_->can(ManageRoles)
                                               || session_->can(ViewAccountIds)));
     setSectionVisible(invitesSection_, in && session_->can(CreateInvites));
+    setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
     return hasVisibleSection();
 }
 
@@ -62,4 +67,5 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(rolesSection_, tr("label.navRoles"));
     setSectionTitle(membersSection_, tr("label.navMembers"));
     setSectionTitle(invitesSection_, tr("label.navInvites"));
+    setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
 }

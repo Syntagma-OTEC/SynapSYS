@@ -196,6 +196,12 @@ namespace synapsys::controller {
         void inviteCreateFailed(const QString& error);
 
         /**
+         * @brief A page of the audit log, or a refusal, arrived.
+         * @param response {ref, entries, hasMore} or {ref, error}, as sent.
+         */
+        void auditLogReceived(const QJsonObject& response);
+
+        /**
          * @brief Authentication failed.
          * @param error What the server said.
          */

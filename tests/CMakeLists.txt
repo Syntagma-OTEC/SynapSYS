@@ -117,6 +117,16 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
 target_link_libraries(tst_pages PRIVATE Qt6::Widgets)
 set_tests_properties(tst_pages PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The audit log section, read with the English strings.
+synapsys_add_test(tst_auditlog
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/AuditLogSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/AuditLogSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionNames.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
+target_link_libraries(tst_auditlog PRIVATE Qt6::Widgets)
+set_tests_properties(tst_auditlog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The built translations, so the test reads the real strings.
+add_dependencies(tst_auditlog SynapSYS_Client)
+
 # The server settings' channel tree, put in order with its arrows, and what it sends.
 synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h

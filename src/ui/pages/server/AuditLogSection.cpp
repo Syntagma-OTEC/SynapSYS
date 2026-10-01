@@ -1,0 +1,441 @@
+#include "AuditLogSection.h"
+#include "PermissionNames.h"
+
+#include "src/model/Role.h"
+#include "src/ui/components/models/AdminUserModel.h"
+#include "src/utils/DateTimeFormat.h"
+
+#include <QAbstractItemModel>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QEvent>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QJsonArray>
+#include <QLabel>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace {
+    /** @brief How many entries one page asks for. */
+    constexpr int kPageSize = 50;
+
+    /** @brief The console's actor id, as the server sends it; see AuditEntry.h on the server. */
+    const QString kConsoleId = QStringLiteral("1");
+
+    QString tr(const char* key) {
+        return QCoreApplication::translate("AuditLogSection", key);
+    }
+
+    /**
+     * @brief Someone's own text as it may be shown.
+     *
+     * Without the invisible characters that turn text around or hide it, so
+     * a name cannot pass for another, and cut short when far too long.
+     */
+    QString clean(QString text) {
+        static const QRegularExpression format(QStringLiteral(
+            "[\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}-\\x{2064}\\x{2066}-\\x{2069}\\x{FEFF}]"));
+        text.remove(format);
+        if (text.size() > 100) text = text.left(100) + QStringLiteral("…");
+        return text;
+    }
+
+    /**
+     * @brief A person, as an entry names them.
+     * @param person As the server sent it.
+     * @param subject True at the start of a sentence, where some words take a capital.
+     */
+    QString who(const QJsonObject& person, bool subject) {
+        if (person["console"].toBool()) return subject ? tr("label.auditConsoleActor") : tr("label.auditConsole");
+        const QString name = clean(person["name"].toString());
+        if (!name.isEmpty()) return name;
+        return subject ? tr("label.auditDeletedAccount") : tr("label.auditDeletedAccountObject");
+    }
+
+    /**
+     * @brief A channel or category as the object of a sentence, as the server let this reader know it.
+     *
+     * Only ever used as what something was done to, so one form serves
+     * every language: "created %2", not "in %2".
+     *
+     * @param ref As the server sent it.
+     * @param category True for a category.
+     * @param markDeleted False where the sentence says it was deleted already.
+     */
+    QString place(const QJsonObject& ref, bool category, bool markDeleted = true) {
+        if (ref["hidden"].toBool()) return category ? tr("label.auditHiddenCategory") : tr("label.auditHiddenChannel");
+        const QString name = clean(ref["name"].toString());
+        if (name.isEmpty()) {
+            if (!markDeleted) return category ? tr("label.auditSomeCategory") : tr("label.auditSomeChannel");
+            return category ? tr("label.auditDeletedCategory") : tr("label.auditDeletedChannel");
+        }
+        const QString named = category ? tr("label.auditCategoryNamed").arg(name) : QStringLiteral("#") + name;
+        return ref["deleted"].toBool() && markDeleted ? tr("label.auditDeletedNamed").arg(named) : named;
+    }
+
+    /** @brief A channel or category after a label, as in "Category: Text". */
+    QString bare(const QJsonObject& ref, bool category) {
+        if (ref["hidden"].toBool()) return tr("label.auditBareHidden");
+        const QString name = clean(ref["name"].toString());
+        if (name.isEmpty()) return tr("label.auditBareDeleted");
+        const QString named = category ? name : QStringLiteral("#") + name;
+        return ref["deleted"].toBool() ? tr("label.auditDeletedNamed").arg(named) : named;
+    }
+
+    /** @brief A role, by the name it has or had. */
+    QString roleName(const QJsonObject& role) {
+        const QString name = clean(role["name"].toString());
+        return name.isEmpty() ? tr("label.auditUnknownRole") : name;
+    }
+
+    /** @brief The target, whatever kind it is, as the object of the sentence. */
+    QString target(const QJsonObject& entry) {
+        const QJsonObject t = entry["target"].toObject();
+        // What a deletion was done to is gone by now; the sentence says so.
+        const bool deletion = entry["action"].toString().endsWith(QLatin1String(".delete"));
+        switch (entry["targetKind"].toInt()) {
+            case 1: return who(t, false);
+            case 2: return roleName(t);
+            case 3: return place(t, false, !deletion);
+            case 4: return place(t, true, !deletion);
+            default: return QString();
+        }
+    }
+
+    /** @brief A set of permissions sent as decimal text. */
+    quint64 bits(const QJsonValue& value) {
+        return value.toString().toULongLong() & synapsys::model::kAllPermissions;
+    }
+
+    /** @brief The line for a set of permissions, or nothing for none. */
+    void addPermissions(QStringList& lines, const char* key, quint64 set) {
+        if (set) lines << tr(key).arg(synapsys::ui::permissionList(set));
+    }
+}
+
+AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
+    : QWidget(parent), members_(members) {
+    setObjectName("auditLogSection");
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(12);
+
+    // The filters: what kind of action, and who did it.
+    auto* filters = new QHBoxLayout;
+    filters->setSpacing(8);
+    groupLabel_ = new QLabel(this);
+    group_ = new QComboBox(this);
+    group_->setObjectName("auditGroup");
+    actorLabel_ = new QLabel(this);
+    actor_ = new QComboBox(this);
+    actor_->setObjectName("auditActor");
+    actor_->setMinimumContentsLength(14);
+    actor_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    refresh_ = new QPushButton(this);
+    refresh_->setObjectName("auditRefresh");
+    refresh_->setProperty("class", "secondary");
+    filters->addWidget(groupLabel_);
+    filters->addWidget(group_);
+    filters->addSpacing(8);
+    filters->addWidget(actorLabel_);
+    filters->addWidget(actor_);
+    filters->addStretch(1);
+    filters->addWidget(refresh_);
+    v->addLayout(filters);
+
+    auto* list = new QFrame(this);
+    list->setObjectName("auditList");
+    rows_ = new QVBoxLayout(list);
+    rows_->setContentsMargins(6, 6, 6, 6);
+    rows_->setSpacing(4);
+    status_ = new QLabel(list);
+    status_->setObjectName("memberNote");
+    status_->setAlignment(Qt::AlignCenter);
+    status_->setWordWrap(true);
+    rows_->addWidget(status_);
+    v->addWidget(list);
+
+    more_ = new QPushButton(this);
+    more_->setObjectName("auditMore");
+    more_->setProperty("class", "secondary");
+    more_->setVisible(false);
+    v->addWidget(more_, 0, Qt::AlignHCenter);
+    v->addStretch(1);
+
+    for (const char* group : { "", "members", "roles", "channels", "invites", "messages" })
+        group_->addItem(QString(), QString::fromLatin1(group));
+    retranslate();
+    fillActors();
+
+    connect(group_, &QComboBox::currentIndexChanged, this, &AuditLogSection::reload);
+    connect(actor_, &QComboBox::currentIndexChanged, this, &AuditLogSection::reload);
+    connect(refresh_, &QPushButton::clicked, this, &AuditLogSection::reload);
+    connect(more_, &QPushButton::clicked, this, &AuditLogSection::loadMore);
+    if (members_) {
+        connect(members_, &QAbstractItemModel::modelReset, this, &AuditLogSection::fillActors);
+        connect(members_, &QAbstractItemModel::rowsInserted, this, &AuditLogSection::fillActors);
+        connect(members_, &QAbstractItemModel::rowsRemoved, this, &AuditLogSection::fillActors);
+    }
+}
+
+void AuditLogSection::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    if (!loaded_) reload();
+}
+
+void AuditLogSection::reload() {
+    loaded_ = true;
+    request(QString());
+}
+
+void AuditLogSection::loadMore() {
+    if (entries_.isEmpty() || !pending_.isEmpty()) return;
+    request(entries_.last()["id"].toString());
+}
+
+void AuditLogSection::request(const QString& before) {
+    // Each request has a reference of its own; an answer to an older one,
+    // under filters since changed, is dropped when it comes.
+    pending_ = QStringLiteral("audit-%1").arg(++requests_);
+    pendingAppends_ = !before.isEmpty();
+    failed_ = false;
+    QJsonObject query{ {"ref", pending_}, {"limit", kPageSize} };
+    const QString group = group_->currentData().toString();
+    const QString actor = actor_->currentData().toString();
+    if (!group.isEmpty()) query["group"] = group;
+    if (!actor.isEmpty()) query["actorId"] = actor;
+    if (!before.isEmpty()) query["before"] = before;
+    more_->setEnabled(false);
+    updateStatus();
+    emit requestAuditLog(query);
+}
+
+void AuditLogSection::onPage(const QJsonObject& response) {
+    if (pending_.isEmpty() || response["ref"].toString() != pending_) return;
+    pending_.clear();
+    const bool append = pendingAppends_;
+
+    if (response.contains("error")) {
+        failed_ = true;
+        if (!append) {
+            entries_.clear();
+            rebuildRows();
+        }
+        hasMore_ = false;
+        more_->setVisible(false);
+        updateStatus();
+        return;
+    }
+
+    if (!append) entries_.clear();
+    QVector<QJsonObject> page;
+    for (const QJsonValue& v : response["entries"].toArray())
+        if (v.isObject()) page.append(v.toObject());
+    entries_ += page;
+    if (append) for (const QJsonObject& e : page) addRow(e);
+    else rebuildRows();
+
+    hasMore_ = response["hasMore"].toBool() && !page.isEmpty();
+    more_->setVisible(hasMore_);
+    more_->setEnabled(true);
+    updateStatus();
+}
+
+void AuditLogSection::rebuildRows() {
+    // The status line stays first; every row below it goes.
+    while (rows_->count() > 1) {
+        QLayoutItem* item = rows_->takeAt(1);
+        if (QWidget* w = item->widget()) delete w;
+        delete item;
+    }
+    for (const QJsonObject& e : entries_) addRow(e);
+}
+
+void AuditLogSection::addRow(const QJsonObject& entry) {
+    auto* row = new QFrame(this);
+    row->setObjectName("auditRow");
+    auto* v = new QVBoxLayout(row);
+    v->setContentsMargins(12, 8, 12, 8);
+    v->setSpacing(2);
+
+    // Plain text, every one: the names in them are whatever people typed.
+    auto* top = new QHBoxLayout;
+    auto* what = new QLabel(row);
+    what->setObjectName("auditSummary");
+    what->setTextFormat(Qt::PlainText);
+    what->setWordWrap(true);
+    what->setText(summary(entry));
+    auto* when = new QLabel(row);
+    when->setObjectName("auditTime");
+    when->setTextFormat(Qt::PlainText);
+    const QDateTime at = QDateTime::fromString(entry["at"].toString(), Qt::ISODateWithMs).toLocalTime();
+    if (at.isValid())
+        when->setText(QStringLiteral("%1 %2").arg(DateTimeFormat::instance().formatDate(at.date()),
+                                                  DateTimeFormat::instance().formatTime(at.time())));
+    top->addWidget(what, 1);
+    top->addWidget(when, 0, Qt::AlignTop);
+    v->addLayout(top);
+
+    const QStringList lines = detailLines(entry);
+    if (!lines.isEmpty()) {
+        auto* details = new QLabel(row);
+        details->setObjectName("auditDetails");
+        details->setTextFormat(Qt::PlainText);
+        details->setWordWrap(true);
+        details->setText(lines.join(QLatin1Char('\n')));
+        v->addWidget(details);
+    }
+    rows_->addWidget(row);
+}
+
+void AuditLogSection::updateStatus() {
+    QString text;
+    if (!pending_.isEmpty() && !pendingAppends_) text = tr("label.auditLoading");
+    else if (failed_) text = tr("label.auditLoadFailed");
+    else if (entries_.isEmpty())
+        text = group_->currentIndex() > 0 || actor_->currentIndex() > 0 ? tr("label.auditNothingMatches")
+                                                                         : tr("label.auditNothingYet");
+    status_->setText(text);
+    status_->setVisible(!text.isEmpty());
+}
+
+void AuditLogSection::fillActors() {
+    const QString chosen = actor_->currentData().toString();
+    QList<QPair<QString, QString>> people;
+    if (members_) {
+        for (int r = 0; r < members_->rowCount(); ++r) {
+            const QModelIndex i = members_->index(r, 0);
+            const QString id = QString::number(i.data(AdminUserModel::UserIdRole).toLongLong());
+            const QString name = clean(i.data(Qt::DisplayRole).toString());
+            if (!name.isEmpty() && id != QStringLiteral("0")) people.append({ name, id });
+        }
+    }
+    std::sort(people.begin(), people.end(), [](const auto& a, const auto& b) {
+        return QString::localeAwareCompare(a.first, b.first) < 0;
+    });
+
+    // Rebuilt without asking for the log again: the choice stays what it was.
+    const QSignalBlocker block(actor_);
+    actor_->clear();
+    actor_->addItem(tr("label.auditAnyone"), QString());
+    actor_->addItem(tr("label.auditConsole"), kConsoleId);
+    for (const auto& [name, id] : people) actor_->addItem(name, id);
+    const int index = actor_->findData(chosen);
+    actor_->setCurrentIndex(index >= 0 ? index : 0);
+}
+
+void AuditLogSection::retranslate() {
+    groupLabel_->setText(tr("label.auditFilterAction"));
+    actorLabel_->setText(tr("label.auditFilterActor"));
+    refresh_->setText(tr("button.auditRefresh"));
+    more_->setText(tr("button.auditLoadMore"));
+    const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
+                             "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages" };
+    for (int i = 0; i < group_->count() && i < 6; ++i) group_->setItemText(i, tr(groups[i]));
+    if (actor_->count() >= 2) {
+        actor_->setItemText(0, tr("label.auditAnyone"));
+        actor_->setItemText(1, tr("label.auditConsole"));
+    }
+    updateStatus();
+}
+
+void AuditLogSection::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::LanguageChange) {
+        retranslate();
+        rebuildRows();
+    }
+    QWidget::changeEvent(event);
+}
+
+QString AuditLogSection::summary(const QJsonObject& entry) {
+    const QString action = entry["action"].toString();
+    const QString actor = who(entry["actor"].toObject(), true);
+    const QJsonObject d = entry["details"].toObject();
+
+    if (action == QLatin1String("member.role_add") || action == QLatin1String("member.role_remove")) {
+        const QString key = QStringLiteral("audit.") + action;
+        return tr(key.toLatin1().constData()).arg(actor, target(entry), roleName(d["role"].toObject()));
+    }
+
+    static const QStringList known = {
+        "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
+        "member.owner", "member.force_password",
+        "role.create", "role.update", "role.delete", "role.reorder",
+        "category.create", "category.rename", "category.delete",
+        "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
+        "overwrite.set", "overwrite.clear",
+        "invite.create", "invite.revoke",
+        "message.delete", "message.bulk_delete", "message.bulk_move",
+    };
+    if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
+    const QString key = QStringLiteral("audit.") + action;
+    const QString text = tr(key.toLatin1().constData());
+    // Every name goes in at once, so one that looks like %2 stays as it is.
+    if (text.contains(QLatin1String("%2"))) return text.arg(actor, target(entry));
+    if (text.contains(QLatin1String("%1"))) return text.arg(actor);
+    return text;
+}
+
+QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
+    const QString action = entry["action"].toString();
+    const QJsonObject d = entry["details"].toObject();
+    QStringList lines;
+    if (d.isEmpty()) return lines;
+
+    if (action == QLatin1String("category.rename") || action == QLatin1String("channel.rename")) {
+        if (d.contains("from") && d.contains("to"))
+            lines << tr("audit.detail.renamed").arg(clean(d["from"].toString()), clean(d["to"].toString()));
+    } else if (action == QLatin1String("channel.create")) {
+        if (d.contains("inCategory")) lines << tr("audit.detail.category").arg(bare(d["inCategory"].toObject(), true));
+    } else if (action == QLatin1String("category.delete")) {
+        if (d["channels"].toInt() > 0) lines << tr("audit.detail.channelsWithIt").arg(d["channels"].toInt());
+    } else if (action == QLatin1String("channel.move")) {
+        lines << tr("audit.detail.from").arg(bare(d["fromCategory"].toObject(), true));
+        lines << tr("audit.detail.to").arg(bare(d["toCategory"].toObject(), true));
+    } else if (action == QLatin1String("overwrite.set") || action == QLatin1String("overwrite.clear")) {
+        if (d.contains("role")) lines << tr("audit.detail.role").arg(roleName(d["role"].toObject()));
+        const quint64 wasAllow = bits(d["allowBefore"]), wasDeny = bits(d["denyBefore"]);
+        if (action == QLatin1String("overwrite.set")) {
+            const quint64 allow = bits(d["allow"]), deny = bits(d["deny"]);
+            addPermissions(lines, "audit.detail.nowAllowed", allow & ~wasAllow);
+            addPermissions(lines, "audit.detail.nowDenied", deny & ~wasDeny);
+            addPermissions(lines, "audit.detail.noLongerAllowed", wasAllow & ~allow);
+            addPermissions(lines, "audit.detail.noLongerDenied", wasDeny & ~deny);
+        } else {
+            addPermissions(lines, "audit.detail.hadAllowed", wasAllow);
+            addPermissions(lines, "audit.detail.hadDenied", wasDeny);
+        }
+    } else if (action == QLatin1String("role.create")) {
+        const quint64 granted = bits(d["permissions"]);
+        if (granted) addPermissions(lines, "audit.detail.permissions", granted);
+        else lines << tr("audit.detail.noPermissions");
+    } else if (action == QLatin1String("role.update")) {
+        const QJsonObject name = d["name"].toObject();
+        if (!name.isEmpty()) lines << tr("audit.detail.renamed").arg(clean(name["from"].toString()), clean(name["to"].toString()));
+        const QJsonObject perms = d["permissions"].toObject();
+        addPermissions(lines, "audit.detail.permissionsGiven", bits(perms["added"]));
+        addPermissions(lines, "audit.detail.permissionsTaken", bits(perms["removed"]));
+        if (d.contains("color")) lines << tr("audit.detail.colorChanged");
+        if (d.contains("hoist")) lines << tr(d["hoist"].toBool() ? "audit.detail.nowHoisted" : "audit.detail.noLongerHoisted");
+        if (d.contains("mentionable"))
+            lines << tr(d["mentionable"].toBool() ? "audit.detail.nowMentionable" : "audit.detail.noLongerMentionable");
+    } else if (action == QLatin1String("invite.create")) {
+        if (d["hours"].toInt() > 0) lines << tr("audit.detail.validFor").arg(d["hours"].toInt());
+    } else if (action == QLatin1String("message.delete")) {
+        if (d.contains("inChannel")) lines << tr("audit.detail.channel").arg(bare(d["inChannel"].toObject(), false));
+    } else if (action == QLatin1String("message.bulk_delete")) {
+        lines << tr("audit.detail.channel").arg(bare(entry["target"].toObject(), false));
+        if (d["count"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["count"].toInt());
+    } else if (action == QLatin1String("message.bulk_move")) {
+        lines << tr("audit.detail.from").arg(bare(entry["target"].toObject(), false));
+        lines << tr("audit.detail.to").arg(bare(d["toChannel"].toObject(), false));
+        if (d["count"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["count"].toInt());
+    }
+    return lines;
+}

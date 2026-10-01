@@ -1366,6 +1366,36 @@ QLabel#inviteRowCode {
 }
 
 /* =====================
+   Audit Log
+   ===================== */
+/* One card for the list, a row inside it for each entry: who did what in
+   the bright text, the time and what changed under it in the muted. */
+QFrame#auditList {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QFrame#auditList QLabel {
+    background: transparent;
+}
+
+QFrame#auditRow {
+    background-color: @bg-base@;
+    border: 1px solid @border-subtle@;
+    border-radius: 8px;
+}
+
+QLabel#auditSummary {
+    color: @text-bright@;
+}
+
+QLabel#auditTime,
+QLabel#auditDetails {
+    color: @text-muted@;
+}
+
+/* =====================
    Recovery Details
    ===================== */
 /* Shown once: the warning in the danger colour, each kind of secret on a

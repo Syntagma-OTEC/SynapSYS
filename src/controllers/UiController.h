@@ -202,6 +202,12 @@ namespace synapsys::controller {
          */
         void onInviteCreateFailed(const QString& error);
 
+        /**
+         * @brief A page of the audit log arrived; shown in the server settings if open.
+         * @param response As the server sent it.
+         */
+        void onAuditLogReceived(const QJsonObject& response);
+
         /** @brief Pictures arrived by hash; an open member card re-reads its banner. */
         void onImagesStored();
 
@@ -293,6 +299,12 @@ namespace synapsys::controller {
          * @param hours How long it should be redeemable for.
          */
         void requestInviteCreate(int hours);
+
+        /**
+         * @brief The user asked for a page of the audit log.
+         * @param query See SocketManager::sendAuditLogRequest().
+         */
+        void requestAuditLog(const QJsonObject& query);
 
         /**
          * @brief The user asked to start a direct message.

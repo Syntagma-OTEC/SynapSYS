@@ -195,6 +195,12 @@ namespace synapsys::network {
         void sendInviteCreate(int hours);
 
         /**
+         * @brief Asks for a page of the audit log.
+         * @param query {ref, limit, group?, actorId?, before?}; see MAGIC_AUDIT_LOG_REQUEST.
+         */
+        void sendAuditLogRequest(const QJsonObject& query);
+
+        /**
          * @brief Answers the prompt raised by newServerIdentityDiscovered().
          * @param trust true to pin the key and continue, false to abort.
          */

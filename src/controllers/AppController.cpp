@@ -164,6 +164,8 @@ void AppController::connectSignals() {
             socketManager, &SocketManager::sendRoleManage);
     connect(uiController, &UiController::requestInviteCreate,
             socketManager, &SocketManager::sendInviteCreate);
+    connect(uiController, &UiController::requestAuditLog,
+            socketManager, &SocketManager::sendAuditLogRequest);
 
     // --- Channel controller wiring ------------------------------------------
     connect(channelController_, &ChannelController::typingResetRequested,

@@ -22,6 +22,7 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/ServerSettingsPage.h"
 #include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/RolesSection.h"
 #include <QClipboard>
@@ -239,7 +240,8 @@ void UiController::updateAdminAccess() {
     const bool in = session_ && session_->isAuthenticated();
     const bool any = in && (session_->can(ManageChannels) || session_->can(ManagePermissions)
                             || session_->can(KickMembers) || session_->can(BanMembers) || session_->can(DeleteAccounts)
-                            || session_->can(ManageRoles) || session_->can(ViewAccountIds) || session_->can(CreateInvites));
+                            || session_->can(ManageRoles) || session_->can(ViewAccountIds) || session_->can(CreateInvites)
+                            || session_->can(ViewAuditLog));
     serverHeader_->setSettingsVisible(any);
 
     // An open page follows the change; with nothing left to show, it closes.
@@ -262,6 +264,7 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestRoleManage, this, &UiController::requestRoleManage);
     connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
     connect(page, &ServerSettingsPage::requestInvite, this, &UiController::requestInviteCreate);
+    connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     serverSettings_ = page;
     pages_->open(page);
 }
@@ -278,6 +281,10 @@ void UiController::onInviteCreated(const QString& code, const QString& expiresAt
 
 void UiController::onInviteCreateFailed(const QString& error) {
     if (serverSettings_) serverSettings_->invites()->onInviteFailed(error);
+}
+
+void UiController::onAuditLogReceived(const QJsonObject& response) {
+    if (serverSettings_) serverSettings_->auditLog()->onPage(response);
 }
 
 void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mappings) {

@@ -2242,6 +2242,14 @@ Open it in your browser?</translation>
     <context>
         <name>RolesSection</name>
         <message>
+            <source>label.permissionViewAuditLog</source>
+            <translation>View audit log</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionViewAuditLog</source>
+            <translation>See what was done to the server, and by whom.</translation>
+        </message>
+        <message>
             <source>dialog.roles.create.button</source>
             <translation>New Role</translation>
         </message>
@@ -2804,6 +2812,10 @@ Open it in your browser?</translation>
     <context>
         <name>ServerSettingsPage</name>
         <message>
+            <source>label.navAuditLog</source>
+            <translation>Audit Log</translation>
+        </message>
+        <message>
             <source>label.navChannels</source>
             <translation>Channels</translation>
         </message>
@@ -2837,6 +2849,349 @@ Open it in your browser?</translation>
         <message>
             <source>tooltip.disconnect</source>
             <translation>Disconnect</translation>
+        </message>
+    </context>
+    <context>
+        <name>AuditLogSection</name>
+        <message>
+            <source>label.auditSomeChannel</source>
+            <translation>a channel</translation>
+        </message>
+        <message>
+            <source>label.auditSomeCategory</source>
+            <translation>a category</translation>
+        </message>
+        <message>
+            <source>label.auditConsole</source>
+            <translation>Server console</translation>
+        </message>
+        <message>
+            <source>label.auditConsoleActor</source>
+            <translation>The server console</translation>
+        </message>
+        <message>
+            <source>label.auditDeletedAccount</source>
+            <translation>A deleted account</translation>
+        </message>
+        <message>
+            <source>label.auditDeletedAccountObject</source>
+            <translation>a deleted account</translation>
+        </message>
+        <message>
+            <source>label.auditHiddenChannel</source>
+            <translation>a hidden channel</translation>
+        </message>
+        <message>
+            <source>label.auditHiddenCategory</source>
+            <translation>a hidden category</translation>
+        </message>
+        <message>
+            <source>label.auditDeletedChannel</source>
+            <translation>a deleted channel</translation>
+        </message>
+        <message>
+            <source>label.auditDeletedCategory</source>
+            <translation>a deleted category</translation>
+        </message>
+        <message>
+            <source>label.auditCategoryNamed</source>
+            <translation>the category “%1”</translation>
+        </message>
+        <message>
+            <source>label.auditDeletedNamed</source>
+            <translation>%1 (deleted)</translation>
+        </message>
+        <message>
+            <source>label.auditBareHidden</source>
+            <translation>Hidden</translation>
+        </message>
+        <message>
+            <source>label.auditBareDeleted</source>
+            <translation>Deleted</translation>
+        </message>
+        <message>
+            <source>label.auditUnknownRole</source>
+            <translation>an unknown role</translation>
+        </message>
+        <message>
+            <source>label.auditFilterAction</source>
+            <translation>Action</translation>
+        </message>
+        <message>
+            <source>label.auditFilterActor</source>
+            <translation>By</translation>
+        </message>
+        <message>
+            <source>label.auditAllActions</source>
+            <translation>All actions</translation>
+        </message>
+        <message>
+            <source>label.auditGroupMembers</source>
+            <translation>Members</translation>
+        </message>
+        <message>
+            <source>label.auditGroupRoles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>label.auditGroupChannels</source>
+            <translation>Channels</translation>
+        </message>
+        <message>
+            <source>label.auditGroupInvites</source>
+            <translation>Invites</translation>
+        </message>
+        <message>
+            <source>label.auditGroupMessages</source>
+            <translation>Messages</translation>
+        </message>
+        <message>
+            <source>label.auditAnyone</source>
+            <translation>Anyone</translation>
+        </message>
+        <message>
+            <source>label.auditLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.auditLoadFailed</source>
+            <translation>The audit log could not be loaded.</translation>
+        </message>
+        <message>
+            <source>label.auditNothingYet</source>
+            <translation>Nothing has been recorded yet.</translation>
+        </message>
+        <message>
+            <source>label.auditNothingMatches</source>
+            <translation>Nothing matches these filters.</translation>
+        </message>
+        <message>
+            <source>button.auditRefresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>button.auditLoadMore</source>
+            <translation>Load More</translation>
+        </message>
+        <message>
+            <source>audit.member.register</source>
+            <translation>%1 joined the server</translation>
+        </message>
+        <message>
+            <source>audit.member.kick</source>
+            <translation>%1 kicked %2</translation>
+        </message>
+        <message>
+            <source>audit.member.ban</source>
+            <translation>%1 banned %2</translation>
+        </message>
+        <message>
+            <source>audit.member.unban</source>
+            <translation>%1 unbanned %2</translation>
+        </message>
+        <message>
+            <source>audit.member.delete</source>
+            <translation>%1 deleted an account</translation>
+        </message>
+        <message>
+            <source>audit.member.self_delete</source>
+            <translation>An account was deleted by its holder</translation>
+        </message>
+        <message>
+            <source>audit.member.role_add</source>
+            <translation>%1 gave %2 the role %3</translation>
+        </message>
+        <message>
+            <source>audit.member.role_remove</source>
+            <translation>%1 took the role %3 from %2</translation>
+        </message>
+        <message>
+            <source>audit.member.owner</source>
+            <translation>%1 made %2 the owner of the server</translation>
+        </message>
+        <message>
+            <source>audit.member.force_password</source>
+            <translation>%1 required %2 to choose a new password</translation>
+        </message>
+        <message>
+            <source>audit.role.create</source>
+            <translation>%1 created the role %2</translation>
+        </message>
+        <message>
+            <source>audit.role.update</source>
+            <translation>%1 changed the role %2</translation>
+        </message>
+        <message>
+            <source>audit.role.delete</source>
+            <translation>%1 deleted the role %2</translation>
+        </message>
+        <message>
+            <source>audit.role.reorder</source>
+            <translation>%1 reordered the roles</translation>
+        </message>
+        <message>
+            <source>audit.category.create</source>
+            <translation>%1 created %2</translation>
+        </message>
+        <message>
+            <source>audit.category.rename</source>
+            <translation>%1 renamed %2</translation>
+        </message>
+        <message>
+            <source>audit.category.delete</source>
+            <translation>%1 deleted %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.create</source>
+            <translation>%1 created %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.rename</source>
+            <translation>%1 renamed %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.delete</source>
+            <translation>%1 deleted %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.default</source>
+            <translation>%1 made %2 the default channel</translation>
+        </message>
+        <message>
+            <source>audit.channel.move</source>
+            <translation>%1 moved %2 to another category</translation>
+        </message>
+        <message>
+            <source>audit.channel.reorder</source>
+            <translation>%1 reordered the channels</translation>
+        </message>
+        <message>
+            <source>audit.overwrite.set</source>
+            <translation>%1 changed role permissions on %2</translation>
+        </message>
+        <message>
+            <source>audit.overwrite.clear</source>
+            <translation>%1 reset role permissions on %2</translation>
+        </message>
+        <message>
+            <source>audit.invite.create</source>
+            <translation>%1 created an invite</translation>
+        </message>
+        <message>
+            <source>audit.invite.revoke</source>
+            <translation>%1 revoked an invite</translation>
+        </message>
+        <message>
+            <source>audit.message.delete</source>
+            <translation>%1 deleted a message by %2</translation>
+        </message>
+        <message>
+            <source>audit.message.bulk_delete</source>
+            <translation>%1 deleted several messages</translation>
+        </message>
+        <message>
+            <source>audit.message.bulk_move</source>
+            <translation>%1 moved several messages</translation>
+        </message>
+        <message>
+            <source>audit.unknown</source>
+            <translation>%1 did something this version does not know yet (%2)</translation>
+        </message>
+        <message>
+            <source>audit.detail.renamed</source>
+            <translation>From “%1” to “%2”</translation>
+        </message>
+        <message>
+            <source>audit.detail.category</source>
+            <translation>Category: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.channel</source>
+            <translation>Channel: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.from</source>
+            <translation>From: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.to</source>
+            <translation>To: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.channelsWithIt</source>
+            <translation>Channels deleted with it: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.role</source>
+            <translation>Role: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowAllowed</source>
+            <translation>Now allowed: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowDenied</source>
+            <translation>Now denied: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerAllowed</source>
+            <translation>No longer allowed: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerDenied</source>
+            <translation>No longer denied: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hadAllowed</source>
+            <translation>Had allowed: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hadDenied</source>
+            <translation>Had denied: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.permissions</source>
+            <translation>Permissions: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.noPermissions</source>
+            <translation>No permissions</translation>
+        </message>
+        <message>
+            <source>audit.detail.permissionsGiven</source>
+            <translation>Permissions given: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.permissionsTaken</source>
+            <translation>Permissions taken away: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.colorChanged</source>
+            <translation>Color changed</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowHoisted</source>
+            <translation>Now shown separately in the member list</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerHoisted</source>
+            <translation>No longer shown separately in the member list</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowMentionable</source>
+            <translation>Can now be mentioned</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerMentionable</source>
+            <translation>Can no longer be mentioned</translation>
+        </message>
+        <message>
+            <source>audit.detail.validFor</source>
+            <translation>Valid for %1 hours</translation>
+        </message>
+        <message>
+            <source>audit.detail.messages</source>
+            <translation>Messages: %1</translation>
         </message>
     </context>
 </TS>
