@@ -24,11 +24,15 @@ copy_deps() {
         | sed -E 's/^.*=> *//; s/ *\(0x[0-9a-fA-F]+\) *$//' \
         | { grep -viE '^[a-zA-Z]:[\\/]+windows[\\/]' || true; } \
         | while IFS= read -r dll; do
-            if [ -f "$dll" ]; then
-                cp -uv "$dll" "$DEST"
-            else
+            if [ ! -f "$dll" ]; then
                 echo "warning: dependency not found on disk, skipping: $dll" >&2
+                continue
             fi
+            # Already deployed (windeployqt put it here): nothing to copy.
+            if [ "$dll" -ef "$DEST/${dll##*[\\/]}" ]; then
+                continue
+            fi
+            cp -uv "$dll" "$DEST"
           done
 }
 

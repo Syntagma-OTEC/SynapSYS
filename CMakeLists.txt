@@ -102,7 +102,8 @@ qt_add_executable(SynapSYS_Client
 # Suppresses the console window on Windows; the WIN32_EXECUTABLE target
 # property is simply ignored on other platforms, so this is safe everywhere.
 set_target_properties(SynapSYS_Client PROPERTIES WIN32_EXECUTABLE TRUE)
-if (WIN32)
+if(WIN32)
+    # The user-facing name on Windows is SynapSYS; the CMake target keeps its name.
     set_target_properties(SynapSYS_Client PROPERTIES OUTPUT_NAME "SynapSYS")
 endif()
 
@@ -258,6 +259,10 @@ endif()
 # `windeployqt` is reachable via Wine on Linux. Wire this up as its own
 # build target rather than a POST_BUILD step so a plain `cmake --build`
 # doesn't require windeployqt to be present.
+#
+# CPack packages only what install() stages, so the DLLs the two deploy
+# targets put next to the built exe are installed from the build directory.
+# Run the ntldd-deploy target before cpack.
 # ---------------------------------------------------------------------------
 if(WIN32)
     find_program(WINDEPLOYQT_EXECUTABLE
@@ -294,6 +299,28 @@ if(WIN32)
                         "Needed to catch transitive DLLs windeployqt misses on MSYS2.")
             endif()
         endif()
+
+        # Every deployed DLL, including the plugin subfolders (platforms,
+        # multimedia, ...). Test executables and build internals are excluded.
+        install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/"
+                DESTINATION .
+                FILES_MATCHING
+                PATTERN "tst_*" EXCLUDE
+                PATTERN "CMakeFiles" EXCLUDE
+                PATTERN "_CPack_Packages" EXCLUDE
+                PATTERN "tests" EXCLUDE
+                PATTERN "third_party" EXCLUDE
+                PATTERN "Testing" EXCLUDE
+                PATTERN "*_autogen" EXCLUDE
+                PATTERN "*.dll"
+        )
+
+        # Fail loudly if the deploy targets were not run before cpack.
+        install(CODE "
+            if(NOT EXISTS \"${CMAKE_CURRENT_BINARY_DIR}/platforms/qwindows.dll\")
+                message(FATAL_ERROR \"Deployment missing: build the ntldd-deploy target before running cpack\")
+            endif()
+        ")
     else()
         message(STATUS "windeployqt not found - 'windeployqt' target unavailable. "
                 "Run it manually from the Qt kit's bin/ dir after building.")
