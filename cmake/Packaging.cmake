@@ -36,7 +36,14 @@ if(WIN32)
     set(CPACK_NSIS_CREATE_ICONS_EXTRA
             "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\${PROJECT_NAME}.lnk' '$INSTDIR\\\\${PROJECT_NAME}.exe'"
     )
-    set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/assets/icon.png")
+
+    set(_synapsys_win_icon "${CMAKE_SOURCE_DIR}/packaging/windows/synapsys.ico")
+    if (EXISTS "{_synapsys_win_icon}")
+        set(CPACK_NSIS_MUI_ICON    "{_synapsys_win_icon}")
+        set(CPACK_NSIS_MUI_UNIICON "{_synapsys_win_icon}")
+    else()
+        message(STATUS "No ${_synapsys_win_icon}: installer will use the default NSIS icon.")
+    endif()
 elseif(APPLE)
     set(CPACK_GENERATOR "DragNDrop")
 else()
