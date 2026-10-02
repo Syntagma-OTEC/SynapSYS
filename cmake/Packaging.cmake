@@ -27,14 +27,16 @@ endif()
 set(CPACK_STRIP_FILES TRUE)
 
 if(WIN32)
+    set(CPACK_PACKAGE_NAME "SynapSYS")
+    set(CPACK_PACKAGE_INSTALL_DIRECTORY "SynapSYS")
     set(CPACK_GENERATOR "NSIS;ZIP")
     set(CPACK_NSIS_MODIFY_PATH OFF)
     set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-    set(CPACK_NSIS_PACKAGE_NAME "${PROJECT_NAME}")
-    set(CPACK_NSIS_DISPLAY_NAME "${PROJECT_NAME}")
+    set(CPACK_NSIS_PACKAGE_NAME "SynapSYS")
+    set(CPACK_NSIS_DISPLAY_NAME "SynapSYSs")
     set(CPACK_NSIS_EXECUTABLES_DIRECTORY ".")
     set(CPACK_NSIS_CREATE_ICONS_EXTRA
-            "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\${PROJECT_NAME}.lnk' '$INSTDIR\\\\${PROJECT_NAME}.exe'"
+            "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\SynapSYS.lnk' '$INSTDIR\\\\SynapSYS.exe'"
     )
 
     set(_synapsys_win_icon "${CMAKE_SOURCE_DIR}/packaging/windows/synapsys.ico")

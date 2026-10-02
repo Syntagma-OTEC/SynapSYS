@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Copies the full recursive DLL dependency closure of $1 into $2,
-# skipping DLLs that live under C:\Windows (always present on target).
+# Copies the full recursive DLL dependency closure of $1 into $2, including
+# the dependencies of every plugin DLL already deployed under $2 (windeployqt
+# puts those in subfolders). Skips DLLs that live under C:\Windows (always
+# present on target).
 set -euo pipefail
 
 EXE="$1"
@@ -12,15 +14,37 @@ if ! command -v ntldd >/dev/null 2>&1; then
     exit 1
 fi
 
-ntldd -R "$EXE" \
-    | grep '=>' \
-    | grep -v 'not found' \
-    | sed -E 's/^.*=> *//; s/ *\(0x[0-9a-fA-F]+\) *$//' \
-    | grep -viE '^[a-zA-Z]:[\\/]+windows[\\/]' \
-    | while IFS= read -r dll; do
-        if [ -f "$dll" ]; then
-            cp -uv "$dll" "$DEST"
-        else
-            echo "warning: dependency not found on disk, skipping: $dll" >&2
-        fi
-      done
+# Copies the dependencies of one binary into $DEST. The greps are wrapped so
+# that "no match" does not trip pipefail.
+copy_deps() {
+    local target="$1"
+    ntldd -R "$target" \
+        | { grep '=>' || true; } \
+        | { grep -v 'not found' || true; } \
+        | sed -E 's/^.*=> *//; s/ *\(0x[0-9a-fA-F]+\) *$//' \
+        | { grep -viE '^[a-zA-Z]:[\\/]+windows[\\/]' || true; } \
+        | while IFS= read -r dll; do
+            if [ -f "$dll" ]; then
+                cp -uv "$dll" "$DEST"
+            else
+                echo "warning: dependency not found on disk, skipping: $dll" >&2
+            fi
+          done
+}
+
+count_dlls() {
+    find "$DEST" -type f -iname '*.dll' | wc -l
+}
+
+copy_deps "$EXE"
+
+# A copied DLL can itself pull in more DLLs, and plugins sit in subfolders,
+# so rescan everything under $DEST until a pass adds nothing.
+for _ in 1 2 3 4 5 6 7 8; do
+    before="$(count_dlls)"
+    while IFS= read -r -d '' bin; do
+        copy_deps "$bin"
+    done < <(find "$DEST" -type f -iname '*.dll' -print0)
+    after="$(count_dlls)"
+    [ "$before" -eq "$after" ] && break
+done

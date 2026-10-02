@@ -102,6 +102,9 @@ qt_add_executable(SynapSYS_Client
 # Suppresses the console window on Windows; the WIN32_EXECUTABLE target
 # property is simply ignored on other platforms, so this is safe everywhere.
 set_target_properties(SynapSYS_Client PROPERTIES WIN32_EXECUTABLE TRUE)
+if (WIN32)
+    set_target_properties(SynapSYS_Client PROPERTIES OUTPUT_NAME "SynapSYS")
+endif()
 
 target_include_directories(SynapSYS_Client PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
