@@ -57,6 +57,9 @@
       </item>
       <item>
        <widget class="QListView" name="serverListView">
+        <property name="contextMenuPolicy">
+         <enum>Qt::ContextMenuPolicy::CustomContextMenu</enum>
+        </property>
        </widget>
       </item>
       <item>
