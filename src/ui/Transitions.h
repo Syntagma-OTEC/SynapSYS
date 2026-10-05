@@ -1,5 +1,5 @@
 /**
- * @file Transitions.h
+* @file Transitions.h
  * @brief Softens the window changing what it shows.
  * @author SashexSRB
  *
@@ -10,6 +10,9 @@
 
 #pragma once
 
+#include <QPixmap>
+#include <QPointer>
+
 class QWidget;
 
 namespace synapsys::ui {
@@ -18,13 +21,40 @@ namespace synapsys::ui {
     inline constexpr int kCrossFadeMs = 180;
 
     /**
-     * @brief Covers @p host with a picture of how it looks now, and fades the picture away.
+     * @class CrossFade
+     * @brief Fades a widget from how it looked when this was made to how it looks when this goes.
      *
-     * Call it just before changing what @p host shows. Nothing happens for
-     * a host that is not on screen. The cover takes no input.
+     * Made just before the widget changes what it shows, it takes a picture;
+     * gone just after, it lays the picture over the new content and fades it
+     * away. The picture goes on top only then, after the change, because a
+     * stacked widget raises the page it switches to above everything else in
+     * it. Nothing happens for a widget that is not on screen, or when nothing
+     * changed. The cover takes no input.
      *
-     * @param host The widget whose content is about to change.
-     * @param ms How long the fade takes.
+     * @code
+     *     {
+     *         CrossFade fade(stack);
+     *         stack->setCurrentWidget(next);
+     *     }
+     * @endcode
      */
-    void crossFade(QWidget* host, int ms = kCrossFadeMs);
+    class CrossFade {
+    public:
+        /**
+         * @param host The widget whose content is about to change.
+         * @param ms How long the fade takes.
+         */
+        explicit CrossFade(QWidget* host, int ms = kCrossFadeMs);
+
+        /** @brief Starts the fade over whatever @p host now shows. */
+        ~CrossFade();
+
+        CrossFade(const CrossFade&) = delete;
+        CrossFade& operator=(const CrossFade&) = delete;
+
+    private:
+        QPointer<QWidget> host_;
+        QPixmap           before_;
+        int               ms_;
+    };
 }
