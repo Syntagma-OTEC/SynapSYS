@@ -1200,6 +1200,11 @@ void SocketManager::sendDmMailboxPreference(bool enabled) {
     sendSecureRequest(MAGIC_DM_MAILBOX_PREF_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendPresence(const QJsonObject& fields) {
+    if (!isConnected() || !sessionReady) return;
+    sendSecureRequest(MAGIC_PRESENCE_SET, QJsonDocument(fields).toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
                                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral) {
     if (!isConnected()) return;

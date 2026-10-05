@@ -226,6 +226,9 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
         target_link_libraries(tst_clientflows PRIVATE Qt6::DBus)
         target_compile_definitions(tst_clientflows PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
     endif()
+    if(APPLE)
+        target_link_libraries(tst_clientflows PRIVATE "-framework ApplicationServices")
+    endif()
     set_tests_properties(tst_clientflows PROPERTIES TIMEOUT 300)
 else()
     message(STATUS "Qt6 Network/Sql not found - skipping the protocol integration test")
@@ -253,3 +256,4 @@ synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only
+synapsys_add_test(tst_presence)        # header-only

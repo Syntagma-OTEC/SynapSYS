@@ -26,6 +26,7 @@
 
 #include "src/model/User.h"
 #include "src/model/Message.h"
+#include "src/model/Presence.h"
 #include "src/model/Role.h"
 
 #include <optional>
@@ -93,6 +94,34 @@ public:
      * @param user The account now logged in.
      */
     void setUser(const model::User& user);
+
+    // --- Presence ---------------------------------------------------------------
+
+    /** @return The presence the account chose; see Presence.h. */
+    model::Presence presenceChoice() const { return presenceChoice_; }
+
+    /** @return Whether this device has been left alone for model::kIdleAfterSeconds. */
+    bool isAway() const { return away_; }
+
+    /**
+     * @brief What this session shows of itself, as the account sees it.
+     * @return The choice; Idle for Online while away.
+     */
+    model::Presence shownPresence() const {
+        return presenceChoice_ == model::Presence::Online && away_ ? model::Presence::Idle : presenceChoice_;
+    }
+
+    /**
+     * @brief Notes the presence the account chose, and emits @ref presenceChanged.
+     * @param choice The choice, as the server keeps it.
+     */
+    void setPresenceChoice(model::Presence choice);
+
+    /**
+     * @brief Notes whether this device has been left alone, and emits @ref presenceChanged.
+     * @param away true once it has.
+     */
+    void setAway(bool away);
 
     // --- Channel navigation ---------------------------------------------------
 
@@ -378,6 +407,9 @@ signals:
     /** @brief What the account may do, server-wide or per channel, may have changed. */
     void permissionsChanged();
 
+    /** @brief The presence chosen, or whether this device is away, changed. */
+    void presenceChanged();
+
     /** @brief The session was reset; everything is logged out. */
     void cleared();
 
@@ -387,6 +419,12 @@ private:
 
     /** @brief True between setUser() and clear(). */
     bool        authenticated_ = false;
+
+    /** @brief See presenceChoice(). */
+    model::Presence presenceChoice_ = model::Presence::Online;
+
+    /** @brief See isAway(). */
+    bool away_ = false;
 
     /** @brief The channel on screen, 0 for none. */
     quint64 currentChannelId_ = 0;

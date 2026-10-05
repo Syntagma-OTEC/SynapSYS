@@ -67,8 +67,12 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     return Reason::None;
 }
 
+bool NotificationController::held() const {
+    return session_->presenceChoice() == model::Presence::DoNotDisturb;
+}
+
 void NotificationController::onChannelMessageArrived(const model::Message& message) {
-    if (!Prefs::enabled() || inFront()) return;
+    if (!Prefs::enabled() || inFront() || held()) return;
 
     QString plaintext;
     quint64 roleId = 0;
@@ -100,7 +104,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
 }
 
 void NotificationController::onDirectMessageArrived(const QString& fromUserId, const QString& displayName) {
-    if (!Prefs::enabled() || !Prefs::directMessages() || inFront()) return;
+    if (!Prefs::enabled() || !Prefs::directMessages() || inFront() || held()) return;
     // Never the text: a notification leaves the encryption and the desktop may keep it.
     notifier_->notify(kDmKey + fromUserId, displayName,
                       QCoreApplication::translate("NotificationController", "label.notificationDirectMessage"));

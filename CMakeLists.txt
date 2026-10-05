@@ -136,6 +136,10 @@ endif()
 if(WIN32)
     target_link_libraries(SynapSYS_Client PRIVATE crypt32)
 endif()
+# How long the computer has gone untouched, for presence; see SystemIdle.cpp.
+if(APPLE)
+    target_link_libraries(SynapSYS_Client PRIVATE "-framework ApplicationServices")
+endif()
 
 include(GNUInstallDirs)
 

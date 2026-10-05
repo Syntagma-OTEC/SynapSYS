@@ -108,7 +108,7 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     item->setData(QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate), CreatedAtRole);
 
     // Roles group only who is there to see; everyone else is simply offline.
-    (status == UserStatus::Online ? groupFor(held) : offline_)->appendRow(item);
+    (isPresent(status) ? groupFor(held) : offline_)->appendRow(item);
 }
 
 void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
@@ -117,8 +117,12 @@ void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
         rows.append(category->takeRow(0).first());
 
     std::sort(rows.begin(), rows.end(), [](QStandardItem* a, QStandardItem* b) {
-        int sa = a->data(StatusRole).toInt();
-        int sb = b->data(StatusRole).toInt();
+        // Idle and Do Not Disturb are among the present, not after them.
+        auto rank = [](QStandardItem* i) {
+            const auto s = static_cast<UserStatus>(i->data(StatusRole).toInt());
+            return isPresent(s) ? 0 : s == UserStatus::Offline ? 1 : 2;
+        };
+        const int sa = rank(a), sb = rank(b);
         if (sa != sb) return sa < sb;
         return a->data(UsernameRole).toString().compare(b->data(UsernameRole).toString(), Qt::CaseInsensitive) < 0;
     });
@@ -141,7 +145,11 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (const auto& v : obj["activeUsers"].toArray()) {
         if (!v.isObject()) continue;
-        addUserRow(v.toObject(), UserStatus::Online);
+        const QJsonObject u = v.toObject();
+        const QString presence = u["presence"].toString();
+        addUserRow(u, presence == QLatin1String("idle") ? UserStatus::Idle
+                    : presence == QLatin1String("dnd")  ? UserStatus::DoNotDisturb
+                                                        : UserStatus::Online);
     }
 
     for (const auto& v : obj["inactiveUsers"].toArray()) {

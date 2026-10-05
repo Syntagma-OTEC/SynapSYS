@@ -10,6 +10,7 @@
 #include "src/network/GifFavorites.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/elements/Sidebar/PresenceMenu.h"
 #include "ui_chatPage.h"
 #include "ui_loginPage.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
@@ -231,6 +232,15 @@ void UiController::setSession(session::ClientSession* session) {
     connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::userChanged, selfPanel_, &SelfPanel::setUser);
+    // What the account shows of itself, at the foot of the column, and the way to change it.
+    connect(session_, &session::ClientSession::presenceChanged, this, [this] {
+        selfPanel_->setPresence(session_->shownPresence());
+    });
+    connect(selfPanel_, &SelfPanel::presenceMenuRequested, this, [this](const QPoint& at) {
+        if (!session_->isAuthenticated()) return;
+        PresenceMenu::popUp(selfPanel_, at, session_->presenceChoice(),
+                            [this](model::Presence p) { emit presenceChosen(p); });
+    });
     // The open channel is marked in the list; a conversation, or none, marks nothing.
     connect(session_, &session::ClientSession::currentChannelChanged,
             ui->channelTree, &ChannelTreeView::setActiveChannelId);
@@ -250,6 +260,7 @@ MemberCard* UiController::memberCard() {
         memberCard_ = new MemberCard(session_, mainWindow);
         connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
+        connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
     }
     return memberCard_;
 }
@@ -266,7 +277,7 @@ void UiController::showOwnCard(const QRect& anchor) {
     info.customStatus = me.customStatus();
     info.roles        = me.roles();
     info.createdAt    = me.createdAt();
-    info.online       = true;
+    info.mark         = PresenceMenu::markFor(session_->shownPresence());
     memberCard()->showFor(info, anchor, MemberCard::Placement::Above);
 }
 
@@ -359,7 +370,7 @@ void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRec
     info.roles        = index.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>();
     info.createdAt    = index.data(UsersTreeModel::CreatedAtRole).toDateTime();
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
-    info.online = status == UsersTreeModel::UserStatus::Online;
+    info.mark   = UsersTreeModel::markFor(status);
     info.banned = status == UsersTreeModel::UserStatus::Banned;
     memberCard()->showFor(info, rowRect);
 }

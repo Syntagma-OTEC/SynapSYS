@@ -42,10 +42,10 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     // Someone not connected steps back, and comes forward again when pointed at.
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     const bool hovered = option.state & QStyle::State_MouseOver;
-    if (status != UsersTreeModel::UserStatus::Online && !hovered) painter->setOpacity(kOfflineOpacity);
+    if (!UsersTreeModel::isPresent(status) && !hovered) painter->setOpacity(kOfflineOpacity);
 
     const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
-    PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette), statusColor(index),
+    PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette), UsersTreeModel::markFor(status),
                           host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
 
     // The name, and under it the member's status if they set one; a name on
@@ -149,12 +149,4 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
     return pix;
 }
 
-QColor UsersItemDelegate::statusColor(const QModelIndex& index) const {
-    auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
-    switch (status) {
-        case UsersTreeModel::UserStatus::Online:  return PresenceAvatar::online();
-        case UsersTreeModel::UserStatus::Banned:  return PresenceAvatar::banned();
-        case UsersTreeModel::UserStatus::Offline: break; // no dot: the fade says it
-    }
-    return {};
-}
+

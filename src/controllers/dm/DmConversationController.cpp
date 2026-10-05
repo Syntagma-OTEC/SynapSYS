@@ -147,7 +147,7 @@ DmConversationController::PeerPresence DmConversationController::presenceForUser
 
             result.found = true;
             auto status = static_cast<UsersTreeModel::UserStatus>(userItem->data(UsersTreeModel::StatusRole).toInt());
-            result.online = (status == UsersTreeModel::UserStatus::Online);
+            result.online = UsersTreeModel::isPresent(status);
             result.mailboxEnabled = userItem->data(UsersTreeModel::MailboxEnabledRole).toBool();
             return result;
         }

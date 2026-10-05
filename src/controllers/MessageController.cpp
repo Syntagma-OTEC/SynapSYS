@@ -233,6 +233,8 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
                 emit rolesReceived(obj["roles"].toArray());
+                // Before the login itself too, so nothing shows the wrong presence first.
+                emit presenceChoiceReceived(obj["presence"].toString());
                 emit loginSuccessful(user);
 
                 if (obj.contains("channels") && obj["channels"].isArray()) {
@@ -882,6 +884,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_ROLE_MANAGE_RESPONSE:        handleRoleManageResponse(obj); break;
     case MAGIC_INVITE_CREATE_RESPONSE:      handleInviteCreateResponse(obj); break;
     case MAGIC_AUDIT_LOG_RESPONSE:          emit auditLogReceived(obj); break;
+    case MAGIC_PRESENCE_CHOICE:             emit presenceChoiceReceived(obj["choice"].toString()); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
 }

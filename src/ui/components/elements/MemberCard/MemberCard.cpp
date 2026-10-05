@@ -18,6 +18,7 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
         emit sendMessageRequested(userId, username);
         hide();
     });
+    connect(view_, &MemberCardView::presenceChosen, this, &MemberCard::presenceChosen);
     connect(view_, &MemberCardView::editProfileRequested, this, [this] {
         emit editProfileRequested();
         hide();

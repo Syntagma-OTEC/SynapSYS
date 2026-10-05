@@ -8,7 +8,7 @@
  * to them with a mention, or carry an @everyone or @here their author was
  * allowed to use. Direct messages notify by who sent them and never by what
  * they say, since a notification is kept by the desktop, outside the
- * encryption.
+ * encryption. Under Do Not Disturb none are shown; the badges still count.
  */
 
 #pragma once
@@ -84,6 +84,9 @@ namespace synapsys::controller {
         void onActivated(const QString& key);
 
     private:
+        /** @return Whether the account chose Do Not Disturb, which holds every notification. */
+        bool held() const;
+
         /** @brief What a channel message is to the user. */
         enum class Reason { None, Mention, Reply, Role, Everyone };
 

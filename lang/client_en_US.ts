@@ -2860,10 +2860,6 @@ Open it in your mail app?</translation>
     <context>
         <name>SelfPanel</name>
         <message>
-            <source>label.presenceOnline</source>
-            <translation>Online</translation>
-        </message>
-        <message>
             <source>tooltip.selfPanelSettings</source>
             <translation>User Settings</translation>
         </message>
@@ -3452,6 +3448,41 @@ Open it in your mail app?</translation>
         <message>
             <source>label.quickSwitcherHint</source>
             <translation>↑ ↓ to move, Return to go, Esc to close. Start with # for channels only, @ for conversations only.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PresenceMenu</name>
+        <message>
+            <source>label.presenceOnline</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>label.presenceIdle</source>
+            <translation>Idle</translation>
+        </message>
+        <message>
+            <source>label.presenceDoNotDisturb</source>
+            <translation>Do Not Disturb</translation>
+        </message>
+        <message>
+            <source>label.presenceInvisible</source>
+            <translation>Invisible</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceOnline</source>
+            <translation>Shown as online, and as idle once you have been away for five minutes</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceIdle</source>
+            <translation>Shown as away, whether you are or not</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceDoNotDisturb</source>
+            <translation>Shown as busy, and no desktop notifications until you change it</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceInvisible</source>
+            <translation>Shown as offline, while you can still use everything</translation>
         </message>
     </context>
 </TS>

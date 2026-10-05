@@ -5,6 +5,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/components/elements/Sidebar/PresenceMenu.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
@@ -206,9 +207,18 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     edit_ = new QPushButton(tr("button.editProfile"), this);
     edit_->setProperty("class", "primary");
     edit_->setCursor(Qt::PointingHandCursor);
+    presence_ = new QPushButton(this);
+    presence_->setObjectName("memberCardPresence");
+    presence_->setCursor(Qt::PointingHandCursor);
     v->addSpacing(2);
     v->addWidget(message_);
+    v->addWidget(presence_);
     v->addWidget(edit_);
+    connect(presence_, &QPushButton::clicked, this, [this] {
+        PresenceMenu::popUp(this, presence_->mapToGlobal(QPoint(0, presence_->height())), session_->presenceChoice(),
+                            [this](synapsys::model::Presence p) { emit presenceChosen(p); });
+    });
+    connect(session_, &synapsys::session::ClientSession::presenceChanged, this, &MemberCardView::refreshOwnPresence);
     connect(message_, &QPushButton::clicked, this, [this] {
         emit sendMessageRequested(QString::number(info_.userId), info_.username);
     });
@@ -300,8 +310,20 @@ void MemberCardView::setInfo(const Info& info) {
     since_->setVisible(info_.createdAt.isValid());
 
     updateButtons();
+    refreshOwnPresence();
     refreshImages();
     adjustSize();
+}
+
+void MemberCardView::refreshOwnPresence() {
+    const bool self = info_.userId != 0 && static_cast<qint64>(info_.userId) == session_->user().userId();
+    if (!self) return;
+    const synapsys::model::Presence shown = session_->shownPresence();
+    info_.mark = PresenceMenu::markFor(shown);
+    presence_->setIcon(PresenceMenu::icon(shown, 14, devicePixelRatioF()));
+    presence_->setText(PresenceMenu::label(shown));
+    presence_->setToolTip(PresenceMenu::description(session_->presenceChoice()));
+    update();
 }
 
 void MemberCardView::setBannerOverride(const QPixmap& banner, const QByteArray& gif) {
@@ -378,6 +400,7 @@ void MemberCardView::updateButtons() {
     const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
     message_->setVisible(actionsEnabled_ && !self && !info_.banned && info_.userId != 0);
     edit_->setVisible(actionsEnabled_ && self && info_.userId != 0);
+    presence_->setVisible(actionsEnabled_ && self && info_.userId != 0);
 }
 
 void MemberCardView::paintEvent(QPaintEvent* event) {
@@ -434,14 +457,19 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
         p.restore();
     }
 
-    // Presence, set into the avatar's corner on a ring of the card colour.
-    const QColor presence = info_.banned ? QColor(0xe2, 0x4b, 0x4a) : info_.online ? QColor(0x3b, 0xa5, 0x5d) : QColor(0x80, 0x84, 0x8e);
+    // Presence, set into the avatar's corner on a ring of the card colour;
+    // grey for someone not connected.
+    const PresenceAvatar::Mark mark = info_.banned ? PresenceAvatar::Mark::Banned : info_.mark;
     const qreal corner = kAvatar * 0.853;   // where a 45 degree line leaves the circle
     const QRectF dot(avatarRect.left() + corner - kDot / 2.0, avatarRect.top() + corner - kDot / 2.0, kDot, kDot);
     p.setBrush(cardColour);
     p.drawEllipse(dot.adjusted(-4, -4, 4, 4));
-    p.setBrush(presence);
-    p.drawEllipse(dot);
+    if (mark == PresenceAvatar::Mark::None) {
+        p.setBrush(PresenceAvatar::offline());
+        p.drawEllipse(dot);
+    } else {
+        PresenceAvatar::drawMark(&p, dot, mark, false, cardColour);
+    }
 
     // The status as a thought bubble: two small circles rising from the
     // avatar, then the bubble with the text in it.

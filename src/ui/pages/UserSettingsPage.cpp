@@ -199,7 +199,7 @@ void UserSettingsPage::seedPreview() {
     info.customStatus = currentUser.customStatus();
     info.roles        = currentUser.roles();
     info.createdAt    = currentUser.createdAt();
-    info.online       = true;
+    info.mark         = PresenceAvatar::Mark::Online;
     preview_->setActionsEnabled(false);
     preview_->setInfo(info);
 }

@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "src/ui/components/delegates/PresenceAvatar.h"
 #include <QColor>
 #include <QStandardItemModel>
 #include <QJsonObject>
@@ -42,10 +43,37 @@ public:
 
     /** @brief How a user is shown in the tree. */
     enum class UserStatus {
-        Online = 0,  ///< Connected.
-        Offline = 1, ///< Not connected.
-        Banned = 2   ///< Banned or deactivated.
+        Online = 0,       ///< Connected.
+        Offline = 1,      ///< Not connected, or not showing it.
+        Banned = 2,       ///< Banned or deactivated.
+        Idle = 3,         ///< Connected, and away.
+        DoNotDisturb = 4  ///< Connected, with notifications held.
     };
+
+    /**
+     * @brief Whether a status is someone connected: Online, Idle or Do Not Disturb.
+     * @param status The status.
+     * @return true for the three listed with those online.
+     */
+    static bool isPresent(UserStatus status) {
+        return status == UserStatus::Online || status == UserStatus::Idle || status == UserStatus::DoNotDisturb;
+    }
+
+    /**
+     * @brief The mark a status puts in the corner of a picture.
+     * @param status The status.
+     * @return The mark; none for someone offline, whose row fades instead.
+     */
+    static PresenceAvatar::Mark markFor(UserStatus status) {
+        switch (status) {
+            case UserStatus::Online:       return PresenceAvatar::Mark::Online;
+            case UserStatus::Idle:         return PresenceAvatar::Mark::Idle;
+            case UserStatus::DoNotDisturb: return PresenceAvatar::Mark::DoNotDisturb;
+            case UserStatus::Banned:       return PresenceAvatar::Mark::Banned;
+            case UserStatus::Offline:      break;
+        }
+        return PresenceAvatar::Mark::None;
+    }
 
     /**
      * @brief Builds the model with only the members group.

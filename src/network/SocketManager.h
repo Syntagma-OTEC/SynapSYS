@@ -342,6 +342,12 @@ namespace synapsys::network {
         void sendDmMailboxPreference(bool enabled);
 
         /**
+         * @brief Tells the server what this account shows of itself; see Presence.h.
+         * @param fields {choice} for a presence chosen, {away} for this device being left alone or not.
+         */
+        void sendPresence(const QJsonObject& fields);
+
+        /**
          * @brief Asks another user to open a DM session.
          * @param toUserId The user to ask.
          * @param ephemeralPublicKey Our X3DH ephemeral key.

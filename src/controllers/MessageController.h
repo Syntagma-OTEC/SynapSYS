@@ -162,6 +162,12 @@ namespace synapsys::controller {
         void loginSuccessful(const User& user);
 
         /**
+         * @brief The server said which presence the account chose: at login, or after any session changed it.
+         * @param choice As the protocol names it; see Presence.h.
+         */
+        void presenceChoiceReceived(const QString& choice);
+
+        /**
          * @brief Whether the server just logged into searches GIFs.
          * @param available true when it has a KLIPY key.
          */

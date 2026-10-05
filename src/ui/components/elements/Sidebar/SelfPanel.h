@@ -6,12 +6,15 @@
  * The logged-in account at the foot of the left column: the account's
  * picture with its presence set into it, its name, and its custom status,
  * or the presence in words when there is none. A click opens the account's
- * own card. A gear at its right end opens the user settings.
+ * own card, a right click the choice of presence. A gear at its right end
+ * opens the user settings.
  */
 
 #pragma once
 
 #include <QWidget>
+
+#include "src/model/Presence.h"
 
 class QToolButton;
 
@@ -36,6 +39,12 @@ public:
      */
     void setUser(const synapsys::model::User& user);
 
+    /**
+     * @brief Shows what the account shows of itself.
+     * @param presence See ClientSession::shownPresence().
+     */
+    void setPresence(synapsys::model::Presence presence);
+
     /** @return The height one line of name and one of status need, at the column's width. */
     QSize sizeHint() const override;
 
@@ -48,6 +57,12 @@ signals:
 
     /** @brief The settings button was clicked. */
     void settingsRequested();
+
+    /**
+     * @brief The panel was right-clicked, for the choice of presence.
+     * @param globalPos Where, for the menu to open at.
+     */
+    void presenceMenuRequested(const QPoint& globalPos);
 
 protected:
     /** @brief Paints the picture, the name and the status. */
@@ -65,6 +80,9 @@ protected:
     /** @brief Stops lighting it up. */
     void leaveEvent(QEvent* event) override;
 
+    /** @brief A right click asks for the choice of presence. */
+    void contextMenuEvent(QContextMenuEvent* event) override;
+
     /** @brief Re-reads the presence text and the button's tooltip after a language switch. */
     void changeEvent(QEvent* event) override;
 
@@ -81,6 +99,7 @@ private:
     QString name_;
     QString avatar_;
     QString status_;
+    synapsys::model::Presence presence_ = synapsys::model::Presence::Online;
     bool hovered_ = false;
     bool pressed_ = false;
 };

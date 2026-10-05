@@ -59,6 +59,7 @@ AppController::AppController(
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
     notificationController_ = new NotificationController(mainWindow, uiController, messageController, session_, this);
+    presenceController_     = new PresenceController(messageController, socketManager, session_, this);
 
     dmIdentityController_ = new DmIdentityController(session_, messageController, socketManager, this);
     dmSessionController_  = new DmSessionController(session_, messageController, uiController, socketManager,
@@ -263,6 +264,8 @@ void AppController::connectSignals() {
     typingController_->connectSignals();
     channelUnreadController_->connectSignals();
     notificationController_->connectSignals();
+    presenceController_->connectSignals();
+    connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
     composerController_->connectSignals();
 
     dmIdentityController_->connectSignals();

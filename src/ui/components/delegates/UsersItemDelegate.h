@@ -63,11 +63,4 @@ private:
      */
     QPixmap avatarFor(const QModelIndex& index, int diameter,
                       const QPalette& palette) const;
-
-    /**
-     * @brief The colour of one row's presence dot.
-     * @param index The row to look at.
-     * @return Green when connected, red when banned; invalid, for no dot, when offline.
-     */
-    QColor statusColor(const QModelIndex& index) const;
 };

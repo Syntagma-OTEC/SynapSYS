@@ -60,6 +60,12 @@ signals:
     /** @brief The user asked, from their own card, to edit their profile. */
     void editProfileRequested();
 
+    /**
+     * @brief The user chose a presence, from their own card.
+     * @param presence The choice.
+     */
+    void presenceChosen(synapsys::model::Presence presence);
+
 private:
     /** @brief The card itself. */
     MemberCardView* view_;

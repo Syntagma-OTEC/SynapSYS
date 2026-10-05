@@ -5,7 +5,9 @@
 #include "src/ui/components/delegates/PresenceAvatar.h"
 #include "src/utils/AvatarCache.h"
 #include "PanelButton.h"
+#include "PresenceMenu.h"
 
+#include <QContextMenuEvent>
 #include <QEnterEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -57,6 +59,17 @@ void SelfPanel::setUser(const synapsys::model::User& user) {
     update();
 }
 
+void SelfPanel::setPresence(synapsys::model::Presence presence) {
+    if (presence_ == presence) return;
+    presence_ = presence;
+    update();
+}
+
+void SelfPanel::contextMenuEvent(QContextMenuEvent* event) {
+    emit presenceMenuRequested(event->globalPos());
+    event->accept();
+}
+
 QSize SelfPanel::sizeHint() const {
     return QSize(200, kHeight);
 }
@@ -78,7 +91,7 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
 
     const QRect avatarRect(kPad, (height() - kAvatar) / 2, kAvatar, kAvatar);
     PresenceAvatar::paint(&p, avatarRect, MemberItemDelegate::avatarFor(name_, avatar_, kAvatar, QColor(), QColor()),
-                          PresenceAvatar::online(), devicePixelRatioF());
+                          PresenceMenu::markFor(presence_), devicePixelRatioF());
 
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);
@@ -87,8 +100,8 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
     statusFont.setPointSizeF(std::max(7.0, font().pointSizeF() * 0.85));
     const QFontMetrics sfm(statusFont);
 
-    // Someone logged in is connected; with no status of their own, that is what the line says.
-    const QString second = status_.isEmpty() ? tr("label.presenceOnline") : status_;
+    // With no status of their own, the line says what they show.
+    const QString second = status_.isEmpty() ? PresenceMenu::label(presence_) : status_;
     const int textX = avatarRect.right() + 10;
     // Up to the button, not under it.
     const int textW = std::max(0, settings_->x() - 6 - textX);

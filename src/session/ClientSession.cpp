@@ -128,9 +128,23 @@ void ClientSession::clearPendingOutgoingDmMode(const QString& peerUserId) {
     pendingOutgoingDmMode_.remove(peerUserId);
 }
 
+void ClientSession::setPresenceChoice(model::Presence choice) {
+    if (presenceChoice_ == choice) return;
+    presenceChoice_ = choice;
+    emit presenceChanged();
+}
+
+void ClientSession::setAway(bool away) {
+    if (away_ == away) return;
+    away_ = away;
+    emit presenceChanged();
+}
+
 void ClientSession::clear() {
     user_             = model::User{};
     authenticated_    = false;
+    presenceChoice_   = model::Presence::Online;
+    away_             = false;
     currentChannelId_ = 0;
     currentDmPeerId_.clear();
 

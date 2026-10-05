@@ -24,6 +24,7 @@
 #include <QPointer>
 #include <QStackedWidget>
 #include <QStandardItemModel>
+#include "src/model/Presence.h"
 #include "src/model/User.h"
 #include "src/ui/components/elements/MemberCard/MemberCard.h"
 #include "src/ui/components/models/AdminUserModel.h"
@@ -319,6 +320,12 @@ namespace synapsys::controller {
          * @param username Their display name.
          */
         void requestStartDm(const QString& userId, const QString& username);
+
+        /**
+         * @brief The user chose a presence, from the account panel or their own card.
+         * @param presence The choice.
+         */
+        void presenceChosen(synapsys::model::Presence presence);
 
         /**
          * @brief The user asked to delete several messages at once.

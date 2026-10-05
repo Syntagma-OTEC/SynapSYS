@@ -31,6 +31,7 @@
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/ChannelUnreadController.h"
 #include "src/controllers/NotificationController.h"
+#include "src/controllers/PresenceController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -189,6 +190,9 @@ private:
 
     /** @brief Desktop notifications for mentions, replies and direct messages. */
     NotificationController* notificationController_ = nullptr;
+
+    /** @brief What the account shows of itself, and whether this device is away. */
+    PresenceController* presenceController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;

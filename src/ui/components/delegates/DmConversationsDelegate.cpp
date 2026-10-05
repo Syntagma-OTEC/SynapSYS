@@ -40,14 +40,11 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     const bool verified = index.data(DmConversationsModel::VerifiedRole).toBool();
     const auto presence = static_cast<UsersTreeModel::UserStatus>(index.data(DmConversationsModel::PeerPresenceRole).toInt());
 
-    const QColor dot = presence == UsersTreeModel::UserStatus::Online ? PresenceAvatar::online()
-                     : presence == UsersTreeModel::UserStatus::Banned ? PresenceAvatar::banned()
-                     : QColor();
     const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
     PresenceAvatar::paint(painter, avatarRect,
                           MemberItemDelegate::avatarFor(name, index.data(DmConversationsModel::PeerAvatarRole).toString(),
                                                         kAvatar, QColor(), QColor()),
-                          dot, host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
+                          UsersTreeModel::markFor(presence), host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
 
     QFont nameFont = option.font;
     nameFont.setWeight(unread > 0 ? QFont::Bold : QFont::Medium);

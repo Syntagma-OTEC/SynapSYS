@@ -2860,10 +2860,6 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>SelfPanel</name>
         <message>
-            <source>label.presenceOnline</source>
-            <translation>Online</translation>
-        </message>
-        <message>
             <source>tooltip.selfPanelSettings</source>
             <translation>Benutzereinstellungen</translation>
         </message>
@@ -3452,6 +3448,41 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.quickSwitcherHint</source>
             <translation>↑ ↓ zum Wählen, Eingabe zum Öffnen, Esc zum Schließen. Mit # nur Kanäle, mit @ nur Unterhaltungen.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PresenceMenu</name>
+        <message>
+            <source>label.presenceOnline</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>label.presenceIdle</source>
+            <translation>Abwesend</translation>
+        </message>
+        <message>
+            <source>label.presenceDoNotDisturb</source>
+            <translation>Bitte nicht stören</translation>
+        </message>
+        <message>
+            <source>label.presenceInvisible</source>
+            <translation>Unsichtbar</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceOnline</source>
+            <translation>Als online angezeigt, und als abwesend, sobald du fünf Minuten nicht da warst</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceIdle</source>
+            <translation>Als abwesend angezeigt, ob du da bist oder nicht</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceDoNotDisturb</source>
+            <translation>Als beschäftigt angezeigt, und keine Desktop-Benachrichtigungen, bis du es änderst</translation>
+        </message>
+        <message>
+            <source>tooltip.presenceInvisible</source>
+            <translation>Als offline angezeigt, während du weiterhin alles nutzen kannst</translation>
         </message>
     </context>
 </TS>

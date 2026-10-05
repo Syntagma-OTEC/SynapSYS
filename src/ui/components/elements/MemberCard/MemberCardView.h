@@ -19,6 +19,9 @@
 #include <QPixmap>
 #include <QVector>
 
+#include "src/model/Presence.h"
+#include "src/ui/components/delegates/PresenceAvatar.h"
+
 namespace synapsys::session { class ClientSession; }
 
 class QLabel;
@@ -47,7 +50,7 @@ public:
         QString          customStatus; ///< Their custom status, or empty.
         QVector<quint64> roles;        ///< The roles they hold.
         QDateTime        createdAt;    ///< When they joined.
-        bool             online = false; ///< Whether they are connected.
+        PresenceAvatar::Mark mark = PresenceAvatar::Mark::None; ///< Their presence, as the corner of their picture shows it.
         bool             banned = false; ///< Whether they are banned.
     };
 
@@ -129,6 +132,12 @@ signals:
     /** @brief The user asked, from their own card, to edit their profile. */
     void editProfileRequested();
 
+    /**
+     * @brief The user chose a presence, from their own card.
+     * @param presence The choice.
+     */
+    void presenceChosen(synapsys::model::Presence presence);
+
 protected:
     /** @brief Paints the banner, the avatar over it and the status bubble. */
     void paintEvent(QPaintEvent* event) override;
@@ -178,6 +187,12 @@ private:
     QLabel*      bio_       = nullptr;
     QPushButton* message_   = nullptr;
     QPushButton* edit_      = nullptr;
+
+    /** @brief On one's own card: the presence shown, and a click to choose another. */
+    QPushButton* presence_  = nullptr;
+
+    /** @brief Brings one's own card's mark and presence button up to date with the session. */
+    void refreshOwnPresence();
 
     /** @brief Rebuilds the role chips for info_. */
     void rebuildPills();
