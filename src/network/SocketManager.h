@@ -195,11 +195,14 @@ namespace synapsys::network {
          * The server is sent the code's verifier, not the code; a code of the
          * older kind, which the server made itself, goes as it is.
          *
-         * @param accountId The account to recover.
+         * @param serverId The saved-server entry the account is on.
+         * @param host Its address.
+         * @param port Its port.
          * @param code The backup code the user supplied.
          * @param newPassword The new password, exactly as typed.
          */
         void sendBackupCodeRecovery(
+            const QString& serverId, const QString& host, quint16 port,
             const QString& accountId,
             const QString& code,
             const QString& newPassword
@@ -207,11 +210,14 @@ namespace synapsys::network {
 
         /**
          * @brief Starts seed-phrase recovery by asking for a challenge.
-         * @param accountId The account to recover.
+         * @param serverId The saved-server entry the account is on.
+         * @param host Its address.
+         * @param port Its port.
          * @param phrase The seed phrase, used to sign the challenge when it arrives.
          * @param newPassword The new password, exactly as typed.
          */
         void sendSeedPhraseRecoveryRequest(
+            const QString& serverId, const QString& host, quint16 port,
             const QString& accountId,
             const QStringList& phrase,
             const QString& newPassword

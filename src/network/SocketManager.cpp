@@ -1048,25 +1048,27 @@ bool SocketManager::isConnected() const {
 }
 
 void SocketManager::sendBackupCodeRecovery(
+    const QString& serverId, const QString& host, quint16 port,
     const QString& accountId,
     const QString& code,
     const QString& newPassword)
 {
     // Set after connecting, which disarms the retry and with it wipes
     // whatever was pending before.
-    connectAndAuthenticate(currentServerId, currentHost, currentPort, PostHandshakeAction::BackupCodeRecovery);
+    connectAndAuthenticate(serverId, host, port, PostHandshakeAction::BackupCodeRecovery);
     pendingBackupAccountId   = accountId;
     pendingBackupCode        = code;
     pendingBackupNewPassword = newPassword;
 }
 
 void SocketManager::sendSeedPhraseRecoveryRequest(
+    const QString& serverId, const QString& host, quint16 port,
     const QString& accountId,
     const QStringList& phrase,
     const QString& newPassword)
 {
     // Nothing is derived yet: the salt arrives with the challenge.
-    connectAndAuthenticate(currentServerId, currentHost, currentPort, PostHandshakeAction::SeedPhraseRecovery);
+    connectAndAuthenticate(serverId, host, port, PostHandshakeAction::SeedPhraseRecovery);
     pendingRecoveryAccountId   = accountId;
     pendingRecoveryNewPassword = newPassword;
     pendingRecoveryPhrase      = phrase;

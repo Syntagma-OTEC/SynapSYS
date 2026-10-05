@@ -64,20 +64,25 @@ void AuthController::connectSignals() {
         this, [this](const QString& accountId,
                      const QString& code,
                      const QString& newPassword) {
+            model::SavedServer server;
+            if (!selectedServer(server)) return;
             const QString newSecret = QString::fromStdString(storageSecretFor(newPassword.toStdString()));
             // Emitted before the request goes out, so the handler is holding the code by
             // the time the server answers.
             emit backupCodeRecoverySubmitted(accountId, code, newSecret);
             // The credential is derived once the server has proved which one it is.
-            socketManager_->sendBackupCodeRecovery(accountId, code, newPassword);
+            socketManager_->sendBackupCodeRecovery(server.id, server.host, server.port, accountId, code, newPassword);
         });
 
     connect(page_->recoveryForm(), &RecoveryForm::seedPhraseRecoveryRequested,
         this, [this](const QString& accountId,
                      const QStringList& phrase,
                      const QString& newPassword) {
+            model::SavedServer server;
+            if (!selectedServer(server)) return;
             emit seedPhraseRecoverySubmitted(accountId);
-            socketManager_->sendSeedPhraseRecoveryRequest(accountId, phrase, newPassword);
+            socketManager_->sendSeedPhraseRecoveryRequest(server.id, server.host, server.port,
+                                                          accountId, phrase, newPassword);
         });
 
     connect(messageController_, &MessageController::loginSuccessful,
@@ -195,6 +200,19 @@ void AuthController::handleRegister(const QString& username, const QString& pass
 void AuthController::openRegistration() {
     page_->showRegister();
 }
+
+bool AuthController::selectedServer(model::SavedServer& server) {
+    const QString serverId = serverListController_->selectedServerId();
+    if (serverId.isEmpty() || !serverListController_->serverManager().find(serverId, server)) {
+        prompts_->warn(
+            QCoreApplication::translate("AppController", "messageBox.noServerSelected.title"),
+            QCoreApplication::translate("AppController", "messageBox.noServerSelected.body")
+        );
+        return false;
+    }
+    return true;
+}
+
 
 void AuthController::openRecovery() {
     page_->showRecovery();

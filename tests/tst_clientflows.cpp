@@ -76,7 +76,8 @@ private:
     bool recoverWithCode(const QString& code, const QString& newPassword) {
         QSignalSpy ok(messages_, &MessageController::recoverySuccessful);
         QSignalSpy failed(messages_, &MessageController::recoveryFailed);
-        socket_->sendBackupCodeRecovery(accountId_, code, newPassword);
+        socket_->sendBackupCodeRecovery(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                accountId_, code, newPassword);
         QElapsedTimer clock;
         clock.start();
         while (ok.isEmpty() && failed.isEmpty() && clock.elapsed() < 15000) QTest::qWait(50);
@@ -217,7 +218,8 @@ private slots:
         QSignalSpy ok(messages_, &MessageController::recoverySuccessful);
         QSignalSpy failed(messages_, &MessageController::recoveryFailed);
         const QString recovered = QStringLiteral("recovered by the phrase");
-        socket_->sendSeedPhraseRecoveryRequest(accountId_, phrase_, recovered);
+        socket_->sendSeedPhraseRecoveryRequest(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                       accountId_, phrase_, recovered);
         QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty() || !failed.isEmpty(), 20000);
         QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().at(0).toString()));
 

@@ -19,6 +19,8 @@
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 
+namespace synapsys::model { struct SavedServer; }
+
 class LoginPage;
 
 QT_BEGIN_NAMESPACE
@@ -179,6 +181,18 @@ private:
      */
     void persistRememberedCredentials(const QString& serverId, const QString& username,
                                       const QString& credential, const QString& storageSecret);
+
+    /**
+     * @brief The saved server selected on the login page, or a warning.
+     *
+     * Recovery goes there, like a login: the socket's last server may be
+     * another one, or none at all in a run that has not connected yet.
+     *
+     * @param server Filled in when one is selected.
+     * @return Whether one is.
+     */
+    bool selectedServer(model::SavedServer& server);
+
 
     /** @brief Zeroes and drops both pending vault secrets. */
     void clearPendingSecrets();
