@@ -89,6 +89,30 @@ private slots:
         QCOMPARE(saved.first().arrivedAtMs, b);
     }
 
+    void aPinIsKeptWithItsMessageEitherSides() {
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("theirs"), 1));
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("mine"), 2));
+        // Either side's, by whoever pinned it.
+        QVERIFY(DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("theirs"), 1000, QStringLiteral("1")));
+        QVERIFY(DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("mine"), 2000, kPeer));
+        // Already pinned, or not there: nothing to do.
+        QVERIFY(!DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("mine"), 3000, kPeer));
+        QVERIFY(!DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("nowhere"), 3000, kPeer));
+        auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved[0].pinnedAtMs, qint64(1000));
+        QCOMPARE(saved[0].pinnedBy, QStringLiteral("1"));
+        QCOMPARE(saved[1].pinnedAtMs, qint64(2000));
+        QCOMPARE(saved[1].pinnedBy, kPeer);
+
+        QVERIFY(DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("theirs"), 0, QString()));
+        saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved[0].pinnedAtMs, qint64(0));
+        QVERIFY(saved[0].pinnedBy.isEmpty());
+        // An edit keeps the pin.
+        QVERIFY(DmHistoryStore::editMessage(kAccount, kPeer, key_, QStringLiteral("1"), QStringLiteral("mine"), QStringLiteral("mine, edited")));
+        QCOMPARE(DmHistoryStore::load(kAccount, kPeer, key_)[1].pinnedAtMs, qint64(2000));
+    }
+
     void aRecordWithoutAnArrivalReadsAsUnnoted() {
         // A record with no "at" at all.
         const QByteArray plain = R"([{"from":"7512758584732555081","to":"1","text":"old","ts":"7","edited":false,"id":"old"}])";

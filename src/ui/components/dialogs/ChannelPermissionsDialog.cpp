@@ -27,6 +27,7 @@ namespace {
             case AttachFiles:     return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionAttachFiles");
             case MentionEveryone: return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionMentionEveryone");
             case ManageMessages:  return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionManageMessages");
+            case PinMessages:     return QCoreApplication::translate("ChannelPermissionsDialog", "label.permissionPinMessages");
             default: return QString();
         }
     }

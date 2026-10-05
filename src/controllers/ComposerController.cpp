@@ -266,7 +266,7 @@ void ComposerController::editLastOwnMessage() {
     for (int row = model->rowCount() - 1; row >= 0; --row) {
         const QModelIndex index = model->index(row);
         const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-        if (id.isEmpty() || id.startsWith(QStringLiteral("divider-"))) continue;
+        if (id.isEmpty() || index.data(UiMessageModel::DividerRole).toBool()) continue;
         if (index.data(UiMessageModel::UserIdRole).toULongLong() != me) continue;
         if (index.data(UiMessageModel::DeletedRole).toBool()) continue;
         ui_->listMessages->scrollTo(index, QAbstractItemView::EnsureVisible);
@@ -617,7 +617,7 @@ void ComposerController::cancelMessageEdit() {
 void ComposerController::beginReply(const QModelIndex& index) {
     if (!index.isValid() || index.data(UiMessageModel::DeletedRole).toBool()) return;
     const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-    if (id.isEmpty() || id.startsWith(QStringLiteral("divider-"))) return;
+    if (id.isEmpty() || index.data(UiMessageModel::DividerRole).toBool()) return;
     if (!ui_->inputMessage->isEnabled()) return;
 
     if (isEditingMessage_) cancelMessageEdit();

@@ -49,6 +49,21 @@ private slots:
         QVERIFY(!DmControl::parseEdit(QStringLiteral("edit:42\ntext"), id, body));
     }
 
+    void aPinNamesItsMessage() {
+        namespace C = synapsys::utils::DmControl;
+        const QString pin = C::encodePin(QStringLiteral("abc123"), true);
+        const QString unpin = C::encodePin(QStringLiteral("abc123"), false);
+        QCOMPARE(C::parse(pin), C::Kind::Pin);
+        QCOMPARE(C::parse(unpin), C::Kind::Unpin);
+        QCOMPARE(C::pinTarget(pin), QStringLiteral("abc123"));
+        QCOMPARE(C::pinTarget(unpin), QStringLiteral("abc123"));
+        // Without an id, not a pin at all.
+        QCOMPARE(C::parse(C::pinPrefix()), C::Kind::None);
+        QVERIFY(C::pinTarget(QStringLiteral("pin:abc123")).isEmpty());
+        // Typed, it is text.
+        QCOMPARE(C::parse(C::stripTyped(pin)), C::Kind::None);
+    }
+
     void typedTextCanNeverBeAMarker() {
         const QString sneaky = QString(DmControl::kLead) + QStringLiteral("delete:1");
         QVERIFY(DmControl::isMarker(sneaky));

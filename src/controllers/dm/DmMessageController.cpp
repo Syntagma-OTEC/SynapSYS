@@ -110,6 +110,7 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
                                                   : tr("label.exportedByPeer").arg(peerName);
         case Event::PeerKeeps:        return tr("label.peerKeepsHistory").arg(peerName);
         case Event::PeerKeepsNothing: return tr("label.peerKeepsNothing").arg(peerName);
+        case Event::Pinned:           return byMe ? tr("label.pinnedByMe") : tr("label.pinnedByPeer").arg(peerName);
         case Event::None:             break;
     }
     return {};
@@ -120,6 +121,7 @@ QString DmMessageController::eventName(Event event) {
         case Event::HistoryOff: return QStringLiteral("historyOff");
         case Event::HistoryOn:  return QStringLiteral("historyOn");
         case Event::Exported:   return QStringLiteral("exported");
+        case Event::Pinned:     return QStringLiteral("pinned");
         default:                return {};
     }
 }
@@ -128,6 +130,7 @@ DmMessageController::Event DmMessageController::eventFromName(const QString& nam
     if (name == QLatin1String("historyOff")) return Event::HistoryOff;
     if (name == QLatin1String("historyOn"))  return Event::HistoryOn;
     if (name == QLatin1String("exported"))   return Event::Exported;
+    if (name == QLatin1String("pinned"))     return Event::Pinned;
     return Event::SessionEphemeral;
 }
 
@@ -139,10 +142,16 @@ Message DmMessageController::divider(const QString& text, const QDateTime& when)
     return m;
 }
 
-void DmMessageController::recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk) {
+void DmMessageController::recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target) {
     const QDateTime now = QDateTime::currentDateTime();
     const QString ownUserId = QString::number(session_->user().userId());
     const QString text = eventText(event, byMe, usernameForUserId(peerUserId));
+    // A notice of a pin leads to what was pinned.
+    auto shown = [&] {
+        Message m = divider(text, now);
+        if (!target.isEmpty()) m.setKind(QStringLiteral("pin"), target);
+        return m;
+    };
 
     if (toDisk && !eventName(event).isEmpty()) {
         DmHistoryStore::MessageRecord record;
@@ -150,13 +159,60 @@ void DmMessageController::recordEvent(const QString& peerUserId, Event event, bo
         record.toUserId    = byMe ? peerUserId : ownUserId;
         record.timestampMs = now.toMSecsSinceEpoch();
         record.event       = eventName(event);
+        record.plaintext   = target;
         DmHistoryStore::appendMessage(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), record);
     } else {
-        session_->appendEphemeralMessage(peerUserId, divider(text, now));
+        session_->appendEphemeralMessage(peerUserId, shown());
     }
 
     if (peerUserId == session_->currentDmPeerId())
-        uiController_->getMessageModel()->addMessage(divider(text, now));
+        uiController_->getMessageModel()->addMessage(shown());
+}
+
+bool DmMessageController::sendDmPin(const QString& peerUserId, const QString& messageId, bool pin) {
+    if (peerUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+        sealAndSend(peerUserId, DmControl::encodePin(messageId, pin), QDateTime::currentMSecsSinceEpoch(), dmSession);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send a DM pin to" << peerUserId << ":" << e.what();
+        prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
+            QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
+        return false;
+    }
+    applyPin(peerUserId, messageId, pin, QString::number(session_->user().userId()));
+    return true;
+}
+
+bool DmMessageController::applyPin(const QString& peerUserId, const QString& messageId, bool pin, const QString& byUserId) {
+    if (session_->dmAccountId().isEmpty() || messageId.isEmpty()) return false;
+    const QDateTime now = QDateTime::currentDateTime();
+    const qint64 at = pin ? now.toMSecsSinceEpoch() : 0;
+
+    // Where the message is kept: the history file, or only this session.
+    bool changed = false;
+    bool onDisk = false;
+    try {
+        changed = DmHistoryStore::setPinned(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), messageId, at, byUserId);
+        onDisk = changed;
+    } catch (const std::exception& e) {
+        qWarning() << "Could not record a DM pin:" << e.what();
+    }
+    if (!changed) {
+        session_->updateEphemeralMessage(peerUserId, messageId, [&](Message& m) {
+            if (m.deleted() || m.pinned() == pin) return;
+            m.setPinned(pin ? now : QDateTime(), byUserId.toULongLong());
+            changed = true;
+        });
+    }
+    if (!changed) return false;
+
+    const bool byMe = byUserId == QString::number(session_->user().userId());
+    if (pin) recordEvent(peerUserId, Event::Pinned, byMe, onDisk, messageId);
+    if (peerUserId == session_->currentDmPeerId())
+        uiController_->getMessageModel()->setPinned(messageId, pin ? now : QDateTime(), byUserId.toULongLong());
+    emit pinsChanged(peerUserId);
+    return true;
 }
 
 // --- Sending ---
@@ -383,6 +439,12 @@ void DmMessageController::onDmMessageReceived(
             if (kind == DmControl::Kind::Delete) {
                 DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
                 applyPeerDelete(fromUserId, DmControl::deleteTarget(plaintext));
+                return;
+            }
+            // Either side may pin either side's message; the one named has to be in the conversation.
+            if (kind == DmControl::Kind::Pin || kind == DmControl::Kind::Unpin) {
+                DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+                applyPin(fromUserId, DmControl::pinTarget(plaintext), kind == DmControl::Kind::Pin, fromUserId);
                 return;
             }
             if (kind == DmControl::Kind::End) {

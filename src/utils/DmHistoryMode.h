@@ -57,7 +57,8 @@ namespace synapsys::utils::DmHistoryMode {
         DeclinedOn,       ///< Someone turned down keeping it.
         Exported,         ///< Someone saved a copy of the conversation.
         PeerKeeps,        ///< The other side keeps what it sends, though this side does not keep it.
-        PeerKeepsNothing  ///< The other side keeps nothing it sends, though this side would.
+        PeerKeepsNothing, ///< The other side keeps nothing it sends, though this side would.
+        Pinned            ///< Someone pinned a message.
     };
 
     /** @brief What to do in answer to one input. */
@@ -173,6 +174,8 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::End:
             case Kind::Delete:
             case Kind::Edit:
+            case Kind::Pin:
+            case Kind::Unpin:
             case Kind::None:
                 return step;
         }

@@ -32,6 +32,7 @@
 #include "src/controllers/ChannelUnreadController.h"
 #include "src/controllers/NotificationController.h"
 #include "src/controllers/PresenceController.h"
+#include "src/controllers/PinController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -193,6 +194,9 @@ private:
 
     /** @brief What the account shows of itself, and whether this device is away. */
     PresenceController* presenceController_ = nullptr;
+
+    /** @brief Pinned messages: the pin actions, the list, the jump. */
+    PinController* pinController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;

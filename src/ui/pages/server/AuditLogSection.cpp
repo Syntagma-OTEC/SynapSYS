@@ -188,7 +188,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     v->addWidget(more_, 0, Qt::AlignHCenter);
     v->addStretch(1);
 
-    for (const char* group : { "", "members", "roles", "channels", "invites", "messages" })
+    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings" })
         group_->addItem(QString(), QString::fromLatin1(group));
     retranslate();
     fillActors();
@@ -368,8 +368,9 @@ void AuditLogSection::retranslate() {
     refresh_->setText(tr("button.auditRefresh"));
     more_->setText(tr("button.auditLoadMore"));
     const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
-                             "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages" };
-    for (int i = 0; i < group_->count() && i < 6; ++i) group_->setItemText(i, tr(groups[i]));
+                             "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
+                             "label.auditGroupSettings" };
+    for (int i = 0; i < group_->count() && i < 7; ++i) group_->setItemText(i, tr(groups[i]));
     if (actor_->count() >= 2) {
         actor_->setItemText(0, tr("label.auditAnyone"));
         actor_->setItemText(1, tr("label.auditConsole"));
@@ -404,7 +405,8 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
         "overwrite.set", "overwrite.clear",
         "invite.create", "invite.revoke",
-        "message.delete", "message.bulk_delete", "message.bulk_move",
+        "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin",
+        "settings.update",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
     const QString key = QStringLiteral("audit.") + action;
@@ -469,6 +471,10 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     } else if (action == QLatin1String("message.bulk_delete")) {
         lines << tr("audit.detail.channel").arg(bare(entry["target"].toObject(), false));
         if (d["count"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["count"].toInt());
+    } else if (action == QLatin1String("settings.update")) {
+        const QString name = d["name"].toString();
+        const QString shown = name == QLatin1String("maxPinsPerChannel") ? tr("audit.detail.settingMaxPins") : clean(name);
+        lines << tr("audit.detail.settingChanged").arg(shown, QString::number(d["from"].toInt()), QString::number(d["to"].toInt()));
     } else if (action == QLatin1String("message.bulk_move")) {
         lines << tr("audit.detail.from").arg(bare(entry["target"].toObject(), false));
         lines << tr("audit.detail.to").arg(bare(d["toChannel"].toObject(), false));

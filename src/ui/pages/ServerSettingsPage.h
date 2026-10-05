@@ -18,6 +18,7 @@
 namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
 class AuditLogSection;
+class LimitsSection;
 class ChannelsSection;
 class InvitesSection;
 class MembersSection;
@@ -65,9 +66,10 @@ public:
     MembersSection*  members()  const { return members_; }
     InvitesSection*  invites()  const { return invites_; }
     AuditLogSection* auditLog() const { return auditLog_; }
+    LimitsSection*   limits()   const { return limits_; }
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, AuditLog };
+    enum class Section { Channels, Roles, Members, Invites, AuditLog, Limits };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -94,6 +96,12 @@ signals:
     /** @brief See AuditLogSection::requestAuditLog(). */
     void requestAuditLog(const QJsonObject& query);
 
+    /** @brief See LimitsSection::requestSettings(). */
+    void requestSettings();
+
+    /** @brief See LimitsSection::requestSettingUpdate(). */
+    void requestSettingUpdate(const QString& name, int value);
+
 protected:
     /** @brief Re-reads the list's names after a language switch. */
     void retranslate() override;
@@ -107,6 +115,7 @@ private:
     MembersSection*  members_  = nullptr;
     InvitesSection*  invites_  = nullptr;
     AuditLogSection* auditLog_ = nullptr;
+    LimitsSection*   limits_   = nullptr;
 
     /** @brief The heading and sections of the list, by number. */
     int heading_         = -1;
@@ -115,6 +124,7 @@ private:
     int membersSection_  = -1;
     int invitesSection_  = -1;
     int auditLogSection_ = -1;
+    int limitsSection_ = -1;
 
     /** @brief True once leaving without saving was confirmed, so the next close goes through. */
     bool leaveConfirmed_ = false;

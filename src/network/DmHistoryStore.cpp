@@ -35,7 +35,9 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
             m["edited"].toBool(false),
             m["event"].toString(),
             m["id"].toString(),
-            m["at"].toString().toLongLong()
+            m["at"].toString().toLongLong(),
+            m["pinAt"].toString().toLongLong(),
+            m["pinBy"].toString()
         });
     }
     return result;
@@ -75,6 +77,22 @@ bool DmHistoryStore::editMessage(const QString& ownAccountId, const QString& pee
     return true;
 }
 
+bool DmHistoryStore::setPinned(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                               const QString& id, qint64 pinnedAtMs, const QString& pinnedBy)
+{
+    if (id.isEmpty()) return false;
+    QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
+    for (auto& m : existing) {
+        if (!m.event.isEmpty() || m.id != id) continue;
+        if ((m.pinnedAtMs != 0) == (pinnedAtMs != 0)) return false;
+        m.pinnedAtMs = pinnedAtMs;
+        m.pinnedBy = pinnedAtMs != 0 ? pinnedBy : QString();
+        save(ownAccountId, peerUserId, masterKey, existing);
+        return true;
+    }
+    return false;
+}
+
 bool DmHistoryStore::deleteMessageRecord(const QString& ownAccountId, const QString& peerUserId,
                                  const QByteArray& masterKey, const QString& authorUserId,
                                  const QString& id)
@@ -104,6 +122,10 @@ void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId
         if (!m.event.isEmpty()) o["event"] = m.event;
         if (!m.id.isEmpty()) o["id"] = m.id;
         if (m.arrivedAtMs != 0) o["at"] = QString::number(m.arrivedAtMs);
+        if (m.pinnedAtMs != 0) {
+            o["pinAt"] = QString::number(m.pinnedAtMs);
+            o["pinBy"] = m.pinnedBy;
+        }
         arr.push_back(o);
     }
     QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);

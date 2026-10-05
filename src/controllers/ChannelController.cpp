@@ -446,6 +446,19 @@ void ChannelController::jumpToReplyParent(const QModelIndex& index) {
     requestMoreMessages();
 }
 
+void ChannelController::jumpToMessage(const QString& messageId) {
+    if (messageId.isEmpty()) return;
+    const int row = uiController_->getMessageModel()->rowForMessageId(messageId);
+    if (row >= 0) { scrollToAndFlash(row); return; }
+    // A conversation's history is all here already; a channel's is paged in until it is.
+    if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+    jumpingToNew_ = false;
+    pendingJumpId_ = messageId;
+    pendingJumpChannelId_ = QString::number(session_->currentChannelId());
+    jumpPagesLeft_ = 20;
+    requestMoreMessages();
+}
+
 void ChannelController::continuePendingJump(bool hasMore) {
     if (jumpingToNew_) {
         UiMessageModel* model = uiController_->getMessageModel();

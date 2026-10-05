@@ -44,7 +44,8 @@ namespace synapsys::network {
              * @brief Set for a record that is an event, not a message.
              *
              * "historyOff", "historyOn" or "exported", with fromUserId naming
-             * who caused it and plaintext empty.
+             * who caused it and plaintext empty; or "pinned", with plaintext
+             * the id of the message pinned.
              */
             QString event {};
 
@@ -65,6 +66,12 @@ namespace synapsys::network {
              * appendMessage() sets it.
              */
             qint64 arrivedAtMs = 0;
+
+            /** @brief When the message was pinned, in milliseconds; 0 while it is not. */
+            qint64 pinnedAtMs = 0;
+
+            /** @brief Who pinned it; empty while it is not pinned. */
+            QString pinnedBy {};
         };
 
         /**
@@ -109,6 +116,19 @@ namespace synapsys::network {
          * @param peerUserId The other participant.
          */
         static void remove(const QString& ownAccountId, const QString& peerUserId);
+
+        /**
+         * @brief Pins or unpins one stored message, whoever wrote it.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param id The message.
+         * @param pinnedAtMs When it was pinned; 0 to unpin.
+         * @param pinnedBy Who pinned it.
+         * @return false if there is no such message, or it already was as asked.
+         */
+        static bool setPinned(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                              const QString& id, qint64 pinnedAtMs, const QString& pinnedBy);
 
         /**
          * @brief Rewrites the text of one stored message, its author's.

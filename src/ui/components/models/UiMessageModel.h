@@ -66,8 +66,20 @@ public:
         PostersRole,                        ///< Each file's poster, as a QVector<MessageMarkup::Attachment>, an empty id for none.
         ContinuationRole,                   ///< Whether it follows on from the message above; see continuesPrevious().
         ShortTimeRole,                      ///< The time of day it was sent, as the time format writes it.
-        NewMessagesRole                     ///< Whether the "new messages" line runs above it; see setNewMessagesLine().
+        NewMessagesRole,                    ///< Whether the "new messages" line runs above it; see setNewMessagesLine().
+        DividerRole,                        ///< Whether the row is a line across the conversation rather than a message: an event, or a notice.
+        PinnedRole,                         ///< Whether it is pinned.
+        NoticeTargetRole                    ///< For the notice of a pin, the message pinned; empty otherwise.
     };
+
+    /**
+     * @brief Whether a message is shown as a line across the conversation rather than as a message.
+     * @param msg The message.
+     * @return true for a conversation's events and for a channel's notices, such as of a pin.
+     */
+    static bool isDivider(const Message& msg) {
+        return msg.id().startsWith(QStringLiteral("divider-")) || !msg.kind().isEmpty();
+    }
 
     /** @brief How long after the one above a message from the same sender still follows on from it. */
     static constexpr qint64 kContinuationSeconds = 7 * 60;
@@ -308,6 +320,14 @@ public:
 
     /** @brief Takes the line away. */
     void clearNewMessagesLine();
+
+    /**
+     * @brief Pins or unpins a loaded message.
+     * @param messageId The message.
+     * @param at When it was pinned; invalid to unpin.
+     * @param by Who pinned it.
+     */
+    void setPinned(const QString& messageId, const QDateTime& at, quint64 by);
 
     /** @return The message the line runs above, empty for none or none loaded yet. */
     QString newMessagesLineId() const { return newMessagesId_; }

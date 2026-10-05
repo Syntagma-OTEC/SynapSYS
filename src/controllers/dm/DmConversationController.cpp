@@ -179,6 +179,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
                 Message divider = DmMessageController::divider(
                     DmMessageController::eventText(event, m.fromUserId == ownUserId, peerName), when
                 );
+                if (event == Event::Pinned) divider.setKind(QStringLiteral("pin"), m.plaintext);
                 divider.setArrivedAtMs(arrived);
                 timeline.push_back(divider);
                 endsWithHistoryOff = event == Event::HistoryOff;
@@ -189,6 +190,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
             msg.setId(m.id);
             msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
             if (m.edited) msg.setEdited(true);
+            if (m.pinnedAtMs != 0) msg.setPinned(QDateTime::fromMSecsSinceEpoch(m.pinnedAtMs), m.pinnedBy.toULongLong());
             msg.setArrivedAtMs(arrived);
             timeline.push_back(msg);
             endsWithHistoryOff = false;

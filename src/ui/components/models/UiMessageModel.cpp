@@ -342,17 +342,24 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     const Message &msg = m_messages[index.row()];
     switch(role) {
         case UsernameRole: return displayNameFor(msg);
-    case ContentRole: return msg.content();
+    case ContentRole:
+        // A channel's notice has no text of its own: it says who did what.
+        if (msg.kind() == QLatin1String("pin") && msg.content().isEmpty())
+            return tr("label.pinNotice").arg(displayNameFor(msg));
+        return msg.content();
+    case DividerRole: return isDivider(msg);
+    case PinnedRole: return msg.pinned();
+    case NoticeTargetRole: return msg.kind() == QLatin1String("pin") ? msg.target() : QString();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
     case ContinuationRole: return continuesPrevious(index.row());
     case NewMessagesRole: return !newMessagesId_.isEmpty() && msg.id() == newMessagesId_;
     case DaySeparatorRole: {
         // Above the first message of each day, dividers aside.
-        if (msg.id().startsWith(QStringLiteral("divider-"))) return QString();
+        if (isDivider(msg)) return QString();
         const QDate day = msg.timestamp().toLocalTime().date();
         for (int i = index.row() - 1; i >= 0; --i) {
-            if (m_messages[i].id().startsWith(QStringLiteral("divider-"))) continue;
+            if (isDivider(m_messages[i])) continue;
             if (m_messages[i].timestamp().toLocalTime().date() == day) return QString();
             break;
         }
@@ -395,8 +402,9 @@ bool UiMessageModel::continuesPrevious(int row) const {
     if (row <= 0 || row >= m_messages.size()) return false;
     const Message& msg = m_messages[row];
     const Message& above = m_messages[row - 1];
-    const QLatin1String divider("divider-");
-    if (msg.id().startsWith(divider) || above.id().startsWith(divider)) return false;
+    if (isDivider(msg) || isDivider(above)) return false;
+    // A pinned one always shows its name, and that it is pinned beside it.
+    if (msg.pinned()) return false;
     // The line between them starts it again.
     if (!newMessagesId_.isEmpty() && msg.id() == newMessagesId_) return false;
     if (msg.userId() != above.userId() || displayNameFor(msg) != displayNameFor(above)) return false;
@@ -570,6 +578,14 @@ void UiMessageModel::setNewMessagesAbove(bool above) {
     newMessagesAbove_ = above;
     notifyNewMessagesRow(before);
     emit newMessagesLineChanged();
+}
+
+void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, quint64 by) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0) return;
+    m_messages[row].setPinned(at, by);
+    const QModelIndex at_ = index(row);
+    emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
 }
 
 void UiMessageModel::clearNewMessagesLine() {

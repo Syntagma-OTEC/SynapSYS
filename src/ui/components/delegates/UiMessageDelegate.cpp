@@ -92,7 +92,7 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
 
 bool UiMessageDelegate::canReply(const QModelIndex& index) const {
     if (index.data(UiMessageModel::DeletedRole).toBool()) return false;
-    return !index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
+    return !index.data(UiMessageModel::DividerRole).toBool();
 }
 
 int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
@@ -1279,7 +1279,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     painter->save();
 
     const QString messageId   = index.data(UiMessageModel::MessageIdRole).toString();
-    if (messageId.startsWith(QStringLiteral("divider-"))) {
+    if (index.data(UiMessageModel::DividerRole).toBool()) {
         const QString label = index.data(UiMessageModel::ContentRole).toString();
 
         QFont dividerFont = option.font;
@@ -1455,10 +1455,13 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
         painter->drawText(tsX, headerBaselineY, timestamp);
 
+        int afterX = tsX + smallMetrics.horizontalAdvance(timestamp) + usernameTimestampGap;
         if (isEdited && !isDeleted) {
-            int editedX = tsX + smallMetrics.horizontalAdvance(timestamp) + usernameTimestampGap;
-            painter->drawText(editedX, headerBaselineY, tr("label.editedIndicator"));
+            painter->drawText(afterX, headerBaselineY, tr("label.editedIndicator"));
+            afterX += smallMetrics.horizontalAdvance(tr("label.editedIndicator")) + usernameTimestampGap;
         }
+        if (index.data(UiMessageModel::PinnedRole).toBool() && !isDeleted)
+            painter->drawText(afterX, headerBaselineY, tr("label.pinnedIndicator"));
     }
 
     if (textHeight(layout, index) > 0)
@@ -1526,8 +1529,7 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
 QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
                                          const QModelIndex& index) const
 {
-    const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-    if (messageId.startsWith(QStringLiteral("divider-"))) {
+    if (index.data(UiMessageModel::DividerRole).toBool()) {
         return QSize(option.rect.width(), 28);
     }
 
@@ -1600,6 +1602,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             // should not mean hitting a twenty pixel box twenty times.
             if (bulkModeActive_) {
                 emit checkToggled(index);
+                return true;
+            }
+            // A notice of a pin goes to what was pinned.
+            const QString target = index.data(UiMessageModel::NoticeTargetRole).toString();
+            if (!target.isEmpty()) {
+                emit noticeClicked(target);
                 return true;
             }
             if (replyButtonRect(option.rect, index).contains(me->pos())) {

@@ -62,6 +62,12 @@ public:
 
 public slots:
     /**
+     * @brief Scrolls to a message of the open channel or conversation and highlights it, paging older history in if need be.
+     * @param messageId The message.
+     */
+    void jumpToMessage(const QString& messageId);
+
+    /**
      * @brief Opens the newly selected channel.
      * @param current The channel tree row now selected.
      * @param previous The row that was selected before.

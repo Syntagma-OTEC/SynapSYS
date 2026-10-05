@@ -6,6 +6,7 @@
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/ChannelsSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
+#include "src/ui/pages/server/LimitsSection.h"
 #include "src/ui/pages/server/MembersSection.h"
 #include "src/ui/pages/server/RolesSection.h"
 
@@ -19,6 +20,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;
     auditLog_ = new AuditLogSection(members);
+    limits_   = new LimitsSection;
 
     heading_         = addHeading(serverName);
     channelsSection_ = addSection(channels_, tr("label.navChannels"));
@@ -26,12 +28,15 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     membersSection_  = addSection(members_, tr("label.navMembers"));
     invitesSection_  = addSection(invites_, tr("label.navInvites"));
     auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"));
+    limitsSection_   = addSection(limits_, tr("label.navLimits"));
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
     connect(roles_, &RolesSection::requestRoleManage, this, &ServerSettingsPage::requestRoleManage);
     connect(members_, &MembersSection::requestUserAction, this, &ServerSettingsPage::requestUserAction);
     connect(invites_, &InvitesSection::requestInvite, this, &ServerSettingsPage::requestInvite);
     connect(auditLog_, &AuditLogSection::requestAuditLog, this, &ServerSettingsPage::requestAuditLog);
+    connect(limits_, &LimitsSection::requestSettings, this, &ServerSettingsPage::requestSettings);
+    connect(limits_, &LimitsSection::requestSettingUpdate, this, &ServerSettingsPage::requestSettingUpdate);
 
     updatePermissions();
 }
@@ -46,6 +51,7 @@ bool ServerSettingsPage::updatePermissions() {
                                               || session_->can(ViewAccountIds)));
     setSectionVisible(invitesSection_, in && session_->can(CreateInvites));
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
+    setSectionVisible(limitsSection_, in && session_->can(Administrator));
     return hasVisibleSection();
 }
 
@@ -61,6 +67,7 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::Members:  index = membersSection_;  break;
         case Section::Invites:  index = invitesSection_;  break;
         case Section::AuditLog: index = auditLogSection_; break;
+        case Section::Limits:   index = limitsSection_;   break;
     }
     if (index >= 0 && isSectionVisible(index)) setCurrentSection(index);
 }
@@ -80,4 +87,5 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(membersSection_, tr("label.navMembers"));
     setSectionTitle(invitesSection_, tr("label.navInvites"));
     setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
+    setSectionTitle(limitsSection_, tr("label.navLimits"));
 }

@@ -23,6 +23,7 @@ QString synapsys::ui::permissionLabel(Permission p) {
         case AttachFiles:       return QCoreApplication::translate("RolesSection", "label.permissionAttachFiles");
         case MentionEveryone:   return QCoreApplication::translate("RolesSection", "label.permissionMentionEveryone");
         case ManageMessages:    return QCoreApplication::translate("RolesSection", "label.permissionManageMessages");
+        case PinMessages:       return QCoreApplication::translate("RolesSection", "label.permissionPinMessages");
     }
     return QString();
 }
@@ -44,6 +45,7 @@ QString synapsys::ui::permissionHint(Permission p) {
         case AttachFiles:       return QCoreApplication::translate("RolesSection", "tooltip.permissionAttachFiles");
         case MentionEveryone:   return QCoreApplication::translate("RolesSection", "tooltip.permissionMentionEveryone");
         case ManageMessages:    return QCoreApplication::translate("RolesSection", "tooltip.permissionManageMessages");
+        case PinMessages:       return QCoreApplication::translate("RolesSection", "tooltip.permissionPinMessages");
     }
     return QString();
 }

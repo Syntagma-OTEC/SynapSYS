@@ -111,6 +111,11 @@ void MessageController::handleChannelStructure(const QJsonObject& obj) {
 
 Message MessageController::decryptForDisplay(const Message& msg) const {
     Message displayMsg = msg;
+    // A notice carries no text, sealed or otherwise: what it says is written from who and which.
+    if (!displayMsg.kind().isEmpty()) {
+        displayMsg.setContent(QString());
+        return displayMsg;
+    }
     if (!displayMsg.deleted() && !hasChannelKey(displayMsg.channelId())) {
         displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
     } else if (!displayMsg.deleted()) {
@@ -126,7 +131,8 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
 }
 
 void MessageController::displayChatMessage(const Message& msg) {
-    if (msg.content().isEmpty() && !msg.deleted()) return;
+    // A notice has no text of its own; anything else without text is nothing to show.
+    if (msg.content().isEmpty() && !msg.deleted() && msg.kind().isEmpty()) return;
 
     Message displayMsg = decryptForDisplay(msg);
     messageModel->addMessage(displayMsg);
@@ -139,7 +145,7 @@ void MessageController::displayChatHistory(const QVector<Message>& messages) {
     decrypted.reserve(messages.size());
     QSet<QString> inPage;
     for (const auto& msg : messages) {
-        if (msg.content().isEmpty() && !msg.deleted()) continue;
+        if (msg.content().isEmpty() && !msg.deleted() && msg.kind().isEmpty()) continue;
         decrypted.append(decryptForDisplay(msg));
         inPage.insert(msg.id());
     }
@@ -230,6 +236,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 emit gifSearchAvailable(obj["gifSearch"].toBool(false));
                 // Absent or zero: the composer keeps its default.
                 emit attachmentLimitReceived(obj["attachmentMaxBytes"].toInteger(0));
+                emit limitsReceived(obj["limits"].toObject());
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
                 emit rolesReceived(obj["roles"].toArray());
@@ -847,6 +854,39 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;
     case MAGIC_MSG_EDIT_BROADCAST:          handleMessageEditBroadcast(obj); break;
     case MAGIC_MSG_DELETE_BROADCAST:        handleMessageDeleteBroadcast(obj); break;
+    case MAGIC_PIN_SET_RESPONSE: {
+        const bool ok = isSuccessStatus(obj);
+        QString error;
+        if (!ok) {
+            const QString code = obj["error"].toString(QStringLiteral("ACTION_FAILED"));
+            error = code == QLatin1String("PIN_LIMIT")
+                ? QApplication::translate("MessageController", "messageBox.pinLimit.error").arg(obj["max"].toInt())
+                : getErrorMessage(code);
+        }
+        emit pinAnswered(obj["messageId"].toString(), ok, error);
+        break;
+    }
+    case MAGIC_PIN_BROADCAST: {
+        const bool pinned = obj["pinned"].toBool();
+        emit pinChanged(obj["channelId"].toString(), obj["messageId"].toString(), pinned,
+                        pinned ? obj["pinnedBy"].toString().toULongLong() : 0,
+                        pinned ? QDateTime::fromString(obj["pinnedAt"].toString(), Qt::ISODate) : QDateTime());
+        break;
+    }
+    case MAGIC_PIN_LIST_RESPONSE: {
+        if (!isSuccessStatus(obj)) break;
+        QList<Message> pins;
+        for (const QJsonValue& v : obj["messages"].toArray())
+            pins.append(decryptForDisplay(Message::fromJsonObject(v.toObject())));
+        emit pinsReceived(obj["channelId"].toString(), pins);
+        break;
+    }
+    case MAGIC_SETTINGS_RESPONSE:
+    case MAGIC_SETTINGS_UPDATE_RESPONSE:
+        if (isSuccessStatus(obj)) emit serverSettingsReceived(obj["settings"].toObject());
+        else emit serverSettingRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_SETTINGS_CHANGED:            emit limitsReceived(obj["limits"].toObject()); break;
     case MAGIC_CHANNEL_HISTORY:             handleChannelHistory(obj); break;
     case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
     case MAGIC_CHANNEL_STRUCTURE:           handleChannelStructure(obj); break;

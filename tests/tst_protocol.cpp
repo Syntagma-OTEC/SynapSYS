@@ -1220,6 +1220,195 @@ private slots:
         QVERIFY(!messageId_.isEmpty());
     }
 
+    // --- MAGIC_PIN_SET / MAGIC_PIN_LIST / MAGIC_SETTINGS_* ---
+
+    void pinsAreKeptOnTheMessageForEveryoneWhoMayPin() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        const QString ownerId = f.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(f.payload.value("limits").toObject().contains("maxPinsPerChannel"));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        QStringList ids;
+        for (int i = 0; i < 3; ++i) {
+            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("pin me %1").arg(i)}, {"channelId", channelId_} });
+            QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+            ids << f.payload.value("message").toObject().value("id").toString();
+        }
+        a.collect(300); a.forget();
+
+        // Not everyone may pin; and a request has to say what it means.
+        a.send(MAGIC_PIN_SET, { {"messageId", ids[0]}, {"pinned", true} });
+        QVERIFY(a.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_PIN_SET, { {"messageId", QStringLiteral("abc")}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+        owner.send(MAGIC_PIN_SET, { {"messageId", ids[0]}, {"pinned", QStringLiteral("yes")} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+        owner.send(MAGIC_PIN_SET, { {"messageId", QStringLiteral("999999999999")}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
+
+        // Two per channel, from the app; everyone is told.
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 2} });
+        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(f.payload.value("settings").toObject().value("maxPinsPerChannel").toObject().value("value").toInt(), 2);
+        QVERIFY(b.await(MAGIC_SETTINGS_CHANGED, &f));
+        QCOMPARE(f.payload.value("limits").toObject().value("maxPinsPerChannel").toInt(), 2);
+
+        owner.send(MAGIC_PIN_SET, { {"messageId", ids[0]}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY2(b.await(MAGIC_PIN_BROADCAST, &f), "the pin was not told to the channel");
+        QCOMPARE(f.payload.value("messageId").toString(), ids[0]);
+        QVERIFY(f.payload.value("pinned").toBool());
+        QCOMPARE(f.payload.value("pinnedBy").toString(), ownerId);
+        QVERIFY2(b.await(MAGIC_CHAT_MESSAGE, &f), "no notice of the pin");
+        const QJsonObject notice = f.payload.value("message").toObject();
+        QCOMPARE(notice.value("kind").toString(), QStringLiteral("pin"));
+        QCOMPARE(notice.value("target").toString(), ids[0]);
+        QCOMPARE(notice.value("content").toString(), QString());
+        const QString noticeId = notice.value("id").toString();
+
+        owner.send(MAGIC_PIN_SET, { {"messageId", ids[1]}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        owner.send(MAGIC_PIN_SET, { {"messageId", ids[2]}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PIN_LIMIT"));
+        QCOMPARE(f.payload.value("max").toInt(), 2);
+        // A notice is nobody's message to pin.
+        owner.send(MAGIC_PIN_SET, { {"messageId", noticeId}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
+        b.collect(800); b.forget();
+
+        // Pinning what is pinned changes nothing, and tells nobody.
+        owner.send(MAGIC_PIN_SET, { {"messageId", ids[0]}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        for (const Frame& fr : b.collect(800)) {
+            QVERIFY2(fr.magic != MAGIC_PIN_BROADCAST, "an unchanged pin was told to the channel");
+            QVERIFY2(fr.magic != MAGIC_CHAT_MESSAGE, "an unchanged pin wrote a notice");
+        }
+
+        // Listed, newest pin first, and carried by the messages themselves.
+        b.send(MAGIC_PIN_LIST, { {"channelId", channelId_} });
+        QVERIFY(b.await(MAGIC_PIN_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(f.payload.value("max").toInt(), 2);
+        const QJsonArray pins = f.payload.value("messages").toArray();
+        QCOMPARE(pins.size(), 2);
+        QCOMPARE(pins.at(0).toObject().value("id").toString(), ids[1]);
+        QCOMPARE(pins.at(1).toObject().value("id").toString(), ids[0]);
+        QVERIFY(!pins.at(0).toObject().value("pinnedAt").toString().isEmpty());
+        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_} });
+        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
+        bool sawPinned = false, sawNotice = false;
+        for (const QJsonValue& v : f.payload.value("messages").toArray()) {
+            const QJsonObject m = v.toObject();
+            if (m.value("id").toString() == ids[0]) sawPinned = m.contains("pinnedAt");
+            if (m.value("id").toString() == noticeId) sawNotice = m.value("kind").toString() == QLatin1String("pin");
+        }
+        QVERIFY2(sawPinned, "history did not say the message is pinned");
+        QVERIFY2(sawNotice, "history did not keep the notice");
+
+        // The notice has no text for its author to give it.
+        owner.send(MAGIC_MSG_EDIT, { {"messageId", noticeId}, {"channelId", channelId_}, {"content", QStringLiteral("now with words")} });
+        QVERIFY(owner.await(MAGIC_MSG_EDIT, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("EDIT_FAILED"));
+
+        // Unpinned: told. Deleted: the pin and its notice go with it.
+        owner.send(MAGIC_PIN_SET, { {"messageId", ids[1]}, {"pinned", false} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        QVERIFY(b.await(MAGIC_PIN_BROADCAST, &f));
+        QCOMPARE(f.payload.value("messageId").toString(), ids[1]);
+        QVERIFY(!f.payload.value("pinned").toBool());
+        b.collect(500); b.forget();
+        a.send(MAGIC_MSG_DELETE, { {"messageId", ids[0]}, {"channelId", channelId_} });
+        QSet<QString> gone;
+        for (const Frame& fr : b.collect(1500))
+            if (fr.magic == MAGIC_MSG_DELETE_BROADCAST) gone.insert(fr.payload.value("messageId").toString());
+        QVERIFY2(gone.contains(ids[0]), "the deletion was not told");
+        QVERIFY2(gone.contains(noticeId), "the notice of a deleted message stayed");
+        b.send(MAGIC_PIN_LIST, { {"channelId", channelId_} });
+        QVERIFY(b.await(MAGIC_PIN_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("messages").toArray().size(), 0);
+
+        // Both in the audit log, by the one who did them, and nothing of what the message said.
+        Frame page;
+        QVERIFY(auditPage(owner, { {"group", "messages"} }, &page));
+        int pinsLogged = 0;
+        for (const QJsonValue& v : page.payload.value("entries").toArray()) {
+            const QJsonObject e = v.toObject();
+            const QString action = e.value("action").toString();
+            if (action != QLatin1String("message.pin") && action != QLatin1String("message.unpin")) continue;
+            ++pinsLogged;
+            QVERIFY(!QJsonDocument(e).toJson().contains("pin me"));
+        }
+        QVERIFY2(pinsLogged >= 3, qPrintable(QStringLiteral("%1 pin entries in the log").arg(pinsLogged)));
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 50} });
+        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+    }
+
+    void serverSettingsAreForAdministratorsAndChecked() {
+        REQUIRE_SERVER();
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        a.collect(300); a.forget();
+        a.send(MAGIC_SETTINGS_REQUEST, {});
+        QVERIFY(a.await(MAGIC_SETTINGS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 3} });
+        QVERIFY(a.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_SETTINGS_REQUEST, {});
+        QVERIFY(owner.await(MAGIC_SETTINGS_RESPONSE, &f));
+        const QJsonObject pins = f.payload.value("settings").toObject().value("maxPinsPerChannel").toObject();
+        QCOMPARE(pins.value("min").toInt(), 1);
+        QCOMPARE(pins.value("max").toInt(), 1000);
+        QVERIFY(pins.value("default").toInt() >= 1);
+
+        // Only a whole number in range, of a setting there is.
+        for (const QJsonObject& bad : { QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 0} },
+                                        QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 1001} },
+                                        QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 2.5} },
+                                        QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", "5"} },
+                                        QJsonObject{ {"name", "noSuchSetting"}, {"value", 5} },
+                                        QJsonObject{} }) {
+            owner.send(MAGIC_SETTINGS_UPDATE, bad);
+            QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
+
+        // Kept in the database, so a value set from the app outlives the session that set it.
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 7} });
+        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        QString why;
+        const auto rows = server_.query(QStringLiteral("SELECT value FROM server_settings WHERE name = 'maxPinsPerChannel'"), &why);
+        QVERIFY2(rows.size() == 1, qPrintable(why));
+        QCOMPARE(rows.first().at(0).toString(), QStringLiteral("7"));
+        ProtocolClient again;
+        QVERIFY(login(again, userB_, passB_, &f));
+        QCOMPARE(f.payload.value("limits").toObject().value("maxPinsPerChannel").toInt(), 7);
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 50} });
+        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+    }
+
     void broadcastsNeverReachAConnectionThatHasNotLoggedIn() {
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");

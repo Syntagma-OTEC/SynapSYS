@@ -175,6 +175,12 @@ public:
     void replyPreviewClicked(const QModelIndex& index);
 
     /**
+     * @brief The notice of a pin was clicked.
+     * @param messageId The message it says was pinned.
+     */
+    void noticeClicked(const QString& messageId);
+
+    /**
      * @brief The author clicked one of their own task list checkboxes.
      * @param index The message.
      * @param taskIndex Which task, in order, counting from 0.

@@ -123,6 +123,22 @@ public:
      */
     void setAway(bool away);
 
+    // --- Server limits ----------------------------------------------------------
+
+    /**
+     * @brief One of the limits the server said it keeps, such as pins per channel.
+     * @param name The setting.
+     * @param fallback What to assume if the server has not said.
+     * @return Its value.
+     */
+    int limit(const QString& name, int fallback) const { return limits_.value(name, fallback); }
+
+    /**
+     * @brief Notes the server's limits, at login and when one changes.
+     * @param limits Setting name to value.
+     */
+    void setLimits(const QHash<QString, int>& limits) { limits_ = limits; }
+
     // --- Channel navigation ---------------------------------------------------
 
     /**
@@ -425,6 +441,9 @@ private:
 
     /** @brief See isAway(). */
     bool away_ = false;
+
+    /** @brief See limit(). */
+    QHash<QString, int> limits_;
 
     /** @brief The channel on screen, 0 for none. */
     quint64 currentChannelId_ = 0;

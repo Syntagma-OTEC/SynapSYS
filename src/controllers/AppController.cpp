@@ -25,6 +25,9 @@
 #include "src/ui/pages/Overlay.h"
 
 #include <QFile>
+#include "src/network/SecureProtocol.h"
+#include <QJsonObject>
+#include <QJsonDocument>
 #include <QShortcut>
 #include "ui_chatPage.h"
 
@@ -177,6 +180,15 @@ void AppController::connectSignals() {
             socketManager, &SocketManager::sendInviteCreate);
     connect(uiController, &UiController::requestAuditLog,
             socketManager, &SocketManager::sendAuditLogRequest);
+    connect(uiController, &UiController::requestServerSettings, this, [this] {
+        socketManager->sendSecureRequest(MAGIC_SETTINGS_REQUEST, QByteArrayLiteral("{}"));
+    });
+    connect(uiController, &UiController::requestServerSettingUpdate, this, [this](const QString& name, int value) {
+        socketManager->sendSecureRequest(MAGIC_SETTINGS_UPDATE,
+            QJsonDocument(QJsonObject{ {"name", name}, {"value", value} }).toJson(QJsonDocument::Compact));
+    });
+    connect(messageController, &MessageController::serverSettingsReceived, uiController, &UiController::onServerSettings);
+    connect(messageController, &MessageController::serverSettingRefused, uiController, &UiController::onServerSettingRefused);
 
     // --- Channel controller wiring ------------------------------------------
     connect(channelController_, &ChannelController::typingResetRequested,
@@ -265,6 +277,9 @@ void AppController::connectSignals() {
     channelUnreadController_->connectSignals();
     notificationController_->connectSignals();
     presenceController_->connectSignals();
+    pinController_ = new PinController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                       channelController_, dmMessageController_, dmConversationController_, prompts_, this);
+    pinController_->connectSignals();
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
     composerController_->connectSignals();
 

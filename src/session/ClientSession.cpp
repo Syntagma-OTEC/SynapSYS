@@ -145,6 +145,7 @@ void ClientSession::clear() {
     authenticated_    = false;
     presenceChoice_   = model::Presence::Online;
     away_             = false;
+    limits_.clear();
     currentChannelId_ = 0;
     currentDmPeerId_.clear();
 

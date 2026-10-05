@@ -39,6 +39,20 @@ class DmConversationController : public QObject {
     Q_OBJECT
 public:
     /**
+     * @brief Everything a conversation shows, oldest first.
+     *
+     * What is on disk, its history events included, and what this session
+     * holds in memory, in the order it happened: with history switched on
+     * and off, an ephemeral stretch sits between stored messages.
+     *
+     * @param peerUserId The conversation.
+     * @param includeHeld Whether what this session holds in memory is included;
+     *        without it, only what is saved on disk.
+     * @return Its messages and dividers.
+     */
+    QList<model::Message> timelineFor(const QString& peerUserId, bool includeHeld = true) const;
+
+    /**
      * @brief Builds the controller and its list model.
      * @param session The per-login session state.
      * @param messageController Parses server frames and emits application events.
@@ -225,19 +239,6 @@ private:
      */
     bool ensureRow(const QString& peerUserId);
 
-    /**
-     * @brief Everything a conversation shows, oldest first.
-     *
-     * What is on disk, its history events included, and what this session
-     * holds in memory, in the order it happened: with history switched on
-     * and off, an ephemeral stretch sits between stored messages.
-     *
-     * @param peerUserId The conversation.
-     * @param includeHeld Whether what this session holds in memory is included;
-     *        without it, only what is saved on disk.
-     * @return Its messages and dividers.
-     */
-    QList<model::Message> timelineFor(const QString& peerUserId, bool includeHeld = true) const;
 
     /**
      * @brief The display name for a user id.

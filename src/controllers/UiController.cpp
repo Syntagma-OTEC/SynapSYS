@@ -11,6 +11,7 @@
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Sidebar/PresenceMenu.h"
+#include "src/ui/pages/server/LimitsSection.h"
 #include "ui_chatPage.h"
 #include "ui_loginPage.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
@@ -312,6 +313,8 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
     connect(page, &ServerSettingsPage::requestInvite, this, &UiController::requestInviteCreate);
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
+    connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
+    connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
     serverSettings_ = page;
     pages_->open(page);
 }
@@ -337,6 +340,14 @@ void UiController::onInviteCreateFailed(const QString& error) {
 
 void UiController::onAuditLogReceived(const QJsonObject& response) {
     if (serverSettings_) serverSettings_->auditLog()->onPage(response);
+}
+
+void UiController::onServerSettings(const QJsonObject& settings) {
+    if (serverSettings_) serverSettings_->limits()->onSettings(settings);
+}
+
+void UiController::onServerSettingRefused(const QString& error) {
+    if (serverSettings_) serverSettings_->limits()->onRefused(error);
 }
 
 void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mappings) {
@@ -446,7 +457,10 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
         // Other people's messages go only where the server lets this account manage them.
         bool manages  = session_ && session_->canIn(session_->currentChannelId(), model::ManageMessages);
         bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
-        bool divider  = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
+        bool divider  = index.data(UiMessageModel::DividerRole).toBool();
+        // A conversation's own events are this device's, and not anyone's to delete.
+        const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
+        const bool inDm = session_ && !session_->currentDmPeerId().isEmpty();
 
         if (!deleted && !divider && ui->inputMessage->isEnabled())
             menu.addAction(
@@ -454,13 +468,24 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 [=]{ emit replyMessageRequested(index); }
             );
 
-        if (!deleted && isOwn)
+        if (!deleted && !divider && isOwn)
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
                 [=]{ emit editMessageRequested(index); }
             );
 
-        if (!deleted && (isOwn || manages))
+        // Both people in a conversation may pin; in a channel, those it allows.
+        const bool mayPin = inDm || (session_ && session_->canIn(session_->currentChannelId(), model::PinMessages));
+        if (!deleted && !divider && mayPin) {
+            const bool pinned = index.data(UiMessageModel::PinnedRole).toBool();
+            menu.addAction(
+                QCoreApplication::translate("UiController", pinned ? "contextAction.unpinMessage.text"
+                                                                   : "contextAction.pinMessage.text"),
+                [=]{ emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(), !pinned); }
+            );
+        }
+
+        if (!deleted && !event && (isOwn || manages))
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
                 [=]{ emit deleteMessageRequested(index); }

@@ -460,6 +460,14 @@ Stop saving?</translation>
             <source>label.peerKeepsNothing</source>
             <translation>%1 is not keeping what they send, so it is not kept on this device either.</translation>
         </message>
+        <message>
+            <source>label.pinnedByMe</source>
+            <translation>You pinned a message.</translation>
+        </message>
+        <message>
+            <source>label.pinnedByPeer</source>
+            <translation>%1 pinned a message.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -1436,6 +1444,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.tooManySessions.error</source>
             <translation>This account is logged in on too many devices. Log out on one of them and try again.</translation>
         </message>
+        <message>
+            <source>messageBox.pinLimit.error</source>
+            <translation>There are already %1 pinned messages here. Unpin one first.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1934,6 +1946,14 @@ Open it in your mail app?</translation>
             <source>messageBox.autoLoginUnavailable.body</source>
             <translation>No system password store is running, and the login is never kept anywhere less safe. Start one and try again, or log in each time.</translation>
         </message>
+        <message>
+            <source>contextAction.pinMessage.text</source>
+            <translation>Pin Message</translation>
+        </message>
+        <message>
+            <source>contextAction.unpinMessage.text</source>
+            <translation>Unpin Message</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2049,6 +2069,10 @@ Open it in your mail app?</translation>
             <source>label.newMessagesLine</source>
             <translation>NEW</translation>
         </message>
+        <message>
+            <source>label.pinnedIndicator</source>
+            <translation>(pinned)</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -2067,6 +2091,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.deletedUser</source>
             <translation>Deleted User</translation>
+        </message>
+        <message>
+            <source>label.pinNotice</source>
+            <translation>%1 pinned a message.</translation>
         </message>
     </context>
     <context>
@@ -2581,6 +2609,14 @@ Open it in your mail app?</translation>
             <source>label.ownerRoleNoteOwner</source>
             <translation>This is your owner role. You can name and color it; its permissions and place stay as they are.</translation>
         </message>
+        <message>
+            <source>label.permissionPinMessages</source>
+            <translation>Pin Messages</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionPinMessages</source>
+            <translation>Pin and unpin messages in the channels where it applies.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -2627,6 +2663,10 @@ Open it in your mail app?</translation>
         <message>
             <source>reason.roleAboveYou</source>
             <translation>This role is above your highest role, so its settings are read-only.</translation>
+        </message>
+        <message>
+            <source>label.permissionPinMessages</source>
+            <translation>Pin Messages</translation>
         </message>
     </context>
     <context>
@@ -2954,6 +2994,10 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.unsavedChanges.body</source>
             <translation>Some changes here have not been saved. Leave anyway and lose them?</translation>
+        </message>
+        <message>
+            <source>label.navLimits</source>
+            <translation>Limits</translation>
         </message>
     </context>
     <context>
@@ -3337,6 +3381,30 @@ Open it in your mail app?</translation>
             <source>audit.detail.byBackupCode</source>
             <translation>With a backup code</translation>
         </message>
+        <message>
+            <source>label.auditGroupSettings</source>
+            <translation>Settings</translation>
+        </message>
+        <message>
+            <source>audit.message.pin</source>
+            <translation>%1 pinned a message in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.unpin</source>
+            <translation>%1 unpinned a message in %2</translation>
+        </message>
+        <message>
+            <source>audit.settings.update</source>
+            <translation>%1 changed a server limit</translation>
+        </message>
+        <message>
+            <source>audit.detail.settingChanged</source>
+            <translation>%1: %2 → %3</translation>
+        </message>
+        <message>
+            <source>audit.detail.settingMaxPins</source>
+            <translation>Pinned messages per channel</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -3483,6 +3551,66 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.presenceInvisible</source>
             <translation>Shown as offline, while you can still use everything</translation>
+        </message>
+    </context>
+    <context>
+        <name>PinController</name>
+        <message>
+            <source>messageBox.pinFailed.title</source>
+            <translation>Not pinned</translation>
+        </message>
+    </context>
+    <context>
+        <name>PinsPanel</name>
+        <message>
+            <source>label.pinnedMessages</source>
+            <translation>Pinned messages</translation>
+        </message>
+        <message>
+            <source>label.pinsLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.pinsCount</source>
+            <translation>%1 of %2</translation>
+        </message>
+        <message>
+            <source>label.noPins</source>
+            <translation>Nothing is pinned here yet. Right-click a message to pin it.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChatPage</name>
+        <message>
+            <source>tooltip.pinnedMessages</source>
+            <translation>What is pinned in this channel or conversation</translation>
+        </message>
+        <message>
+            <source>button.pinnedMessages</source>
+            <translation>Pinned messages</translation>
+        </message>
+    </context>
+    <context>
+        <name>LimitsSection</name>
+        <message>
+            <source>label.limitsIntro</source>
+            <translation>Limits this server keeps. A change takes effect at once and stays after a restart; the default is what the server&apos;s .env says.</translation>
+        </message>
+        <message>
+            <source>label.limitMaxPins</source>
+            <translation>Pinned messages per channel</translation>
+        </message>
+        <message>
+            <source>label.limitMaxPinsHelp</source>
+            <translation>How many messages each channel can have pinned at once. Direct conversations follow the same limit.</translation>
+        </message>
+        <message>
+            <source>label.limitDefault</source>
+            <translation>Default: %1</translation>
+        </message>
+        <message>
+            <source>button.saveLimit</source>
+            <translation>Save</translation>
         </message>
     </context>
 </TS>

@@ -217,6 +217,49 @@ namespace synapsys::controller {
         void auditLogReceived(const QJsonObject& response);
 
         /**
+         * @brief The server answered a pin or an unpin this client asked for.
+         * @param messageId The message.
+         * @param ok Whether it is now as asked.
+         * @param error What went wrong, translated; empty when ok.
+         */
+        void pinAnswered(const QString& messageId, bool ok, const QString& error);
+
+        /**
+         * @brief A message was pinned or unpinned, by anyone, in a channel this account sees.
+         * @param channelId The channel.
+         * @param messageId The message.
+         * @param pinned Whether it is pinned now.
+         * @param by Who pinned it; 0 for an unpin.
+         * @param at When; invalid for an unpin.
+         */
+        void pinChanged(const QString& channelId, const QString& messageId, bool pinned, quint64 by, const QDateTime& at);
+
+        /**
+         * @brief A channel's pinned messages arrived.
+         * @param channelId The channel.
+         * @param messages The messages, decrypted, newest pin first.
+         */
+        void pinsReceived(const QString& channelId, const QList<Message>& messages);
+
+        /**
+         * @brief The server's settings arrived, for an administrator to change.
+         * @param settings Name to {value, min, max, default}.
+         */
+        void serverSettingsReceived(const QJsonObject& settings);
+
+        /**
+         * @brief Changing a server setting was refused.
+         * @param error What the server said, translated.
+         */
+        void serverSettingRefused(const QString& error);
+
+        /**
+         * @brief The server said what its limits are: at login, and when one changes.
+         * @param limits Setting name to value.
+         */
+        void limitsReceived(const QJsonObject& limits);
+
+        /**
          * @brief Authentication failed.
          * @param error What the server said.
          */

@@ -460,6 +460,14 @@ Nicht mehr speichern?</translation>
             <source>label.peerKeepsNothing</source>
             <translation>%1 behält die eigenen Nachrichten nicht, deshalb werden sie auch auf diesem Gerät nicht behalten.</translation>
         </message>
+        <message>
+            <source>label.pinnedByMe</source>
+            <translation>Du hast eine Nachricht angeheftet.</translation>
+        </message>
+        <message>
+            <source>label.pinnedByPeer</source>
+            <translation>%1 hat eine Nachricht angeheftet.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -1436,6 +1444,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.tooManySessions.error</source>
             <translation>Dieses Konto ist auf zu vielen Geräten angemeldet. Melde dich auf einem davon ab und versuche es erneut.</translation>
         </message>
+        <message>
+            <source>messageBox.pinLimit.error</source>
+            <translation>Hier sind schon %1 Nachrichten angeheftet. Löse zuerst eine.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1934,6 +1946,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>messageBox.autoLoginUnavailable.body</source>
             <translation>Es läuft kein System-Passwortspeicher, und die Anmeldung wird nirgends weniger sicher aufbewahrt. Starte einen und versuche es erneut, oder melde dich jedes Mal an.</translation>
         </message>
+        <message>
+            <source>contextAction.pinMessage.text</source>
+            <translation>Nachricht anheften</translation>
+        </message>
+        <message>
+            <source>contextAction.unpinMessage.text</source>
+            <translation>Nachricht lösen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2049,6 +2069,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.newMessagesLine</source>
             <translation>NEU</translation>
         </message>
+        <message>
+            <source>label.pinnedIndicator</source>
+            <translation>(angeheftet)</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -2067,6 +2091,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.deletedUser</source>
             <translation>Gelöschter Benutzer</translation>
+        </message>
+        <message>
+            <source>label.pinNotice</source>
+            <translation>%1 hat eine Nachricht angeheftet.</translation>
         </message>
     </context>
     <context>
@@ -2581,6 +2609,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.ownerRoleNoteOwner</source>
             <translation>Das ist deine Besitzerrolle. Name und Farbe kannst du ändern; Berechtigungen und Position bleiben, wie sie sind.</translation>
         </message>
+        <message>
+            <source>label.permissionPinMessages</source>
+            <translation>Nachrichten anheften</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionPinMessages</source>
+            <translation>Nachrichten in den Kanälen, für die es gilt, anheften und lösen.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -2627,6 +2663,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>reason.roleAboveYou</source>
             <translation>Diese Rolle steht über deiner höchsten Rolle, ihre Einstellungen sind daher schreibgeschützt.</translation>
+        </message>
+        <message>
+            <source>label.permissionPinMessages</source>
+            <translation>Nachrichten anheften</translation>
         </message>
     </context>
     <context>
@@ -2954,6 +2994,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.unsavedChanges.body</source>
             <translation>Einige Änderungen hier sind noch nicht gespeichert. Trotzdem verlassen und sie verlieren?</translation>
+        </message>
+        <message>
+            <source>label.navLimits</source>
+            <translation>Grenzen</translation>
         </message>
     </context>
     <context>
@@ -3337,6 +3381,30 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.byBackupCode</source>
             <translation>Mit einem Backup-Code</translation>
         </message>
+        <message>
+            <source>label.auditGroupSettings</source>
+            <translation>Einstellungen</translation>
+        </message>
+        <message>
+            <source>audit.message.pin</source>
+            <translation>%1 hat eine Nachricht in %2 angeheftet</translation>
+        </message>
+        <message>
+            <source>audit.message.unpin</source>
+            <translation>%1 hat eine Nachricht in %2 gelöst</translation>
+        </message>
+        <message>
+            <source>audit.settings.update</source>
+            <translation>%1 hat eine Servergrenze geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.settingChanged</source>
+            <translation>%1: %2 → %3</translation>
+        </message>
+        <message>
+            <source>audit.detail.settingMaxPins</source>
+            <translation>Angeheftete Nachrichten pro Kanal</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -3483,6 +3551,66 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.presenceInvisible</source>
             <translation>Als offline angezeigt, während du weiterhin alles nutzen kannst</translation>
+        </message>
+    </context>
+    <context>
+        <name>PinController</name>
+        <message>
+            <source>messageBox.pinFailed.title</source>
+            <translation>Nicht angeheftet</translation>
+        </message>
+    </context>
+    <context>
+        <name>PinsPanel</name>
+        <message>
+            <source>label.pinnedMessages</source>
+            <translation>Angeheftete Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.pinsLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+        <message>
+            <source>label.pinsCount</source>
+            <translation>%1 von %2</translation>
+        </message>
+        <message>
+            <source>label.noPins</source>
+            <translation>Hier ist noch nichts angeheftet. Klicke mit rechts auf eine Nachricht, um sie anzuheften.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChatPage</name>
+        <message>
+            <source>tooltip.pinnedMessages</source>
+            <translation>Was in diesem Kanal oder dieser Unterhaltung angeheftet ist</translation>
+        </message>
+        <message>
+            <source>button.pinnedMessages</source>
+            <translation>Angeheftete Nachrichten</translation>
+        </message>
+    </context>
+    <context>
+        <name>LimitsSection</name>
+        <message>
+            <source>label.limitsIntro</source>
+            <translation>Grenzen, die dieser Server einhält. Eine Änderung gilt sofort und bleibt nach einem Neustart erhalten; der Standard ist, was in der .env des Servers steht.</translation>
+        </message>
+        <message>
+            <source>label.limitMaxPins</source>
+            <translation>Angeheftete Nachrichten pro Kanal</translation>
+        </message>
+        <message>
+            <source>label.limitMaxPinsHelp</source>
+            <translation>Wie viele Nachrichten jeder Kanal zugleich angeheftet haben kann. Direktnachrichten folgen derselben Grenze.</translation>
+        </message>
+        <message>
+            <source>label.limitDefault</source>
+            <translation>Standard: %1</translation>
+        </message>
+        <message>
+            <source>button.saveLimit</source>
+            <translation>Speichern</translation>
         </message>
     </context>
 </TS>

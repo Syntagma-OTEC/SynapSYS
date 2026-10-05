@@ -32,5 +32,6 @@
         <file>assets/chevron-down.svg</file>
         <file>assets/disconnect.svg</file>
         <file>assets/settings.svg</file>
+        <file>assets/pin.svg</file>
     </qresource>
 </RCC>

@@ -161,7 +161,22 @@ public slots:
      */
     bool sendEndMarker(const QString& peerUserId);
 
+    /**
+     * @brief Pins or unpins a message of the conversation, for both sides, inside its encryption.
+     * @param peerUserId The other participant.
+     * @param messageId The message, either side's.
+     * @param pin true to pin, false to unpin.
+     * @return false if the marker could not be sent; the user has been told.
+     */
+    bool sendDmPin(const QString& peerUserId, const QString& messageId, bool pin);
+
 signals:
+    /**
+     * @brief A message of a conversation was pinned or unpinned, by either side.
+     * @param peerUserId The conversation.
+     */
+    void pinsChanged(const QString& peerUserId);
+
     /**
      * @brief The peer ended the conversation, said inside the conversation itself.
      * @param peerUserId The other participant.
@@ -235,6 +250,16 @@ private:
      * @param messageId The message to delete; only one of theirs is.
      */
     void applyPeerDelete(const QString& fromUserId, const QString& messageId);
+
+    /**
+     * @brief Pins or unpins a message of a conversation where it is kept: the history file, or this session.
+     * @param peerUserId The conversation.
+     * @param messageId The message.
+     * @param pin true to pin, false to unpin.
+     * @param byUserId Who did it.
+     * @return Whether it changed.
+     */
+    bool applyPin(const QString& peerUserId, const QString& messageId, bool pin, const QString& byUserId);
 
     /**
      * @brief Deletes this machine's copies of a stored DM message's images.
@@ -326,8 +351,9 @@ private:
      * @param event What happened.
      * @param byMe Whether this side caused it.
      * @param toDisk Written to the history file, rather than kept for this session only.
+     * @param target For a pin, the message pinned.
      */
-    void recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk);
+    void recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target = {});
 
     /** @brief The per-login session state. */
     session::ClientSession* session_;

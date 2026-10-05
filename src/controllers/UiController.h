@@ -216,6 +216,18 @@ namespace synapsys::controller {
          */
         void onAuditLogReceived(const QJsonObject& response);
 
+        /**
+         * @brief The server's settings arrived; shown in the server settings if open.
+         * @param settings Name to {value, min, max, default}.
+         */
+        void onServerSettings(const QJsonObject& settings);
+
+        /**
+         * @brief A change to a server setting was refused.
+         * @param error The translated reason.
+         */
+        void onServerSettingRefused(const QString& error);
+
         /** @brief Pictures arrived by hash; an open member card re-reads its banner. */
         void onImagesStored();
 
@@ -289,6 +301,13 @@ namespace synapsys::controller {
         void deleteMessageRequested(const QModelIndex& index);
 
         /**
+         * @brief The user asked to pin or unpin a message.
+         * @param messageId The message.
+         * @param pin true to pin, false to unpin.
+         */
+        void pinMessageRequested(const QString& messageId, bool pin);
+
+        /**
          * @brief The user asked for a moderation action.
          * @param action Which action: kick, ban, unban, delete, add_role or remove_role.
          * @param userId Who it is aimed at.
@@ -313,6 +332,16 @@ namespace synapsys::controller {
          * @param query See SocketManager::sendAuditLogRequest().
          */
         void requestAuditLog(const QJsonObject& query);
+
+        /** @brief The server settings page wants the server's settings. */
+        void requestServerSettings();
+
+        /**
+         * @brief The user saved a server setting.
+         * @param name The setting.
+         * @param value Its new value.
+         */
+        void requestServerSettingUpdate(const QString& name, int value);
 
         /**
          * @brief The user asked to start a direct message.

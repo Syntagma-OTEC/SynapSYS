@@ -31,7 +31,9 @@ namespace synapsys::utils::DmControl {
         Exported,      ///< The sender saved a copy of the conversation.
         End,           ///< The sender ended the conversation.
         Delete,        ///< The sender takes back one of its messages; deleteTarget() says which.
-        Edit           ///< The sender rewrites one of its messages; parseEdit() says which and how.
+        Edit,          ///< The sender rewrites one of its messages; parseEdit() says which and how.
+        Pin,           ///< The sender pins a message, either side's; pinTarget() says which.
+        Unpin          ///< The sender unpins one; pinTarget() says which.
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -53,7 +55,9 @@ namespace synapsys::utils::DmControl {
             case Kind::Exported:    name = "exported";             break;
             case Kind::End:         name = "end";                  break;
             case Kind::Delete:
-            case Kind::Edit:        return {};   // carry a payload: see encodeDelete() and encodeEdit()
+            case Kind::Edit:
+            case Kind::Pin:
+            case Kind::Unpin:       return {};   // carry a payload: see encodeDelete(), encodeEdit() and encodePin()
             case Kind::None:        return {};
         }
         return QString(kLead) + QLatin1String(name);
@@ -64,6 +68,34 @@ namespace synapsys::utils::DmControl {
 
     /** @brief What an Edit marker starts with, before the message's id. */
     inline QString editPrefix() { return QString(kLead) + QLatin1String("edit:"); }
+
+    /** @brief What a Pin marker starts with, before the message's id. */
+    inline QString pinPrefix() { return QString(kLead) + QLatin1String("pin:"); }
+
+    /** @brief What an Unpin marker starts with, before the message's id. */
+    inline QString unpinPrefix() { return QString(kLead) + QLatin1String("unpin:"); }
+
+    /**
+     * @brief The text a pin or an unpin is sent as.
+     *
+     * Inside the ratchet like every marker: the server learns nothing of
+     * which message, or that anything was pinned at all.
+     *
+     * @param messageId The message, by its id; see DmEnvelope.
+     * @param pin true to pin, false to unpin.
+     */
+    inline QString encodePin(const QString& messageId, bool pin) { return (pin ? pinPrefix() : unpinPrefix()) + messageId; }
+
+    /**
+     * @brief The message a Pin or Unpin marker names.
+     * @param plaintext What arrived.
+     * @return Its id, or empty if this is neither.
+     */
+    inline QString pinTarget(const QString& plaintext) {
+        if (plaintext.startsWith(pinPrefix())) return plaintext.mid(pinPrefix().size());
+        if (plaintext.startsWith(unpinPrefix())) return plaintext.mid(unpinPrefix().size());
+        return {};
+    }
 
     /**
      * @brief The text a deletion is sent as.
@@ -127,6 +159,7 @@ namespace synapsys::utils::DmControl {
                         Kind::DeclinedOn, Kind::DeclinedOff, Kind::Exported, Kind::End })
             if (plaintext == encode(k)) return k;
         if (!deleteTarget(plaintext).isEmpty()) return Kind::Delete;
+        if (!pinTarget(plaintext).isEmpty()) return plaintext.startsWith(pinPrefix()) ? Kind::Pin : Kind::Unpin;
         QString id, text;
         if (parseEdit(plaintext, id, text)) return Kind::Edit;
         return Kind::None;
