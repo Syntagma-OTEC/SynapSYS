@@ -225,6 +225,54 @@ void ComposerController::connectSignals() {
     // edited isn't on screen any more.
     connect(channelController_, &ChannelController::composerResetRequested,
             this, &ComposerController::resetComposerMode);
+
+    // Each channel and conversation keeps what was left written in it.
+    connect(session_, &session::ClientSession::currentChannelChanged, this, &ComposerController::swapDraft);
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, &ComposerController::swapDraft);
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        drafts_.clear();
+        draftKey_.clear();
+    });
+
+    connect(ui_->inputMessage, &DynQTextEdit::editLastRequested, this, &ComposerController::editLastOwnMessage);
+}
+
+QString ComposerController::draftKey() const {
+    if (!session_->currentDmPeerId().isEmpty()) return QStringLiteral("d") + session_->currentDmPeerId();
+    if (session_->currentChannelId() != 0) return QStringLiteral("c") + QString::number(session_->currentChannelId());
+    return {};
+}
+
+void ComposerController::swapDraft() {
+    const QString key = draftKey();
+    if (key == draftKey_) return;
+
+    // An edit belongs to its message, not to the place: it is dropped, not kept.
+    if (isEditingMessage_) cancelMessageEdit();
+    const QString written = ui_->inputMessage->toPlainText();
+    if (!draftKey_.isEmpty()) {
+        if (written.trimmed().isEmpty()) drafts_.remove(draftKey_);
+        else                             drafts_.insert(draftKey_, written);
+    }
+    draftKey_ = key;
+    const QString draft = key.isEmpty() ? QString() : drafts_.take(key);
+    if (draft != written) ui_->inputMessage->setTextQuietly(draft);
+}
+
+void ComposerController::editLastOwnMessage() {
+    if (isEditingMessage_ || !attachments_->isEmpty() || !ui_->inputMessage->isEnabled()) return;
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    UiMessageModel* model = uiController_->getMessageModel();
+    for (int row = model->rowCount() - 1; row >= 0; --row) {
+        const QModelIndex index = model->index(row);
+        const QString id = index.data(UiMessageModel::MessageIdRole).toString();
+        if (id.isEmpty() || id.startsWith(QStringLiteral("divider-"))) continue;
+        if (index.data(UiMessageModel::UserIdRole).toULongLong() != me) continue;
+        if (index.data(UiMessageModel::DeletedRole).toBool()) continue;
+        ui_->listMessages->scrollTo(index, QAbstractItemView::EnsureVisible);
+        beginMessageEdit(index);
+        return;
+    }
 }
 
 bool ComposerController::inChannel() const {
@@ -412,6 +460,8 @@ void ComposerController::sendMessage() {
     const QString content = composeOutgoing(typed, replyingToId_,
         ui_->inputMessage->replyMentionEnabled() ? replyingToAuthor_ : 0, images, attachments_->files(), preview);
     if (!deliver(content, attachments_, preview.imageId.isEmpty() ? nullptr : previewImage_)) return;
+    // Answering is having read what came before.
+    uiController_->getMessageModel()->clearNewMessagesLine();
     // A picture that did not go with it is given back.
     clearLinkPreview(preview.imageId.isEmpty());
     dismissedLinks_.clear();

@@ -18,8 +18,14 @@
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
+#include "src/ui/components/elements/QuickSwitcher/QuickSwitcher.h"
+#include "src/ui/components/models/ChannelTreeRoles.h"
+#include "src/ui/components/models/DmConversationsModel.h"
+#include "src/ui/components/views/UnreadBadge.h"
+#include "src/ui/pages/Overlay.h"
 
 #include <QFile>
+#include <QShortcut>
 #include "ui_chatPage.h"
 
 using synapsys::controller::AppController;
@@ -240,6 +246,11 @@ void AppController::connectSignals() {
         switchToDmConversation(peerUserId);
     });
 
+    // Anywhere in the chat, Ctrl+K goes somewhere else by name.
+    auto* switcher = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), uiController->chatPage());
+    switcher->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(switcher, &QShortcut::activated, this, &AppController::openQuickSwitcher);
+
     connect(loadingController_, &LoadingController::disconnectRequested,
             this, &AppController::disconnectFromServer);
 
@@ -419,6 +430,79 @@ void AppController::showOwnerWelcome() {
 }
 
 // --- DM conversation switch (cross-cutting: resets composer + typing first) ---
+
+void AppController::openQuickSwitcher() {
+    if (!session_->isAuthenticated() || !uiController->chatPage()->isVisible()) return;
+
+    using Target = QuickSwitcher::Target;
+    QVector<Target> targets;
+    const QString openChannelId = session_->currentDmPeerId().isEmpty() && session_->currentChannelId() != 0
+        ? QString::number(session_->currentChannelId()) : QString();
+
+    QStandardItemModel* channels = uiController->getChannelModel();
+    for (int cat = 0; cat < channels->rowCount(); ++cat) {
+        QStandardItem* category = channels->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* item = category->child(row);
+            const QVariant idData = item->data(PersistentIdRole);
+            const QString id = idData.userType() == QMetaType::QString ? idData.toString() : QString::number(idData.toULongLong());
+            if (id.isEmpty() || id == QLatin1String("0") || id.startsWith(QLatin1String("temp-"))) continue;
+            Target t;
+            t.kind = Target::Kind::Channel;
+            t.id = id;
+            t.name = item->text();
+            t.detail = category->text();
+            t.unread = item->data(UnreadBadge::ChannelUnreadRole).toBool();
+            t.mentions = item->data(UnreadBadge::ChannelMentionCountRole).toInt();
+            t.current = id == openChannelId;
+            targets.append(t);
+        }
+    }
+
+    DmConversationsModel* conversations = dmConversationController_->model();
+    for (int row = 0; row < conversations->rowCount(); ++row) {
+        QStandardItem* item = conversations->item(row);
+        Target t;
+        t.kind = Target::Kind::Conversation;
+        t.id = item->data(DmConversationsModel::PeerUserIdRole).toString();
+        t.name = item->data(DmConversationsModel::PeerUsernameRole).toString();
+        if (t.id.isEmpty() || t.name.isEmpty()) continue;
+        t.mentions = item->data(DmConversationsModel::UnreadCountRole).toInt();
+        t.unread = t.mentions > 0;
+        t.current = t.id == session_->currentDmPeerId();
+        targets.append(t);
+    }
+
+    auto* content = new QuickSwitcher(targets);
+    connect(content, &QuickSwitcher::chosen, this, [this](const QuickSwitcher::Target& t) {
+        if (t.kind == QuickSwitcher::Target::Kind::Channel) openChannel(t.id);
+        else                                                switchToDmConversation(t.id);
+    });
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(content, mainWindow, options);
+}
+
+void AppController::openChannel(const QString& channelId) {
+    QStandardItemModel* channels = uiController->getChannelModel();
+    for (int cat = 0; cat < channels->rowCount(); ++cat) {
+        QStandardItem* category = channels->item(cat);
+        for (int row = 0; row < category->rowCount(); ++row) {
+            QStandardItem* item = category->child(row);
+            const QVariant idData = item->data(PersistentIdRole);
+            const QString id = idData.userType() == QMetaType::QString ? idData.toString() : QString::number(idData.toULongLong());
+            if (id != channelId) continue;
+            const QModelIndex index = item->index();
+            ui->channelTree->expand(index.parent());
+            ui->channelTree->setCurrentIndex(index);
+            // Still the current row from before a conversation was opened: no
+            // change of row, so it is opened here.
+            if (!session_->currentDmPeerId().isEmpty() || QString::number(session_->currentChannelId()) != channelId)
+                channelController_->onChannelSelected(index, QModelIndex());
+            return;
+        }
+    }
+}
 
 void AppController::switchToDmConversation(const QString& peerUserId) {
     composerController_->resetComposerMode();

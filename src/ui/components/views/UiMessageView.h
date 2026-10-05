@@ -7,12 +7,15 @@
  * when there are only a few. While the newest message is in view the list
  * stays on it, whatever changes size above. Where a channel's history
  * starts, its name stands over a line picked at random: above its first
- * message, or alone while there is none.
+ * message, or alone while there is none. While the first unread message is
+ * above what is in view, a bar across the top says so and jumps to it.
  */
 
 #pragma once
 
 #include <QListView>
+
+class NewMessagesBar;
 
 /**
  * @class UiMessageView
@@ -42,6 +45,19 @@ public:
 
     /** @return Whether the welcome is shown, above the first message or alone. */
     bool isWelcomeShown() const;
+
+    /**
+     * @brief Takes the model, and follows its "new messages" line.
+     * @param model The message model.
+     */
+    void setModel(QAbstractItemModel* model) override;
+
+    /** @brief Scrolls the "new messages" line to the top, or asks for the history it is in. */
+    void jumpToNewMessages();
+
+signals:
+    /** @brief The first unread message is older than anything loaded; the history above has to come in. */
+    void newMessagesAboveWanted();
 
 protected:
     /**
@@ -92,4 +108,10 @@ private:
 
     /** @brief Which line the welcome shows, picked when the channel is opened. */
     int welcomeLine_ = 0;
+
+    /** @brief The bar over the top of the list while the first unread message is above it. */
+    NewMessagesBar* newBar_ = nullptr;
+
+    /** @brief Shows the bar while the line is out of view above, and hides it otherwise. */
+    void updateNewMessagesBar();
 };

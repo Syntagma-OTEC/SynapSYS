@@ -91,6 +91,15 @@ public slots:
      */
     void switchToDmConversation(const QString& peerUserId);
 
+    /** @brief Ctrl+K: opens the quick switcher over the chat, listing channels and conversations. */
+    void openQuickSwitcher();
+
+    /**
+     * @brief Opens a channel by id, from a conversation as well as from another channel.
+     * @param channelId The channel.
+     */
+    void openChannel(const QString& channelId);
+
 private:
     /** @brief True from asking the server to delete the account until it answers. */
     bool accountDeletionAsked_ = false;

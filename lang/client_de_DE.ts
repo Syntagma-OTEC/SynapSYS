@@ -2045,6 +2045,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.welcomeLine10</source>
             <translation>Jedes große Gespräch hat irgendwo angefangen. Hier zum Beispiel.</translation>
         </message>
+        <message>
+            <source>label.newMessagesLine</source>
+            <translation>NEU</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3418,6 +3422,36 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.disconnect</source>
             <translation>Trennen</translation>
+        </message>
+    </context>
+    <context>
+        <name>UiMessageView</name>
+        <message>
+            <source>label.newMessagesBar</source>
+            <translation>Neue Nachrichten</translation>
+        </message>
+        <message>
+            <source>button.jumpToNewMessages</source>
+            <translation>Hinspringen</translation>
+        </message>
+        <message>
+            <source>tooltip.markNewMessagesRead</source>
+            <translation>Als gelesen markieren</translation>
+        </message>
+    </context>
+    <context>
+        <name>QuickSwitcher</name>
+        <message>
+            <source>placeholder.quickSwitcher</source>
+            <translation>Wohin? Kanal oder Namen eingeben</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherNoMatch</source>
+            <translation>Nichts mit diesem Namen</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherHint</source>
+            <translation>↑ ↓ zum Wählen, Eingabe zum Öffnen, Esc zum Schließen. Mit # nur Kanäle, mit @ nur Unterhaltungen.</translation>
         </message>
     </context>
 </TS>

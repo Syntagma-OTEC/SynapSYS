@@ -8,6 +8,10 @@
  * and counted here, which is the only place mentions can be seen at all.
  * While logged in, every channel message that arrives updates the counts,
  * and the open channel is marked read as long as the window is in front.
+ *
+ * Opening a channel also places the "new messages" line: above the oldest
+ * message from someone else that is newer than where the channel was last
+ * read, looked for in the history as it pages in.
  */
 
 #pragma once
@@ -96,6 +100,20 @@ namespace synapsys::controller {
          */
         void onChannelMessageArrived(const synapsys::model::Message& message);
 
+        /**
+         * @brief Notes where a channel just opened was last read, for its "new messages" line.
+         * @param channelId The channel, 0 for none or a conversation.
+         */
+        void onCurrentChannelChanged(quint64 channelId);
+
+        /**
+         * @brief Looks for the first unread message in a page of the open channel's history.
+         * @param channelId The channel the page is from.
+         * @param page The messages, still encrypted.
+         * @param hasMore Whether older history is left.
+         */
+        void placeNewMessagesLine(const QString& channelId, const QVector<synapsys::model::Message>& page, bool hasMore);
+
     private:
         /**
          * @struct Unread
@@ -155,6 +173,15 @@ namespace synapsys::controller {
 
         /** @brief Debounces writes of the positions. */
         QTimer* saveTimer_ = nullptr;
+
+        /** @brief The open channel while its "new messages" line is still being looked for; empty otherwise. */
+        QString lineChannelId_;
+
+        /** @brief Where that channel had been read up to when it was opened. */
+        quint64 lineAfter_ = 0;
+
+        /** @brief The oldest unread message found so far, 0 for none. */
+        quint64 lineCandidate_ = 0;
     };
 
 }

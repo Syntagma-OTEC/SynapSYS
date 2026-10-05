@@ -209,6 +209,9 @@ private:
     /** @brief Pages of history the jump may still load before giving up. */
     int jumpPagesLeft_ = 0;
 
+    /** @brief True while a jump looks for the "new messages" line rather than for pendingJumpId_. */
+    bool jumpingToNew_ = false;
+
     /** @brief True while a page of older history is on its way; one at a time. */
     bool loadingOlder_ = false;
 

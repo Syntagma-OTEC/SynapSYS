@@ -239,6 +239,10 @@ void UiController::setSession(session::ClientSession* session) {
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this](const QString& peer) {
         if (!peer.isEmpty()) sidebarSwitch_->setPage(SidebarSwitch::Page::Messages);
     });
+    // And a channel, from a link or the quick switcher, brings up the channels.
+    connect(session_, &session::ClientSession::currentChannelChanged, this, [this](quint64 channelId) {
+        if (channelId != 0) sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
+    });
 }
 
 MemberCard* UiController::memberCard() {

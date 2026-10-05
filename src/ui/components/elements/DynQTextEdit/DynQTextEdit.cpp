@@ -271,6 +271,15 @@ void DynQTextEdit::layoutOverlays() {
         }
     }
 }
+void DynQTextEdit::setTextQuietly(const QString& text) {
+    settingQuietly_ = true;
+    setPlainText(text);
+    QTextCursor cursor = textCursor();
+    cursor.movePosition(QTextCursor::End);
+    setTextCursor(cursor);
+    settingQuietly_ = false;
+}
+
 void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
     // While the autocomplete is open it owns the navigation keys, so Return
     // picks a name rather than sending half a message.
@@ -306,6 +315,11 @@ void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
     }
     if (e->key() == Qt::Key_Escape) {
         emit escapePressed();
+        e->accept();
+        return;
+    }
+    if (e->key() == Qt::Key_Up && e->modifiers() == Qt::NoModifier && document()->isEmpty()) {
+        emit editLastRequested();
         e->accept();
         return;
     }

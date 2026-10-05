@@ -117,6 +117,16 @@ void ChannelController::connectSignals() {
     connect(delegate, &UiMessageDelegate::replyPreviewClicked,
             this, &ChannelController::jumpToReplyParent);
 
+    // The first unread message is further back than what is loaded: paged in until it is there.
+    connect(ui_->listMessages, &UiMessageView::newMessagesAboveWanted, this, [this] {
+        if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+        pendingJumpId_.clear();
+        pendingJumpChannelId_ = QString::number(session_->currentChannelId());
+        jumpingToNew_ = true;
+        jumpPagesLeft_ = 20;
+        requestMoreMessages();
+    });
+
     // Queued, so the rebuilt tree is in place: if the open channel was deleted
     // by an administrator, move to one that still exists.
     connect(messageController_, &MessageController::channelsLoaded, this, [this](const QJsonArray&) {
@@ -182,6 +192,7 @@ void ChannelController::onChannelSelected(
         pendingJumpId_.clear();
         pendingJumpChannelId_.clear();
     }
+    jumpingToNew_ = false;
     uiController_->getMessageModel()->setRepliesResolveLocally(false);
     emit typingResetRequested();
     applyChannelPermissions();
@@ -436,6 +447,22 @@ void ChannelController::jumpToReplyParent(const QModelIndex& index) {
 }
 
 void ChannelController::continuePendingJump(bool hasMore) {
+    if (jumpingToNew_) {
+        UiMessageModel* model = uiController_->getMessageModel();
+        if (pendingJumpChannelId_ != QString::number(session_->currentChannelId()) || !model->hasNewMessages()) {
+            jumpingToNew_ = false;
+            return;
+        }
+        if (model->newMessagesRow() >= 0) {
+            jumpingToNew_ = false;
+            pendingJumpChannelId_.clear();
+            ui_->listMessages->jumpToNewMessages();
+            return;
+        }
+        if (hasMore && --jumpPagesLeft_ > 0) requestMoreMessages();
+        else jumpingToNew_ = false;
+        return;
+    }
     if (pendingJumpId_.isEmpty()) return;
     if (pendingJumpChannelId_ != QString::number(session_->currentChannelId())) return;
 

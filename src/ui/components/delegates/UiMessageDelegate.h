@@ -342,9 +342,9 @@ private:
     QSize messageSizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /**
-     * @brief The height of what is painted above a row's message: the welcome, then the day separator.
+     * @brief The height of what is painted above a row's message: the welcome, the day separator, the new-messages line.
      * @param index The message.
-     * @return The height, 0 if the row has neither.
+     * @return The height, 0 if the row has none of them.
      */
     int bandsAboveHeight(const QModelIndex& index) const;
 
@@ -384,6 +384,13 @@ private:
      * @param label What the rule says.
      */
     void paintDaySeparator(QPainter* painter, const QStyleOptionViewItem& option, const QString& label) const;
+
+    /**
+     * @brief Paints the "new messages" rule above the first message that arrived unread.
+     * @param painter The painter.
+     * @param band Where the rule goes, below any day separator.
+     */
+    void paintNewMessagesLine(QPainter* painter, const QRect& band) const;
 
     /**
      * @struct ImageCell

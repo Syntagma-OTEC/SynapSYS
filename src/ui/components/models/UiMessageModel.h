@@ -65,7 +65,8 @@ public:
         FilesRole,                          ///< The files and videos it carries, as a QVector<MessageMarkup::FileAttachment>.
         PostersRole,                        ///< Each file's poster, as a QVector<MessageMarkup::Attachment>, an empty id for none.
         ContinuationRole,                   ///< Whether it follows on from the message above; see continuesPrevious().
-        ShortTimeRole                       ///< The time of day it was sent, as the time format writes it.
+        ShortTimeRole,                      ///< The time of day it was sent, as the time format writes it.
+        NewMessagesRole                     ///< Whether the "new messages" line runs above it; see setNewMessagesLine().
     };
 
     /** @brief How long after the one above a message from the same sender still follows on from it. */
@@ -289,6 +290,41 @@ public:
      */
     QString oldestMessageId() const;
 
+    /**
+     * @brief Draws the "new messages" line above one message: the first that arrived unread.
+     *
+     * Kept by id, so a page of older history loading above it leaves it
+     * where it is. clear() takes it away with the messages.
+     *
+     * @param messageId The first unread message; it need not be loaded yet.
+     */
+    void setNewMessagesLine(const QString& messageId);
+
+    /**
+     * @brief Says the first unread message is older than anything loaded, so the line has no place yet.
+     * @param above true until older history brings it in.
+     */
+    void setNewMessagesAbove(bool above);
+
+    /** @brief Takes the line away. */
+    void clearNewMessagesLine();
+
+    /** @return The message the line runs above, empty for none or none loaded yet. */
+    QString newMessagesLineId() const { return newMessagesId_; }
+
+    /** @return Whether the first unread message is older than anything loaded. */
+    bool newMessagesAbove() const { return newMessagesAbove_; }
+
+    /** @return Whether there is a line, placed or still above what is loaded. */
+    bool hasNewMessages() const { return newMessagesAbove_ || !newMessagesId_.isEmpty(); }
+
+    /** @return The row the line runs above, or -1 while it has none. */
+    int newMessagesRow() const { return rowForMessageId(newMessagesId_); }
+
+signals:
+    /** @brief The "new messages" line was placed, moved or taken away. */
+    void newMessagesLineChanged();
+
 
 private:
     /** @brief The messages on screen, oldest first. */
@@ -400,6 +436,18 @@ private:
 
     /** @brief Whether a member list has arrived, so an id missing from it is a deleted account. */
     bool rosterKnown_ = false;
+
+    /** @brief See setNewMessagesLine(). */
+    QString newMessagesId_;
+
+    /** @brief See setNewMessagesAbove(). */
+    bool newMessagesAbove_ = false;
+
+    /**
+     * @brief Tells the views the line's row changed, both what it carries and how it is grouped.
+     * @param messageId The message the line runs, or ran, above.
+     */
+    void notifyNewMessagesRow(const QString& messageId);
 
     /** @brief Debounces disk writes, so a burst of roster updates costs one. */
     QTimer* m_saveTimer;

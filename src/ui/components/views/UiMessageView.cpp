@@ -4,10 +4,17 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/models/UiMessageModel.h"
 
+#include <QCoreApplication>
 #include <QEvent>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QRandomGenerator>
 #include <QScrollBar>
+#include <QToolButton>
+
+#include <functional>
 
 #include <algorithm>
 
@@ -25,10 +32,70 @@ namespace {
             UiMessageModel::LinkPreviewRole, UiMessageModel::LinkPreviewImageRole, UiMessageModel::BodyRole,
             UiMessageModel::ReplyRefRole, UiMessageModel::DaySeparatorRole, UiMessageModel::AttachmentsRole,
             UiMessageModel::FilesRole, UiMessageModel::PostersRole, UiMessageModel::ContinuationRole,
+            UiMessageModel::NewMessagesRole,
         };
         return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(), [](int role) { return sized.contains(role); });
     }
 }
+
+/**
+ * @class NewMessagesBar
+ * @brief "New messages", across the top of the list: a click jumps to them, the cross puts the line away.
+ */
+class NewMessagesBar : public QWidget {
+public:
+    NewMessagesBar(QWidget* parent, std::function<void()> onJump, std::function<void()> onDismiss)
+        : QWidget(parent), onJump_(std::move(onJump)) {
+        setObjectName(QStringLiteral("newMessagesBar"));
+        setCursor(Qt::PointingHandCursor);
+        auto* row = new QHBoxLayout(this);
+        row->setContentsMargins(12, 0, 4, 0);
+        row->setSpacing(6);
+        label_ = new QLabel(this);
+        jump_ = new QLabel(this);
+        dismiss_ = new QToolButton(this);
+        dismiss_->setText(QStringLiteral("\u2715"));
+        dismiss_->setAutoRaise(true);
+        dismiss_->setCursor(Qt::ArrowCursor);
+        for (QWidget* w : std::initializer_list<QWidget*>{ label_, jump_, dismiss_ })
+            w->setStyleSheet(QStringLiteral("color: white; background: transparent; border: none; font-weight: bold;"));
+        row->addWidget(label_);
+        row->addStretch(1);
+        row->addWidget(jump_);
+        row->addWidget(dismiss_);
+        QObject::connect(dismiss_, &QToolButton::clicked, this, [onDismiss = std::move(onDismiss)] { onDismiss(); });
+        retranslate();
+        hide();
+    }
+
+    void retranslate() {
+        label_->setText(QCoreApplication::translate("UiMessageView", "label.newMessagesBar"));
+        jump_->setText(QCoreApplication::translate("UiMessageView", "button.jumpToNewMessages"));
+        dismiss_->setToolTip(QCoreApplication::translate("UiMessageView", "tooltip.markNewMessagesRead"));
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger")));
+        // Square along the top edge of the list, round below.
+        const QRectF r = rect();
+        p.drawRoundedRect(r.adjusted(0, -6, 0, 0), 6, 6);
+    }
+
+    void mousePressEvent(QMouseEvent* event) override {
+        if (event->button() == Qt::LeftButton) { onJump_(); event->accept(); return; }
+        QWidget::mousePressEvent(event);
+    }
+
+private:
+    std::function<void()> onJump_;
+    QLabel* label_ = nullptr;
+    QLabel* jump_ = nullptr;
+    QToolButton* dismiss_ = nullptr;
+};
 
 UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     // By the pixel: by the message, a tall last one could not be shown to its
@@ -40,6 +107,7 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     QScrollBar* bar = verticalScrollBar();
     connect(bar, &QScrollBar::valueChanged, this, [this, bar](int value) {
         if (!pinning_) pinned_ = value >= bar->maximum();
+        updateNewMessagesBar();
     });
     // Something above grew or shrank, or a message came: still at the bottom.
     connect(bar, &QScrollBar::rangeChanged, this, [this, bar](int, int maximum) {
@@ -50,6 +118,53 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     });
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             viewport(), qOverload<>(&QWidget::update));
+
+    newBar_ = new NewMessagesBar(this, [this] { jumpToNewMessages(); }, [this] {
+        if (auto* m = qobject_cast<UiMessageModel*>(model())) m->clearNewMessagesLine();
+    });
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
+            newBar_, qOverload<>(&QWidget::update));
+}
+
+void UiMessageView::setModel(QAbstractItemModel* model) {
+    if (this->model()) disconnect(this->model(), nullptr, this, nullptr);
+    QListView::setModel(model);
+    if (!model) return;
+    // After the view has laid the change out, so the line's row is where it will be drawn.
+    auto later = [this] { QMetaObject::invokeMethod(this, &UiMessageView::updateNewMessagesBar, Qt::QueuedConnection); };
+    connect(model, &QAbstractItemModel::modelReset, this, later);
+    connect(model, &QAbstractItemModel::rowsInserted, this, later);
+    connect(model, &QAbstractItemModel::rowsRemoved, this, later);
+    if (auto* m = qobject_cast<UiMessageModel*>(model))
+        connect(m, &UiMessageModel::newMessagesLineChanged, this, later);
+}
+
+void UiMessageView::jumpToNewMessages() {
+    auto* m = qobject_cast<UiMessageModel*>(model());
+    if (!m || !m->hasNewMessages()) return;
+    const int row = m->newMessagesRow();
+    if (row < 0) {
+        if (m->newMessagesAbove()) emit newMessagesAboveWanted();
+        return;
+    }
+    scrollTo(m->index(row), QAbstractItemView::PositionAtTop);
+    updateNewMessagesBar();
+}
+
+void UiMessageView::updateNewMessagesBar() {
+    auto* m = qobject_cast<UiMessageModel*>(model());
+    bool show = false;
+    if (m && m->hasNewMessages() && m->rowCount() > 0) {
+        const int row = m->newMessagesRow();
+        // The line runs along the top of its row: out of view once that is above the list.
+        show = row < 0 ? m->newMessagesAbove() : visualRect(m->index(row)).top() < 0;
+    }
+    if (show) {
+        const QRect area = viewport()->geometry();
+        newBar_->setGeometry(area.left(), area.top(), area.width(), 26);
+        newBar_->raise();
+    }
+    newBar_->setVisible(show);
 }
 
 void UiMessageView::setChannelName(const QString& channelName) {
@@ -78,6 +193,7 @@ bool UiMessageView::isWelcomeShown() const {
 void UiMessageView::resizeEvent(QResizeEvent* event) {
     QListView::resizeEvent(event);
     doItemsLayout();
+    updateNewMessagesBar();
 }
 
 void UiMessageView::updateGeometries() {
@@ -94,6 +210,7 @@ void UiMessageView::updateGeometries() {
     adjustingMargin_ = true;
     setViewportMargins(0, spare, 0, kBottomGap);
     adjustingMargin_ = false;
+    updateNewMessagesBar();
 }
 
 void UiMessageView::dataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight, const QList<int>& roles) {
@@ -116,5 +233,8 @@ void UiMessageView::paintEvent(QPaintEvent* event) {
 
 void UiMessageView::changeEvent(QEvent* event) {
     QListView::changeEvent(event);
-    if (event->type() == QEvent::LanguageChange) viewport()->update();
+    if (event->type() == QEvent::LanguageChange) {
+        newBar_->retranslate();
+        viewport()->update();
+    }
 }

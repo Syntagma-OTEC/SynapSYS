@@ -247,15 +247,26 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
         break;
     }
 
+    const int waiting = model_->unreadCount(peerUserId);
     model_->clearUnread(peerUserId);
     syncUnread(peerUserId);
-    uiController_->getMessageModel()->clear();
-    uiController_->getMessageModel()->setRepliesResolveLocally(true);
+    UiMessageModel* messages = uiController_->getMessageModel();
+    messages->clear();
+    messages->setRepliesResolveLocally(true);
 
     refreshDmComposerState();
 
     // What is stored and what this session holds, in the order it happened.
-    uiController_->getMessageModel()->setMessages(timelineFor(peerUserId));
+    const QList<Message> timeline = timelineFor(peerUserId);
+    messages->setMessages(timeline);
+
+    // The line above the oldest of the messages that were waiting, counted from the newest.
+    if (waiting <= 0) return;
+    int left = waiting;
+    for (auto it = timeline.crbegin(); it != timeline.crend(); ++it) {
+        if (it->id().startsWith(QStringLiteral("divider-")) || QString::number(it->userId()) != peerUserId) continue;
+        if (--left == 0) { messages->setNewMessagesLine(it->id()); break; }
+    }
 }
 
 void DmConversationController::refreshDmComposerState() {

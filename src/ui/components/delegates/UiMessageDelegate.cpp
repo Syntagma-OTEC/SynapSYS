@@ -22,6 +22,7 @@
 #include <QTextLayout>
 #include "src/model/Role.h"
 #include "src/theme/ThemeColors.h"
+#include <QCoreApplication>
 
 using namespace synapsys::model;
 
@@ -35,6 +36,7 @@ static const int REPLY_STRIP = 20;   // the preview line itself
 static const int REPLY_SPACE = 28;   // what a reply reserves above its header, gap included
 static const int MAX_ACTIONS = 3;
 static const int DAY_SEPARATOR = 34;
+static const int NEW_MESSAGES_LINE = 20;
 static const int IMAGE_GAP     = 6;    // between a message's text and its images
 static const int IMAGE_SPACING = 4;    // between images in a grid
 static const int IMAGE_MAX_W   = 440;
@@ -302,7 +304,8 @@ bool UiMessageDelegate::continues(const QModelIndex& index) const {
 
 int UiMessageDelegate::bandsAboveHeight(const QModelIndex& index) const {
     const int welcome = showsWelcome(index) ? welcomeHeight(lastFont_) : 0;
-    return welcome + (index.data(UiMessageModel::DaySeparatorRole).toString().isEmpty() ? 0 : DAY_SEPARATOR);
+    return welcome + (index.data(UiMessageModel::DaySeparatorRole).toString().isEmpty() ? 0 : DAY_SEPARATOR)
+                   + (index.data(UiMessageModel::NewMessagesRole).toBool() ? NEW_MESSAGES_LINE : 0);
 }
 
 bool UiMessageDelegate::showsWelcome(const QModelIndex& index) const {
@@ -424,6 +427,34 @@ void UiMessageDelegate::paintDaySeparator(QPainter* painter, const QStyleOptionV
     painter->setFont(f);
     painter->setPen(text);
     painter->drawText(QRect(cx - textW / 2 - 2, band.top(), textW + 4, band.height()), Qt::AlignCenter, label);
+    painter->restore();
+}
+
+void UiMessageDelegate::paintNewMessagesLine(QPainter* painter, const QRect& band) const {
+    const QColor red = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
+    const QString label = QCoreApplication::translate("UiMessageDelegate", "label.newMessagesLine");
+
+    QFont f = lastFont_;
+    f.setBold(true);
+    f.setPointSizeF(std::max(7.0, lastFont_.pointSizeF() - 2.0));
+    const QFontMetrics fm(f);
+
+    // A red rule across the list, with a tag at its right-hand end.
+    constexpr int inset = 14, padX = 6;
+    const int y = band.center().y();
+    const int tagW = fm.horizontalAdvance(label) + 2 * padX;
+    const int tagH = fm.height() + 2;
+    const QRect tag(band.right() - inset - tagW, y - tagH / 2, tagW, tagH);
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(QPen(red, 1));
+    painter->drawLine(band.left() + inset, y, tag.left(), y);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(red);
+    painter->drawRoundedRect(tag, 3, 3);
+    painter->setFont(f);
+    painter->setPen(Qt::white);
+    painter->drawText(tag, Qt::AlignCenter, label);
     painter->restore();
 }
 
@@ -1224,7 +1255,7 @@ void UiMessageDelegate::paintPreviewCard(QPainter* painter, const QStyleOptionVi
 void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                                const QModelIndex& index) const
 {
-    // Top down: the welcome over the first message, the day, the message.
+    // Top down: the welcome over the first message, the day, the new-messages line, the message.
     lastFont_ = option.font;
     QStyleOptionViewItem band = option;
     if (showsWelcome(index)) {
@@ -1233,7 +1264,12 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         band.rect.setTop(option.rect.top() + welcomeHeight(option.font));
     }
     const QString day = index.data(UiMessageModel::DaySeparatorRole).toString();
-    if (!day.isEmpty()) paintDaySeparator(painter, band, day);
+    if (!day.isEmpty()) {
+        paintDaySeparator(painter, band, day);
+        band.rect.setTop(band.rect.top() + DAY_SEPARATOR);
+    }
+    if (index.data(UiMessageModel::NewMessagesRole).toBool())
+        paintNewMessagesLine(painter, QRect(band.rect.left(), band.rect.top(), band.rect.width(), NEW_MESSAGES_LINE));
     paintMessage(painter, bodyOption(option, index), index);
 }
 

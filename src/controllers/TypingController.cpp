@@ -33,6 +33,9 @@ void TypingController::connectSignals() {
 
 void TypingController::onInputTextChanged() {
     if (session_->currentChannelId() == 0) return;
+    // A draft coming back, or going away with its channel, is not typing.
+    if (ui_->inputMessage->isSettingTextQuietly()) return;
+
     const QString channelIdStr = QString::number(session_->currentChannelId());
     const bool empty = ui_->inputMessage->toPlainText().trimmed().isEmpty();
 

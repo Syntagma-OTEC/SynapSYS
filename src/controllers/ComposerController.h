@@ -108,6 +108,9 @@ public slots:
     /** @brief Ends any edit or reply, for a change of channel, conversation or session. */
     void resetComposerMode();
 
+    /** @brief Starts editing the newest message of your own in view, if there is one. */
+    void editLastOwnMessage();
+
     /**
      * @brief Ticks or unticks a checkbox in one of your own messages, by editing it.
      *
@@ -176,6 +179,22 @@ private:
 
     /** @brief The images, files and videos attached to the message being written. */
     ComposerAttachments* attachments_ = nullptr;
+
+    /**
+     * @brief What was left written in each channel and conversation, for while this login lasts.
+     *
+     * Keyed by draftKey(); only ever in memory, never written anywhere.
+     */
+    QHash<QString, QString> drafts_;
+
+    /** @brief The channel or conversation the composer is writing in, as draftKey() named it. */
+    QString draftKey_;
+
+    /** @return The key the composer's text is kept under now: "c" and a channel id, "d" and a peer, or empty. */
+    QString draftKey() const;
+
+    /** @brief Keeps what is written for the place being left and brings back what was left in the new one. */
+    void swapDraft();
 
     /** @brief Set when Return was pressed before the images finished uploading. */
     bool sendWhenReady_ = false;

@@ -1,0 +1,85 @@
+/**
+ * @file QuickSwitcher.h
+ * @brief Ctrl+K: type part of a name, press Return, and you are there.
+ * @author SashexSRB
+ *
+ * Lists the server's channels and your conversations. With nothing typed,
+ * what has something new comes first, mentions before the rest; typing
+ * narrows the list to names that start with, contain, or spell out what was
+ * typed, in that order. Up and Down move through it without leaving the
+ * search field.
+ */
+
+#pragma once
+
+#include <QString>
+#include <QVector>
+#include <QWidget>
+
+class QLineEdit;
+class QListWidget;
+class QLabel;
+
+/**
+ * @class QuickSwitcher
+ * @brief The content of the Ctrl+K overlay: a search field over the places it finds.
+ */
+class QuickSwitcher : public QWidget {
+    Q_OBJECT
+public:
+    /**
+     * @struct Target
+     * @brief One place to go.
+     */
+    struct Target {
+        enum class Kind { Channel, Conversation };
+        Kind    kind = Kind::Channel;
+        QString id;           ///< The channel's id, or the peer's user id.
+        QString name;         ///< What it is called in the sidebar.
+        QString detail;       ///< Its category, for a channel; empty for a conversation.
+        bool    unread = false; ///< Something arrived there unread.
+        int     mentions = 0; ///< How many of those name you; for a conversation, how many are waiting.
+        bool    current = false; ///< It is the one open now.
+    };
+
+    /**
+     * @brief Builds the switcher.
+     * @param targets Every place it can go, in sidebar order.
+     * @param parent Parent widget.
+     */
+    explicit QuickSwitcher(const QVector<Target>& targets, QWidget* parent = nullptr);
+
+    /**
+     * @brief How well a name matches what was typed.
+     * @param name The name.
+     * @param typed What was typed, already lower-cased and stripped of a leading # or @.
+     * @return 0 for no match; higher is better: a prefix, then the start of a word, then anywhere, then its letters in order.
+     */
+    static int score(const QString& name, const QString& typed);
+
+signals:
+    /**
+     * @brief A place was picked; the switcher has closed.
+     * @param target Where to go.
+     */
+    void chosen(const QuickSwitcher::Target& target);
+
+protected:
+    /** @brief Up, Down, Page Up and Page Down in the search field move through the list. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+    /** @brief Puts the cursor in the search field. */
+    void showEvent(QShowEvent* event) override;
+
+private:
+    /** @brief Lists what matches the search field. */
+    void refilter();
+
+    /** @brief Goes to the row picked, closing the switcher. */
+    void choose();
+
+    QVector<Target> targets_;
+    QLineEdit*   search_ = nullptr;
+    QListWidget* list_   = nullptr;
+    QLabel*      empty_  = nullptr;
+};

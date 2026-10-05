@@ -2045,6 +2045,10 @@ Open it in your mail app?</translation>
             <source>label.welcomeLine10</source>
             <translation>Every great conversation started somewhere. This was where.</translation>
         </message>
+        <message>
+            <source>label.newMessagesLine</source>
+            <translation>NEW</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3418,6 +3422,36 @@ Open it in your mail app?</translation>
         <message>
             <source>button.disconnect</source>
             <translation>Disconnect</translation>
+        </message>
+    </context>
+    <context>
+        <name>UiMessageView</name>
+        <message>
+            <source>label.newMessagesBar</source>
+            <translation>New messages</translation>
+        </message>
+        <message>
+            <source>button.jumpToNewMessages</source>
+            <translation>Jump to them</translation>
+        </message>
+        <message>
+            <source>tooltip.markNewMessagesRead</source>
+            <translation>Mark as read</translation>
+        </message>
+    </context>
+    <context>
+        <name>QuickSwitcher</name>
+        <message>
+            <source>placeholder.quickSwitcher</source>
+            <translation>Where to? Type a channel or a name</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherNoMatch</source>
+            <translation>Nothing by that name</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherHint</source>
+            <translation>↑ ↓ to move, Return to go, Esc to close. Start with # for channels only, @ for conversations only.</translation>
         </message>
     </context>
 </TS>

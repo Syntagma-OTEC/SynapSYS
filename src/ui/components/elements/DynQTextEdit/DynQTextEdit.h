@@ -119,9 +119,21 @@ public:
      */
     void setAttachmentsEnabled(bool enabled);
 
+    /**
+     * @brief Puts text in that was not typed, such as a draft coming back.
+     * @param text The text, as plain text.
+     */
+    void setTextQuietly(const QString& text);
+
+    /** @return Whether the text is being put in by setTextQuietly() rather than typed. */
+    bool isSettingTextQuietly() const { return settingQuietly_; }
+
 signals:
     /** @brief Return was pressed without a modifier, meaning send. */
     void enterPressed();
+
+    /** @brief Up was pressed with nothing written: the last message sent is to be edited. */
+    void editLastRequested();
 
     /** @brief The composer changed height, so the layout should follow. */
     void geometryAdjusted();
@@ -228,6 +240,9 @@ private slots:
     void updateMentionPopup();
 
 private:
+    /** @brief See isSettingTextQuietly(). */
+    bool settingQuietly_ = false;
+
     /**
      * @brief Inserts an emoji at a given cursor position.
      * @param cursor Where to insert it.

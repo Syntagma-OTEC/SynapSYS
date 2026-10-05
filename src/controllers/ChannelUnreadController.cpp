@@ -69,6 +69,19 @@ void ChannelUnreadController::connectSignals() {
     connect(messageController_, &MessageController::channelMessageArrived,
             this, &ChannelUnreadController::onChannelMessageArrived);
 
+    connect(session_, &session::ClientSession::currentChannelChanged,
+            this, &ChannelUnreadController::onCurrentChannelChanged);
+    connect(messageController_, &MessageController::channelHistoryReceived,
+            this, &ChannelUnreadController::placeNewMessagesLine);
+    connect(messageController_, &MessageController::olderMessagesReceived,
+            this, &ChannelUnreadController::placeNewMessagesLine);
+    // An empty channel, looked at, is read from its start: whatever comes later is new.
+    connect(messageController_, &MessageController::channelHistoryReceived, this,
+            [this](const QString& channelId, const QVector<Message>& page, bool) {
+        if (!store_ || !page.isEmpty() || !isBeingRead(channelId)) return;
+        if (store_->setLastRead(channelId, QStringLiteral("1"))) scheduleSave();
+    });
+
     // History landing, or a new message in the open channel, both move the
     // newest loaded message, which is what "read" means.
     UiMessageModel* model = uiController_->getMessageModel();
@@ -85,6 +98,7 @@ void ChannelUnreadController::reset() {
     saveTimer_->stop();
     store_.reset();
     unread_.clear();
+    lineChannelId_.clear();
 }
 
 void ChannelUnreadController::onLoggedIn(const User& user) {
@@ -168,10 +182,60 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     }
     if (message.deleted()) return;
 
+    // Open behind another window: the line goes above the first that came meanwhile.
+    UiMessageModel* model = uiController_->getMessageModel();
+    if (session_->currentDmPeerId().isEmpty() && QString::number(session_->currentChannelId()) == channelId
+        && !model->hasNewMessages() && lineChannelId_.isEmpty())
+        model->setNewMessagesLine(message.id());
+
     Unread& u = unread_[channelId];
     u.unread = true;
     if (mentionsMe(message, true)) ++u.mentions;
     applyToTree(channelId);
+}
+
+void ChannelUnreadController::onCurrentChannelChanged(quint64 channelId) {
+    lineChannelId_.clear();
+    lineAfter_ = 0;
+    lineCandidate_ = 0;
+    if (!store_ || channelId == 0 || !session_->currentDmPeerId().isEmpty()) return;
+
+    // Never read here: nothing to call new.
+    const QString id = QString::number(channelId);
+    const quint64 after = store_->lastRead(id).toULongLong();
+    if (after == 0) return;
+    lineChannelId_ = id;
+    lineAfter_ = after;
+}
+
+void ChannelUnreadController::placeNewMessagesLine(const QString& channelId, const QVector<Message>& page, bool hasMore) {
+    if (lineChannelId_.isEmpty() || channelId != lineChannelId_) return;
+    if (!session_->currentDmPeerId().isEmpty() || QString::number(session_->currentChannelId()) != channelId) {
+        lineChannelId_.clear();
+        return;
+    }
+
+    // By id, which grows with time: the oldest newer than the last read,
+    // from someone else, is where the line goes; one at or before the last
+    // read in the page says nothing older is unread.
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    bool reachedRead = !hasMore;
+    for (const Message& m : page) {
+        const quint64 id = m.id().toULongLong();
+        if (id == 0) continue;
+        if (id <= lineAfter_) { reachedRead = true; continue; }
+        if (m.deleted() || m.userId() == me) continue;
+        if (lineCandidate_ == 0 || id < lineCandidate_) lineCandidate_ = id;
+    }
+
+    UiMessageModel* model = uiController_->getMessageModel();
+    if (reachedRead) {
+        if (lineCandidate_ != 0) model->setNewMessagesLine(QString::number(lineCandidate_));
+        lineChannelId_.clear();
+    } else if (lineCandidate_ != 0) {
+        // Unread all the way up: older history has to come in before the line has a place.
+        model->setNewMessagesAbove(true);
+    }
 }
 
 void ChannelUnreadController::markCurrentChannelRead() {

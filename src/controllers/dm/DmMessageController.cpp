@@ -439,7 +439,10 @@ void DmMessageController::onDmMessageReceived(
         if (!seen) emit directMessageArrived(fromUserId, displayName);
 
         if (isActive) {
-            uiController_->getMessageModel()->addMessage(msg);
+            UiMessageModel* model = uiController_->getMessageModel();
+            model->addMessage(msg);
+            // Open behind another window: the line goes above the first that came meanwhile.
+            if (!seen && !model->hasNewMessages()) model->setNewMessagesLine(msg.id());
         }
     } catch (const std::exception& e) {
         qWarning() << "Failed to decrypt DM from" << fromUserId << ":" << e.what();

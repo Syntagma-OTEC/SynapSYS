@@ -346,6 +346,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
     case ContinuationRole: return continuesPrevious(index.row());
+    case NewMessagesRole: return !newMessagesId_.isEmpty() && msg.id() == newMessagesId_;
     case DaySeparatorRole: {
         // Above the first message of each day, dividers aside.
         if (msg.id().startsWith(QStringLiteral("divider-"))) return QString();
@@ -396,6 +397,8 @@ bool UiMessageModel::continuesPrevious(int row) const {
     const Message& above = m_messages[row - 1];
     const QLatin1String divider("divider-");
     if (msg.id().startsWith(divider) || above.id().startsWith(divider)) return false;
+    // The line between them starts it again.
+    if (!newMessagesId_.isEmpty() && msg.id() == newMessagesId_) return false;
     if (msg.userId() != above.userId() || displayNameFor(msg) != displayNameFor(above)) return false;
     if (!markupFor(msg).replyRef.isEmpty()) return false;
     const qint64 gap = above.timestamp().secsTo(msg.timestamp());
@@ -428,7 +431,11 @@ void UiMessageModel::clear() {
     markupCache_.clear();
     referenced_.clear();
     missingRefs_.clear();
+    const bool hadLine = hasNewMessages();
+    newMessagesId_.clear();
+    newMessagesAbove_ = false;
     endResetModel();
+    if (hadLine) emit newMessagesLineChanged();
 }
 
 QString UiMessageModel::profilePictureCachePath() {
@@ -517,6 +524,11 @@ void UiMessageModel::editMessage(const QString& messageId, const QString& newCon
 
 void UiMessageModel::deleteMessage(const QString& messageId) {
     const int row = rowForMessageId(messageId);
+    // The line goes down to the message after it, if there is one.
+    if (row >= 0 && messageId == newMessagesId_) {
+        newMessagesId_ = row + 1 < m_messages.size() ? m_messages[row + 1].id() : QString();
+        emit newMessagesLineChanged();
+    }
     if (row >= 0) {
         beginRemoveRows(QModelIndex(), row, row);
         m_messages.removeAt(row);
@@ -527,7 +539,7 @@ void UiMessageModel::deleteMessage(const QString& messageId) {
         // or followed on from it, and now starts with its name again.
         if (row < m_messages.size()) {
             const QModelIndex below = index(row);
-            emit dataChanged(below, below, {DaySeparatorRole, ContinuationRole});
+            emit dataChanged(below, below, {DaySeparatorRole, ContinuationRole, NewMessagesRole});
         }
     }
 
@@ -539,6 +551,41 @@ void UiMessageModel::deleteMessage(const QString& messageId) {
 
 QString UiMessageModel::oldestMessageId() const {
     return m_messages.isEmpty() ? QString() : m_messages.first().id();
+}
+
+void UiMessageModel::setNewMessagesLine(const QString& messageId) {
+    if (messageId == newMessagesId_ && !newMessagesAbove_) return;
+    const QString before = newMessagesId_;
+    newMessagesId_ = messageId;
+    newMessagesAbove_ = false;
+    notifyNewMessagesRow(before);
+    notifyNewMessagesRow(newMessagesId_);
+    emit newMessagesLineChanged();
+}
+
+void UiMessageModel::setNewMessagesAbove(bool above) {
+    if (above == newMessagesAbove_ && (!above || newMessagesId_.isEmpty())) return;
+    const QString before = newMessagesId_;
+    newMessagesId_.clear();
+    newMessagesAbove_ = above;
+    notifyNewMessagesRow(before);
+    emit newMessagesLineChanged();
+}
+
+void UiMessageModel::clearNewMessagesLine() {
+    if (!hasNewMessages()) return;
+    const QString before = newMessagesId_;
+    newMessagesId_.clear();
+    newMessagesAbove_ = false;
+    notifyNewMessagesRow(before);
+    emit newMessagesLineChanged();
+}
+
+void UiMessageModel::notifyNewMessagesRow(const QString& messageId) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0) return;
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {NewMessagesRole, ContinuationRole});
 }
 
 void UiMessageModel::scheduleProfilePictureCacheSave() {
