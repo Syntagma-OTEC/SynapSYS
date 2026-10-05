@@ -160,15 +160,27 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
     const QString ownUserId = QString::number(session_->user().userId());
     const QString peerName = usernameForUserId(peerUserId);
 
+    // In the order it reached this device, as it was shown when it came. The
+    // file is written in that order; the sender's clock, which each
+    // message carries, can be off by any amount, and sorting by it put a
+    // message from a fast or slow machine in the wrong place on reload.
+    // What was held in memory, never written, goes in by when it came; the
+    // saved records get the latest arrival so far as theirs, so they keep
+    // their file order whatever this device's clock did meanwhile.
     QList<Message> timeline;
     bool endsWithHistoryOff = false;
+    qint64 arrived = 0;
     try {
         for (const auto& m : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey())) {
             const QDateTime when = QDateTime::fromMSecsSinceEpoch(m.timestampMs);
+            arrived = std::max(arrived, m.arrivedAtMs);
             if (!m.event.isEmpty()) {
                 const Event event = DmMessageController::eventFromName(m.event);
-                timeline.push_back(DmMessageController::divider(
-                    DmMessageController::eventText(event, m.fromUserId == ownUserId, peerName), when));
+                Message divider = DmMessageController::divider(
+                    DmMessageController::eventText(event, m.fromUserId == ownUserId, peerName), when
+                );
+                divider.setArrivedAtMs(arrived);
+                timeline.push_back(divider);
                 endsWithHistoryOff = event == Event::HistoryOff;
                 continue;
             }
@@ -177,6 +189,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
             msg.setId(DmHistoryStore::idOf(m));
             msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
             if (m.edited) msg.setEdited(true);
+            msg.setArrivedAtMs(arrived);
             timeline.push_back(msg);
             endsWithHistoryOff = false;
         }
@@ -184,11 +197,9 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
         qWarning() << "Failed to load DM history with" << peerUserId << ":" << e.what();
     }
 
-    const auto byTime = [](const Message& a, const Message& b) { return a.timestamp() < b.timestamp(); };
-    if (!includeHeld) {
-        std::stable_sort(timeline.begin(), timeline.end(), byTime);
-        return timeline;
-    }
+    // Stable, and the saved records first: on a tie they stay ahead of what was held.
+    const auto byArrival = [](const Message& a, const Message& b) { return a.arrivedAtMs() < b.arrivedAtMs(); };
+    if (!includeHeld) return timeline;
 
     const QList<Message> held = session_->ephemeralMessages(peerUserId);
     timeline += held;
@@ -203,13 +214,15 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
         ephemeral = session_->pendingOutgoingDmMode(peerUserId);
     }
     if (ephemeral && held.isEmpty() && !endsWithHistoryOff) {
-        const Message notice = DmMessageController::divider(
-            DmMessageController::eventText(Event::SessionEphemeral, false, peerName), QDateTime::currentDateTime());
+        Message notice = DmMessageController::divider(
+            DmMessageController::eventText(Event::SessionEphemeral, false, peerName), QDateTime::currentDateTime()
+        );
+        notice.setArrivedAtMs(std::max(arrived, QDateTime::currentMSecsSinceEpoch()));
         session_->appendEphemeralMessage(peerUserId, notice);
         timeline.push_back(notice);
     }
 
-    std::stable_sort(timeline.begin(), timeline.end(), byTime);
+    std::stable_sort(timeline.begin(), timeline.end(), byArrival);
     return timeline;
 }
 

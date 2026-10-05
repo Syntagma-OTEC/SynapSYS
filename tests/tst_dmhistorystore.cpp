@@ -1,0 +1,104 @@
+/**
+ * @file tst_dmhistorystore.cpp
+ * @brief The saved half of a direct conversation keeps the order it was seen in.
+ *
+ * Every message carries its sender's clock, which can be off by any amount.
+ * The history is kept, and read back, in the order its records reached this
+ * device, each noting when, so that a reload shows what was shown live.
+ */
+
+#include <QtTest>
+#include <QJsonObject>
+
+#include <sodium.h>
+
+#include "src/network/DmHistoryStore.h"
+#include "src/network/LocalVault.h"
+
+using synapsys::network::DmHistoryStore;
+using synapsys::network::LocalVault;
+
+namespace {
+    const QString kAccount = QStringLiteral("0123456789ABCDEF0123456789ABCDEF");
+    const QString kPeer    = QStringLiteral("7512758584732555081");
+
+    DmHistoryStore::MessageRecord record(const QString& from, const QString& text, qint64 senderClock) {
+        DmHistoryStore::MessageRecord r{ from, from == kPeer ? QStringLiteral("1") : kPeer, text, senderClock };
+        r.id = text;
+        return r;
+    }
+}
+
+class TestDmHistoryStore : public QObject {
+    Q_OBJECT
+    QByteArray key_;
+
+private slots:
+    void initTestCase() {
+        QVERIFY(sodium_init() >= 0);
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
+        QCoreApplication::setApplicationName(QStringLiteral("tst_dmhistorystore"));
+        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        key_ = QByteArray(crypto_secretbox_KEYBYTES, '\x5a');
+    }
+
+    void init() { DmHistoryStore::remove(kAccount, kPeer); }
+    void cleanupTestCase() { DmHistoryStore::remove(kAccount, kPeer); }
+
+    void aRecordIsStampedWithWhenItCame() {
+        const qint64 before = QDateTime::currentMSecsSinceEpoch();
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("hello"), 42));
+        const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(saved.first().timestampMs, qint64(42));      // the sender's clock, kept as it was
+        QVERIFY(saved.first().arrivedAtMs >= before);
+        QVERIFY(saved.first().arrivedAtMs <= QDateTime::currentMSecsSinceEpoch());
+    }
+
+    void aGivenArrivalIsKept() {
+        auto r = record(QStringLiteral("1"), QStringLiteral("hello"), 42);
+        r.arrivedAtMs = 1234;
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, r);
+        QCOMPARE(DmHistoryStore::load(kAccount, kPeer, key_).first().arrivedAtMs, qint64(1234));
+    }
+
+    void theOrderIsTheOrderTheyCameInWhateverTheClocksSaid() {
+        // The peer's clock is ten minutes slow: its reply carries an earlier time.
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("question"), now));
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("answer"), now - 600000));
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("thanks"), now + 1));
+        const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 3);
+        QCOMPARE(saved[0].plaintext, QStringLiteral("question"));
+        QCOMPARE(saved[1].plaintext, QStringLiteral("answer"));
+        QCOMPARE(saved[2].plaintext, QStringLiteral("thanks"));
+        QVERIFY(saved[0].arrivedAtMs <= saved[1].arrivedAtMs && saved[1].arrivedAtMs <= saved[2].arrivedAtMs);
+    }
+
+    void editsAndDeletionsKeepTheArrivals() {
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("a"), 1));
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("b"), 2));
+        const qint64 b = DmHistoryStore::load(kAccount, kPeer, key_)[1].arrivedAtMs;
+        QVERIFY(DmHistoryStore::editMessage(kAccount, kPeer, key_, kPeer, QStringLiteral("b"), QStringLiteral("b, edited")));
+        QVERIFY(DmHistoryStore::deleteMessageRecord(kAccount, kPeer, key_, kPeer, QStringLiteral("a")));
+        const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(saved.first().plaintext, QStringLiteral("b, edited"));
+        QCOMPARE(saved.first().arrivedAtMs, b);
+    }
+
+    void aRecordWithoutAnArrivalReadsAsUnnoted() {
+        // A record with no "at" at all.
+        const QByteArray plain = R"([{"from":"7512758584732555081","to":"1","text":"old","ts":"7","edited":false,"id":"old"}])";
+        LocalVault::writeJsonAtomically(LocalVault::accountFile(QStringLiteral("dm_history_"), kAccount, kPeer),
+                                        LocalVault::seal(key_, plain));
+        const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(saved.first().arrivedAtMs, qint64(0));
+    }
+};
+
+QTEST_MAIN(TestDmHistoryStore)
+#include "tst_dmhistorystore.moc"

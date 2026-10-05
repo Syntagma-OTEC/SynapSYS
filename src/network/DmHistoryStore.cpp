@@ -4,6 +4,7 @@
 
 #include <sodium.h>
 
+#include <QDateTime>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -33,7 +34,8 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
             m["ts"].toString().toLongLong(),
             m["edited"].toBool(false),
             m["event"].toString(),
-            m["id"].toString()
+            m["id"].toString(),
+            m["at"].toString().toLongLong()
         });
     }
     return result;
@@ -44,6 +46,7 @@ void DmHistoryStore::appendMessage(const QString& ownAccountId, const QString& p
 {
     QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
     existing.push_back(msg);
+    if (existing.last().arrivedAtMs == 0) existing.last().arrivedAtMs = QDateTime::currentMSecsSinceEpoch();
     save(ownAccountId, peerUserId, masterKey, existing);
 }
 
@@ -100,6 +103,7 @@ void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId
         o["edited"] = m.edited;
         if (!m.event.isEmpty()) o["event"] = m.event;
         if (!m.id.isEmpty()) o["id"] = m.id;
+        if (m.arrivedAtMs != 0) o["at"] = QString::number(m.arrivedAtMs);
         arr.push_back(o);
     }
     QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);

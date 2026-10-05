@@ -54,6 +54,17 @@ namespace synapsys::network {
              * Empty in records from before ids, which go by their timestamp; see idOf().
              */
             QString id {};
+
+
+            /**
+             * @brief When this device wrote the record, in milliseconds; 0 if it was not noted.
+             *
+             * The file is kept in the order records reached this device, and
+             * read back in it; this is for placing what was never written to
+             * it among them, as messages of an ephemeral stretch are.
+             * appendMessage() sets it.
+             */
+            qint64 arrivedAtMs = 0;
         };
 
         /**
