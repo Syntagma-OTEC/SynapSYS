@@ -804,11 +804,10 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
     );
 
     // The vault is sealed under the domain-separated storage secret, not the
-    // credential the server sees; the SHA-256 of the old password is offered
-    // as a fallback for a vault from before the storage secret.
+    // credential the server sees.
     const QString oldSecret = QString::fromStdString(storageSecretFor(current.toStdString()));
     const QString newSecret = QString::fromStdString(storageSecretFor(next.toStdString()));
-    emit passwordChangeSubmitted(oldSecret, newSecret, legacyPasswordHash(current));
+    emit passwordChangeSubmitted(oldSecret, newSecret);
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {

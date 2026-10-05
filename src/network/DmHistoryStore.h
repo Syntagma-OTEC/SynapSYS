@@ -51,7 +51,7 @@ namespace synapsys::network {
             /**
              * @brief The message's id, chosen by its sender and sealed with it; see DmEnvelope.
              *
-             * Empty in records from before ids, which go by their timestamp; see idOf().
+             * What edits and deletions name it by. Empty for an event.
              */
             QString id {};
 
@@ -68,22 +68,13 @@ namespace synapsys::network {
         };
 
         /**
-         * @brief The id a record is named by in edits and deletions.
-         * @param record The record.
-         * @return Its id, or for a record from before ids, its timestamp.
-         */
-        static QString idOf(const MessageRecord& record) {
-            return record.id.isEmpty() ? QString::number(record.timestampMs) : record.id;
-        }
-
-        /**
          * @brief Whether any record, whoever wrote it, already goes by @p id.
          * @param records The conversation.
          * @param id The id to look for.
          */
         static bool hasId(const QVector<MessageRecord>& records, const QString& id) {
             for (const MessageRecord& r : records)
-                if (r.event.isEmpty() && idOf(r) == id) return true;
+                if (r.event.isEmpty() && r.id == id) return true;
             return false;
         }
 
@@ -129,7 +120,7 @@ namespace synapsys::network {
          * @param peerUserId The other participant.
          * @param masterKey The local account's master key.
          * @param authorUserId Who wrote the message.
-         * @param id Its id; see idOf().
+         * @param id Its id.
          * @param newPlaintext The replacement text.
          * @return false if that author has no message with that id.
          */
@@ -143,7 +134,7 @@ namespace synapsys::network {
          * @param peerUserId The other participant.
          * @param masterKey The local account's master key.
          * @param authorUserId Who wrote the message.
-         * @param id Its id; see idOf().
+         * @param id Its id.
          * @return false if that author has no message with that id.
          */
         static bool deleteMessageRecord(const QString& ownAccountId, const QString& peerUserId,

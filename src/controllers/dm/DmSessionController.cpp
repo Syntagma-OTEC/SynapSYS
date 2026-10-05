@@ -317,6 +317,14 @@ void DmSessionController::onDmRequestReceived(
     const QString& fromUserId, const QByteArray& ephemeralPublicKey,
     qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral)
 {
+    // A conversation starts with its history saved, and is switched later
+    // if both want that. A request for anything else is not one this
+    // client makes, and is declined unasked.
+    if (ephemeral) {
+        qInfo() << "DM request from" << fromUserId << "asked to start without history; declined";
+        socketManager_->sendDmRequestReject(fromUserId);
+        return;
+    }
     pendingIncomingDmRequests_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral };
     const QString accountId = session_->dmAccountId();
 
@@ -350,8 +358,7 @@ void DmSessionController::onDmRequestReceived(
         }
     }
 
-    const bool accepted = prompts_->askAcceptDmRequest(
-        displayName, ephemeral ? ui::DmMode::Ephemeral : ui::DmMode::Normal);
+    const bool accepted = prompts_->askAcceptDmRequest(displayName);
     if (!stillPending()) return;
 
     if (accepted) {

@@ -124,13 +124,10 @@ void QtUserPrompts::withdrawServerIdentityQuestion() {
     if (identityQuestion_) identityQuestion_->reject();
 }
 
-bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName, DmMode mode) {
+bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName) {
     auto* box = new QMessageBox;
     box->setWindowTitle(tr("messageBox.dmRequest.title"));
-    // Only a client from before history could be switched asks for an
-    // ephemeral start; everyone else starts saved and can change it later.
-    box->setText(mode == DmMode::Ephemeral ? tr("messageBox.dmRequestEphemeral.body").arg(peerDisplayName)
-                                           : tr("messageBox.dmRequest.body").arg(peerDisplayName));
+    box->setText(tr("messageBox.dmRequest.body").arg(peerDisplayName));
 
     QPushButton* acceptBtn = box->addButton(tr("label.accept"), QMessageBox::AcceptRole);
     box->addButton(tr("label.reject"), QMessageBox::RejectRole);

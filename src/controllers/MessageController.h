@@ -801,12 +801,6 @@ namespace synapsys::controller {
         void handleDmMessageEditReceive(const QJsonObject& obj);
 
         /**
-         * @brief Reads a deletion of a direct message.
-         * @param obj The parsed payload.
-         */
-        void handleDmMessageDeleteReceive(const QJsonObject& obj);
-
-        /**
          * @brief Reads a bulk delete or move of channel messages.
          * @param obj The parsed payload.
          */

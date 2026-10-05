@@ -14,14 +14,7 @@
 namespace synapsys::network {
 
 bool DmSessionStore::exists(const QString& ownAccountId, const QString& peerUserId) {
-    const QString path = pathFor(ownAccountId, peerUserId);
-    if (!QFile::exists(path)) return false;
-
-    if (LocalVault::readJson(path)["v"].toInt(1) == kFormatVersion) return true;
-
-    qInfo() << "Discarding a pre-ratchet DM session file; the conversation will renegotiate:" << path;
-    QFile::remove(path);
-    return false;
+    return QFile::exists(pathFor(ownAccountId, peerUserId));
 }
 
 DmSessionStore::Session DmSessionStore::load(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey) {
@@ -36,10 +29,8 @@ DmSessionStore::Session DmSessionStore::load(const QString& ownAccountId, const 
 
     Session s;
     s.ratchet = crypto::DmRatchet::fromJson(plainObj["ratchet"].toObject());
-    // One flag for the whole conversation, before history could change mid-way.
-    const bool keep = !plainObj["ephemeral"].toBool(false);
-    s.keepOutgoing = plainObj["keepOut"].toBool(keep);
-    s.keepIncoming = plainObj["keepIn"].toBool(keep);
+    s.keepOutgoing = plainObj["keepOut"].toBool(true);
+    s.keepIncoming = plainObj["keepIn"].toBool(true);
     s.agreedMode   = plainObj["agreed"].toString();
 
     if (!s.ratchet.isValid())
@@ -62,10 +53,9 @@ void DmSessionStore::store(const QString& ownAccountId, const QString& peerUserI
                    const QByteArray& masterKey, const Session& session)
 {
     QJsonObject plainObj;
-    plainObj["ratchet"]   = crypto::DmRatchet::toJson(session.ratchet);
-    plainObj["ephemeral"] = session.ephemeral();
-    plainObj["keepOut"]   = session.keepOutgoing;
-    plainObj["keepIn"]    = session.keepIncoming;
+    plainObj["ratchet"] = crypto::DmRatchet::toJson(session.ratchet);
+    plainObj["keepOut"] = session.keepOutgoing;
+    plainObj["keepIn"]  = session.keepIncoming;
     if (!session.agreedMode.isEmpty()) plainObj["agreed"] = session.agreedMode;
     QByteArray plain = QJsonDocument(plainObj).toJson(QJsonDocument::Compact);
 

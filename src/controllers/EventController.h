@@ -277,12 +277,20 @@ namespace synapsys::controller {
         bool selectChannelById(quint64 channelId);
 
         /**
-         * @brief The channel to re-open once a reconnect has re-sent the tree.
+         * @brief The channel to re-open once the tree arrives.
          *
-         * Captured when the drop happens, because onLoginSuccessful has already
-         * reset the current channel by the time the new session arrives.
+         * After a drop, the one that was open, captured when the drop happens
+         * because onLoginSuccessful has already reset the current channel by
+         * the time the new session arrives. After a login, the one last open
+         * on this server; see lastChannelKey().
          */
         quint64 channelToRestore_ = 0;
+
+        /**
+         * @brief Where this device remembers the channel last open for the logged-in account.
+         * @return The settings key, by the server's identity and the user id; empty with neither.
+         */
+        QString lastChannelKey() const;
 
 
         /** @brief Qt Designer UI pointer for direct widget access. */

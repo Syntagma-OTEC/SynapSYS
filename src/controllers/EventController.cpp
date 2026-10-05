@@ -5,6 +5,7 @@
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QDebug>
 #include <QStandardItem>
@@ -12,6 +13,7 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/NCCrypt.h"
 #include "src/session/ClientSession.h"
+#include "src/network/LocalVault.h"
 #include "src/ui/prompts/IUserPrompts.h"
 
 
@@ -43,6 +45,12 @@ EventController::EventController(
 void EventController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful,
             this, &EventController::onLoginSuccessful);
+    // Remembered on this device, for the next login to open again. Only a
+    // channel: leaving one for a conversation keeps it as the last one.
+    connect(session_, &session::ClientSession::currentChannelChanged, this, [this](quint64 channelId) {
+        const QString key = lastChannelKey();
+        if (channelId != 0 && !key.isEmpty()) QSettings().setValue(key, QString::number(channelId));
+    });
     connect(messageController, &MessageController::loginFailed,
             this, &EventController::onLoginFailed);
     connect(messageController, &MessageController::registerFailed,
@@ -117,6 +125,12 @@ void EventController::connectSignals() {
 void EventController::onLoginSuccessful(const User& user) {
     session_->setUser(user);
     session_->setCurrentChannelId(0);
+    // A fresh login opens the channel last open on this server, once the
+    // tree is in; a reconnect has noted its own already.
+    if (channelToRestore_ == 0) {
+        const QString key = lastChannelKey();
+        if (!key.isEmpty()) channelToRestore_ = QSettings().value(key).toString().toULongLong();
+    }
 
     applyIdentityToUi(user);
 
@@ -394,6 +408,13 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
         channelToRestore_ = 0;
         selectChannelById(wanted);
     }
+}
+
+QString EventController::lastChannelKey() const {
+    const QString server = synapsys::network::LocalVault::serverTag(socketManager->currentServerIdentityKey());
+    const qint64 userId = session_->user().userId();
+    if (server.isEmpty() || userId == 0) return QString();
+    return QStringLiteral("chat/lastChannel/%1/%2").arg(server, QString::number(userId));
 }
 
 bool EventController::selectChannelById(quint64 channelId) {

@@ -66,7 +66,7 @@ public slots:
      * @param storageSecret The account's storage secret, derived identically by
      *        login, registration and auto-login.
      */
-    void ensureDmIdentity(const QString& accountId, QString storageSecret, QString legacySecret = QString());
+    void ensureDmIdentity(const QString& accountId, QString storageSecret);
 
     /**
      * @brief The private half of one signed prekey.
@@ -117,7 +117,7 @@ public slots:
      * @param oldSecret The storage secret currently on the vault.
      * @param newSecret The storage secret to wrap under if it is accepted.
      */
-    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& legacyOldSecret);
+    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
     /**
      * @brief Supplies this account's plaintext backup codes so wraps can be written.
@@ -254,9 +254,6 @@ private:
 
     /** @brief Storage secret to wrap under if that change is accepted. */
     QString pendingNewSecret_;
-
-    /** @brief The pre-domain secret, offered if the vault was never re-wrapped. */
-    QString pendingLegacyOldSecret_;
 
     /** @brief Account the pending backup codes belong to. */
     QString     pendingCodesAccountId_;

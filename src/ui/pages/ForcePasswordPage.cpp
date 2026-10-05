@@ -80,9 +80,7 @@ void ForcePasswordPage::submit() {
         return;
     }
 
-    // Credentials for the server; storage secrets for the vault. The
-    // one-time password the server printed was never used for a vault, so
-    // the legacy secret is offered only for completeness.
+    // Credentials for the server; storage secrets for the vault.
     const QString currentHash = socketManager_.credentialFor(current);
     const QString newHash     = socketManager_.credentialFor(next);
     if (currentHash.isEmpty() || newHash.isEmpty()) {
@@ -98,7 +96,7 @@ void ForcePasswordPage::submit() {
     disconnect_->setEnabled(false);
     status_->setText(tr("label.submitting"));
 
-    emit passwordChangeSubmitted(oldSecret, newSecret, legacyPasswordHash(current));
+    emit passwordChangeSubmitted(oldSecret, newSecret);
     socketManager_.sendUpdateProfile(userId_, QString(), currentHash, newHash, QString(), QString());
 }
 

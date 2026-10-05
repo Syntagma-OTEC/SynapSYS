@@ -1436,10 +1436,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.tooManySessions.error</source>
             <translation>Dieses Konto ist auf zu vielen Geräten angemeldet. Melde dich auf einem davon ab und versuche es erneut.</translation>
         </message>
-        <message>
-            <source>messageBox.legacyLoginRefused.error</source>
-            <translation>Der Server hat dieses Passwort in einer älteren Form angefordert, die dieses Gerät nicht mehr sendet. Wurde der Server aus einer Sicherung wiederhergestellt, stelle das Konto mit einem Backup-Code oder seiner Wiederherstellungsphrase wieder her.</translation>
-        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1501,10 +1497,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.dmRequest.title</source>
             <translation>Anfrage für Direktnachrichten</translation>
-        </message>
-        <message>
-            <source>messageBox.dmRequestEphemeral.body</source>
-            <translation>%1 möchte eine Direktunterhaltung mit dir beginnen, deren Verlauf nicht gespeichert wird. Annehmen?</translation>
         </message>
         <message>
             <source>label.newServerFingerprint</source>

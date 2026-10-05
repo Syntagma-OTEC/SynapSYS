@@ -468,7 +468,7 @@ void DmMessageController::forgetImagesOf(const QString& peerUserId, const QStrin
     }
     try {
         for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey())) {
-            if (!record.event.isEmpty() || record.fromUserId != authorUserId || DmHistoryStore::idOf(record) != messageId) continue;
+            if (!record.event.isEmpty() || record.fromUserId != authorUserId || record.id != messageId) continue;
             utils::AttachmentImages::instance().forget(utils::MessageMarkup::attachments(record.plaintext), release);
             utils::AttachmentFiles::instance().forget(utils::MessageMarkup::files(record.plaintext), release);
             return;
@@ -555,7 +555,7 @@ bool DmMessageController::peerAuthored(const QString& peerUserId, const QString&
         if (m.id() == messageId && m.userId() == peerUserId.toULongLong()) return true;
     try {
         for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()))
-            if (record.event.isEmpty() && record.fromUserId == peerUserId && DmHistoryStore::idOf(record) == messageId)
+            if (record.event.isEmpty() && record.fromUserId == peerUserId && record.id == messageId)
                 return true;
     } catch (const std::exception& e) {
         qWarning() << "Could not read DM history to check a message's author:" << e.what();

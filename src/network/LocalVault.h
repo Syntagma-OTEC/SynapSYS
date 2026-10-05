@@ -4,14 +4,8 @@
  *        envelope they all share.
  * @author SashexSRB
  *
- * Before this class, each store stretched the account's storage secret into
- * its own key with Argon2id and a per-file salt. That made the password the
- * root of every seal, so changing it - whether from Edit Profile or through
- * recovery - orphaned every DM identity, session key and message already on
- * disk, with nothing to re-seal them.
- *
- * Now a single random master key seals everything, and the password only
- * wraps the master key. Changing the password rewrites one small file.
+ * A single random master key seals everything, and the password only wraps
+ * the master key. Changing the password rewrites one small file.
  *
  * The vault file holds a list of wraps, not one, and that is what makes the
  * two recovery paths behave differently on purpose:
@@ -73,13 +67,14 @@ namespace synapsys::network {
         /**
          * @brief Opens this account's vault, creating it on first use.
          *
-         * Also migrates pre-vault store files and discards those that will not
-         * open (see @ref Unlocked::reset).
+         * A vault that will not open is set aside, and a new one made (see
+         * @ref Unlocked::reset).
          *
          * @param accountId The account whose vault to open.
          * @param storageSecret The account's storage secret, derived from the
          *        password under a domain of its own, which the server never
          *        sees; see storageSecretFor() in AuthUtils.h.
+         * @param serverTag The server's serverTag(), recorded in a vault made now.
          * @return The master key, and whether anything had to be discarded.
          * @throws std::runtime_error only on I/O or Argon2 failure; a wrong
          *         secret sets the old material aside and starts a fresh vault
@@ -87,7 +82,7 @@ namespace synapsys::network {
          *         caller has no way to ask for a different one.
          */
         static Unlocked unlock(const QString& accountId, const QString& storageSecret,
-                               const QString& legacySecret = QString());
+                               const QString& serverTag);
 
         /**
          * @brief Re-wraps the master key under @p newSecret.
@@ -103,8 +98,7 @@ namespace synapsys::network {
          */
         static void rekey(const QString& accountId,
                           const QString& oldSecret,
-                          const QString& newSecret,
-                          const QString& legacyOldSecret = QString());
+                          const QString& newSecret);
 
         /**
          * @brief Whether this account already has a vault on this device.
@@ -118,7 +112,7 @@ namespace synapsys::network {
          *
          * The account id that names a vault is the server's to choose, so a
          * server could name an account of another server's. A vault records
-         * the server it was opened for, and is opened, or set aside when it
+         * the server it was made for, and is opened, or set aside when it
          * will not open, only for that one.
          *
          * @param serverIdentityKey The server's pinned identity key.
@@ -129,30 +123,22 @@ namespace synapsys::network {
         /**
          * @brief The server this account's vault belongs to.
          * @param accountId The account.
-         * @return Its serverTag(), or empty if the vault records none or there is no vault.
+         * @return Its serverTag(), or empty if there is no vault or it records none.
          */
         static QString boundServer(const QString& accountId);
-
-        /**
-         * @brief Records the server this account's vault belongs to.
-         * @param accountId The account.
-         * @param tag The server's serverTag().
-         * @throws std::runtime_error if there is no vault, or it cannot be written.
-         */
-        static void bindToServer(const QString& accountId, const QString& tag);
 
         // --- Backup-code wraps ---------------------------------------------------
 
         /**
          * @brief Derives the wrapping secret for one backup code.
          *
-         * Reads a code of the current kind however it was typed, as
-         * synapsys::auth::normalizedBackupCode() does, and one of the older
-         * kind trimmed and upper-cased, as its wraps were made. Domain-separated
-         * from every other use of the code, the verifier the server holds included.
+         * Reads a code however it was typed, as
+         * synapsys::auth::normalizedBackupCode() does. Domain-separated from
+         * every other use of the code, the verifier the server holds included.
          *
          * @param code One backup code, as the user typed it.
-         * @return The secret that wraps the master key for that code.
+         * @return The secret that wraps the master key for that code; empty
+         *         for something that is not a code.
          */
         static QString backupCodeSecret(const QString& code);
 
@@ -317,7 +303,7 @@ namespace synapsys::network {
         static QString vaultPathFor(const QString& accountId);
 
         /**
-         * @brief Argon2id. Used for wraps, and for reading pre-vault files.
+         * @brief Argon2id, for the wraps.
          * @param secret The secret to stretch.
          * @param salt The salt stored alongside the wrap.
          * @return The wrapping key.
@@ -369,32 +355,6 @@ namespace synapsys::network {
          * @return Absolute paths.
          */
         static QStringList storeFilesFor(const QString& accountId);
-
-        /**
-         * @brief Re-seals pre-vault files under @p masterKey, setting aside the
-         *        ones none of @p secrets opens.
-         *
-         * Every secret is tried on every file before the file is given up on:
-         * one sealed under the legacy secret is not lost to having been tried
-         * with the current one first. A file nothing opens is renamed out of
-         * the way under a dated ".unreadable-" suffix, as setAside() does, not
-         * deleted.
-         *
-         * @param accountId The account whose files to migrate.
-         * @param secrets The secrets the old files may be sealed under, in the order to try them.
-         * @param masterKey The key to re-seal them under.
-         * @return How many were set aside.
-         */
-        static int migrateLegacyFiles(const QString& accountId,
-                                      const QStringList& secrets,
-                                      const QByteArray& masterKey);
-
-        /**
-         * @brief Whether an envelope predates the vault.
-         * @param obj The envelope to inspect.
-         * @return true if it carries a `salt`, which only pre-vault files do.
-         */
-        static bool isLegacyEnvelope(const QJsonObject& obj);
     };
 
 }

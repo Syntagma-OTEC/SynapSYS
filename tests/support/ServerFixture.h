@@ -306,8 +306,8 @@ namespace synapsys::test {
             out.insert("LOG_FILE", "");
             out.insert("MOTD", "Welcome to the test server!");
             out.insert("SERVER_NAME", "TestServer");
-            // The key usernames and bios are sealed under. A .env from before
-            // it existed has none, and the server will not start without one.
+            // The key usernames and bios are sealed under. The server will not
+            // start without one, so a .env that has none is given a fresh one.
             if (out.value("DATA_KEY_B64").isEmpty()) {
                 QByteArray key(32, Qt::Uninitialized);
                 QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(key.data()), key.size() / 4);

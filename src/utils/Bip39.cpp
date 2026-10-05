@@ -236,19 +236,6 @@ namespace synapsys::crypto {
         return words;
     }
 
-    QByteArray legacyRecoverySalt(const QString& username) {
-        return username.toUtf8().leftJustified(crypto_pwhash_SALTBYTES, '\0', true);
-    }
-
-    void deriveKeypairFromMnemonic(
-        const QStringList& words,
-        const QString& username,
-        QByteArray& pubKeyOut,
-        QByteArray& privKeyOut
-    ) {
-        deriveKeypairFromMnemonic(words, legacyRecoverySalt(username), pubKeyOut, privKeyOut);
-    }
-
     void deriveKeypairFromMnemonic(
         const QStringList& words,
         const QByteArray& salt,

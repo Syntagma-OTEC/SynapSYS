@@ -89,7 +89,7 @@ public:
      * @param mode Mode the peer asked for.
      * @return true to accept, false to reject.
      */
-    bool askAcceptDmRequest(const QString& peerDisplayName, DmMode mode) override;
+    bool askAcceptDmRequest(const QString& peerDisplayName) override;
 
 private:
     /**

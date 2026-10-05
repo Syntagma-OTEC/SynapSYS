@@ -35,25 +35,6 @@ namespace synapsys::crypto {
  */
 QStringList generateMnemonic();
 
-/**
- * @brief Derives a deterministic Ed25519 keypair from a mnemonic phrase and username.
- *
- * The private key never leaves the device. Only the public key is sent to the
- * server during registration.
- *
- * @param words      The 10-word mnemonic phrase.
- * @param username   The account username, used as Argon2 salt.
- * @param pubKeyOut  Output: 32-byte Ed25519 public key.
- * @param privKeyOut Output: 64-byte Ed25519 private key (seed + pubkey).
- * @throws std::runtime_error if derivation fails.
- */
-void deriveKeypairFromMnemonic(
-        const QStringList& words,
-        const QString& username,
-        QByteArray& pubKeyOut,
-        QByteArray& privKeyOut
-    );
-
     /**
      * @brief Derives the recovery keypair from a phrase and an explicit salt.
      *
@@ -72,13 +53,6 @@ void deriveKeypairFromMnemonic(
         QByteArray& pubKeyOut,
         QByteArray& privKeyOut
     );
-
-    /**
-     * @brief The salt accounts registered before explicit salts were derived with.
-     * @param username The username at registration.
-     * @return Its UTF-8 bytes, cut or zero-padded to the salt length.
-     */
-    QByteArray legacyRecoverySalt(const QString& username);
 
 /**
  * @brief Signs a recovery challenge with a phrase-derived private key.

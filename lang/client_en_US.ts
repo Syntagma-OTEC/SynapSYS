@@ -1436,10 +1436,6 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.tooManySessions.error</source>
             <translation>This account is logged in on too many devices. Log out on one of them and try again.</translation>
         </message>
-        <message>
-            <source>messageBox.legacyLoginRefused.error</source>
-            <translation>The server asked for this password in an older form that this device no longer sends. If the server was restored from a backup, recover the account with a backup code or its recovery phrase.</translation>
-        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1501,10 +1497,6 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.dmRequest.title</source>
             <translation>Direct Message Request</translation>
-        </message>
-        <message>
-            <source>messageBox.dmRequestEphemeral.body</source>
-            <translation>%1 wants to start a direct conversation with you that saves no history. Accept?</translation>
         </message>
         <message>
             <source>label.newServerFingerprint</source>

@@ -57,7 +57,7 @@ void DmHistoryStore::remove(const QString& ownAccountId, const QString& peerUser
 namespace {
     /** @brief Whether @p m is the message @p authorUserId wrote under @p id. */
     bool isMessage(const DmHistoryStore::MessageRecord& m, const QString& authorUserId, const QString& id) {
-        return m.event.isEmpty() && m.fromUserId == authorUserId && DmHistoryStore::idOf(m) == id;
+        return m.event.isEmpty() && m.fromUserId == authorUserId && m.id == id;
     }
 }
 

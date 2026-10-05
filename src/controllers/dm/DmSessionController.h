@@ -106,8 +106,7 @@ public slots:
     /**
      * @brief Entry point from the users list "Send Direct Message" action.
      *
-     * Opens the existing conversation if there is one, otherwise asks whether
-     * it should be ephemeral and starts a request.
+     * Opens the existing conversation if there is one, otherwise starts a request.
      *
      * @param userId The peer to message.
      * @param username Their display name, as the users list had it.

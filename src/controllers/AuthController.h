@@ -114,10 +114,8 @@ signals:
      *
      * @param accountId The account that was accepted.
      * @param storageSecret The secret the local DM stores are sealed under.
-     * @param legacySecret The pre-domain secret, offered once to open an older
-     *        vault, or empty.
      */
-    void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret, QString legacySecret);
+    void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret);
 
     /**
      * @brief A backup-code recovery was submitted to the server.
@@ -217,9 +215,6 @@ private:
 
     /** @brief Storage secret of the pending login, emitted once it succeeds. */
     QString pendingStorageSecret_;
-
-    /** @brief The pre-domain secret, offered once to open an older vault. */
-    QString pendingLegacySecret_;
 };
 
 } // namespace synapsys::controller

@@ -91,7 +91,7 @@ private slots:
         namespace Env = synapsys::utils::DmEnvelope;
         const QString id = Env::newId();
         const QString good = Env::seal(true, id, QStringLiteral("text"));
-        QVERIFY(!Env::open(QStringLiteral("text")).has_value());                     // from before envelopes
+        QVERIFY(!Env::open(QStringLiteral("text")).has_value());                     // no envelope
         QVERIFY(!Env::open(QString()).has_value());
         QVERIFY(!Env::open(good.left(Env::kHeaderLength - 1)).has_value());           // cut short
         QString wrongVersion = good; wrongVersion[1] = u'1';

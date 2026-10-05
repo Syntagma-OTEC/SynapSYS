@@ -65,7 +65,7 @@ void TestDmPeerIdentity::init() {
     if (dir.exists())
         for (const QString& n : dir.entryList({QStringLiteral("dm_*")}, QDir::Files))
             QFile::remove(dir.absoluteFilePath(n));
-    master_ = LocalVault::unlock(kAccount, kSecret).masterKey;
+    master_ = LocalVault::unlock(kAccount, kSecret, QStringLiteral("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")).masterKey;
 }
 
 void TestDmPeerIdentity::firstContactPinsAndThenMatches() {

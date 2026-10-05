@@ -244,6 +244,9 @@ public:
      */
     void setMessages(const QList<Message>& messages);
 
+    /** @return The messages shown, oldest first. */
+    const QList<Message>& messages() const { return m_messages; }
+
     /** @brief Removes every message from the model. */
     void clear();
 

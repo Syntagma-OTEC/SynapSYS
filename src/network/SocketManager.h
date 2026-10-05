@@ -192,8 +192,7 @@ namespace synapsys::network {
         /**
          * @brief Sends a backup-code recovery request.
          *
-         * The server is sent the code's verifier, not the code; a code of the
-         * older kind, which the server made itself, goes as it is.
+         * The server is sent the code's verifier, not the code.
          *
          * @param serverId The saved-server entry the account is on.
          * @param host Its address.
@@ -386,13 +385,6 @@ namespace synapsys::network {
                 const crypto::DmRatchet::Header& header);
 
         /**
-         * @brief Deletes a direct message for both sides.
-         * @param toUserId The recipient.
-         * @param messageId The message to delete.
-         */
-        void sendDmMessageDelete(const QString& toUserId, const QString& messageId);
-
-        /**
          * @brief Replaces the account's backup codes with a fresh set made here.
          *
          * The server is sent their verifiers, never the codes, and wants the
@@ -579,23 +571,9 @@ namespace synapsys::network {
 
         /**
          * @brief Derives the credential from the salt the server answered with, and logs in.
-         *
-         * An account the server says is still on the SHA-256 of its password
-         * is sent that too, once, unless this device has logged in to it with
-         * its credential before: then the server is asking for something it
-         * no longer needs, and is not given it.
-         *
          * @param plain The decrypted MAGIC_LOGIN_SALT_RESPONSE.
          */
         void onLoginSalt(const QByteArray& plain);
-
-        /**
-         * @brief Where this device notes that it logged in to an account with its credential.
-         * @param identityKey The server's identity key.
-         * @param username The account name.
-         * @return The settings key, which names neither.
-         */
-        static QString boundLoginKey(const QByteArray& identityKey, const QString& username);
 
         /** @brief Overwrites and empties every pending password, credential and code. */
         void wipePendingSecrets();

@@ -352,7 +352,7 @@ void AppController::onAccountDeleted() {
     // the same id for another server's is not this deletion's to remove.
     const QString accountId = account.accountId();
     const QString bound = synapsys::network::LocalVault::boundServer(accountId);
-    if (!accountId.isEmpty() && (bound.isEmpty() || bound == serverTag)) {
+    if (!accountId.isEmpty() && (!synapsys::network::LocalVault::exists(accountId) || bound == serverTag)) {
         synapsys::network::LocalVault::purge(accountId);
         QFile::remove(synapsys::network::ReadStateStore::pathFor(accountId));
     }

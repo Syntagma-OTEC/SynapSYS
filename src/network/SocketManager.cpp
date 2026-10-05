@@ -5,13 +5,11 @@
 
 #include <QScopeGuard>
 #include <QApplication>
-#include <QSettings>
 
 #include "src/model/Message.h"
 #include "src/utils/NCCrypt.h"
 
 #include "src/utils/Bip39.h"
-#include "src/utils/AuthUtils.h"
 #include "src/utils/LoginCredential.h"
 #include "src/utils/TextSanitize.h"
 #include <QDebug>
@@ -559,11 +557,17 @@ void SocketManager::finishHandshake() {
             QJsonObject obj;
             obj["accountId"] = pendingBackupAccountId;
             try {
-                // A code of this kind goes as its verifier; one of the older
-                // kind the server made, and so already knows, as it is.
+                // The code stays here; the server is sent its verifier.
                 const QString verifier = synapsys::auth::backupCodeVerifier(pendingBackupCode);
-                if (!verifier.isEmpty()) obj["verifier"] = verifier;
-                else obj["code"] = pendingBackupCode.trimmed().toUpper();
+                if (verifier.isEmpty()) {
+                    // Not a code at all: refused here, as the server would refuse it.
+                    queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
+                    pendingBackupAccountId.clear();
+                    wipe(pendingBackupCode);
+                    wipe(pendingBackupNewPassword);
+                    break;
+                }
+                obj["verifier"] = verifier;
                 const QString newSalt = synapsys::auth::newLoginSalt();
                 obj["newPassword"] = synapsys::auth::loginCredential(pendingBackupNewPassword, newSalt, currentServerIdentityKey());
                 obj["newSalt"]     = newSalt;
@@ -604,7 +608,6 @@ void SocketManager::finishHandshake() {
 void SocketManager::onLoginSalt(const QByteArray& plain) {
     const QJsonObject answer = QJsonDocument::fromJson(plain).object();
     const QString salt = answer.value("salt").toString().toLower();
-    const int scheme = answer.value("scheme").toInt(2);
     auto fail = [this](const QString& code) {
         wipe(pendingPassword_);
         QJsonObject err;
@@ -624,27 +627,8 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
         return fail(QStringLiteral("SERVER_ERROR"));
     }
     login["password"] = pendingCredential_;
-    if (scheme == 1) {
-        // Sent once, to move the account over. Not by a device that has
-        // logged in to it with the credential: a server asking for it after
-        // that has no account on the old hash to move, only a password to learn.
-        if (QSettings().value(boundLoginKey(identity, pendingUsername), false).toBool()) {
-            wipe(pendingCredential_);
-            return fail(QStringLiteral("LEGACY_LOGIN_REFUSED"));
-        }
-        login["legacyPassword"] = legacyPasswordHash(pendingPassword_);
-        login["salt"] = salt;
-    }
     wipe(pendingPassword_);
     sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
-}
-
-QString SocketManager::boundLoginKey(const QByteArray& identityKey, const QString& username) {
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    hash.addData(QByteArrayLiteral("synapsys-bound-login-v1\0"));
-    hash.addData(identityKey);
-    hash.addData(username.trimmed().toLower().toUtf8());
-    return QStringLiteral("auth/boundLogins/") + QString::fromLatin1(hash.result().toHex());
 }
 
 void SocketManager::wipePendingBackupCodes() {
@@ -683,9 +667,6 @@ void SocketManager::onLoginSucceeded() {
     if (!pendingLoginSalt_.isEmpty()) sessionLoginSalt_ = pendingLoginSalt_;
     pendingLoginSalt_.clear();
     pendingUsername.clear();
-    // From now on this device sends this account nothing but its credential.
-    if (!sessionUsername_.isEmpty())
-        QSettings().setValue(boundLoginKey(currentServerIdentityKey(), sessionUsername_), true);
 
     // Only now. Arming any earlier would retry a connection that never got a
     // session, which is a failure to log in and belongs in front of the user.
@@ -1267,12 +1248,4 @@ void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& me
     obj["prevChain"]  = QString::number(header.previousChainLength);
     obj["msgNum"]     = QString::number(header.messageNumber);
     sendSecureRequest(MAGIC_DM_MESSAGE_EDIT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
-    if (!isConnected()) return;
-    QJsonObject obj;
-    obj["toUserId"] = toUserId;
-    obj["messageId"]  = messageId;
-    sendSecureRequest(MAGIC_DM_MESSAGE_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }

@@ -12,7 +12,7 @@ either.
 
 ## What it does
 
-- Servers, categories and channels, with Discord-style roles: permissions per
+- Servers, categories and channels, with ranked roles: permissions per
   role, allow/deny overwrites per channel and category, private channels, and a
   hierarchy the server enforces
 - Members grouped and coloured by role, each with a status line of their

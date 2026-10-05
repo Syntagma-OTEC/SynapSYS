@@ -88,14 +88,14 @@ void AuthController::connectSignals() {
     connect(messageController_, &MessageController::loginSuccessful,
         this, [this](const User& user) {
             confirmRememberedLogin();
-            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_, pendingLegacySecret_);
+            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_);
             clearPendingSecrets();
         });
 
     connect(messageController_, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
             Q_UNUSED(user);
-            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_, pendingLegacySecret_);
+            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_);
             clearPendingSecrets();
         });
 
@@ -116,8 +116,6 @@ void AuthController::connectSignals() {
 void AuthController::clearPendingSecrets() {
     pendingStorageSecret_.fill(QChar(u'0'));
     pendingStorageSecret_.clear();
-    pendingLegacySecret_.fill(QChar(u'0'));
-    pendingLegacySecret_.clear();
 }
 
 void AuthController::handleLogin() {
@@ -153,10 +151,7 @@ void AuthController::handleLogin() {
     pendingRememberStorageSecret_ = storageSecret;
     pendingRememberServerId_      = serverId;
 
-    // The SHA-256 of the password was the storage secret once, so it is
-    // offered as the fallback that opens an older vault exactly once.
     pendingStorageSecret_ = storageSecret;
-    pendingLegacySecret_  = legacyPasswordHash(password);
 
     // The password itself: the credential can only be derived once the
     // server has proved which server it is, and has said the salt.
@@ -188,7 +183,6 @@ void AuthController::handleRegister(const QString& username, const QString& pass
     }
 
     pendingStorageSecret_ = QString::fromStdString(storageSecretFor(password.toStdString()));
-    pendingLegacySecret_.clear();
 
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
@@ -242,9 +236,8 @@ namespace {
     /**
      * @brief What a remembered login holds, as of the bound credential.
      *
-     * Version 2 is the credential of LoginCredential.h. Anything older held
-     * the SHA-256 of the password, which is no longer sent unasked, and is
-     * forgotten rather than used.
+     * It holds the credential of LoginCredential.h. Anything else in the
+     * store is forgotten rather than used.
      */
     constexpr int kRememberedLoginVersion = 2;
 
@@ -276,8 +269,6 @@ void AuthController::persistRememberedCredentials(
     settings.setValue("auth/autoLoginEnabled", true);
     settings.setValue("auth/rememberedServerId", serverId);
     settings.setValue("auth/rememberedUsername", username);
-    settings.remove("auth/rememberedPasswordHash");
-    settings.remove("auth/rememberedStorageSecret");
 }
 
 void AuthController::forgetRememberedLoginFor(const QString& serverId, const QString& username) {
@@ -293,8 +284,6 @@ void AuthController::clearRememberedCredentials() {
     settings.remove("auth/autoLoginEnabled");
     settings.remove("auth/rememberedServerId");
     settings.remove("auth/rememberedUsername");
-    settings.remove("auth/rememberedPasswordHash");
-    settings.remove("auth/rememberedStorageSecret");
 }
 
 void AuthController::tryAutoLogin() {
@@ -317,9 +306,7 @@ void AuthController::tryAutoLogin() {
         }
         sodium_memzero(packed.data(), static_cast<size_t>(packed.size()));
     }
-    // Remembered before the credential was bound to the server, so holding
-    // the SHA-256 of the password: not sent again. The password typed once
-    // more moves the account over, and remembers it afresh.
+    // Nothing usable in the store: typing the password once remembers it afresh.
     if (credential.isEmpty() || storageSecret.isEmpty()) {
         clearRememberedCredentials();
         return;
@@ -339,7 +326,6 @@ void AuthController::tryAutoLogin() {
     pendingRememberServerId_      = serverId;
 
     pendingStorageSecret_ = storageSecret;
-    pendingLegacySecret_.clear();
 
     socketManager_->connectWithCredential(server.id, server.host, server.port, username, credential);
 }

@@ -35,48 +35,20 @@ namespace {
     QString toB64(const QByteArray& raw) {
         return QString::fromLatin1(raw.toBase64());
     }
-
-    /** @brief The secrets a pre-vault file may be sealed under: the current one, then the legacy one if any. */
-    QStringList legacySecretsTo(const QString& storageSecret, const QString& legacySecret) {
-        QStringList secrets{ storageSecret };
-        if (!legacySecret.isEmpty() && legacySecret != storageSecret) secrets << legacySecret;
-        return secrets;
-    }
 }
 
 // --- Unlocking ---
 
 LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret,
-                                        const QString& legacySecret) {
+                                        const QString& serverTag) {
     if (!isAccountId(accountId)) throw std::invalid_argument("LocalVault: account id is not shaped like one");
     Unlocked result;
     const QString path = vaultPathFor(accountId);
 
     if (QFile::exists(path)) {
-        QJsonObject vault = readJson(path);
-
+        const QJsonObject vault = readJson(path);
         result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret);
-
-        // Vaults from before the storage secret had its own domain are wrapped
-        // under the old one. Opened once with it, then re-wrapped under the new
-        // secret, so the old value stops being useful from here on.
-        if (result.masterKey.size() != crypto_secretbox_KEYBYTES && !legacySecret.isEmpty()) {
-            result.masterKey = openWrapOfType(vault, kWrapPassword, legacySecret);
-            if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
-                replacePasswordWrap(vault, result.masterKey, storageSecret);
-                writeJsonAtomically(path, vault);
-                qInfo() << "LocalVault: re-wrapped the vault for account" << accountId
-                        << "under the domain-separated storage secret.";
-            }
-        }
-
-        if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
-            // Idempotent, so running it on every unlock lets an interrupted first run
-            // finish itself. Both secrets on each file in one pass.
-            result.discarded = migrateLegacyFiles(accountId, legacySecretsTo(storageSecret, legacySecret),
-                                                  result.masterKey);
-            return result;
-        }
+        if (result.masterKey.size() == crypto_secretbox_KEYBYTES) return result;
 
         // The password changed somewhere this device did not see, or the
         // server named an account whose vault this password never opened.
@@ -101,21 +73,18 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     QJsonArray wraps;
     wraps.push_back(makeWrap(result.masterKey, storageSecret, kWrapPassword));
 
+    // Bound to its server from the start; see serverTag().
     QJsonObject vault;
     vault["version"] = kVaultVersion;
     vault["wraps"]   = wraps;
+    vault["server"]  = serverTag;
 
     QDir().mkpath(QFileInfo(path).absolutePath());
     writeJsonAtomically(path, vault);
-
-    if (!result.reset)
-        result.discarded = migrateLegacyFiles(accountId, legacySecretsTo(storageSecret, legacySecret),
-                                              result.masterKey);
     return result;
 }
 
-void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const QString& newSecret,
-                       const QString& legacyOldSecret) {
+void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const QString& newSecret) {
     const QString path = vaultPathFor(accountId);
     if (!QFile::exists(path))
         throw std::runtime_error("No vault to re-key for this account");
@@ -123,8 +92,6 @@ void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const
     QJsonObject vault = readJson(path);
 
     QByteArray masterKey = openWrapOfType(vault, kWrapPassword, oldSecret);
-    if (masterKey.size() != crypto_secretbox_KEYBYTES && !legacyOldSecret.isEmpty())
-        masterKey = openWrapOfType(vault, kWrapPassword, legacyOldSecret);
     if (masterKey.size() != crypto_secretbox_KEYBYTES)
         throw std::runtime_error("Current password does not open the local vault");
 
@@ -136,11 +103,11 @@ void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const
 // --- Backup-code wraps ---
 
 QString LocalVault::backupCodeSecret(const QString& code) {
-    // A code of the current kind in the one form it is checked in, however
-    // it was typed. One of the older kind, which the server made, as the
-    // recovery form always sent it: its wraps were made that way.
-    const QString current = synapsys::auth::normalizedBackupCode(code);
-    const QByteArray normalized = (current.isEmpty() ? code.trimmed().toUpper() : current).toUtf8();
+    // In the one form a code is checked in, however it was typed. Anything
+    // that is not a code has no secret, so it opens nothing.
+    const QString normalizedCode = synapsys::auth::normalizedBackupCode(code);
+    if (normalizedCode.isEmpty()) return QString();
+    const QByteArray normalized = normalizedCode.toUtf8();
 
     QCryptographicHash h(QCryptographicHash::Sha256);
     h.addData(QByteArrayLiteral(kBackupDomain));
@@ -164,8 +131,9 @@ void LocalVault::setBackupCodeWraps(const QString& accountId,
             kept.push_back(v);
     }
     for (const QString& code : codes) {
-        if (code.trimmed().isEmpty()) continue;
-        kept.push_back(makeWrap(masterKey, backupCodeSecret(code), kWrapBackup));
+        const QString secret = backupCodeSecret(code);
+        if (secret.isEmpty()) continue;
+        kept.push_back(makeWrap(masterKey, secret, kWrapBackup));
     }
 
     vault["version"] = kVaultVersion;
@@ -192,8 +160,11 @@ void LocalVault::recoverWithBackupCode(const QString& accountId,
 
     QJsonObject vault = readJson(path);
 
+    const QString secret = backupCodeSecret(code);
+    if (secret.isEmpty())
+        throw std::runtime_error("That is not a backup code");
     int usedIndex = -1;
-    QByteArray masterKey = openWrapOfType(vault, kWrapBackup, backupCodeSecret(code), &usedIndex);
+    QByteArray masterKey = openWrapOfType(vault, kWrapBackup, secret, &usedIndex);
     if (masterKey.size() != crypto_secretbox_KEYBYTES)
         throw std::runtime_error("No backup-code wrap on this device matches that code");
 
@@ -280,14 +251,6 @@ QString LocalVault::boundServer(const QString& accountId) {
     static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
     const QString tag = readJson(vaultPathFor(accountId)).value("server").toString();
     return shape.match(tag).hasMatch() ? tag : QString();
-}
-
-void LocalVault::bindToServer(const QString& accountId, const QString& tag) {
-    if (!isAccountId(accountId) || !exists(accountId) || tag.isEmpty())
-        throw std::runtime_error("LocalVault: no vault to bind");
-    QJsonObject vault = readJson(vaultPathFor(accountId));
-    vault["server"] = tag;
-    writeJsonAtomically(vaultPathFor(accountId), vault);
 }
 
 // --- The shared envelope ---
@@ -419,73 +382,6 @@ QStringList LocalVault::storeFilesFor(const QString& accountId) {
     for (const QString& name : dir.entryList(patterns, QDir::Files))
         out << dir.absoluteFilePath(name);
     return out;
-}
-
-bool LocalVault::isLegacyEnvelope(const QJsonObject& obj) {
-    // The vault-era envelope has no salt: the master key is not stretched from
-    // anything, so there is nothing to salt.
-    return obj.contains("salt");
-}
-
-int LocalVault::migrateLegacyFiles(const QString& accountId,
-                                   const QStringList& secrets,
-                                   const QByteArray& masterKey)
-{
-    int discarded = 0;
-    const QString suffix = QStringLiteral(".unreadable-")
-                         + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
-
-    for (const QString& path : storeFilesFor(accountId)) {
-        QJsonObject obj = readJson(path);
-        if (obj.isEmpty() || !isLegacyEnvelope(obj)) continue;
-
-        const QByteArray salt = b64(obj, "salt");
-        QByteArray plain;
-
-        if (salt.size() == crypto_pwhash_SALTBYTES) {
-            for (const QString& secret : secrets) {
-                if (secret.isEmpty()) continue;
-                QByteArray legacyKey = deriveWrappingKey(secret, salt);
-                try {
-                    plain = open(legacyKey, obj);
-                } catch (const std::exception&) {
-                    // Not this secret; maybe the next.
-                }
-                sodium_memzero(legacyKey.data(), static_cast<size_t>(legacyKey.size()));
-                if (!plain.isEmpty()) break;
-            }
-        }
-
-        if (plain.isEmpty()) {
-            // Sealed under a password that no longer exists here. Moved out of
-            // the way, not deleted: someone who has that password can still
-            // open it.
-            qWarning() << "LocalVault: setting aside unreadable" << QFileInfo(path).fileName();
-            if (!QFile::rename(path, path + suffix))
-                qWarning() << "LocalVault: could not set aside" << QFileInfo(path).fileName();
-            ++discarded;
-            continue;
-        }
-
-        // Re-seal in place: only salt, nonce and cipher are replaced, so whatever the
-        // store keeps in the clear alongside them survives.
-        const QJsonObject envelope = seal(masterKey, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-
-        obj.remove("salt");
-        obj["nonce"]  = envelope["nonce"];
-        obj["cipher"] = envelope["cipher"];
-
-        try {
-            writeJsonAtomically(path, obj);
-        } catch (const std::exception& e) {
-            // Leave the original in place: it is still readable the old way,
-            // and the next unlock will try again.
-            qWarning() << "LocalVault: could not migrate" << QFileInfo(path).fileName() << ":" << e.what();
-        }
-    }
-
-    return discarded;
 }
 
 // --- Key derivation ---

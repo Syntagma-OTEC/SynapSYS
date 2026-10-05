@@ -18,12 +18,6 @@
 
 namespace synapsys::ui {
 
-/** @brief The mode a DM request asks to start in; only older clients ask for Ephemeral. */
-enum class DmMode {
-    Normal,     ///< Messages are persisted to local history.
-    Ephemeral   ///< Messages live only in memory for the duration of the session.
-};
-
 /**
  * @class IUserPrompts
  * @brief Every question the controllers can ask the user.
@@ -99,10 +93,9 @@ public:
     /**
      * @brief Asks whether to accept an incoming DM request.
      * @param peerDisplayName Requesting user's display name.
-     * @param mode Mode the peer asked for.
      * @return true to accept, false to reject. Dismissing rejects.
      */
-    virtual bool askAcceptDmRequest(const QString& peerDisplayName, DmMode mode) = 0;
+    virtual bool askAcceptDmRequest(const QString& peerDisplayName) = 0;
 };
 
 } // namespace synapsys::ui

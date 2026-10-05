@@ -142,12 +142,15 @@ void ChannelController::onChannelSelected(
 {
     Q_UNUSED(previous)
 
+    // A category only folds: what is open stays open, a conversation too.
+    if (current.isValid() && !current.parent().isValid()) return;
+
     session_->setCurrentDmPeerId(QString());
     ui_->dmConversationsView->clearSelection();
 
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
 
-    if (!current.isValid() || !current.parent().isValid()) {
+    if (!current.isValid()) {
         resetToNoChannelState();
         return;
     }

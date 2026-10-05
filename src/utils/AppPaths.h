@@ -28,8 +28,6 @@ namespace synapsys::utils {
     /**
      * @brief The directory to put local data in, created if absent.
      *
-     * On first call, moves anything left behind in the old roaming directory.
-     *
      * @return Absolute path to the local application data directory.
      */
     QString appDataDir();

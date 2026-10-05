@@ -58,11 +58,9 @@ namespace synapsys::network {
         /**
          * @brief Whether a usable session with this peer is stored.
          *
-         * A file in the pre-ratchet format is deleted here rather than reported.
-         *
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.
-         * @return true if a session in the current format exists.
+         * @return true if a session file exists.
          */
         static bool exists(const QString& ownAccountId, const QString& peerUserId);
 
@@ -122,9 +120,7 @@ namespace synapsys::network {
         /**
          * @brief Format of the stored file.
          *
-         * Version 1 cannot be upgraded in place, so exists() deletes it and the
-         * conversation renegotiates. Kept outside the sealed payload so exists()
-         * can read it without the master key.
+         * Kept outside the sealed payload so it can be read without the master key.
          */
         static constexpr int kFormatVersion = 2;
 

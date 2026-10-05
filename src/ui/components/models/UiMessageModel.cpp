@@ -447,11 +447,11 @@ void UiMessageModel::loadProfilePictureCache() {
         QString line = in.readLine();
         if (line.isEmpty()) continue;
 
-        int sep = line.indexOf('\t'); // find first colon only
+        int sep = line.indexOf('\t'); // the first tab only
         if (sep < 1) continue;
 
         QString key = line.left(sep);
-        QString value = line.mid(sep + 1); // everything after first colon
+        QString value = line.mid(sep + 1); // everything after it
 
         if (!key.isEmpty() && !value.isEmpty())
             profilePictureCache[key] = value;

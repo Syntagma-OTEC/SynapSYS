@@ -88,7 +88,7 @@ void TestLoginCredential::backupCodesAreReadForgivingly_data() {
     QTest::newRow("U is no letter of it") << "7K2M-Q9XB-4HTU" << "";
     QTest::newRow("too short")     << "7K2M-Q9XB-4HT" << "";
     QTest::newRow("too long")      << "7K2M-Q9XB-4HTZZ" << "";
-    QTest::newRow("an old code")   << "ABCDE-FGH23" << "";
+    QTest::newRow("another shape") << "ABCDE-FGH23" << "";
     QTest::newRow("not ASCII")     << QString::fromUtf8("7K2M-Q9XB-4HTÄ") << "";
     QTest::newRow("empty")         << "" << "";
 }

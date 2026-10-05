@@ -77,8 +77,7 @@ void ServerManager::load() {
         QJsonObject o = v.toObject();
         model::SavedServer s;
         s.id = o["id"].toString();
-        // Cleaned again on the way in: a list saved by an older client kept
-        // whatever the server announced, line breaks and all.
+        // Cleaned again on the way in: the file is only as trustworthy as the disk.
         s.name = synapsys::text::serverName(o["name"].toString());
         s.host = o["host"].toString();
         s.port = static_cast<quint16>(o["port"].toInt());

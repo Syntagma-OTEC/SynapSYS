@@ -77,7 +77,7 @@ void ThemeManager::registerBuiltInThemes() {
 void ThemeManager::scanUserThemes() {
     QDir dir(userThemesDirPath());
     const bool existed = dir.exists();
-    // The owner's alone, and tightened if an older client made it open.
+    // The owner's alone, and tightened if something else made it open.
     synapsys::utils::makePrivateDir(dir.absolutePath());
     if (!existed) return;
 

@@ -23,11 +23,7 @@ namespace synapsys::model {
      * @brief One account, as the database holds it and as it crosses the wire.
      *
      * There is one identifier, userId. The table is keyed on it and nothing
-     * else; an account_id exists but is a separate, user-facing string. A
-     * second id() used to sit alongside userId() holding - depending on where
-     * the record came from - either the same number or zero, which is the kind
-     * of thing that works right up until someone passes the wrong one to a
-     * DELETE.
+     * else; an account_id exists but is a separate, user-facing string.
      */
     class User {
     public:
@@ -53,8 +49,8 @@ namespace synapsys::model {
          * profile_picture_hash column, and the client's on-disk store. Hashing
          * the base64 rather than the decoded bytes is deliberate - it is what
          * MariaDB's SHA2(profile_picture, 256) computes over the same column,
-         * so the backfill in migration 2 and this function agree without the
-         * server having to decode anything.
+         * so the database and this function agree without the server having
+         * to decode anything.
          */
         static QString avatarHashOf(const QString& base64) {
             if (base64.isEmpty()) return {};

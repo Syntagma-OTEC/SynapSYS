@@ -53,9 +53,8 @@ signals:
      * @brief The change was sent, so the vault can be re-wrapped once it is accepted.
      * @param oldSecret The storage secret currently on the vault.
      * @param newSecret The storage secret to wrap under if accepted.
-     * @param legacyOldSecret The pre-domain secret, in case the vault still uses it.
      */
-    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& legacyOldSecret);
+    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
     /**
      * @brief The server accepted the new password.

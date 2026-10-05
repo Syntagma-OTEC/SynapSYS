@@ -11,8 +11,7 @@
  *   flag, no marker withheld or delivered late, and no peer acting alone can
  *   then make one side keep what the other did not.
  * - The id: 128 random bits the sender chose. Edits and deletions name it,
- *   and are applied only to a message by the same author with that id. A
- *   timestamp, which named a message before, can be sent twice.
+ *   and are applied only to a message by the same author with that id.
  *
  * The layout is fixed-length up to the text: U+0002, the version, '1' or
  * '0', 32 lowercase hex digits, then the text or the marker, so nothing in

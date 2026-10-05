@@ -88,9 +88,8 @@ signals:
      *
      * @param oldSecret The storage secret currently on the vault.
      * @param newSecret The storage secret to wrap under if it is accepted.
-     * @param legacyOldSecret The pre-domain secret, in case the vault still uses it.
      */
-    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& legacyOldSecret);
+    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
     /** @brief The user confirmed they want a fresh set of backup codes. */
     void backupCodeRegenerationRequested(const QString& currentHash);

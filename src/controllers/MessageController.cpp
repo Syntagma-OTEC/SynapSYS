@@ -137,10 +137,16 @@ void MessageController::displayChatMessage(const Message& msg) {
 void MessageController::displayChatHistory(const QVector<Message>& messages) {
     QList<Message> decrypted;
     decrypted.reserve(messages.size());
+    QSet<QString> inPage;
     for (const auto& msg : messages) {
         if (msg.content().isEmpty() && !msg.deleted()) continue;
         decrypted.append(decryptForDisplay(msg));
+        inPage.insert(msg.id());
     }
+    // What arrived live while the page was on its way stays, after it,
+    // unless the page has it already.
+    for (const Message& live : messageModel->messages())
+        if (!inPage.contains(live.id())) decrypted.append(live);
     messageModel->setMessages(decrypted);
     listMessages->scrollToBottom();
 }
@@ -193,7 +199,6 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"DEFAULT_CHANNEL",    "messageBox.defaultChannel.error"},
         {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},
         {"TOO_MANY_SESSIONS",  "messageBox.tooManySessions.error"},
-        {"LEGACY_LOGIN_REFUSED", "messageBox.legacyLoginRefused.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;
@@ -221,9 +226,9 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 passwordChangeRequired_ = user.mustChangePassword();
 
                 updateProfilePictureCache(user);
-                // Absent from a server that predates GIF search, which is the same as off.
+                // Absent means off.
                 emit gifSearchAvailable(obj["gifSearch"].toBool(false));
-                // A server from before files says nothing; the composer keeps its default then.
+                // Absent or zero: the composer keeps its default.
                 emit attachmentLimitReceived(obj["attachmentMaxBytes"].toInteger(0));
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
@@ -377,7 +382,8 @@ void MessageController::handleChannelHistory(const QJsonObject& obj) {
 
     QString channelId  = obj["channelId"].toString();
     bool    hasMore    = obj["hasMore"].toBool(false);
-    bool    isPagination = obj.contains("before"); // pagination request had "before"
+    // Every page says where it started; the first one starts nowhere.
+    const bool isPagination = !obj["before"].toString().isEmpty();
     QJsonArray msgsArray = obj["messages"].toArray();
 
     QVector<Message> messages;
@@ -622,20 +628,9 @@ void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
 }
 
 void MessageController::handleUnhandledMagic(quint32 magic, const QJsonObject& obj) {
-    qWarning() << "Unhandled magic value:" << Qt::hex << magic << "payload:" << obj;
-    // Optional: last-ditch attempt to salvage old messages
-    if (obj.contains("message") && obj["message"].isObject()) {
-        Message msg = Message::fromJsonObject(obj["message"].toObject());
-        emit chatMessageReceived(msg);
-        qDebug() << "Fallback: treated as chat message";
-    } else if (obj.contains("activeUsers") || obj.contains("inactiveUsers")) {
-        // Through the real handler, not straight to the signal: a roster arriving this
-        // way still names its avatars by hash and has to have them resolved.
-        handleUserListUpdate(obj);
-        qDebug() << "Fallback: treated as user list update";
-    } else {
-        qDebug() << "Received unknown message from the server.";
-    }
+    // Logged and dropped: a payload is only ever read by the handler of its own magic.
+    Q_UNUSED(obj);
+    qWarning() << "Unhandled magic value:" << Qt::hex << magic;
 }
 
 void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
@@ -797,13 +792,6 @@ void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
     emit dmMessageEditReceived(fromUserId, messageId, header, ciphertext, nonce, timestampMs);
 }
 
-void MessageController::handleDmMessageDeleteReceive(const QJsonObject& obj) {
-    // Not acted on: a deletion is said inside the conversation, sealed by its
-    // author (DmControl::encodeDelete). The server's copy of the notice is
-    // for the server's own mailbox.
-    Q_UNUSED(obj);
-}
-
 void MessageController::handleRoleList(const QJsonObject& obj) {
     if (obj["roles"].isArray()) emit rolesReceived(obj["roles"].toArray());
 }
@@ -883,7 +871,6 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DM_REQUEST_REJECT:           handleDmRequestReject(obj); break;
     case MAGIC_DM_SESSION_END:              handleDmSessionEnd(obj); break;
     case MAGIC_DM_MESSAGE_EDIT_RECEIVE:     handleDmMessageEditReceive(obj);   break;
-    case MAGIC_DM_MESSAGE_DELETE_RECEIVE:   handleDmMessageDeleteReceive(obj); break;
     case MAGIC_ATTACH_BEGIN_RESPONSE:
     case MAGIC_ATTACH_CHUNK_RESPONSE:
     case MAGIC_ATTACH_FETCH_RESPONSE:       emit attachmentFrameReceived(magic, obj); break;

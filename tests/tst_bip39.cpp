@@ -33,7 +33,8 @@ private slots:
 
     void derivationIsDeterministic();
     void derivationIsStable();
-    void usernameActsAsSalt();
+    void saltSeparatesAccounts();
+    void aSaltOfTheWrongSizeIsRefused();
     void differentPhrasesGiveDifferentKeys();
 
     void signedChallengeVerifiesAgainstDerivedKey();
@@ -48,7 +49,8 @@ namespace {
         QStringLiteral("absorb"),  QStringLiteral("abstract"),QStringLiteral("absurd"),
         QStringLiteral("abuse")
     };
-    const QString kUser = QStringLiteral("testuser");
+    // The fixture's salt: crypto_pwhash_SALTBYTES bytes, as an account is given.
+    const QByteArray kSalt = QByteArrayLiteral("testuser\0\0\0\0\0\0\0\0");
 }
 
 void TestBip39::generatesTenValidWords() {
@@ -120,8 +122,8 @@ void TestBip39::validationIsCaseInsensitive() {
 
 void TestBip39::derivationIsDeterministic() {
     QByteArray pub1, priv1, pub2, priv2;
-    deriveKeypairFromMnemonic(kPhrase, kUser, pub1, priv1);
-    deriveKeypairFromMnemonic(kPhrase, kUser, pub2, priv2);
+    deriveKeypairFromMnemonic(kPhrase, kSalt, pub1, priv1);
+    deriveKeypairFromMnemonic(kPhrase, kSalt, pub2, priv2);
 
     QCOMPARE(pub1.size(),  crypto_sign_PUBLICKEYBYTES);
     QCOMPARE(priv1.size(), crypto_sign_SECRETKEYBYTES);
@@ -133,15 +135,25 @@ void TestBip39::derivationIsStable() {
     // Fixture captured from a known-good build. If this fails, every stored
     // recovery public key has been invalidated.
     QByteArray pub, priv;
-    deriveKeypairFromMnemonic(kPhrase, kUser, pub, priv);
+    deriveKeypairFromMnemonic(kPhrase, kSalt, pub, priv);
     QCOMPARE(pub.toHex(), QByteArray("f71b8be0ee17d4244fcd246722cbc0340f84a5ef22b776fabae209065e4979d0"));
 }
 
-void TestBip39::usernameActsAsSalt() {
+void TestBip39::saltSeparatesAccounts() {
+    QByteArray otherSalt = kSalt;
+    otherSalt[0] = 'T';
     QByteArray pubA, privA, pubB, privB;
-    deriveKeypairFromMnemonic(kPhrase, QStringLiteral("alice"), pubA, privA);
-    deriveKeypairFromMnemonic(kPhrase, QStringLiteral("bob"),   pubB, privB);
+    deriveKeypairFromMnemonic(kPhrase, kSalt,     pubA, privA);
+    deriveKeypairFromMnemonic(kPhrase, otherSalt, pubB, privB);
     QVERIFY(pubA != pubB);
+}
+
+void TestBip39::aSaltOfTheWrongSizeIsRefused() {
+    QByteArray pub, priv;
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        deriveKeypairFromMnemonic(kPhrase, kSalt.left(kSalt.size() - 1), pub, priv));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        deriveKeypairFromMnemonic(kPhrase, QByteArray(), pub, priv));
 }
 
 void TestBip39::differentPhrasesGiveDifferentKeys() {
@@ -149,14 +161,14 @@ void TestBip39::differentPhrasesGiveDifferentKeys() {
     other[9] = QStringLiteral("zoo");
 
     QByteArray pub1, priv1, pub2, priv2;
-    deriveKeypairFromMnemonic(kPhrase, kUser, pub1, priv1);
-    deriveKeypairFromMnemonic(other,   kUser, pub2, priv2);
+    deriveKeypairFromMnemonic(kPhrase, kSalt, pub1, priv1);
+    deriveKeypairFromMnemonic(other,   kSalt, pub2, priv2);
     QVERIFY(pub1 != pub2);
 }
 
 void TestBip39::signedChallengeVerifiesAgainstDerivedKey() {
     QByteArray pub, priv;
-    deriveKeypairFromMnemonic(kPhrase, kUser, pub, priv);
+    deriveKeypairFromMnemonic(kPhrase, kSalt, pub, priv);
 
     QByteArray challenge(32, 0);
     randombytes_buf(challenge.data(), challenge.size());
@@ -174,8 +186,8 @@ void TestBip39::signatureFromWrongPhraseFailsVerification() {
     other[0] = QStringLiteral("zoo");
 
     QByteArray pub, priv, otherPub, otherPriv;
-    deriveKeypairFromMnemonic(kPhrase, kUser, pub, priv);
-    deriveKeypairFromMnemonic(other,   kUser, otherPub, otherPriv);
+    deriveKeypairFromMnemonic(kPhrase, kSalt, pub, priv);
+    deriveKeypairFromMnemonic(other,   kSalt, otherPub, otherPriv);
 
     QByteArray challenge(32, 7);
     const QByteArray sig = signChallenge(challenge, otherPriv);

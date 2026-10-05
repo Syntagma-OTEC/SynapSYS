@@ -64,11 +64,10 @@ private:
     }
 
     /** @brief The login salt the server holds for this run's account. */
-    QString storedSalt(int* scheme = nullptr) {
-        const auto rows = server_.query(QStringLiteral("SELECT login_salt, password_scheme FROM users WHERE user_id = %1")
+    QString storedSalt() {
+        const auto rows = server_.query(QStringLiteral("SELECT login_salt FROM users WHERE user_id = %1")
                                             .arg(userId_.toULongLong()));
         if (rows.size() != 1) return {};
-        if (scheme) *scheme = rows.first().at(1).toInt();
         return rows.first().at(0).toString();
     }
 
@@ -153,9 +152,7 @@ private slots:
             QVERIFY(!stored.contains(synapsys::auth::normalizedBackupCode(code)));
             QVERIFY(!stored.contains(synapsys::auth::backupCodeVerifier(code)));
         }
-        int scheme = 0;
-        QVERIFY(synapsys::auth::isLoginSalt(storedSalt(&scheme)));
-        QCOMPARE(scheme, 2);
+        QVERIFY(synapsys::auth::isLoginSalt(storedSalt()));
     }
 
     void aLoginDerivesTheCredentialFromTheSaltAndTheServersKey() {
@@ -226,41 +223,6 @@ private slots:
         password_ = recovered;
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-    }
-
-    void anAccountFromBeforeMovesOverOnceAndThenNeverAgain() {
-        REQUIRE_SERVER();
-
-        // Put back the way it was stored before the credential: Argon2 over
-        // the SHA-256 of the password, and no salt.
-        const QByteArray legacy = QCryptographicHash::hash(password_.toUtf8(), QCryptographicHash::Sha256).toHex();
-        char stored[crypto_pwhash_STRBYTES];
-        QVERIFY(crypto_pwhash_str(stored, legacy.constData(), static_cast<unsigned long long>(legacy.size()),
-                                  crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE) == 0);
-        auto putBack = [&] {
-            QString why;
-            server_.query(QStringLiteral("UPDATE users SET hashed_password = '%1', login_salt = NULL, password_scheme = 1 WHERE user_id = %2")
-                              .arg(QString::fromLatin1(stored)).arg(userId_.toULongLong()), &why);
-            return why;
-        };
-
-        // This device has logged in to the account with its credential, so a
-        // server asking for the old hash now is not given it.
-        QCOMPARE(putBack(), QString());
-        QString why;
-        QVERIFY(!login(name_, password_, &why));
-        QVERIFY2(why.contains(QLatin1String("legacyLoginRefused")), qPrintable(why));
-
-        // A device that never did moves the account over, once.
-        QSettings settings;
-        for (const QString& key : settings.allKeys())
-            if (key.startsWith(QLatin1String("auth/boundLogins/"))) settings.remove(key);
-        QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        int scheme = 0;
-        const QString salt = storedSalt(&scheme);
-        QCOMPARE(scheme, 2);
-        QCOMPARE(socket_->sessionCredential(),
-                 synapsys::auth::loginCredential(password_, salt, socket_->currentServerIdentityKey()));
     }
 };
 

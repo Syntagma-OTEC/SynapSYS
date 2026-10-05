@@ -31,8 +31,6 @@
  * size in pixels, its length and the image that is its poster. The poster is
  * an image token like any other, sealed and fetched the same way; the video
  * only names it, and a card draws it.
- *
- * A client that predates any of this shows it as it is, which is readable.
  */
 
 #pragma once

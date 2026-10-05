@@ -53,11 +53,9 @@ void DmIdentityController::connectSignals() {
 
 // --- Password changes ---
 
-void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret,
-                                                     const QString& legacyOldSecret) {
-    pendingOldSecret_       = oldSecret;
-    pendingNewSecret_       = newSecret;
-    pendingLegacyOldSecret_ = legacyOldSecret;
+void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret) {
+    pendingOldSecret_ = oldSecret;
+    pendingNewSecret_ = newSecret;
 }
 
 void DmIdentityController::onProfileUpdateSucceeded() {
@@ -72,7 +70,7 @@ void DmIdentityController::onProfileUpdateSucceeded() {
     }
 
     try {
-        LocalVault::rekey(accountId, pendingOldSecret_, pendingNewSecret_, pendingLegacyOldSecret_);
+        LocalVault::rekey(accountId, pendingOldSecret_, pendingNewSecret_);
     } catch (const std::exception& e) {
         // The master key itself is untouched, so this session keeps working;
         // the next login is the one that would fail.
@@ -91,8 +89,6 @@ void DmIdentityController::forgetPendingPasswordChange() {
     pendingOldSecret_.clear();
     pendingNewSecret_.fill(QChar(u'0'));
     pendingNewSecret_.clear();
-    pendingLegacyOldSecret_.fill(QChar(u'0'));
-    pendingLegacyOldSecret_.clear();
 }
 
 // --- Backup-code wraps ---
@@ -162,8 +158,8 @@ void DmIdentityController::onRecoverySucceeded() {
     // Only this server's vault is this server's recovery to act on: what it
     // says succeeded must not purge or re-wrap one this device keeps for
     // another server.
-    const QString bound = LocalVault::boundServer(accountId);
-    if (!bound.isEmpty() && bound != LocalVault::serverTag(socketManager_->currentServerIdentityKey())) {
+    if (LocalVault::exists(accountId)
+        && LocalVault::boundServer(accountId) != LocalVault::serverTag(socketManager_->currentServerIdentityKey())) {
         qWarning() << "DM: the recovered account's vault on this device belongs to another server; left as it is.";
         forgetPendingRecovery();
         return;
@@ -205,41 +201,33 @@ void DmIdentityController::forgetPendingRecovery() {
     pendingRecoveryNewSecret_.clear();
 }
 
-void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret, QString legacySecret) {
+void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret) {
     if (accountId.isEmpty() || storageSecret.isEmpty()) {
         storageSecret.fill(QChar(u'0'));
-        legacySecret.fill(QChar(u'0'));
         return;
     }
 
     // The account id is the server's to name, and names this device's files
     // for it. A vault this device keeps for another server's account is not
-    // this server's to open, nor to set aside when it does not open.
+    // this server's to open, nor to set aside when it does not open; one
+    // that records no server is nobody's to open.
     const QString serverTag = LocalVault::serverTag(socketManager_->currentServerIdentityKey());
-    const QString bound = LocalVault::boundServer(accountId);
-    if (serverTag.isEmpty() || (!bound.isEmpty() && bound != serverTag)) {
+    if (serverTag.isEmpty() || (LocalVault::exists(accountId) && LocalVault::boundServer(accountId) != serverTag)) {
         storageSecret.fill(QChar(u'0'));
-        legacySecret.fill(QChar(u'0'));
         qWarning() << "DM: the vault for account" << accountId << "belongs to another server; not opened.";
         emit identityFailed(QStringLiteral("VAULT_OF_ANOTHER_SERVER"));
         return;
     }
 
     try {
-        const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, legacySecret);
-        // From its first opening after this, a vault is this server's.
-        if (bound.isEmpty()) LocalVault::bindToServer(accountId, serverTag);
+        const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, serverTag);
         storageSecret.fill(QChar(u'0'));
         storageSecret.clear();
-        legacySecret.fill(QChar(u'0'));
-        legacySecret.clear();
 
         if (vault.reset) {
             qWarning() << "DM: local key material for this account could not be unlocked and was"
-                       << "discarded (" << vault.discarded << "files). A new identity follows;"
+                       << "set aside (" << vault.discarded << "files). A new identity follows;"
                        << "peers will see a changed fingerprint.";
-        } else if (vault.discarded > 0) {
-            qWarning() << "DM: discarded" << vault.discarded << "unreadable store file(s) during migration.";
         }
 
         const bool isFirstTimeIdentity = !DmIdentityService::exists(accountId);
@@ -268,7 +256,6 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         emit identityReady();
     } catch (const std::exception& e) {
         storageSecret.fill(QChar(u'0'));
-        legacySecret.fill(QChar(u'0'));
         qWarning() << "DM identity setup failed:" << e.what();
         emit identityFailed(QString::fromUtf8(e.what()));
     }

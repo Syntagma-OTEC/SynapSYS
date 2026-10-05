@@ -72,7 +72,7 @@ namespace synapsys::utils::DmControl {
      * side drop the other's messages: only the author, sealed under a key the
      * server never had, can take a message back.
      *
-     * @param messageId The message, by its timestamp.
+     * @param messageId The message, by its id; see DmEnvelope.
      */
     inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
 
@@ -82,7 +82,7 @@ namespace synapsys::utils::DmControl {
      * The id rides inside the ciphertext so a relay cannot point an edit at a
      * different message than the one its author meant.
      *
-     * @param messageId The message, by its timestamp.
+     * @param messageId The message, by its id; see DmEnvelope.
      * @param newText The replacement text, already stripped of NULs.
      */
     inline QString encodeEdit(const QString& messageId, const QString& newText) {

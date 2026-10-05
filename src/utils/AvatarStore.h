@@ -3,10 +3,9 @@
  * @brief On-disk, content-addressed store of avatar images.
  * @author SashexSRB
  *
- * The roster used to carry every user's base64 avatar to every client on every
- * presence change. It now carries a SHA-256 of the image instead, and this is
- * where the images themselves live: named by that hash, kept between runs, so
- * a picture crosses the network once per client rather than once per
+ * The roster carries a SHA-256 of each avatar rather than the image, and this
+ * is where the images themselves live: named by that hash, kept between runs,
+ * so a picture crosses the network once per client rather than once per
  * connect, disconnect, ban or profile edit for as long as the client is up.
  *
  * Content addressing is what makes it safe to keep forever and safe to share

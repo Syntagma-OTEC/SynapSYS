@@ -151,14 +151,12 @@ private:
     /**
      * @brief Asks for the salt a login by @p name is derived with.
      * @param client An open connection.
-     * @param scheme Set to the scheme the server answered with.
      * @return The salt, or an empty string if there was no answer.
      */
-    static QString loginSaltOf(ProtocolClient& client, const QString& name, int* scheme = nullptr) {
+    static QString loginSaltOf(ProtocolClient& client, const QString& name) {
         client.send(MAGIC_LOGIN_SALT, { {"username", name} });
         Frame f;
         if (!client.await(MAGIC_LOGIN_SALT_RESPONSE, &f) || f.status != 0) return {};
-        if (scheme) *scheme = f.payload.value("scheme").toInt();
         return f.payload.value("salt").toString();
     }
 
@@ -924,10 +922,8 @@ private slots:
         ProtocolClient owner;
         QString error;
         QVERIFY2(owner.open(server_.port(), &error), qPrintable(error));
-        int scheme = 0;
-        const QString salt = loginSaltOf(owner, QStringLiteral("admin"), &scheme);
+        const QString salt = loginSaltOf(owner, QStringLiteral("admin"));
         QVERIFY2(synapsys::auth::isLoginSalt(salt), "no login salt for the owner");
-        QCOMPARE(scheme, 2);
         const QString credential = synapsys::auth::loginCredential(oneTime, salt, owner.serverIdentityKey());
         {
             ProtocolClient old;
@@ -2796,7 +2792,7 @@ private slots:
                  "a message with no ratchet header was relayed; the recipient could never decrypt it");
     }
 
-    void dmEditAndDeleteAreRelayed() {
+    void dmEditIsRelayed() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
@@ -2821,12 +2817,6 @@ private slots:
         QVERIFY2(b.await(MAGIC_DM_MESSAGE_EDIT_RECEIVE, &edit), "the DM edit was never relayed");
         QCOMPARE(edit.payload.value("messageId").toString(), QStringLiteral("12345"));
         QVERIFY(!edit.payload.value("ratchetKey").toString().isEmpty());
-
-        a.send(MAGIC_DM_MESSAGE_DELETE, { {"toUserId", idB_}, {"messageId", QStringLiteral("12345")} });
-
-        Frame del;
-        QVERIFY2(b.await(MAGIC_DM_MESSAGE_DELETE_RECEIVE, &del), "the DM deletion was never relayed");
-        QCOMPARE(del.payload.value("messageId").toString(), QStringLiteral("12345"));
     }
 
     void dmSessionEndAndRejectAreRelayed() {
@@ -3617,24 +3607,14 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        // Neither a code of the older kind the account does not have, nor a
-        // verifier of a code it does not have.
-        client.send(MAGIC_BACKUP_RECOVERY, {
-            {"accountId", accountA_},
-            {"code", QStringLiteral("AAAAA-BBBBB")},
-            {"newPassword", sha256Hex("something new")},
-            {"newSalt", synapsys::auth::newLoginSalt()}
-        });
-        Frame f;
-        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
-        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_CODE"));
-
+        // A verifier of a code it does not have.
         client.send(MAGIC_BACKUP_RECOVERY, {
             {"accountId", accountA_},
             {"verifier", randomHex64()},
             {"newPassword", sha256Hex("something new")},
             {"newSalt", synapsys::auth::newLoginSalt()}
         });
+        Frame f;
         QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_CODE"));
     }
@@ -3673,13 +3653,12 @@ private slots:
 
         // What is stored is a hash of each verifier, not the verifier.
         QString why;
-        const auto rows = server_.query(QStringLiteral("SELECT backup_codes, login_salt, password_scheme FROM users WHERE user_id = %1").arg(id.toULongLong()), &why);
+        const auto rows = server_.query(QStringLiteral("SELECT backup_codes, login_salt FROM users WHERE user_id = %1").arg(id.toULongLong()), &why);
         QVERIFY2(rows.size() == 1, qPrintable(why));
         const QString stored = rows.first().at(0).toString();
         for (const QString& v : verifiers) QVERIFY2(!stored.contains(v), "a verifier is stored as it was sent");
         QCOMPARE(QJsonDocument::fromJson(stored.toUtf8()).array().size(), synapsys::auth::kBackupCodeCount - 1);
         QCOMPARE(rows.first().at(1).toString(), newSalt);
-        QCOMPARE(rows.first().at(2).toInt(), 2);
 
         // The account logs in with what it was given, under the salt it was given.
         ProtocolClient again;
@@ -3699,16 +3678,13 @@ private slots:
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
         // An account's own salt, the one it registered with, however the name is spelt.
-        int scheme = 0;
-        QCOMPARE(loginSaltOf(client, userA_, &scheme), saltA_);
-        QCOMPARE(scheme, 2);
+        QCOMPARE(loginSaltOf(client, userA_), saltA_);
         QCOMPARE(loginSaltOf(client, userA_.toUpper()), saltA_);
 
         // A name nobody has gets one too, the same each time, and unlike another's.
         const QString nobody = QStringLiteral("nobody%1").arg(QDateTime::currentMSecsSinceEpoch());
-        const QString decoy = loginSaltOf(client, nobody, &scheme);
+        const QString decoy = loginSaltOf(client, nobody);
         QVERIFY(synapsys::auth::isLoginSalt(decoy));
-        QCOMPARE(scheme, 2);
         QCOMPARE(loginSaltOf(client, nobody), decoy);
         QVERIFY(loginSaltOf(client, nobody + QStringLiteral("x")) != decoy);
         QVERIFY(decoy != saltA_);
@@ -3721,66 +3697,6 @@ private slots:
         QVERIFY(client.await(MAGIC_LOGIN_SALT_RESPONSE, &fake));
         QCOMPARE(real.payload.keys(), fake.payload.keys());
         QCOMPARE(real.status, fake.status);
-    }
-
-    void anAccountFromBeforeMovesToItsCredentialAtItsNextLogin() {
-        REQUIRE_SERVER();
-
-        QString name, pass, id;
-        QVERIFY(registerThrowaway(QStringLiteral("elder"), &name, &pass, &id));
-
-        // Put back the way an account from before was stored: Argon2 over
-        // the SHA-256 of its password, and no salt.
-        const QString password = QStringLiteral("an elder password");
-        const QString legacy = sha256Hex(password);
-        char stored[crypto_pwhash_STRBYTES];
-        const QByteArray legacyBytes = legacy.toLatin1();
-        QVERIFY(crypto_pwhash_str(stored, legacyBytes.constData(), static_cast<unsigned long long>(legacyBytes.size()),
-                                  crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE) == 0);
-        QString why;
-        server_.query(QStringLiteral("UPDATE users SET hashed_password = '%1', login_salt = NULL, password_scheme = 1 WHERE user_id = %2")
-                          .arg(QString::fromLatin1(stored)).arg(id.toULongLong()), &why);
-        QVERIFY2(why.isEmpty(), qPrintable(why));
-
-        ProtocolClient client;
-        QString error;
-        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
-        int scheme = 0;
-        const QString salt = loginSaltOf(client, name, &scheme);
-        QCOMPARE(scheme, 1);
-        QVERIFY(synapsys::auth::isLoginSalt(salt));
-        const QString credential = synapsys::auth::loginCredential(password, salt, client.serverIdentityKey());
-
-        // The old hash has to be right: the credential alone proves nothing
-        // about an account stored under something else.
-        Frame f;
-        client.send(MAGIC_LOGIN, { {"username", name}, {"password", credential},
-                                   {"legacyPassword", sha256Hex("not the elder password")}, {"salt", salt} });
-        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
-        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
-
-        client.send(MAGIC_LOGIN, { {"username", name}, {"password", credential}, {"legacyPassword", legacy}, {"salt", salt} });
-        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
-        QCOMPARE(f.status, quint8(0));
-        QCOMPARE(f.payload.value("loginSalt").toString(), salt);
-
-        // Moved over: the credential under that salt, and the old hash no more.
-        const auto rows = server_.query(QStringLiteral("SELECT login_salt, password_scheme FROM users WHERE user_id = %1").arg(id.toULongLong()), &why);
-        QVERIFY2(rows.size() == 1, qPrintable(why));
-        QCOMPARE(rows.first().at(0).toString(), salt);
-        QCOMPARE(rows.first().at(1).toInt(), 2);
-
-        ProtocolClient next;
-        QVERIFY2(next.open(server_.port(), &error), qPrintable(error));
-        QCOMPARE(loginSaltOf(next, name, &scheme), salt);
-        QCOMPARE(scheme, 2);
-        next.send(MAGIC_LOGIN, { {"username", name}, {"password", credential} });
-        QVERIFY(next.await(MAGIC_LOGIN_RESPONSE, &f));
-        QCOMPARE(f.status, quint8(0));
-
-        ProtocolClient old;
-        QVERIFY(login(old, name, legacy, &f));
-        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
     }
 
     void seedPhraseRecoveryIssuesAChallenge() {
@@ -3909,9 +3825,6 @@ private slots:
             QVERIFY2(!row.at(2).toString().contains(QStringLiteral("dump")), "a bio is stored as plain text");
             QVERIFY2(!row.at(3).toString().contains(QStringLiteral("dump")), "a status is stored as plain text");
         }
-
-        // The role system replaced the old column entirely.
-        QVERIFY(server_.query(QStringLiteral("SHOW COLUMNS FROM users LIKE 'role'"), &why).isEmpty());
 
         // Found by the index, so a name still logs in whatever its case.
         ProtocolClient upper;

@@ -1007,11 +1007,11 @@ void TestPages::promptDmRequestAcceptAndReject() {
     answerLater(window, [](QMessageBox* box) {
         for (QAbstractButton* b : box->buttons()) if (box->buttonRole(b) == QMessageBox::AcceptRole) b->click();
     });
-    QVERIFY(prompts.askAcceptDmRequest("bob", synapsys::ui::DmMode::Normal));
+    QVERIFY(prompts.askAcceptDmRequest("bob"));
     answerLater(window, [](QMessageBox* box) {
         for (QAbstractButton* b : box->buttons()) if (box->buttonRole(b) == QMessageBox::RejectRole) b->click();
     });
-    QVERIFY(!prompts.askAcceptDmRequest("bob", synapsys::ui::DmMode::Normal));
+    QVERIFY(!prompts.askAcceptDmRequest("bob"));
 }
 
 void TestPages::promptQuestionEndsWithItsWindow() {
@@ -1251,7 +1251,7 @@ void TestPages::recoveryChecksBeforeSending() {
     QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
 
     fields[0]->setText(" 0123456789abcdef0123456789abcdef ");
-    fields[1]->setText(" xxxxx-yyyyy ");
+    fields[1]->setText(" xxxx-yyyy-zzzz ");
     fields[2]->setText("new-pass");
     fields[3]->setText("other-pass");
     QTest::mouseClick(submit, Qt::LeftButton);
@@ -1263,7 +1263,7 @@ void TestPages::recoveryChecksBeforeSending() {
     QCOMPARE(byCode.count(), 1);
     // Trimmed and upper-cased, as the vault expects them.
     QCOMPARE(byCode.first().at(0).toString(), QString("0123456789ABCDEF0123456789ABCDEF"));
-    QCOMPARE(byCode.first().at(1).toString(), QString("XXXXX-YYYYY"));
+    QCOMPARE(byCode.first().at(1).toString(), QString("XXXX-YYYY-ZZZZ"));
     QCOMPARE(byCode.first().at(2).toString(), QString("new-pass"));
 }
 
@@ -1319,7 +1319,7 @@ void TestPages::recoveryRefusesAnAccountIdThatIsNotOne() {
     auto* error = form->findChild<QLabel*>("fieldError");
     QVERIFY(error);
     QVERIFY(!error->isVisibleTo(form));
-    fields[1]->setText("xxxxx-yyyyy");
+    fields[1]->setText("xxxx-yyyy-zzzz");
     fields[2]->setText("new-pass");
     fields[3]->setText("new-pass");
 
@@ -1398,7 +1398,7 @@ void TestPages::pageThatCannotBeClosedByTheUser() {
 }
 
 void TestPages::recoveryDetailsOutlastTheLogin() {
-    const QStringList codes{ "AAAAA-11111", "BBBBB-22222", "CCCCC-33333", "DDDDD-44444" };
+    const QStringList codes{ "AAAA-1111-AAAA", "BBBB-2222-BBBB", "CCCC-3333-CCCC", "DDDD-4444-DDDD" };
     const QStringList words = synapsys::crypto::generateMnemonic();
     auto* page = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewAccount, "ACCOUNT-ID-1", codes, words);
     pages->open(page);
@@ -1418,7 +1418,7 @@ void TestPages::recoveryDetailsOutlastTheLogin() {
 }
 
 void TestPages::recoveryDetailsShowWhatTheyHave() {
-    const QStringList codes{ "AAAAA-11111", "BBBBB-22222", "CCCCC-33333" };
+    const QStringList codes{ "AAAA-1111-AAAA", "BBBB-2222-BBBB", "CCCC-3333-CCCC" };
     const QStringList words = synapsys::crypto::generateMnemonic();
     auto values = [](QWidget* page) {
         QStringList shown;
@@ -1428,7 +1428,7 @@ void TestPages::recoveryDetailsShowWhatTheyHave() {
 
     auto* all = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewAccount, "ACCOUNT-ID-1", codes, words);
     QCOMPARE(values(all).size(), codes.size() + words.size());
-    QVERIFY(values(all).contains("AAAAA-11111"));
+    QVERIFY(values(all).contains("AAAA-1111-AAAA"));
     // The words numbered, so they are written down in order.
     QVERIFY(values(all).contains(QStringLiteral(" 1. ") + words.first()));
     QCOMPARE(all->findChild<QLabel*>("recoveryAccountId")->text(), QString("ACCOUNT-ID-1"));

@@ -1,8 +1,8 @@
 # SynapSYS: What's Next
 
 *A casual design doc for where I'm taking this thing next. If you're reading
-this, you probably already know SynapSYS is my self-hosted Discord
-alternative, built in C++/Qt6, invite-only, with end-to-end encrypted DMs.
+this, you probably already know SynapSYS is my self-hosted chat server and
+client, built in C++/Qt6, invite-only, with end-to-end encrypted DMs.
 This doc is three things: what landed recently, what's coming next, and the
 backlog of smaller stuff.*
 
@@ -17,7 +17,7 @@ release candidates are next. Both of the big items below wait until after
 ### The bigger dream: messaging across servers
 
 This is the one where someone inevitably asks "okay but what about
-`username@servername`, like email or Matrix?" It's a great idea. It's also
+`username@servername`, like email?" It's a great idea. It's also
 a genuinely much bigger project than the DM work, so worth being honest
 about that upfront rather than promising it's coming soon.
 
@@ -28,7 +28,7 @@ the internet claiming to be legit." It's basically a second protocol on top
 of the one that already exists.
 
 **Realistic plan, if/when this happens:** not an open "anyone's server can
-talk to anyone's" system like Matrix. More like an old-school trusted relay
+talk to anyone's" system. More like an old-school trusted relay
 list, Syntagma and maybe one or two sister communities' servers manually
 agreeing to federate, swapping server fingerprints ahead of time (same
 trust idea as the client-server handshake, just server-to-server), and
