@@ -217,6 +217,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // old socket was never answered and has to be askable again.
                 requestedAvatars.clear();
                 lastUserList = QJsonObject();
+                passwordChangeRequired_ = user.mustChangePassword();
 
                 updateProfilePictureCache(user);
                 // Absent from a server that predates GIF search, which is the same as off.
@@ -278,6 +279,11 @@ void MessageController::handleUpdateResponse(const QJsonObject& obj) {
             if (!user.username().isEmpty()) {
                 updateProfilePictureCache(user);
                 emit updateSuccessful(user);
+
+                if (passwordChangeRequired_ && !user.mustChangePassword()) {
+                    passwordChangeRequired_ = false;
+                    emit passwordChangeCompleted();
+                }
             }
         }
         return;
@@ -475,6 +481,10 @@ void MessageController::emitResolvedUserList() {
     // name this map yields, so the new picture has to be in place first.
     messageModel->setUserNames(namesByUserId);
     messageModel->setUserRoles(rolesByUserId);
+
+    // Refused until the password is set, and a hash asked for is not asked
+    // again: the roster that follows the change asks for them instead.
+    if (passwordChangeRequired_) return;
 
     QStringList toFetch;
     for (const QString& hash : unheld) {

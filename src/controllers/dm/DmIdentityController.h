@@ -229,6 +229,13 @@ private:
      */
     void onBackupCodesRegenerated(const QStringList& codes);
 
+    /**
+     * @brief Uploads the identity and prekeys held back while the password had to change.
+     *
+     * The server refuses both until then; the vault was opened at login all
+     * the same, since the password change re-wraps it.
+     */
+    void onPasswordChangeCompleted();
 
     /** @brief Writes the backup-code wraps if both codes and an open vault exist. */
     void applyPendingBackupCodeWraps();

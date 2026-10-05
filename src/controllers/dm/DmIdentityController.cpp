@@ -43,6 +43,8 @@ void DmIdentityController::connectSignals() {
         this, &DmIdentityController::onRecoverySucceeded);
     connect(messageController_, &MessageController::recoveryFailed,
         this, &DmIdentityController::onRecoveryFailed);
+    connect(messageController_, &MessageController::passwordChangeCompleted,
+        this, &DmIdentityController::onPasswordChangeCompleted);
     // The codes are made by SocketManager, which hands them on once the
     // server has taken their verifiers.
     connect(socketManager_, &network::SocketManager::backupCodesIssued,
@@ -253,10 +255,12 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
             identity.signPrivateKey
         });
 
-        socketManager_->uploadDmIdentityKeys(
-            QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()),
-            session_->dmIdentity().signPublicKey
-        );
+        // Held back while the password has to change; see onPasswordChangeCompleted().
+        if (!messageController_->passwordChangeRequired())
+            socketManager_->uploadDmIdentityKeys(
+                QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()),
+                session_->dmIdentity().signPublicKey
+            );
 
         ensurePrekeys(accountId, vault.masterKey, isFirstTimeIdentity);
         applyPendingBackupCodeWraps();
@@ -284,7 +288,8 @@ void DmIdentityController::ensurePrekeys(const QString& accountId, const QByteAr
         }
 
         PrekeyService::store(accountId, masterKey, prekeyBundle_);
-        socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
+        if (!messageController_->passwordChangeRequired())
+            socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
     } catch (const std::exception& e) {
         qWarning() << "Prekey setup failed:" << e.what();
         // Not rethrown: identity is already installed and usable, and the next prekey
@@ -326,6 +331,16 @@ void DmIdentityController::consumeOneTimePrekey(qint64 opkKeyId) {
     PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
 }
 
+void DmIdentityController::onPasswordChangeCompleted() {
+    if (session_->dmAccountId().isEmpty() || session_->dmIdentity().dhPublicKey.isEmpty()) return;
+    socketManager_->uploadDmIdentityKeys(
+        QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()),
+        session_->dmIdentity().signPublicKey
+    );
+    socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
+}
+
+
 void DmIdentityController::clearLocalPrekeys() {
     for (auto& opk : prekeyBundle_.oneTimePrekeys) {
         if (!opk.privateKey.isEmpty()) {
@@ -350,6 +365,7 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
     // A count from the server: below zero it would ask for more keys than a batch holds.
     count = std::clamp(count, 0, PrekeyService::kOpkBatchSize);
     if (count >= kReplenishThreshold
+        || messageController_->passwordChangeRequired()
         || session_->dmAccountId().isEmpty()
         || session_->dmMasterKey().isEmpty()) {
         return;

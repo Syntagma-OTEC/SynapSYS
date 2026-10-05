@@ -66,6 +66,14 @@ namespace synapsys::controller {
         void setCurrentChannelId(const QString& id) { currentChannelId = id; }
 
         /**
+         * @brief Whether this login has to choose a password before anything else.
+         *
+         * A bootstrapped account, until its new password is accepted. The
+         * server refuses everything else meanwhile, so nothing is asked of it.
+         */
+        bool passwordChangeRequired() const { return passwordChangeRequired_; }
+
+        /**
          * @brief The obfuscation key for one channel.
          * @param channelId The channel to look up.
          * @return Its key, or 0 if none was received.
@@ -225,6 +233,9 @@ namespace synapsys::controller {
          * @param user The account as it now stands.
          */
         void updateSuccessful(const User& user);
+
+        /** @brief The password this login had to choose was accepted; the rest of the session may begin. */
+        void passwordChangeCompleted();
 
         /**
          * @brief A profile update was refused.
@@ -834,6 +845,9 @@ namespace synapsys::controller {
          * silence, so without this every roster would ask for it again.
          */
         QSet<QString> requestedAvatars;
+
+        /** @brief See passwordChangeRequired(). */
+        bool passwordChangeRequired_ = false;
     };
 
 }

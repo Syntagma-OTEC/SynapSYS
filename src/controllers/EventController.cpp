@@ -204,10 +204,14 @@ void EventController::onUpdateSuccessful(const User& received) {
         qWarning() << "Ignoring a profile update for an account other than the one logged in";
         return;
     }
+    // The password a bootstrapped account had to choose: its page closing and
+    // the recovery details that follow say so, not a word about the profile.
+    const bool forcedChange = session_->user().mustChangePassword() && !received.mustChangePassword();
     User user = received;
     user.setAccountId(session_->user().accountId());
     session_->setUser(user);
     applyIdentityToUi(user);
+    if (forcedChange) return;
 
     // Deferred by one turn of the event loop. This runs inside readyRead, and
     // QIODevice does not re-emit it while a modal has re-entered the event loop,
