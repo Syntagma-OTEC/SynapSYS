@@ -134,6 +134,8 @@ void BusyOverlay::stop() {
     busy_ = false;
     delay_->stop();
     if (!isVisible()) {
+        fade_->stop();
+        hide();
         spin_->stop();
         return;
     }
