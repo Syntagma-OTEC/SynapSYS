@@ -21,6 +21,7 @@ namespace synapsys::network { class SocketManager; }
 
 namespace synapsys::model { struct SavedServer; }
 
+class BusyOverlay;
 class LoginPage;
 
 QT_BEGIN_NAMESPACE
@@ -146,6 +147,12 @@ private slots:
     void confirmRememberedLogin();
 
 private:
+    /** @brief The wait from confirming a registration to the new account's details; made on first use. */
+    BusyOverlay* registering_ = nullptr;
+
+    /** @brief Ends that wait, however the registration ended. */
+    void stopRegistering();
+
     /** @brief The login page. */
     LoginPage*              page_;
 

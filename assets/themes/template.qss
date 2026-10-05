@@ -1071,7 +1071,7 @@ QPushButton[class="sidebarTab"]:checked {
 QWidget#selfPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
-QWidget#pinsCard {
+QWidget#chatControls {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;

@@ -26,15 +26,15 @@
 
 using namespace synapsys::model;
 
-static const int BTN_SIZE    = 24;
-static const int BTN_MARGIN  = 6;
+static const int BTN_SIZE    = 30;
+static const int BTN_MARGIN  = 8;
 static const int BTN_SPACING = 2;
-static const int BAR_PAD     = 3;
-static const int ICON_SIZE   = 14;
+static const int BAR_PAD     = 4;
+static const int ICON_SIZE   = 18;
 static const int CB_SIZE     = 20;
 static const int REPLY_STRIP = 20;   // the preview line itself
 static const int REPLY_SPACE = 28;   // what a reply reserves above its header, gap included
-static const int MAX_ACTIONS = 3;
+static const int MAX_ACTIONS = 4;
 static const int DAY_SEPARATOR = 34;
 static const int NEW_MESSAGES_LINE = 20;
 static const int IMAGE_GAP     = 6;    // between a message's text and its images
@@ -53,8 +53,9 @@ static const int VIDEO_MAX_H   = 300;
 static const int VIDEO_MIN_W   = 240;
 static const int VIDEO_CAPTION = 36;   // the line under a video's poster
 static const int CONTINUED_PAD = 3;    // above and below a message that follows on from the one above
-static const int TIGHT_BTN     = 22;   // an action button, on a row too low for the full bar
-static const int TIGHT_PAD     = 2;    // the bar's padding on such a row
+static const int TIGHT_BTN     = 24;   // an action button, on a row too low for the full bar
+static const int TIGHT_PAD     = 1;    // the bar's padding on such a row
+static const int TIGHT_ICON    = 16;   // its icon
 
 using Attachment = synapsys::utils::MessageMarkup::Attachment;
 using FileAttachment = synapsys::utils::MessageMarkup::FileAttachment;
@@ -64,11 +65,12 @@ using synapsys::utils::AttachmentImages;
 static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
 static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
 static const QLatin1String kReplyIcon(":/icons/assets/reply.svg");
+static const QLatin1String kPinIcon(":/icons/assets/pin.svg");
 
 // The mention yellow: a warm wash that reads in both themes.
 static const QColor kMentionWash(250, 168, 26);
 
-enum Action { ReplyAction = 0, EditAction = 1, DeleteAction = 2 };
+enum Action { ReplyAction = 0, PinAction = 1, EditAction = 2, DeleteAction = 3 };
 
 // --- Helpers ---
 
@@ -95,10 +97,16 @@ bool UiMessageDelegate::canReply(const QModelIndex& index) const {
     return !index.data(UiMessageModel::DividerRole).toBool();
 }
 
+bool UiMessageDelegate::canPin(const QModelIndex& index) const {
+    if (!canReply(index)) return false;
+    // Both people in a conversation may pin; in a channel, those it allows.
+    return isDmContext_ || canPinMessages_;
+}
+
 int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
-    // Right to left: reply, edit, delete. A missing action takes no slot, so the
-    // pill never has a gap in it.
-    const bool offered[MAX_ACTIONS] = { canReply(index), canEdit(index), canDelete(index) };
+    // Right to left: reply, pin, edit, delete. A missing action takes no slot, so
+    // the pill never has a gap in it.
+    const bool offered[MAX_ACTIONS] = { canReply(index), canPin(index), canEdit(index), canDelete(index) };
     if (!offered[action]) return -1;
     int slot = 0;
     for (int a = 0; a < action; ++a)
@@ -130,6 +138,11 @@ QRect UiMessageDelegate::replyButtonRect(const QRect& r, const QModelIndex& inde
     return slot < 0 ? QRect() : actionSlotRect(r, slot);
 }
 
+QRect UiMessageDelegate::pinButtonRect(const QRect& r, const QModelIndex& index) const {
+    const int slot = slotFor(index, PinAction);
+    return slot < 0 ? QRect() : actionSlotRect(r, slot);
+}
+
 QRect UiMessageDelegate::replyStripRect(const QRect& r, const QModelIndex& index) const {
     if (index.data(UiMessageModel::ReplyRefRole).toString().isEmpty()) return {};
     constexpr int padding       = 8;
@@ -140,7 +153,8 @@ QRect UiMessageDelegate::replyStripRect(const QRect& r, const QModelIndex& index
 }
 
 QRect UiMessageDelegate::actionBarRect(const QRect& r, const QModelIndex& index) const {
-    const int buttons = (canReply(index) ? 1 : 0) + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
+    const int buttons = (canReply(index) ? 1 : 0) + (canPin(index) ? 1 : 0)
+                      + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
     if (buttons == 0) return {};
 
     // A message that follows on from the one above is one line high: the bar shrinks to fit it.
@@ -484,6 +498,18 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
 {
     const QStyleOptionViewItem option = bodyOption(rowOption, index);
     if (event && index.isValid() && !bulkModeActive_) {
+        // The hover bar's buttons are icons alone: each says what it does.
+        const QPoint at = event->pos();
+        QString action;
+        if (replyButtonRect(option.rect, index).contains(at))       action = tr("tooltip.replyMessage");
+        else if (pinButtonRect(option.rect, index).contains(at))
+            action = index.data(UiMessageModel::PinnedRole).toBool() ? tr("tooltip.unpinMessage") : tr("tooltip.pinMessage");
+        else if (editButtonRect(option.rect, index).contains(at))   action = tr("tooltip.editMessage");
+        else if (deleteButtonRect(option.rect, index).contains(at)) action = tr("tooltip.deleteMessage");
+        if (!action.isEmpty()) {
+            QToolTip::showText(event->globalPos(), action, view);
+            return true;
+        }
         const int star = gifStarAt(rowOption.rect, index, event->pos());
         if (star >= 0) {
             const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
@@ -1486,7 +1512,8 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(QRectF(bar).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
 
-        auto drawBtn = [&](const QRect& r, const QString& iconPath, bool danger) {
+        const int iconSize = bar.height() < BAR_PAD * 2 + BTN_SIZE ? TIGHT_ICON : ICON_SIZE;
+        auto drawBtn = [&](const QRect& r, const QString& iconPath, bool danger, bool on = false) {
             if (r.isNull()) return;
             const bool over = r.contains(hoveredPos_);
 
@@ -1498,15 +1525,18 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
             QColor tint = textColour;
             if (over && danger) tint = colors.color(QStringLiteral("selected-text"));
+            else if (on)        tint = colors.color(QStringLiteral("accent"));   // a pinned message's pin
             else                tint.setAlpha(over ? 255 : 165);
 
-            const QPoint topLeft = r.center() - QPoint(ICON_SIZE / 2 - 1, ICON_SIZE / 2 - 1);
-            painter->drawPixmap(QRect(topLeft, QSize(ICON_SIZE, ICON_SIZE)),
-                                tintedIcon(iconPath, ICON_SIZE, tint));
+            const QPoint topLeft = r.center() - QPoint(iconSize / 2 - 1, iconSize / 2 - 1);
+            painter->drawPixmap(QRect(topLeft, QSize(iconSize, iconSize)),
+                                tintedIcon(iconPath, iconSize, tint));
         };
 
         drawBtn(deleteButtonRect(rect, index), kTrashIcon,  true);
         drawBtn(editButtonRect(rect, index),   kPencilIcon, false);
+        drawBtn(pinButtonRect(rect, index),    kPinIcon,    false,
+                index.data(UiMessageModel::PinnedRole).toBool());
         drawBtn(replyButtonRect(rect, index),  kReplyIcon,  false);
 
         painter->setRenderHint(QPainter::Antialiasing, false);
@@ -1612,6 +1642,10 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
             if (replyButtonRect(option.rect, index).contains(me->pos())) {
                 emit replyRequested(index);
+                return true;
+            }
+            if (pinButtonRect(option.rect, index).contains(me->pos())) {
+                emit pinRequested(index);
                 return true;
             }
             if (replyStripRect(option.rect, index).contains(me->pos())) {

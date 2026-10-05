@@ -145,8 +145,9 @@ void PinController::openPanel() {
         return;
     }
     if (!panel_->isVisible()) {
-        QToolButton* button = page_->pinsButton();
-        panel_->popUp(QRect(button->mapToGlobal(QPoint(0, 0)), button->size()));
+        // Under the whole card, flush with its right edge, as it was under the old wide button.
+        QWidget* card = page_->controls();
+        panel_->popUp(QRect(card->mapToGlobal(QPoint(0, 0)), card->size()));
     }
 }
 

@@ -472,6 +472,9 @@ namespace synapsys::network {
          */
         void serverUnreachable(const QString &message);
 
+        /** @brief The connection is gone, closed by either side, whatever it was doing. */
+        void connectionEnded();
+
         /**
          * @brief First-ever connection to this saved server.
          *

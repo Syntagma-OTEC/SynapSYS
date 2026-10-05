@@ -17,38 +17,44 @@ ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
     ui_->setupUi(this);
     buildSidebar();
 
-    buildPinsCard();
+    buildControls();
 }
 
-void ChatPage::buildPinsCard() {
+void ChatPage::buildControls() {
     // A card of its own over the members, as tall as the message of the day
     // across from it, so the two line up.
     auto* card = new QWidget(this);
-    card->setObjectName(QStringLiteral("pinsCard"));
+    card->setObjectName(QStringLiteral("chatControls"));
     card->setAttribute(Qt::WA_StyledBackground, true);
     card->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     card->setFixedHeight(ui_->txtSrvBc->maximumHeight());
     // As wide as the members list under it, never wider.
     card->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    auto* row = new QHBoxLayout(card);
-    row->setContentsMargins(4, 3, 4, 3);
-    pinsButton_ = new PanelButton(QStringLiteral(":/icons/assets/pin.svg"), QStringLiteral("text-bright"), card);
-    pinsButton_->setObjectName(QStringLiteral("pinsButton"));
-    pinsButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    // The whole card's width, not the square a panel button keeps to.
-    pinsButton_->setMinimumSize(0, 0);
-    pinsButton_->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-    pinsButton_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
-    pinsButton_->setCursor(Qt::PointingHandCursor);
+    controlsRow_ = new QHBoxLayout(card);
+    controlsRow_->setContentsMargins(8, 0, 8, 0);
+    controlsRow_->setSpacing(4);
+    // Aligned, not pushed by a stretch: a stretch makes the card expand, and
+    // the members column with it.
+    controlsRow_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    controls_ = card;
+
+    pinsButton_ = addControl(QStringLiteral(":/icons/assets/pin.svg"), QStringLiteral("pinsButton"));
     pinsButton_->setEnabled(false);
-    row->addWidget(pinsButton_);
-    retranslatePins();
+    retranslateControls();
     ui_->chatRightLayout->insertWidget(0, card);
 }
 
-void ChatPage::retranslatePins() {
-    pinsButton_->setText(tr("button.pinnedMessages"));
+QToolButton* ChatPage::addControl(const QString& svg, const QString& objectName) {
+    auto* button = new PanelButton(svg, QStringLiteral("text-bright"), controlsRow_->parentWidget());
+    button->setObjectName(objectName);
+    // In the order they were added, from the left.
+    controlsRow_->addWidget(button);
+    return button;
+}
+
+void ChatPage::retranslateControls() {
     pinsButton_->setToolTip(tr("tooltip.pinnedMessages"));
+    pinsButton_->setAccessibleName(tr("tooltip.pinnedMessages"));
 }
 
 ChatPage::~ChatPage() {
@@ -96,7 +102,7 @@ void ChatPage::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) {
         ui_->retranslateUi(this);
         sidebarSwitch_->retranslate();
-        retranslatePins();
+        retranslateControls();
     }
     QWidget::changeEvent(event);
 }

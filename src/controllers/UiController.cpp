@@ -133,6 +133,10 @@ void UiController::setupUiComponents() {
 
     // A file's card: saved where the user says, shown in its folder once it
     // is there, never opened; a video plays in its own window.
+    connect(msgDelegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
+        emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(),
+                                 !index.data(UiMessageModel::PinnedRole).toBool());
+    });
     connect(msgDelegate, &UiMessageDelegate::fileSaveRequested, this, &UiController::saveFileAttachment);
     connect(msgDelegate, &UiMessageDelegate::fileShowRequested, this, [this](const QModelIndex& index, int i) {
         const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();

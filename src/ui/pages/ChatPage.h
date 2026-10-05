@@ -15,6 +15,7 @@
 
 #include <QWidget>
 
+class QHBoxLayout;
 class QStackedWidget;
 class QToolButton;
 class SelfPanel;
@@ -53,8 +54,19 @@ public:
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
 
-    /** @return The button beside the message of the day that opens the pinned messages. */
+    /** @return The control over the members list that opens the pinned messages. */
     QToolButton* pinsButton() const { return pinsButton_; }
+
+    /**
+     * @brief Adds an icon button to the controls over the members list.
+     * @param svg The glyph, as a resource path.
+     * @param objectName The button's object name.
+     * @return The button, after the ones already there; the caller sets its tooltip.
+     */
+    QToolButton* addControl(const QString& svg, const QString& objectName);
+
+    /** @return The card holding the controls, what their popups hang from. */
+    QWidget* controls() const { return controls_; }
 
 protected:
     /** @brief Re-reads the form's text after a language switch. */
@@ -64,16 +76,18 @@ private:
     /** @brief Puts the header and the tabs above the lists, and the account panel under them. */
     void buildSidebar();
 
-    /** @brief Puts the card with the pin button above the members list. */
-    void buildPinsCard();
+    /** @brief Puts the card of channel controls above the members list. */
+    void buildControls();
 
-    /** @brief Re-reads the pin button's text and tooltip. */
-    void retranslatePins();
+    /** @brief Re-reads the controls' tooltips. */
+    void retranslateControls();
 
     Ui::ChatPage* ui_;
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
+    QWidget*        controls_      = nullptr;
+    QHBoxLayout*    controlsRow_   = nullptr;
     QToolButton*    pinsButton_    = nullptr;
 };

@@ -2073,6 +2073,26 @@ Open it in your mail app?</translation>
             <source>label.pinnedIndicator</source>
             <translation>(pinned)</translation>
         </message>
+        <message>
+            <source>tooltip.replyMessage</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>tooltip.pinMessage</source>
+            <translation>Pin message</translation>
+        </message>
+        <message>
+            <source>tooltip.unpinMessage</source>
+            <translation>Unpin message</translation>
+        </message>
+        <message>
+            <source>tooltip.editMessage</source>
+            <translation>Edit message</translation>
+        </message>
+        <message>
+            <source>tooltip.deleteMessage</source>
+            <translation>Delete message</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3576,17 +3596,13 @@ Open it in your mail app?</translation>
         </message>
         <message>
             <source>label.noPins</source>
-            <translation>Nothing is pinned here yet. Right-click a message to pin it.</translation>
+            <translation>Nothing is pinned here yet. Point at a message and click its pin, or right-click it.</translation>
         </message>
     </context>
     <context>
         <name>ChatPage</name>
         <message>
             <source>tooltip.pinnedMessages</source>
-            <translation>What is pinned in this channel or conversation</translation>
-        </message>
-        <message>
-            <source>button.pinnedMessages</source>
             <translation>Pinned messages</translation>
         </message>
     </context>
@@ -3611,6 +3627,13 @@ Open it in your mail app?</translation>
         <message>
             <source>button.saveLimit</source>
             <translation>Save</translation>
+        </message>
+    </context>
+    <context>
+        <name>AuthController</name>
+        <message>
+            <source>label.creatingAccount</source>
+            <translation>Creating your account…</translation>
         </message>
     </context>
 </TS>

@@ -62,6 +62,15 @@ public:
     void setCanManageMessages(bool can) { canManageMessages_ = can; }
 
     /**
+     * @brief Records whether the logged-in account may pin messages in the channel shown.
+     *
+     * Ignored in a DM, where both people may always pin.
+     *
+     * @param can true if the channel allows this account to pin.
+     */
+    void setCanPinMessages(bool can) { canPinMessages_ = can; }
+
+    /**
      * @brief Records which row the cursor is over.
      * @param index The row being hovered.
      */
@@ -169,6 +178,12 @@ public:
     void replyRequested(const QModelIndex& index);
 
     /**
+     * @brief The pin button was clicked.
+     * @param index The message to pin, or to unpin if PinnedRole says it is pinned.
+     */
+    void pinRequested(const QModelIndex& index);
+
+    /**
      * @brief A reply's preview of its parent was clicked.
      * @param index The reply, whose ReplyRefRole names the parent.
      */
@@ -265,6 +280,9 @@ private:
 
     /** @brief Role of the logged-in account, lowercase. */
     bool        canManageMessages_ = false;
+
+    /** @brief Whether the channel shown allows this account to pin. */
+    bool        canPinMessages_ = false;
 
     /** @brief The row the cursor is over. */
     QModelIndex hoveredIndex_;
@@ -601,6 +619,14 @@ private:
     QRect replyButtonRect(const QRect& itemRect, const QModelIndex& index) const;
 
     /**
+     * @brief Where the pin button sits in a row.
+     * @param itemRect The row's rectangle.
+     * @param index The message it belongs to.
+     * @return The button's rectangle, null if pinning is not offered.
+     */
+    QRect pinButtonRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
      * @brief Where a reply's preview of its parent sits.
      * @param itemRect The row's rectangle.
      * @param index The message.
@@ -627,9 +653,16 @@ private:
     bool canReply(const QModelIndex& index) const;
 
     /**
+     * @brief Whether a message can be pinned or unpinned from here.
+     * @param index The message.
+     * @return false for tombstones, dividers, and channels that do not allow it.
+     */
+    bool canPin(const QModelIndex& index) const;
+
+    /**
      * @brief Which slot, counted from the right, an action takes in a row.
      * @param index The message.
-     * @param action 0 reply, 1 edit, 2 delete.
+     * @param action 0 reply, 1 pin, 2 edit, 3 delete.
      * @return The slot, or -1 if the action is not offered.
      */
     int slotFor(const QModelIndex& index, int action) const;

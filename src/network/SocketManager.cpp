@@ -3,7 +3,9 @@
 
 #include <QJsonArray>
 
+#include <QFutureWatcher>
 #include <QScopeGuard>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QApplication>
 
 #include "src/model/Message.h"
@@ -13,6 +15,7 @@
 #include "src/utils/LoginCredential.h"
 #include "src/utils/TextSanitize.h"
 #include <QDebug>
+#include <memory>
 #include <sodium.h>
 
 using synapsys::model::Message;
@@ -435,6 +438,7 @@ void SocketManager::beginConnection(
     connect(socket, &QTcpSocket::disconnected, this, [this]() {
         qDebug() << "Socket disconnected";
         abandonIdentityQuestion();
+        emit connectionEnded();
         // What came before the drop is handled before it, in the order it came:
         // a frame that says why the server is closing is not lost to the
         // teardown that follows. Not from inside a drain already waiting on
@@ -789,6 +793,7 @@ void SocketManager::teardownSocket() {
     pendingFrames_.clear();
     pendingFrameBytes_ = 0;
     if (socket) {
+        emit connectionEnded();
         // Disconnected first, or closing the socket re-enters the handler that
         // decides whether to retry - and reports a drop we asked for.
         socket->disconnect(this);
@@ -839,50 +844,80 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
     if (!isConnected()) return;
 
     // The salt is chosen here, and the codes are made here: the server is
-    // sent the credential and the codes' verifiers, and keeps those.
-    QString loginSalt, credential;
-    QJsonArray verifiers;
-    try {
-        loginSalt  = synapsys::auth::newLoginSalt();
-        credential = synapsys::auth::loginCredential(password, loginSalt, currentServerIdentityKey());
+    // sent the credential and the codes' verifiers, and keeps those. Every
+    // one of them is an Argon2 run, seconds together, so they are worked out
+    // off the UI thread, which goes on drawing the wait meanwhile.
+    struct Prepared {
+        QString loginSalt, credential;
+        QStringList codes, mnemonic;
+        QJsonArray verifiers;
+        QByteArray recoveryKey, recoverySalt;
+        bool ok = false;
+    };
+    const QByteArray serverKey = currentServerIdentityKey();
+    const quint64 generation = connectionGeneration_;
+    auto* watcher = new QFutureWatcher<Prepared>(this);
+    connect(watcher, &QFutureWatcher<Prepared>::finished, this, [this, watcher, username, generation] {
+        // Taken, not copied: wiping it then wipes the only copy.
+        Prepared p = watcher->future().takeResult();
+        watcher->deleteLater();
+        auto forget = [&p] {
+            wipe(p.credential);
+            for (QString& code : p.codes) wipe(code);
+            p.codes.clear();
+            p.mnemonic.clear();
+        };
+        if (!p.ok) {
+            forget();
+            messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
+            return;
+        }
+        // The connection it was made for has gone: nothing is sent on another.
+        if (generation != connectionGeneration_ || !isConnected()) {
+            forget();
+            return;
+        }
         wipePendingBackupCodes();
-        pendingBackupCodes_ = synapsys::auth::newBackupCodes();
-        verifiers = verifiersOf(pendingBackupCodes_);
-    } catch (const std::exception& e) {
-        qWarning() << "Registration could not be prepared:" << e.what();
-        wipePendingBackupCodes();
-        messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
-        return;
-    }
+        pendingBackupCodes_ = p.codes;
+        pendingMnemonic = p.mnemonic;
 
-    QStringList mnemonic;
-    QByteArray pubKey, privKey;
-    // A random salt, sent with the key and stored by the server, so the
-    // derivation no longer depends on a username that can change.
-    QByteArray recoverySalt(crypto_pwhash_SALTBYTES, 0);
-    randombytes_buf(recoverySalt.data(), static_cast<size_t>(recoverySalt.size()));
-    try {
-        mnemonic = generateMnemonic();
-        deriveKeypairFromMnemonic(mnemonic, recoverySalt, pubKey, privKey);
-    } catch (const std::exception& e) {
-        qWarning() << "Keypair generation failed:" << e.what();
-        messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
-        return;
-    }
+        QJsonObject obj;
+        obj["username"]    = username;
+        obj["password"]    = p.credential;
+        obj["salt"]        = p.loginSalt;
+        obj["verifiers"]   = p.verifiers;
+        obj["recoveryKey"]  = QString::fromLatin1(p.recoveryKey.toHex());
+        obj["recoverySalt"] = QString::fromLatin1(p.recoverySalt.toHex());
+        obj["inviteCode"]   = pendingInviteCode;
+        sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        forget();
+    });
 
-    pendingMnemonic = mnemonic;
-    sodium_memzero(privKey.data(), privKey.size());
+    // A copy of its own, not one sharing the caller's buffer, so wiping it wipes it.
+    auto secret = std::make_shared<QString>(password.constData(), password.size());
+    watcher->setFuture(QtConcurrent::run([secret, serverKey] {
+        Prepared p;
+        try {
+            p.loginSalt  = synapsys::auth::newLoginSalt();
+            p.credential = synapsys::auth::loginCredential(*secret, p.loginSalt, serverKey);
+            p.codes      = synapsys::auth::newBackupCodes();
+            p.verifiers  = verifiersOf(p.codes);
 
-    QJsonObject obj;
-    obj["username"]    = username;
-    obj["password"]    = credential;
-    obj["salt"]        = loginSalt;
-    obj["verifiers"]   = verifiers;
-    obj["recoveryKey"]  = QString::fromLatin1(pubKey.toHex());
-    obj["recoverySalt"] = QString::fromLatin1(recoverySalt.toHex());
-    obj["inviteCode"]   = pendingInviteCode;
-    sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-    wipe(credential);
+            // A random salt, sent with the key and stored by the server, so the
+            // derivation does not depend on a username that can change.
+            p.recoverySalt = QByteArray(crypto_pwhash_SALTBYTES, 0);
+            randombytes_buf(p.recoverySalt.data(), static_cast<size_t>(p.recoverySalt.size()));
+            p.mnemonic = generateMnemonic();
+            QByteArray privKey;
+            deriveKeypairFromMnemonic(p.mnemonic, p.recoverySalt, p.recoveryKey, privKey);
+            sodium_memzero(privKey.data(), static_cast<size_t>(privKey.size()));
+            p.ok = true;
+        } catch (const std::exception& e) {
+            qWarning() << "Registration could not be prepared:" << e.what();
+        }
+        wipe(*secret);
+        return p;
+    }));
 }
 
 void SocketManager::sendMessage(const Message& msg, const QStringList& attachmentIds) {

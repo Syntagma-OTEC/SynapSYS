@@ -12,6 +12,8 @@
 #include <QVariantAnimation>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
     /** @brief Across the spinner's ring. */
     constexpr int kSpinner = 36;
@@ -113,6 +115,8 @@ void BusyOverlay::fadeTo(qreal to, int ms) {
 void BusyOverlay::setText(const QString& text) {
     text_->setText(text);
     text_->setVisible(!text.isEmpty());
+    // A wrapping label is laid out narrower than its text: one line, while it fits.
+    text_->setMinimumWidth(std::min(text_->maximumWidth(), text_->fontMetrics().horizontalAdvance(text) + 2));
 }
 
 void BusyOverlay::setAction(const QString& label, std::function<void()> onClick) {

@@ -2073,6 +2073,26 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.pinnedIndicator</source>
             <translation>(angeheftet)</translation>
         </message>
+        <message>
+            <source>tooltip.replyMessage</source>
+            <translation>Antworten</translation>
+        </message>
+        <message>
+            <source>tooltip.pinMessage</source>
+            <translation>Nachricht anheften</translation>
+        </message>
+        <message>
+            <source>tooltip.unpinMessage</source>
+            <translation>Nachricht lösen</translation>
+        </message>
+        <message>
+            <source>tooltip.editMessage</source>
+            <translation>Nachricht bearbeiten</translation>
+        </message>
+        <message>
+            <source>tooltip.deleteMessage</source>
+            <translation>Nachricht löschen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3576,17 +3596,13 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.noPins</source>
-            <translation>Hier ist noch nichts angeheftet. Klicke mit rechts auf eine Nachricht, um sie anzuheften.</translation>
+            <translation>Hier ist noch nichts angeheftet. Zeige auf eine Nachricht und klicke auf die Nadel, oder klicke sie mit rechts an.</translation>
         </message>
     </context>
     <context>
         <name>ChatPage</name>
         <message>
             <source>tooltip.pinnedMessages</source>
-            <translation>Was in diesem Kanal oder dieser Unterhaltung angeheftet ist</translation>
-        </message>
-        <message>
-            <source>button.pinnedMessages</source>
             <translation>Angeheftete Nachrichten</translation>
         </message>
     </context>
@@ -3611,6 +3627,13 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.saveLimit</source>
             <translation>Speichern</translation>
+        </message>
+    </context>
+    <context>
+        <name>AuthController</name>
+        <message>
+            <source>label.creatingAccount</source>
+            <translation>Dein Konto wird erstellt …</translation>
         </message>
     </context>
 </TS>

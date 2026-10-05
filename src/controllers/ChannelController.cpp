@@ -211,6 +211,7 @@ void ChannelController::applyChannelPermissions() {
     auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
     if (channel == 0) {
         delegate->setCanManageMessages(false);
+        delegate->setCanPinMessages(false);
         return;
     }
     const bool send = session_->canIn(channel, SendMessages);
@@ -220,6 +221,7 @@ void ChannelController::applyChannelPermissions() {
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
         edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
     delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));
+    delegate->setCanPinMessages(session_->canIn(channel, PinMessages));
     ui_->listMessages->viewport()->update();
 }
 
@@ -233,6 +235,7 @@ void ChannelController::resetToNoChannelState() {
     ui_->inputMessage->setEnabled(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageMessages(false);
+    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanPinMessages(false);
     ui_->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInputNoChannel.text")
     );

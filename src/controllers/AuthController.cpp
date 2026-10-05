@@ -8,6 +8,7 @@
 #include "src/ui/pages/LoginPage.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
+#include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
 #include "src/utils/AuthUtils.h"
 #include "src/model/User.h"
 #include "ui_loginPage.h"
@@ -59,6 +60,16 @@ void AuthController::connectSignals() {
             this, &AuthController::openRecovery);
 
     connect(page_->registerForm(), &RegisterForm::submitted, this, &AuthController::handleRegister);
+
+    // A registration waits from the moment it is confirmed until the new
+    // account's details are up, or until it fails, whichever way.
+    connect(socketManager_, &network::SocketManager::registrationComplete, this, [this] {
+        QMetaObject::invokeMethod(this, &AuthController::stopRegistering, Qt::QueuedConnection);
+    });
+    connect(messageController_, &MessageController::registerFailed, this, &AuthController::stopRegistering);
+    connect(socketManager_, &network::SocketManager::serverUnreachable, this, &AuthController::stopRegistering);
+    connect(socketManager_, &network::SocketManager::serverIdentityChanged, this, &AuthController::stopRegistering);
+    connect(socketManager_, &network::SocketManager::connectionEnded, this, &AuthController::stopRegistering);
 
     connect(page_->recoveryForm(), &RecoveryForm::backupCodeRecoveryRequested,
         this, [this](const QString& accountId,
@@ -189,6 +200,14 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         network::PostHandshakeAction::Register,
         username, password, inviteCode
     );
+
+    // After the call: starting it ends any connection before this one, which stops the wait.
+    if (!registering_) registering_ = new BusyOverlay(page_);
+    registering_->start(QCoreApplication::translate("AuthController", "label.creatingAccount"), 0, true);
+}
+
+void AuthController::stopRegistering() {
+    if (registering_) registering_->stop();
 }
 
 void AuthController::openRegistration() {
