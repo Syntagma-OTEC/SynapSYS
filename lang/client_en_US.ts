@@ -607,19 +607,19 @@ If you did not expect this, check with them on another channel before accepting.
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseInfo</source>
-            <translation>Your recovery phrase is the other way back into your account. Generating a new one replaces the old phrase and all eight backup codes; you will need your current password.</translation>
+            <translation>Your recovery phrase is the other way back into your account. Replacing it also replaces all eight backup codes; your direct messages are kept. You will need your current password.</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseButton</source>
-            <translation>Generate new recovery phrase</translation>
+            <translation>Replace recovery phrase</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseConfirmTitle</source>
-            <translation>Generate a new recovery phrase?</translation>
+            <translation>Replace your recovery phrase?</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseConfirmBody</source>
-            <translation>Your current recovery phrase and all eight backup codes will stop working immediately. The new ones are shown once; write them down.</translation>
+            <translation>Your current recovery phrase and all eight backup codes stop working immediately. Your direct messages are kept. The new ones are shown once; write them down.</translation>
         </message>
         <message>
             <source>errorMsg.currentPasswordRequired</source>
@@ -769,11 +769,11 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.pictureSpec</source>
-            <translation>PNG, JPEG, WebP, GIF or BMP. Cropped to a circle and stored at 256×256.</translation>
+            <translation>PNG, JPEG, WebP, GIF or BMP, up to 10 MB.</translation>
         </message>
         <message>
             <source>label.bannerSpec</source>
-            <translation>PNG, JPEG, WebP, GIF or BMP. Cropped and stored at 600×240.</translation>
+            <translation>PNG, JPEG, WebP, GIF or BMP, up to 10 MB.</translation>
         </message>
         <message>
             <source>label.groupAppearance</source>
@@ -918,6 +918,30 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>errorMsg.credentialUnavailable</source>
             <translation>The password could not be checked because there is no session with the server. Log in again and retry.</translation>
+        </message>
+        <message>
+            <source>label.savedNote</source>
+            <translation>✓ Saved</translation>
+        </message>
+        <message>
+            <source>label.preparingPicture</source>
+            <translation>Preparing your picture…</translation>
+        </message>
+        <message>
+            <source>label.pictureTooLargeTitle</source>
+            <translation>Picture Too Large</translation>
+        </message>
+        <message>
+            <source>errorMsg.pictureFileTooLarge</source>
+            <translation>That file is over 10 MB. Choose a smaller one.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLarge</source>
+            <translation>Cropped and scaled, this animation is still %1 MB, and the most it may be is %2 MB. Try a shorter one.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLong</source>
+            <translation>That animation has too many frames. Try a shorter one.</translation>
         </message>
     </context>
     <context>
@@ -1306,7 +1330,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>messageBox.avatarInvalid.error</source>
-            <translation>The server could not read that image as a PNG.</translation>
+            <translation>The server could not read that picture.</translation>
         </message>
         <message>
             <source>messageBox.messageTooLong.error</source>
@@ -1584,6 +1608,14 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>errorMsg.invalidAccountId</source>
             <translation>An account ID is 32 characters long: the digits 0 to 9 and the letters A to F.</translation>
+        </message>
+        <message>
+            <source>label.seedPhraseConfirmTitle</source>
+            <translation>Recover with the seed phrase?</translation>
+        </message>
+        <message>
+            <source>label.seedPhraseConfirmBody</source>
+            <translation>This deletes your direct messages on this device and gives you a new DM identity; the people you write to will see your safety number change. If you still have a backup code, use that instead: it keeps your messages.</translation>
         </message>
     </context>
     <context>
@@ -3312,6 +3344,88 @@ Open it in your mail app?</translation>
         <message>
             <source>audit.detail.byBackupCode</source>
             <translation>With a backup code</translation>
+        </message>
+    </context>
+    <context>
+        <name>OwnerWelcomePage</name>
+        <message>
+            <source>label.ownerWelcomeTitle</source>
+            <translation>Your server is ready</translation>
+        </message>
+        <message>
+            <source>label.ownerWelcomeIntro</source>
+            <translation>You own this server, and so far you are its only member. A few things to set up before you invite anyone:</translation>
+        </message>
+        <message>
+            <source>label.ownerStepInvitesTitle</source>
+            <translation>Invite people</translation>
+        </message>
+        <message>
+            <source>label.ownerStepInvitesInfo</source>
+            <translation>Nobody can join without an invite code. Make one and send it to whoever you want here.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepInvites</source>
+            <translation>Create invite</translation>
+        </message>
+        <message>
+            <source>label.ownerStepChannelsTitle</source>
+            <translation>Set up channels</translation>
+        </message>
+        <message>
+            <source>label.ownerStepChannelsInfo</source>
+            <translation>The server starts with one channel. Add categories and channels, and decide who can see each.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepChannels</source>
+            <translation>Open channels</translation>
+        </message>
+        <message>
+            <source>label.ownerStepRolesTitle</source>
+            <translation>Add roles</translation>
+        </message>
+        <message>
+            <source>label.ownerStepRolesInfo</source>
+            <translation>Give moderators and members the permissions they need, and nothing more.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepRoles</source>
+            <translation>Open roles</translation>
+        </message>
+        <message>
+            <source>label.ownerStepProfileTitle</source>
+            <translation>Fill in your profile</translation>
+        </message>
+        <message>
+            <source>label.ownerStepProfileInfo</source>
+            <translation>A picture, a banner and a few words, so members know who runs the place.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepProfile</source>
+            <translation>Edit profile</translation>
+        </message>
+        <message>
+            <source>label.ownerOperatorNote</source>
+            <translation>The server&apos;s name, icon and welcome message are set in its .env file (SERVER_NAME, SERVER_ICON_PATH and MOTD), not here.</translation>
+        </message>
+        <message>
+            <source>button.ownerWelcomeDone</source>
+            <translation>Done</translation>
+        </message>
+    </context>
+    <context>
+        <name>LoadingController</name>
+        <message>
+            <source>label.loadingServer</source>
+            <translation>Loading the server…</translation>
+        </message>
+        <message>
+            <source>label.reconnecting</source>
+            <translation>Connection lost. Reconnecting… (attempt %1 of %2)</translation>
+        </message>
+        <message>
+            <source>button.disconnect</source>
+            <translation>Disconnect</translation>
         </message>
     </context>
 </TS>

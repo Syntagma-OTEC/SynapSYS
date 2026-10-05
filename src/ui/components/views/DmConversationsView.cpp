@@ -16,6 +16,7 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
     setItemDelegate(new DmConversationsDelegate(this));
     // Pictures decode off the paint thread; each one landing is worth a repaint.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this](const QString&) { viewport()->update(); });
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, viewport(), qOverload<>(&QWidget::update));
 
     connect(this, &QTreeView::clicked, this, [this](const QModelIndex& idx) {
         if (!idx.isValid()) return;

@@ -204,24 +204,12 @@ void EventController::onUpdateSuccessful(const User& received) {
         qWarning() << "Ignoring a profile update for an account other than the one logged in";
         return;
     }
-    // The password a bootstrapped account had to choose: its page closing and
-    // the recovery details that follow say so, not a word about the profile.
-    const bool forcedChange = session_->user().mustChangePassword() && !received.mustChangePassword();
+    // Said by the page that saved it, beside its button, or by the forced
+    // password page closing: no dialog of its own.
     User user = received;
     user.setAccountId(session_->user().accountId());
     session_->setUser(user);
     applyIdentityToUi(user);
-    if (forcedChange) return;
-
-    // Deferred by one turn of the event loop. This runs inside readyRead, and
-    // QIODevice does not re-emit it while a modal has re-entered the event loop,
-    // so opening one here stops the client reading the socket at all.
-    QMetaObject::invokeMethod(this, [this] {
-        prompts_->info(
-            QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.title"),
-            QCoreApplication::translate("EventController", "messageBox.userProfileUpdateSuccess.body")
-        );
-    }, Qt::QueuedConnection);
 }
 
 void EventController::onUpdateFailed(const QString& error) {
@@ -542,6 +530,15 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
                           || reasonCode == "BANNED_BY_ADMIN"
                           || reasonCode == "ACCOUNT_DELETED"
                           || reasonCode == "PASSWORD_CHANGED";
+
+    // Refusals of the session's state, not of anything the user did: the
+    // background requests a login sends while it is ending or not yet whole.
+    // Whatever the user asks for on their own is answered on its own channel,
+    // or with a code of its own.
+    if (reasonCode == "NOT_CONNECTED" || reasonCode == "PASSWORD_CHANGE_REQUIRED") {
+        qInfo() << "A background request was refused:" << reasonCode;
+        return;
+    }
 
     if (!sessionOver) {
         prompts_->warn(

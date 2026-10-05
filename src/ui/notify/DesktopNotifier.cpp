@@ -1,7 +1,12 @@
 #include "DesktopNotifier.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QSystemTrayIcon>
+#include <QUrl>
 #include <QWidget>
 
 #ifdef SYNAPSYS_HAVE_QTDBUS
@@ -54,7 +59,7 @@ void DesktopNotifier::notifyDbus(const QString& key, const QString& title, const
     hints.insert(QStringLiteral("category"), QStringLiteral("im.received"));
     call << QStringLiteral("SynapSYS")
          << idForKey_.value(key, 0u)
-         << QStringLiteral("synapsys")
+         << appIcon()
          << title
          << (bodyMarkup_ ? body.toHtmlEscaped() : body)
          << QStringList{ QStringLiteral("default"), QCoreApplication::translate("DesktopNotifier", "label.notificationOpen") }
@@ -69,6 +74,27 @@ void DesktopNotifier::notifyDbus(const QString& key, const QString& title, const
 #else
     Q_UNUSED(key) Q_UNUSED(title) Q_UNUSED(body)
 #endif
+}
+
+QString DesktopNotifier::appIcon() {
+    if (!appIcon_.isEmpty()) return appIcon_;
+    appIcon_ = QStringLiteral("synapsys");
+
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    QFile source(QStringLiteral(":/appicon/48.png"));
+    if (dir.isEmpty() || !QDir().mkpath(dir) || !source.open(QIODevice::ReadOnly)) return appIcon_;
+    const QByteArray png = source.readAll();
+
+    // Written whole or not at all, and again only if it is not this one.
+    const QString path = dir + QStringLiteral("/notification-icon.png");
+    QFile existing(path);
+    if (!existing.open(QIODevice::ReadOnly) || existing.readAll() != png) {
+        existing.close();
+        QSaveFile out(path);
+        if (!out.open(QIODevice::WriteOnly) || out.write(png) != png.size() || !out.commit()) return appIcon_;
+    }
+    appIcon_ = QUrl::fromLocalFile(path).toString();
+    return appIcon_;
 }
 
 void DesktopNotifier::notifyTray(const QString& key, const QString& title, const QString& body) {

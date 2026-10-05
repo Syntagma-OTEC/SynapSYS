@@ -27,6 +27,7 @@
 #include "src/controllers/ServerListController.h"
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/TypingController.h"
+#include "src/controllers/LoadingController.h"
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/ChannelUnreadController.h"
 #include "src/controllers/NotificationController.h"
@@ -94,6 +95,16 @@ private:
     /** @brief True from asking the server to delete the account until it answers. */
     bool accountDeletionAsked_ = false;
 
+    /**
+     * @brief True from an owner's forced password change until its recovery details are shown.
+     *
+     * Those details close into the owner's first steps; see showOwnerWelcome().
+     */
+    bool ownerWelcomeDue_ = false;
+
+    /** @brief Shows a new server's owner what there is to set up, and the way to each. */
+    void showOwnerWelcome();
+
     /** @brief The chat page's Designer form, for its widgets. */
     Ui::ChatPage*      ui;
 
@@ -160,6 +171,9 @@ private:
 
     /** @brief Broadcasts and displays typing state. */
     TypingController*     typingController_     = nullptr;
+
+    /** @brief Covers the chat while what it shows is on its way. */
+    LoadingController*    loadingController_    = nullptr;
 
     /** @brief Keeps the channel list's unread and mention badges. */
     ChannelUnreadController* channelUnreadController_ = nullptr;

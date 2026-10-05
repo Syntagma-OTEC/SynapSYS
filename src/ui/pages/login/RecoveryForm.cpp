@@ -186,7 +186,12 @@ void RecoveryForm::submit() {
         warn(tr("label.invalidPhraseTitle"), tr("errorMsg.invalidPhrase"));
         return;
     }
-    emit seedPhraseRecoveryRequested(accountId, words, newPassword);
+    // What it costs, said once more before it is spent: this device's direct
+    // messages for the account go, whatever else happens.
+    synapsys::ui::askToConfirm(this, tr("label.seedPhraseConfirmTitle"), tr("label.seedPhraseConfirmBody"),
+                               [this, accountId, words, newPassword] {
+                                   emit seedPhraseRecoveryRequested(accountId, words, newPassword);
+                               });
 }
 
 void RecoveryForm::retranslate() {

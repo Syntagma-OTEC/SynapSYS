@@ -16,6 +16,13 @@
     <qresource prefix="/jsonResources">
         <file>assets/emojis.json</file>
     </qresource>
+    <qresource prefix="/appicon">
+        <file alias="32.png">packaging/linux/icons/32/synapsys.png</file>
+        <file alias="48.png">packaging/linux/icons/48/synapsys.png</file>
+        <file alias="64.png">packaging/linux/icons/64/synapsys.png</file>
+        <file alias="128.png">packaging/linux/icons/128/synapsys.png</file>
+        <file alias="256.png">packaging/linux/icons/256/synapsys.png</file>
+    </qresource>
     <qresource prefix="/icons">
         <file>assets/pencil.svg</file>
         <file>assets/trashbin.svg</file>

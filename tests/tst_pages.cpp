@@ -1292,7 +1292,19 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
 
     const QStringList words = synapsys::crypto::generateMnemonic();
     phrase->setPlainText(QStringLiteral("  ") + words.join(QStringLiteral("   ")).toUpper());
+
+    // A good phrase is asked about first, since it costs this device's
+    // direct messages: no sends nothing.
     QTest::mouseClick(submit, Qt::LeftButton);
+    auto* box = qobject_cast<QMessageBox*>(Overlay::topmost(window)->content());
+    QVERIFY(box);
+    QTest::mouseClick(box->button(QMessageBox::No), Qt::LeftButton);
+    QCOMPARE(byPhrase.count(), 0);
+
+    QTest::mouseClick(submit, Qt::LeftButton);
+    box = qobject_cast<QMessageBox*>(Overlay::topmost(window)->content());
+    QVERIFY(box);
+    QTest::mouseClick(box->button(QMessageBox::Yes), Qt::LeftButton);
     QCOMPARE(byPhrase.count(), 1);
     QCOMPARE(byPhrase.first().at(1).toStringList(), words);
 }

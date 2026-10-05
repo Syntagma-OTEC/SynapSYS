@@ -82,6 +82,8 @@ target_link_libraries(tst_dmtranscript PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_codehighlighter  ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/CodeHighlighter.cpp)
 synapsys_add_test(tst_imageprep        ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp)
 target_link_libraries(tst_imageprep PRIVATE Qt6::Gui)
+synapsys_add_test(tst_gifencoder       ${CMAKE_SOURCE_DIR}/src/utils/GifEncoder.cpp)
+target_link_libraries(tst_gifencoder PRIVATE Qt6::Gui)
 synapsys_add_test(tst_attachmentcrypto ${CMAKE_SOURCE_DIR}/src/utils/AttachmentCrypto.cpp)
 synapsys_add_test(tst_filecrypto ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
 # Stands in for the socket itself: AttachmentTransfer only ever calls
@@ -124,6 +126,9 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
         ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.cpp ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.h
+        ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.cpp ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.h
+        ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/Transitions.cpp
         ${CMAKE_SOURCE_DIR}/src/session/ClientSession.cpp ${CMAKE_SOURCE_DIR}/src/session/ClientSession.h
         # The recovery form checks account ids the way the vault does.
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp

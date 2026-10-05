@@ -80,16 +80,16 @@ QPixmap CropCanvas::croppedImage(int outputSize) const {
     return croppedImage(QSize(outputSize, outputSize));
 }
 
-QPixmap CropCanvas::croppedImage(const QSize& outputSize) const {
+QRectF CropCanvas::sourceRect() const {
     if (sourceImage_.isNull()) {
-        return QPixmap();
+        return QRectF();
     }
 
     const qreal scale = baseScale_ * zoomFactor_;
     const QRectF drawn = drawnImageRect();
 
     // Map the viewport rect back into source-image pixel coordinates.
-    QRectF srcRect(
+    const QRectF srcRect(
         (0.0 - drawn.left()) / scale,
         (0.0 - drawn.top())  / scale,
         viewport_.width()  / scale,
@@ -97,7 +97,15 @@ QPixmap CropCanvas::croppedImage(const QSize& outputSize) const {
     );
 
     // Guard against floating point drift pushing us a hair outside the image.
-    srcRect = srcRect.intersected(QRectF(sourceImage_.rect()));
+    return srcRect.intersected(QRectF(sourceImage_.rect()));
+}
+
+QPixmap CropCanvas::croppedImage(const QSize& outputSize) const {
+    if (sourceImage_.isNull()) {
+        return QPixmap();
+    }
+
+    const QRectF srcRect = sourceRect();
 
     QPixmap out(outputSize);
     out.fill(Qt::transparent);
@@ -249,4 +257,8 @@ void ImageCropDialog::build(const QPixmap& sourceImage) {
 
 QPixmap ImageCropDialog::croppedPixmap() const {
     return outputSize_.isEmpty() ? canvas_->croppedImage() : canvas_->croppedImage(outputSize_);
+}
+
+QRectF ImageCropDialog::sourceRect() const {
+    return canvas_->sourceRect();
 }

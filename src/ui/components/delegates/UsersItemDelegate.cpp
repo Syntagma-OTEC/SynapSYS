@@ -106,6 +106,13 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
         key = QString::fromLatin1(
             QCryptographicHash::hash(base64.toLatin1(), QCryptographicHash::Sha1).toHex());
 
+    // An animated one is played by AvatarCache, which hands out its frames.
+    // "R0lGOD" is how every GIF starts in base64.
+    if (!key.isEmpty() && base64.startsWith(QLatin1String("R0lGOD"))) {
+        const QPixmap frame = AvatarCache::instance().get(key, base64, diameter);
+        if (!frame.isNull()) return frame;
+    }
+
     const QString cacheKey = key + QLatin1Char('|') + QString::number(diameter);
     if (!key.isEmpty() && avatarCache_.contains(cacheKey))
         return avatarCache_.value(cacheKey);

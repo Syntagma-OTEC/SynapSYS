@@ -6,11 +6,17 @@
  * Sits between AvatarStore, which holds the base64 images, and the delegates
  * that paint them. Everything expensive happens once per (key, size) pair and
  * off the GUI thread, so paint() never decodes and never blocks.
+ *
+ * An animated avatar plays while it is drawn, and only then: get() hands out
+ * its current frame, a few are played at once at most, and one nobody has
+ * asked for in a moment is let go. framesAdvanced() says when to draw again.
  */
 
 #pragma once
 
 #include <QCache>
+#include <QElapsedTimer>
+#include <QHash>
 #include <QImage>
 #include <QObject>
 #include <QPixmap>
@@ -25,6 +31,9 @@
  * re-clipped on every repaint of every visible row, and decoding runs on a
  * worker thread so the first use of an avatar does not stall painting.
  */
+class PictureMovie;
+class QTimer;
+
 class AvatarCache : public QObject {
     Q_OBJECT
 
@@ -49,6 +58,9 @@ public:
      */
     QPixmap get(const QString& key, const QString& base64Source, int size);
 
+    /** @brief Most animated avatars played at once; past it, the one drawn longest ago stops. */
+    static constexpr int kMaxAnimations = 16;
+
 signals:
     /**
      * @brief Fired on the GUI thread once a decode finishes.
@@ -56,14 +68,37 @@ signals:
      */
     void avatarReady(const QString& key);
 
+    /**
+     * @brief Animated avatars have moved on a frame.
+     *
+     * At most every few dozen milliseconds, whatever they play at: whatever
+     * draws avatars and should show them moving redraws on it.
+     */
+    void framesAdvanced();
+
 private:
     /**
      * @struct Entry
      * @brief One cached pixmap and the source it was decoded from.
      */
     struct Entry {
-        QString source; ///< The base64 this pixmap came from, to detect changes.
-        QPixmap pixmap; ///< The decoded, scaled, masked image.
+        QString source;           ///< The base64 this pixmap came from, to detect changes.
+        QPixmap pixmap;           ///< The decoded, scaled, masked image; the first frame of an animation.
+        bool    animated = false; ///< A GIF that passed PictureMovie::playable(), off the GUI thread.
+    };
+
+    /** @brief What the worker hands back. */
+    struct Decoded {
+        QImage masked;
+        bool   animated = false;
+    };
+
+    /** @brief One avatar playing, and its current frame at each size it is drawn at. */
+    struct Animation {
+        QString       source;
+        PictureMovie* movie = nullptr;
+        qint64        lastShownMs = 0;
+        QHash<int, QPair<int, QPixmap>> frames; ///< size -> (frame number, masked pixmap)
     };
 
     /** @brief Private: the cache is reached through instance(). */
@@ -89,18 +124,31 @@ private:
      * @param size Edge length in pixels.
      * @return The masked image, null if the source did not decode.
      */
-    static QImage decodeAndMask(const QString& base64Source, int size);
+    static Decoded decodeAndMask(const QString& base64Source, int size);
+
+    /** @brief Scales an image to fill a square and bakes in the circular mask. */
+    static QImage maskToCircle(const QImage& image, int size);
+
+    /**
+     * @brief The current frame of an animated avatar, starting it if it is not playing.
+     * @return Null if it cannot be played.
+     */
+    QPixmap animatedFrame(const QString& key, const QString& base64Source, int size);
+
+    /** @brief Lets go of animations nobody has drawn in a moment. */
+    void sweepAnimations();
 
 public:
     /**
      * @brief Decodes image bytes that came from the network, and nothing else.
      *
-     * PNG only, format sniffing off, an allocation ceiling and a size ceiling.
-     * Avatars and server icons are bytes another party chose, and this is the
-     * one place they meet a codec.
+     * PNG, format sniffing off and a size ceiling; or a GIF, whose first frame
+     * comes from ImagePrep::decode() under the animation limits, on a canvas
+     * no larger than PictureMovie::kMaxCanvas. Avatars and server icons are
+     * bytes another party chose, and this is the one place they meet a codec.
      *
      * @param bytes The image data.
-     * @return The image, null if it is not a PNG within limits.
+     * @return The image, null if it is neither within limits.
      */
     static QImage decodeUntrusted(const QByteArray& bytes);
 
@@ -111,4 +159,16 @@ private:
 
     /** @brief Cache keys with a decode already in flight. */
     QSet<QString> m_pending;
+
+    /** @brief Animated avatars playing, by key. */
+    QHash<QString, Animation*> m_animations;
+
+    /** @brief Coalesces frame changes into framesAdvanced(). */
+    QTimer* m_frameTimer = nullptr;
+
+    /** @brief Calls sweepAnimations(). */
+    QTimer* m_sweepTimer = nullptr;
+
+    /** @brief When each animation was last drawn is measured on this. */
+    QElapsedTimer m_clock;
 };

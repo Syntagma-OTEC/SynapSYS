@@ -1,5 +1,7 @@
 #include "PageStack.h"
 
+#include "src/ui/Transitions.h"
+
 #include <QApplication>
 #include <QStackedWidget>
 
@@ -11,7 +13,10 @@ PageStack::PageStack(QStackedWidget* host)
 
 void PageStack::setBase(QWidget* base) {
     base_ = base;
-    if (entries_.isEmpty() && base_) host_->setCurrentWidget(base_);
+    if (entries_.isEmpty() && base_ && host_->currentWidget() != base_) {
+        crossFade(host_);
+        host_->setCurrentWidget(base_);
+    }
 }
 
 void PageStack::open(Page* page) {
@@ -97,8 +102,11 @@ void PageStack::closeAll(Scope scope) {
 }
 
 void PageStack::showTop() {
-    if (Page* page = top()) host_->setCurrentWidget(page);
-    else if (base_) host_->setCurrentWidget(base_);
+    QWidget* next = top() ? static_cast<QWidget*>(top()) : base_.data();
+    if (!next || next == host_->currentWidget()) return;
+    // The old page fades into the new one rather than being cut to it.
+    crossFade(host_);
+    host_->setCurrentWidget(next);
 }
 
 void PageStack::forget(QObject* gone) {

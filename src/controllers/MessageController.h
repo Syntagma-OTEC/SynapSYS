@@ -16,6 +16,7 @@
 #include "src/network/SecureProtocol.h"
 #include <QObject>
 #include <QJsonObject>
+#include <QHash>
 #include <QMap>
 #include <QSet>
 #include <QStringList>
@@ -291,6 +292,12 @@ namespace synapsys::controller {
          * @param hasMore Whether older ones are left; false when the channel's history starts here.
          */
         void channelHistoryReceived(const QString &channelId, const QVector<Message> &messages, bool hasMore);
+
+        /**
+         * @brief The server refused a channel's history.
+         * @param channelId The channel asked for.
+         */
+        void channelHistoryFailed(const QString& channelId);
 
         /**
          * @brief The roster changed.
@@ -848,6 +855,15 @@ namespace synapsys::controller {
 
         /** @brief See passwordChangeRequired(). */
         bool passwordChangeRequired_ = false;
+
+        /**
+         * @brief How often each picture the server put off has been asked for again.
+         *
+         * An answer carries only so much, and names the rest as deferred; they
+         * are asked for again, a few times on one connection at most, so a
+         * server cannot keep this client asking.
+         */
+        QHash<QString, int> deferredAsks_;
     };
 
 }

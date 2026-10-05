@@ -5,6 +5,7 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/ForcePasswordPage.h"
 #include "src/ui/pages/LoginPage.h"
+#include "src/ui/pages/OwnerWelcomePage.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/pages/UserSettingsPage.h"
@@ -49,6 +50,7 @@ AppController::AppController(
                                                 serverListController_, prompts, mainWindow, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
+    loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
     notificationController_ = new NotificationController(mainWindow, uiController, messageController, session_, this);
 
@@ -238,6 +240,9 @@ void AppController::connectSignals() {
         switchToDmConversation(peerUserId);
     });
 
+    connect(loadingController_, &LoadingController::disconnectRequested,
+            this, &AppController::disconnectFromServer);
+
     authController_->connectSignals();
     serverListController_->connectSignals();
     // The login card names the server it signs in to.
@@ -264,6 +269,7 @@ void AppController::disconnectFromServer() {
     composerController_->resetComposerMode();
     // A deletion asked for on this connection is not answered on the next.
     accountDeletionAsked_ = false;
+    ownerWelcomeDue_ = false;
     typingController_->resetAll();
     channelUnreadController_->reset();
     uiController->getMessageModel()->setOwnUserId(0);
@@ -317,6 +323,10 @@ void AppController::onChangeProfileTriggered() {
             });
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::disconnectFromServer);
+    connect(messageController, &MessageController::updateSuccessful,
+            page, [page](const User&) { page->onUpdateSucceeded(); });
+    connect(messageController, &MessageController::updateFailed,
+            page, [page](const QString&) { page->onUpdateFailed(); });
     pages->open(page);
 }
 
@@ -361,6 +371,9 @@ void AppController::showForcedPasswordChange(const User& user) {
     // just chosen, and shown once like after a registration.
     connect(page, &ForcePasswordPage::passwordSet,
             socketManager, &SocketManager::sendRecoveryProvision);
+    // A bootstrapped owner has a server to set up; any other account a
+    // console made to change its password has not.
+    connect(page, &ForcePasswordPage::passwordSet, this, [this] { ownerWelcomeDue_ = session_->isOwner(); });
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,
@@ -377,8 +390,32 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
     const QString accountId = session_->dmAccountId();
     dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
 
-    uiController->showRecoveryDetails(new RecoveryDetailsPage(
-        RecoveryDetailsPage::Occasion::NewRecovery, accountId, backupCodes, mnemonic));
+    auto* details = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewRecovery, accountId, backupCodes, mnemonic);
+    if (ownerWelcomeDue_) {
+        ownerWelcomeDue_ = false;
+        // Once they are saved, and only if the session they were for is
+        // still the one open: the details outlast a logout, the steps do not.
+        const qint64 owner = session_->user().userId();
+        connect(details, &QObject::destroyed, this, [this, owner] {
+            if (owner != 0 && session_->user().userId() == owner) showOwnerWelcome();
+        });
+    }
+    uiController->showRecoveryDetails(details);
+}
+
+void AppController::showOwnerWelcome() {
+    ui::PageStack* pages = uiController->pages();
+    if (pages->raise(OwnerWelcomePage::pageKey())) return;
+    auto* page = new OwnerWelcomePage;
+    connect(page, &OwnerWelcomePage::stepRequested, this, [this](OwnerWelcomePage::Step step) {
+        switch (step) {
+            case OwnerWelcomePage::Step::Invites:  uiController->openServerSettingsAt(ServerSettingsPage::Section::Invites);  break;
+            case OwnerWelcomePage::Step::Channels: uiController->openServerSettingsAt(ServerSettingsPage::Section::Channels); break;
+            case OwnerWelcomePage::Step::Roles:    uiController->openServerSettingsAt(ServerSettingsPage::Section::Roles);    break;
+            case OwnerWelcomePage::Step::Profile:  onChangeProfileTriggered(); break;
+        }
+    });
+    pages->open(page);
 }
 
 // --- DM conversation switch (cross-cutting: resets composer + typing first) ---

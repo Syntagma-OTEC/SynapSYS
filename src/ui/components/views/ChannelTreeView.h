@@ -18,6 +18,11 @@ class QModelIndex;
  *
  * A channel with something unread is drawn in bold, and one that mentions
  * the logged-in account carries a count pill; see UnreadBadge.
+ *
+ * Nothing is ever selected in it: a click opens a channel, or a category
+ * folds. Which row is the one in use is said by setActiveChannelId() or
+ * setHighlightsCurrent(), and that row is drawn as the theme draws a
+ * selection.
  */
 class ChannelTreeView : public QTreeView {
 public:
@@ -27,7 +32,29 @@ public:
      */
     explicit ChannelTreeView(QWidget* parent = nullptr);
 
+    /**
+     * @brief Marks the channel that is open.
+     *
+     * By id rather than by row, so the mark stays through the tree being
+     * rebuilt, as it is on every change and every reconnect.
+     *
+     * @param channelId The open channel; 0 for none, as in a conversation.
+     */
+    void setActiveChannelId(quint64 channelId);
+
+    /**
+     * @brief Marks the current row instead, category or channel.
+     *
+     * For a tree whose current row is what the page beside it edits.
+     *
+     * @param on Whether the current row is the marked one.
+     */
+    void setHighlightsCurrent(bool on);
+
 protected:
+    /** @brief Redraws, so the mark follows the current row. */
+    void currentChanged(const QModelIndex& current, const QModelIndex& previous) override;
+
     /**
      * @brief Draws one row, in bold if it is a category or unread, with its mention count.
      * @param painter The painter to draw with.
@@ -37,4 +64,14 @@ protected:
     void drawRow(QPainter* painter,
                  const QStyleOptionViewItem& options,
                  const QModelIndex& index) const override;
+
+private:
+    /** @brief Whether @p index is the row to draw as in use. */
+    bool isActive(const QModelIndex& index) const;
+
+    /** @brief See setActiveChannelId(). */
+    quint64 activeChannelId_ = 0;
+
+    /** @brief See setHighlightsCurrent(). */
+    bool highlightsCurrent_ = false;
 };

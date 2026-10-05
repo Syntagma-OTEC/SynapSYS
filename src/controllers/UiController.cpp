@@ -72,6 +72,9 @@ void UiController::setupUiComponents() {
         ui->listMessages, [this](const QString&) {
             ui->listMessages->viewport()->update();
     });
+    // An animated avatar moves while it is on screen.
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced,
+            ui->listMessages->viewport(), qOverload<>(&QWidget::update));
     ui->listMessages->setMouseTracking(true);
     ui->listMessages->viewport()->setMouseTracking(true);
     ui->listMessages->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -228,6 +231,10 @@ void UiController::setSession(session::ClientSession* session) {
     connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::userChanged, selfPanel_, &SelfPanel::setUser);
+    // The open channel is marked in the list; a conversation, or none, marks nothing.
+    connect(session_, &session::ClientSession::currentChannelChanged,
+            ui->channelTree, &ChannelTreeView::setActiveChannelId);
+    connect(session_, &session::ClientSession::cleared, this, [this] { ui->channelTree->setActiveChannelId(0); });
     // Opening a conversation from anywhere, a member's card included, brings its list up.
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this](const QString& peer) {
         if (!peer.isEmpty()) sidebarSwitch_->setPage(SidebarSwitch::Page::Messages);
@@ -292,6 +299,11 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     serverSettings_ = page;
     pages_->open(page);
+}
+
+void UiController::openServerSettingsAt(ServerSettingsPage::Section section) {
+    openServerSettings();
+    if (serverSettings_) serverSettings_->showSection(section);
 }
 
 void UiController::onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {

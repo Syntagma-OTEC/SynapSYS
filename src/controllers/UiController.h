@@ -17,6 +17,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/pages/ServerSettingsPage.h"
 #include <QJsonObject>
 #include <functional>
 #include <QMainWindow>
@@ -179,6 +180,12 @@ namespace synapsys::controller {
          * @param page The page, which the page stack takes ownership of.
          */
         void showRecoveryDetails(synapsys::ui::Page* page);
+
+        /**
+         * @brief Opens the server settings at one section, or brings them forward there.
+         * @param section Which one; the first this account may see if not that.
+         */
+        void openServerSettingsAt(ServerSettingsPage::Section section);
 
         /**
          * @brief The server answered a role change; forwarded to the server settings if open.

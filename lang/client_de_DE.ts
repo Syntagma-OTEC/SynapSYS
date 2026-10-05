@@ -607,19 +607,19 @@ Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du z
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseInfo</source>
-            <translation>Die Wiederherstellungsphrase ist der zweite Weg zurück in dein Konto. Eine neue Phrase ersetzt die alte und alle acht Backup-Codes; dafür brauchst du dein aktuelles Passwort.</translation>
+            <translation>Die Wiederherstellungsphrase ist der zweite Weg zurück in dein Konto. Wer sie ersetzt, ersetzt auch alle acht Backup-Codes; deine Direktnachrichten bleiben erhalten. Dafür brauchst du dein aktuelles Passwort.</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseButton</source>
-            <translation>Neue Wiederherstellungsphrase erzeugen</translation>
+            <translation>Wiederherstellungsphrase ersetzen</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseConfirmTitle</source>
-            <translation>Neue Wiederherstellungsphrase erzeugen?</translation>
+            <translation>Wiederherstellungsphrase ersetzen?</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseConfirmBody</source>
-            <translation>Deine aktuelle Wiederherstellungsphrase und alle acht Backup-Codes werden sofort ungültig. Die neuen werden nur einmal angezeigt; schreib sie auf.</translation>
+            <translation>Deine aktuelle Wiederherstellungsphrase und alle acht Backup-Codes werden sofort ungültig. Deine Direktnachrichten bleiben erhalten. Die neuen werden nur einmal angezeigt; schreib sie auf.</translation>
         </message>
         <message>
             <source>errorMsg.currentPasswordRequired</source>
@@ -769,11 +769,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.pictureSpec</source>
-            <translation>PNG, JPEG, WebP, GIF oder BMP. Wird rund zugeschnitten und mit 256×256 gespeichert.</translation>
+            <translation>PNG, JPEG, WebP, GIF oder BMP, bis 10 MB.</translation>
         </message>
         <message>
             <source>label.bannerSpec</source>
-            <translation>PNG, JPEG, WebP, GIF oder BMP. Wird zugeschnitten und mit 600×240 gespeichert.</translation>
+            <translation>PNG, JPEG, WebP, GIF oder BMP, bis 10 MB.</translation>
         </message>
         <message>
             <source>label.groupAppearance</source>
@@ -918,6 +918,30 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>errorMsg.credentialUnavailable</source>
             <translation>Das Passwort konnte nicht geprüft werden, da keine Sitzung mit dem Server besteht. Melde dich erneut an und versuche es noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.savedNote</source>
+            <translation>✓ Gespeichert</translation>
+        </message>
+        <message>
+            <source>label.preparingPicture</source>
+            <translation>Dein Bild wird vorbereitet…</translation>
+        </message>
+        <message>
+            <source>label.pictureTooLargeTitle</source>
+            <translation>Bild zu groß</translation>
+        </message>
+        <message>
+            <source>errorMsg.pictureFileTooLarge</source>
+            <translation>Diese Datei ist größer als 10 MB. Wähle eine kleinere.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLarge</source>
+            <translation>Zugeschnitten und verkleinert ist diese Animation noch %1 MB groß, erlaubt sind höchstens %2 MB. Versuch es mit einer kürzeren.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLong</source>
+            <translation>Diese Animation hat zu viele Einzelbilder. Versuch es mit einer kürzeren.</translation>
         </message>
     </context>
     <context>
@@ -1306,7 +1330,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>messageBox.avatarInvalid.error</source>
-            <translation>Der Server konnte dieses Bild nicht als PNG lesen.</translation>
+            <translation>Der Server konnte dieses Bild nicht lesen.</translation>
         </message>
         <message>
             <source>messageBox.messageTooLong.error</source>
@@ -1584,6 +1608,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>errorMsg.invalidAccountId</source>
             <translation>Eine Konto-ID ist 32 Zeichen lang: die Ziffern 0 bis 9 und die Buchstaben A bis F.</translation>
+        </message>
+        <message>
+            <source>label.seedPhraseConfirmTitle</source>
+            <translation>Mit der Wiederherstellungsphrase wiederherstellen?</translation>
+        </message>
+        <message>
+            <source>label.seedPhraseConfirmBody</source>
+            <translation>Dabei werden deine Direktnachrichten auf diesem Gerät gelöscht und du bekommst eine neue DM-Identität; deine Gesprächspartner sehen, dass sich deine Sicherheitsnummer ändert. Hast du noch einen Backup-Code, nimm lieber den: damit bleiben deine Nachrichten erhalten.</translation>
         </message>
     </context>
     <context>
@@ -3312,6 +3344,88 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.byBackupCode</source>
             <translation>Mit einem Backup-Code</translation>
+        </message>
+    </context>
+    <context>
+        <name>OwnerWelcomePage</name>
+        <message>
+            <source>label.ownerWelcomeTitle</source>
+            <translation>Dein Server ist bereit</translation>
+        </message>
+        <message>
+            <source>label.ownerWelcomeIntro</source>
+            <translation>Dir gehört dieser Server, und bisher bist du sein einziges Mitglied. Ein paar Dinge, die du einrichten solltest, bevor du jemanden einlädst:</translation>
+        </message>
+        <message>
+            <source>label.ownerStepInvitesTitle</source>
+            <translation>Leute einladen</translation>
+        </message>
+        <message>
+            <source>label.ownerStepInvitesInfo</source>
+            <translation>Ohne Einladungscode kann niemand beitreten. Erstelle einen und schick ihn an alle, die du hier haben willst.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepInvites</source>
+            <translation>Einladung erstellen</translation>
+        </message>
+        <message>
+            <source>label.ownerStepChannelsTitle</source>
+            <translation>Kanäle einrichten</translation>
+        </message>
+        <message>
+            <source>label.ownerStepChannelsInfo</source>
+            <translation>Der Server beginnt mit einem Kanal. Lege Kategorien und Kanäle an und bestimme, wer welchen sehen darf.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepChannels</source>
+            <translation>Kanäle öffnen</translation>
+        </message>
+        <message>
+            <source>label.ownerStepRolesTitle</source>
+            <translation>Rollen anlegen</translation>
+        </message>
+        <message>
+            <source>label.ownerStepRolesInfo</source>
+            <translation>Gib Moderatoren und Mitgliedern die Rechte, die sie brauchen, und nicht mehr.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepRoles</source>
+            <translation>Rollen öffnen</translation>
+        </message>
+        <message>
+            <source>label.ownerStepProfileTitle</source>
+            <translation>Profil ausfüllen</translation>
+        </message>
+        <message>
+            <source>label.ownerStepProfileInfo</source>
+            <translation>Ein Bild, ein Banner und ein paar Worte, damit die Mitglieder wissen, wer hier zuständig ist.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepProfile</source>
+            <translation>Profil bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.ownerOperatorNote</source>
+            <translation>Name, Symbol und Begrüßung des Servers werden in seiner .env-Datei festgelegt (SERVER_NAME, SERVER_ICON_PATH und MOTD), nicht hier.</translation>
+        </message>
+        <message>
+            <source>button.ownerWelcomeDone</source>
+            <translation>Fertig</translation>
+        </message>
+    </context>
+    <context>
+        <name>LoadingController</name>
+        <message>
+            <source>label.loadingServer</source>
+            <translation>Server wird geladen…</translation>
+        </message>
+        <message>
+            <source>label.reconnecting</source>
+            <translation>Verbindung verloren. Neuer Versuch… (%1 von %2)</translation>
+        </message>
+        <message>
+            <source>button.disconnect</source>
+            <translation>Trennen</translation>
         </message>
     </context>
 </TS>

@@ -8,6 +8,7 @@
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/utils/PictureMovie.h"
 
 #include <QLabel>
 #include <QPainter>
@@ -148,6 +149,9 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     setObjectName("memberCard");
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             this, qOverload<>(&QWidget::update));
+    // Someone else's animated avatar is played by AvatarCache.
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, [this] { if (isVisible()) update(); });
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { if (isVisible()) update(); });
     setFixedWidth(kWidth);
 
     // Placed by hand beside the avatar, over what is painted; layoutStatus()
@@ -244,17 +248,42 @@ void MemberCardView::rebuildPills() {
     adjustSize();
 }
 
+void MemberCardView::replaceMovie(PictureMovie*& movie, const QByteArray& gif) {
+    delete movie;
+    movie = nullptr;
+    if (gif.isEmpty() || !PictureMovie::playable(gif)) return;
+    movie = new PictureMovie(gif, this);
+    connect(movie, &PictureMovie::frameChanged, this, qOverload<>(&QWidget::update));
+    if (isVisible()) movie->start();
+}
+
 void MemberCardView::refreshImages() {
     banner_ = bannerOverride_;
+    QByteArray bannerBytes = bannerOverrideGif_;
     if (banner_.isNull() && !info_.bannerHash.isEmpty()) {
         const QString stored = synapsys::utils::AvatarStore::instance().get(info_.bannerHash);
         if (!stored.isEmpty()) {
             // Through the one strict decoder, like every picture from the roster.
-            const QImage decoded = AvatarCache::decodeUntrusted(QByteArray::fromBase64(stored.toLatin1()));
+            bannerBytes = QByteArray::fromBase64(stored.toLatin1());
+            const QImage decoded = AvatarCache::decodeUntrusted(bannerBytes);
             if (!decoded.isNull()) banner_ = QPixmap::fromImage(decoded);
+            else bannerBytes.clear();
         }
     }
+    replaceMovie(bannerMovie_, banner_.isNull() ? QByteArray() : bannerBytes);
     update();
+}
+
+void MemberCardView::showEvent(QShowEvent* event) {
+    QFrame::showEvent(event);
+    if (bannerMovie_) bannerMovie_->start();
+    if (avatarMovie_) avatarMovie_->start();
+}
+
+void MemberCardView::hideEvent(QHideEvent* event) {
+    QFrame::hideEvent(event);
+    if (bannerMovie_) bannerMovie_->stop();
+    if (avatarMovie_) avatarMovie_->stop();
 }
 
 void MemberCardView::setInfo(const Info& info) {
@@ -275,13 +304,15 @@ void MemberCardView::setInfo(const Info& info) {
     adjustSize();
 }
 
-void MemberCardView::setBannerOverride(const QPixmap& banner) {
+void MemberCardView::setBannerOverride(const QPixmap& banner, const QByteArray& gif) {
     bannerOverride_ = banner;
+    bannerOverrideGif_ = banner.isNull() ? QByteArray() : gif;
     refreshImages();
 }
 
-void MemberCardView::setAvatarOverride(const QPixmap& avatar) {
+void MemberCardView::setAvatarOverride(const QPixmap& avatar, const QByteArray& gif) {
     avatarOverride_ = avatar;
+    replaceMovie(avatarMovie_, avatar.isNull() ? QByteArray() : gif);
     update();
 }
 
@@ -369,7 +400,9 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     p.setClipPath(card);
     const QRect bannerRect(0, 0, width(), kBannerHeight);
     if (!banner_.isNull()) {
-        const QPixmap scaled = banner_.scaled(bannerRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        const QImage frame = bannerMovie_ ? bannerMovie_->currentImage() : QImage();
+        const QPixmap source = frame.isNull() ? banner_ : QPixmap::fromImage(frame);
+        const QPixmap scaled = source.scaled(bannerRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
         p.drawPixmap(bannerRect.topLeft() + QPoint((bannerRect.width() - scaled.width()) / 2, (bannerRect.height() - scaled.height()) / 2), scaled);
     } else {
         QColor band = roleColour();
@@ -395,7 +428,9 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
         QPainterPath clip;
         clip.addEllipse(avatarRect);
         p.setClipPath(clip);
-        p.drawPixmap(avatarRect, avatarOverride_.scaled(avatarRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+        const QImage frame = avatarMovie_ ? avatarMovie_->currentImage() : QImage();
+        const QPixmap source = frame.isNull() ? avatarOverride_ : QPixmap::fromImage(frame);
+        p.drawPixmap(avatarRect, source.scaled(avatarRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
         p.restore();
     }
 

@@ -66,6 +66,15 @@ public:
     InvitesSection*  invites()  const { return invites_; }
     AuditLogSection* auditLog() const { return auditLog_; }
 
+    /** @brief The sections, for opening the page at one. */
+    enum class Section { Channels, Roles, Members, Invites, AuditLog };
+
+    /**
+     * @brief Shows a section, if this account may see it.
+     * @param section Which one.
+     */
+    void showSection(Section section);
+
     /** @brief Asks before closing while a section has changes not yet saved. */
     bool canClose() override;
 

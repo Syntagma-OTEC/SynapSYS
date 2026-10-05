@@ -1,6 +1,7 @@
 #include "ChannelTreeView.h"
 #include "UnreadBadge.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/ui/components/models/ChannelTreeRoles.h"
 
 #include <QPainter>
 #include <QStyleOptionViewItem>
@@ -21,6 +22,32 @@ ChannelTreeView::ChannelTreeView(QWidget* parent)
     });
 }
 
+void ChannelTreeView::setActiveChannelId(quint64 channelId) {
+    if (activeChannelId_ == channelId) return;
+    activeChannelId_ = channelId;
+    viewport()->update();
+}
+
+void ChannelTreeView::setHighlightsCurrent(bool on) {
+    highlightsCurrent_ = on;
+    viewport()->update();
+}
+
+void ChannelTreeView::currentChanged(const QModelIndex& current, const QModelIndex& previous) {
+    QTreeView::currentChanged(current, previous);
+    if (highlightsCurrent_) viewport()->update();
+}
+
+bool ChannelTreeView::isActive(const QModelIndex& index) const {
+    if (highlightsCurrent_) return index.isValid() && index == currentIndex();
+    if (activeChannelId_ == 0 || !index.parent().isValid()) return false;
+    const QVariant id = index.data(PersistentIdRole);
+    // A string while the server has yet to give it a number ("temp-..."),
+    // which converts to 0 and so is never the open one.
+    const quint64 value = id.userType() == QMetaType::QString ? id.toString().toULongLong() : id.toULongLong();
+    return value == activeChannelId_;
+}
+
 void ChannelTreeView::drawRow(QPainter* painter,
                               const QStyleOptionViewItem& options,
                               const QModelIndex& index) const
@@ -35,6 +62,9 @@ void ChannelTreeView::drawRow(QPainter* painter,
         opt.font.setBold(true);
         opt.fontMetrics = QFontMetrics(opt.font);
     }
+    // The view adds what its selection model says to this, and that is
+    // always nothing here.
+    if (isActive(index)) opt.state |= QStyle::State_Selected;
 
     QTreeView::drawRow(painter, opt, index);
 

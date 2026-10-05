@@ -42,6 +42,9 @@ class UserSettingsPage;
  * signal, since it never learns whether the server agreed. What it asks
  * along the way, a crop, a confirmation, opens over the window.
  */
+class QTimer;
+class BusyOverlay;
+
 class UserSettingsPage : public synapsys::ui::SettingsPage
 {
     Q_OBJECT
@@ -67,6 +70,13 @@ public:
 
     /** @brief Releases the generated UI. */
     ~UserSettingsPage();
+
+public slots:
+    /** @brief The server took the last save; says so beside the button that made it. */
+    void onUpdateSucceeded();
+
+    /** @brief The server refused the last save; its notice says why. */
+    void onUpdateFailed();
 
 signals:
     /**
@@ -168,6 +178,28 @@ private:
     /** @brief True once a banner was picked here, so it is sent. */
     bool bannerChanged_ = false;
 
+    /** @brief The animation each picture is, when it is one; profilePicture and banner_ hold its first frame. */
+    QByteArray avatarGif_;
+    QByteArray bannerGif_;
+
+    /** @brief Whether a new avatar was chosen since the last save; only then is one sent. */
+    bool avatarChanged_ = false;
+
+    /** @brief A banner too large to go with the rest, sent once the rest is saved. */
+    QString bannerLater_;
+
+    /** @brief Covers the page while an animated picture is made. */
+    BusyOverlay* preparing_ = nullptr;
+
+    /**
+     * @brief Asks for a picture, its crop, and for an animation, makes every frame.
+     * @param banner The banner rather than the avatar.
+     */
+    void choosePicture(bool banner);
+
+    /** @brief Puts a chosen picture in place, to be sent with the next save. */
+    void setPicture(bool banner, const QPixmap& still, const QByteArray& gif);
+
     /** @brief The login, for the card preview's role list. */
     synapsys::session::ClientSession* session_;
 
@@ -191,6 +223,17 @@ private:
 
     /** @brief Disconnects, at the foot of the list. */
     QPushButton* disconnectButton_ = nullptr;
+
+    /** @brief Which button's save the server is yet to answer. */
+    enum class PendingSave { None, Profile, Password };
+    PendingSave pendingSave_ = PendingSave::None;
+
+    /** @brief "Saved", beside the profile and the password buttons. */
+    QLabel* profileSaved_  = nullptr;
+    QLabel* passwordSaved_ = nullptr;
+
+    /** @brief Hides whichever of those is showing, a few seconds on. */
+    QTimer* savedTimer_ = nullptr;
 
     /** @brief Adds the status, banner and bio rows to the profile form. */
     void addMemberCardRows();

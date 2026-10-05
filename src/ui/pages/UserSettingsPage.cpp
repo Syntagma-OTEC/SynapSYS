@@ -5,9 +5,12 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
+#include "src/utils/AnimatedPicture.h"
 #include "src/utils/AuthUtils.h"
+#include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
+#include "src/utils/PictureMovie.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/NotificationPrefs.h"
 #include "src/utils/LinkPreviewPrefs.h"
@@ -16,13 +19,18 @@
 #include "src/theme/ThemeColors.h"
 #include "src/i18n/TranslationManager.h"
 
+#include <QFile>
 #include <QFileDialog>
+#include <QFutureWatcher>
+#include <QLocale>
+#include <QtConcurrent>
 #include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QPushButton>
 #include <QHBoxLayout>
 #include <QSlider>
+#include <QTimer>
 #include <QDebug>
 #include <QGroupBox>
 #include <QFormLayout>
@@ -54,9 +62,13 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     // The picture the server holds is base64, not a file; decoded through
     // the one strict decoder, like every picture from the roster.
     if (!currentUser.profilePicture().isEmpty()) {
-        const QImage decoded = AvatarCache::decodeUntrusted(QByteArray::fromBase64(currentUser.profilePicture().toLatin1()));
+        const QByteArray bytes = QByteArray::fromBase64(currentUser.profilePicture().toLatin1());
+        const QImage decoded = AvatarCache::decodeUntrusted(bytes);
         if (!decoded.isNull()) profilePicture = QPixmap::fromImage(decoded);
+        // Played in the preview as it is everywhere else.
+        if (!decoded.isNull() && PictureMovie::playable(bytes)) avatarGif_ = bytes;
     }
+    preparing_ = new BusyOverlay(this);
 
     connect(ui->changePicButton, &QPushButton::clicked,
             this, &UserSettingsPage::onChangePictureButtonClicked);
@@ -66,6 +78,25 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
 
     connect(ui->savePasswordButton, &QPushButton::clicked,
             this, &UserSettingsPage::onSavePasswordButtonClicked);
+
+    // Said where it was asked, beside the button: a dialog for every save
+    // is one more thing to dismiss.
+    auto savedNote = [this](QHBoxLayout* row) {
+        auto* note = new QLabel(this);
+        note->setObjectName("memberNote");
+        note->hide();
+        row->insertWidget(1, note);
+        return note;
+    };
+    profileSaved_  = savedNote(ui->profileActions);
+    passwordSaved_ = savedNote(ui->passwordActions);
+    savedTimer_ = new QTimer(this);
+    savedTimer_->setSingleShot(true);
+    savedTimer_->setInterval(4000);
+    connect(savedTimer_, &QTimer::timeout, this, [this] {
+        profileSaved_->hide();
+        passwordSaved_->hide();
+    });
 
     ui->dmMailboxCheckBox->setChecked(currentUser.dmMailboxEnabled());
     connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, this, &UserSettingsPage::onDmMailboxToggled);
@@ -209,6 +240,7 @@ void UserSettingsPage::addMemberCardRows() {
     connect(changeBannerButton_, &QPushButton::clicked, this, &UserSettingsPage::onChangeBannerClicked);
     connect(removeBannerButton_, &QPushButton::clicked, this, [this] {
         banner_ = QPixmap();
+        bannerGif_.clear();
         bannerCleared_ = true;
         bannerChanged_ = false;
         updateBannerPreview();
@@ -218,8 +250,10 @@ void UserSettingsPage::addMemberCardRows() {
     if (!currentUser.bannerHash().isEmpty()) {
         const QString stored = synapsys::utils::AvatarStore::instance().get(currentUser.bannerHash());
         if (!stored.isEmpty()) {
-            const QImage decoded = AvatarCache::decodeUntrusted(QByteArray::fromBase64(stored.toLatin1()));
+            const QByteArray bytes = QByteArray::fromBase64(stored.toLatin1());
+            const QImage decoded = AvatarCache::decodeUntrusted(bytes);
             if (!decoded.isNull()) banner_ = QPixmap::fromImage(decoded);
+            if (!decoded.isNull() && PictureMovie::playable(bytes)) bannerGif_ = bytes;
         }
     }
     removeBannerButton_->setEnabled(!banner_.isNull());
@@ -227,6 +261,10 @@ void UserSettingsPage::addMemberCardRows() {
     bioEdit_ = new QPlainTextEdit(this);
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioEdit_->setFixedHeight(72);
+    // Fixed, not the text edit's own Expanding: an edit that may not grow
+    // would otherwise still claim the page's spare height for its box, and
+    // hand it to the counter underneath.
+    bioEdit_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     bioEdit_->setPlainText(currentUser.bio());
     bioCounter_ = new QLabel(this);
     bioCounter_->setObjectName("memberNote");
@@ -258,27 +296,90 @@ void UserSettingsPage::updateBannerPreview() {
         info.bannerHash.clear();
         preview_->setInfo(info);
     }
-    preview_->setBannerOverride(banner_);
+    preview_->setBannerOverride(banner_, bannerGif_);
     removeBannerButton_->setEnabled(!banner_.isNull());
 }
 
 void UserSettingsPage::onChangeBannerClicked() {
-    const QString filePath = QFileDialog::getOpenFileName(this, tr("label.selectBannerTitle"), QString(), tr("label.imagesFilter"));
+    choosePicture(true);
+}
+
+void UserSettingsPage::choosePicture(bool banner) {
+    namespace AP = synapsys::utils::AnimatedPicture;
+    const QString filePath = QFileDialog::getOpenFileName(
+        this, banner ? tr("label.selectBannerTitle") : tr("label.selectProfilePictureTitle"), QString(), tr("label.imagesFilter"));
     if (filePath.isEmpty()) return;
 
-    const QPixmap selected(filePath);
-    if (selected.isNull()) {
+    // Held to the size the Pictures section names before anything reads it.
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
         showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
-    auto* crop = new ImageCropDialog(selected, QSize(kBannerWidth, kBannerHeight));
-    connect(crop, &QDialog::accepted, this, [this, crop] {
-        banner_ = crop->croppedPixmap();
+    if (file.size() > AP::kMaxSourceBytes) {
+        showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.pictureFileTooLarge"));
+        return;
+    }
+    const QByteArray bytes = file.readAll();
+    QPixmap selected;
+    if (!selected.loadFromData(bytes)) {
+        showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        return;
+    }
+    const bool animated = AP::isAnimation(bytes);
+
+    // Cropped on the first frame; an animation then has every frame cropped the same.
+    auto* crop = banner ? new ImageCropDialog(selected, QSize(kBannerWidth, kBannerHeight)) : new ImageCropDialog(selected);
+    connect(crop, &QDialog::accepted, this, [this, crop, bytes, animated, banner] {
+        const QPixmap still = crop->croppedPixmap();
+        if (!animated) {
+            setPicture(banner, still, QByteArray());
+            return;
+        }
+        const QRectF area = crop->sourceRect();
+        const QSize size = banner ? QSize(kBannerWidth, kBannerHeight) : QSize(256, 256);
+        const qint64 limit = banner ? AP::kMaxBannerBytes : AP::kMaxAvatarBytes;
+        preparing_->start(tr("label.preparingPicture"), 150);
+        auto* watcher = new QFutureWatcher<AP::Result>(this);
+        connect(watcher, &QFutureWatcher<AP::Result>::finished, this, [this, watcher, still, banner, limit] {
+            const AP::Result made = watcher->result();
+            watcher->deleteLater();
+            preparing_->stop();
+            const auto megabytes = [](qint64 b) { return QLocale().toString(b / (1024.0 * 1024.0), 'f', 1); };
+            switch (made.error) {
+                case AP::Error::None:
+                    setPicture(banner, still, made.gif);
+                    break;
+                case AP::Error::TooLarge:
+                    showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"),
+                               tr("errorMsg.animatedTooLarge").arg(megabytes(made.bytes), megabytes(limit)));
+                    break;
+                case AP::Error::TooManyFrames:
+                    showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.animatedTooLong"));
+                    break;
+                case AP::Error::Unreadable:
+                    showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+                    break;
+            }
+        });
+        watcher->setFuture(QtConcurrent::run([bytes, area, size, limit] { return AP::make(bytes, area, size, limit); }));
+    });
+    Overlay::open(crop, this);
+}
+
+void UserSettingsPage::setPicture(bool banner, const QPixmap& still, const QByteArray& gif) {
+    if (banner) {
+        banner_ = still;
+        bannerGif_ = gif;
         bannerChanged_ = true;
         bannerCleared_ = false;
         updateBannerPreview();
-    });
-    Overlay::open(crop, this);
+    } else {
+        profilePicture = still;
+        avatarGif_ = gif;
+        avatarChanged_ = true;
+        updateProfilePicturePreview();
+    }
 }
 
 void UserSettingsPage::addDeviceSections() {
@@ -547,34 +648,52 @@ UserSettingsPage::~UserSettingsPage() {
     delete ui;
 }
 
+void UserSettingsPage::onUpdateSucceeded() {
+    const PendingSave saved = pendingSave_;
+    pendingSave_ = PendingSave::None;
+    if (saved == PendingSave::None) return;
+
+    if (saved == PendingSave::Profile) {
+        // The rest is in; the banner held back follows on its own.
+        if (!bannerLater_.isEmpty()) {
+            const QString banner = bannerLater_;
+            bannerLater_.clear();
+            pendingSave_ = PendingSave::Profile;
+            socketManager.sendUpdateProfile(QString::number(currentUser.userId()), QString(), QString(), QString(),
+                                            QString(), QString(), std::nullopt, banner, false, std::nullopt);
+            return;
+        }
+        avatarChanged_ = false;
+        bannerChanged_ = false;
+    }
+
+    QLabel* note = saved == PendingSave::Profile ? profileSaved_ : passwordSaved_;
+    (saved == PendingSave::Profile ? passwordSaved_ : profileSaved_)->hide();
+    note->setText(tr("label.savedNote"));
+    note->show();
+    savedTimer_->start();
+
+    // Changed, so not left in the fields; setText rather than clear(), so
+    // undo has nothing to bring back either.
+    if (saved == PendingSave::Password) {
+        ui->currentPasswordLineEdit->setText(QString());
+        ui->newPasswordLineEdit->setText(QString());
+        ui->confirmPasswordLineEdit->setText(QString());
+    }
+}
+
+void UserSettingsPage::onUpdateFailed() {
+    pendingSave_ = PendingSave::None;
+    bannerLater_.clear();
+}
+
 void UserSettingsPage::onChangePictureButtonClicked() {
-    QString filePath = QFileDialog::getOpenFileName(
-        this,
-        tr("label.selectProfilePictureTitle"),
-        QString(),
-        tr("label.imagesFilter")
-    );
-    if (filePath.isEmpty()) {
-        return;
-    }
-
-    QPixmap selected(filePath);
-    if (selected.isNull()) {
-        showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
-        return;
-    }
-
     // Cancelled, the picture stays whatever it was.
-    auto* crop = new ImageCropDialog(selected);
-    connect(crop, &QDialog::accepted, this, [this, crop] {
-        profilePicture = crop->croppedPixmap();
-        updateProfilePicturePreview();
-    });
-    Overlay::open(crop, this);
+    choosePicture(false);
 }
 
 void UserSettingsPage::updateProfilePicturePreview() {
-    if (preview_) preview_->setAvatarOverride(profilePicture);
+    if (preview_) preview_->setAvatarOverride(profilePicture, avatarGif_);
 }
 
 QString UserSettingsPage::pixmapToBase64(const QPixmap& pixmap) const {
@@ -604,18 +723,34 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
     }
 
     QString userId = QString::number(currentUser.userId());
-    // Send the cropped, in-memory pixmap rather than re-reading the original
-    // file, the original on disk is uncropped and may not even be square.
-    QString base64Image = pixmapToBase64(profilePicture);
+    // Only a picture chosen since the last save: sending the one held again
+    // would make an animated avatar its first frame. A still one goes as
+    // the cropped, in-memory pixmap, not the uncropped file on disk.
+    QString base64Image;
+    if (avatarChanged_)
+        base64Image = avatarGif_.isEmpty() ? pixmapToBase64(profilePicture) : QString::fromLatin1(avatarGif_.toBase64());
 
-    // The banner goes as the PNG it was cropped to; the server bounds it again.
+    // The banner goes as the PNG it was cropped to, or the GIF made of it;
+    // the server bounds it again.
     QString bannerBase64;
     if (bannerChanged_ && !banner_.isNull()) {
-        QByteArray bytes;
-        QBuffer buffer(&bytes);
-        buffer.open(QIODevice::WriteOnly);
-        banner_.save(&buffer, "PNG");
-        bannerBase64 = QString::fromLatin1(bytes.toBase64());
+        if (!bannerGif_.isEmpty()) {
+            bannerBase64 = QString::fromLatin1(bannerGif_.toBase64());
+        } else {
+            QByteArray bytes;
+            QBuffer buffer(&bytes);
+            buffer.open(QIODevice::WriteOnly);
+            banner_.save(&buffer, "PNG");
+            bannerBase64 = QString::fromLatin1(bytes.toBase64());
+        }
+    }
+    // A request carries so much: an animated avatar and banner together go
+    // as two, the banner once the rest is saved.
+    static constexpr qsizetype kOneRequest = 3 * 1024 * 1024;
+    bannerLater_.clear();
+    if (base64Image.size() + bannerBase64.size() > kOneRequest) {
+        bannerLater_ = bannerBase64;
+        bannerBase64.clear();
     }
     const QString bio = bioEdit_->toPlainText().trimmed();
     const std::optional<QString> bioChange = bio != currentUser.bio() ? std::optional<QString>(bio) : std::nullopt;
@@ -623,6 +758,7 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
     const std::optional<QString> statusChange =
         status != currentUser.customStatus() ? std::optional<QString>(status) : std::nullopt;
 
+    pendingSave_ = PendingSave::Profile;
     socketManager.sendUpdateProfile(
         userId,
         username,
@@ -661,6 +797,7 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
 
     QString userId = QString::number(currentUser.userId());
 
+    pendingSave_ = PendingSave::Password;
     socketManager.sendUpdateProfile(
         userId,
         "", currentHash, newHash, "", ""

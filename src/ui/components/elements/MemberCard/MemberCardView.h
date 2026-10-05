@@ -29,6 +29,8 @@ class QWidget;
  * @class MemberCardView
  * @brief Paints one member's card from the roster's data, or from overrides.
  */
+class PictureMovie;
+
 class MemberCardView : public QFrame {
     Q_OBJECT
 public:
@@ -74,14 +76,16 @@ public:
     /**
      * @brief Shows a banner picture instead of the one named by the hash.
      * @param banner The picture; null to go back to the hash, or to none.
+     * @param gif The animation it is the first frame of, played instead; empty for none.
      */
-    void setBannerOverride(const QPixmap& banner);
+    void setBannerOverride(const QPixmap& banner, const QByteArray& gif = {});
 
     /**
      * @brief Shows an avatar picture instead of the one in the info.
      * @param avatar The picture; null to go back to the info's.
+     * @param gif The animation it is the first frame of, played instead; empty for none.
      */
-    void setAvatarOverride(const QPixmap& avatar);
+    void setAvatarOverride(const QPixmap& avatar, const QByteArray& gif = {});
 
     /**
      * @brief Changes the name shown, for a preview of a rename.
@@ -129,6 +133,12 @@ protected:
     /** @brief Paints the banner, the avatar over it and the status bubble. */
     void paintEvent(QPaintEvent* event) override;
 
+    /** @brief Plays the card's animations while it is on screen, and only then. */
+    void showEvent(QShowEvent* event) override;
+
+    /** @brief Pauses them. */
+    void hideEvent(QHideEvent* event) override;
+
 private:
     /** @brief The login. */
     synapsys::session::ClientSession* session_;
@@ -144,6 +154,16 @@ private:
 
     /** @brief An avatar shown in place of the info's; see setAvatarOverride(). */
     QPixmap avatarOverride_;
+
+    /** @brief The animations given with the overrides, kept to play again after a refresh. */
+    QByteArray bannerOverrideGif_;
+
+    /** @brief The banner and the override avatar playing, while the card shows; null when still. */
+    PictureMovie* bannerMovie_ = nullptr;
+    PictureMovie* avatarMovie_ = nullptr;
+
+    /** @brief Replaces a movie with one of @p gif, if it plays; null otherwise. */
+    void replaceMovie(PictureMovie*& movie, const QByteArray& gif);
 
     /** @brief Whether the buttons may show; see setActionsEnabled(). */
     bool actionsEnabled_ = true;

@@ -53,6 +53,18 @@ void ServerSettingsPage::setServerName(const QString& serverName) {
     setHeadingText(heading_, serverName);
 }
 
+void ServerSettingsPage::showSection(Section section) {
+    int index = -1;
+    switch (section) {
+        case Section::Channels: index = channelsSection_; break;
+        case Section::Roles:    index = rolesSection_;    break;
+        case Section::Members:  index = membersSection_;  break;
+        case Section::Invites:  index = invitesSection_;  break;
+        case Section::AuditLog: index = auditLogSection_; break;
+    }
+    if (index >= 0 && isSectionVisible(index)) setCurrentSection(index);
+}
+
 bool ServerSettingsPage::canClose() {
     if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges())) return true;
     synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {

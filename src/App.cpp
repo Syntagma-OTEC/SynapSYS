@@ -2,6 +2,8 @@
 #include "src/ui/DialogFitter.h"
 #include "src/ui/RoundedPopups.h"
 
+#include <QIcon>
+
 App::App(int &argc, char **argv)
     : QApplication(argc, argv),
     translationManager_(this),
@@ -26,7 +28,14 @@ App::App(int &argc, char **argv)
 int App::run() {
     themeManager_.initialize();
 
-    setWindowIcon(QIcon(":/style/assets/icon.png"));
+    // Every size the desktop may ask for, so the taskbar, the tray and a
+    // notification each take one near their own instead of scaling the
+    // full-size artwork down.
+    QIcon icon;
+    for (const char* size : { "32", "48", "64", "128", "256" })
+        icon.addFile(QStringLiteral(":/appicon/%1.png").arg(QLatin1String(size)));
+    icon.addFile(QStringLiteral(":/style/assets/icon.png"));
+    setWindowIcon(icon);
     initializeUiFont(":/style/assets/fonts/IBMPlexSansCondensed-Regular.ttf");
 
     translationManager_.initialize();

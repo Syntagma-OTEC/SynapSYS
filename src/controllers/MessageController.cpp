@@ -216,6 +216,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // A reconnect is a fresh session: anything asked for on the
                 // old socket was never answered and has to be askable again.
                 requestedAvatars.clear();
+                deferredAsks_.clear();
                 lastUserList = QJsonObject();
                 passwordChangeRequired_ = user.mustChangePassword();
 
@@ -364,6 +365,11 @@ void MessageController::handleMessageDeleteBroadcast(const QJsonObject& obj) {
 }
 
 void MessageController::handleChannelHistory(const QJsonObject& obj) {
+    if (obj.contains("error")) {
+        qWarning() << "Channel history refused:" << obj["error"].toString();
+        emit channelHistoryFailed(obj["channelId"].toString());
+        return;
+    }
     if (!obj.contains("channelId") || !obj.contains("messages") || !obj["messages"].isArray()) {
         qWarning() << "Invalid channel history response";
         return;
@@ -514,6 +520,17 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
     if (stored && !lastUserList.isEmpty())
         emitResolvedUserList();
     if (stored) emit imagesStored();
+
+    // Put off for the next request, and so asked for again.
+    static constexpr int kMaxDeferredAsks = 3;
+    QStringList again;
+    for (const QJsonValue& v : obj["deferred"].toArray()) {
+        const QString hash = v.toString();
+        if (!requestedAvatars.contains(hash) || !AvatarStore::instance().get(hash).isEmpty()) continue;
+        if (++deferredAsks_[hash] > kMaxDeferredAsks) continue;
+        again << hash;
+    }
+    if (!again.isEmpty()) emit avatarsNeeded(again);
 }
 
 void MessageController::handleChannelResponse(const QJsonObject& obj) {

@@ -1,6 +1,7 @@
 #include "UsersTreeView.h"
 
 #include "src/ui/components/delegates/UsersItemDelegate.h"
+#include "src/utils/AvatarCache.h"
 
 UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
     setRootIsDecorated(false);
@@ -10,6 +11,9 @@ UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
     setSelectionMode(QAbstractItemView::NoSelection);
     setMouseTracking(true);
     setItemDelegate(new UsersItemDelegate(this));
+    // Animated avatars come from AvatarCache, decoded off the paint thread and played there.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this](const QString&) { viewport()->update(); });
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, viewport(), qOverload<>(&QWidget::update));
     setExpandsOnDoubleClick(false);
 
     // A click on a member opens their card; the categories only fold.

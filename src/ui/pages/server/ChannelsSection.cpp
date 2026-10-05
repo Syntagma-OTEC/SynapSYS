@@ -35,6 +35,8 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     copyModelStructure(sourceModel, workingModel);
 
     ui->tree->setModel(workingModel);
+    // The row being edited is marked, whichever kind it is.
+    ui->tree->setHighlightsCurrent(true);
     ui->tree->setHeaderHidden(true);
     ui->tree->setIndentation(0);
     ui->tree->expandAll();

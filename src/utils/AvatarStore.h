@@ -67,10 +67,10 @@ namespace synapsys::utils {
         /**
          * @brief The largest image taken, as base64.
          *
-         * The banner's limit on the server (768 KiB of base64), the larger of
-         * the two kinds of picture that come through here; an avatar's is 256 KiB.
+         * An animated banner's limit on the server (2 MiB of GIF), the largest
+         * of the pictures that come through here; still ones are far smaller.
          */
-        static constexpr qsizetype kMaxEntryBase64 = 768 * 1024;
+        static constexpr qsizetype kMaxEntryBase64 = (2 * 1024 * 1024 + 2) / 3 * 4;
 
         /**
          * @brief Which of these hashes this store cannot answer.

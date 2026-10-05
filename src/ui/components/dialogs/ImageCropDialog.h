@@ -69,6 +69,16 @@ public:
     QPixmap croppedImage(const QSize& outputSize) const;
 
     /**
+     * @brief The part of the source image the viewport shows, in its own pixels.
+     *
+     * What croppedImage() draws from, for applying the same crop to images
+     * the canvas never showed, as every frame of an animation after its first.
+     *
+     * @return The rectangle; empty with no image.
+     */
+    QRectF sourceRect() const;
+
+    /**
      * @brief The canvas's fixed size.
      * @return A square of the viewport's edge length.
      */
@@ -203,6 +213,9 @@ public:
      * @return The pixmap, only meaningful if the dialog was accepted.
      */
     QPixmap croppedPixmap() const;
+
+    /** @return The chosen part of the image, in its own pixels; see CropCanvas::sourceRect(). */
+    QRectF sourceRect() const;
 
 private:
     /** @brief The pannable, zoomable image. */

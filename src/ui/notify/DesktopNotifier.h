@@ -75,6 +75,19 @@ namespace synapsys::ui {
         /** @brief The key of the last balloon shown, since a balloon click carries none. */
         QString lastTrayKey_;
 
+        /**
+         * @brief The icon a notification names, as a file:// URI.
+         *
+         * The small one, written once to the cache folder: a name looked up
+         * in the icon theme may resolve to the largest size there is, which
+         * some notification services show as it is. The theme name if the
+         * file cannot be written.
+         */
+        QString appIcon();
+
+        /** @brief What appIcon() settled on, once it has. */
+        QString appIcon_;
+
         /** @brief Shows it through the freedesktop service. */
         void notifyDbus(const QString& key, const QString& title, const QString& body);
 

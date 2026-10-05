@@ -136,6 +136,7 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
         list_->viewport()->update();
         refreshDetail();
     });
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, list_->viewport(), qOverload<>(&QWidget::update));
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, &MembersSection::refreshDetail);
     // A role taken away, or a role changed under us, changes what is offered.
     connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &MembersSection::refreshDetail);
