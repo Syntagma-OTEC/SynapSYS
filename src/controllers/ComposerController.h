@@ -111,6 +111,12 @@ public:
      */
     void setCardStarter(std::function<void(const QString& kind, quint64 channelId)> start) { cardStarter_ = std::move(start); }
 
+    /**
+     * @brief Text as typed, made ready to send where this composer writes: mentions of
+     *        people, roles and channels, and the server's emoji, turned into their tokens.
+     */
+    QString encodeOutgoing(const QString& typed) const;
+
 public slots:
     /** @brief Sends, or commits an edit of, whatever is in the composer. */
     void sendMessage();

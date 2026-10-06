@@ -1,4 +1,5 @@
 #include "NotificationController.h"
+#include "src/controllers/AnnouncementController.h"
 #include "src/utils/CardText.h"
 
 #include "src/controllers/MessageController.h"
@@ -48,7 +49,9 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     const quint64 me = static_cast<quint64>(session_->user().userId());
     if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
 
-    plaintext = messageController_->decryptForDisplay(message).content();
+    const model::Message opened = messageController_->decryptForDisplay(message);
+    // A post mentions whoever its body does.
+    plaintext = message.kind() == synapsys::model::posts::kPost ? synapsys::utils::cards::postOf(opened).body : opened.content();
     if (MessageMarkup::replyPing(plaintext) == me) return Reason::Reply;
     if (MessageMarkup::mentions(plaintext, me))    return Reason::Mention;
 
@@ -78,6 +81,22 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     QString plaintext;
     quint64 roleId = 0;
     const Reason reason = reasonFor(message, plaintext, roleId);
+    // A post tells of itself as this device was asked for its channel: every one, when it mentions, or never.
+    const bool post = message.kind() == synapsys::model::posts::kPost && !message.deleted();
+    if (post) {
+        const auto notify = AnnouncementController::notifyFor(message.channelId());
+        if (notify == AnnouncementController::Notify::Off) return;
+        if (notify == AnnouncementController::Notify::Mentions && reason == Reason::None) return;
+        if (message.userId() == static_cast<quint64>(session_->user().userId())) return;
+        UiMessageModel* model = uiController_->getMessageModel();
+        const QString channel = model->nameForChannelId(message.channelId().toULongLong());
+        const QString shown = Prefs::showText() ? synapsys::utils::cards::postOf(messageController_->decryptForDisplay(message)).title
+                                                : QString();
+        notifier_->notify(kChannelKey + message.channelId(),
+                          QCoreApplication::translate("NotificationController", "label.notificationNewPost").arg(channel),
+                          shown.isEmpty() ? QCoreApplication::translate("NotificationController", "label.notificationPostBody") : shown);
+        return;
+    }
     if (reason == Reason::None) return;
 
     UiMessageModel* model = uiController_->getMessageModel();

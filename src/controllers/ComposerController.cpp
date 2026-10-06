@@ -4,6 +4,9 @@
 #include "ComposerAttachments.h"
 #include <QUrl>
 #include <QMenu>
+#include <QPainter>
+#include <QSvgRenderer>
+#include "src/theme/ThemeColors.h"
 #include <QTimer>
 #include "src/utils/LinkPreviewPrefs.h"
 #include "src/network/LinkPreviewFetcher.h"
@@ -104,24 +107,51 @@ void ComposerController::pickAttachments() {
     input_->setFocus();
 }
 
+namespace {
+    /** @return An icon of the client's, painted in the theme's muted text colour, as menus show them. */
+    QIcon menuIcon(const QString& svg, qreal ratio) {
+        constexpr int kEdge = 20;
+        QPixmap pm(QSize(kEdge, kEdge) * ratio);
+        pm.fill(Qt::transparent);
+        {
+            QPainter p(&pm);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            QSvgRenderer renderer(svg);
+            renderer.render(&p, QRectF(0, 0, pm.width(), pm.height()));
+            // The files ship their own grey; painted over so the glyph follows the theme.
+            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            p.fillRect(pm.rect(), synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")));
+        }
+        pm.setDevicePixelRatio(ratio);
+        return QIcon(pm);
+    }
+}
+
 void ComposerController::attachClicked() {
     // Where this composer may write in a channel that holds messages, or a thread of one.
-    const bool writes = inChannel() && synapsys::model::holdsMessages(session_->channelType(channelId()))
-                     && session_->canIn(channelId(), synapsys::model::SendMessages);
+    const bool writes = inChannel() && session_->canIn(channelId(), synapsys::model::SendMessages)
+                     && (session_->threadParent(channelId()) != 0 || synapsys::model::takesChat(session_->channelType(channelId())));
     // Threads branch off a channel's own list, not off a thread.
     const bool threads = writes && main_ && threadStarter_ && session_->threadParent(channelId()) == 0;
     const bool cards = writes && cardStarter_;
     if (!threads && !cards) { pickAttachments(); return; }
     QMenu menu(input_);
-    menu.addAction(QCoreApplication::translate("ComposerController", "menu.uploadFile"), this, &ComposerController::pickAttachments);
+    menu.setObjectName(QStringLiteral("composerMenu"));
+    const qreal ratio = input_->devicePixelRatioF();
+    menu.addAction(menuIcon(QStringLiteral(":/icons/assets/upload.svg"), ratio),
+                   QCoreApplication::translate("ComposerController", "menu.uploadFile"), this, &ComposerController::pickAttachments);
     if (cards) {
         const quint64 where = channelId();
-        menu.addAction(QCoreApplication::translate("ComposerController", "menu.createPoll"), this,
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/poll.svg"), ratio),
+                       QCoreApplication::translate("ComposerController", "menu.createPoll"), this,
                        [this, where] { cardStarter_(synapsys::model::cards::kPoll, where); });
-        menu.addAction(QCoreApplication::translate("ComposerController", "menu.createForm"), this,
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/form.svg"), ratio),
+                       QCoreApplication::translate("ComposerController", "menu.createForm"), this,
                        [this, where] { cardStarter_(synapsys::model::cards::kForm, where); });
     }
-    if (threads) menu.addAction(QCoreApplication::translate("ComposerController", "menu.startThread"), this, [this] { threadStarter_(); });
+    if (threads)
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/thread.svg"), ratio),
+                       QCoreApplication::translate("ComposerController", "menu.startThread"), this, [this] { threadStarter_(); });
     QWidget* anchor = input_->attachButton();
     // Above the button, as the composer sits at the foot of the window.
     const QPoint at = anchor->mapToGlobal(QPoint(0, 0)) - QPoint(0, menu.sizeHint().height() + 4);
@@ -372,6 +402,10 @@ QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
         if (r.mentionable || any) out.append({ r.name, r.id });
     }
     return out;
+}
+
+QString ComposerController::encodeOutgoing(const QString& typed) const {
+    return composeOutgoing(typed, QString(), 0, {}, {}, {});
 }
 
 QString ComposerController::composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,

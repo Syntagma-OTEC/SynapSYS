@@ -37,6 +37,8 @@
 #include "src/controllers/ReactionController.h"
 #include "src/controllers/ThreadController.h"
 #include "src/controllers/CardController.h"
+#include "src/controllers/AnnouncementController.h"
+#include "src/controllers/RulesController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -213,6 +215,10 @@ private:
 
     /** @brief Polls and forms, in the channel's list and the open thread's. */
     CardController*       cardController_       = nullptr;
+
+    /** @brief Announcements channels and the rules. */
+    AnnouncementController* announcementController_ = nullptr;
+    RulesController*        rulesController_        = nullptr;
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */
     network::AttachmentTransfer* attachmentTransfer_ = nullptr;

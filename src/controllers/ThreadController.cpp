@@ -146,7 +146,8 @@ void ThreadController::connectSignals() {
         }
         if (!list_ || !list_->isVisible() || channelId != listChannel_) return;
         if (offset == 0) {
-            list_->setThreads(entries, more, session_->canIn(channelId.toULongLong(), model::SendMessages));
+            list_->setThreads(entries, more, session_->canIn(channelId.toULongLong(), model::SendMessages)
+                                             && model::takesChat(session_->channelType(channelId.toULongLong())));
         } else if (listPageAsked_) {
             list_->appendThreads(entries, more);
         }
@@ -286,6 +287,7 @@ void ThreadController::connectSignals() {
         placeChanged();
         applyPermissions();
     });
+    connect(session_, &session::ClientSession::rulesChanged, this, &ThreadController::applyPermissions);
     connect(session_, &session::ClientSession::userChanged, this, [this](const synapsys::model::User& user) {
         delegate_->setCurrentUsername(user.username());
         panel_->view()->viewport()->update();
@@ -490,8 +492,12 @@ void ThreadController::applyPermissions() {
     }
     const bool write = session_->canIn(channel, model::SendMessages);
     panel_->input()->setEnabled(write);
-    panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController",
-        write ? "placeholder.threadInput.text" : "placeholder.messageInputReadOnly.text"));
+    if (!write && session_->mustAgreeToRules())
+        panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
+            .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
+    else
+        panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController",
+            write ? "placeholder.threadInput.text" : "placeholder.messageInputReadOnly.text"));
     panel_->input()->setAttachmentsEnabled(write && session_->canIn(channel, model::AttachFiles));
     delegate_->setCanManageMessages(session_->canIn(channel, model::ManageMessages));
     delegate_->setDmContext(false);
@@ -561,6 +567,19 @@ void ThreadController::startFromMessage(const QModelIndex& index) {
         [model](quint64 id) { return model->nameForChannelId(id); },
         [model](quint64 id) { return model->nameForRoleId(id); });
     askAndStart(messageId, cleanThreadName(excerpt));
+}
+
+void ThreadController::commentOn(const QModelIndex& index) {
+    if (!index.isValid() || index.model() != uiController_->getMessageModel()) return;
+    const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
+    if (!thread.isEmpty()) { open(thread); return; }
+    const quint64 channel = session_->currentChannelId();
+    if (channel == 0 || !session_->canIn(channel, model::SendMessages)) return;
+    const QString title = cleanThreadName(index.data(UiMessageModel::PostTitleRole).toString());
+    // Started, it opens by itself once the server says so.
+    send(MAGIC_THREAD_CREATE, QJsonObject{ {"channelId", QString::number(channel)},
+                                           {"name", title.isEmpty() ? text("label.commentsName") : title},
+                                           {"messageId", index.data(UiMessageModel::MessageIdRole).toString()} });
 }
 
 void ThreadController::startNew() {

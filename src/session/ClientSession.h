@@ -271,6 +271,30 @@ public:
     /** @brief Records the kind of each channel, as the tree said. */
     void setChannelTypes(const QHash<quint64, model::ChannelType>& types) { channelTypes_ = types; }
 
+    /** @brief Where the server's rules stand, and this account with them. */
+    struct RulesState {
+        quint64 channel = 0;   ///< The rules channel; 0 for none.
+        int     version = 0;   ///< The current version; 0 while nothing is saved.
+        int     required = 0;  ///< The version members must have agreed to; 0 for none.
+        int     agreed = 0;    ///< The version this account last agreed to.
+    };
+
+    /** @return Where the rules stand. */
+    const RulesState& rules() const { return rules_; }
+
+    /** @brief Records where the rules stand, and emits rulesChanged(). */
+    void setRules(const RulesState& state) { rules_ = state; emit rulesChanged(); }
+
+    /**
+     * @return Whether this account writes nowhere until it agrees to the rules, as the server holds it:
+     *         there is a version to agree to that it can read and has not agreed to, and it neither
+     *         owns the server nor manages its channels.
+     */
+    bool mustAgreeToRules() const {
+        return rules_.required > 0 && rules_.agreed < rules_.required && !isOwner() && !can(model::ManageChannels)
+            && model::hasPermission(channelPermissions(rules_.channel), model::ViewChannel);
+    }
+
     /** @return The channel a thread belongs to; 0 for a channel, or for a thread not known. */
     quint64 threadParent(quint64 threadId) const { return threadParents_.value(threadId, 0); }
 
@@ -447,6 +471,9 @@ signals:
     /** @brief What the account may do, server-wide or per channel, may have changed. */
     void permissionsChanged();
 
+    /** @brief Where the rules stand changed; see rules(). */
+    void rulesChanged();
+
     /** @brief The server's limits changed: at login, or an administrator changed one. */
     void limitsChanged();
 
@@ -502,6 +529,9 @@ private:
 
     /** @brief The channel of each thread known; see noteThread(). */
     QHash<quint64, quint64> threadParents_;
+
+    /** @brief See rules(). */
+    RulesState rules_;
 
     /** @brief Overwrites per channel and category, from the tree. */
     QHash<QString, QVector<model::Overwrite>> overwrites_;

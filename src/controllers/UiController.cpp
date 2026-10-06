@@ -33,6 +33,7 @@
 #include "src/ui/pages/server/RolesSection.h"
 #include <QCheckBox>
 #include <QClipboard>
+#include <QCursor>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QDesktopServices>
@@ -51,6 +52,23 @@
 #include "src/theme/WallpaperSurface.h"
 
 using synapsys::controller::UiController;
+
+namespace {
+    /**
+     * @brief Points the list's hover at the message under @p pos: none over the
+     * welcome or a day's line, which share the row of the message under them.
+     */
+    void hoverAt(QListView* view, const QPoint& pos) {
+        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+        QModelIndex under = view->indexAt(pos);
+        if (under.isValid() && !delegate->isOnMessage(view->visualRect(under), under, pos)) under = QModelIndex();
+        const QModelIndex previous = delegate->hoveredIndex();
+        if (under == previous) return;
+        delegate->setHoveredIndex(under);
+        if (previous.isValid()) view->viewport()->update(view->visualRect(previous));
+        if (under.isValid()) view->viewport()->update(view->visualRect(under));
+    }
+}
 using synapsys::theme::ThemeInfo;
 using synapsys::i18n::LanguageInfo;
 
@@ -90,16 +108,9 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     connect(view, &QListView::customContextMenuRequested,
             this, [this, view](const QPoint& pos) { onMessageContextMenu(view, pos); });
 
-    connect(view, &QListView::entered,
-    view, [view](const QModelIndex& index) {
-        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
-        const QModelIndex previous = delegate->hoveredIndex();
-        delegate->setHoveredIndex(index);
-
-        if (previous.isValid())
-            view->viewport()->update(view->visualRect(previous));
-        if (index.isValid())
-            view->viewport()->update(view->visualRect(index));
+    // Where the pointer is, not just which row: the row's welcome and day line are not the message.
+    connect(view, &QListView::entered, view, [view](const QModelIndex&) {
+        hoverAt(view, view->viewport()->mapFromGlobal(QCursor::pos()));
     });
 
     // Choosing messages to delete or move together is the channel's list's alone.
@@ -515,7 +526,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
         const bool inDm = list->main && session_ && !session_->currentDmPeerId().isEmpty();
 
-        if (!deleted && !divider && list->composer && list->composer->isEnabled())
+        if (!deleted && !divider && list->composer && list->composer->isEnabled() && list->composer->isVisible())
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.replyMessage.text"),
                 [=]{ emit replyMessageRequested(index); }
@@ -531,11 +542,16 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
 
         // A card's words stay as they were answered on; it can be closed, and a form's answers read.
         const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
-        if (!deleted && !divider && isOwn && card.isEmpty())
+        const bool post = index.data(UiMessageModel::PostTitleRole).isValid();
+        if (!deleted && !divider && isOwn && card.isEmpty() && !post)
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
                 [=]{ emit editMessageRequested(index); }
             );
+        // A post is changed in the dialog it was written in.
+        if (!deleted && isOwn && post)
+            menu.addAction(QCoreApplication::translate("UiController", "contextAction.editPost.text"),
+                           [=]{ emit postEditRequested(index); });
         if (!card.isEmpty() && (isOwn || manages)) {
             const bool poll = card["kind"].toString() == synapsys::model::cards::kPoll;
             if (poll == false)
@@ -753,9 +769,11 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
         // The hover actions light up individually, which needs the pointer's
         // position and not just which row it is over.
         if (event->type() == QEvent::MouseMove) {
-            const QModelIndex hovered = delegate->hoveredIndex();
             const QPoint pos = static_cast<QMouseEvent*>(event)->pos();
             delegate->setHoveredPos(pos);
+            // Within a row too: from its welcome down onto its message, and back.
+            hoverAt(view, pos);
+            const QModelIndex hovered = delegate->hoveredIndex();
 
             const QModelIndex under = view->indexAt(pos);
             const bool clickable = under.isValid()

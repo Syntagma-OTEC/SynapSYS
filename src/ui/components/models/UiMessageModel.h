@@ -74,7 +74,9 @@ public:
         StickerRole,                        ///< The server sticker it is, as its id; 0 for any other message.
         ThreadIdRole,                       ///< The thread started from it; empty for none.
         ThreadChipRole,                     ///< Changes when what its thread's chip says does: for repainting, no data of its own.
-        CardRole                            ///< A poll or a form, as a QJsonObject {kind, words, state}; empty for any other message.
+        CardRole,                           ///< A poll or a form, as a QJsonObject {kind, words, state}; empty for any other message.
+        PostTitleRole,                      ///< A post's title; invalid for any other message. Its body is BodyRole.
+        PostCoverRole                       ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
     };
 
     /**

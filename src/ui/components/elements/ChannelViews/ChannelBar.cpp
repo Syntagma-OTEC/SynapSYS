@@ -4,7 +4,9 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 
+#include <QHBoxLayout>
 #include <QPainter>
+#include <QPushButton>
 
 #include <algorithm>
 
@@ -19,6 +21,14 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     // Framed like the panels around it, so a wallpaper shows through it the same way.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    auto* row = new QHBoxLayout(this);
+    row->setContentsMargins(kPad, 0, 8, 0);
+    row->addStretch(1);
+    action_ = new QPushButton(this);
+    action_->setObjectName(QStringLiteral("channelBarAction"));
+    action_->setCursor(Qt::PointingHandCursor);
+    action_->hide();
+    row->addWidget(action_, 0, Qt::AlignVCenter);
 }
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
@@ -72,6 +82,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const QFontMetrics fm(nameFont);
     p.setFont(nameFont);
     p.setPen(palette().text().color());
-    const int width = std::max(0, this->width() - x - kPad);
+    // Clear of the action button at the right end.
+    const int right = action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
+    const int width = std::max(0, right - x);
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(name_, Qt::ElideRight, width));
 }

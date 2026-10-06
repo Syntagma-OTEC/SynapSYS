@@ -340,6 +340,13 @@ void AppController::connectSignals() {
     auto startCard = [this](const QString& kind, quint64 channelId) { cardController_->start(kind, channelId); };
     composerController_->setCardStarter(startCard);
     threadComposer_->setCardStarter(startCard);
+    announcementController_ = new AnnouncementController(uiController->chatPage(), uiController, messageController, socketManager,
+                                                         session_, channelController_, threadController_, composerController_,
+                                                         attachmentTransfer_, prompts_, this);
+    announcementController_->connectSignals();
+    rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                           prompts_, this);
+    rulesController_->connectSignals();
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
     // Reactions in the thread go the same way as in its channel.
     auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());

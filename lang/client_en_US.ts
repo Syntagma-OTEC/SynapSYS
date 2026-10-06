@@ -173,6 +173,10 @@ New Identity: %3</translation>
             <source>placeholder.threadInput.text</source>
             <translation>Reply in the thread...</translation>
         </message>
+        <message>
+            <source>placeholder.rulesFirst.text</source>
+            <translation>Agree to the rules in #%1 before you write</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -278,6 +282,10 @@ New Identity: %3</translation>
         <message>
             <source>messageBox.channelSaveFailed.body</source>
             <translation>The server did not take every change. The list now shows the channels as the server has them; make any change that is missing again.</translation>
+        </message>
+        <message>
+            <source>label.rulesChannelExists</source>
+            <translation>This server already has a rules channel.</translation>
         </message>
     </context>
     <context>
@@ -1520,6 +1528,22 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.answerTooLong.error</source>
             <translation>An answer is too long.</translation>
         </message>
+        <message>
+            <source>messageBox.rulesNotAgreed.error</source>
+            <translation>Agree to the server&apos;s rules first.</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesChanged.error</source>
+            <translation>The rules changed meanwhile. Read them again and agree.</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesExists.error</source>
+            <translation>This server already has a rules channel.</translation>
+        </message>
+        <message>
+            <source>messageBox.noRules.error</source>
+            <translation>This server has no rules.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2054,6 +2078,10 @@ Open it in your mail app?</translation>
             <source>contextAction.closeForm.text</source>
             <translation>Close form</translation>
         </message>
+        <message>
+            <source>contextAction.editPost.text</source>
+            <translation>Edit post</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2304,6 +2332,18 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.votedMany</source>
             <translation>%1 and %2 more</translation>
+        </message>
+        <message>
+            <source>button.readAll</source>
+            <translation>Read all</translation>
+        </message>
+        <message>
+            <source>label.postComment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>label.postComments</source>
+            <translation>Comments: %1</translation>
         </message>
     </context>
     <context>
@@ -3033,6 +3073,14 @@ Open it in your mail app?</translation>
             <source>label.notificationRole</source>
             <translation>Mentioned @%1</translation>
         </message>
+        <message>
+            <source>label.notificationNewPost</source>
+            <translation>New post in #%1</translation>
+        </message>
+        <message>
+            <source>label.notificationPostBody</source>
+            <translation>A new post</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -3745,6 +3793,26 @@ Open it in your mail app?</translation>
             <source>audit.message.card_close</source>
             <translation>%1 closed a poll or form in %2</translation>
         </message>
+        <message>
+            <source>audit.channel.rules</source>
+            <translation>%1 changed the rules in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.rulesVersion</source>
+            <translation>Version %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.rulesAskedAgain</source>
+            <translation>Everyone was asked to agree again</translation>
+        </message>
+        <message>
+            <source>audit.type.announcements</source>
+            <translation>Announcements</translation>
+        </message>
+        <message>
+            <source>audit.type.rules</source>
+            <translation>Rules</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4349,6 +4417,22 @@ Open it in your mail app?</translation>
             <source>label.typeStreamingDescription</source>
             <translation>A placeholder until streaming arrives</translation>
         </message>
+        <message>
+            <source>label.typeAnnouncements</source>
+            <translation>Announcements</translation>
+        </message>
+        <message>
+            <source>label.typeAnnouncementsDescription</source>
+            <translation>Posts from chosen roles, with comments</translation>
+        </message>
+        <message>
+            <source>label.typeRules</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>label.typeRulesDescription</source>
+            <translation>The rules members agree to</translation>
+        </message>
     </context>
     <context>
         <name>ThreadPanel</name>
@@ -4442,6 +4526,10 @@ Open it in your mail app?</translation>
             <source>menu.deleteThread</source>
             <translation>Delete thread</translation>
         </message>
+        <message>
+            <source>label.commentsName</source>
+            <translation>Comments</translation>
+        </message>
     </context>
     <context>
         <name>CardText</name>
@@ -4452,6 +4540,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.formSummary</source>
             <translation>Form: %1</translation>
+        </message>
+        <message>
+            <source>label.postSummary</source>
+            <translation>Post: %1</translation>
         </message>
     </context>
     <context>
@@ -4702,6 +4794,257 @@ Open it in your mail app?</translation>
         <message>
             <source>label.noAnswer</source>
             <translation>No answer</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesView</name>
+        <message>
+            <source>label.rulesLoading</source>
+            <translation>Loading the rules…</translation>
+        </message>
+        <message>
+            <source>label.noRulesTitle</source>
+            <translation>No rules yet</translation>
+        </message>
+        <message>
+            <source>label.noRulesHintEditor</source>
+            <translation>Write them with “Edit rules” above.</translation>
+        </message>
+        <message>
+            <source>label.noRulesHint</source>
+            <translation>Nobody has written the rules yet.</translation>
+        </message>
+        <message>
+            <source>label.rulesUntitled</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>label.rulesVersion</source>
+            <translation>Version %1 · changed by %2 · %3</translation>
+        </message>
+        <message>
+            <source>button.agreeToRules</source>
+            <translation>I agree</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreeNeeded</source>
+            <translation>Agree to these rules to write in this server.</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreed</source>
+            <translation>You agreed to version %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesEditorDialog</name>
+        <message>
+            <source>dialog.rules.title</source>
+            <translation>Edit rules</translation>
+        </message>
+        <message>
+            <source>label.rulesTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.rulesTitle</source>
+            <translation>Server rules</translation>
+        </message>
+        <message>
+            <source>label.rulesIntro</source>
+            <translation>Introduction</translation>
+        </message>
+        <message>
+            <source>placeholder.rulesIntro</source>
+            <translation>A few words before the rules (optional)</translation>
+        </message>
+        <message>
+            <source>label.rulesList</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>button.addRule</source>
+            <translation>Add rule</translation>
+        </message>
+        <message>
+            <source>label.askAgain</source>
+            <translation>Ask everyone to agree again</translation>
+        </message>
+        <message>
+            <source>button.saveRules</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>placeholder.ruleTitle</source>
+            <translation>Rule</translation>
+        </message>
+        <message>
+            <source>placeholder.ruleText</source>
+            <translation>What it means (optional)</translation>
+        </message>
+        <message>
+            <source>tooltip.moveUp</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>tooltip.moveDown</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>tooltip.removeRule</source>
+            <translation>Remove rule</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesController</name>
+        <message>
+            <source>button.editRules</source>
+            <translation>Edit rules</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesFailed.title</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesTooLong.body</source>
+            <translation>The rules are too long. Shorten them and try again.</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreedHeading</source>
+            <translation>Agreed</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreedCount</source>
+            <translation>%1 of %2 members agreed to this version</translation>
+        </message>
+        <message>
+            <source>label.rulesNoAgreement</source>
+            <translation>Nobody has been asked to agree yet.</translation>
+        </message>
+        <message>
+            <source>label.rulesHistoryHeading</source>
+            <translation>Changes</translation>
+        </message>
+        <message>
+            <source>label.rulesChange</source>
+            <translation>Version %1 · %2 · %3</translation>
+        </message>
+        <message>
+            <source>label.rulesAskedAgain</source>
+            <translation>Everyone asked to agree again</translation>
+        </message>
+        <message>
+            <source>label.rulesMinorChange</source>
+            <translation>Small change, no new agreement</translation>
+        </message>
+    </context>
+    <context>
+        <name>AnnouncementController</name>
+        <message>
+            <source>button.newPost</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>messageBox.postFailed.title</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>label.whoCanPost</source>
+            <translation>Who can post</translation>
+        </message>
+        <message>
+            <source>label.everyoneCanPost</source>
+            <translation>Everyone</translation>
+        </message>
+        <message>
+            <source>label.nobodyCanPost</source>
+            <translation>Only the owner and administrators</translation>
+        </message>
+        <message>
+            <source>label.postNotifications</source>
+            <translation>New posts on this device</translation>
+        </message>
+        <message>
+            <source>label.notifyAll</source>
+            <translation>Every post</translation>
+        </message>
+        <message>
+            <source>label.notifyMentions</source>
+            <translation>Only mentions</translation>
+        </message>
+        <message>
+            <source>label.notifyOff</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.postArchive</source>
+            <translation>Archive</translation>
+        </message>
+        <message>
+            <source>label.noPostsYet</source>
+            <translation>No posts yet</translation>
+        </message>
+        <message>
+            <source>label.archiveMonth</source>
+            <translation>%1 (%2)</translation>
+        </message>
+    </context>
+    <context>
+        <name>PostDialog</name>
+        <message>
+            <source>dialog.newPost.title</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>dialog.editPost.title</source>
+            <translation>Edit post</translation>
+        </message>
+        <message>
+            <source>label.postTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.postTitle</source>
+            <translation>What it is about</translation>
+        </message>
+        <message>
+            <source>label.postBody</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>placeholder.postBody</source>
+            <translation>Write the post. Markdown and mentions work as in messages.</translation>
+        </message>
+        <message>
+            <source>label.postCover</source>
+            <translation>Cover picture</translation>
+        </message>
+        <message>
+            <source>button.pickCover</source>
+            <translation>Choose picture…</translation>
+        </message>
+        <message>
+            <source>button.dropCover</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>dialog.pickCover.title</source>
+            <translation>Choose a cover picture</translation>
+        </message>
+        <message>
+            <source>button.savePost</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.publishPost</source>
+            <translation>Publish</translation>
+        </message>
+        <message>
+            <source>label.coverKept</source>
+            <translation>The post keeps its cover picture.</translation>
+        </message>
+        <message>
+            <source>label.noCover</source>
+            <translation>No cover picture</translation>
         </message>
     </context>
 </TS>

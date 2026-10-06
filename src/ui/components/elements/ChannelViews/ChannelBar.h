@@ -14,6 +14,8 @@
 
 #include <QWidget>
 
+class QPushButton;
+
 /**
  * @class ChannelBar
  * @brief Says which channel or conversation the middle of the chat shows.
@@ -32,6 +34,12 @@ public:
     /** @brief Shows nothing: no channel is open. */
     void clear();
 
+    /**
+     * @return The button at the bar's right end for what the open channel offers, as "New post";
+     *         hidden until a controller gives it words.
+     */
+    QPushButton* actionButton() const { return action_; }
+
 protected:
     void paintEvent(QPaintEvent* event) override;
 
@@ -41,4 +49,5 @@ private:
     Shows shows_ = Shows::Nothing;
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;
     QString name_;
+    QPushButton* action_ = nullptr;
 };

@@ -161,7 +161,7 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     // end, and left a gap under it at the bottom of the list.
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     verticalScrollBar()->setSingleStep(kScrollStep);
-    setViewportMargins(0, 0, 0, kBottomGap);
+    setViewportMargins(0, 0, scrollGutter(), kBottomGap);
 
     QScrollBar* bar = verticalScrollBar();
     connect(bar, &QScrollBar::valueChanged, this, [this, bar](int value) {
@@ -197,12 +197,22 @@ void UiMessageView::setDetached(bool detached) {
     pinned_ = !detached;
     presentBar_->setVisible(detached);
     // Room under the last message for the bar, so it never covers it.
-    setViewportMargins(0, viewportMargins().top(), 0, bottomGap());
+    setViewportMargins(0, viewportMargins().top(), viewportMargins().right(), bottomGap());
     placePresentBar();
 }
 
 int UiMessageView::bottomGap() const {
     return kBottomGap + (detached_ ? PresentBar::kHeight + 8 : 0);
+}
+
+int UiMessageView::scrollGutter() const {
+    // Narrower with the bar than without, a list just as tall as the view can
+    // need the bar only while it is hidden: a picture grows with the width, the
+    // bar comes, the picture shrinks and the bar goes, without end. Kept as wide
+    // either way, it is never in two minds. The bar's track is see-through, so
+    // the room it keeps shows as nothing.
+    const QScrollBar* bar = verticalScrollBar();
+    return bar->isVisibleTo(this) ? 0 : bar->sizeHint().width();
 }
 
 void UiMessageView::placePresentBar() {
@@ -287,27 +297,46 @@ bool UiMessageView::isWelcomeShown() const {
 
 void UiMessageView::resizeEvent(QResizeEvent* event) {
     QListView::resizeEvent(event);
-    doItemsLayout();
+    // Laying the list out moves the scroll bar and the margins, which resizes
+    // the view again; done there and then, that comes straight back here, as
+    // deep as the stack goes. Once the layout under way is over, then.
+    if (layingOut_) {
+        scheduleDelayedItemsLayout();
+    } else {
+        layingOut_ = true;
+        doItemsLayout();
+        layingOut_ = false;
+    }
     updateNewMessagesBar();
     placePresentBar();
 }
 
 void UiMessageView::updateGeometries() {
+    const bool outer = !layingOut_;
+    layingOut_ = true;
     QListView::updateGeometries();
-    if (adjustingMargin_) return;
+    if (adjustingMargin_) {
+        layingOut_ = !outer;
+        return;
+    }
 
-    // As much room above as the messages leave, so they sit against the bottom.
+    // As much room above as the messages leave, so they sit against the bottom,
+    // and the scroll bar's room on the right whether it shows or not.
     int spare = 0;
     if (model() && model()->rowCount() > 0) {
         const int available = maximumViewportSize().height() + viewportMargins().top();
         spare = std::max(0, available - contentsSize().height());
     }
-    if (spare == viewportMargins().top()) return;
-    adjustingMargin_ = true;
-    setViewportMargins(0, spare, 0, bottomGap());
-    adjustingMargin_ = false;
-    updateNewMessagesBar();
-    placePresentBar();
+    const int gutter = scrollGutter();
+    if (spare != viewportMargins().top() || gutter != viewportMargins().right()) {
+        adjustingMargin_ = true;
+        setViewportMargins(0, spare, gutter, bottomGap());
+        adjustingMargin_ = false;
+        // Not while the view is still being built: the bars come last.
+        if (newBar_) updateNewMessagesBar();
+        if (presentBar_) placePresentBar();
+    }
+    layingOut_ = !outer;
 }
 
 void UiMessageView::dataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight, const QList<int>& roles) {

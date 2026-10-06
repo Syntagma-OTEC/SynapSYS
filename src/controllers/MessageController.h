@@ -334,6 +334,31 @@ namespace synapsys::controller {
         void motdReceived(const QString& motd);
 
         /**
+         * @brief Where the rules stand: with the login {channelId, version, requiredVersion, agreedVersion, mustAgree},
+         *        or as they changed {channelId, version, requiredVersion}.
+         */
+        void rulesStateReceived(const QJsonObject& state);
+
+        /** @brief The rules, as MAGIC_RULES_GET_RESPONSE has them. */
+        void rulesReceived(const QJsonObject& rules);
+
+        /** @brief There are no rules this account can read. */
+        void rulesMissing();
+
+        /** @brief A save of the rules was answered; @p error says why not, translated. */
+        void rulesSaved(bool ok, const QString& error);
+
+        /** @brief Agreeing to the rules was answered; @p error says why not, translated. */
+        void rulesAgreed(bool ok, int version, const QString& error);
+
+        /**
+         * @brief An announcements channel's posts per month, and who may post there.
+         * @param months [{month, count, firstId}], the newest first.
+         * @param posters The ids of the roles whose members may post.
+         */
+        void postArchiveReceived(const QString& channelId, const QJsonArray& months, const QJsonArray& posters);
+
+        /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.
          * @param messageId The message.

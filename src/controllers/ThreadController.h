@@ -113,6 +113,12 @@ namespace synapsys::controller {
         /** @brief Lists the open channel's threads, under the controls. */
         void showList();
 
+        /**
+         * @brief Opens a post's comments: its thread, started now, named after the post, if it has none yet.
+         * @param index The post, in the channel's list.
+         */
+        void commentOn(const QModelIndex& index);
+
     private:
         /** @brief Takes in the threads the tree carries, and puts them under their channels. */
         void onTreeLoaded(const QJsonArray& tree);

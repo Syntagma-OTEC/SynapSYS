@@ -9,6 +9,7 @@
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
+#include "src/ui/components/elements/Rules/RulesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
 
@@ -46,22 +47,36 @@ void ChatPage::buildMiddle() {
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
     }
     placeholder_ = new ChannelPlaceholder(this);
+    rulesView_ = new RulesView(this);
 
     middlePages_ = new QStackedWidget(this);
     middlePages_->setObjectName(QStringLiteral("middlePages"));
     middlePages_->addWidget(messagesPage_);
     middlePages_->addWidget(placeholder_);
+    middlePages_->addWidget(rulesView_);
 
     middle->addWidget(channelBar_);
     middle->addWidget(middlePages_, 1);
 }
 
 void ChatPage::showMessages() {
+    // A conversation, or nothing open: the composer is there again.
+    ui_->inputMessage->show();
     middlePages_->setCurrentWidget(messagesPage_);
 }
 
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {
-    if (synapsys::model::holdsMessages(type)) { showMessages(); return; }
+    using synapsys::model::ChannelType;
+    // An announcements channel is read here and written in from "New post": no composer.
+    if (synapsys::model::holdsMessages(type)) {
+        showMessages();
+        if (type == ChannelType::Announcements) {
+            ui_->inputMessage->hide();
+            ui_->lblTypingIndicator->hide();
+        }
+        return;
+    }
+    if (type == ChannelType::Rules) { middlePages_->setCurrentWidget(rulesView_); return; }
     placeholder_->setType(type);
     middlePages_->setCurrentWidget(placeholder_);
 }
@@ -114,14 +129,28 @@ void ChatPage::showRight(QWidget* page) {
 
 void ChatPage::showSearch(bool shown) {
     showRight(shown ? static_cast<QWidget*>(searchPanel_)
-                    : threadShown_ ? static_cast<QWidget*>(threadPanel_) : ui_->usrTreeView);
+                    : threadShown_ ? static_cast<QWidget*>(threadPanel_)
+                    : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
 void ChatPage::showThread(bool shown) {
     threadShown_ = shown;
     // Opened, it comes over the search; closed, the search stays if it is up.
     if (shown) showRight(threadPanel_);
-    else if (!isSearchShown()) showRight(ui_->usrTreeView);
+    else if (!isSearchShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+}
+
+void ChatPage::addSidePanel(QWidget* panel) {
+    // Asks for no width: the column is as wide as the members list.
+    panel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+    rightPages_->addWidget(panel);
+}
+
+void ChatPage::setSidePanel(QWidget* panel) {
+    if (panel == sidePanel_) return;
+    sidePanel_ = panel;
+    // Under the search and a thread, when either is up.
+    if (!isSearchShown() && !threadShown_) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
 bool ChatPage::isSearchShown() const {

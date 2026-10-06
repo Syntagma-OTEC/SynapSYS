@@ -173,6 +173,10 @@ Neue Identität: %3</translation>
             <source>placeholder.threadInput.text</source>
             <translation>Im Thread antworten...</translation>
         </message>
+        <message>
+            <source>placeholder.rulesFirst.text</source>
+            <translation>Stimme zuerst den Regeln in #%1 zu, bevor du schreibst</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -278,6 +282,10 @@ Neue Identität: %3</translation>
         <message>
             <source>messageBox.channelSaveFailed.body</source>
             <translation>Der Server hat nicht alle Änderungen übernommen. Die Liste zeigt die Kanäle jetzt so, wie der Server sie hat; nimm fehlende Änderungen bitte erneut vor.</translation>
+        </message>
+        <message>
+            <source>label.rulesChannelExists</source>
+            <translation>Dieser Server hat bereits einen Regelkanal.</translation>
         </message>
     </context>
     <context>
@@ -1520,6 +1528,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.answerTooLong.error</source>
             <translation>Eine Antwort ist zu lang.</translation>
         </message>
+        <message>
+            <source>messageBox.rulesNotAgreed.error</source>
+            <translation>Stimme zuerst den Serverregeln zu.</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesChanged.error</source>
+            <translation>Die Regeln haben sich inzwischen geändert. Lies sie erneut und stimme zu.</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesExists.error</source>
+            <translation>Dieser Server hat bereits einen Regelkanal.</translation>
+        </message>
+        <message>
+            <source>messageBox.noRules.error</source>
+            <translation>Dieser Server hat keine Regeln.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2054,6 +2078,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.closeForm.text</source>
             <translation>Formular schließen</translation>
         </message>
+        <message>
+            <source>contextAction.editPost.text</source>
+            <translation>Beitrag bearbeiten</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2304,6 +2332,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.votedMany</source>
             <translation>%1 und %2 weitere</translation>
+        </message>
+        <message>
+            <source>button.readAll</source>
+            <translation>Alles lesen</translation>
+        </message>
+        <message>
+            <source>label.postComment</source>
+            <translation>Kommentieren</translation>
+        </message>
+        <message>
+            <source>label.postComments</source>
+            <translation>Kommentare: %1</translation>
         </message>
     </context>
     <context>
@@ -3033,6 +3073,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.notificationRole</source>
             <translation>Hat @%1 erwähnt</translation>
         </message>
+        <message>
+            <source>label.notificationNewPost</source>
+            <translation>Neuer Beitrag in #%1</translation>
+        </message>
+        <message>
+            <source>label.notificationPostBody</source>
+            <translation>Ein neuer Beitrag</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -3745,6 +3793,26 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.message.card_close</source>
             <translation>%1 hat eine Umfrage oder ein Formular in %2 geschlossen</translation>
         </message>
+        <message>
+            <source>audit.channel.rules</source>
+            <translation>%1 hat die Regeln in %2 geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.rulesVersion</source>
+            <translation>Version %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.rulesAskedAgain</source>
+            <translation>Alle wurden erneut um Zustimmung gebeten</translation>
+        </message>
+        <message>
+            <source>audit.type.announcements</source>
+            <translation>Ankündigungen</translation>
+        </message>
+        <message>
+            <source>audit.type.rules</source>
+            <translation>Regeln</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4349,6 +4417,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.typeStreamingDescription</source>
             <translation>Platzhalter, bis Streaming kommt</translation>
         </message>
+        <message>
+            <source>label.typeAnnouncements</source>
+            <translation>Ankündigungen</translation>
+        </message>
+        <message>
+            <source>label.typeAnnouncementsDescription</source>
+            <translation>Beiträge bestimmter Rollen, mit Kommentaren</translation>
+        </message>
+        <message>
+            <source>label.typeRules</source>
+            <translation>Regeln</translation>
+        </message>
+        <message>
+            <source>label.typeRulesDescription</source>
+            <translation>Regeln, denen Mitglieder zustimmen</translation>
+        </message>
     </context>
     <context>
         <name>ThreadPanel</name>
@@ -4442,6 +4526,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>menu.deleteThread</source>
             <translation>Thread löschen</translation>
         </message>
+        <message>
+            <source>label.commentsName</source>
+            <translation>Kommentare</translation>
+        </message>
     </context>
     <context>
         <name>CardText</name>
@@ -4452,6 +4540,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.formSummary</source>
             <translation>Formular: %1</translation>
+        </message>
+        <message>
+            <source>label.postSummary</source>
+            <translation>Beitrag: %1</translation>
         </message>
     </context>
     <context>
@@ -4702,6 +4794,257 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.noAnswer</source>
             <translation>Keine Antwort</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesView</name>
+        <message>
+            <source>label.rulesLoading</source>
+            <translation>Regeln werden geladen …</translation>
+        </message>
+        <message>
+            <source>label.noRulesTitle</source>
+            <translation>Noch keine Regeln</translation>
+        </message>
+        <message>
+            <source>label.noRulesHintEditor</source>
+            <translation>Schreibe sie über „Regeln bearbeiten“ oben.</translation>
+        </message>
+        <message>
+            <source>label.noRulesHint</source>
+            <translation>Bisher hat niemand Regeln geschrieben.</translation>
+        </message>
+        <message>
+            <source>label.rulesUntitled</source>
+            <translation>Regeln</translation>
+        </message>
+        <message>
+            <source>label.rulesVersion</source>
+            <translation>Version %1 · geändert von %2 · %3</translation>
+        </message>
+        <message>
+            <source>button.agreeToRules</source>
+            <translation>Ich stimme zu</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreeNeeded</source>
+            <translation>Stimme diesen Regeln zu, um auf diesem Server zu schreiben.</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreed</source>
+            <translation>Du hast Version %1 zugestimmt.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesEditorDialog</name>
+        <message>
+            <source>dialog.rules.title</source>
+            <translation>Regeln bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.rulesTitle</source>
+            <translation>Titel</translation>
+        </message>
+        <message>
+            <source>placeholder.rulesTitle</source>
+            <translation>Serverregeln</translation>
+        </message>
+        <message>
+            <source>label.rulesIntro</source>
+            <translation>Einleitung</translation>
+        </message>
+        <message>
+            <source>placeholder.rulesIntro</source>
+            <translation>Ein paar Worte vor den Regeln (optional)</translation>
+        </message>
+        <message>
+            <source>label.rulesList</source>
+            <translation>Regeln</translation>
+        </message>
+        <message>
+            <source>button.addRule</source>
+            <translation>Regel hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.askAgain</source>
+            <translation>Alle erneut um Zustimmung bitten</translation>
+        </message>
+        <message>
+            <source>button.saveRules</source>
+            <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>placeholder.ruleTitle</source>
+            <translation>Regel</translation>
+        </message>
+        <message>
+            <source>placeholder.ruleText</source>
+            <translation>Was sie bedeutet (optional)</translation>
+        </message>
+        <message>
+            <source>tooltip.moveUp</source>
+            <translation>Nach oben</translation>
+        </message>
+        <message>
+            <source>tooltip.moveDown</source>
+            <translation>Nach unten</translation>
+        </message>
+        <message>
+            <source>tooltip.removeRule</source>
+            <translation>Regel entfernen</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesController</name>
+        <message>
+            <source>button.editRules</source>
+            <translation>Regeln bearbeiten</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesFailed.title</source>
+            <translation>Regeln</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesTooLong.body</source>
+            <translation>Die Regeln sind zu lang. Kürze sie und versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreedHeading</source>
+            <translation>Zugestimmt</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreedCount</source>
+            <translation>%1 von %2 Mitgliedern haben dieser Version zugestimmt</translation>
+        </message>
+        <message>
+            <source>label.rulesNoAgreement</source>
+            <translation>Bisher wurde niemand um Zustimmung gebeten.</translation>
+        </message>
+        <message>
+            <source>label.rulesHistoryHeading</source>
+            <translation>Änderungen</translation>
+        </message>
+        <message>
+            <source>label.rulesChange</source>
+            <translation>Version %1 · %2 · %3</translation>
+        </message>
+        <message>
+            <source>label.rulesAskedAgain</source>
+            <translation>Alle erneut um Zustimmung gebeten</translation>
+        </message>
+        <message>
+            <source>label.rulesMinorChange</source>
+            <translation>Kleine Änderung, keine neue Zustimmung</translation>
+        </message>
+    </context>
+    <context>
+        <name>AnnouncementController</name>
+        <message>
+            <source>button.newPost</source>
+            <translation>Neuer Beitrag</translation>
+        </message>
+        <message>
+            <source>messageBox.postFailed.title</source>
+            <translation>Beitrag</translation>
+        </message>
+        <message>
+            <source>label.whoCanPost</source>
+            <translation>Wer posten darf</translation>
+        </message>
+        <message>
+            <source>label.everyoneCanPost</source>
+            <translation>Alle</translation>
+        </message>
+        <message>
+            <source>label.nobodyCanPost</source>
+            <translation>Nur Eigentümer und Administratoren</translation>
+        </message>
+        <message>
+            <source>label.postNotifications</source>
+            <translation>Neue Beiträge auf diesem Gerät</translation>
+        </message>
+        <message>
+            <source>label.notifyAll</source>
+            <translation>Jeder Beitrag</translation>
+        </message>
+        <message>
+            <source>label.notifyMentions</source>
+            <translation>Nur Erwähnungen</translation>
+        </message>
+        <message>
+            <source>label.notifyOff</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.postArchive</source>
+            <translation>Archiv</translation>
+        </message>
+        <message>
+            <source>label.noPostsYet</source>
+            <translation>Noch keine Beiträge</translation>
+        </message>
+        <message>
+            <source>label.archiveMonth</source>
+            <translation>%1 (%2)</translation>
+        </message>
+    </context>
+    <context>
+        <name>PostDialog</name>
+        <message>
+            <source>dialog.newPost.title</source>
+            <translation>Neuer Beitrag</translation>
+        </message>
+        <message>
+            <source>dialog.editPost.title</source>
+            <translation>Beitrag bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.postTitle</source>
+            <translation>Titel</translation>
+        </message>
+        <message>
+            <source>placeholder.postTitle</source>
+            <translation>Worum es geht</translation>
+        </message>
+        <message>
+            <source>label.postBody</source>
+            <translation>Beitrag</translation>
+        </message>
+        <message>
+            <source>placeholder.postBody</source>
+            <translation>Schreibe den Beitrag. Markdown und Erwähnungen funktionieren wie in Nachrichten.</translation>
+        </message>
+        <message>
+            <source>label.postCover</source>
+            <translation>Titelbild</translation>
+        </message>
+        <message>
+            <source>button.pickCover</source>
+            <translation>Bild auswählen …</translation>
+        </message>
+        <message>
+            <source>button.dropCover</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>dialog.pickCover.title</source>
+            <translation>Titelbild auswählen</translation>
+        </message>
+        <message>
+            <source>button.savePost</source>
+            <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>button.publishPost</source>
+            <translation>Veröffentlichen</translation>
+        </message>
+        <message>
+            <source>label.coverKept</source>
+            <translation>Der Beitrag behält sein Titelbild.</translation>
+        </message>
+        <message>
+            <source>label.noCover</source>
+            <translation>Kein Titelbild</translation>
         </message>
     </context>
 </TS>

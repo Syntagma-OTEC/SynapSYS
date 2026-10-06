@@ -206,6 +206,11 @@ void ChannelsSection::onAddChannel() {
     // Held as a persistent index: the tree can be rebuilt while the dialog is open.
     const QPersistentModelIndex category(idx);
     auto* dialog = new CreateChannelDialog(idx.data().toString());
+    // One rules channel to a server, counting one about to be made.
+    for (int cat = 0; cat < workingModel->rowCount(); ++cat)
+        for (int r = 0; r < workingModel->item(cat)->rowCount(); ++r)
+            if (workingModel->item(cat)->child(r)->data(ChannelTypeRole).toInt() == static_cast<int>(synapsys::model::ChannelType::Rules))
+                dialog->setTypeUnavailable(synapsys::model::ChannelType::Rules, tr("label.rulesChannelExists"));
     connect(dialog, &QDialog::accepted, this, [this, dialog, category] {
         const QString name = dialog->name();
         if (name.isEmpty() || !category.isValid()) return;

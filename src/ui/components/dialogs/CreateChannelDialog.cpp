@@ -30,6 +30,8 @@ namespace {
         switch (t) {
             case ChannelType::Voice:     return CreateChannelDialog::tr("label.typeVoice");
             case ChannelType::Streaming: return CreateChannelDialog::tr("label.typeStreaming");
+            case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncements");
+            case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRules");
             default:                     return CreateChannelDialog::tr("label.typeText");
         }
     }
@@ -38,6 +40,8 @@ namespace {
         switch (t) {
             case ChannelType::Voice:     return CreateChannelDialog::tr("label.typeVoiceDescription");
             case ChannelType::Streaming: return CreateChannelDialog::tr("label.typeStreamingDescription");
+            case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncementsDescription");
+            case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRulesDescription");
             default:                     return CreateChannelDialog::tr("label.typeTextDescription");
         }
     }
@@ -65,6 +69,8 @@ namespace {
         void paintEvent(QPaintEvent*) override {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing, true);
+            // A kind that cannot be made here, greyed.
+            if (!isEnabled()) p.setOpacity(0.45);
             const bool on = isChecked();
             const QRectF frame = QRectF(rect()).adjusted(1, 1, -1, -1);
             QPainterPath path;
@@ -179,4 +185,13 @@ ChannelType CreateChannelDialog::type() const {
 
 QString CreateChannelDialog::name() const {
     return name_->text().trimmed();
+}
+
+void CreateChannelDialog::setTypeUnavailable(ChannelType type, const QString& why) {
+    QAbstractButton* card = types_->button(static_cast<int>(type));
+    if (!card) return;
+    if (card->isChecked()) types_->button(static_cast<int>(ChannelType::Text))->setChecked(true);
+    card->setEnabled(false);
+    card->setToolTip(why);
+    card->setAccessibleDescription(why);
 }

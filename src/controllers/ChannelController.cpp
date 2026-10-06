@@ -92,6 +92,8 @@ void ChannelController::connectSignals() {
     // A role change, or a new tree, changes what the open channel allows.
     connect(session_, &session::ClientSession::permissionsChanged,
             this, &ChannelController::applyChannelPermissions);
+    connect(session_, &session::ClientSession::rulesChanged,
+            this, &ChannelController::applyChannelPermissions);
 
     connect(uiController_, &UiController::bulkDeleteMessagesRequested,
         this, &ChannelController::handleBulkDeleteMessages);
@@ -261,8 +263,13 @@ void ChannelController::applyChannelPermissions() {
     }
     const bool send = session_->canIn(channel, SendMessages);
     ui_->inputMessage->setEnabled(send);
-    ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
-        send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
+    // Held back by the rules: says so, and where they are.
+    if (!send && session_->mustAgreeToRules())
+        ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
+            .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
+    else
+        ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
+            send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
         edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
     delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));

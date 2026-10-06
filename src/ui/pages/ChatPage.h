@@ -28,6 +28,7 @@ class SelfPanel;
 class ServerHeader;
 class SidebarSwitch;
 class ThreadPanel;
+class RulesView;
 
 namespace Ui {
 class ChatPage;
@@ -72,6 +73,24 @@ public:
 
     /** @return Whether the middle shows the messages, not another kind of channel. */
     bool showsMessages() const;
+
+    /** @return The rules channel's page, in the middle while it is open. */
+    RulesView* rulesView() const { return rulesView_; }
+
+    /**
+     * @brief Puts a panel of the open channel's in the members list's place, or the list back.
+     *
+     * The search and an open thread still come over it, and it comes back when they go.
+     *
+     * @param panel One of the page's own panels; nullptr for the members list.
+     */
+    void setSidePanel(QWidget* panel);
+
+    /** @brief Adds a panel setSidePanel() can show; the page takes it. */
+    void addSidePanel(QWidget* panel);
+
+    /** @return The panel in the members list's place; nullptr while it is the list. */
+    QWidget* sidePanel() const { return sidePanel_; }
 
     /** @return The control over the members list that opens the pinned messages. */
     QToolButton* pinsButton() const { return pinsButton_; }
@@ -160,4 +179,6 @@ private:
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;
     ChannelPlaceholder* placeholder_ = nullptr;
+    RulesView*      rulesView_     = nullptr;
+    QWidget*        sidePanel_     = nullptr;   ///< In the members list's place; nullptr for the list.
 };

@@ -200,6 +200,15 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     Markup m;
     // A card's content is its words, not text: no body, no files, no reply.
     if (synapsys::model::cards::isCardKind(msg.kind())) return *markupCache_.insert(key, m);
+    // A post's text is its body; its one picture is its cover, drawn with the title.
+    if (msg.kind() == synapsys::model::posts::kPost) {
+        const QString body = synapsys::utils::cards::postOf(msg).body;
+        m.body = MessageMarkup::body(body);
+        const auto pictures = MessageMarkup::attachments(body);
+        if (!pictures.isEmpty()) m.previewImage = pictures.first();
+        m.mentionsMe = ownUserId_ != 0 && MessageMarkup::mentionedUsers(m.body).contains(ownUserId_);
+        return *markupCache_.insert(key, m);
+    }
     m.replyRef = MessageMarkup::replyRef(msg.content());
     m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
     m.body = MessageMarkup::body(msg.content());
@@ -378,6 +387,15 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
             return tr("label.pinNotice").arg(displayNameFor(msg));
         // A card as what it asks: what is copied, quoted and searched for.
         return synapsys::utils::cards::summary(msg);
+    case PostTitleRole:
+        // Invalid for anything that is not a post, so a post with no title is still one.
+        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        return synapsys::utils::cards::postOf(msg).title;
+    case PostCoverRole: {
+        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        const auto& cover = markupFor(msg).previewImage;
+        return cover.id.isEmpty() ? QVariant() : QVariant::fromValue(cover);
+    }
     case CardRole: {
         if (!synapsys::model::cards::isCardKind(msg.kind()) || msg.deleted()) return QVariant();
         return QVariant::fromValue(QJsonObject{ {"kind", msg.kind()}, {"words", synapsys::utils::cards::wordsOf(msg)},
@@ -429,6 +447,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         return QVariantMap{ {"url", p.url}, {"site", p.site}, {"title", p.title}, {"description", p.description} };
     }
     case LinkPreviewImageRole: {
+        if (msg.kind() == synapsys::model::posts::kPost) return QVariant();
         const auto& image = markupFor(msg).previewImage;
         return image.id.isEmpty() ? QVariant() : QVariant::fromValue(image);
     }
@@ -445,6 +464,8 @@ bool UiMessageModel::continuesPrevious(int row) const {
     const Message& msg = m_messages[row];
     const Message& above = m_messages[row - 1];
     if (isDivider(msg) || isDivider(above)) return false;
+    // A post stands on its own, and so does what follows one.
+    if (msg.kind() == synapsys::model::posts::kPost || above.kind() == synapsys::model::posts::kPost) return false;
     // A pinned one always shows its name, and that it is pinned beside it.
     if (msg.pinned()) return false;
     // The line between them starts it again.

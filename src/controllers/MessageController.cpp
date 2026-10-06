@@ -216,6 +216,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"THREAD_NOT_FOUND",   "messageBox.threadNotFound.error"},
         {"MESSAGE_NOT_FOUND",  "messageBox.messageNotFound.error"},
         {"CARD_CLOSED",        "messageBox.cardClosed.error"},
+        {"RULES_NOT_AGREED",   "messageBox.rulesNotAgreed.error"},
+        {"RULES_CHANGED",      "messageBox.rulesChanged.error"},
+        {"RULES_EXISTS",       "messageBox.rulesExists.error"},
+        {"NO_RULES",           "messageBox.noRules.error"},
         {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
         {"ANSWER_TOO_LONG",    "messageBox.answerTooLong.error"},
         {"TOO_MANY_ANSWERS",   "messageBox.invalidJSON.error"},
@@ -253,6 +257,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 emit limitsReceived(obj["limits"].toObject());
                 emit expressionsReceived(obj["expressions"].toArray());
                 emit motdReceived(obj["motd"].toString());
+                emit rulesStateReceived(obj["rules"].toObject());
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
                 emit rolesReceived(obj["roles"].toArray());
@@ -945,6 +950,24 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
             noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
             emit threadChanged(thread, obj["op"].toString());
         }
+        break;
+    case MAGIC_RULES_GET_RESPONSE:
+        if (isSuccessStatus(obj)) emit rulesReceived(obj);
+        else emit rulesMissing();
+        break;
+    case MAGIC_RULES_SAVE_RESPONSE:
+        emit rulesSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                        : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_RULES_AGREE_RESPONSE:
+        emit rulesAgreed(isSuccessStatus(obj), obj["version"].toInt(), isSuccessStatus(obj) ? QString()
+                         : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_RULES_UPDATE:
+        emit rulesStateReceived(obj);
+        break;
+    case MAGIC_POST_ARCHIVE_RESPONSE:
+        if (isSuccessStatus(obj)) emit postArchiveReceived(obj["channelId"].toString(), obj["months"].toArray(), obj["posters"].toArray());
         break;
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),

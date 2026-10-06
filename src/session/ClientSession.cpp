@@ -160,6 +160,7 @@ void ClientSession::clear() {
     channelPermissions_.clear();
     channelTypes_.clear();
     threadParents_.clear();
+    rules_ = RulesState{};
     overwrites_.clear();
 
     emit cleared();

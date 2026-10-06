@@ -36,6 +36,13 @@ public:
     /** @return The name given, trimmed. */
     QString name() const;
 
+    /**
+     * @brief Offers a kind no more, saying why, as when the server already has the one it may.
+     * @param type The kind.
+     * @param why Shown on the card.
+     */
+    void setTypeUnavailable(synapsys::model::ChannelType type, const QString& why);
+
 private:
     QButtonGroup* types_ = nullptr;
     QLineEdit* name_ = nullptr;

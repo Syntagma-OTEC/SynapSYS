@@ -334,6 +334,15 @@ private:
         return 0;
     }
 
+    /** @brief What a tree says its reader may do in a channel. */
+    static quint64 permsIn(const Frame& tree, const QString& channelId) {
+        for (const QJsonValue& cat : tree.payload.value("channels").toArray())
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                if (ch.toObject().value("id").toString() == channelId)
+                    return ch.toObject().value("permissions").toString().toULongLong();
+        return 0;
+    }
+
     /** @brief Logs a throwaway account in, or fails the case. */
     bool loginAs(ProtocolClient& c, const QString& name, const QString& pass) {
         Frame f;
@@ -1727,6 +1736,204 @@ private slots:
         QCOMPARE(server_.mongoCount("cards", QStringLiteral("{_id: {$in: [NumberLong('%1'), NumberLong('%2')]}}").arg(poll, quiet)), 0);
         QCOMPARE(server_.mongoCount("card_answers", QStringLiteral("{card: NumberLong('%1')}").arg(quiet)), 0);
         Q_UNUSED(aId)
+    }
+
+    void announcementsArePostedByThoseLetAndRulesHoldBackTheRest() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        const QString ownerId = f.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(f.payload.value("rules").isObject());
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Notices"}, {"client_id", "temp-nc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "news"}, {"client_id", "temp-nn"}, {"category_id", "temp-nc"},
+                                {"channel_type", "announcements"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-nt"}, {"category_id", "temp-nc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "rules"}, {"client_id", "temp-nr"}, {"category_id", "temp-nc"},
+                                {"channel_type", "rules"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-nc").toString(), news = ids.value("temp-nn").toString(),
+                      talk = ids.value("temp-nt").toString(), rulesChannel = ids.value("temp-nr").toString();
+        // Whatever happens below, the rules go again: nothing after this test is held back by them.
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t newsKey = keyIn(tree, news);
+        auto seal = [](uint32_t key, const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        // One rules channel to a server.
+        QJsonArray second;
+        second.append(QJsonObject{ {"type", "create_channel"}, {"name", "more rules"}, {"client_id", "temp-n2"}, {"category_id", category},
+                                   {"channel_type", "rules"} });
+        QVERIFY(channelBatch(owner, second, &f));
+        QVERIFY(!f.payload.value("success").toBool());
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RULES_EXISTS"));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+
+        // Posted by those let to, which a new announcements channel lets nobody; never written into plainly.
+        const QString post = seal(newsKey, QStringLiteral("{\"title\":\"Hello\",\"body\":\"First post\"}"));
+        a.send(MAGIC_CHAT_SEND, { {"content", post}, {"channelId", news}, {"kind", "post"} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_CHAT_SEND, { {"content", seal(newsKey, "just chatting")}, {"channelId", news} });
+        QVERIFY(owner.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_CHAT_SEND, { {"content", post}, {"channelId", talk}, {"kind", "post"} });
+        QVERIFY(owner.await(MAGIC_ERROR, &f));
+        owner.send(MAGIC_CARD_CREATE, { {"channelId", news}, {"kind", "poll"}, {"content", post},
+                                        {"spec", QJsonObject{ {"options", 2}, {"multiple", false}, {"showVoters", false} }}, {"closesIn", 0} });
+        QVERIFY(owner.await(MAGIC_CARD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_CHAT_SEND, { {"content", post}, {"channelId", news}, {"kind", "post"} });
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &f));
+        const QJsonObject posted = f.payload.value("message").toObject();
+        QCOMPARE(posted.value("kind").toString(), QStringLiteral("post"));
+        const QString postId = posted.value("id").toString();
+
+        // Commented on in its thread, by anyone who may write; a thread of no post is no comments.
+        a.send(MAGIC_THREAD_CREATE, { {"channelId", news}, {"name", "Loose"} });
+        QVERIFY(a.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_THREAD_CREATE, { {"channelId", news}, {"name", "Hello"}, {"messageId", postId} });
+        QVERIFY(a.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        const QString comments = f.payload.value("thread").toObject().value("id").toString();
+        owner.collect(300); owner.forget();
+        a.send(MAGIC_CHAT_SEND, { {"content", seal(newsKey, "Nice!")}, {"channelId", comments} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        QCOMPARE(f.payload.value("message").toObject().value("channelId").toString(), comments);
+        // Taken back, the post's count goes down with it, for everyone.
+        const QString nice = f.payload.value("message").toObject().value("id").toString();
+        owner.collect(300); owner.forget();
+        a.send(MAGIC_MSG_DELETE, { {"messageId", nice}, {"channelId", comments} });
+        QVERIFY2(owner.await(MAGIC_THREAD_UPDATE, &f), "no thread update after a comment was deleted");
+        QCOMPARE(f.payload.value("thread").toObject().value("id").toString(), comments);
+        QCOMPARE(f.payload.value("thread").toObject().value("messageCount").toInt(), 0);
+
+        // Edited by its author; its archive counts it.
+        owner.send(MAGIC_MSG_EDIT, { {"messageId", postId}, {"channelId", news},
+                                     {"content", seal(newsKey, "{\"title\":\"Hello again\",\"body\":\"First post\"}")} });
+        QVERIFY2(a.await(MAGIC_MSG_EDIT_BROADCAST, &f), "a post could not be edited by its author");
+        a.send(MAGIC_POST_ARCHIVE, { {"channelId", news} });
+        QVERIFY(a.await(MAGIC_POST_ARCHIVE_RESPONSE, &f));
+        const QJsonArray months = f.payload.value("months").toArray();
+        QCOMPARE(months.size(), 1);
+        QCOMPARE(months.at(0).toObject().value("count").toInt(), 1);
+        QCOMPARE(months.at(0).toObject().value("firstId").toString(), postId);
+        // Who may post, told to a member who cannot see the overwrites deciding it: the owner, not everyone.
+        const QJsonArray posters = f.payload.value("posters").toArray();
+        QVERIFY(posters.contains(QString::number(kOwnerRoleId)));
+        QVERIFY(!posters.contains(QString::number(kEveryoneRoleId)));
+        a.send(MAGIC_POST_ARCHIVE, { {"channelId", talk} });
+        QVERIFY(a.await(MAGIC_POST_ARCHIVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // Rules: saved by whoever manages the channels, each save a version.
+        const uint32_t rulesKey = keyIn(tree, rulesChannel);
+        const QString words = seal(rulesKey, QStringLiteral("{\"title\":\"House rules\",\"intro\":\"\",\"rules\":[{\"title\":\"Be kind\",\"text\":\"\"}]}"));
+        a.send(MAGIC_RULES_SAVE, { {"channelId", rulesChannel}, {"content", words}, {"reagree", true} });
+        QVERIFY(a.await(MAGIC_RULES_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_RULES_SAVE, { {"channelId", talk}, {"content", words}, {"reagree", true} });
+        QVERIFY(owner.await(MAGIC_RULES_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        owner.send(MAGIC_RULES_SAVE, { {"channelId", rulesChannel}, {"content", words}, {"reagree", "yes"} });
+        QVERIFY(owner.await(MAGIC_RULES_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        a.collect(300); a.forget();
+        owner.send(MAGIC_RULES_SAVE, { {"channelId", rulesChannel}, {"content", words}, {"reagree", true} });
+        QVERIFY(owner.await(MAGIC_RULES_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("version").toInt(), 1);
+        QVERIFY(a.await(MAGIC_RULES_UPDATE, &f));
+        QCOMPARE(f.payload.value("requiredVersion").toInt(), 1);
+
+        // Until agreed to, nothing is written: the tree says so, and the server holds to it.
+        QVERIFY(a.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY2(!hasPermission(permsIn(tree, talk), SendMessages), "the tree let someone write who has not agreed");
+        QVERIFY(hasPermission(permsIn(tree, talk), ViewChannel));
+        const uint32_t talkKey = keyIn(tree, talk);
+        a.send(MAGIC_CHAT_SEND, { {"content", seal(talkKey, "hi")}, {"channelId", talk} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RULES_NOT_AGREED"));
+        a.send(MAGIC_REACTION_SET, { {"messageId", postId}, {"key", QStringLiteral("\U0001F44D")}, {"on", true} });
+        QVERIFY(a.await(MAGIC_REACTION_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RULES_NOT_AGREED"));
+        a.send(MAGIC_CHAT_SEND, { {"content", seal(newsKey, "again")}, {"channelId", comments} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RULES_NOT_AGREED"));
+        // The owner is not held back by their own rules.
+        a.collect(300); a.forget();
+        owner.send(MAGIC_CHAT_SEND, { {"content", seal(talkKey, "owner writes")}, {"channelId", talk} });
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &f));
+
+        a.send(MAGIC_RULES_GET, {});
+        QVERIFY(a.await(MAGIC_RULES_GET_RESPONSE, &f));
+        QVERIFY(f.payload.value("mustAgree").toBool());
+        QCOMPARE(f.payload.value("content").toString(), words);
+        QCOMPARE(f.payload.value("updatedBy").toString(), ownerId);
+        QCOMPARE(f.payload.value("history").toArray().size(), 1);
+
+        // Agreed to as they are, not as they were.
+        a.send(MAGIC_RULES_AGREE, { {"version", 0} });
+        QVERIFY(a.await(MAGIC_RULES_AGREE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RULES_CHANGED"));
+        a.send(MAGIC_RULES_AGREE, { {"version", 1} });
+        QVERIFY(a.await(MAGIC_RULES_AGREE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(a.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(hasPermission(permsIn(tree, talk), SendMessages));
+        owner.collect(300); owner.forget();
+        a.send(MAGIC_CHAT_SEND, { {"content", seal(talkKey, "agreed")}, {"channelId", talk} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+
+        // A change that does not ask again holds nobody back; one that does, does.
+        owner.send(MAGIC_RULES_SAVE, { {"channelId", rulesChannel}, {"content", words}, {"reagree", false} });
+        QVERIFY(owner.await(MAGIC_RULES_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("version").toInt(), 2);
+        a.collect(400); a.forget();
+        owner.collect(300); owner.forget();
+        a.send(MAGIC_CHAT_SEND, { {"content", seal(talkKey, "still fine")}, {"channelId", talk} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        owner.send(MAGIC_RULES_SAVE, { {"channelId", rulesChannel}, {"content", words}, {"reagree", true} });
+        QVERIFY(owner.await(MAGIC_RULES_SAVE_RESPONSE, &f));
+        a.collect(400); a.forget();
+        a.send(MAGIC_CHAT_SEND, { {"content", seal(talkKey, "held again")}, {"channelId", talk} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RULES_NOT_AGREED"));
+        {
+            ProtocolClient again;
+            QVERIFY(login(again, userA_, passA_, &f));
+            QVERIFY(f.payload.value("rules").toObject().value("mustAgree").toBool());
+            QCOMPARE(f.payload.value("rules").toObject().value("requiredVersion").toInt(), 3);
+        }
+
+        // The rules go with their channel, and hold nobody back after.
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", rulesChannel} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        a.collect(600); a.forget();
+        owner.collect(300); owner.forget();
+        a.send(MAGIC_CHAT_SEND, { {"content", seal(talkKey, "free again")}, {"channelId", talk} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        QCOMPARE(server_.mongoCount("rules", QStringLiteral("{}")), 0);
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---

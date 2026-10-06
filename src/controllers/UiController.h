@@ -338,6 +338,9 @@ namespace synapsys::controller {
         /** @brief "View answers" was chosen on a form. */
         void cardAnswersRequested(const QModelIndex& index);
 
+        /** @brief "Edit post" was chosen on a post of this account's. */
+        void postEditRequested(const QModelIndex& index);
+
         /**
          * @brief The user asked to delete a message.
          * @param index The message to delete.

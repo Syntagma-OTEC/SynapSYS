@@ -86,6 +86,17 @@ public:
     void setHoveredPos(const QPoint& pos) { hoveredPos_ = pos; }
 
     /**
+     * @return Whether @p pos is on the message itself, and not on the welcome or
+     * the day's line drawn above it in the same row.
+     * @param itemRect The row, in viewport coordinates.
+     * @param index The row's message.
+     * @param pos The pointer, in viewport coordinates.
+     */
+    bool isOnMessage(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+        return itemRect.contains(pos) && pos.y() >= itemRect.top() + bandsAboveHeight(index);
+    }
+
+    /**
      * @brief Tells the delegate whether it is drawing a DM or a channel.
      * @param isDm true when the view is showing a direct message conversation.
      */
@@ -231,6 +242,9 @@ public:
 
     /** @brief A form's "Answers" was clicked, by its author or a moderator. */
     void formAnswersClicked(const QModelIndex& index);
+
+    /** @brief A post's "Comment" was clicked, and it has no comments yet: its thread is to be started. */
+    void postCommentClicked(const QModelIndex& index);
 
     /**
      * @brief A reaction under a message was clicked: the account's own is added or taken back.
@@ -726,6 +740,24 @@ private:
 
     /** @brief See setThreadInfoProvider(). */
     std::function<ThreadInfo(const QString&)> threadInfo_;
+
+    /** @return Whether a row is an announcement post. */
+    static bool isPost(const QModelIndex& index);
+
+    /** @return How tall a post's title and cover are, above its body, at @p width; 0 for anything else. */
+    int postHeaderHeight(const QModelIndex& index, const QFont& font, int width) const;
+
+    /** @brief Paints a post's title and cover above its body. */
+    void paintPostHeader(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @return Whether a post's body is shown cut short, with "Read all" under it. */
+    bool isFolded(const QModelIndex& index, const CachedLayout* layout) const;
+
+    /** @return Where a folded post's "Read all" is, in a row on screen; null when it is not folded. */
+    QRect readAllOnScreen(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Posts opened past their fold, by id. */
+    QSet<QString> unfolded_;
 
     /** @brief Where everything on a poll's or a form's card is, from its top left corner. */
     struct CardGeometry {

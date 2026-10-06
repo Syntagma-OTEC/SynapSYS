@@ -123,6 +123,9 @@ private:
     /** @brief Set while the margin above a short list changes, which lays the list out again. */
     bool adjustingMargin_ = false;
 
+    /** @brief Set while the list lays itself out; a resize that comes of it waits until that is over. */
+    bool layingOut_ = false;
+
     /** @brief See setChannelName(). */
     QString channelName_;
 
@@ -143,6 +146,12 @@ private:
 
     /** @brief Space under the newest message, and under the bar while there is one. */
     int bottomGap() const;
+
+    /**
+     * @return Room on the right for the scroll bar while it is hidden, so the messages are
+     * as wide with it as without it.
+     */
+    int scrollGutter() const;
 
     /** @brief Puts the bar back to the present along the bottom of the list. */
     void placePresentBar();

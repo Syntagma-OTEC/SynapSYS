@@ -801,6 +801,11 @@ QMenu {
     padding: 4px;
 }
 
+/* The composer's "+" menu: each action with its picture, as large as the text beside it. */
+QMenu#composerMenu {
+    icon-size: 20px;
+}
+
 QMenu::item {
     padding: 6px 20px;
     border-radius: 6px;
@@ -1127,6 +1132,146 @@ QPushButton#threadListNew {
 }
 
 QPushButton#threadListNew:hover {
+    background-color: @accent-hover@;
+}
+
+/* The channel bar's own action, such as "New post" or "Edit rules". */
+QPushButton#channelBarAction {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-weight: 600;
+}
+
+QPushButton#channelBarAction:hover {
+    background-color: @accent-hover@;
+}
+
+QPushButton#channelBarAction:pressed {
+    background-color: @accent-pressed@;
+}
+
+/* The panel beside an announcements or rules channel, where the member list is elsewhere. */
+QWidget#sidePanel {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QScrollArea#sidePanelScroll,
+QWidget#sidePanelInner,
+QWidget#sidePanelSection {
+    background: transparent;
+    border: none;
+}
+
+QLabel#sidePanelHeading {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 700;
+    background: transparent;
+}
+
+QLabel#sidePanelText {
+    color: @text-primary@;
+    background: transparent;
+}
+
+QLabel#sidePanelMuted {
+    color: @text-faint@;
+    background: transparent;
+}
+
+QPushButton#sidePanelLink {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @link@;
+    padding: 3px 6px;
+    text-align: left;
+}
+
+QPushButton#sidePanelLink:hover {
+    background-color: @hover-surface@;
+}
+
+/* The rules page: a heading, then each rule on a numbered card. */
+QWidget#rulesView,
+QWidget#rulesPage,
+QScrollArea#rulesScroll {
+    background: transparent;
+    border: none;
+}
+
+QLabel#rulesTitle {
+    color: @text-bright@;
+    font-size: 22px;
+    font-weight: 700;
+    background: transparent;
+}
+
+QLabel#rulesIntro {
+    color: @text-muted@;
+    background: transparent;
+}
+
+QFrame#rulesCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#rulesNumber,
+QFrame#formQuestionEditor QLabel#rulesNumber {
+    background-color: @accent@;
+    color: @selected-text@;
+    border-radius: 13px;
+    font-weight: 700;
+}
+
+QLabel#rulesRuleTitle {
+    color: @text-bright@;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#rulesRuleText {
+    color: @text-primary@;
+    background: transparent;
+}
+
+QLabel#rulesVersion {
+    color: @text-faint@;
+    background: transparent;
+}
+
+QFrame#rulesAgreeBar {
+    background-color: @bg-panel@;
+    border: 1px solid @accent@;
+    border-radius: 8px;
+}
+
+QFrame#rulesAgreeBar[agreed="true"] {
+    border: 1px solid @border@;
+}
+
+QFrame#rulesAgreeBar QLabel {
+    color: @text-primary@;
+    background: transparent;
+}
+
+QPushButton#rulesAgreeButton {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 16px;
+    font-weight: 600;
+}
+
+QPushButton#rulesAgreeButton:hover {
     background-color: @accent-hover@;
 }
 

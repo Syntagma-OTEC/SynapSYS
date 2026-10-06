@@ -75,7 +75,8 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     attachButton_->setAutoRaise(true);
     attachButton_->setFocusPolicy(Qt::NoFocus);
     attachButton_->setCursor(Qt::PointingHandCursor);
-    attachButton_->setToolTip(tr("tooltip.attachImage"));
+    // No tooltip: it opens a menu that says what each choice does.
+    attachButton_->setAccessibleName(tr("tooltip.attachImage"));
     attachButton_->setFixedSize(buttonSize, buttonSize);
     attachButton_->setIconSize(QSize(kGlyphSize, kGlyphSize));
     attachButton_->setStyleSheet(emojiButton->styleSheet().replace(QLatin1String("QPushButton"), QLatin1String("QToolButton")));
