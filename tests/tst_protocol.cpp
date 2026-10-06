@@ -27,6 +27,7 @@
 #include "src/utils/FileCrypto.h"
 #include "src/utils/NCCrypt.h"
 #include "src/model/Thread.h"
+#include "src/model/Card.h"
 #include "src/model/SearchText.h"
 #include "src/model/Expressions.h"
 #include "support/ProtocolClient.h"
@@ -1511,6 +1512,221 @@ private slots:
         QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         QCOMPARE(server_.mongoCount("threads", QStringLiteral("{channelId: NumberLong('%1')}").arg(trunk)), 0);
+    }
+
+    void pollsAndFormsAreCountedCheckedAndKeptToTheirReaders() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        namespace cards = synapsys::model::cards;
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        const QString aId = f.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(login(b, userB_, passB_, &f));
+        const QString bId = f.payload.value("user").toObject().value("userId").toString();
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Cards"}, {"client_id", "temp-cc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "votes"}, {"client_id", "temp-cv"}, {"category_id", "temp-cc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-ct"}, {"category_id", "temp-cc"},
+                                {"channel_type", "voice"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-cc").toString(), votes = ids.value("temp-cv").toString(),
+                      talk = ids.value("temp-ct").toString();
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, votes);
+        QVERIFY(key != 0);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        auto create = [&](ProtocolClient& c, const QJsonObject& body) {
+            c.send(MAGIC_CARD_CREATE, body);
+            Frame answer;
+            return c.await(MAGIC_CARD_CREATE_RESPONSE, &answer) ? answer.payload : QJsonObject{ {"error", "NO_ANSWER"} };
+        };
+        auto ask = [&](ProtocolClient& c, quint32 magic, quint32 response, const QJsonObject& body) {
+            c.send(magic, body);
+            Frame answer;
+            return c.await(response, &answer) ? answer.payload : QJsonObject{ {"error", "NO_ANSWER"} };
+        };
+        const QString pollWords = seal(QStringLiteral("{\"question\":\"Lunch?\",\"options\":[\"Pizza\",\"Soup\",\"Salad\"]}"));
+        const QJsonObject single{ {"options", 3}, {"multiple", false}, {"showVoters", true} };
+
+        // Only what fits: a kind there is, a shape that holds, a closing time on offer, somewhere that holds messages.
+        QCOMPARE(create(a, { {"channelId", votes}, {"kind", "quiz"}, {"content", pollWords}, {"spec", single}, {"closesIn", 0} })
+                     .value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", votes}, {"kind", "poll"}, {"content", pollWords},
+                             {"spec", QJsonObject{ {"options", 1}, {"multiple", false}, {"showVoters", false} }}, {"closesIn", 0} })
+                     .value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", votes}, {"kind", "poll"}, {"content", pollWords},
+                             {"spec", QJsonObject{ {"options", cards::kMaxPollOptions + 1}, {"multiple", false}, {"showVoters", false} }},
+                             {"closesIn", 0} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", votes}, {"kind", "poll"}, {"content", pollWords}, {"spec", single}, {"closesIn", 5} })
+                     .value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", votes}, {"kind", "poll"}, {"content", ""}, {"spec", single}, {"closesIn", 0} })
+                     .value("error").toString(), QStringLiteral("CONTENT_INVALID"));
+        QCOMPARE(create(a, { {"channelId", talk}, {"kind", "poll"}, {"content", pollWords}, {"spec", single}, {"closesIn", 0} })
+                     .value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Made: the channel sees it with nothing counted yet.
+        const QJsonObject made = create(a, { {"channelId", votes}, {"kind", "poll"}, {"content", pollWords}, {"spec", single}, {"closesIn", 0} });
+        QCOMPARE(made.value("status").toString(), QStringLiteral("success"));
+        const QString poll = made.value("messageId").toString();
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QJsonObject sent = f.payload.value("message").toObject();
+        QCOMPARE(sent.value("id").toString(), poll);
+        QCOMPARE(sent.value("kind").toString(), QStringLiteral("poll"));
+        QCOMPARE(sent.value("content").toString(), pollWords);
+        QCOMPARE(sent.value("card").toObject().value("counts").toArray(), (QJsonArray{ 0, 0, 0 }));
+        QVERIFY(!sent.value("card").toObject().value("closed").toBool());
+
+        // A vote counts once, changes, and is taken back; everyone is told, nobody but the voter what they picked.
+        QJsonObject voted = ask(b, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", poll}, {"picks", QJsonArray{ 1 }} });
+        QCOMPARE(voted.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(voted.value("card").toObject().value("counts").toArray(), (QJsonArray{ 0, 1, 0 }));
+        QCOMPARE(voted.value("card").toObject().value("mine").toArray(), (QJsonArray{ 1 }));
+        QCOMPARE(voted.value("card").toObject().value("picks").toArray().at(1).toArray(), (QJsonArray{ bId }));
+        QVERIFY(a.await(MAGIC_CARD_UPDATE, &f));
+        QCOMPARE(f.payload.value("messageId").toString(), poll);
+        QCOMPARE(f.payload.value("card").toObject().value("voters").toInt(), 1);
+        QVERIFY2(!f.payload.value("card").toObject().contains("mine"), "somebody's own vote went out to everyone");
+        for (const QJsonArray& wrong : { QJsonArray{ 0, 1 }, QJsonArray{ 5 }, QJsonArray{ -1 }, QJsonArray{ "1" }, QJsonArray{ 1.5 } })
+            QCOMPARE(ask(b, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", poll}, {"picks", wrong} }).value("error").toString(),
+                     QStringLiteral("INVALID_FORMAT"));
+        voted = ask(b, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", poll}, {"picks", QJsonArray{ 2 }} });
+        QCOMPARE(voted.value("card").toObject().value("counts").toArray(), (QJsonArray{ 0, 0, 1 }));
+        voted = ask(b, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", poll}, {"picks", QJsonArray{}} });
+        QCOMPARE(voted.value("card").toObject().value("counts").toArray(), (QJsonArray{ 0, 0, 0 }));
+        QCOMPARE(voted.value("card").toObject().value("voters").toInt(), 0);
+        QCOMPARE(ask(a, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", poll}, {"picks", QJsonArray{ 0 }} })
+                     .value("status").toString(), QStringLiteral("success"));
+
+        // The history says what each reader picked, to them alone.
+        auto cardIn = [&](ProtocolClient& c, const QString& channel, const QString& id) {
+            c.collect(200); c.forget();
+            c.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channel} });
+            Frame page;
+            if (!c.await(MAGIC_CHANNEL_HISTORY, &page)) return QJsonObject();
+            for (const QJsonValue& v : page.payload.value("messages").toArray())
+                if (v.toObject().value("id").toString() == id) return v.toObject().value("card").toObject();
+            return QJsonObject();
+        };
+        QCOMPARE(cardIn(b, votes, poll).value("mine").toArray(), QJsonArray{});
+        QCOMPARE(cardIn(a, votes, poll).value("mine").toArray(), (QJsonArray{ 0 }));
+        QCOMPARE(cardIn(b, votes, poll).value("counts").toArray(), (QJsonArray{ 1, 0, 0 }));
+
+        // Its words are not edited; it is closed by its author, not by just anyone, and takes no votes after.
+        QCOMPARE(ask(b, MAGIC_CARD_CLOSE, MAGIC_CARD_CLOSE_RESPONSE, { {"messageId", poll} }).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+        QCOMPARE(ask(a, MAGIC_CARD_CLOSE, MAGIC_CARD_CLOSE_RESPONSE, { {"messageId", poll} }).value("status").toString(),
+                 QStringLiteral("success"));
+        QCOMPARE(ask(b, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", poll}, {"picks", QJsonArray{ 1 }} })
+                     .value("error").toString(), QStringLiteral("CARD_CLOSED"));
+        QVERIFY(cardIn(b, votes, poll).value("closed").toBool());
+        a.send(MAGIC_MSG_EDIT, { {"messageId", poll}, {"channelId", votes}, {"content", seal("changed")} });
+        bool edited = false;
+        for (const Frame& fr : b.collect(600)) edited |= fr.magic == MAGIC_MSG_EDIT_BROADCAST;
+        QVERIFY2(!edited, "a card's words were edited");
+
+        // Several at once, and nobody named.
+        const QJsonObject anonymous{ {"options", 2}, {"multiple", true}, {"showVoters", false} };
+        const QString quiet = create(a, { {"channelId", votes}, {"kind", "poll"}, {"content", pollWords}, {"spec", anonymous},
+                                          {"closesIn", 3600} }).value("messageId").toString();
+        QVERIFY(!quiet.isEmpty());
+        voted = ask(b, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", quiet}, {"picks", QJsonArray{ 1, 0 }} });
+        QCOMPARE(voted.value("card").toObject().value("counts").toArray(), (QJsonArray{ 1, 1 }));
+        QCOMPARE(voted.value("card").toObject().value("voters").toInt(), 1);
+        QVERIFY2(!voted.value("card").toObject().contains("picks"), "an anonymous poll named its voters");
+        QVERIFY(voted.value("card").toObject().value("closesAt").toString().endsWith('Z'));
+
+        // A form: only a shape that holds.
+        auto question = [](const char* type, bool required, int choices = 0) {
+            QJsonObject q{ {"type", type}, {"required", required} };
+            if (choices) q["choices"] = choices;
+            return q;
+        };
+        QJsonArray tooMany;
+        for (int i = 0; i <= cards::kMaxFormQuestions; ++i) tooMany.append(question("short", false));
+        const QString formWords = seal(QStringLiteral("{\"title\":\"Sign up\",\"description\":\"\",\"questions\":[]}"));
+        for (const QJsonArray& wrong : { QJsonArray{}, tooMany, QJsonArray{ question("one", true, 1) },
+                                         QJsonArray{ question("colour", true) }, QJsonArray{ QJsonObject{ {"type", "short"} } } })
+            QCOMPARE(create(a, { {"channelId", votes}, {"kind", "form"}, {"content", formWords}, {"spec", QJsonObject{ {"questions", wrong} }},
+                                 {"closesIn", 0} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        const QJsonArray questions{ question("short", true), question("one", true, 3), question("several", false, 3),
+                                    question("number", false), question("date", false), question("scale", false),
+                                    question("paragraph", false) };
+        const QString form = create(a, { {"channelId", votes}, {"kind", "form"}, {"content", formWords},
+                                         {"spec", QJsonObject{ {"questions", questions} }}, {"closesIn", 0} }).value("messageId").toString();
+        QVERIFY(!form.isEmpty());
+
+        // Answers are checked against it: required ones, the kind each question asks for.
+        auto submit = [&](ProtocolClient& c, const QJsonArray& answers) {
+            return ask(c, MAGIC_CARD_SUBMIT, MAGIC_CARD_SUBMIT_RESPONSE, { {"messageId", form}, {"answers", answers} });
+        };
+        const QJsonObject name{ {"q", 0}, {"text", seal("Bea")} };
+        const QJsonObject pick{ {"q", 1}, {"picks", QJsonArray{ 2 }} };
+        QCOMPARE(submit(b, { name }).value("error").toString(), QStringLiteral("ANSWER_REQUIRED"));
+        for (const QJsonObject& wrong : { QJsonObject{ {"q", 1}, {"picks", QJsonArray{ 0, 1 }} }, QJsonObject{ {"q", 5}, {"scale", 6} },
+                                          QJsonObject{ {"q", 4}, {"date", "2026-13-01"} }, QJsonObject{ {"q", 3}, {"number", "4"} },
+                                          QJsonObject{ {"q", 0}, {"picks", QJsonArray{ 0 }} }, QJsonObject{ {"q", 9}, {"text", seal("x")} } })
+            QCOMPARE(submit(b, { name, pick, wrong }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(submit(b, { name, pick, QJsonObject{ {"q", 6}, {"text", seal(QString(cards::kMaxParagraphChars + 40, 'x'))} } })
+                     .value("error").toString(), QStringLiteral("ANSWER_TOO_LONG"));
+        const QJsonArray answers{ name, pick, QJsonObject{ {"q", 3}, {"number", 4.5} }, QJsonObject{ {"q", 4}, {"date", "2026-10-06"} },
+                                  QJsonObject{ {"q", 5}, {"scale", 4} } };
+        QJsonObject answered = submit(b, answers);
+        QCOMPARE(answered.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(answered.value("card").toObject().value("answered").toBool());
+        QCOMPARE(answered.value("card").toObject().value("responses").toInt(), 1);
+        answered = submit(b, { name, QJsonObject{ {"q", 1}, {"picks", QJsonArray{ 0 }} } });
+        QCOMPARE(answered.value("card").toObject().value("responses").toInt(), 1);
+
+        // One's own answers, to change them; everyone's only for its author and those who manage the channel's messages.
+        QJsonObject mine = ask(b, MAGIC_CARD_MINE, MAGIC_CARD_MINE_RESPONSE, { {"messageId", form} });
+        QCOMPARE(mine.value("answers").toArray().size(), 2);
+        QVERIFY(ask(a, MAGIC_CARD_MINE, MAGIC_CARD_MINE_RESPONSE, { {"messageId", form} }).value("answers").isNull());
+        QCOMPARE(ask(b, MAGIC_CARD_ANSWERS, MAGIC_CARD_ANSWERS_RESPONSE, { {"messageId", form} }).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+        for (ProtocolClient* reader : { &a, &owner }) {
+            const QJsonObject read = ask(*reader, MAGIC_CARD_ANSWERS, MAGIC_CARD_ANSWERS_RESPONSE, { {"messageId", form} });
+            QCOMPARE(read.value("total").toInt(), 1);
+            QCOMPARE(read.value("responses").toArray().at(0).toObject().value("userId").toString(), bId);
+            QCOMPARE(read.value("responses").toArray().at(0).toObject().value("answers").toArray().size(), 2);
+        }
+        // A poll's id is not a form.
+        QCOMPARE(ask(a, MAGIC_CARD_ANSWERS, MAGIC_CARD_ANSWERS_RESPONSE, { {"messageId", poll} }).value("error").toString(),
+                 QStringLiteral("MESSAGE_NOT_FOUND"));
+
+        // Hidden: nothing about it reaches whoever may not see the channel.
+        QJsonArray hide;
+        hide.append(QJsonObject{ {"type", "set_permissions"}, {"id", votes}, {"kind", "channel"},
+                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        QVERIFY(channelBatch(owner, hide, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+        QCOMPARE(ask(b, MAGIC_CARD_VOTE, MAGIC_CARD_VOTE_RESPONSE, { {"messageId", quiet}, {"picks", QJsonArray{ 0 }} })
+                     .value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
+        QCOMPARE(submit(b, answers).value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
+        QCOMPARE(ask(b, MAGIC_CARD_MINE, MAGIC_CARD_MINE_RESPONSE, { {"messageId", form} }).value("error").toString(),
+                 QStringLiteral("MESSAGE_NOT_FOUND"));
+
+        // A card that goes takes its votes and answers with it; a channel that goes takes its cards.
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", form}, {"channelId", votes} });
+        QVERIFY(QTest::qWaitFor([&] { return server_.mongoCount("cards", QStringLiteral("{_id: NumberLong('%1')}").arg(form)) == 0; }, 5000));
+        QCOMPARE(server_.mongoCount("card_answers", QStringLiteral("{card: NumberLong('%1')}").arg(form)), 0);
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QCOMPARE(server_.mongoCount("cards", QStringLiteral("{_id: {$in: [NumberLong('%1'), NumberLong('%2')]}}").arg(poll, quiet)), 0);
+        QCOMPARE(server_.mongoCount("card_answers", QStringLiteral("{card: NumberLong('%1')}").arg(quiet)), 0);
+        Q_UNUSED(aId)
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---

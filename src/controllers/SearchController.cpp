@@ -1,4 +1,5 @@
 #include "SearchController.h"
+#include "src/utils/CardText.h"
 
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/MessageController.h"
@@ -308,7 +309,7 @@ void SearchController::onAnswer(const QJsonObject& answer) {
     QVector<SearchPanel::Result> results;
     for (const QJsonValue& v : answer.value("messages").toArray()) {
         const model::Message m = messageController_->decryptForDisplay(model::Message::fromJsonObject(v.toObject()));
-        const QString excerpt = MessageDocument::plainExcerpt(m.content(),
+        const QString excerpt = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
             [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
             [model](quint64 id) { return model->nameForChannelId(id); },
             [model](quint64 id) { return model->nameForRoleId(id); });

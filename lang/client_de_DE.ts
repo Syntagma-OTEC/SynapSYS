@@ -1508,6 +1508,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.messageNotFound.error</source>
             <translation>Diese Nachricht gibt es nicht mehr.</translation>
         </message>
+        <message>
+            <source>messageBox.cardClosed.error</source>
+            <translation>Diese Umfrage oder dieses Formular ist geschlossen.</translation>
+        </message>
+        <message>
+            <source>messageBox.answerRequired.error</source>
+            <translation>Beantworte alle Pflichtfragen.</translation>
+        </message>
+        <message>
+            <source>messageBox.answerTooLong.error</source>
+            <translation>Eine Antwort ist zu lang.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2030,6 +2042,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.openThread.text</source>
             <translation>Thread öffnen</translation>
         </message>
+        <message>
+            <source>contextAction.formAnswers.text</source>
+            <translation>Antworten ansehen</translation>
+        </message>
+        <message>
+            <source>contextAction.closePoll.text</source>
+            <translation>Umfrage schließen</translation>
+        </message>
+        <message>
+            <source>contextAction.closeForm.text</source>
+            <translation>Formular schließen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2196,6 +2220,90 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.threadChipUnknown</source>
             <translation>Thread</translation>
+        </message>
+        <message>
+            <source>label.inMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.inHours</source>
+            <translation>%1 Std.</translation>
+        </message>
+        <message>
+            <source>label.inDays</source>
+            <translation>%1 Tagen</translation>
+        </message>
+        <message>
+            <source>label.pollUntitled</source>
+            <translation>Umfrage</translation>
+        </message>
+        <message>
+            <source>label.formUntitled</source>
+            <translation>Formular</translation>
+        </message>
+        <message>
+            <source>button.changeAnswers</source>
+            <translation>Antworten ändern</translation>
+        </message>
+        <message>
+            <source>button.fillIn</source>
+            <translation>Ausfüllen</translation>
+        </message>
+        <message>
+            <source>button.formAnswers</source>
+            <translation>Antworten (%1)</translation>
+        </message>
+        <message>
+            <source>label.pollShare</source>
+            <translation>%1 · %2 %</translation>
+        </message>
+        <message>
+            <source>label.pollOptionNumber</source>
+            <translation>Option %1</translation>
+        </message>
+        <message>
+            <source>label.pollVoters</source>
+            <translation>%1 abgestimmt</translation>
+        </message>
+        <message>
+            <source>label.pollYouVoted</source>
+            <translation>Deine Stimme: %1</translation>
+        </message>
+        <message>
+            <source>label.pollVisible</source>
+            <translation>Stimmen sind sichtbar</translation>
+        </message>
+        <message>
+            <source>label.pollAnonymous</source>
+            <translation>Anonym</translation>
+        </message>
+        <message>
+            <source>label.formQuestions</source>
+            <translation>Fragen: %1</translation>
+        </message>
+        <message>
+            <source>label.formResponses</source>
+            <translation>Antworten: %1</translation>
+        </message>
+        <message>
+            <source>label.formAnswered</source>
+            <translation>Du hast geantwortet</translation>
+        </message>
+        <message>
+            <source>label.pollClosed</source>
+            <translation>Umfrage geschlossen</translation>
+        </message>
+        <message>
+            <source>label.formClosed</source>
+            <translation>Formular geschlossen</translation>
+        </message>
+        <message>
+            <source>label.closesIn</source>
+            <translation>Schließt in %1</translation>
+        </message>
+        <message>
+            <source>tooltip.votedMany</source>
+            <translation>%1 und %2 weitere</translation>
         </message>
     </context>
     <context>
@@ -2947,6 +3055,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>menu.startThread</source>
             <translation>Thread starten</translation>
         </message>
+        <message>
+            <source>menu.createPoll</source>
+            <translation>Umfrage erstellen</translation>
+        </message>
+        <message>
+            <source>menu.createForm</source>
+            <translation>Formular erstellen</translation>
+        </message>
     </context>
     <context>
         <name>DeleteAccountDialog</name>
@@ -3624,6 +3740,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.thread</source>
             <translation>Thread: %1</translation>
+        </message>
+        <message>
+            <source>audit.message.card_close</source>
+            <translation>%1 hat eine Umfrage oder ein Formular in %2 geschlossen</translation>
         </message>
     </context>
     <context>
@@ -4321,6 +4441,267 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>menu.deleteThread</source>
             <translation>Thread löschen</translation>
+        </message>
+    </context>
+    <context>
+        <name>CardText</name>
+        <message>
+            <source>label.pollSummary</source>
+            <translation>Umfrage: %1</translation>
+        </message>
+        <message>
+            <source>label.formSummary</source>
+            <translation>Formular: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>CardController</name>
+        <message>
+            <source>messageBox.cardFailed.title</source>
+            <translation>Umfrage oder Formular</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotAnswer.body</source>
+            <translation>In diesem Kanal kannst du nicht antworten.</translation>
+        </message>
+        <message>
+            <source>label.unreadableAnswer</source>
+            <translation>(nicht lesbar)</translation>
+        </message>
+        <message>
+            <source>label.closePollTitle</source>
+            <translation>Umfrage schließen</translation>
+        </message>
+        <message>
+            <source>label.closePollBody</source>
+            <translation>Diese Umfrage schließen? Danach kann niemand mehr abstimmen oder seine Stimme ändern.</translation>
+        </message>
+        <message>
+            <source>label.closeFormTitle</source>
+            <translation>Formular schließen</translation>
+        </message>
+        <message>
+            <source>label.closeFormBody</source>
+            <translation>Dieses Formular schließen? Danach kann niemand mehr antworten oder Antworten ändern.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CardDialogs</name>
+        <message>
+            <source>tooltip.remove</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>type.short</source>
+            <translation>Kurze Antwort</translation>
+        </message>
+        <message>
+            <source>type.paragraph</source>
+            <translation>Absatz</translation>
+        </message>
+        <message>
+            <source>type.one</source>
+            <translation>Eine Auswahl</translation>
+        </message>
+        <message>
+            <source>type.several</source>
+            <translation>Mehrfachauswahl</translation>
+        </message>
+        <message>
+            <source>type.number</source>
+            <translation>Zahl</translation>
+        </message>
+        <message>
+            <source>type.date</source>
+            <translation>Datum</translation>
+        </message>
+        <message>
+            <source>type.scale</source>
+            <translation>Skala 1–5</translation>
+        </message>
+        <message>
+            <source>closes.never</source>
+            <translation>Nie</translation>
+        </message>
+        <message>
+            <source>closes.hour</source>
+            <translation>In 1 Stunde</translation>
+        </message>
+        <message>
+            <source>closes.day</source>
+            <translation>In 1 Tag</translation>
+        </message>
+        <message>
+            <source>closes.threeDays</source>
+            <translation>In 3 Tagen</translation>
+        </message>
+        <message>
+            <source>closes.week</source>
+            <translation>In 1 Woche</translation>
+        </message>
+        <message>
+            <source>dialog.poll.title</source>
+            <translation>Umfrage erstellen</translation>
+        </message>
+        <message>
+            <source>label.pollQuestion</source>
+            <translation>Frage</translation>
+        </message>
+        <message>
+            <source>placeholder.pollQuestion</source>
+            <translation>Was möchtest du fragen?</translation>
+        </message>
+        <message>
+            <source>label.pollOptions</source>
+            <translation>Optionen</translation>
+        </message>
+        <message>
+            <source>button.addOption</source>
+            <translation>+ Option hinzufügen</translation>
+        </message>
+        <message>
+            <source>placeholder.pollOption</source>
+            <translation>Option %1</translation>
+        </message>
+        <message>
+            <source>label.pollMultiple</source>
+            <translation>Mehrere Antworten erlauben</translation>
+        </message>
+        <message>
+            <source>label.pollShowVoters</source>
+            <translation>Zeigen, wer abgestimmt hat</translation>
+        </message>
+        <message>
+            <source>label.closes</source>
+            <translation>Schließt</translation>
+        </message>
+        <message>
+            <source>button.postPoll</source>
+            <translation>Umfrage posten</translation>
+        </message>
+        <message>
+            <source>dialog.form.title</source>
+            <translation>Formular erstellen</translation>
+        </message>
+        <message>
+            <source>label.formTitle</source>
+            <translation>Titel</translation>
+        </message>
+        <message>
+            <source>placeholder.formTitle</source>
+            <translation>Wofür ist dieses Formular?</translation>
+        </message>
+        <message>
+            <source>label.formDescription</source>
+            <translation>Beschreibung</translation>
+        </message>
+        <message>
+            <source>placeholder.formDescription</source>
+            <translation>Optional: mehr dazu</translation>
+        </message>
+        <message>
+            <source>label.formQuestions</source>
+            <translation>Fragen</translation>
+        </message>
+        <message>
+            <source>button.addQuestion</source>
+            <translation>+ Frage hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.formTooLong</source>
+            <translation>Dieses Formular ist zu lang zum Senden. Kürze einige Fragen oder Antworten.</translation>
+        </message>
+        <message>
+            <source>button.postForm</source>
+            <translation>Formular posten</translation>
+        </message>
+        <message>
+            <source>placeholder.formQuestion</source>
+            <translation>Frage</translation>
+        </message>
+        <message>
+            <source>button.addChoice</source>
+            <translation>+ Antwort hinzufügen</translation>
+        </message>
+        <message>
+            <source>placeholder.formChoice</source>
+            <translation>Antwort %1</translation>
+        </message>
+        <message>
+            <source>label.required</source>
+            <translation>Pflichtfrage</translation>
+        </message>
+        <message>
+            <source>dialog.fill.title</source>
+            <translation>Ausfüllen</translation>
+        </message>
+        <message>
+            <source>label.questionNumber</source>
+            <translation>Frage %1</translation>
+        </message>
+        <message>
+            <source>label.choiceNumber</source>
+            <translation>Antwort %1</translation>
+        </message>
+        <message>
+            <source>button.clearChoice</source>
+            <translation>Auswahl entfernen</translation>
+        </message>
+        <message>
+            <source>label.noDate</source>
+            <translation>Kein Datum</translation>
+        </message>
+        <message>
+            <source>button.sendAnswers</source>
+            <translation>Senden</translation>
+        </message>
+        <message>
+            <source>button.updateAnswers</source>
+            <translation>Antworten aktualisieren</translation>
+        </message>
+        <message>
+            <source>label.answerRequired</source>
+            <translation>Bitte beantworte die Pflichtfragen: %1</translation>
+        </message>
+        <message>
+            <source>dialog.answers.title</source>
+            <translation>Antworten: %1</translation>
+        </message>
+        <message>
+            <source>label.answersMember</source>
+            <translation>Mitglied</translation>
+        </message>
+        <message>
+            <source>label.answersAt</source>
+            <translation>Beantwortet</translation>
+        </message>
+        <message>
+            <source>button.exportCsv</source>
+            <translation>Als CSV exportieren</translation>
+        </message>
+        <message>
+            <source>label.answersCount</source>
+            <translation>Antworten: %1</translation>
+        </message>
+        <message>
+            <source>label.scaleValue</source>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>dialog.exportCsv.title</source>
+            <translation>Antworten exportieren</translation>
+        </message>
+        <message>
+            <source>dialog.exportCsv.filter</source>
+            <translation>CSV-Dateien</translation>
+        </message>
+        <message>
+            <source>label.noResponses</source>
+            <translation>Noch hat niemand geantwortet.</translation>
+        </message>
+        <message>
+            <source>label.noAnswer</source>
+            <translation>Keine Antwort</translation>
         </message>
     </context>
 </TS>

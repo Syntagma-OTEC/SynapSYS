@@ -220,6 +220,19 @@ public:
     void threadChipClicked(const QString& threadId);
 
     /**
+     * @brief A poll's option was clicked: picked, or taken back.
+     * @param index The poll's message.
+     * @param option The option, by its place.
+     */
+    void pollOptionClicked(const QModelIndex& index, int option);
+
+    /** @brief A form's "Fill in" was clicked. */
+    void formFillClicked(const QModelIndex& index);
+
+    /** @brief A form's "Answers" was clicked, by its author or a moderator. */
+    void formAnswersClicked(const QModelIndex& index);
+
+    /**
      * @brief A reaction under a message was clicked: the account's own is added or taken back.
      * @param index The message.
      * @param key What with; see expressions::isReactionKey().
@@ -357,6 +370,7 @@ private:
     struct CachedLayout {
         QString signature;              ///< Everything the document was built from.
         QSize size;                     ///< Its measured size.
+        int cardHeight = 0;             ///< A poll's or a form's card, as tall as it is at this width; 0 for none.
         MessageDocument::Built built;   ///< The laid-out document.
         MessageDocument::Style style;   ///< What it was built and is painted with.
     };
@@ -712,6 +726,32 @@ private:
 
     /** @brief See setThreadInfoProvider(). */
     std::function<ThreadInfo(const QString&)> threadInfo_;
+
+    /** @brief Where everything on a poll's or a form's card is, from its top left corner. */
+    struct CardGeometry {
+        int height = 0;
+        int width = 0;
+        QStringList title;             ///< The question, or the form's title, in lines.
+        QStringList description;       ///< A form's description, in lines.
+        int titleTop = 0, descriptionTop = 0;
+        QVector<QRect> options;        ///< A poll's options.
+        QRect footer;                  ///< The line of counts and times.
+        QRect fill;                    ///< A form's "Fill in".
+        QRect answers;                 ///< A form's "Answers", for those who may read them; null otherwise.
+    };
+
+    /** @return The card of a message laid out at @p width; height 0 for a message that is not one. */
+    CardGeometry cardGeometry(const QModelIndex& index, const QFont& font, int width) const;
+
+    /** @return Whether the account may read a form's answers: its author, or a moderator here. */
+    bool mayReadAnswers(const QModelIndex& index) const;
+
+    /** @brief Paints a poll's or a form's card where the text would be. */
+    void paintCard(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief What on a card is at @p pos, in a row on screen. */
+    struct CardHit { enum Kind { None, Option, Fill, Answers } kind = None; int option = -1; };
+    CardHit cardHitAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
 
     /** @brief Paints a sticker message: the sticker, or where it was. */
     void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;

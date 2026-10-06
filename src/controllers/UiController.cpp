@@ -1,4 +1,5 @@
 #include "UiController.h"
+#include "src/model/Card.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/utils/AttachmentFiles.h"
@@ -528,11 +529,23 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             );
         }
 
-        if (!deleted && !divider && isOwn)
+        // A card's words stay as they were answered on; it can be closed, and a form's answers read.
+        const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
+        if (!deleted && !divider && isOwn && card.isEmpty())
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
                 [=]{ emit editMessageRequested(index); }
             );
+        if (!card.isEmpty() && (isOwn || manages)) {
+            const bool poll = card["kind"].toString() == synapsys::model::cards::kPoll;
+            if (poll == false)
+                menu.addAction(QCoreApplication::translate("UiController", "contextAction.formAnswers.text"),
+                               [=]{ emit cardAnswersRequested(index); });
+            if (!synapsys::model::cards::isClosed(card["state"].toObject(), QDateTime::currentDateTimeUtc()))
+                menu.addAction(QCoreApplication::translate("UiController", poll ? "contextAction.closePoll.text"
+                                                                                 : "contextAction.closeForm.text"),
+                               [=]{ emit cardCloseRequested(index); });
+        }
 
         // Both people in a conversation may pin; in a channel, those it allows. A
         // thread's messages are not pinned: its channel's pins are the channel's.

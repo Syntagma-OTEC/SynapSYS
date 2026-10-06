@@ -406,6 +406,8 @@ void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, co
             QModelIndex idx = model->index(row);
             if (idx.data(UiMessageModel::MessageIdRole).toString() != id) continue;
             if (idx.data(UiMessageModel::DeletedRole).toBool()) break; // nothing to re-encrypt, skip
+            // A card stays where it was answered: its answers are sealed under that channel's key.
+            if (idx.data(UiMessageModel::CardRole).isValid()) break;
 
             QString plaintext = idx.data(UiMessageModel::ContentRole).toString();
             QString reEncrypted = QString::fromStdString(crypt.msgEncrypt(plaintext.toStdString()));

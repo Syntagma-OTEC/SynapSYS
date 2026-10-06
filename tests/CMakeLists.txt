@@ -256,6 +256,7 @@ set_tests_properties(tst_themefile PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
+synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only
 # What may be a reaction, a server emoji's name and token, and a message's reactions.

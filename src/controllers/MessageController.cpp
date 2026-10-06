@@ -118,7 +118,8 @@ void MessageController::handleChannelStructure(const QJsonObject& obj) {
 Message MessageController::decryptForDisplay(const Message& msg) const {
     Message displayMsg = msg;
     // A notice carries no text, sealed or otherwise: what it says is written from who and which.
-    if (!displayMsg.kind().isEmpty()) {
+    // A card's words are sealed like any message's.
+    if (displayMsg.isNotice()) {
         displayMsg.setContent(QString());
         return displayMsg;
     }
@@ -214,6 +215,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"THREAD_LIMIT",       "messageBox.threadLimit.error"},
         {"THREAD_NOT_FOUND",   "messageBox.threadNotFound.error"},
         {"MESSAGE_NOT_FOUND",  "messageBox.messageNotFound.error"},
+        {"CARD_CLOSED",        "messageBox.cardClosed.error"},
+        {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
+        {"ANSWER_TOO_LONG",    "messageBox.answerTooLong.error"},
+        {"TOO_MANY_ANSWERS",   "messageBox.invalidJSON.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;
@@ -940,6 +945,33 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
             noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
             emit threadChanged(thread, obj["op"].toString());
         }
+        break;
+    case MAGIC_CARD_CREATE_RESPONSE:
+        emit cardCreateAnswered(isSuccessStatus(obj),
+                                isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_CARD_VOTE_RESPONSE:
+    case MAGIC_CARD_SUBMIT_RESPONSE:
+        if (isSuccessStatus(obj)) emit cardChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["card"].toObject());
+        else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_CARD_CLOSE_RESPONSE:
+        // How it stands now reaches everyone, this account too, as MAGIC_CARD_UPDATE.
+        if (!isSuccessStatus(obj))
+            emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_CARD_UPDATE:
+        emit cardChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["card"].toObject());
+        break;
+    case MAGIC_CARD_MINE_RESPONSE:
+        if (isSuccessStatus(obj)) emit cardMineReceived(obj["messageId"].toString(), obj["answers"]);
+        else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_CARD_ANSWERS_RESPONSE:
+        if (isSuccessStatus(obj))
+            emit cardAnswersReceived(obj["messageId"].toString(), obj["channelId"].toString(), obj["offset"].toInt(),
+                                     obj["responses"].toArray(), obj["more"].toBool(), obj["total"].toInt());
+        else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
     case MAGIC_SEARCH_RESPONSE: {
         // Results in threads are sealed under their channels' keys: known before they are opened.

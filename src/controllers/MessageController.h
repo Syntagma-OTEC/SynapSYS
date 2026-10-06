@@ -290,6 +290,22 @@ namespace synapsys::controller {
         /** @brief A thread request was refused; @p error says why, translated. */
         void threadRefused(const QString& error);
 
+        /** @brief The server answered a poll or form this account made; @p error says why not, translated. */
+        void cardCreateAnswered(bool ok, const QString& error);
+
+        /** @brief How a card stands now: with this account's own vote or answer after it gave one, without in a broadcast. */
+        void cardChanged(const QString& channelId, const QString& messageId, const QJsonObject& state);
+
+        /** @brief A vote, an answer, a close or a read was refused; @p error says why, translated. */
+        void cardRefused(const QString& messageId, const QString& error);
+
+        /** @brief What this account answered on a form; null when it has not. */
+        void cardMineReceived(const QString& messageId, const QJsonValue& answers);
+
+        /** @brief A page of a form's responses, for its author or a moderator. */
+        void cardAnswersReceived(const QString& messageId, const QString& channelId, int offset,
+                                 const QJsonArray& responses, bool more, int total);
+
         /**
          * @brief The server's settings arrived, for an administrator to change.
          * @param settings Name to {value, min, max, default}.

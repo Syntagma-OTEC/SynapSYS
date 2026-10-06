@@ -73,7 +73,8 @@ public:
         ReactionsRole,                      ///< Its reactions, as a QVector<model::Reaction>.
         StickerRole,                        ///< The server sticker it is, as its id; 0 for any other message.
         ThreadIdRole,                       ///< The thread started from it; empty for none.
-        ThreadChipRole                      ///< Changes when what its thread's chip says does: for repainting, no data of its own.
+        ThreadChipRole,                     ///< Changes when what its thread's chip says does: for repainting, no data of its own.
+        CardRole                            ///< A poll or a form, as a QJsonObject {kind, words, state}; empty for any other message.
     };
 
     /**
@@ -82,7 +83,7 @@ public:
      * @return true for a conversation's events and for a channel's notices, such as of a pin.
      */
     static bool isDivider(const Message& msg) {
-        return msg.id().startsWith(QStringLiteral("divider-")) || !msg.kind().isEmpty();
+        return msg.id().startsWith(QStringLiteral("divider-")) || msg.isNotice();
     }
 
     /** @brief How long after the one above a message from the same sender still follows on from it. */
@@ -177,6 +178,9 @@ public:
      * @return Its current name, or a placeholder if it is unknown.
      */
     QString nameForUserId(quint64 userId) const;
+
+    /** @return The picture of whoever goes by @p name now, as base64; empty when there is none. */
+    QString avatarForName(const QString& name) const { return profilePictureCache.value(name); }
 
     /**
      * @brief The name a channel link shows.
@@ -368,6 +372,18 @@ public:
      * @return Whether anything changed.
      */
     bool setReaction(const QString& messageId, const QString& key, quint64 userId, bool on);
+
+    /**
+     * @brief Sets how a card stands, as the server last said.
+     *
+     * A state sent to everyone carries nobody's own vote or answer; the one
+     * this account had is kept then.
+     *
+     * @param messageId The card's message.
+     * @param state Its state; see SecureProtocol.h.
+     * @return Whether the card is in the model.
+     */
+    bool setCard(const QString& messageId, const QJsonObject& state);
 
     /** @return The message the line runs above, empty for none or none loaded yet. */
     QString newMessagesLineId() const { return newMessagesId_; }

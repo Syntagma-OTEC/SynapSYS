@@ -1,4 +1,5 @@
 #include "NotificationController.h"
+#include "src/utils/CardText.h"
 
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
@@ -90,6 +91,9 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
         : QCoreApplication::translate("NotificationController", "label.notificationChannelTitle").arg(message.username(), channel);
 
     // The same excerpt the DM list shows, which also says how many images.
+    // A card as what it asks, not as the words it is kept in.
+    if (synapsys::model::cards::isCardKind(message.kind()))
+        plaintext = synapsys::utils::cards::summary(messageController_->decryptForDisplay(message));
     QString body;
     if (Prefs::showText())
         body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->nameForUserId(id); },

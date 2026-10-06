@@ -418,7 +418,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "thread.rename", "thread.delete",
         "overwrite.set", "overwrite.clear",
         "invite.create", "invite.revoke",
-        "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin",
+        "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
         "settings.update",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));

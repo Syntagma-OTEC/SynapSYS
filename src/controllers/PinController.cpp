@@ -15,6 +15,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/CardText.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
@@ -245,7 +246,7 @@ QVector<PinsPanel::Entry> PinController::entriesFor(const QList<Message>& messag
     QVector<PinsPanel::Entry> pins;
     pins.reserve(messages.size());
     for (const Message& m : messages) {
-        const QString text = MessageDocument::plainExcerpt(m.content(),
+        const QString text = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
             [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
             [model](quint64 id) { return model->nameForChannelId(id); },
             [model](quint64 id) { return model->nameForRoleId(id); });

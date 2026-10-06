@@ -332,6 +332,12 @@ namespace synapsys::controller {
         /** @brief A thread is to be opened, by its id. */
         void threadOpenRequested(const QString& threadId);
 
+        /** @brief "Close poll" or "Close form" was chosen on a card. */
+        void cardCloseRequested(const QModelIndex& index);
+
+        /** @brief "View answers" was chosen on a form. */
+        void cardAnswersRequested(const QModelIndex& index);
+
         /**
          * @brief The user asked to delete a message.
          * @param index The message to delete.

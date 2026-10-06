@@ -1,4 +1,5 @@
 #include "ComposerController.h"
+#include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "ComposerAttachments.h"
 #include <QUrl>
@@ -104,15 +105,23 @@ void ComposerController::pickAttachments() {
 }
 
 void ComposerController::attachClicked() {
-    // Threads branch off a text channel the account may write in.
-    const bool threads = main_ && threadStarter_ && inChannel()
-        && synapsys::model::holdsMessages(session_->channelType(channelId()))
-        && session_->threadParent(channelId()) == 0
-        && session_->canIn(channelId(), synapsys::model::SendMessages);
-    if (!threads) { pickAttachments(); return; }
+    // Where this composer may write in a channel that holds messages, or a thread of one.
+    const bool writes = inChannel() && synapsys::model::holdsMessages(session_->channelType(channelId()))
+                     && session_->canIn(channelId(), synapsys::model::SendMessages);
+    // Threads branch off a channel's own list, not off a thread.
+    const bool threads = writes && main_ && threadStarter_ && session_->threadParent(channelId()) == 0;
+    const bool cards = writes && cardStarter_;
+    if (!threads && !cards) { pickAttachments(); return; }
     QMenu menu(input_);
     menu.addAction(QCoreApplication::translate("ComposerController", "menu.uploadFile"), this, &ComposerController::pickAttachments);
-    menu.addAction(QCoreApplication::translate("ComposerController", "menu.startThread"), this, [this] { threadStarter_(); });
+    if (cards) {
+        const quint64 where = channelId();
+        menu.addAction(QCoreApplication::translate("ComposerController", "menu.createPoll"), this,
+                       [this, where] { cardStarter_(synapsys::model::cards::kPoll, where); });
+        menu.addAction(QCoreApplication::translate("ComposerController", "menu.createForm"), this,
+                       [this, where] { cardStarter_(synapsys::model::cards::kForm, where); });
+    }
+    if (threads) menu.addAction(QCoreApplication::translate("ComposerController", "menu.startThread"), this, [this] { threadStarter_(); });
     QWidget* anchor = input_->attachButton();
     // Above the button, as the composer sits at the foot of the window.
     const QPoint at = anchor->mapToGlobal(QPoint(0, 0)) - QPoint(0, menu.sizeHint().height() + 4);
@@ -319,7 +328,7 @@ void ComposerController::editLastOwnMessage() {
         const QString id = index.data(UiMessageModel::MessageIdRole).toString();
         if (id.isEmpty() || index.data(UiMessageModel::DividerRole).toBool()) continue;
         if (index.data(UiMessageModel::UserIdRole).toULongLong() != me) continue;
-        if (index.data(UiMessageModel::DeletedRole).toBool()) continue;
+        if (index.data(UiMessageModel::DeletedRole).toBool() || index.data(UiMessageModel::CardRole).isValid()) continue;
         view_->scrollTo(index, QAbstractItemView::EnsureVisible);
         beginMessageEdit(index);
         return;
@@ -625,6 +634,8 @@ void ComposerController::confirmAndDeleteMessage(const QModelIndex& index) {
 // --- Edit state ---
 
 void ComposerController::beginMessageEdit(const QModelIndex& index) {
+    // A card's words are not edited.
+    if (index.data(UiMessageModel::CardRole).isValid()) return;
     if (!index.isValid() || index.model() != model_) return;
     if (index.data(UiMessageModel::DeletedRole).toBool()) return;
 

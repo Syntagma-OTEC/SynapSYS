@@ -1,6 +1,7 @@
 #include "UiMessageModel.h"
 
 #include "src/utils/AppPaths.h"
+#include "src/utils/CardText.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
 #include "src/model/Expressions.h"
@@ -197,6 +198,8 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     if (it != markupCache_.constEnd()) return *it;
 
     Markup m;
+    // A card's content is its words, not text: no body, no files, no reply.
+    if (synapsys::model::cards::isCardKind(msg.kind())) return *markupCache_.insert(key, m);
     m.replyRef = MessageMarkup::replyRef(msg.content());
     m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
     m.body = MessageMarkup::body(msg.content());
@@ -266,7 +269,7 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
     const QString author = displayNameFor(*parent);
     preview["state"]   = QStringLiteral("ready");
     preview["author"]  = author;
-    preview["excerpt"] = MessageDocument::plainExcerpt(parent->content(),
+    preview["excerpt"] = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(*parent),
                                                 [this](quint64 id) { return nameForUserId(id); }, 120,
                                                 [this](quint64 id) { return nameForChannelId(id); },
                                                 [this](quint64 id) { return nameForRoleId(id); });
@@ -373,7 +376,13 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         // A channel's notice has no text of its own: it says who did what.
         if (msg.kind() == QLatin1String("pin") && msg.content().isEmpty())
             return tr("label.pinNotice").arg(displayNameFor(msg));
-        return msg.content();
+        // A card as what it asks: what is copied, quoted and searched for.
+        return synapsys::utils::cards::summary(msg);
+    case CardRole: {
+        if (!synapsys::model::cards::isCardKind(msg.kind()) || msg.deleted()) return QVariant();
+        return QVariant::fromValue(QJsonObject{ {"kind", msg.kind()}, {"words", synapsys::utils::cards::wordsOf(msg)},
+                                                {"state", msg.card()} });
+    }
     case DividerRole: return isDivider(msg);
     case PinnedRole: return msg.pinned();
     case ReactionsRole: return QVariant::fromValue(msg.reactions());
@@ -650,6 +659,20 @@ bool UiMessageModel::setReaction(const QString& messageId, const QString& key, q
     if (row < 0 || !m_messages[row].setReaction(key, userId, on)) return false;
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ReactionsRole});
+    return true;
+}
+
+bool UiMessageModel::setCard(const QString& messageId, const QJsonObject& state) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || !synapsys::model::cards::isCardKind(m_messages[row].kind()) || state.isEmpty()) return false;
+    QJsonObject next = state;
+    const QJsonObject& was = m_messages[row].card();
+    for (const char* own : { "mine", "answered" })
+        if (!next.contains(QLatin1String(own)) && was.contains(QLatin1String(own))) next[QLatin1String(own)] = was[QLatin1String(own)];
+    if (next == was) return true;
+    m_messages[row].setCard(next);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {CardRole});
     return true;
 }
 

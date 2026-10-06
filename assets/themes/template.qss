@@ -1130,6 +1130,86 @@ QPushButton#threadListNew:hover {
     background-color: @accent-hover@;
 }
 
+/* Polls and forms: each question of the builder on a card of its own. */
+QScrollArea#formBuilderQuestions,
+QWidget#formBuilderInner {
+    background: transparent;
+}
+
+QFrame#formQuestionEditor {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#formQuestionEditor QLabel,
+QFrame#formQuestionEditor QCheckBox {
+    background: transparent;
+}
+
+/* A question's choices and a poll's options sit on the card around them, not on the window's colour. */
+QWidget#formChoices,
+QWidget#formChoiceRow {
+    background: transparent;
+}
+
+/* A form's answers: a card per member. */
+QFrame#formResponseCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#formResponseCard QLabel {
+    background: transparent;
+}
+
+QLabel#formResponseName {
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QLabel#formResponseWhen {
+    color: @text-faint@;
+    font-size: 12px;
+}
+
+QLabel#formResponseQuestion {
+    color: @text-muted@;
+}
+
+QLabel#formResponseAnswer {
+    color: @text-primary@;
+}
+
+QLabel#formResponseNone {
+    color: @text-faint@;
+    font-style: italic;
+}
+
+QLabel#formBuilderTooLong {
+    color: @danger@;
+}
+
+/* A point on the scale: quiet until it is the one picked. */
+QPushButton#formScaleButton {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    min-height: 28px;
+}
+
+QPushButton#formScaleButton:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#formScaleButton:checked {
+    background-color: @accent@;
+    color: @selected-text@;
+    border-color: @accent@;
+}
+
 
 /* Everything inside the panel shows the panel, not the base colour. */
 QStackedWidget#memberDetailPages,

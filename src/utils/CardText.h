@@ -1,0 +1,44 @@
+/**
+ * @file CardText.h
+ * @brief What a poll or a form says, read from its message once decrypted.
+ * @author SashexSRB
+ *
+ * A card's content is its words as JSON (see model/Card.h). Wherever a
+ * message is shown as a line of text, an excerpt, a reply's preview, a pin,
+ * a search result or a notification, a card is shown as what it asks
+ * instead of as that JSON.
+ */
+
+#pragma once
+
+#include "src/model/Card.h"
+#include "src/model/Message.h"
+
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+namespace synapsys::utils::cards {
+
+    /** @return A card's words, as its decrypted content holds them; empty for anything else, or for words that do not parse. */
+    inline QJsonObject wordsOf(const synapsys::model::Message& m) {
+        if (!synapsys::model::cards::isCardKind(m.kind()) || m.deleted()) return {};
+        // Bounded like any message: the content is at most a message's length.
+        const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
+        return doc.isObject() ? doc.object() : QJsonObject();
+    }
+
+    /** @return A message as one line: a card as what it asks, anything else as its content. */
+    inline QString summary(const synapsys::model::Message& m) {
+        namespace c = synapsys::model::cards;
+        if (m.kind() == c::kPoll) {
+            const c::PollText t = c::PollText::fromJson(wordsOf(m));
+            return QCoreApplication::translate("CardText", "label.pollSummary").arg(t.question);
+        }
+        if (m.kind() == c::kForm) {
+            const c::FormText t = c::FormText::fromJson(wordsOf(m));
+            return QCoreApplication::translate("CardText", "label.formSummary").arg(t.title);
+        }
+        return m.content();
+    }
+}

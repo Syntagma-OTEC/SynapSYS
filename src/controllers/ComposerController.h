@@ -105,6 +105,12 @@ public:
      */
     void setThreadStarter(std::function<void()> start) { threadStarter_ = std::move(start); }
 
+    /**
+     * @brief Adds polls and forms to the attach button's menu.
+     * @param start Starts one of kind "poll" or "form" where this composer writes, by the channel's or thread's id.
+     */
+    void setCardStarter(std::function<void(const QString& kind, quint64 channelId)> start) { cardStarter_ = std::move(start); }
+
 public slots:
     /** @brief Sends, or commits an edit of, whatever is in the composer. */
     void sendMessage();
@@ -163,6 +169,9 @@ private:
 
     /** @brief See setThreadStarter(). */
     std::function<void()> threadStarter_;
+
+    /** @brief See setCardStarter(). */
+    std::function<void(const QString&, quint64)> cardStarter_;
 
     /** @brief The attach button's menu: a file, or a thread; or straight to the file picker where there is no thread to start. */
     void attachClicked();

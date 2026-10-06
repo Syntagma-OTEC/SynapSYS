@@ -331,6 +331,15 @@ void AppController::connectSignals() {
                                                  dmMessageController_, prompts_, this);
     reactionController_->connectSignals();
     threadController_->connectSignals();
+    cardController_ = new CardController(mainWindow, uiController, messageController, socketManager, session_, prompts_, this);
+    cardController_->addList(uiController->getMessageModel(), static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate()));
+    cardController_->addList(threadController_->model(),
+                             static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate()));
+    cardController_->connectSignals();
+    // Polls and forms from either composer, where it writes.
+    auto startCard = [this](const QString& kind, quint64 channelId) { cardController_->start(kind, channelId); };
+    composerController_->setCardStarter(startCard);
+    threadComposer_->setCardStarter(startCard);
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
     // Reactions in the thread go the same way as in its channel.
     auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());
