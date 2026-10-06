@@ -440,6 +440,11 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
             lines << tr("audit.detail.renamed").arg(clean(d["from"].toString()), clean(d["to"].toString()));
     } else if (action == QLatin1String("channel.create")) {
         if (d.contains("inCategory")) lines << tr("audit.detail.category").arg(bare(d["inCategory"].toObject(), true));
+        // Its kind, where it is not the plain text channel every entry before kinds was.
+        const QString type = d["type"].toString();
+        if (type == QLatin1String("voice"))          lines << tr("audit.detail.channelType").arg(tr("audit.type.voice"));
+        else if (type == QLatin1String("streaming")) lines << tr("audit.detail.channelType").arg(tr("audit.type.streaming"));
+        else if (!type.isEmpty() && type != QLatin1String("text")) lines << tr("audit.detail.channelType").arg(clean(type));
     } else if (action == QLatin1String("category.delete")) {
         if (d["channels"].toInt() > 0) lines << tr("audit.detail.channelsWithIt").arg(d["channels"].toInt());
     } else if (action == QLatin1String("channel.move")) {

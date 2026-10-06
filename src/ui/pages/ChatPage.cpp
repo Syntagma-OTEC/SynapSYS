@@ -1,6 +1,8 @@
 #include "ChatPage.h"
 #include "ui_chatPage.h"
 
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/ChannelViews/ChannelPlaceholder.h"
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
@@ -17,9 +19,61 @@ ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
     setObjectName("chatPage");
     ui_->setupUi(this);
     buildSidebar();
+    buildMiddle();
 
     buildControls();
     buildSearch();
+    alignHeaders();
+    connect(serverHeader_, &ServerHeader::heightChanged, this, &ChatPage::alignHeaders);
+}
+
+void ChatPage::buildMiddle() {
+    QVBoxLayout* middle = ui_->chatLeftLayout;
+    channelBar_ = new ChannelBar(this);
+
+    // The messages with what goes with them, as one page; each other kind of
+    // channel on a page of its own.
+    messagesPage_ = new QWidget(this);
+    messagesPage_->setObjectName(QStringLiteral("messagesPage"));
+    auto* messages = new QVBoxLayout(messagesPage_);
+    messages->setContentsMargins(0, 0, 0, 0);
+    messages->setSpacing(middle->spacing());
+    for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage }) {
+        middle->removeWidget(w);
+        messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
+    }
+    placeholder_ = new ChannelPlaceholder(this);
+
+    middlePages_ = new QStackedWidget(this);
+    middlePages_->setObjectName(QStringLiteral("middlePages"));
+    middlePages_->addWidget(messagesPage_);
+    middlePages_->addWidget(placeholder_);
+
+    middle->addWidget(channelBar_);
+    middle->addWidget(middlePages_, 1);
+}
+
+void ChatPage::showMessages() {
+    middlePages_->setCurrentWidget(messagesPage_);
+}
+
+void ChatPage::showChannelView(synapsys::model::ChannelType type) {
+    if (synapsys::model::holdsMessages(type)) { showMessages(); return; }
+    placeholder_->setType(type);
+    middlePages_->setCurrentWidget(placeholder_);
+}
+
+bool ChatPage::showsMessages() const {
+    return middlePages_->currentWidget() == messagesPage_;
+}
+
+void ChatPage::alignHeaders() {
+    // The server's header, the bar naming what is open and the controls over
+    // the members line up across the top.
+    const int height = serverHeader_->sizeHint().height();
+    serverHeader_->setFixedHeight(height);
+    channelBar_->setFixedHeight(height);
+    if (controls_) controls_->setFixedHeight(height);
 }
 
 void ChatPage::buildSearch() {
@@ -48,13 +102,12 @@ bool ChatPage::isSearchShown() const {
 }
 
 void ChatPage::buildControls() {
-    // A card of its own over the members, as tall as the message of the day
-    // across from it, so the two line up.
+    // A card of its own over the members, as tall as the bar across from it
+    // (alignHeaders), so the two line up.
     auto* card = new QWidget(this);
     card->setObjectName(QStringLiteral("chatControls"));
     card->setAttribute(Qt::WA_StyledBackground, true);
     card->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
-    card->setFixedHeight(ui_->txtSrvBc->maximumHeight());
     // As wide as the members list under it, never wider.
     card->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     controlsRow_ = new QHBoxLayout(card);
@@ -112,9 +165,6 @@ void ChatPage::buildSidebar() {
     }
     sidebarPages_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     ui_->dmConversationsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-
-    // The message of the day across from it is as tall, so the two line up.
-    ui_->txtSrvBc->setFixedHeight(serverHeader_->sizeHint().height());
 
     column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);

@@ -1,6 +1,7 @@
 #include "ChannelsSection.h"
 #include "ui_channelsSection.h"
 #include "src/ui/components/dialogs/ChannelPermissionsDialog.h"
+#include "src/ui/components/dialogs/CreateChannelDialog.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
@@ -200,10 +201,11 @@ void ChannelsSection::onAddChannel() {
         return;
     }
 
-    // Held as a persistent index: the tree can be rebuilt while the name is asked for.
+    // Held as a persistent index: the tree can be rebuilt while the dialog is open.
     const QPersistentModelIndex category(idx);
-    synapsys::ui::askForText(this, tr("label.newChannelTitle"), tr("label.channelNameLabel"), QString(), [this, category](QString name) {
-        name = name.trimmed();
+    auto* dialog = new CreateChannelDialog(idx.data().toString());
+    connect(dialog, &QDialog::accepted, this, [this, dialog, category] {
+        const QString name = dialog->name();
         if (name.isEmpty() || !category.isValid()) return;
 
         QStandardItem *catItem = workingModel->itemFromIndex(category);
@@ -213,25 +215,30 @@ void ChannelsSection::onAddChannel() {
 
         auto *chItem = new QStandardItem(name);
         chItem->setData(tempId, PersistentIdRole);
+        chItem->setData(static_cast<int>(dialog->type()), ChannelTypeRole);
         catItem->appendRow(chItem);
         tempIdToItem[tempId] = chItem;
 
-        addCreateChannelOp(tempId, parentIdStr, name);
+        addCreateChannelOp(tempId, parentIdStr, name, dialog->type());
 
         ui->tree->expand(category);
         ui->tree->setCurrentIndex(chItem->index());
         updateSaveButtons();
     });
+    synapsys::ui::Overlay::open(dialog, this);
 }
 
-void ChannelsSection::addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name) {
-    operations.emplace_back(
+void ChannelsSection::addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name,
+                                         synapsys::model::ChannelType type) {
+    Operation op(
         Operation::Type::CreateChannel,
         tempId,
         0,
         parentIdStr,
         name
     );
+    op.channelType = type;
+    operations.push_back(op);
 }
 
 void ChannelsSection::onEditSelected() {
@@ -544,6 +551,9 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         if (!op.name.isEmpty()) {
             obj["name"] = op.name;
         }
+
+        if (op.type == Operation::Type::CreateChannel)
+            obj["channel_type"] = synapsys::model::channelTypeKey(op.channelType);
 
         opsArray.append(obj);
     }

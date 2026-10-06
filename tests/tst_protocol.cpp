@@ -669,20 +669,20 @@ private slots:
         QVERIFY(user.contains("avatarHash"));
     }
 
-    // --- MAGIC_SERVER_BROADCAST, MAGIC_USER_LIST_UPDATE, MAGIC_USER_STATUS_UPDATE ---
+    // --- The message of the day, MAGIC_USER_LIST_UPDATE, MAGIC_USER_STATUS_UPDATE ---
 
-    void loginIsFollowedByTheMotdAndTheRoster() {
+    void loginCarriesTheMotdAndIsFollowedByTheRoster() {
         REQUIRE_SERVER();
 
         ProtocolClient client;
         Frame session;
         QVERIFY(login(client, userA_, passA_, &session));
 
-        Frame motd;
-        QVERIFY(client.await(MAGIC_SERVER_BROADCAST, &motd));
-        QVERIFY(motd.payload.value("message").toString().contains(QStringLiteral("test server")));
-        // The message and nothing else: not the login answer a second time.
-        QCOMPARE(motd.payload.keys(), QStringList{ QStringLiteral("message") });
+        // In the login answer, as written: the client shows it under the
+        // server's name, which says where it is from.
+        const QString motd = session.payload.value("motd").toString();
+        QVERIFY(motd.contains(QStringLiteral("test server")));
+        QVERIFY(!motd.startsWith(QStringLiteral("[SERVER]")));
 
         Frame roster;
         QVERIFY(client.await(MAGIC_USER_LIST_UPDATE, &roster));
@@ -1196,6 +1196,96 @@ private slots:
         QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         QCOMPARE(server_.mongoCount("channels", QStringLiteral("{_id: NumberLong('%1')}").arg(channel)), 0);
+    }
+
+    void channelsHaveAKindThatDecidesWhatTheyHold() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(400); owner.forget();
+
+        // A kind that cannot be made yet, a name that is no kind, the wrong
+        // shape: the whole batch is refused, its category with it.
+        for (const QJsonValue& bad : { QJsonValue(QStringLiteral("forum")), QJsonValue(QStringLiteral("bogus")),
+                                       QJsonValue(3), QJsonValue(QString()) }) {
+            QJsonArray ops;
+            ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Kinds refused"}, {"client_id", "temp-kr"} });
+            ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "nope"}, {"client_id", "temp-kn"},
+                                    {"category_id", "temp-kr"}, {"channel_type", bad} });
+            QVERIFY(channelBatch(owner, ops, &f));
+            QVERIFY(!f.payload.value("success").toBool());
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
+        QCOMPARE(server_.mongoCount("categories", QStringLiteral("{name: 'Kinds refused'}")), 0);
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Kinds"}, {"client_id", "temp-k"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "plain"}, {"client_id", "temp-kt"}, {"category_id", "temp-k"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-kv"}, {"category_id", "temp-k"},
+                                {"channel_type", "voice"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "stage"}, {"client_id", "temp-ks"}, {"category_id", "temp-k"},
+                                {"channel_type", "streaming"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-k").toString();
+        const QString plain = ids.value("temp-kt").toString(), talk = ids.value("temp-kv").toString(),
+                      stage = ids.value("temp-ks").toString();
+        owner.collect(400); owner.forget();
+
+        // Kept with the channel, text when none was named.
+        const auto stored = [this](const QString& id, const char* type) {
+            return server_.mongoCount("channels", QStringLiteral("{_id: NumberLong('%1'), type: '%2'}").arg(id, QLatin1String(type)));
+        };
+        QCOMPARE(stored(plain, "text"), 1);
+        QCOMPARE(stored(talk, "voice"), 1);
+        QCOMPARE(stored(stage, "streaming"), 1);
+
+        // Everyone gets each one's kind with the tree, and what they may do
+        // there: nothing to do with messages where there are none.
+        ProtocolClient member;
+        Frame login;
+        QVERIFY(this->login(member, userB_, passB_, &login));
+        QHash<QString, QJsonObject> seen;
+        for (const QJsonValue& cat : login.payload.value("channels").toArray())
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                seen.insert(ch.toObject().value("id").toString(), ch.toObject());
+        QCOMPARE(seen.value(plain).value("type").toString(), QStringLiteral("text"));
+        QCOMPARE(seen.value(talk).value("type").toString(), QStringLiteral("voice"));
+        QCOMPARE(seen.value(stage).value("type").toString(), QStringLiteral("streaming"));
+        const auto perms = [&seen](const QString& id) { return seen.value(id).value("permissions").toString().toULongLong(); };
+        QVERIFY(perms(plain) & SendMessages);
+        QVERIFY(perms(plain) & CreatePosts);
+        QVERIFY(perms(talk) & ViewChannel);
+        QVERIFY(!(perms(talk) & (SendMessages | AttachFiles | PinMessages | ManageMessages)));
+        QVERIFY(!(perms(stage) & SendMessages));
+
+        // Not even the owner, whose Administrator would allow anything.
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("anyone there?")}, {"channelId", talk} });
+        QVERIFY(owner.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.collect(300);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(talk)), 0);
+
+        // Nor are messages moved into one.
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("said in text")}, {"channelId", plain} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString said = f.payload.value("message").toObject().value("id").toString();
+        QVERIFY(!said.isEmpty());
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", talk}, {"items", QJsonArray{
+            QJsonObject{ {"messageId", said}, {"content", QStringLiteral("x")} } }} });
+        QVERIFY(owner.await(MAGIC_MSG_BULK_MOVE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(talk)), 0);
+
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---

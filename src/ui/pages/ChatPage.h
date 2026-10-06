@@ -5,16 +5,21 @@
  *
  * Down the left, the server's header, the tabs choosing between its
  * channels and the direct conversations, the list they choose, and the
- * logged-in account at the foot; in the middle the messages and the
- * composer; on the right the members. The page lays all of that out; what
+ * logged-in account at the foot; in the middle what is open, under a bar
+ * naming it: the messages and the composer, or what a channel of another
+ * kind shows; on the right the members. The page lays all of that out; what
  * any of it does is the controllers', which reach the widgets through
  * form().
  */
 
 #pragma once
 
+#include "src/model/ChannelType.h"
+
 #include <QWidget>
 
+class ChannelBar;
+class ChannelPlaceholder;
 class QHBoxLayout;
 class SearchPanel;
 class QStackedWidget;
@@ -54,6 +59,18 @@ public:
 
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
+
+    /** @return The bar naming what the middle shows. */
+    ChannelBar* channelBar() const { return channelBar_; }
+
+    /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
+    void showMessages();
+
+    /** @brief Shows what a channel of kind @p type shows in the middle, in place of messages. */
+    void showChannelView(synapsys::model::ChannelType type);
+
+    /** @return Whether the middle shows the messages, not another kind of channel. */
+    bool showsMessages() const;
 
     /** @return The control over the members list that opens the pinned messages. */
     QToolButton* pinsButton() const { return pinsButton_; }
@@ -98,6 +115,12 @@ private:
     /** @brief Puts the members list and the search on pages of the right-hand column. */
     void buildSearch();
 
+    /** @brief Puts the bar naming what is open over the middle, and the middle's kinds on pages under it. */
+    void buildMiddle();
+
+    /** @brief Makes the bars across the top as tall as the server's header, which grows with its message. */
+    void alignHeaders();
+
     Ui::ChatPage* ui_;
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
@@ -109,4 +132,8 @@ private:
     QToolButton*    searchButton_  = nullptr;
     QStackedWidget* rightPages_    = nullptr;
     SearchPanel*    searchPanel_   = nullptr;
+    ChannelBar*     channelBar_    = nullptr;
+    QStackedWidget* middlePages_   = nullptr;
+    QWidget*        messagesPage_  = nullptr;
+    ChannelPlaceholder* placeholder_ = nullptr;
 };

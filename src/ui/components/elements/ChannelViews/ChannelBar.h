@@ -1,0 +1,44 @@
+/**
+ * @file ChannelBar.h
+ * @brief The bar over the middle of the chat: what is open there.
+ * @author SashexSRB
+ *
+ * A channel by its kind's glyph and its name, a conversation by the name of
+ * whoever it is with. The server's own message is under its name in the
+ * left column, not here.
+ */
+
+#pragma once
+
+#include "src/model/ChannelType.h"
+
+#include <QWidget>
+
+/**
+ * @class ChannelBar
+ * @brief Says which channel or conversation the middle of the chat shows.
+ */
+class ChannelBar : public QWidget {
+    Q_OBJECT
+public:
+    explicit ChannelBar(QWidget* parent = nullptr);
+
+    /** @brief Shows a channel. */
+    void setChannel(synapsys::model::ChannelType type, const QString& name);
+
+    /** @brief Shows a conversation with @p peerName. */
+    void setConversation(const QString& peerName);
+
+    /** @brief Shows nothing: no channel is open. */
+    void clear();
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    enum class Shows { Nothing, Channel, Conversation };
+
+    Shows shows_ = Shows::Nothing;
+    synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;
+    QString name_;
+};

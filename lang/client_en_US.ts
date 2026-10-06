@@ -220,10 +220,6 @@ New Identity: %3</translation>
             <translation>Category name:</translation>
         </message>
         <message>
-            <source>label.channelNameLabel</source>
-            <translation>Channel name:</translation>
-        </message>
-        <message>
             <source>label.confirmTitle</source>
             <translation>Confirm</translation>
         </message>
@@ -242,10 +238,6 @@ New Identity: %3</translation>
         <message>
             <source>label.newCategoryTitle</source>
             <translation>New Category</translation>
-        </message>
-        <message>
-            <source>label.newChannelTitle</source>
-            <translation>New Channel</translation>
         </message>
         <message>
             <source>label.newNameLabel</source>
@@ -2725,6 +2717,14 @@ Open it in your mail app?</translation>
             <source>tooltip.permissionManageExpressions</source>
             <translation>Add, rename and remove the server&apos;s emoji and stickers. Everyone may use them.</translation>
         </message>
+        <message>
+            <source>label.permissionCreatePosts</source>
+            <translation>Create posts</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreatePosts</source>
+            <translation>Start posts, events, list items and pages in the channels that hold them. Replies, votes and RSVPs only need “Send messages”.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -2775,6 +2775,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.permissionPinMessages</source>
             <translation>Pin Messages</translation>
+        </message>
+        <message>
+            <source>label.permissionCreatePosts</source>
+            <translation>Create posts</translation>
         </message>
     </context>
     <context>
@@ -3557,6 +3561,18 @@ Open it in your mail app?</translation>
             <source>audit.detail.settingMaxStickers</source>
             <translation>Stickers</translation>
         </message>
+        <message>
+            <source>audit.detail.channelType</source>
+            <translation>Type: %1</translation>
+        </message>
+        <message>
+            <source>audit.type.voice</source>
+            <translation>Voice</translation>
+        </message>
+        <message>
+            <source>audit.type.streaming</source>
+            <translation>Streaming</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4078,6 +4094,72 @@ Open it in your mail app?</translation>
         <message>
             <source>errorMsg.expressionFailed</source>
             <translation>That did not work. Try again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelPlaceholder</name>
+        <message>
+            <source>label.voiceComingLater</source>
+            <translation>Voice is coming in a later version</translation>
+        </message>
+        <message>
+            <source>label.streamingComingLater</source>
+            <translation>Streaming is coming in a later version</translation>
+        </message>
+        <message>
+            <source>label.placeholderChannelKept</source>
+            <translation>This channel is ready for it: its name, its place in the list and who may use it are kept, so nothing has to be set up again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CreateChannelDialog</name>
+        <message>
+            <source>dialog.createChannel.title</source>
+            <translation>Create channel</translation>
+        </message>
+        <message>
+            <source>label.inCategory</source>
+            <translation>In %1</translation>
+        </message>
+        <message>
+            <source>label.channelType</source>
+            <translation>Channel type</translation>
+        </message>
+        <message>
+            <source>label.channelName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.channelName</source>
+            <translation>new-channel</translation>
+        </message>
+        <message>
+            <source>button.createChannel</source>
+            <translation>Create channel</translation>
+        </message>
+        <message>
+            <source>label.typeText</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>label.typeTextDescription</source>
+            <translation>Messages, pictures and files</translation>
+        </message>
+        <message>
+            <source>label.typeVoice</source>
+            <translation>Voice</translation>
+        </message>
+        <message>
+            <source>label.typeVoiceDescription</source>
+            <translation>A placeholder until voice arrives</translation>
+        </message>
+        <message>
+            <source>label.typeStreaming</source>
+            <translation>Streaming</translation>
+        </message>
+        <message>
+            <source>label.typeStreamingDescription</source>
+            <translation>A placeholder until streaming arrives</translation>
         </message>
     </context>
 </TS>

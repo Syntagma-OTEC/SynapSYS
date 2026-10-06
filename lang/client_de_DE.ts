@@ -220,10 +220,6 @@ Neue Identität: %3</translation>
             <translation>Kategoriename:</translation>
         </message>
         <message>
-            <source>label.channelNameLabel</source>
-            <translation>Kanalname:</translation>
-        </message>
-        <message>
             <source>label.confirmTitle</source>
             <translation>Bestätigen</translation>
         </message>
@@ -242,10 +238,6 @@ Neue Identität: %3</translation>
         <message>
             <source>label.newCategoryTitle</source>
             <translation>Neue Kategorie</translation>
-        </message>
-        <message>
-            <source>label.newChannelTitle</source>
-            <translation>Neuer Kanal</translation>
         </message>
         <message>
             <source>label.newNameLabel</source>
@@ -2725,6 +2717,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.permissionManageExpressions</source>
             <translation>Emojis und Sticker des Servers hinzufügen, umbenennen und entfernen. Benutzen dürfen sie alle.</translation>
         </message>
+        <message>
+            <source>label.permissionCreatePosts</source>
+            <translation>Beiträge erstellen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreatePosts</source>
+            <translation>In Kanälen, die sie enthalten, Beiträge, Termine, Listeneinträge und Seiten beginnen. Antworten, Abstimmen und Zusagen brauchen nur „Nachrichten senden“.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -2775,6 +2775,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.permissionPinMessages</source>
             <translation>Nachrichten anheften</translation>
+        </message>
+        <message>
+            <source>label.permissionCreatePosts</source>
+            <translation>Beiträge erstellen</translation>
         </message>
     </context>
     <context>
@@ -3557,6 +3561,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.settingMaxStickers</source>
             <translation>Sticker</translation>
         </message>
+        <message>
+            <source>audit.detail.channelType</source>
+            <translation>Typ: %1</translation>
+        </message>
+        <message>
+            <source>audit.type.voice</source>
+            <translation>Sprache</translation>
+        </message>
+        <message>
+            <source>audit.type.streaming</source>
+            <translation>Streaming</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4078,6 +4094,72 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>errorMsg.expressionFailed</source>
             <translation>Das hat nicht geklappt. Versuche es noch einmal.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelPlaceholder</name>
+        <message>
+            <source>label.voiceComingLater</source>
+            <translation>Sprache kommt in einer späteren Version</translation>
+        </message>
+        <message>
+            <source>label.streamingComingLater</source>
+            <translation>Streaming kommt in einer späteren Version</translation>
+        </message>
+        <message>
+            <source>label.placeholderChannelKept</source>
+            <translation>Dieser Kanal ist schon bereit: Name, Platz in der Liste und wer ihn nutzen darf bleiben erhalten, es muss also nichts neu eingerichtet werden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CreateChannelDialog</name>
+        <message>
+            <source>dialog.createChannel.title</source>
+            <translation>Kanal erstellen</translation>
+        </message>
+        <message>
+            <source>label.inCategory</source>
+            <translation>In %1</translation>
+        </message>
+        <message>
+            <source>label.channelType</source>
+            <translation>Kanaltyp</translation>
+        </message>
+        <message>
+            <source>label.channelName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.channelName</source>
+            <translation>neuer-kanal</translation>
+        </message>
+        <message>
+            <source>button.createChannel</source>
+            <translation>Kanal erstellen</translation>
+        </message>
+        <message>
+            <source>label.typeText</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>label.typeTextDescription</source>
+            <translation>Nachrichten, Bilder und Dateien</translation>
+        </message>
+        <message>
+            <source>label.typeVoice</source>
+            <translation>Sprache</translation>
+        </message>
+        <message>
+            <source>label.typeVoiceDescription</source>
+            <translation>Platzhalter, bis Sprache kommt</translation>
+        </message>
+        <message>
+            <source>label.typeStreaming</source>
+            <translation>Streaming</translation>
+        </message>
+        <message>
+            <source>label.typeStreamingDescription</source>
+            <translation>Platzhalter, bis Streaming kommt</translation>
         </message>
     </context>
 </TS>

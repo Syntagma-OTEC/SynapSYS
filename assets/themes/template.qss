@@ -252,18 +252,39 @@ QLineEdit#searchEdit {
     padding: 6px 12px;
 }
 
-QLineEdit#txtSrvBc {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 8px;
+/* The middle's pages hold what is open; they show the page behind them. */
+QStackedWidget#middlePages,
+QWidget#messagesPage {
+    background: transparent;
 }
 
-QLineEdit#txtSrvBc:focus {
-    background-color: @bg-panel@;
+QWidget#channelPlaceholder QLabel {
+    background: transparent;
+}
+
+QLabel#channelPlaceholderHeading {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLabel#channelPlaceholderBody {
+    color: @text-muted@;
+}
+
+QWidget#channelPlaceholder QLabel#channelPlaceholderGlyph {
+    background-color: @bg-elevated@;
     border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 8px;
+    border-radius: 36px;
+}
+
+QLabel#createChannelWhere,
+QLabel#createChannelSection {
+    color: @text-muted@;
+}
+
+QLabel#createChannelSection {
+    font-weight: 600;
 }
 
 /* =====================
@@ -1072,6 +1093,8 @@ QWidget#selfPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
 QWidget#chatControls,
+QWidget#channelBar,
+QWidget#channelPlaceholder,
 QWidget#searchPanel {
     background-color: @bg-panel@;
     border: 1px solid @border@;

@@ -28,6 +28,7 @@
 #include "src/model/Message.h"
 #include "src/model/Presence.h"
 #include "src/model/Role.h"
+#include "src/model/ChannelType.h"
 
 #include <optional>
 
@@ -259,6 +260,14 @@ public:
      */
     bool canIn(quint64 channelId, model::Permission p) const { return model::hasPermission(channelPermissions(channelId), p); }
 
+    /** @return The kind a channel is, as the tree said; text for one it did not carry. */
+    model::ChannelType channelType(quint64 channelId) const {
+        return channelTypes_.value(channelId, model::ChannelType::Text);
+    }
+
+    /** @brief Records the kind of each channel, as the tree said. */
+    void setChannelTypes(const QHash<quint64, model::ChannelType>& types) { channelTypes_ = types; }
+
     /**
      * @brief Records what the tree said about each channel and emits permissionsChanged.
      * @param permissions Permission set per channel id.
@@ -474,6 +483,7 @@ private:
 
     /** @brief The account's permissions per channel, from the tree. */
     QHash<quint64, quint64> channelPermissions_;
+    QHash<quint64, model::ChannelType> channelTypes_;
 
     /** @brief Overwrites per channel and category, from the tree. */
     QHash<QString, QVector<model::Overwrite>> overwrites_;

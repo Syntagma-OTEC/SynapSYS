@@ -286,6 +286,9 @@ namespace synapsys::controller {
          */
         void expressionsReceived(const QJsonArray& expressions);
 
+        /** @brief The server's message of the day, with the login; empty for none. */
+        void motdReceived(const QString& motd);
+
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.

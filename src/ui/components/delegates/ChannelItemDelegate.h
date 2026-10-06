@@ -1,6 +1,6 @@
 /**
  * @file ChannelItemDelegate.h
- * @brief Gives the channel list its glyphs: '#' on channels, a chevron on categories.
+ * @brief Gives the channel list its glyphs: each channel's kind, a chevron on categories.
  * @author SashexSRB
  *
  * The glyph goes in as the row's icon rather than being painted over it, so
@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "src/model/ChannelType.h"
+
 #include <QPixmap>
 #include <QStyledItemDelegate>
 
@@ -17,7 +19,7 @@ class QTreeView;
 
 /**
  * @class ChannelItemDelegate
- * @brief Adds a '#' to text channels and an open or shut chevron to categories.
+ * @brief Adds each channel's kind, '#' for text, and an open or shut chevron to categories.
  */
 class ChannelItemDelegate : public QStyledItemDelegate {
 public:
@@ -36,6 +38,16 @@ public:
      * @return The glyph.
      */
     static QPixmap hashGlyph(int size, const QColor& colour, qreal ratio);
+
+    /**
+     * @brief The glyph of a kind of channel: the '#' for text, an icon for the rest.
+     * @param type The kind.
+     * @param size Edge in logical pixels.
+     * @param colour Its colour.
+     * @param ratio Device pixel ratio to draw at.
+     * @return The glyph.
+     */
+    static QPixmap typeGlyph(synapsys::model::ChannelType type, int size, const QColor& colour, qreal ratio);
 
 protected:
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;

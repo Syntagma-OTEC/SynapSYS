@@ -42,5 +42,15 @@
         <file>assets/emoji-categories/objects.svg</file>
         <file>assets/emoji-categories/symbols.svg</file>
         <file>assets/emoji-categories/flags.svg</file>
+        <file>assets/channel-types/announcements.svg</file>
+        <file>assets/channel-types/forum.svg</file>
+        <file>assets/channel-types/list.svg</file>
+        <file>assets/channel-types/docs.svg</file>
+        <file>assets/channel-types/media.svg</file>
+        <file>assets/channel-types/calendar.svg</file>
+        <file>assets/channel-types/scheduling.svg</file>
+        <file>assets/channel-types/rules.svg</file>
+        <file>assets/channel-types/voice.svg</file>
+        <file>assets/channel-types/streaming.svg</file>
     </qresource>
 </RCC>

@@ -10,6 +10,8 @@
 
 #include "src/session/ClientSession.h"
 #include "src/controllers/MessageController.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/pages/ChatPage.h"
 #include "src/controllers/UiController.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmHistoryStore.h"
@@ -235,6 +237,8 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(true);
     // A conversation is not a channel, and has no welcome.
     ui_->listMessages->setChannelName(QString());
+    uiController_->chatPage()->channelBar()->setConversation(usernameForUserId(peerUserId));
+    uiController_->chatPage()->showMessages();
 
     ui_->channelTree->clearSelection();
 

@@ -9,6 +9,9 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/model/ChannelType.h"
 #include "src/utils/NCCrypt.h"
 #include "ui_chatPage.h"
 
@@ -205,6 +208,8 @@ void ChannelController::onChannelSelected(
     if (newId == 0 || newId == session_->currentChannelId()) return;
 
     session_->setCurrentChannelId(newId);
+    const auto type = static_cast<model::ChannelType>(item->data(ChannelTypeRole).toInt());
+    uiController_->chatPage()->channelBar()->setChannel(type, item->text());
     requestedRefs_.clear();
     loadingOlder_ = false;
     if (pendingJumpChannelId_ != QString::number(newId)) {
@@ -219,6 +224,9 @@ void ChannelController::onChannelSelected(
     uiController_->getMessageModel()->clear();
     ui_->listMessages->setChannelName(item->text());
     emit composerResetRequested();
+    // A channel without messages shows its own page, and has no history to fetch.
+    uiController_->chatPage()->showChannelView(type);
+    if (!model::holdsMessages(type)) return;
     loadMessagesForChannel(newId);
 }
 
@@ -245,6 +253,8 @@ void ChannelController::applyChannelPermissions() {
 }
 
 void ChannelController::resetToNoChannelState() {
+    uiController_->chatPage()->channelBar()->clear();
+    uiController_->chatPage()->showMessages();
     emit composerResetRequested();
     emit typingResetRequested();
     session_->setCurrentChannelId(0);

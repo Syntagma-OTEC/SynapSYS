@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "src/model/ChannelType.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
 #include <QWidget>
@@ -132,6 +133,7 @@ private:
         quint64 roleId = 0;     ///< For permission ops: the role
         quint64 allow = 0;      ///< For SetPermissions: bits allowed
         quint64 deny = 0;       ///< For SetPermissions: bits denied
+        synapsys::model::ChannelType channelType = synapsys::model::ChannelType::Text; ///< For CreateChannel: its kind
 
         /**
          * @brief Builds one operation.
@@ -261,8 +263,10 @@ private:
      * @param tempId Temporary client-generated ID.
      * @param parentIdStr Parent category ID.
      * @param name Channel name.
+     * @param type Its kind.
      */
-    void addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name);
+    void addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name,
+                            synapsys::model::ChannelType type);
 
     /**
      * @brief Records an update (rename) operation.

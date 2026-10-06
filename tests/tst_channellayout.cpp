@@ -7,7 +7,9 @@
  */
 
 #include <QtTest>
+#include <QButtonGroup>
 #include <QInputDialog>
+#include <QLineEdit>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -17,10 +19,12 @@
 #include <QTreeView>
 #include <QStandardItemModel>
 
+#include "src/model/ChannelType.h"
 #include "src/model/Role.h"
 #include "src/model/User.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
+#include "src/ui/components/dialogs/CreateChannelDialog.h"
 #include "src/ui/pages/server/ChannelsSection.h"
 
 using namespace synapsys::model;
@@ -83,6 +87,19 @@ private:
         if (!input) return false;
         input->setTextValue(text);
         input->accept();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return true;
+    }
+
+    /** @brief Fills in the Create channel dialog the section opened, and creates. */
+    bool create(const QString& name, synapsys::model::ChannelType type = synapsys::model::ChannelType::Text) {
+        auto* dialog = section_->window()->findChild<CreateChannelDialog*>();
+        if (!dialog) return false;
+        auto* group = dialog->findChild<QButtonGroup*>();
+        if (!group || !group->button(static_cast<int>(type))) return false;
+        group->button(static_cast<int>(type))->click();
+        dialog->findChild<QLineEdit*>()->setText(name);
+        dialog->accept();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         return true;
     }
@@ -185,12 +202,29 @@ private slots:
         QVERIFY(section_->canMove(channel(0, 2), category(1)));
     }
 
+    void aChannelIsMadeAsTheKindPicked() {
+        tree()->setCurrentIndex(category(0));
+        section_->findChild<QPushButton*>("btnAddChannel")->click();
+        // Only the kinds that can be made are offered.
+        auto* dialog = section_->window()->findChild<CreateChannelDialog*>();
+        QVERIFY(dialog);
+        QVERIFY(dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Voice)));
+        QVERIFY(!dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Forum)));
+        QVERIFY(create("talk", synapsys::model::ChannelType::Voice));
+        QCOMPARE(channel(0, 2).data(ChannelTypeRole).toInt(), static_cast<int>(synapsys::model::ChannelType::Voice));
+
+        const QJsonArray ops = save();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops.at(0).toObject().value("name").toString(), QString("talk"));
+        QCOMPARE(ops.at(0).toObject().value("channel_type").toString(), QString("voice"));
+    }
+
     void createsComeFirstAndInTheCategoryTheChannelIsIn() {
         // Through the buttons, as a user would: a category, then a channel in Text.
         auto* tree = this->tree();
         tree->setCurrentIndex(category(0));
         section_->findChild<QPushButton*>("btnAddChannel")->click();
-        QVERIFY(answer("fresh"));
+        QVERIFY(create("fresh"));
         QCOMPARE(layout().first(), QString("Text:general,random,fresh"));
 
         // Then into Other, and Other above Text.
@@ -201,6 +235,7 @@ private slots:
         const QJsonArray ops = save();
         QCOMPARE(ops.size(), 2);
         QCOMPARE(ops.at(0).toObject().value("type").toString(), QString("create_channel"));
+        QCOMPARE(ops.at(0).toObject().value("channel_type").toString(), QString("text"));
         // Made where it is now, not where it was made, so it never inherits Text.
         QCOMPARE(ops.at(0).toObject().value("category_id").toString(), QString("200"));
         const QString tempId = ops.at(0).toObject().value("client_id").toString();
@@ -219,7 +254,7 @@ private slots:
         // A channel made in Other and renamed, then Other deleted.
         tree()->setCurrentIndex(category(1));
         section_->findChild<QPushButton*>("btnAddChannel")->click();
-        QVERIFY(answer("doomed"));
+        QVERIFY(create("doomed"));
         QCOMPARE(layout().last(), QString("Other:memes,doomed"));
         tree()->setCurrentIndex(channel(1, 1));
         section_->findChild<QPushButton*>("btnEdit")->click();

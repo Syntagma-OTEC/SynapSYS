@@ -104,6 +104,8 @@ void PinController::connectSignals() {
 
 QString PinController::openChannel() const {
     if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return {};
+    // Pins are messages; a channel of a kind without them has none.
+    if (!model::holdsMessages(session_->channelType(session_->currentChannelId()))) return {};
     return QString::number(session_->currentChannelId());
 }
 

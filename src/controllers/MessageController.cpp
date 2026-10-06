@@ -237,6 +237,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 emit attachmentLimitReceived(obj["attachmentMaxBytes"].toInteger(0));
                 emit limitsReceived(obj["limits"].toObject());
                 emit expressionsReceived(obj["expressions"].toArray());
+                emit motdReceived(obj["motd"].toString());
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
                 emit rolesReceived(obj["roles"].toArray());

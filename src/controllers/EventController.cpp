@@ -1,9 +1,14 @@
 #include "EventController.h"
 #include "ui_chatPage.h"
+#include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/LoginPage.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/Sidebar/ServerHeader.h"
+#include "src/model/ChannelType.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
+#include "src/model/ChannelType.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QSettings>
 #include <QSignalBlocker>
@@ -90,6 +95,9 @@ void EventController::connectSignals() {
             this, &EventController::onSystemMessageReceived);
     connect(messageController, &MessageController::serverBroadcastReceived,
             this, &EventController::onServerBroadcastReceived);
+    connect(messageController, &MessageController::motdReceived, this, [this](const QString& motd) {
+        uiController->chatPage()->serverHeader()->setMessage(motd);
+    });
     connect(messageController, &MessageController::channelMappingsReceived,
             this, &EventController::onChannelMappingsReceived);
     connect(messageController, &MessageController::channelBatchFailed,
@@ -331,7 +339,8 @@ void EventController::onSystemMessageReceived(const QString& msg) {
 }
 
 void EventController::onServerBroadcastReceived(const QString& msg) {
-    ui->txtSrvBc->setText(msg);
+    // Where the message of the day is, in its place, as it always took it.
+    uiController->chatPage()->serverHeader()->setMessage(msg);
 }
 
 void EventController::onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings) {
@@ -363,6 +372,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
             auto* chItem = new QStandardItem(chObj["name"].toString());
             chItem->setData(chObj["id"].toString(), PersistentIdRole);
+            chItem->setData(static_cast<int>(model::storedChannelType(chObj["type"].toString())), ChannelTypeRole);
             catItem->appendRow(chItem);
         }
 
@@ -373,6 +383,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
     QHash<QString, QString> channelNames;
     QHash<quint64, quint64> permissions;
+    QHash<quint64, model::ChannelType> types;
     QHash<QString, QVector<model::Overwrite>> overwrites;
     auto readOverwrites = [](const QJsonArray& arr) {
         QVector<model::Overwrite> out;
@@ -390,15 +401,22 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
             if (chId == 0) continue;
             // What this account may do there, decided by the server with the tree.
             permissions.insert(chId, ch["permissions"].toString().toULongLong());
+            types.insert(chId, model::storedChannelType(ch["type"].toString()));
             overwrites.insert(session::ClientSession::overwriteKey(chId, false), readOverwrites(ch["overwrites"].toArray()));
         }
     }
     uiController->getMessageModel()->setChannelNames(channelNames);
+    session_->setChannelTypes(types);
     session_->setChannelPermissions(permissions, overwrites);
 
     // A channel deleted while open is left unselected here; ChannelController
-    // notices once the tree is in and moves on to another.
-    if (open != 0) selectChannelById(open);
+    // notices once the tree is in and moves on to another. One still there
+    // may have been renamed.
+    if (open != 0 && selectChannelById(open)) {
+        const QModelIndex current = ui->channelTree->currentIndex();
+        uiController->chatPage()->channelBar()->setChannel(
+            static_cast<model::ChannelType>(current.data(ChannelTypeRole).toInt()), current.data().toString());
+    }
     holdSelection.unblock();
 
     // A reconnect re-sends the whole tree, so this is the first moment the

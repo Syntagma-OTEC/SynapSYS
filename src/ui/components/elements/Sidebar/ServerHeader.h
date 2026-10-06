@@ -38,6 +38,12 @@ public:
     /** @return The server's name. */
     QString name() const { return name_; }
 
+    /**
+     * @brief Shows the server's message under its name: the message of the day, or what was just broadcast.
+     * @param message As the server wrote it; empty for none, which leaves the name alone on its line.
+     */
+    void setMessage(const QString& message);
+
     /** @return The server's icon as base64; empty when it has none. */
     QString iconBase64() const { return icon_; }
 
@@ -47,10 +53,13 @@ public:
      */
     void setSettingsVisible(bool visible);
 
-    /** @return The height of one line of name, with the panel's padding. */
+    /** @return The height of the name, and of the message under it when there is one, with the panel's padding. */
     QSize sizeHint() const override;
 
 signals:
+    /** @brief The message came or went, and with it the header's height. */
+    void heightChanged();
+
     /** @brief The gear was clicked. */
     void settingsRequested();
 
@@ -73,6 +82,7 @@ private:
 
     QString name_;
     QString icon_;
+    QString message_;
 
     /** @brief Opens the server's settings. */
     QToolButton* settings_ = nullptr;

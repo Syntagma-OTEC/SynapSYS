@@ -1,10 +1,14 @@
 #include "ChannelItemDelegate.h"
+#include "src/ui/components/models/ChannelTreeRoles.h"
 
+#include <QHash>
 #include <QPainter>
+#include <QSvgRenderer>
 #include <QTreeView>
 
 namespace {
-    constexpr int kGlyph = 14;
+    constexpr int kGlyph = 14;        ///< A category's chevron.
+    constexpr int kChannelGlyph = 16; ///< A channel's kind.
 
     QColor glyphColour(const QStyleOptionViewItem& option) {
         QColor c = option.palette.text().color();
@@ -48,13 +52,45 @@ QPixmap ChannelItemDelegate::hashGlyph(int size, const QColor& colour, qreal rat
     return pm;
 }
 
+QPixmap ChannelItemDelegate::typeGlyph(synapsys::model::ChannelType type, int size, const QColor& colour, qreal ratio) {
+    using synapsys::model::ChannelType;
+    if (type == ChannelType::Text) return hashGlyph(size, colour, ratio);
+
+    static QHash<QString, QPixmap> cache;
+    const QString path = QStringLiteral(":/icons/assets/channel-types/") + synapsys::model::channelTypeKey(type)
+                       + QStringLiteral(".svg");
+    const QString key = path + QLatin1Char('|') + QString::number(size) + QLatin1Char('|')
+                      + colour.name(QColor::HexArgb) + QLatin1Char('|') + QString::number(ratio);
+    if (const auto it = cache.constFind(key); it != cache.constEnd()) return *it;
+
+    QPixmap pm(QSize(size, size) * ratio);
+    pm.fill(Qt::transparent);
+    pm.setDevicePixelRatio(ratio);
+    QSvgRenderer renderer(path);
+    if (renderer.isValid()) {
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        // The icons keep a margin inside their 24-unit grid that the drawn '#'
+        // has none of; past it they stand as large as the '#' beside them.
+        const qreal over = size * 0.08;
+        renderer.render(&p, QRectF(-over, -over, size + 2 * over, size + 2 * over));
+        // The files ship their own grey; painted over so the glyph follows the theme.
+        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        p.fillRect(QRectF(0, 0, size, size), colour);
+    }
+    cache.insert(key, pm);
+    return pm;
+}
+
 void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const {
     QStyledItemDelegate::initStyleOption(option, index);
     const qreal ratio = view_ ? view_->devicePixelRatioF() : 1.0;
     const bool category = !index.parent().isValid();
+    const auto type = static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt());
     const QPixmap glyph = category ? chevron(view_ && view_->isExpanded(index), glyphColour(*option), ratio)
-                                   : hashGlyph(kGlyph, glyphColour(*option), ratio);
+                                   : typeGlyph(type, kChannelGlyph, glyphColour(*option), ratio);
     option->icon = QIcon(glyph);
-    option->decorationSize = QSize(kGlyph, kGlyph);
+    const int edge = category ? kGlyph : kChannelGlyph;
+    option->decorationSize = QSize(edge, edge);
     option->features |= QStyleOptionViewItem::HasDecoration;
 }
