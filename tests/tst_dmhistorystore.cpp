@@ -113,6 +113,30 @@ private slots:
         QCOMPARE(DmHistoryStore::load(kAccount, kPeer, key_)[1].pinnedAtMs, qint64(2000));
     }
 
+    void reactionsAreKeptWithTheirMessage() {
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("theirs"), 1));
+        bool found = false;
+        QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("👍"), 1, true, 20, &found));
+        QVERIFY(found);
+        QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("👍"), 2, true, 20));
+        QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("c:7"), 2, true, 20));
+        // Again is nothing; somewhere else is not there.
+        QVERIFY(!DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("👍"), 2, true, 20));
+        QVERIFY(!DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("nowhere"), QStringLiteral("👍"), 2, true, 20, &found));
+        QVERIFY(!found);
+        // One kind too many is refused.
+        QVERIFY(!DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("🎉"), 2, true, 2));
+        auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved[0].reactions.size(), 2);
+        QCOMPARE(saved[0].reactions[0].key, QStringLiteral("👍"));
+        QCOMPARE(saved[0].reactions[0].users, (QVector<quint64>{ 1, 2 }));
+        // The last one out takes the kind with it; an edit keeps the rest.
+        QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("c:7"), 2, false, 20));
+        QVERIFY(DmHistoryStore::editMessage(kAccount, kPeer, key_, kPeer, QStringLiteral("theirs"), QStringLiteral("edited")));
+        saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved[0].reactions.size(), 1);
+    }
+
     void aRecordWithoutAnArrivalReadsAsUnnoted() {
         // A record with no "at" at all.
         const QByteArray plain = R"([{"from":"7512758584732555081","to":"1","text":"old","ts":"7","edited":false,"id":"old"}])";

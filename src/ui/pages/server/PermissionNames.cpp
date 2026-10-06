@@ -18,6 +18,7 @@ QString synapsys::ui::permissionLabel(Permission p) {
         case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "label.permissionDeleteAccounts");
         case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "label.permissionViewAccountIds");
         case ViewAuditLog:      return QCoreApplication::translate("RolesSection", "label.permissionViewAuditLog");
+        case ManageExpressions: return QCoreApplication::translate("RolesSection", "label.permissionManageExpressions");
         case ViewChannel:       return QCoreApplication::translate("RolesSection", "label.permissionViewChannel");
         case SendMessages:      return QCoreApplication::translate("RolesSection", "label.permissionSendMessages");
         case AttachFiles:       return QCoreApplication::translate("RolesSection", "label.permissionAttachFiles");
@@ -40,6 +41,7 @@ QString synapsys::ui::permissionHint(Permission p) {
         case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "tooltip.permissionDeleteAccounts");
         case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "tooltip.permissionViewAccountIds");
         case ViewAuditLog:      return QCoreApplication::translate("RolesSection", "tooltip.permissionViewAuditLog");
+        case ManageExpressions: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageExpressions");
         case ViewChannel:       return QCoreApplication::translate("RolesSection", "tooltip.permissionViewChannel");
         case SendMessages:      return QCoreApplication::translate("RolesSection", "tooltip.permissionSendMessages");
         case AttachFiles:       return QCoreApplication::translate("RolesSection", "tooltip.permissionAttachFiles");

@@ -27,6 +27,13 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
 
     for (const QJsonValue& v : arr) {
         QJsonObject m = v.toObject();
+        QVector<synapsys::model::Reaction> reactions;
+        for (const QJsonValue& r : m["react"].toArray()) {
+            synapsys::model::Reaction reaction{ r.toObject()["k"].toString(), {} };
+            for (const QJsonValue& u : r.toObject()["u"].toArray())
+                if (const quint64 id = u.toString().toULongLong(); id != 0 && !reaction.users.contains(id)) reaction.users.append(id);
+            if (!reaction.key.isEmpty() && !reaction.users.isEmpty()) reactions.append(reaction);
+        }
         result.push_back({
             m["from"].toString(),
             m["to"].toString(),
@@ -37,7 +44,8 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
             m["id"].toString(),
             m["at"].toString().toLongLong(),
             m["pinAt"].toString().toLongLong(),
-            m["pinBy"].toString()
+            m["pinBy"].toString(),
+            reactions
         });
     }
     return result;
@@ -93,6 +101,28 @@ bool DmHistoryStore::setPinned(const QString& ownAccountId, const QString& peerU
     return false;
 }
 
+bool DmHistoryStore::setReaction(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                                 const QString& id, const QString& key, quint64 user, bool on, int maxKinds, bool* found)
+{
+    if (found) *found = false;
+    if (id.isEmpty() || key.isEmpty() || user == 0) return false;
+    QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
+    for (auto& m : existing) {
+        if (!m.event.isEmpty() || m.id != id) continue;
+        if (found) *found = true;
+        synapsys::model::Message probe;
+        probe.setReactions(m.reactions);
+        const bool known = std::any_of(m.reactions.cbegin(), m.reactions.cend(),
+                                       [&key](const synapsys::model::Reaction& r) { return r.key == key; });
+        if (on && !known && m.reactions.size() >= maxKinds) return false;
+        if (!probe.setReaction(key, user, on)) return false;
+        m.reactions = probe.reactions();
+        save(ownAccountId, peerUserId, masterKey, existing);
+        return true;
+    }
+    return false;
+}
+
 bool DmHistoryStore::deleteMessageRecord(const QString& ownAccountId, const QString& peerUserId,
                                  const QByteArray& masterKey, const QString& authorUserId,
                                  const QString& id)
@@ -125,6 +155,15 @@ void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId
         if (m.pinnedAtMs != 0) {
             o["pinAt"] = QString::number(m.pinnedAtMs);
             o["pinBy"] = m.pinnedBy;
+        }
+        if (!m.reactions.isEmpty()) {
+            QJsonArray reactions;
+            for (const auto& r : m.reactions) {
+                QJsonArray users;
+                for (quint64 u : r.users) users.append(QString::number(u));
+                reactions.append(QJsonObject{ {"k", r.key}, {"u", users} });
+            }
+            o["react"] = reactions;
         }
         arr.push_back(o);
     }

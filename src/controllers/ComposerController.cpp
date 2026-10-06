@@ -1,4 +1,5 @@
 #include "ComposerController.h"
+#include "src/utils/ExpressionCatalog.h"
 #include "ComposerAttachments.h"
 #include <QUrl>
 #include <QTimer>
@@ -201,6 +202,15 @@ void ComposerController::connectSignals() {
             this, [this](const QString& glyph) {
                 ui_->inputMessage->insertEmoji(glyph);
             });
+        // A sticker goes at once, a message of its own; whatever was typed stays.
+        connect(uiController_, &UiController::stickerSelected, this, &ComposerController::sendSticker);
+        // One of the server's goes in by name, and is sent by id.
+        connect(uiController_, &UiController::customEmojiSelected, this, [this](quint64 id) {
+            if (const auto e = synapsys::utils::ExpressionCatalog::instance().byId(id)) {
+                ui_->inputMessage->insertPlainText(QLatin1Char(':') + e->name + QStringLiteral(": "));
+                ui_->inputMessage->setFocus();
+            }
+        });
 
     // Edit/delete arrive from two places: the hover buttons the delegate
     // paints, and the list's context menu (via UiController).
@@ -320,7 +330,9 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
                                             const MessageMarkup::LinkPreview& preview) const {
     // A DM is only ever between two people, so there is nobody to notify.
     // Channels can be linked from a DM too: both people are on this server.
-    const QString linked = MessageMarkup::encodeChannelMentions(typed, uiController_->getMessageModel()->channelList());
+    // The server's emoji are typed as :name: and sent by id.
+    const QString linked = MessageMarkup::encodeChannelMentions(synapsys::utils::ExpressionCatalog::instance().withTokens(typed),
+                                                                uiController_->getMessageModel()->channelList());
     if (!inChannel())
         return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments,
             MessageMarkup::withFiles(files, MessageMarkup::withLinkPreview(preview, linked))));
@@ -534,6 +546,18 @@ void ComposerController::sendGif(const GifPicker::Choice& choice) {
     gifs_->fetchFull(choice.key);
 }
 
+void ComposerController::sendSticker(quint64 id) {
+    const auto sticker = synapsys::utils::ExpressionCatalog::instance().byId(id);
+    if (!sticker || sticker->kind != synapsys::model::expressions::Kind::Sticker || !socketManager_->isConnected()) return;
+    const QString content = synapsys::model::expressions::stickerToken(sticker->id, sticker->name);
+    if (!session_->currentDmPeerId().isEmpty()) {
+        dmMessageController_->sendDmMessage(session_->currentDmPeerId(), content);
+        return;
+    }
+    if (session_->currentChannelId() == 0 || !channelController_->canEncryptFor(QString::number(session_->currentChannelId()))) return;
+    socketManager_->sendMessage(Message(session_->user().username(), content, QString::number(session_->currentChannelId())), {});
+}
+
 void ComposerController::sendQueuedGifs() {
     const QString content = composeOutgoing(QString(), gifReplyRef_, gifReplyPing_, gifSend_->attachments(), {});
     if (!deliver(content, gifSend_)) gifSend_->clear();
@@ -583,7 +607,7 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     // An edit changes the text; images come with new messages.
     ui_->inputMessage->setAttachmentsEnabled(false);
     UiMessageModel* model = uiController_->getMessageModel();
-    ui_->inputMessage->setPlainText(MessageMarkup::decodeMentions(MessageMarkup::body(raw),
+    ui_->inputMessage->setPlainText(MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(raw)),
         [model](quint64 id) { return model->nameForUserId(id); },
         [model](quint64 id) { return model->nameForChannelId(id); },
         [model](quint64 id) { return model->nameForRoleId(id); }));

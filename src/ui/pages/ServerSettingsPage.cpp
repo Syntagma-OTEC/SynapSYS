@@ -5,6 +5,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/pages/server/ExpressionsSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/LimitsSection.h"
 #include "src/ui/pages/server/MembersSection.h"
@@ -21,6 +22,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     invites_  = new InvitesSection;
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
+    expressions_ = new ExpressionsSection(session_);
 
     heading_         = addHeading(serverName);
     channelsSection_ = addSection(channels_, tr("label.navChannels"));
@@ -28,6 +30,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     membersSection_  = addSection(members_, tr("label.navMembers"));
     invitesSection_  = addSection(invites_, tr("label.navInvites"));
     auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"));
+    expressionsSection_ = addSection(expressions_, tr("label.navExpressions"));
     limitsSection_   = addSection(limits_, tr("label.navLimits"));
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
@@ -37,6 +40,9 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     connect(auditLog_, &AuditLogSection::requestAuditLog, this, &ServerSettingsPage::requestAuditLog);
     connect(limits_, &LimitsSection::requestSettings, this, &ServerSettingsPage::requestSettings);
     connect(limits_, &LimitsSection::requestSettingUpdate, this, &ServerSettingsPage::requestSettingUpdate);
+    connect(expressions_, &ExpressionsSection::requestAdd, this, &ServerSettingsPage::requestExpressionAdd);
+    connect(expressions_, &ExpressionsSection::requestRename, this, &ServerSettingsPage::requestExpressionRename);
+    connect(expressions_, &ExpressionsSection::requestDelete, this, &ServerSettingsPage::requestExpressionDelete);
 
     updatePermissions();
 }
@@ -51,6 +57,7 @@ bool ServerSettingsPage::updatePermissions() {
                                               || session_->can(ViewAccountIds)));
     setSectionVisible(invitesSection_, in && session_->can(CreateInvites));
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
+    setSectionVisible(expressionsSection_, in && session_->can(ManageExpressions));
     setSectionVisible(limitsSection_, in && session_->can(Administrator));
     return hasVisibleSection();
 }
@@ -68,6 +75,7 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::Invites:  index = invitesSection_;  break;
         case Section::AuditLog: index = auditLogSection_; break;
         case Section::Limits:   index = limitsSection_;   break;
+        case Section::Expressions: index = expressionsSection_; break;
     }
     if (index >= 0 && isSectionVisible(index)) setCurrentSection(index);
 }
@@ -87,5 +95,6 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(membersSection_, tr("label.navMembers"));
     setSectionTitle(invitesSection_, tr("label.navInvites"));
     setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
+    setSectionTitle(expressionsSection_, tr("label.navExpressions"));
     setSectionTitle(limitsSection_, tr("label.navLimits"));
 }

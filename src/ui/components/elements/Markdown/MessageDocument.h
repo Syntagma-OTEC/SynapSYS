@@ -17,6 +17,9 @@
 
 #pragma once
 
+#include <QPixmap>
+#include <functional>
+
 #include <QColor>
 #include <QFont>
 #include <QHash>
@@ -181,5 +184,20 @@ namespace MessageDocument {
      */
     QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel = {},
                          const NameForId& nameForRole = {});
+
+
+    /**
+     * @brief Where the server's emoji come from, for build() to draw them.
+     *
+     * Set once by the app; until then, and in anything that never sets it,
+     * each one is shown by its :name:.
+     */
+    struct CustomEmoji {
+        std::function<bool(quint64 id)> known;                          ///< Whether the server has it.
+        std::function<QPixmap(quint64 id, int edge, qreal ratio)> picture; ///< What it looks like now.
+    };
+
+    /** @brief Says where the server's emoji come from; see CustomEmoji. */
+    void setCustomEmoji(const CustomEmoji& source);
 
 }

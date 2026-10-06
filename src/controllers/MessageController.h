@@ -147,6 +147,12 @@ namespace synapsys::controller {
          */
         Message decryptForDisplay(const Message& msg) const;
 
+        /**
+         * @brief Fetches pictures by hash that are not held yet, as avatars are.
+         * @param hashes Content hashes, as the server names them.
+         */
+        void requestPictures(const QStringList& hashes);
+
     public slots:
         /**
          * @brief Parses one incoming frame and emits the signal for it.
@@ -273,6 +279,36 @@ namespace synapsys::controller {
          * @param limits Setting name to value.
          */
         void limitsReceived(const QJsonObject& limits);
+
+        /**
+         * @brief The server said what its emoji and stickers are: at login, and on every change.
+         * @param expressions As the protocol carries them; see expressions::Expression.
+         */
+        void expressionsReceived(const QJsonArray& expressions);
+
+        /**
+         * @brief Someone reacted to a channel message, or took a reaction back.
+         * @param channelId Where the message is.
+         * @param messageId The message.
+         * @param key What with; see expressions::isReactionKey().
+         * @param userId Who.
+         * @param on Whether it was added.
+         */
+        void reactionChanged(const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on);
+
+        /**
+         * @brief The server would not take a reaction.
+         * @param error Why, as the server said it: REACTION_LIMIT, BAD_KEY, MESSAGE_NOT_FOUND, ...
+         * @param max For REACTION_LIMIT, the most kinds a message may have.
+         */
+        void reactionRefused(const QString& error, int max);
+
+        /**
+         * @brief The server answered a change to its emoji and stickers.
+         * @param op "add", "rename" or "delete".
+         * @param answer The answer as it came: status and the expression, or error.
+         */
+        void expressionAnswered(const QString& op, const QJsonObject& answer);
 
         /**
          * @brief Authentication failed.

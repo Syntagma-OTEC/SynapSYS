@@ -19,6 +19,7 @@ namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
 class AuditLogSection;
 class LimitsSection;
+class ExpressionsSection;
 class ChannelsSection;
 class InvitesSection;
 class MembersSection;
@@ -67,9 +68,10 @@ public:
     InvitesSection*  invites()  const { return invites_; }
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
+    ExpressionsSection* expressions() const { return expressions_; }
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, AuditLog, Limits };
+    enum class Section { Channels, Roles, Members, Invites, AuditLog, Limits, Expressions };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -102,6 +104,13 @@ signals:
     /** @brief See LimitsSection::requestSettingUpdate(). */
     void requestSettingUpdate(const QString& name, int value);
 
+    /** @brief The emoji and stickers section adds one: see MAGIC_EXPRESSION_ADD. */
+    void requestExpressionAdd(const QString& kind, const QString& name, const QString& imageBase64);
+    /** @brief It renames one. */
+    void requestExpressionRename(quint64 id, const QString& name);
+    /** @brief It removes one. */
+    void requestExpressionDelete(quint64 id);
+
 protected:
     /** @brief Re-reads the list's names after a language switch. */
     void retranslate() override;
@@ -116,6 +125,7 @@ private:
     InvitesSection*  invites_  = nullptr;
     AuditLogSection* auditLog_ = nullptr;
     LimitsSection*   limits_   = nullptr;
+    ExpressionsSection* expressions_ = nullptr;
 
     /** @brief The heading and sections of the list, by number. */
     int heading_         = -1;
@@ -125,6 +135,7 @@ private:
     int invitesSection_  = -1;
     int auditLogSection_ = -1;
     int limitsSection_ = -1;
+    int expressionsSection_ = -1;
 
     /** @brief True once leaving without saving was confirmed, so the next close goes through. */
     bool leaveConfirmed_ = false;

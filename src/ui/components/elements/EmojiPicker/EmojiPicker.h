@@ -37,12 +37,21 @@ public:
     explicit EmojiPicker(QWidget *parent = nullptr,
                           const QString &jsonResourcePath = ":/jsonResources/assets/emojis.json");
 
+    /** @brief Whether the server's stickers are offered too, after its emoji: in the composer, not for a reaction. */
+    void setStickersShown(bool shown);
+
     signals:
         /**
          * @brief The user clicked an emoji.
          * @param glyph The Unicode character or characters, ready to insert.
          */
         void emojiSelected(const QString &glyph);
+
+        /** @brief One of the server's emoji was chosen. */
+        void customEmojiSelected(quint64 id);
+
+        /** @brief One of the server's stickers was chosen; see setStickersShown(). */
+        void stickerSelected(quint64 id);
 
 private slots:
     /**
@@ -80,6 +89,9 @@ private:
     /** @brief Makes the picker exactly as wide as its row of category tabs. */
     void fitToCategories();
 
+    /** @brief Takes the server's emoji from the catalog, first among the categories. */
+    void refreshServerEmoji();
+
     /** @brief Builds one tab per category, each with a representative glyph. */
     void buildTabBar();
 
@@ -107,4 +119,5 @@ private:
 
     /** @brief Category names, in tab order. */
     QStringList categories;
+    bool stickersShown_ = false;
 };

@@ -219,6 +219,9 @@ private:
     /** @brief Sends whatever GIFs have finished uploading. */
     void sendQueuedGifs();
 
+    /** @brief Sends one of the server's stickers, a message of its own. */
+    void sendSticker(quint64 id);
+
     /** @brief Where GIF searches and files come from. */
     network::GifService* gifs_ = nullptr;
 

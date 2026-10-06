@@ -188,7 +188,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     v->addWidget(more_, 0, Qt::AlignHCenter);
     v->addStretch(1);
 
-    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings" })
+    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions" })
         group_->addItem(QString(), QString::fromLatin1(group));
     retranslate();
     fillActors();
@@ -369,8 +369,8 @@ void AuditLogSection::retranslate() {
     more_->setText(tr("button.auditLoadMore"));
     const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
                              "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
-                             "label.auditGroupSettings" };
-    for (int i = 0; i < group_->count() && i < 7; ++i) group_->setItemText(i, tr(groups[i]));
+                             "label.auditGroupSettings", "label.auditGroupExpressions" };
+    for (int i = 0; i < group_->count() && i < 8; ++i) group_->setItemText(i, tr(groups[i]));
     if (actor_->count() >= 2) {
         actor_->setItemText(0, tr("label.auditAnyone"));
         actor_->setItemText(1, tr("label.auditConsole"));
@@ -394,6 +394,18 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     if (action == QLatin1String("member.role_add") || action == QLatin1String("member.role_remove")) {
         const QString key = QStringLiteral("audit.") + action;
         return tr(key.toLatin1().constData()).arg(actor, target(entry), roleName(d["role"].toObject()));
+    }
+
+    // The server's emoji and stickers, by name and by kind.
+    if (action.startsWith(QLatin1String("expression."))) {
+        const bool sticker = d["kind"].toString() == QLatin1String("sticker");
+        if (action == QLatin1String("expression.rename"))
+            return tr(sticker ? "audit.expression.rename.sticker" : "audit.expression.rename.emoji")
+                .arg(actor, clean(d["from"].toString()), clean(d["to"].toString()));
+        if (action == QLatin1String("expression.add"))
+            return tr(sticker ? "audit.expression.add.sticker" : "audit.expression.add.emoji").arg(actor, clean(d["name"].toString()));
+        if (action == QLatin1String("expression.delete"))
+            return tr(sticker ? "audit.expression.delete.sticker" : "audit.expression.delete.emoji").arg(actor, clean(d["name"].toString()));
     }
 
     static const QStringList known = {
@@ -473,7 +485,11 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d["count"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["count"].toInt());
     } else if (action == QLatin1String("settings.update")) {
         const QString name = d["name"].toString();
-        const QString shown = name == QLatin1String("maxPinsPerChannel") ? tr("audit.detail.settingMaxPins") : clean(name);
+        const QString shown = name == QLatin1String("maxPinsPerChannel") ? tr("audit.detail.settingMaxPins")
+                            : name == QLatin1String("maxEmoji") ? tr("audit.detail.settingMaxEmoji")
+                            : name == QLatin1String("maxAnimatedEmoji") ? tr("audit.detail.settingMaxAnimatedEmoji")
+                            : name == QLatin1String("maxStickers") ? tr("audit.detail.settingMaxStickers")
+                            : clean(name);
         lines << tr("audit.detail.settingChanged").arg(shown, QString::number(d["from"].toInt()), QString::number(d["to"].toInt()));
     } else if (action == QLatin1String("message.bulk_move")) {
         lines << tr("audit.detail.from").arg(bare(entry["target"].toObject(), false));

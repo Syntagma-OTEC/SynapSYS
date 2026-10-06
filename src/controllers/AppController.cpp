@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "src/utils/ExpressionCatalog.h"
 
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
@@ -187,6 +188,19 @@ void AppController::connectSignals() {
         socketManager->sendSecureRequest(MAGIC_SETTINGS_UPDATE,
             QJsonDocument(QJsonObject{ {"name", name}, {"value", value} }).toJson(QJsonDocument::Compact));
     });
+    connect(uiController, &UiController::requestExpressionAdd, this, [this](const QString& kind, const QString& name, const QString& image) {
+        socketManager->sendSecureRequest(MAGIC_EXPRESSION_ADD,
+            QJsonDocument(QJsonObject{ {"kind", kind}, {"name", name}, {"image", image} }).toJson(QJsonDocument::Compact));
+    });
+    connect(uiController, &UiController::requestExpressionRename, this, [this](quint64 id, const QString& name) {
+        socketManager->sendSecureRequest(MAGIC_EXPRESSION_RENAME,
+            QJsonDocument(QJsonObject{ {"id", QString::number(id)}, {"name", name} }).toJson(QJsonDocument::Compact));
+    });
+    connect(uiController, &UiController::requestExpressionDelete, this, [this](quint64 id) {
+        socketManager->sendSecureRequest(MAGIC_EXPRESSION_DELETE,
+            QJsonDocument(QJsonObject{ {"id", QString::number(id)} }).toJson(QJsonDocument::Compact));
+    });
+    connect(messageController, &MessageController::expressionAnswered, uiController, &UiController::onExpressionAnswered);
     connect(messageController, &MessageController::serverSettingsReceived, uiController, &UiController::onServerSettings);
     connect(messageController, &MessageController::serverSettingRefused, uiController, &UiController::onServerSettingRefused);
 
@@ -287,6 +301,20 @@ void AppController::connectSignals() {
     searchController_ = new SearchController(uiController->chatPage(), uiController, messageController, socketManager,
                                              session_, channelController_, this);
     searchController_->connectSignals();
+    reactionController_ = new ReactionController(mainWindow, uiController, messageController, socketManager, session_,
+                                                 dmMessageController_, prompts_, this);
+    reactionController_->connectSignals();
+
+    // The server's emoji and stickers: the list from the server, the pictures
+    // fetched by hash like avatars and kept the same way.
+    auto& expressions = synapsys::utils::ExpressionCatalog::instance();
+    MessageDocument::setCustomEmoji({
+        [](quint64 id) { return synapsys::utils::ExpressionCatalog::instance().byId(id).has_value(); },
+        [](quint64 id, int edge, qreal ratio) { return synapsys::utils::ExpressionCatalog::instance().picture(id, edge, ratio); },
+    });
+    connect(messageController, &MessageController::expressionsReceived, &expressions, &synapsys::utils::ExpressionCatalog::setAll);
+    connect(&expressions, &synapsys::utils::ExpressionCatalog::picturesNeeded, messageController, &MessageController::requestPictures);
+    connect(messageController, &MessageController::imagesStored, &expressions, &synapsys::utils::ExpressionCatalog::picturesStored);
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
     composerController_->connectSignals();
 
@@ -309,6 +337,7 @@ void AppController::disconnectFromServer() {
     typingController_->resetAll();
     channelUnreadController_->reset();
     uiController->getMessageModel()->setOwnUserId(0);
+    synapsys::utils::ExpressionCatalog::instance().clear();
 
     dmIdentityController_->clearLocalPrekeys();
     dmSessionController_->clearPendingRequests();

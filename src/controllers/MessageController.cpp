@@ -237,6 +237,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // Absent or zero: the composer keeps its default.
                 emit attachmentLimitReceived(obj["attachmentMaxBytes"].toInteger(0));
                 emit limitsReceived(obj["limits"].toObject());
+                emit expressionsReceived(obj["expressions"].toArray());
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
                 emit rolesReceived(obj["roles"].toArray());
@@ -524,6 +525,16 @@ void MessageController::emitResolvedUserList() {
 
     if (!toFetch.isEmpty())
         emit avatarsNeeded(toFetch);
+}
+
+void MessageController::requestPictures(const QStringList& hashes) {
+    QStringList wanted;
+    for (const QString& hash : hashes) {
+        if (requestedAvatars.contains(hash) || !AvatarStore::instance().get(hash).isEmpty()) continue;
+        requestedAvatars.insert(hash);
+        wanted << hash;
+    }
+    if (!wanted.isEmpty()) emit avatarsNeeded(wanted);
 }
 
 void MessageController::handleAvatarResponse(const QJsonObject& obj) {
@@ -889,6 +900,17 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     }
     case MAGIC_SEARCH_RESPONSE:             emit searchAnswered(obj); break;
+    case MAGIC_EXPRESSIONS_CHANGED:         emit expressionsReceived(obj["expressions"].toArray()); break;
+    case MAGIC_EXPRESSION_ADD_RESPONSE:     emit expressionAnswered(QStringLiteral("add"), obj); break;
+    case MAGIC_EXPRESSION_RENAME_RESPONSE:  emit expressionAnswered(QStringLiteral("rename"), obj); break;
+    case MAGIC_EXPRESSION_DELETE_RESPONSE:  emit expressionAnswered(QStringLiteral("delete"), obj); break;
+    case MAGIC_REACTION_BROADCAST:
+        emit reactionChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["key"].toString(),
+                             obj["userId"].toString().toULongLong(), obj["on"].toBool());
+        break;
+    case MAGIC_REACTION_SET_RESPONSE:
+        if (!isSuccessStatus(obj)) emit reactionRefused(obj["error"].toString(), obj["max"].toInt());
+        break;
     case MAGIC_SETTINGS_RESPONSE:
     case MAGIC_SETTINGS_UPDATE_RESPONSE:
         if (isSuccessStatus(obj)) emit serverSettingsReceived(obj["settings"].toObject());

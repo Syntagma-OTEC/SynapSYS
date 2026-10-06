@@ -257,4 +257,7 @@ synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only
+# What may be a reaction, a server emoji's name and token, and a message's reactions.
+synapsys_add_test(tst_expressions)      # header-only
+target_compile_definitions(tst_expressions PRIVATE SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 synapsys_add_test(tst_presence)        # header-only

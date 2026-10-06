@@ -958,6 +958,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>placeholder.searchEmojis</source>
             <translation>Search emojis...</translation>
         </message>
+        <message>
+            <source>label.serverEmoji</source>
+            <translation>Server emoji</translation>
+        </message>
+        <message>
+            <source>label.serverStickers</source>
+            <translation>Stickers</translation>
+        </message>
     </context>
     <context>
         <name>EventController</name>
@@ -1491,6 +1499,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.manyFiles</source>
             <translation>%1 files</translation>
         </message>
+        <message>
+            <source>label.stickerExcerpt</source>
+            <translation>Sticker: %1</translation>
+        </message>
     </context>
     <context>
         <name>QtUserPrompts</name>
@@ -1954,6 +1966,10 @@ Open it in your mail app?</translation>
             <source>contextAction.unpinMessage.text</source>
             <translation>Unpin Message</translation>
         </message>
+        <message>
+            <source>contextAction.addReaction.text</source>
+            <translation>Add Reaction</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2092,6 +2108,26 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.deleteMessage</source>
             <translation>Delete message</translation>
+        </message>
+        <message>
+            <source>tooltip.addReaction</source>
+            <translation>Add reaction</translation>
+        </message>
+        <message>
+            <source>tooltip.reactedFew</source>
+            <translation>%1 reacted with %2</translation>
+        </message>
+        <message>
+            <source>tooltip.reactedMany</source>
+            <translation>%1 and %2 others reacted with %3</translation>
+        </message>
+        <message>
+            <source>label.stickerLoading</source>
+            <translation>Loading sticker…</translation>
+        </message>
+        <message>
+            <source>label.stickerGone</source>
+            <translation>The sticker “%1” is no longer on this server.</translation>
         </message>
     </context>
     <context>
@@ -2637,6 +2673,14 @@ Open it in your mail app?</translation>
             <source>tooltip.permissionPinMessages</source>
             <translation>Pin and unpin messages in the channels where it applies.</translation>
         </message>
+        <message>
+            <source>label.permissionManageExpressions</source>
+            <translation>Manage Emoji and Stickers</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageExpressions</source>
+            <translation>Add, rename and remove the server&apos;s emoji and stickers. Everyone may use them.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -3018,6 +3062,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.navLimits</source>
             <translation>Limits</translation>
+        </message>
+        <message>
+            <source>label.navExpressions</source>
+            <translation>Emoji and Stickers</translation>
         </message>
     </context>
     <context>
@@ -3425,6 +3473,46 @@ Open it in your mail app?</translation>
             <source>audit.detail.settingMaxPins</source>
             <translation>Pinned messages per channel</translation>
         </message>
+        <message>
+            <source>label.auditGroupExpressions</source>
+            <translation>Emoji and stickers</translation>
+        </message>
+        <message>
+            <source>audit.expression.add.emoji</source>
+            <translation>%1 added the emoji :%2:</translation>
+        </message>
+        <message>
+            <source>audit.expression.add.sticker</source>
+            <translation>%1 added the sticker %2</translation>
+        </message>
+        <message>
+            <source>audit.expression.rename.emoji</source>
+            <translation>%1 renamed the emoji :%2: to :%3:</translation>
+        </message>
+        <message>
+            <source>audit.expression.rename.sticker</source>
+            <translation>%1 renamed the sticker %2 to %3</translation>
+        </message>
+        <message>
+            <source>audit.expression.delete.emoji</source>
+            <translation>%1 removed the emoji :%2:</translation>
+        </message>
+        <message>
+            <source>audit.expression.delete.sticker</source>
+            <translation>%1 removed the sticker %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.settingMaxEmoji</source>
+            <translation>Still emoji</translation>
+        </message>
+        <message>
+            <source>audit.detail.settingMaxAnimatedEmoji</source>
+            <translation>Animated emoji</translation>
+        </message>
+        <message>
+            <source>audit.detail.settingMaxStickers</source>
+            <translation>Stickers</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -3644,6 +3732,30 @@ Open it in your mail app?</translation>
             <source>button.saveLimit</source>
             <translation>Save</translation>
         </message>
+        <message>
+            <source>label.limitMaxEmoji</source>
+            <translation>Still emoji</translation>
+        </message>
+        <message>
+            <source>label.limitMaxEmojiHelp</source>
+            <translation>How many still emoji the server can have.</translation>
+        </message>
+        <message>
+            <source>label.limitMaxAnimatedEmoji</source>
+            <translation>Animated emoji</translation>
+        </message>
+        <message>
+            <source>label.limitMaxAnimatedEmojiHelp</source>
+            <translation>How many animated emoji the server can have.</translation>
+        </message>
+        <message>
+            <source>label.limitMaxStickers</source>
+            <translation>Stickers</translation>
+        </message>
+        <message>
+            <source>label.limitMaxStickersHelp</source>
+            <translation>How many stickers the server can have.</translation>
+        </message>
     </context>
     <context>
         <name>AuthController</name>
@@ -3760,6 +3872,164 @@ Open it in your mail app?</translation>
         <message>
             <source>label.searchFailed</source>
             <translation>The search did not go through. Try again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ReactionController</name>
+        <message>
+            <source>messageBox.reactionFailed.title</source>
+            <translation>Reaction not added</translation>
+        </message>
+        <message>
+            <source>messageBox.reactionLimit.body</source>
+            <translation>A message can have at most %1 different reactions.</translation>
+        </message>
+        <message>
+            <source>messageBox.reactionFailed.body</source>
+            <translation>The reaction could not be added.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ExpressionsSection</name>
+        <message>
+            <source>label.expressionsIntro</source>
+            <translation>The server&apos;s own emoji and stickers, for everyone on it. Emoji are up to 128 × 128 pixels and 256 KB, stickers up to 320 × 320 and 512 KB; animated ones are welcome.</translation>
+        </message>
+        <message>
+            <source>label.serverEmojiTitle</source>
+            <translation>Emoji</translation>
+        </message>
+        <message>
+            <source>label.serverStickersTitle</source>
+            <translation>Stickers</translation>
+        </message>
+        <message>
+            <source>button.uploadEmoji</source>
+            <translation>Upload Emoji</translation>
+        </message>
+        <message>
+            <source>button.uploadSticker</source>
+            <translation>Upload Sticker</translation>
+        </message>
+        <message>
+            <source>label.animated</source>
+            <translation>animated</translation>
+        </message>
+        <message>
+            <source>label.uploadedBy</source>
+            <translation>Added by %1</translation>
+        </message>
+        <message>
+            <source>button.rename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>button.remove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>label.renameExpressionTitle</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>label.expressionNameLabel</source>
+            <translation>Name: 2 to 32 letters, digits or _</translation>
+        </message>
+        <message>
+            <source>label.removeExpressionTitle</source>
+            <translation>Remove it?</translation>
+        </message>
+        <message>
+            <source>label.removeExpressionBody</source>
+            <translation>Remove “%1”? Messages that use it show its name instead, and reactions with it are taken off.</translation>
+        </message>
+        <message>
+            <source>label.noExpressions</source>
+            <translation>None yet.</translation>
+        </message>
+        <message>
+            <source>label.emojiSlots</source>
+            <translation>%1 of %2 still · %3 of %4 animated</translation>
+        </message>
+        <message>
+            <source>label.stickerSlots</source>
+            <translation>%1 of %2</translation>
+        </message>
+        <message>
+            <source>label.pictureFiles</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>label.preparingExpression</source>
+            <translation>Preparing the picture…</translation>
+        </message>
+        <message>
+            <source>label.nameEmojiTitle</source>
+            <translation>Name the emoji</translation>
+        </message>
+        <message>
+            <source>label.nameStickerTitle</source>
+            <translation>Name the sticker</translation>
+        </message>
+        <message>
+            <source>label.uploadingExpression</source>
+            <translation>Uploading…</translation>
+        </message>
+        <message>
+            <source>label.expressionAdded</source>
+            <translation>Added %1.</translation>
+        </message>
+        <message>
+            <source>label.expressionRenamed</source>
+            <translation>Renamed to %1.</translation>
+        </message>
+        <message>
+            <source>label.expressionRemoved</source>
+            <translation>Removed.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionUnreadable</source>
+            <translation>That file is not a picture that can be used.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionTooLarge</source>
+            <translation>Even made smaller, it is over %1 KB.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionTooManyFrames</source>
+            <translation>That animation has too many frames.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionSourceTooLarge</source>
+            <translation>Pick a file of at most 10 MB.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionName</source>
+            <translation>A name is 2 to 32 letters, digits or underscores.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionNameTaken</source>
+            <translation>That name is already taken.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionRefusedSize</source>
+            <translation>The server found the picture too large.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionSlotsFull</source>
+            <translation>All %1 places are in use. Remove one first.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionForbidden</source>
+            <translation>You may not manage the server&apos;s emoji and stickers.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionTooFast</source>
+            <translation>Too many uploads in a short time. Wait a moment.</translation>
+        </message>
+        <message>
+            <source>errorMsg.expressionFailed</source>
+            <translation>That did not work. Try again.</translation>
         </message>
     </context>
 </TS>

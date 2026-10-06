@@ -1,4 +1,7 @@
 #include "UiMessageDelegate.h"
+#include "src/model/Expressions.h"
+#include "src/utils/ExpressionCatalog.h"
+#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
@@ -34,7 +37,7 @@ static const int ICON_SIZE   = 18;
 static const int CB_SIZE     = 20;
 static const int REPLY_STRIP = 20;   // the preview line itself
 static const int REPLY_SPACE = 28;   // what a reply reserves above its header, gap included
-static const int MAX_ACTIONS = 4;
+static const int MAX_ACTIONS = 5;
 static const int DAY_SEPARATOR = 34;
 static const int NEW_MESSAGES_LINE = 20;
 static const int IMAGE_GAP     = 6;    // between a message's text and its images
@@ -56,6 +59,11 @@ static const int CONTINUED_PAD = 3;    // above and below a message that follows
 static const int TIGHT_BTN     = 24;   // an action button, on a row too low for the full bar
 static const int TIGHT_PAD     = 1;    // the bar's padding on such a row
 static const int TIGHT_ICON    = 16;   // its icon
+static const int STICKER_SIZE  = 160;  // a sticker, the whole of its message
+static const int CHIP_H        = 26;   // a reaction under a message
+static const int CHIP_GAP      = 4;    // between reactions
+static const int CHIP_EMOJI    = 18;   // the emoji in one
+static const int REACTIONS_GAP = 6;    // between a message and its reactions
 
 using Attachment = synapsys::utils::MessageMarkup::Attachment;
 using FileAttachment = synapsys::utils::MessageMarkup::FileAttachment;
@@ -66,11 +74,12 @@ static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
 static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
 static const QLatin1String kReplyIcon(":/icons/assets/reply.svg");
 static const QLatin1String kPinIcon(":/icons/assets/pin.svg");
+static const QLatin1String kReactIcon(":/icons/assets/emoji.svg");
 
 // The mention yellow: a warm wash that reads in both themes.
 static const QColor kMentionWash(250, 168, 26);
 
-enum Action { ReplyAction = 0, PinAction = 1, EditAction = 2, DeleteAction = 3 };
+enum Action { ReplyAction = 0, ReactAction = 1, PinAction = 2, EditAction = 3, DeleteAction = 4 };
 
 // --- Helpers ---
 
@@ -97,6 +106,10 @@ bool UiMessageDelegate::canReply(const QModelIndex& index) const {
     return !index.data(UiMessageModel::DividerRole).toBool();
 }
 
+bool UiMessageDelegate::canReact(const QModelIndex& index) const {
+    return canReply(index);
+}
+
 bool UiMessageDelegate::canPin(const QModelIndex& index) const {
     if (!canReply(index)) return false;
     // Both people in a conversation may pin; in a channel, those it allows.
@@ -104,9 +117,9 @@ bool UiMessageDelegate::canPin(const QModelIndex& index) const {
 }
 
 int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
-    // Right to left: reply, pin, edit, delete. A missing action takes no slot, so
-    // the pill never has a gap in it.
-    const bool offered[MAX_ACTIONS] = { canReply(index), canPin(index), canEdit(index), canDelete(index) };
+    // Right to left: reply, react, pin, edit, delete. A missing action takes no
+    // slot, so the pill never has a gap in it.
+    const bool offered[MAX_ACTIONS] = { canReply(index), canReact(index), canPin(index), canEdit(index), canDelete(index) };
     if (!offered[action]) return -1;
     int slot = 0;
     for (int a = 0; a < action; ++a)
@@ -138,6 +151,11 @@ QRect UiMessageDelegate::replyButtonRect(const QRect& r, const QModelIndex& inde
     return slot < 0 ? QRect() : actionSlotRect(r, slot);
 }
 
+QRect UiMessageDelegate::reactButtonRect(const QRect& r, const QModelIndex& index) const {
+    const int slot = slotFor(index, ReactAction);
+    return slot < 0 ? QRect() : actionSlotRect(r, slot);
+}
+
 QRect UiMessageDelegate::pinButtonRect(const QRect& r, const QModelIndex& index) const {
     const int slot = slotFor(index, PinAction);
     return slot < 0 ? QRect() : actionSlotRect(r, slot);
@@ -153,7 +171,7 @@ QRect UiMessageDelegate::replyStripRect(const QRect& r, const QModelIndex& index
 }
 
 QRect UiMessageDelegate::actionBarRect(const QRect& r, const QModelIndex& index) const {
-    const int buttons = (canReply(index) ? 1 : 0) + (canPin(index) ? 1 : 0)
+    const int buttons = (canReply(index) ? 1 : 0) + (canReact(index) ? 1 : 0) + (canPin(index) ? 1 : 0)
                       + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
     if (buttons == 0) return {};
 
@@ -282,7 +300,9 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
     for (quint64 id : std::as_const(roles.pinging)) roleColours += QString::number(id) + QLatin1Char(':') + roles.colour(id).name();
     const QString signature = body + QChar(0) + synapsys::utils::MessageMarkup::render(body, nameFor, channelFor, roles.name).text
         + QChar(0) + style.font.toString() + style.text.name(QColor::HexArgb) + style.mention.name()
-        + style.link.name() + style.spoiler.name() + (everyone ? QLatin1Char('e') : QLatin1Char('-')) + roleColours;
+        + style.link.name() + style.spoiler.name() + (everyone ? QLatin1Char('e') : QLatin1Char('-')) + roleColours
+        // Which of the server's emoji there are decides what stands for them.
+        + QChar(0) + QString::number(synapsys::utils::ExpressionCatalog::instance().generation());
 
     if (CachedLayout* cached = m_layoutCache.object(key)) {
         if (cached->signature == signature) return cached;
@@ -484,6 +504,8 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (!layout || !layout->built.doc) return false;
 
     if (imageAt(itemRect, index, pos) >= 0) return true;
+    for (const ReactionChip& chip : reactionChipsOnScreen(itemRect, index))
+        if (chip.rect.contains(pos)) return true;
     for (const FileCard& c : fileCardsOnScreen(itemRect, index))
         if (c.action.contains(pos) || c.poster.contains(pos)) return true;
     if (previewCardRect(itemRect, index).contains(pos)) return true;
@@ -505,9 +527,33 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         else if (pinButtonRect(option.rect, index).contains(at))
             action = index.data(UiMessageModel::PinnedRole).toBool() ? tr("tooltip.unpinMessage") : tr("tooltip.pinMessage");
         else if (editButtonRect(option.rect, index).contains(at))   action = tr("tooltip.editMessage");
+        else if (reactButtonRect(option.rect, index).contains(at))  action = tr("tooltip.addReaction");
         else if (deleteButtonRect(option.rect, index).contains(at)) action = tr("tooltip.deleteMessage");
         if (!action.isEmpty()) {
             QToolTip::showText(event->globalPos(), action, view);
+            return true;
+        }
+        // A reaction says who chose it.
+        for (const ReactionChip& chip : reactionChipsOnScreen(rowOption.rect, index)) {
+            if (!chip.rect.contains(at)) continue;
+            if (chip.key.isEmpty()) {
+                QToolTip::showText(event->globalPos(), tr("tooltip.addReaction"), view);
+                return true;
+            }
+            const auto* model = qobject_cast<const UiMessageModel*>(index.model());
+            QString with = chip.key;
+            if (const quint64 custom = synapsys::model::expressions::customReactionId(chip.key))
+                if (const auto e = synapsys::utils::ExpressionCatalog::instance().byId(custom)) with = QLatin1Char(':') + e->name + QLatin1Char(':');
+            QStringList names;
+            for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>()) {
+                if (r.key != chip.key) continue;
+                for (quint64 id : r.users) names << (model ? model->nameForUserId(id) : QString::number(id));
+            }
+            const int shown = std::min<int>(3, names.size());
+            const QString who = names.mid(0, shown).join(QStringLiteral(", "));
+            const QString tip = names.size() > shown ? tr("tooltip.reactedMany").arg(who).arg(names.size() - shown).arg(with)
+                                                     : tr("tooltip.reactedFew").arg(who, with);
+            QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tip), view);
             return true;
         }
         const int star = gifStarAt(rowOption.rect, index, event->pos());
@@ -686,6 +732,9 @@ QVector<UiMessageDelegate::ImageCell> UiMessageDelegate::layoutImages(const QVec
 }
 
 int UiMessageDelegate::textHeight(const CachedLayout* layout, const QModelIndex& index) const {
+    // A sticker is all a sticker message says.
+    if (index.data(UiMessageModel::StickerRole).toULongLong() != 0 && !index.data(UiMessageModel::DeletedRole).toBool())
+        return STICKER_SIZE;
     // A message that is only pictures or files has no line of text above them.
     if (index.data(UiMessageModel::BodyRole).toString().trimmed().isEmpty()
         && !index.data(UiMessageModel::DeletedRole).toBool()
@@ -1490,12 +1539,15 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             painter->drawText(afterX, headerBaselineY, tr("label.pinnedIndicator"));
     }
 
-    if (textHeight(layout, index) > 0)
+    if (index.data(UiMessageModel::StickerRole).toULongLong() != 0 && !isDeleted)
+        paintSticker(painter, option, index);
+    else if (textHeight(layout, index) > 0)
         MessageDocument::paint(painter, layout->built, contentOrigin(option, index), layout->style,
                                revealedSpoilers_.value(messageId));
     paintImages(painter, option, index, layout);
     paintFiles(painter, option, index, layout);
     paintPreviewCard(painter, option, index, layout);
+    paintReactions(painter, option, index, layout);
 
     const QRect bar = (index == hoveredIndex_ && !bulkModeActive_)
         ? actionBarRect(rect, index)
@@ -1537,11 +1589,175 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         drawBtn(editButtonRect(rect, index),   kPencilIcon, false);
         drawBtn(pinButtonRect(rect, index),    kPinIcon,    false,
                 index.data(UiMessageModel::PinnedRole).toBool());
+        drawBtn(reactButtonRect(rect, index),  kReactIcon,  false);
         drawBtn(replyButtonRect(rect, index),  kReplyIcon,  false);
 
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
 
+    painter->restore();
+}
+
+// --- Reactions and stickers ---
+
+int UiMessageDelegate::contentBottom(const QStyleOptionViewItem& option, const QModelIndex& index,
+                                     const CachedLayout* layout) const {
+    const PreviewCard card = previewCard(option, index);
+    if (!card.card.isNull()) return previewOrigin(option, index, layout).y() + card.card.height();
+    int filesHeight = 0;
+    if (!fileCards(option, index, &filesHeight).isEmpty()) return filesOrigin(option, index, layout).y() + filesHeight;
+    const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+    if (!attachments.isEmpty() && !index.data(UiMessageModel::DeletedRole).toBool()) {
+        int height = 0;
+        layoutImages(attachments, availableContentWidth(option.rect), &height);
+        return imagesOrigin(option, index, layout).y() + height;
+    }
+    return contentOrigin(option, index).y() + textHeight(layout, index);
+}
+
+QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::reactionChips(const QStyleOptionViewItem& option,
+                                                                          const QModelIndex& index,
+                                                                          const CachedLayout* layout, int* height) const {
+    if (height) *height = 0;
+    QVector<ReactionChip> chips;
+    if (!layout || index.data(UiMessageModel::DeletedRole).toBool()) return chips;
+    const auto reactions = index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>();
+    if (reactions.isEmpty()) return chips;
+
+    const auto* model = qobject_cast<const UiMessageModel*>(index.model());
+    const quint64 me = model ? model->ownUserId() : 0;
+    QFont countFont = option.font;
+    countFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.0));
+    countFont.setBold(true);
+    const QFontMetrics fm(countFont);
+
+    const int left = contentOrigin(option, index).x();
+    const int top = contentBottom(option, index, layout) + REACTIONS_GAP;
+    const int right = left + availableContentWidth(option.rect);
+    int x = left, y = top;
+    auto place = [&](int width) {
+        if (x > left && x + width > right) { x = left; y += CHIP_H + CHIP_GAP; }
+        const QRect r(x, y, width, CHIP_H);
+        x += width + CHIP_GAP;
+        return r;
+    };
+    for (const auto& r : reactions) {
+        // One whose server emoji is gone is not shown; the server takes it off too.
+        const quint64 custom = synapsys::model::expressions::customReactionId(r.key);
+        if (custom != 0 && !synapsys::utils::ExpressionCatalog::instance().byId(custom)) continue;
+        const int count = static_cast<int>(r.users.size());
+        ReactionChip chip;
+        chip.key = r.key;
+        chip.count = count;
+        chip.mine = me != 0 && r.users.contains(me);
+        chip.rect = place(8 + CHIP_EMOJI + 5 + fm.horizontalAdvance(QString::number(count)) + 9);
+        chips.append(chip);
+    }
+    if (chips.isEmpty()) return chips;
+    // Room for the chip that adds one, shown while the row is pointed at.
+    ReactionChip add;
+    add.rect = place(CHIP_H + 10);
+    chips.append(add);
+    if (height) *height = y + CHIP_H - top + REACTIONS_GAP;
+    return chips;
+}
+
+QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::reactionChipsOnScreen(const QRect& itemRect,
+                                                                                  const QModelIndex& index) const {
+    if (!index.isValid() || bulkModeActive_) return {};
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
+    option.font = lastFont_;
+    const CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
+                                                      + QLatin1Char('|') + QString::number(availableContentWidth(itemRect)));
+    return reactionChips(option, index, layout, nullptr);
+}
+
+void UiMessageDelegate::paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio) {
+    if (const quint64 custom = synapsys::model::expressions::customReactionId(key)) {
+        const QPixmap pm = synapsys::utils::ExpressionCatalog::instance().picture(custom, box.width(), ratio);
+        if (pm.isNull()) return;
+        const QSize shown = (pm.size() / pm.devicePixelRatio()).scaled(box.size(), Qt::KeepAspectRatio);
+        painter->drawPixmap(QRect(QPoint(box.center().x() - shown.width() / 2 + 1, box.center().y() - shown.height() / 2 + 1), shown), pm);
+        return;
+    }
+    QFont f = EmojiFont::font();
+    f.setPixelSize(std::max(8, box.height() - 3));
+    painter->setFont(f);
+    painter->drawText(box.adjusted(-4, -2, 4, 2), Qt::AlignCenter, key);
+}
+
+void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                                       const CachedLayout* layout) const {
+    const QVector<ReactionChip> chips = reactionChips(option, index, layout, nullptr);
+    if (chips.isEmpty()) return;
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const bool rowHovered = index == hoveredIndex_ && !bulkModeActive_;
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    QFont countFont = option.font;
+    countFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.0));
+    countFont.setBold(true);
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    for (const ReactionChip& chip : chips) {
+        const bool over = rowHovered && chip.rect.contains(hoveredPos_);
+        if (chip.key.isEmpty()) {
+            // The chip that adds one: only while the row is pointed at.
+            if (!rowHovered) continue;
+            painter->setPen(QPen(colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
+            painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+            painter->drawRoundedRect(QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5), CHIP_H / 2.0, CHIP_H / 2.0);
+            QColor tint = colors.color(QStringLiteral("text-primary"));
+            tint.setAlpha(over ? 255 : 165);
+            const int icon = CHIP_EMOJI - 2;
+            painter->drawPixmap(QRect(chip.rect.center() - QPoint(icon / 2 - 1, icon / 2 - 1), QSize(icon, icon)),
+                                tintedIcon(kReactIcon, icon, tint));
+            continue;
+        }
+        QColor fill = chip.mine ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("bg-elevated"));
+        if (chip.mine) fill.setAlpha(55);
+        QColor edge = chip.mine ? colors.color(QStringLiteral("accent"))
+                                : colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border"));
+        painter->setPen(QPen(edge, 1));
+        painter->setBrush(fill);
+        painter->drawRoundedRect(QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5), CHIP_H / 2.0, CHIP_H / 2.0);
+        paintReactionEmoji(painter, QRect(chip.rect.left() + 8, chip.rect.center().y() - CHIP_EMOJI / 2, CHIP_EMOJI, CHIP_EMOJI),
+                           chip.key, ratio);
+        painter->setFont(countFont);
+        painter->setPen(colors.color(chip.mine ? QStringLiteral("text-bright") : QStringLiteral("text-primary")));
+        painter->drawText(QRect(chip.rect.left() + 8 + CHIP_EMOJI + 5, chip.rect.top(), chip.rect.width() - 8 - CHIP_EMOJI - 5,
+                                chip.rect.height()),
+                          Qt::AlignLeft | Qt::AlignVCenter, QString::number(chip.count));
+    }
+    painter->restore();
+}
+
+void UiMessageDelegate::paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    const quint64 id = index.data(UiMessageModel::StickerRole).toULongLong();
+    const QRect box(contentOrigin(option, index), QSize(STICKER_SIZE, STICKER_SIZE));
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    auto& catalog = synapsys::utils::ExpressionCatalog::instance();
+    const QPixmap pm = catalog.picture(id, STICKER_SIZE, ratio);
+    if (!pm.isNull()) {
+        const QSize shown = (pm.size() / pm.devicePixelRatio()).scaled(box.size(), Qt::KeepAspectRatio);
+        painter->drawPixmap(QRect(box.topLeft(), shown), pm);
+        return;
+    }
+    // Not here yet, or gone from the server: its name in its place.
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(QPen(colors.color(QStringLiteral("border")), 1, Qt::DashLine));
+    painter->setBrush(Qt::NoBrush);
+    painter->drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+    const auto m = synapsys::model::expressions::stickerTokenPattern().match(index.data(UiMessageModel::ContentRole).toString());
+    const QString name = m.hasMatch() ? m.captured(2) : QString();
+    painter->setPen(colors.color(QStringLiteral("text-muted")));
+    painter->setFont(option.font);
+    painter->drawText(box.adjusted(10, 10, -10, -10), Qt::AlignCenter | Qt::TextWordWrap,
+                      catalog.byId(id) ? tr("label.stickerLoading") : tr("label.stickerGone").arg(name));
     painter->restore();
 }
 
@@ -1595,6 +1811,9 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
     const PreviewCard card = previewCard(option, index);
     if (!card.card.isNull())
         previewHeight = card.card.height() + (bodyHeight > 0 || imagesHeight > 0 || filesHeight > 0 ? IMAGE_GAP : 2);
+    int reactionsHeight = 0;
+    reactionChips(sized, index, layout, &reactionsHeight);
+    previewHeight += reactionsHeight;
     // One that follows on from the one above is only its content, and at
     // least as high as the action bar it shows when pointed at.
     if (continues(index)) {
@@ -1646,6 +1865,20 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
             if (pinButtonRect(option.rect, index).contains(me->pos())) {
                 emit pinRequested(index);
+                return true;
+            }
+            auto* view = qobject_cast<const QAbstractItemView*>(option.widget);
+            auto globalRect = [view](const QRect& r) {
+                return view ? QRect(view->viewport()->mapToGlobal(r.topLeft()), r.size()) : r;
+            };
+            if (const QRect react = reactButtonRect(option.rect, index); react.contains(me->pos())) {
+                emit reactionPickerRequested(index, globalRect(react));
+                return true;
+            }
+            for (const ReactionChip& chip : reactionChipsOnScreen(rowOption.rect, index)) {
+                if (!chip.rect.contains(me->pos())) continue;
+                if (chip.key.isEmpty()) emit reactionPickerRequested(index, globalRect(chip.rect));
+                else emit reactionToggled(index, chip.key);
                 return true;
             }
             if (replyStripRect(option.rect, index).contains(me->pos())) {

@@ -3,6 +3,7 @@
 #include "EmojiDelegate.h"
 #include "EmojiFont.h"
 #include "src/ui/components/models/EmojiModel.h"
+#include "src/utils/ExpressionCatalog.h"
 
 #include <QPainter>
 #include <QStyleOption>
@@ -62,7 +63,7 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     layout->addWidget(view, 1);
 
-    buildTabBar();
+    refreshServerEmoji();
     if (!categories.isEmpty()) {
         tabBar->setCurrentIndex(0);
         proxy->setCategory(categories.first());
@@ -73,13 +74,55 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     connect(searchEdit, &QLineEdit::textChanged, this, &EmojiPicker::onSearchTextChanged);
     connect(tabBar, &QTabBar::currentChanged, this, &EmojiPicker::onTabChanged);
     connect(view, &QListView::clicked, this, &EmojiPicker::onItemClicked);
+
+    auto& catalog = synapsys::utils::ExpressionCatalog::instance();
+    connect(&catalog, &synapsys::utils::ExpressionCatalog::changed, this, &EmojiPicker::refreshServerEmoji);
+    connect(&catalog, &synapsys::utils::ExpressionCatalog::framesAdvanced, view->viewport(), [this] {
+        if (isVisible()) view->viewport()->update();
+    });
+}
+
+void EmojiPicker::setStickersShown(bool shown) {
+    if (stickersShown_ == shown) return;
+    stickersShown_ = shown;
+    refreshServerEmoji();
+}
+
+void EmojiPicker::refreshServerEmoji() {
+    QVector<QPair<quint64, QString>> mine;
+    for (const auto& e : synapsys::utils::ExpressionCatalog::instance().ofKind(synapsys::model::expressions::Kind::Emoji))
+        mine.append({ e.id, e.name });
+    model->setServerEmoji(mine, tr("label.serverEmoji"));
+    QVector<QPair<quint64, QString>> stickers;
+    if (stickersShown_)
+        for (const auto& e : synapsys::utils::ExpressionCatalog::instance().ofKind(synapsys::model::expressions::Kind::Sticker))
+            stickers.append({ e.id, e.name });
+    model->setServerStickers(stickers, tr("label.serverStickers"));
+    tabBar->blockSignals(true);
+    while (tabBar->count() > 0) tabBar->removeTab(0);
+    buildTabBar();
+    tabBar->setCurrentIndex(categories.isEmpty() ? -1 : 0);
+    tabBar->blockSignals(false);
+    if (!categories.isEmpty()) proxy->setCategory(categories.first());
 }
 
 void EmojiPicker::buildTabBar() {
     categories = model->orderedCategories();
     for (const QString &category : categories) {
         const QString glyph = model->representativeGlyph(category);
-        const int index = tabBar->addTab(renderTabIcon(glyph), QString());
+        QIcon icon;
+        if (glyph.isEmpty()) {
+            // The server's: shown by the first of them.
+            quint64 id = 0;
+            for (int row = 0; row < model->rowCount() && id == 0; ++row) {
+                const QModelIndex i = model->index(row, 0);
+                if (i.data(EmojiModel::CategoryRole).toString() == category) id = i.data(EmojiModel::CustomIdRole).toULongLong();
+            }
+            icon = QIcon(synapsys::utils::ExpressionCatalog::instance().picture(id, 22, devicePixelRatioF()));
+        } else {
+            icon = renderTabIcon(glyph);
+        }
+        const int index = tabBar->addTab(icon, QString());
         tabBar->setTabToolTip(index, category);
     }
 }
@@ -135,7 +178,11 @@ void EmojiPicker::onTabChanged(int index) {
 void EmojiPicker::onItemClicked(const QModelIndex &index) {
     if (!index.isValid())
         return;
-    emit emojiSelected(index.data(EmojiModel::GlyphRole).toString());
+    if (const quint64 custom = index.data(EmojiModel::CustomIdRole).toULongLong()) {
+        if (index.data(EmojiModel::StickerRole).toBool()) emit stickerSelected(custom);
+        else emit customEmojiSelected(custom);
+    }
+    else emit emojiSelected(index.data(EmojiModel::GlyphRole).toString());
 }
 
 void EmojiPicker::fitToCategories() {

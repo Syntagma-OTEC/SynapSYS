@@ -137,7 +137,7 @@ public:
      * @brief Notes the server's limits, at login and when one changes.
      * @param limits Setting name to value.
      */
-    void setLimits(const QHash<QString, int>& limits) { limits_ = limits; }
+    void setLimits(const QHash<QString, int>& limits) { limits_ = limits; emit limitsChanged(); }
 
     // --- Channel navigation ---------------------------------------------------
 
@@ -422,6 +422,9 @@ signals:
 
     /** @brief What the account may do, server-wide or per channel, may have changed. */
     void permissionsChanged();
+
+    /** @brief The server's limits changed: at login, or an administrator changed one. */
+    void limitsChanged();
 
     /** @brief The presence chosen, or whether this device is away, changed. */
     void presenceChanged();

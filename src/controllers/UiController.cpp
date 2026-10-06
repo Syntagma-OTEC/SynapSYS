@@ -10,6 +10,8 @@
 #include "src/network/GifFavorites.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/utils/ExpressionCatalog.h"
+#include "src/ui/pages/server/ExpressionsSection.h"
 #include "src/ui/components/elements/Sidebar/PresenceMenu.h"
 #include "src/ui/pages/server/LimitsSection.h"
 #include "ui_chatPage.h"
@@ -130,6 +132,11 @@ void UiController::setupUiComponents() {
             imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
     connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::changed,
             imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
+    // The server's emoji and stickers too; a new list can change how tall a message is.
+    connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::framesAdvanced,
+            imageRepaint, [imageRepaint] { if (!imageRepaint->isActive()) imageRepaint->start(); });
+    connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::changed,
+            ui->listMessages, [this] { ui->listMessages->doItemsLayout(); ui->listMessages->viewport()->update(); });
 
     // A file's card: saved where the user says, shown in its folder once it
     // is there, never opened; a video plays in its own window.
@@ -319,6 +326,10 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
+    connect(page, &ServerSettingsPage::requestExpressionAdd, this, &UiController::requestExpressionAdd);
+    connect(page, &ServerSettingsPage::requestExpressionRename, this, &UiController::requestExpressionRename);
+    connect(page, &ServerSettingsPage::requestExpressionDelete, this, &UiController::requestExpressionDelete);
+    page->expressions()->setUploaderNames([this](quint64 id) { return messageModel->nameForUserId(id); });
     serverSettings_ = page;
     pages_->open(page);
 }
@@ -348,6 +359,10 @@ void UiController::onAuditLogReceived(const QJsonObject& response) {
 
 void UiController::onServerSettings(const QJsonObject& settings) {
     if (serverSettings_) serverSettings_->limits()->onSettings(settings);
+}
+
+void UiController::onExpressionAnswered(const QString& op, const QJsonObject& answer) {
+    if (serverSettings_) serverSettings_->expressions()->onAnswer(op, answer);
 }
 
 void UiController::onServerSettingRefused(const QString& error) {
@@ -403,6 +418,12 @@ void UiController::showChatUI() {
         emojiPicker->setWindowFlags(Qt::Popup);
 
         connect(emojiPicker, &EmojiPicker::emojiSelected, this, &UiController::emojiSelected);
+        connect(emojiPicker, &EmojiPicker::customEmojiSelected, this, &UiController::customEmojiSelected);
+        emojiPicker->setStickersShown(true);
+        connect(emojiPicker, &EmojiPicker::stickerSelected, this, [this](quint64 id) {
+            emojiPicker->hide();
+            emit stickerSelected(id);
+        });
     }
 }
 
@@ -471,6 +492,14 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 QCoreApplication::translate("UiController", "contextAction.replyMessage.text"),
                 [=]{ emit replyMessageRequested(index); }
             );
+
+        if (!deleted && !divider) {
+            const QPoint at = ui->listMessages->viewport()->mapToGlobal(pos);
+            menu.addAction(
+                QCoreApplication::translate("UiController", "contextAction.addReaction.text"),
+                [=]{ emit reactionPickerRequested(index, QRect(at, QSize(1, 1))); }
+            );
+        }
 
         if (!deleted && !divider && isOwn)
             menu.addAction(

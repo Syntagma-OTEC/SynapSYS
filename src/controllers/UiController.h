@@ -228,6 +228,9 @@ namespace synapsys::controller {
          */
         void onServerSettingRefused(const QString& error);
 
+        /** @brief The server answered a change to its emoji and stickers. */
+        void onExpressionAnswered(const QString& op, const QJsonObject& answer);
+
         /** @brief Pictures arrived by hash; an open member card re-reads its banner. */
         void onImagesStored();
 
@@ -276,6 +279,12 @@ namespace synapsys::controller {
          */
         void emojiSelected(const QString &shortcode);
 
+        /** @brief One of the server's emoji was chosen in the composer's picker. */
+        void customEmojiSelected(quint64 id);
+
+        /** @brief One of the server's stickers was chosen, to be sent at once. */
+        void stickerSelected(quint64 id);
+
         /**
          * @brief A channel structure change should be sent to the server.
          * @param payload The serialised channel update.
@@ -306,6 +315,13 @@ namespace synapsys::controller {
          * @param pin true to pin, false to unpin.
          */
         void pinMessageRequested(const QString& messageId, bool pin);
+
+        /**
+         * @brief Something to react to a message with is to be chosen, from its context menu.
+         * @param index The message.
+         * @param anchor Where the menu was opened, in global coordinates.
+         */
+        void reactionPickerRequested(const QModelIndex& index, const QRect& anchor);
 
         /**
          * @brief The user asked for a moderation action.
@@ -342,6 +358,13 @@ namespace synapsys::controller {
          * @param value Its new value.
          */
         void requestServerSettingUpdate(const QString& name, int value);
+
+        /** @brief Adds one of the server's emoji or stickers. */
+        void requestExpressionAdd(const QString& kind, const QString& name, const QString& imageBase64);
+        /** @brief Renames one. */
+        void requestExpressionRename(quint64 id, const QString& name);
+        /** @brief Removes one. */
+        void requestExpressionDelete(quint64 id);
 
         /**
          * @brief The user asked to start a direct message.

@@ -170,6 +170,13 @@ public slots:
      */
     bool sendDmPin(const QString& peerUserId, const QString& messageId, bool pin);
 
+    /**
+     * @brief Reacts to a message of the conversation, or takes the reaction back, on both sides.
+     * @param key What with; see expressions::isReactionKey().
+     * @return false if it could not be sent, or would be one kind too many.
+     */
+    bool sendDmReaction(const QString& peerUserId, const QString& messageId, const QString& key, bool on);
+
 signals:
     /**
      * @brief A message of a conversation was pinned or unpinned, by either side.
@@ -260,6 +267,12 @@ private:
      * @return Whether it changed.
      */
     bool applyPin(const QString& peerUserId, const QString& messageId, bool pin, const QString& byUserId);
+
+    /**
+     * @brief Keeps a reaction on a message of the conversation, wherever the message is kept.
+     * @return false if there is no such message, nothing changed, or it would be one kind too many.
+     */
+    bool applyReaction(const QString& peerUserId, const QString& messageId, const QString& key, bool on, quint64 byUserId);
 
     /**
      * @brief Deletes this machine's copies of a stored DM message's images.

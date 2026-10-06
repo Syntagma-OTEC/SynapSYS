@@ -196,6 +196,20 @@ public:
     void noticeClicked(const QString& messageId);
 
     /**
+     * @brief A reaction under a message was clicked: the account's own is added or taken back.
+     * @param index The message.
+     * @param key What with; see expressions::isReactionKey().
+     */
+    void reactionToggled(const QModelIndex& index, const QString& key);
+
+    /**
+     * @brief Something to react with is to be chosen, from the hover bar or the chip after the reactions.
+     * @param index The message.
+     * @param anchor Where it was asked from, in global coordinates.
+     */
+    void reactionPickerRequested(const QModelIndex& index, const QRect& anchor);
+
+    /**
      * @brief The author clicked one of their own task list checkboxes.
      * @param index The message.
      * @param taskIndex Which task, in order, counting from 0.
@@ -627,6 +641,44 @@ private:
     QRect pinButtonRect(const QRect& itemRect, const QModelIndex& index) const;
 
     /**
+     * @brief Where the react button sits in a row.
+     * @return The button's rectangle, null if reacting is not offered.
+     */
+    QRect reactButtonRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief One reaction under a message, or the chip that adds one. */
+    struct ReactionChip {
+        QRect   rect;           ///< Where it is drawn.
+        QString key;            ///< What it is; empty for the chip that adds one.
+        int     count = 0;      ///< How many chose it.
+        bool    mine = false;   ///< Whether the logged-in account is one of them.
+    };
+
+    /**
+     * @brief The reactions under a message, laid out in rows, and the chip that adds one.
+     * @param option The row, below its bands.
+     * @param height Receives the room they take, gap above included; 0 for none.
+     */
+    QVector<ReactionChip> reactionChips(const QStyleOptionViewItem& option, const QModelIndex& index,
+                                        const CachedLayout* layout, int* height) const;
+
+    /** @brief The chips as reactionChips() lays them out, in a row on screen. */
+    QVector<ReactionChip> reactionChipsOnScreen(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Where the last of a message's content ends: text, pictures, files and preview. */
+    int contentBottom(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /** @brief Paints a message's reactions. */
+    void paintReactions(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                        const CachedLayout* layout) const;
+
+    /** @brief Paints a sticker message: the sticker, or where it was. */
+    void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief Draws one reaction's emoji, written or the server's, into @p box. */
+    static void paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio);
+
+    /**
      * @brief Where a reply's preview of its parent sits.
      * @param itemRect The row's rectangle.
      * @param index The message.
@@ -659,10 +711,13 @@ private:
      */
     bool canPin(const QModelIndex& index) const;
 
+    /** @brief Whether a message can be reacted to: anything said, not a tombstone or a divider. */
+    bool canReact(const QModelIndex& index) const;
+
     /**
      * @brief Which slot, counted from the right, an action takes in a row.
      * @param index The message.
-     * @param action 0 reply, 1 pin, 2 edit, 3 delete.
+     * @param action 0 reply, 1 react, 2 pin, 3 edit, 4 delete.
      * @return The slot, or -1 if the action is not offered.
      */
     int slotFor(const QModelIndex& index, int action) const;

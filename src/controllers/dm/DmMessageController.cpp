@@ -1,4 +1,5 @@
 #include "DmMessageController.h"
+#include "src/model/Expressions.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -212,6 +213,51 @@ bool DmMessageController::applyPin(const QString& peerUserId, const QString& mes
     if (peerUserId == session_->currentDmPeerId())
         uiController_->getMessageModel()->setPinned(messageId, pin ? now : QDateTime(), byUserId.toULongLong());
     emit pinsChanged(peerUserId);
+    return true;
+}
+
+bool DmMessageController::applyReaction(const QString& peerUserId, const QString& messageId, const QString& key,
+                                        bool on, quint64 byUserId) {
+    namespace ex = synapsys::model::expressions;
+    if (session_->dmAccountId().isEmpty() || messageId.isEmpty() || byUserId == 0 || !ex::isReactionKey(key)) return false;
+
+    bool changed = false, found = false;
+    try {
+        changed = DmHistoryStore::setReaction(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), messageId, key,
+                                              byUserId, on, ex::kMaxReactionsPerMessage, &found);
+    } catch (const std::exception& e) {
+        qWarning() << "Could not record a DM reaction:" << e.what();
+    }
+    if (!found) {
+        session_->updateEphemeralMessage(peerUserId, messageId, [&](Message& m) {
+            if (m.deleted()) return;
+            const bool known = std::any_of(m.reactions().cbegin(), m.reactions().cend(),
+                                           [&key](const synapsys::model::Reaction& r) { return r.key == key; });
+            if (on && !known && m.reactions().size() >= ex::kMaxReactionsPerMessage) return;
+            changed = m.setReaction(key, byUserId, on);
+        });
+    }
+    if (!changed) return false;
+    if (peerUserId == session_->currentDmPeerId())
+        uiController_->getMessageModel()->setReaction(messageId, key, byUserId, on);
+    return true;
+}
+
+bool DmMessageController::sendDmReaction(const QString& peerUserId, const QString& messageId, const QString& key, bool on) {
+    if (peerUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    // Here first, so one kind too many is never sent at all.
+    if (!applyReaction(peerUserId, messageId, key, on, me)) return false;
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+        sealAndSend(peerUserId, DmControl::encodeReaction(messageId, key, on), QDateTime::currentMSecsSinceEpoch(), dmSession);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send a DM reaction to" << peerUserId << ":" << e.what();
+        applyReaction(peerUserId, messageId, key, !on, me);   // taken back: the other side never heard of it
+        prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
+            QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
+        return false;
+    }
     return true;
 }
 
@@ -445,6 +491,15 @@ void DmMessageController::onDmMessageReceived(
             if (kind == DmControl::Kind::Pin || kind == DmControl::Kind::Unpin) {
                 DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
                 applyPin(fromUserId, DmControl::pinTarget(plaintext), kind == DmControl::Kind::Pin, fromUserId);
+                return;
+            }
+            // Either side may react to either side's message, as the sender, never as anyone else.
+            if (kind == DmControl::Kind::React || kind == DmControl::Kind::Unreact) {
+                DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+                QString id, key;
+                bool on = false;
+                if (DmControl::parseReaction(plaintext, id, key, on))
+                    applyReaction(fromUserId, id, key, on, fromUserId.toULongLong());
                 return;
             }
             if (kind == DmControl::Kind::End) {

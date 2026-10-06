@@ -31,7 +31,9 @@ public:
     enum Roles {
         GlyphRole = Qt::UserRole + 1, ///< The actual Unicode emoji character(s).
         ShortcodeRole,                ///< Searchable text label, e.g. "grinning-face".
-        CategoryRole                  ///< Category/group name, e.g. "Smileys & Emotion".
+        CategoryRole,                 ///< Category/group name, e.g. "Smileys & Emotion".
+        CustomIdRole,                 ///< The server emoji it is, by id; 0 for one written as text.
+        StickerRole                   ///< Whether it is one of the server's stickers rather than an emoji.
     };
 
     /**
@@ -81,6 +83,16 @@ public:
      */
     QString representativeGlyph(const QString &category) const;
 
+    /**
+     * @brief Puts the server's emoji first, under their own category, in place of any before.
+     * @param emoji Each by id and name; empty for none, and no category.
+     * @param category What their category is called.
+     */
+    void setServerEmoji(const QVector<QPair<quint64, QString>> &emoji, const QString &category);
+
+    /** @brief The same for the server's stickers, after its emoji; empty for none. */
+    void setServerStickers(const QVector<QPair<quint64, QString>> &stickers, const QString &category);
+
 private:
     /**
      * @struct Entry
@@ -90,6 +102,8 @@ private:
         QString glyph;     ///< The Unicode character or characters.
         QString shortcode; ///< Searchable label, such as "grinning-face".
         QString category;  ///< The group it belongs to.
+        quint64 customId = 0; ///< The server emoji it is; 0 for one written as text.
+        bool sticker = false; ///< A sticker rather than an emoji.
     };
 
     /**

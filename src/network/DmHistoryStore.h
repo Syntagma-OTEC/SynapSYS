@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "src/model/Message.h"
+
 #include <QByteArray>
 #include <QString>
 #include <QVector>
@@ -72,6 +74,9 @@ namespace synapsys::network {
 
             /** @brief Who pinned it; empty while it is not pinned. */
             QString pinnedBy {};
+
+            /** @brief Who reacted to it with what, in the order each was first chosen. */
+            QVector<synapsys::model::Reaction> reactions {};
         };
 
         /**
@@ -127,6 +132,16 @@ namespace synapsys::network {
          * @param pinnedBy Who pinned it.
          * @return false if there is no such message, or it already was as asked.
          */
+        /**
+         * @brief Adds or takes back one person's reaction to a stored message, whoever wrote it.
+         * @param maxKinds How many different reactions a message may have.
+         * @param found Set to whether there is such a message.
+         * @return Whether anything changed: false too for one kind too many.
+         */
+        static bool setReaction(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                                const QString& id, const QString& key, quint64 user, bool on, int maxKinds,
+                                bool* found = nullptr);
+
         static bool setPinned(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
                               const QString& id, qint64 pinnedAtMs, const QString& pinnedBy);
 

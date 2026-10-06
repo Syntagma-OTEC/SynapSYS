@@ -191,6 +191,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
             msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
             if (m.edited) msg.setEdited(true);
             if (m.pinnedAtMs != 0) msg.setPinned(QDateTime::fromMSecsSinceEpoch(m.pinnedAtMs), m.pinnedBy.toULongLong());
+            msg.setReactions(m.reactions);
             msg.setArrivedAtMs(arrived);
             timeline.push_back(msg);
             endsWithHistoryOff = false;

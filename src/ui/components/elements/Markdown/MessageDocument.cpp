@@ -4,6 +4,7 @@
 #include "CodeHighlighter.h"
 #include "MathFormula.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/model/Expressions.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QCoreApplication>
@@ -558,6 +559,127 @@ namespace {
         return handler;
     }
 
+    // --- The server's emoji ---
+
+    /** @brief See setCustomEmoji(). */
+    CustomEmoji& customEmoji() {
+        static CustomEmoji source;
+        return source;
+    }
+
+    bool knownEmoji(quint64 id) { return customEmoji().known && customEmoji().known(id); }
+
+    /** @brief The text object a server emoji is drawn as. */
+    constexpr int kEmojiObjectType = QTextFormat::UserObject + 2;
+    /** @brief Which emoji an object shows. */
+    constexpr int kEmojiIdProperty = QTextFormat::UserProperty + 4;
+    /** @brief How large it is drawn, either way. */
+    constexpr int kEmojiSizeProperty = QTextFormat::UserProperty + 5;
+
+    /** @brief Where an emoji stands while the Markdown is read: a token would be taken for a link. */
+    const QChar kEmojiOpen(0xE000), kEmojiClose(0xE001);
+
+    /**
+     * @class CustomEmojiObject
+     * @brief Draws the server's emoji where they stand in text, moving if they move.
+     */
+    class CustomEmojiObject : public QObject, public QTextObjectInterface {
+        Q_OBJECT
+        Q_INTERFACES(QTextObjectInterface)
+    public:
+        explicit CustomEmojiObject(QObject* parent) : QObject(parent) {}
+
+        QSizeF intrinsicSize(QTextDocument*, int, const QTextFormat& format) override {
+            const qreal size = format.doubleProperty(kEmojiSizeProperty);
+            return QSizeF(size + 2, size);
+        }
+
+        void drawObject(QPainter* painter, const QRectF& rect, QTextDocument*, int, const QTextFormat& format) override {
+            const int size = qRound(format.doubleProperty(kEmojiSizeProperty));
+            const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+            if (!customEmoji().picture) return;
+            const QPixmap pm = customEmoji().picture(format.property(kEmojiIdProperty).toULongLong(), size, ratio);
+            if (pm.isNull()) return;   // its picture is on its way
+            const QSizeF shown = QSizeF(pm.size() / pm.devicePixelRatio()).scaled(QSizeF(size, size), Qt::KeepAspectRatio);
+            painter->drawPixmap(QRectF(QPointF(rect.left() + 1 + (size - shown.width()) / 2, rect.top() + (size - shown.height()) / 2),
+                                       shown), pm, QRectF(QPointF(0, 0), pm.size()));
+        }
+    };
+
+    CustomEmojiObject* emojiHandler(QTextDocument* doc) {
+        if (auto* existing = doc->findChild<CustomEmojiObject*>()) return existing;
+        auto* handler = new CustomEmojiObject(doc);
+        doc->documentLayout()->registerHandler(kEmojiObjectType, handler);
+        return handler;
+    }
+
+    /** @brief A name, as text Markdown leaves alone: underscores would start emphasis. */
+    QString literalName(const QString& name) {
+        QString out = QLatin1Char(':') + name + QLatin1Char(':');
+        out.replace(QLatin1Char('_'), QStringLiteral("\\_"));
+        return out;
+    }
+
+    /**
+     * @brief Puts a placeholder where each of the server's emoji stands, its name where one is gone.
+     * @param onlyEmoji Set to whether the text is nothing but emoji, theirs or written.
+     */
+    QString withEmojiPlaceholders(const QString& body, bool* onlyEmoji) {
+        QString out;
+        int last = 0, count = 0;
+        QString rest;
+        for (auto it = synapsys::model::expressions::emojiTokenPattern().globalMatch(body); it.hasNext();) {
+            const auto m = it.next();
+            out += QStringView(body).mid(last, m.capturedStart(0) - last);
+            rest += QStringView(body).mid(last, m.capturedStart(0) - last);
+            const quint64 id = m.captured(1).toULongLong();
+            if (knownEmoji(id)) {
+                out += kEmojiOpen + m.captured(1) + kEmojiClose;
+                ++count;
+            } else {
+                out += literalName(m.captured(2));
+                rest += QLatin1Char('x');
+            }
+            last = static_cast<int>(m.capturedEnd(0));
+        }
+        out += QStringView(body).mid(last);
+        rest += QStringView(body).mid(last);
+        if (onlyEmoji) {
+            // Written emoji count too: "🎉 :party:" is all emoji.
+            QString left = rest;
+            left.remove(QRegularExpression(QStringLiteral("\\s")));
+            *onlyEmoji = count > 0 && count <= 27
+                      && (left.isEmpty() || synapsys::model::expressions::isEmojiReaction(left.left(64)));
+        }
+        return out;
+    }
+
+    void styleCustomEmoji(QTextDocument* doc, const Style& style, bool jumbo) {
+        static const QRegularExpression placeholder(QString(kEmojiOpen) + QStringLiteral("([0-9]{1,20})") + QString(kEmojiClose));
+        const qreal size = jumbo ? 48.0 : std::round(QFontMetricsF(style.font).height() * 1.3);
+        bool any = false;
+        for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+            // From the end, so earlier positions in the block stay where they were.
+            const QString text = b.text();
+            QVector<QRegularExpressionMatch> found;
+            for (auto it = placeholder.globalMatch(text); it.hasNext();) found.append(it.next());
+            for (int i = static_cast<int>(found.size()) - 1; i >= 0; --i) {
+                const auto& m = found[i];
+                QTextCursor c(doc);
+                c.setPosition(b.position() + static_cast<int>(m.capturedStart(0)));
+                c.setPosition(b.position() + static_cast<int>(m.capturedEnd(0)), QTextCursor::KeepAnchor);
+                QTextCharFormat f = c.charFormat();
+                f.setObjectType(kEmojiObjectType);
+                f.setProperty(kEmojiIdProperty, m.captured(1).toULongLong());
+                f.setProperty(kEmojiSizeProperty, size);
+                f.setVerticalAlignment(QTextCharFormat::AlignMiddle);
+                c.insertText(QString(QChar::ObjectReplacementCharacter), f);
+                any = true;
+            }
+        }
+        if (any) emojiHandler(doc);
+    }
+
     /** @brief The format of the character that stands for a formula. */
     QTextCharFormat mathFormat(QTextCharFormat base, int index, const Style& style) {
         base.setObjectType(kMathObjectType);
@@ -883,7 +1005,8 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
             const NameForId& nameForChannel, const Roles& roles) {
     Built built;
     built.doc = makeDocument(style, width);
-    built.doc->setMarkdown(MessageMarkup::withHardLineBreaks(body), kFeatures);
+    bool onlyEmoji = false;
+    built.doc->setMarkdown(MessageMarkup::withHardLineBreaks(withEmojiPlaceholders(body, &onlyEmoji)), kFeatures);
 
     replaceImages(built.doc.get(), style);
     styleBlocks(built.doc.get(), style);
@@ -899,6 +1022,7 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     padCodeRuns(built.doc.get(), built.codeBlocks);
     highlightCode(built.doc.get(), built.codeBlocks, style);
     enlargeEmoji(built.doc.get(), style);
+    styleCustomEmoji(built.doc.get(), style, onlyEmoji);
     built.inlineCode = inlineCodeRanges(built.doc.get());
     built.mentions = mentionRanges(built.doc.get());
     built.mentionColours = mentionColours(built.doc.get(), built.mentions);
@@ -1051,11 +1175,30 @@ int taskAt(const Built& built, const QPointF& pos) {
     return -1;
 }
 
+void setCustomEmoji(const CustomEmoji& source) {
+    customEmoji() = source;
+}
+
 QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel,
                      const NameForId& nameForRole) {
     // Laid out only to strip the syntax; its fonts never matter.
     SafeDocument doc;
-    doc.setMarkdown(MessageMarkup::withHardLineBreaks(MessageMarkup::body(text)), kFeatures);
+    // A sticker is said by its name; the server's emoji by theirs.
+    const QString body = MessageMarkup::body(text);
+    if (const auto sticker = synapsys::model::expressions::stickerTokenPattern().match(body); sticker.hasMatch()) {
+        const QString said = QCoreApplication::translate("MessageDocument", "label.stickerExcerpt").arg(sticker.captured(2));
+        return maxChars > 0 && said.size() > maxChars ? said.left(maxChars) + QChar(0x2026) : said;
+    }
+    QString named;
+    int last = 0;
+    for (auto it = synapsys::model::expressions::emojiTokenPattern().globalMatch(body); it.hasNext();) {
+        const auto m = it.next();
+        named += QStringView(body).mid(last, m.capturedStart(0) - last);
+        named += literalName(m.captured(2));
+        last = static_cast<int>(m.capturedEnd(0));
+    }
+    named += QStringView(body).mid(last);
+    doc.setMarkdown(MessageMarkup::withHardLineBreaks(named), kFeatures);
     QString plain = doc.toPlainText();
     plain.remove(QChar::ObjectReplacementCharacter);
     plain.remove(QChar(0x200B));

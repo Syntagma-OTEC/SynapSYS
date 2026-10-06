@@ -69,7 +69,9 @@ public:
         NewMessagesRole,                    ///< Whether the "new messages" line runs above it; see setNewMessagesLine().
         DividerRole,                        ///< Whether the row is a line across the conversation rather than a message: an event, or a notice.
         PinnedRole,                         ///< Whether it is pinned.
-        NoticeTargetRole                    ///< For the notice of a pin, the message pinned; empty otherwise.
+        NoticeTargetRole,                   ///< For the notice of a pin, the message pinned; empty otherwise.
+        ReactionsRole,                      ///< Its reactions, as a QVector<model::Reaction>.
+        StickerRole                         ///< The server sticker it is, as its id; 0 for any other message.
     };
 
     /**
@@ -148,6 +150,9 @@ public:
      * @param userId The logged-in account's user id, 0 when logged out.
      */
     void setOwnUserId(quint64 userId);
+
+    /** @return The logged-in account; see setOwnUserId(). */
+    quint64 ownUserId() const { return ownUserId_; }
 
     /**
      * @brief Records the roles the logged-in account holds, so a mention of one of them counts.
@@ -341,6 +346,12 @@ public:
      */
     void setPinned(const QString& messageId, const QDateTime& at, quint64 by);
 
+    /**
+     * @brief Adds or takes back one person's reaction to a loaded message.
+     * @return Whether anything changed.
+     */
+    bool setReaction(const QString& messageId, const QString& key, quint64 userId, bool on);
+
     /** @return The message the line runs above, empty for none or none loaded yet. */
     QString newMessagesLineId() const { return newMessagesId_; }
 
@@ -489,5 +500,6 @@ private:
 };
 
 Q_DECLARE_METATYPE(QVector<synapsys::utils::MessageMarkup::Attachment>)
+Q_DECLARE_METATYPE(QVector<synapsys::model::Reaction>)
 Q_DECLARE_METATYPE(synapsys::utils::MessageMarkup::Attachment)
 Q_DECLARE_METATYPE(QVector<synapsys::utils::MessageMarkup::FileAttachment>)

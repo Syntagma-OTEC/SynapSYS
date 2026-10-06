@@ -11,12 +11,18 @@ namespace {
     /** @return A setting's name as the reader sees it; the protocol's for one this client does not know. */
     QString titleOf(const QString& name) {
         if (name == QLatin1String("maxPinsPerChannel")) return LimitsSection::tr("label.limitMaxPins");
+        if (name == QLatin1String("maxEmoji")) return LimitsSection::tr("label.limitMaxEmoji");
+        if (name == QLatin1String("maxAnimatedEmoji")) return LimitsSection::tr("label.limitMaxAnimatedEmoji");
+        if (name == QLatin1String("maxStickers")) return LimitsSection::tr("label.limitMaxStickers");
         return name;
     }
 
     /** @return What a setting does, in a sentence; empty for one this client does not know. */
     QString descriptionOf(const QString& name) {
         if (name == QLatin1String("maxPinsPerChannel")) return LimitsSection::tr("label.limitMaxPinsHelp");
+        if (name == QLatin1String("maxEmoji")) return LimitsSection::tr("label.limitMaxEmojiHelp");
+        if (name == QLatin1String("maxAnimatedEmoji")) return LimitsSection::tr("label.limitMaxAnimatedEmojiHelp");
+        if (name == QLatin1String("maxStickers")) return LimitsSection::tr("label.limitMaxStickersHelp");
         return {};
     }
 }

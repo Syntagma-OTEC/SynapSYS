@@ -3,6 +3,7 @@
 #include "src/utils/AppPaths.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
+#include "src/model/Expressions.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 
 #include <QFile>
@@ -349,6 +350,11 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         return msg.content();
     case DividerRole: return isDivider(msg);
     case PinnedRole: return msg.pinned();
+    case ReactionsRole: return QVariant::fromValue(msg.reactions());
+    case StickerRole: {
+        const auto m = synapsys::model::expressions::stickerTokenPattern().match(synapsys::utils::MessageMarkup::body(msg.content()));
+        return m.hasMatch() ? m.captured(1).toULongLong() : 0ull;
+    }
     case NoticeTargetRole: return msg.kind() == QLatin1String("pin") ? msg.target() : QString();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
@@ -597,6 +603,14 @@ void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, qu
     m_messages[row].setPinned(at, by);
     const QModelIndex at_ = index(row);
     emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
+}
+
+bool UiMessageModel::setReaction(const QString& messageId, const QString& key, quint64 userId, bool on) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || !m_messages[row].setReaction(key, userId, on)) return false;
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ReactionsRole});
+    return true;
 }
 
 void UiMessageModel::clearNewMessagesLine() {

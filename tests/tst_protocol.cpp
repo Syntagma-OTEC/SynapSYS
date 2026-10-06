@@ -27,6 +27,7 @@
 #include "src/utils/FileCrypto.h"
 #include "src/utils/NCCrypt.h"
 #include "src/model/SearchText.h"
+#include "src/model/Expressions.h"
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
 #include "support/FakeKlipy.h"
@@ -4140,6 +4141,212 @@ private:
     }
 
 private slots:
+    // --- MAGIC_REACTION_SET and the server's emoji and stickers ---
+
+    void reactionsAndTheServersEmojiAndStickers() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        namespace ex = synapsys::model::expressions;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame tree, f;
+        QVERIFY(loginOwner(owner, &tree));
+        QVERIFY2(tree.payload.value("expressions").isArray(), "the login did not say what the server's emoji are");
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Reactions"}, {"client_id", "temp-rc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "reacts"}, {"client_id", "temp-ro"}, {"category_id", "temp-rc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "staff"}, {"client_id", "temp-rh"}, {"category_id", "temp-rc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-rh"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString open = f.payload.value("mappings").toObject().value("temp-ro").toString();
+        const QString hidden = f.payload.value("mappings").toObject().value("temp-rh").toString();
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t openKey = keyIn(tree, open), hiddenKey = keyIn(tree, hidden);
+        owner.collect(300); owner.forget();
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("reactor"), &mName, &mPass, &mId));
+        ProtocolClient member;
+        QVERIFY(loginAs(member, mName, mPass));
+        member.collect(300); member.forget();
+
+        auto say = [&](ProtocolClient& who, const QString& channel, uint32_t key, const QString& text) {
+            const QString sealed = QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString()));
+            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            for (const Frame& fr : who.collect(1500)) {
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+            }
+            return QString();
+        };
+        auto react = [&](ProtocolClient& who, const QString& messageId, const QString& key, bool on, Frame* out) {
+            who.send(MAGIC_REACTION_SET, { {"messageId", messageId}, {"key", key}, {"on", on} });
+            return who.await(MAGIC_REACTION_SET_RESPONSE, out);
+        };
+        auto reactionsOf = [&](ProtocolClient& who, const QString& channel, const QString& messageId) {
+            who.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channel}, {"limit", 50} });
+            Frame h;
+            if (!who.await(MAGIC_CHANNEL_HISTORY, &h)) return QJsonArray();
+            for (const QJsonValue& v : h.payload.value("messages").toArray())
+                if (v.toObject().value("id").toString() == messageId) return v.toObject().value("reactions").toArray();
+            return QJsonArray();
+        };
+
+        const QString msg = say(owner, open, openKey, QStringLiteral("react to me"));
+        const QString secret = say(owner, hidden, hiddenKey, QStringLiteral("staff only"));
+        QVERIFY(!msg.isEmpty() && !secret.isEmpty());
+        member.collect(500); member.forget();
+
+        // A reaction is told to everyone who sees the channel, the one who made it too.
+        QVERIFY(react(member, msg, QStringLiteral("👍"), true, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY2(owner.await(MAGIC_REACTION_BROADCAST, &f), "the reaction was not told");
+        QCOMPARE(f.payload.value("messageId").toString(), msg);
+        QCOMPARE(f.payload.value("key").toString(), QStringLiteral("👍"));
+        QCOMPARE(f.payload.value("userId").toString(), mId);
+        QVERIFY(f.payload.value("on").toBool());
+        QVERIFY(react(owner, msg, QStringLiteral("👍"), true, &f));
+        QVERIFY(react(owner, msg, QStringLiteral("1️⃣"), true, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        member.collect(500); member.forget(); owner.collect(300); owner.forget();
+        QJsonArray reactions = reactionsOf(member, open, msg);
+        QCOMPARE(reactions.size(), 2);
+        QCOMPARE(reactions.at(0).toObject().value("key").toString(), QStringLiteral("👍"));
+        QCOMPARE(reactions.at(0).toObject().value("users").toArray().size(), 2);
+
+        // Again is nothing, and tells nobody.
+        QVERIFY(react(member, msg, QStringLiteral("👍"), true, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        for (const Frame& fr : owner.collect(600)) QVERIFY2(fr.magic != MAGIC_REACTION_BROADCAST, "an unchanged reaction was told");
+
+        // Only emoji, and only messages one can see.
+        for (const QString& bad : { QStringLiteral("lol"), QStringLiteral("á"), QStringLiteral("<b>"), QStringLiteral("1"),
+                                    QStringLiteral("c:"), QStringLiteral("c:abc"), QStringLiteral("👍 x"), QString() }) {
+            QVERIFY(react(member, msg, bad, true, &f));
+            QVERIFY2(f.payload.contains("error"), qPrintable(QStringLiteral("took %1").arg(bad)));
+        }
+        QVERIFY(react(member, secret, QStringLiteral("👍"), true, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
+        QVERIFY(react(member, msg, QStringLiteral("c:999999999"), true, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_KEY"));
+
+        // Twenty kinds at most.
+        const QStringList kinds = { "😀","😃","😄","😁","😆","😅","🤣","😂","🙂","🙃","😉","😊","😇","🥰","😍","🤩","😘","😗" };
+        for (const QString& k : kinds) {
+            QVERIFY(react(member, msg, k, true, &f));
+            QVERIFY2(!f.payload.contains("error"), qPrintable(f.payload.value("error").toString()));
+        }
+        QVERIFY(react(member, msg, QStringLiteral("🎉"), true, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("REACTION_LIMIT"));
+        QCOMPARE(f.payload.value("max").toInt(), ex::kMaxReactionsPerMessage);
+        // Taking one back makes room; the last one out takes its kind with it.
+        QVERIFY(react(member, msg, QStringLiteral("😗"), false, &f));
+        QVERIFY(react(member, msg, QStringLiteral("🎉"), true, &f));
+        QVERIFY(!f.payload.contains("error"));
+        member.collect(500); member.forget(); owner.collect(500); owner.forget();
+        reactions = reactionsOf(member, open, msg);
+        QCOMPARE(reactions.size(), 20);
+        bool sawKissing = false;
+        for (const QJsonValue& v : reactions) sawKissing |= v.toObject().value("key").toString() == QLatin1String("😗");
+        QVERIFY(!sawKissing);
+
+        // The server's emoji: only for those who may manage them, and only pictures.
+        const QString png = QStringLiteral("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+        const QString gif = QStringLiteral("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+        const QString redPng = QStringLiteral("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII=");
+        member.send(MAGIC_EXPRESSION_ADD, { {"kind", "emoji"}, {"name", "nope"}, {"image", png} });
+        QVERIFY(member.await(MAGIC_EXPRESSION_ADD_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        auto add = [&](const QString& kind, const QString& name, const QString& image, Frame* out) {
+            owner.send(MAGIC_EXPRESSION_ADD, { {"kind", kind}, {"name", name}, {"image", image} });
+            return owner.await(MAGIC_EXPRESSION_ADD_RESPONSE, out);
+        };
+        QVERIFY(add(QStringLiteral("emoji"), QStringLiteral("bad name!"), png, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_NAME"));
+        QVERIFY(add(QStringLiteral("emoji"), QStringLiteral("garbage"), QStringLiteral("bm90IGFuIGltYWdl"), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("IMAGE_INVALID"));
+        QVERIFY(add(QStringLiteral("emoji"), QStringLiteral("huge"), QString(400 * 1024, QLatin1Char('A')), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("IMAGE_TOO_LARGE"));
+
+        const QString name = QStringLiteral("party%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000);
+        QVERIFY(add(QStringLiteral("emoji"), name, png, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        const auto added = ex::Expression::fromJson(f.payload.value("expression").toObject());
+        QVERIFY(added.has_value());
+        QVERIFY(!added->animated);
+        QVERIFY2(member.await(MAGIC_EXPRESSIONS_CHANGED, &f), "the new emoji was not told");
+        bool listed = false;
+        for (const QJsonValue& v : f.payload.value("expressions").toArray()) listed |= v.toObject().value("id").toString() == QString::number(added->id);
+        QVERIFY(listed);
+        QVERIFY(add(QStringLiteral("emoji"), name.toUpper(), png, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
+
+        // Its picture is fetched like an avatar, and is the one its hash names.
+        member.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ added->hash }} });
+        QVERIFY(member.await(MAGIC_AVATAR_RESPONSE, &f));
+        const QString picture = f.payload.value("avatars").toObject().value(added->hash).toString();
+        QVERIFY(!picture.isEmpty());
+        QCOMPARE(sha256Hex(picture), added->hash);
+
+        // Animated: a GIF, put back together by the server; a sticker, with its own slots.
+        QVERIFY(add(QStringLiteral("emoji"), name + QStringLiteral("_a"), gif, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(f.payload.value("expression").toObject().value("animated").toBool());
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", ex::kMaxStickersSetting}, {"value", 1} });
+        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        owner.collect(300); owner.forget();
+        QVERIFY(add(QStringLiteral("sticker"), name + QStringLiteral("_s"), redPng, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        const quint64 stickerId = f.payload.value("expression").toObject().value("id").toString().toULongLong();
+        QVERIFY(add(QStringLiteral("sticker"), name + QStringLiteral("_t"), png, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("SLOTS_FULL"));
+        QCOMPARE(f.payload.value("max").toInt(), 1);
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", ex::kMaxStickersSetting}, {"value", 30} });
+        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        owner.collect(300); owner.forget();
+        // A sticker is no reaction.
+        QVERIFY(react(member, msg, ex::customReactionKey(stickerId), true, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_KEY"));
+
+        // Reacted with, renamed, and gone with its reactions.
+        QVERIFY(react(member, msg, QStringLiteral("😗"), false, &f));
+        QVERIFY(react(member, msg, QStringLiteral("🎉"), false, &f));
+        QVERIFY(react(member, msg, ex::customReactionKey(added->id), true, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        owner.send(MAGIC_EXPRESSION_RENAME, { {"id", QString::number(added->id)}, {"name", name + QStringLiteral("_new")} });
+        QVERIFY(owner.await(MAGIC_EXPRESSION_RENAME_RESPONSE, &f));
+        QCOMPARE(f.payload.value("expression").toObject().value("name").toString(), name + QStringLiteral("_new"));
+        owner.send(MAGIC_EXPRESSION_DELETE, { {"id", QString::number(added->id)} });
+        QVERIFY(owner.await(MAGIC_EXPRESSION_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        member.collect(500); member.forget(); owner.collect(300); owner.forget();
+        for (const QJsonValue& v : reactionsOf(member, open, msg))
+            QVERIFY2(v.toObject().value("key").toString() != ex::customReactionKey(added->id), "a removed emoji's reaction stayed");
+        member.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ added->hash }} });
+        QVERIFY(member.await(MAGIC_AVATAR_RESPONSE, &f));
+        QVERIFY2(!f.payload.value("avatars").toObject().contains(added->hash), "a removed emoji's picture is still served");
+
+        // A deleted message takes its reactions with it.
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", msg}, {"channelId", open} });
+        owner.collect(800); owner.forget();
+        QVERIFY(react(member, msg, QStringLiteral("👍"), false, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
+
+        // In the audit log, by name, never by picture.
+        Frame page;
+        QVERIFY(auditPage(owner, { {"group", "expressions"} }, &page));
+        QStringList actions;
+        for (const QJsonValue& v : page.payload.value("entries").toArray()) {
+            actions << v.toObject().value("action").toString();
+            QVERIFY(!QJsonDocument(v.toObject()).toJson().contains(png.left(20).toLatin1()));
+        }
+        QVERIFY2(actions.contains("expression.add") && actions.contains("expression.rename") && actions.contains("expression.delete"),
+                 qPrintable(actions.join(',')));
+    }
+
     // --- MAGIC_SEARCH, and history around a message ---
 
     void searchFindsWordsOnlyWhereTheAskerMayRead() {

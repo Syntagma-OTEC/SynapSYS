@@ -176,6 +176,8 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::Edit:
             case Kind::Pin:
             case Kind::Unpin:
+            case Kind::React:
+            case Kind::Unreact:
             case Kind::None:
                 return step;
         }

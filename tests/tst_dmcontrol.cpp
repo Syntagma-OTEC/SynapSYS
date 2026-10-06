@@ -64,6 +64,27 @@ private slots:
         QCOMPARE(C::parse(C::stripTyped(pin)), C::Kind::None);
     }
 
+    void aReactionNamesItsMessageAndWhatWith() {
+        namespace C = synapsys::utils::DmControl;
+        const QString on = C::encodeReaction(QStringLiteral("abc123"), QStringLiteral("👍🏽"), true);
+        const QString off = C::encodeReaction(QStringLiteral("abc123"), QStringLiteral("c:42"), false);
+        QCOMPARE(C::parse(on), C::Kind::React);
+        QCOMPARE(C::parse(off), C::Kind::Unreact);
+        QString id, key;
+        bool added = false;
+        QVERIFY(C::parseReaction(on, id, key, added));
+        QCOMPARE(id, QStringLiteral("abc123"));
+        QCOMPARE(key, QStringLiteral("👍🏽"));
+        QVERIFY(added);
+        QVERIFY(C::parseReaction(off, id, key, added));
+        QCOMPARE(key, QStringLiteral("c:42"));
+        QVERIFY(!added);
+        // Without a message or without an emoji, not a reaction.
+        QVERIFY(!C::parseReaction(C::reactPrefix() + QStringLiteral("\n👍"), id, key, added));
+        QVERIFY(!C::parseReaction(C::reactPrefix() + QStringLiteral("abc\n"), id, key, added));
+        QCOMPARE(C::parse(C::stripTyped(on)), C::Kind::None);
+    }
+
     void typedTextCanNeverBeAMarker() {
         const QString sneaky = QString(DmControl::kLead) + QStringLiteral("delete:1");
         QVERIFY(DmControl::isMarker(sneaky));

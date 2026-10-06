@@ -33,7 +33,9 @@ namespace synapsys::utils::DmControl {
         Delete,        ///< The sender takes back one of its messages; deleteTarget() says which.
         Edit,          ///< The sender rewrites one of its messages; parseEdit() says which and how.
         Pin,           ///< The sender pins a message, either side's; pinTarget() says which.
-        Unpin          ///< The sender unpins one; pinTarget() says which.
+        Unpin,         ///< The sender unpins one; pinTarget() says which.
+        React,         ///< The sender reacts to a message, either side's; parseReaction() says which and with what.
+        Unreact        ///< The sender takes a reaction back; parseReaction() says which and with what.
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -57,7 +59,9 @@ namespace synapsys::utils::DmControl {
             case Kind::Delete:
             case Kind::Edit:
             case Kind::Pin:
-            case Kind::Unpin:       return {};   // carry a payload: see encodeDelete(), encodeEdit() and encodePin()
+            case Kind::Unpin:
+            case Kind::React:
+            case Kind::Unreact:     return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin() and encodeReaction()
             case Kind::None:        return {};
         }
         return QString(kLead) + QLatin1String(name);
@@ -106,6 +110,31 @@ namespace synapsys::utils::DmControl {
      *
      * @param messageId The message, by its id; see DmEnvelope.
      */
+    inline QString reactPrefix() { return QString(kLead) + QLatin1String("react:"); }
+
+    inline QString unreactPrefix() { return QString(kLead) + QLatin1String("unreact:"); }
+
+    /** @brief A reaction to a message: its id, a line break, and what with. */
+    inline QString encodeReaction(const QString& messageId, const QString& key, bool on) {
+        return (on ? reactPrefix() : unreactPrefix()) + messageId + QLatin1Char('\n') + key;
+    }
+
+    /**
+     * @brief Reads a reaction marker.
+     * @return false if it is not one, or says nothing.
+     */
+    inline bool parseReaction(const QString& plaintext, QString& messageId, QString& key, bool& on) {
+        QString rest;
+        if (plaintext.startsWith(reactPrefix())) { on = true; rest = plaintext.mid(reactPrefix().size()); }
+        else if (plaintext.startsWith(unreactPrefix())) { on = false; rest = plaintext.mid(unreactPrefix().size()); }
+        else return false;
+        const qsizetype nl = rest.indexOf(QLatin1Char('\n'));
+        if (nl <= 0) return false;
+        messageId = rest.left(nl);
+        key = rest.mid(nl + 1);
+        return !key.isEmpty();
+    }
+
     inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
 
     /**
@@ -160,6 +189,11 @@ namespace synapsys::utils::DmControl {
             if (plaintext == encode(k)) return k;
         if (!deleteTarget(plaintext).isEmpty()) return Kind::Delete;
         if (!pinTarget(plaintext).isEmpty()) return plaintext.startsWith(pinPrefix()) ? Kind::Pin : Kind::Unpin;
+        {
+            QString id, key;
+            bool on = false;
+            if (parseReaction(plaintext, id, key, on)) return on ? Kind::React : Kind::Unreact;
+        }
         QString id, text;
         if (parseEdit(plaintext, id, text)) return Kind::Edit;
         return Kind::None;
