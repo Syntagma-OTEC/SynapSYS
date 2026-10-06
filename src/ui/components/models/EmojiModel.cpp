@@ -41,7 +41,6 @@ bool EmojiModel::loadFromJsonResource(const QString &resourcePath) {
     beginResetModel();
     entries.clear();
     categoryOrder.clear();
-    categoryRepresentative.clear();
 
     QSet<QString> seenCategories;
 
@@ -69,7 +68,6 @@ bool EmojiModel::loadFromJsonResource(const QString &resourcePath) {
         if (!e.category.isEmpty() && !seenCategories.contains(e.category)) {
             seenCategories.insert(e.category);
             categoryOrder.append(e.category);
-            categoryRepresentative.insert(e.category, e.glyph);
         }
     }
 
@@ -115,8 +113,4 @@ QHash<int, QByteArray> EmojiModel::roleNames() const {
 
 QStringList EmojiModel::orderedCategories() const {
     return categoryOrder;
-}
-
-QString EmojiModel::representativeGlyph(const QString &category) const {
-    return categoryRepresentative.value(category);
 }

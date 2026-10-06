@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <QHash>
 #include <QPixmap>
 #include <QString>
 #include <QVector>
@@ -18,9 +19,10 @@
 class EmojiRail : public QWidget {
     Q_OBJECT
 public:
-    /** @brief One section's place on the rail. */
+    /** @brief One section's place on the rail: a picture as it is, or an icon in the theme's colours. */
     struct Entry {
-        QPixmap icon;
+        QPixmap icon; ///< Drawn as it is; unused when @c svg is set.
+        QString svg;  ///< Resource path of an icon, recoloured to follow the theme.
         QString tip;
     };
 
@@ -50,9 +52,12 @@ private:
     int entryAt(const QPoint& pos) const;
     QRect entryRect(int index) const;
     int maxOffset() const;
+    /** @return The icon at @p svg in @p colour, @p edge across. */
+    QPixmap tinted(const QString& svg, int edge, const QColor& colour) const;
 
     QVector<Entry> entries_;
     int current_ = -1;
     int hover_ = -1;
     int offset_ = 0; ///< Scrolled down by, when they do not all fit.
+    mutable QHash<QString, QPixmap> tinted_;
 };

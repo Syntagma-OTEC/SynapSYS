@@ -106,11 +106,14 @@ private:
     /** @return The server's icon, round, @p edge across. */
     QPixmap serverIcon(int edge) const;
 
-    /** @return @p glyph drawn @p edge across, for the rail and the preview. */
+    /** @return @p glyph drawn @p edge across, for the preview. */
     QPixmap glyphPixmap(const QString &glyph, int edge) const;
 
     /** @return A category of the dataset, as it is headed. */
     static QString categoryTitle(const QString &category);
+
+    /** @return The resource path of a category's icon on the rail. */
+    static QString categoryIcon(const QString &category);
 
     QWidget     *modeRow = nullptr;
     QPushButton *stickersTab = nullptr;
@@ -127,9 +130,6 @@ private:
     /** @brief The dataset's categories, in order, each with its rows. */
     QStringList categories;
     QHash<QString, QVector<int>> rowsOf;
-
-    /** @brief Each category's icon on the rail, drawn once. */
-    QHash<QString, QPixmap> categoryIcons;
 
     Mode mode = Mode::Emoji;
     bool stickersShown_ = false;

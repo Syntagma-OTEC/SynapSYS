@@ -27,6 +27,7 @@
 #include <QRectF>
 #include <QSet>
 #include <QString>
+#include <QTextCharFormat>
 #include <QTextDocument>
 #include <QVector>
 #include <functional>
@@ -198,5 +199,21 @@ namespace MessageDocument {
 
     /** @brief Says where the server's emoji come from; see CustomEmoji. */
     void setCustomEmoji(const CustomEmoji& source);
+
+    /**
+     * @brief The format of a character that draws one of the server's emoji, as a message beside text in @p font does.
+     *
+     * For an editor that shows them as they are typed: QChar::ObjectReplacementCharacter
+     * in this format, in a document registerCustomEmoji() was called for.
+     *
+     * @param base The format around it, which it keeps the rest of.
+     */
+    QTextCharFormat customEmojiFormat(const QTextCharFormat& base, quint64 id, const QFont& font);
+
+    /** @brief Lets @p doc draw what customEmojiFormat() makes. */
+    void registerCustomEmoji(QTextDocument* doc);
+
+    /** @return The server emoji a character in @p format draws; 0 for any other character. */
+    quint64 customEmojiId(const QTextFormat& format);
 
 }

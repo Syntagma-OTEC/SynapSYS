@@ -6,6 +6,8 @@
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
 #include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/utils/ExpressionCatalog.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/PlainText.h"
@@ -26,6 +28,11 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QUrl>
+
+namespace {
+    /** @brief The :name: a picture of the server's emoji stands for, kept on its character. */
+    constexpr int kTypedNameProperty = QTextFormat::UserProperty + 20;
+}
 
 DynQTextEdit::DynQTextEdit(QWidget* parent)
     : QTextEdit(parent), emojiButton(new QPushButton(this)) {
@@ -165,6 +172,10 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     applyHighlighterColours();
 
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::checkForShortcodeCompletion);
+    // The server's emoji, shown as they are typed; an animated one moves.
+    MessageDocument::registerCustomEmoji(document());
+    connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::framesAdvanced,
+            viewport(), [this] { if (isVisible()) viewport()->update(); });
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::updateMentionPopup);
     connect(this, &QTextEdit::cursorPositionChanged, this, &DynQTextEdit::updateMentionPopup);
     // Avatars decode off the UI thread; an open list picks them up as they arrive.
@@ -274,6 +285,7 @@ void DynQTextEdit::layoutOverlays() {
 void DynQTextEdit::setTextQuietly(const QString& text) {
     settingQuietly_ = true;
     setPlainText(text);
+    showCustomEmoji();
     QTextCursor cursor = textCursor();
     cursor.movePosition(QTextCursor::End);
     setTextCursor(cursor);
@@ -358,6 +370,85 @@ void DynQTextEdit::insertEmoji(const QString &glyph) {
     suppressShortcodeCheck = false;
 }
 
+void DynQTextEdit::insertCustomEmoji(quint64 id, const QString &name) {
+    suppressShortcodeCheck = true;
+    insertCustomEmojiAt(textCursor(), id, name);
+    suppressShortcodeCheck = false;
+}
+
+void DynQTextEdit::insertCustomEmojiAt(QTextCursor cursor, quint64 id, const QString &name) {
+    const QTextCharFormat previousFormat = cursor.charFormat();
+    QTextCharFormat format = MessageDocument::customEmojiFormat(previousFormat, id, font());
+    format.setProperty(kTypedNameProperty, name);
+    cursor.insertText(QString(QChar::ObjectReplacementCharacter), format);
+    setTextCursor(cursor);
+    setCurrentCharFormat(previousFormat);
+}
+
+QString DynQTextEdit::typedText() const {
+    return textBetween(0, document()->characterCount() - 1);
+}
+
+QString DynQTextEdit::textBetween(int from, int to) const {
+    QString out;
+    for (QTextBlock block = document()->findBlock(from); block.isValid() && block.position() <= to; block = block.next()) {
+        // The break between two paragraphs, where it is in the range.
+        if (block.position() > from) out += QLatin1Char('\n');
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            const int start = std::max(from, fragment.position());
+            const int end = std::min(to, fragment.position() + fragment.length());
+            if (start >= end) continue;
+            const QString name = fragment.charFormat().property(kTypedNameProperty).toString();
+            if (!name.isEmpty()) {
+                // One picture to a character; the same emoji twice in a row is one fragment.
+                for (int i = start; i < end; ++i) out += QLatin1Char(':') + name + QLatin1Char(':');
+            } else {
+                out += fragment.text().mid(start - fragment.position(), end - start);
+            }
+        }
+    }
+    out.replace(QChar::Nbsp, QLatin1Char(' '));
+    return out;
+}
+
+bool DynQTextEdit::inCode(int position) const {
+    // As the text is sent: whatever follows an odd number of backticks is code.
+    return document()->toPlainText().left(position).count(QLatin1Char('`')) % 2 == 1;
+}
+
+void DynQTextEdit::showCustomEmoji() {
+    static const QRegularExpression named(QStringLiteral(":([A-Za-z0-9_]{2,32}):"));
+    const auto& catalog = synapsys::utils::ExpressionCatalog::instance();
+    const QString text = document()->toPlainText();
+    QVector<QRegularExpressionMatch> found;
+    for (auto it = named.globalMatch(text); it.hasNext();) found.append(it.next());
+    if (found.isEmpty()) return;
+
+    const bool wasSuppressed = suppressShortcodeCheck;
+    suppressShortcodeCheck = true;
+    const QTextCursor kept = textCursor();
+    const int keptPosition = kept.position();
+    int shift = 0;
+    // From the end, so the positions before each stay where they were.
+    for (int i = static_cast<int>(found.size()) - 1; i >= 0; --i) {
+        const auto& m = found[i];
+        const auto e = catalog.emojiNamed(m.captured(1));
+        if (!e || inCode(static_cast<int>(m.capturedStart(0)))) continue;
+        QTextCursor c(document());
+        c.setPosition(static_cast<int>(m.capturedStart(0)));
+        c.setPosition(static_cast<int>(m.capturedEnd(0)), QTextCursor::KeepAnchor);
+        QTextCharFormat format = MessageDocument::customEmojiFormat(c.charFormat(), e->id, font());
+        format.setProperty(kTypedNameProperty, e->name);
+        c.insertText(QString(QChar::ObjectReplacementCharacter), format);
+        if (m.capturedEnd(0) <= keptPosition) shift += static_cast<int>(m.capturedLength(0)) - 1;
+    }
+    QTextCursor cursor = textCursor();
+    cursor.setPosition(std::max(0, keptPosition - shift));
+    setTextCursor(cursor);
+    suppressShortcodeCheck = wasSuppressed;
+}
+
 void DynQTextEdit::checkForShortcodeCompletion() {
     if (suppressShortcodeCheck)
         return;
@@ -366,6 +457,23 @@ void DynQTextEdit::checkForShortcodeCompletion() {
     const QString blockText = cursor.block().text();
     const int posInBlock = cursor.positionInBlock();
     const QString prefix = blockText.left(posInBlock);
+
+    // The server's own first: a message takes its :name: for the server's
+    // emoji before a written one, so it shows here the same way. Not in code.
+    static const QRegularExpression customPattern(QStringLiteral(":([A-Za-z0-9_]{2,32}):$"));
+    if (const QRegularExpressionMatch custom = customPattern.match(prefix); custom.hasMatch()) {
+        const int start = cursor.block().position() + static_cast<int>(custom.capturedStart(0));
+        const auto e = synapsys::utils::ExpressionCatalog::instance().emojiNamed(custom.captured(1));
+        if (e && !inCode(start)) {
+            QTextCursor replaceCursor(document());
+            replaceCursor.setPosition(start);
+            replaceCursor.setPosition(start + static_cast<int>(custom.capturedLength(0)), QTextCursor::KeepAnchor);
+            suppressShortcodeCheck = true;
+            insertCustomEmojiAt(replaceCursor, e->id, e->name);
+            suppressShortcodeCheck = false;
+            return;
+        }
+    }
 
     static const QRegularExpression shortcodePattern(":([a-zA-Z0-9_+\\-]{2,64}):$");
     const QRegularExpressionMatch match = shortcodePattern.match(prefix);
@@ -534,8 +642,19 @@ void DynQTextEdit::insertFromMimeData(const QMimeData* source) {
         emit imageDataOffered(png, tr("label.pastedImageName") + QStringLiteral(".png"));
         return;
     }
-    // Plain text only, the way the composer has always taken it.
-    if (source->hasText()) insertPlainText(source->text());
+    // Plain text only, the way the composer has always taken it; the
+    // server's emoji in it shown as they would be typed.
+    if (source->hasText()) {
+        insertPlainText(source->text());
+        showCustomEmoji();
+    }
+}
+
+QMimeData* DynQTextEdit::createMimeDataFromSelection() const {
+    const QTextCursor cursor = textCursor();
+    auto* data = new QMimeData;
+    data->setText(textBetween(cursor.selectionStart(), cursor.selectionEnd()));
+    return data;
 }
 
 void DynQTextEdit::applyHighlighterColours() {

@@ -204,10 +204,10 @@ void ComposerController::connectSignals() {
             });
         // A sticker goes at once, a message of its own; whatever was typed stays.
         connect(uiController_, &UiController::stickerSelected, this, &ComposerController::sendSticker);
-        // One of the server's goes in by name, and is sent by id.
+        // One of the server's shows as its picture, is sent by name and arrives by id.
         connect(uiController_, &UiController::customEmojiSelected, this, [this](quint64 id) {
             if (const auto e = synapsys::utils::ExpressionCatalog::instance().byId(id)) {
-                ui_->inputMessage->insertPlainText(QLatin1Char(':') + e->name + QStringLiteral(": "));
+                ui_->inputMessage->insertCustomEmoji(e->id, e->name);
                 ui_->inputMessage->setFocus();
             }
         });
@@ -259,7 +259,7 @@ void ComposerController::swapDraft() {
 
     // An edit belongs to its message, not to the place: it is dropped, not kept.
     if (isEditingMessage_) cancelMessageEdit();
-    const QString written = ui_->inputMessage->toPlainText();
+    const QString written = ui_->inputMessage->typedText();
     if (!draftKey_.isEmpty()) {
         if (written.trimmed().isEmpty()) drafts_.remove(draftKey_);
         else                             drafts_.insert(draftKey_, written);
@@ -369,7 +369,7 @@ bool ComposerController::previewsAllowedHere() const {
 
 void ComposerController::refreshLinkPreview() {
     const QString link = previewsAllowedHere()
-        ? MessageMarkup::firstPreviewableLink(ui_->inputMessage->toPlainText()) : QString();
+        ? MessageMarkup::firstPreviewableLink(ui_->inputMessage->typedText()) : QString();
     if (link == previewLink_) return;
     clearLinkPreview(true);
     if (link.isEmpty() || dismissedLinks_.contains(link)) return;
@@ -427,7 +427,7 @@ void ComposerController::sendMessage() {
         return;
     }
 
-    const QString typed = ui_->inputMessage->toPlainText().trimmed();
+    const QString typed = ui_->inputMessage->typedText().trimmed();
 
     if (isEditingMessage_) {
         // Its images and files stay, so an edit may take the text away and leave only them.
@@ -611,6 +611,7 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
         [model](quint64 id) { return model->nameForUserId(id); },
         [model](quint64 id) { return model->nameForChannelId(id); },
         [model](quint64 id) { return model->nameForRoleId(id); }));
+    ui_->inputMessage->showCustomEmoji();
 
     QTextCursor cursor = ui_->inputMessage->textCursor();
     cursor.movePosition(QTextCursor::End);

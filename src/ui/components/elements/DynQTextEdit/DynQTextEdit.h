@@ -46,6 +46,24 @@ public:
     void insertEmoji(const QString &glyph);
 
     /**
+     * @brief Inserts one of the server's emoji at the cursor, shown as its picture.
+     * @param id Which.
+     * @param name Its name, which typedText() gives in its place.
+     */
+    void insertCustomEmoji(quint64 id, const QString &name);
+
+    /**
+     * @brief What was typed, as text: each of the server's emoji shown as a picture is its :name: again.
+     *
+     * What to send and keep as a draft; toPlainText() has a placeholder
+     * character where each picture is.
+     */
+    QString typedText() const;
+
+    /** @brief Shows each :name: of the server's emoji in the text as its picture, but in code. */
+    void showCustomEmoji();
+
+    /**
      * @brief Shows or hides the "editing a message" banner.
      * @param visible true to show it and reserve its space.
      */
@@ -207,6 +225,9 @@ protected:
      */
     void insertFromMimeData(const QMimeData* source) override;
 
+    /** @brief Copies as typedText() does: the server's emoji by their :name:. */
+    QMimeData* createMimeDataFromSelection() const override;
+
     /**
      * @brief Keeps Tab in the composer while the autocomplete is open, so it picks a name.
      *
@@ -249,6 +270,15 @@ private:
      * @param glyph The Unicode character or characters to insert.
      */
     void insertEmojiAt(QTextCursor cursor, const QString &glyph);
+
+    /** @brief Puts the server's emoji @p id where @p cursor's selection is, or at it. */
+    void insertCustomEmojiAt(QTextCursor cursor, quint64 id, const QString &name);
+
+    /** @return The text from @p from to @p to, the server's emoji by their :name:. */
+    QString textBetween(int from, int to) const;
+
+    /** @return Whether document position @p position is between backticks, where :name: is only text. */
+    bool inCode(int position) const;
 
     /**
      * @brief The formatting ordinary typed text uses.

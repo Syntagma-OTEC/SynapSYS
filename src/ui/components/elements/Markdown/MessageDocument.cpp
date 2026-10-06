@@ -729,9 +729,24 @@ namespace {
         return format;
     }
 
+    /** @brief @p f made the character that draws server emoji @p id, beside text in @p style's font. */
+    QTextCharFormat emojiObjectFormat(QTextCharFormat f, quint64 id, const Style& style, bool jumbo) {
+        const qreal size = emojiPixels(style, jumbo);
+        f.setObjectType(kEmojiObjectType);
+        f.setProperty(kEmojiIdProperty, id);
+        f.setProperty(kEmojiSizeProperty, size);
+        // Set in a written emoji's font, so it hangs below the baseline
+        // as far as one does and its line is as tall; its middle where
+        // a written emoji's is, and nothing cut off below.
+        f.merge(writtenEmojiFormat(style, jumbo));
+        const int descent = QFontMetrics(f.font()).descent();
+        f.setProperty(kEmojiRiseProperty, std::max(size * (0.5 + kWrittenEmojiMiddle), size - descent));
+        f.setVerticalAlignment(QTextCharFormat::AlignBaseline);
+        return f;
+    }
+
     void styleCustomEmoji(QTextDocument* doc, const Style& style, bool jumbo) {
         static const QRegularExpression placeholder(QString(kEmojiOpen) + QStringLiteral("([0-9]{1,20})") + QString(kEmojiClose));
-        const qreal size = emojiPixels(style, jumbo);
         bool any = false;
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
             // From the end, so earlier positions in the block stay where they were.
@@ -743,18 +758,8 @@ namespace {
                 QTextCursor c(doc);
                 c.setPosition(b.position() + static_cast<int>(m.capturedStart(0)));
                 c.setPosition(b.position() + static_cast<int>(m.capturedEnd(0)), QTextCursor::KeepAnchor);
-                QTextCharFormat f = c.charFormat();
-                f.setObjectType(kEmojiObjectType);
-                f.setProperty(kEmojiIdProperty, m.captured(1).toULongLong());
-                f.setProperty(kEmojiSizeProperty, size);
-                // Set in a written emoji's font, so it hangs below the baseline
-                // as far as one does and its line is as tall; its middle where
-                // a written emoji's is, and nothing cut off below.
-                f.merge(writtenEmojiFormat(style, jumbo));
-                const int descent = QFontMetrics(f.font()).descent();
-                f.setProperty(kEmojiRiseProperty, std::max(size * (0.5 + kWrittenEmojiMiddle), size - descent));
-                f.setVerticalAlignment(QTextCharFormat::AlignBaseline);
-                c.insertText(QString(QChar::ObjectReplacementCharacter), f);
+                c.insertText(QString(QChar::ObjectReplacementCharacter),
+                             emojiObjectFormat(c.charFormat(), m.captured(1).toULongLong(), style, jumbo));
                 any = true;
             }
         }
@@ -1260,6 +1265,20 @@ int taskAt(const Built& built, const QPointF& pos) {
 
 void setCustomEmoji(const CustomEmoji& source) {
     customEmoji() = source;
+}
+
+QTextCharFormat customEmojiFormat(const QTextCharFormat& base, quint64 id, const QFont& font) {
+    Style style;
+    style.font = font;
+    return emojiObjectFormat(base, id, style, false);
+}
+
+void registerCustomEmoji(QTextDocument* doc) {
+    emojiHandler(doc);
+}
+
+quint64 customEmojiId(const QTextFormat& format) {
+    return format.objectType() == kEmojiObjectType ? format.property(kEmojiIdProperty).toULongLong() : 0;
 }
 
 QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxChars, const NameForId& nameForChannel,

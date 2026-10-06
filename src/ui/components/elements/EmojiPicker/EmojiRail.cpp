@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QSvgRenderer>
 #include <QToolTip>
 #include <QWheelEvent>
 
@@ -77,12 +78,38 @@ void EmojiRail::paintEvent(QPaintEvent*) {
             path.addRoundedRect(QRectF(r), 8, 8);
             painter.fillPath(path, themed(i == current_ ? "hover-surface" : "bg-elevated"));
         }
-        // Dimmed but for the one being looked at, or pointed at.
-        painter.setOpacity(i == current_ || i == hover_ ? 1.0 : 0.55);
+        const bool lit = i == current_ || i == hover_;
         const QRect icon(r.center().x() - kIcon / 2 + 1, r.center().y() - kIcon / 2 + 1, kIcon, kIcon);
-        painter.drawPixmap(icon, entries_.at(i).icon);
-        painter.setOpacity(1.0);
+        if (!entries_.at(i).svg.isEmpty()) {
+            // Muted, but for the one being looked at, or pointed at.
+            painter.drawPixmap(icon, tinted(entries_.at(i).svg, kIcon, themed(lit ? "text-bright" : "text-muted")));
+        } else {
+            // A picture keeps its colours, and is dimmed instead.
+            painter.setOpacity(lit ? 1.0 : 0.55);
+            painter.drawPixmap(icon, entries_.at(i).icon);
+            painter.setOpacity(1.0);
+        }
     }
+}
+
+QPixmap EmojiRail::tinted(const QString& svg, int edge, const QColor& colour) const {
+    const qreal ratio = devicePixelRatioF();
+    const QString key = svg + QLatin1Char('|') + colour.name(QColor::HexArgb) + QLatin1Char('|') + QString::number(ratio);
+    if (const auto it = tinted_.constFind(key); it != tinted_.constEnd()) return *it;
+    QPixmap pm(QSize(edge, edge) * ratio);
+    pm.setDevicePixelRatio(ratio);
+    pm.fill(Qt::transparent);
+    QSvgRenderer renderer(svg);
+    if (renderer.isValid()) {
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        renderer.render(&p, QRectF(0, 0, edge, edge));
+        // The files ship their own grey; painted over so the icon follows the theme.
+        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        p.fillRect(QRectF(0, 0, edge, edge), colour);
+    }
+    tinted_.insert(key, pm);
+    return pm;
 }
 
 void EmojiRail::mouseMoveEvent(QMouseEvent* event) {

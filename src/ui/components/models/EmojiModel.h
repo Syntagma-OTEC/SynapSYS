@@ -75,13 +75,6 @@ public:
      */
     QStringList orderedCategories() const;
 
-    /**
-     * @brief A glyph standing in for one category, used as its tab icon.
-     * @param category The category to represent.
-     * @return Its first glyph, or empty if the category is unknown.
-     */
-    QString representativeGlyph(const QString &category) const;
-
 private:
     /**
      * @struct Entry
@@ -107,7 +100,4 @@ private:
 
     /** @brief Category names, in the order they were first seen. */
     QStringList categoryOrder;
-
-    /** @brief The glyph standing in for each category. */
-    QHash<QString, QString> categoryRepresentative;
 };
