@@ -250,7 +250,10 @@ public:
      * @param channelId The channel.
      * @return The permission set, or 0 for a channel the tree did not carry.
      */
-    quint64 channelPermissions(quint64 channelId) const { return channelPermissions_.value(channelId, 0); }
+    quint64 channelPermissions(quint64 channelId) const {
+        // A thread has none of its own: its channel's hold in it.
+        return channelPermissions_.value(channelId, channelPermissions_.value(threadParents_.value(channelId), 0));
+    }
 
     /**
      * @brief Whether the logged-in account holds a permission in a channel.
@@ -262,11 +265,23 @@ public:
 
     /** @return The kind a channel is, as the tree said; text for one it did not carry. */
     model::ChannelType channelType(quint64 channelId) const {
-        return channelTypes_.value(channelId, model::ChannelType::Text);
+        return channelTypes_.value(channelId, channelTypes_.value(threadParents_.value(channelId), model::ChannelType::Text));
     }
 
     /** @brief Records the kind of each channel, as the tree said. */
     void setChannelTypes(const QHash<quint64, model::ChannelType>& types) { channelTypes_ = types; }
+
+    /** @return The channel a thread belongs to; 0 for a channel, or for a thread not known. */
+    quint64 threadParent(quint64 threadId) const { return threadParents_.value(threadId, 0); }
+
+    /** @brief Records which channel a thread belongs to, for what may be done in it; a channel is never taken for a thread. */
+    void noteThread(quint64 threadId, quint64 channelId) {
+        if (threadId != 0 && channelId != 0 && threadId != channelId && !channelPermissions_.contains(threadId))
+            threadParents_.insert(threadId, channelId);
+    }
+
+    /** @brief Forgets a thread that is gone. */
+    void forgetThread(quint64 threadId) { threadParents_.remove(threadId); }
 
     /**
      * @brief Records what the tree said about each channel and emits permissionsChanged.
@@ -484,6 +499,9 @@ private:
     /** @brief The account's permissions per channel, from the tree. */
     QHash<quint64, quint64> channelPermissions_;
     QHash<quint64, model::ChannelType> channelTypes_;
+
+    /** @brief The channel of each thread known; see noteThread(). */
+    QHash<quint64, quint64> threadParents_;
 
     /** @brief Overwrites per channel and category, from the tree. */
     QHash<QString, QVector<model::Overwrite>> overwrites_;

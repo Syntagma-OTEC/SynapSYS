@@ -415,6 +415,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
+        "thread.rename", "thread.delete",
         "overwrite.set", "overwrite.clear",
         "invite.create", "invite.revoke",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin",
@@ -435,7 +436,8 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     QStringList lines;
     if (d.isEmpty()) return lines;
 
-    if (action == QLatin1String("category.rename") || action == QLatin1String("channel.rename")) {
+    if (action == QLatin1String("category.rename") || action == QLatin1String("channel.rename")
+        || action == QLatin1String("thread.rename")) {
         if (d.contains("from") && d.contains("to"))
             lines << tr("audit.detail.renamed").arg(clean(d["from"].toString()), clean(d["to"].toString()));
     } else if (action == QLatin1String("channel.create")) {
@@ -445,6 +447,9 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (type == QLatin1String("voice"))          lines << tr("audit.detail.channelType").arg(tr("audit.type.voice"));
         else if (type == QLatin1String("streaming")) lines << tr("audit.detail.channelType").arg(tr("audit.type.streaming"));
         else if (!type.isEmpty() && type != QLatin1String("text")) lines << tr("audit.detail.channelType").arg(clean(type));
+    } else if (action == QLatin1String("thread.delete")) {
+        if (d.contains("thread")) lines << tr("audit.detail.thread").arg(clean(d["thread"].toString()));
+        if (d["messages"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["messages"].toInt());
     } else if (action == QLatin1String("category.delete")) {
         if (d["channels"].toInt() > 0) lines << tr("audit.detail.channelsWithIt").arg(d["channels"].toInt());
     } else if (action == QLatin1String("channel.move")) {

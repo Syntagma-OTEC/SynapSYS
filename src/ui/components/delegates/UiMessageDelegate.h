@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <functional>
+#include <QDateTime>
+
 #include <QStyledItemDelegate>
 #include <QPersistentModelIndex>
 #include <QTextLayout>
@@ -87,6 +90,21 @@ public:
      * @param isDm true when the view is showing a direct message conversation.
      */
     void setDmContext(bool isDm) { isDmContext_ = isDm; }
+
+    /** @brief What the chip under a message that started a thread says of it. */
+    struct ThreadInfo {
+        QString   name;          ///< The thread's name; empty while it is not known.
+        int       messages = 0;  ///< How many messages it holds.
+        QDateTime lastActivity;  ///< Its newest message.
+    };
+
+    /**
+     * @brief Where the chip under a thread's first message learns what to say.
+     * @param provider Given the thread's id; one it does not know comes back with no name.
+     */
+    void setThreadInfoProvider(std::function<ThreadInfo(const QString& threadId)> provider) {
+        threadInfo_ = std::move(provider);
+    }
 
     /**
      * @brief The welcome over the first message, once the channel's history starts there.
@@ -194,6 +212,12 @@ public:
      * @param messageId The message it says was pinned.
      */
     void noticeClicked(const QString& messageId);
+
+    /**
+     * @brief The chip of the thread a message started was clicked.
+     * @param threadId The thread.
+     */
+    void threadChipClicked(const QString& threadId);
 
     /**
      * @brief A reaction under a message was clicked: the account's own is added or taken back.
@@ -671,6 +695,23 @@ private:
     /** @brief Paints a message's reactions. */
     void paintReactions(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
                         const CachedLayout* layout) const;
+
+    /**
+     * @brief Where the chip of the thread a message started sits, under its reactions.
+     * @param option The row, below its bands.
+     * @return The chip's rectangle, null for a message that started none.
+     */
+    QRect threadChipRect(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /** @brief The chip as threadChipRect() places it, in a row on screen. */
+    QRect threadChipOnScreen(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Paints the chip of the thread a message started. */
+    void paintThreadChip(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                         const CachedLayout* layout) const;
+
+    /** @brief See setThreadInfoProvider(). */
+    std::function<ThreadInfo(const QString&)> threadInfo_;
 
     /** @brief Paints a sticker message: the sticker, or where it was. */
     void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;

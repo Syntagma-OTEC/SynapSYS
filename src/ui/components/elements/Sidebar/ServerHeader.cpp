@@ -17,6 +17,10 @@ namespace {
     constexpr int kPad        = 10;
 }
 
+int ServerHeader::lineHeight() {
+    return kHeight;
+}
+
 ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
     setObjectName("serverHeader");
     setAttribute(Qt::WA_StyledBackground, true);

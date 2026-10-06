@@ -35,6 +35,7 @@
 #include "src/controllers/PinController.h"
 #include "src/controllers/SearchController.h"
 #include "src/controllers/ReactionController.h"
+#include "src/controllers/ThreadController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -204,6 +205,10 @@ private:
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;
+
+    /** @brief Threads: the open one, the tree's, the list; and the composer writing in the open one. */
+    ThreadController*     threadController_     = nullptr;
+    ComposerController*   threadComposer_       = nullptr;
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */
     network::AttachmentTransfer* attachmentTransfer_ = nullptr;

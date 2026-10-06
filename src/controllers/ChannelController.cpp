@@ -20,6 +20,7 @@
 #include <QJsonObject>
 #include <QScrollBar>
 #include <QCoreApplication>
+#include <QPersistentModelIndex>
 #include <QStandardItem>
 #include <QTimer>
 
@@ -124,14 +125,17 @@ void ChannelController::connectSignals() {
     // Queued, so the page is in the model by the time the jump looks for its target.
     connect(messageController_, &MessageController::olderMessagesReceived, this,
         [this](const QString& channelId, const QVector<synapsys::model::Message>&, bool hasMore) {
+            // A thread's pages are the thread's; this one's request is still out.
+            if (!isOpenChannel(channelId)) return;
             loadingOlder_ = false;
-            if (!hasMore && isOpenChannel(channelId)) ui_->listMessages->historyStartReached();
+            if (!hasMore) ui_->listMessages->historyStartReached();
             continuePendingJump(hasMore);
         }, Qt::QueuedConnection);
     connect(messageController_, &MessageController::channelHistoryReceived, this,
         [this](const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasMore) {
+            if (!isOpenChannel(channelId)) return;
             // Only once nothing older is left does the welcome go above the first message.
-            if (!hasMore && isOpenChannel(channelId)) ui_->listMessages->historyStartReached();
+            if (!hasMore) ui_->listMessages->historyStartReached();
             continuePendingJump(!messages.isEmpty());
         }, Qt::QueuedConnection);
 
@@ -176,6 +180,20 @@ void ChannelController::onChannelSelected(
 
     // A category only folds: what is open stays open, a conversation too.
     if (current.isValid() && !current.parent().isValid()) return;
+
+    // A thread opens beside its channel: the channel becomes the row in use,
+    // opened if it is not, and the thread is opened once it is. After this
+    // change of row is over, not inside it.
+    if (isThreadRow(current)) {
+        const QString threadId = current.data(PersistentIdRole).toString();
+        const QPersistentModelIndex channel(current.parent());
+        QMetaObject::invokeMethod(this, [this, channel, threadId] {
+            if (!channel.isValid()) return;
+            ui_->channelTree->setCurrentIndex(channel);
+            emit threadRowActivated(threadId);
+        }, Qt::QueuedConnection);
+        return;
+    }
 
     session_->setCurrentDmPeerId(QString());
     ui_->dmConversationsView->clearSelection();

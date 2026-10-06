@@ -159,6 +159,7 @@ void ClientSession::clear() {
     roles_.clear();
     channelPermissions_.clear();
     channelTypes_.clear();
+    threadParents_.clear();
     overwrites_.clear();
 
     emit cleared();

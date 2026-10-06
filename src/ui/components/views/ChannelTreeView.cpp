@@ -28,6 +28,12 @@ void ChannelTreeView::setActiveChannelId(quint64 channelId) {
     viewport()->update();
 }
 
+void ChannelTreeView::setActiveThreadId(quint64 threadId) {
+    if (activeThreadId_ == threadId) return;
+    activeThreadId_ = threadId;
+    viewport()->update();
+}
+
 void ChannelTreeView::setHighlightsCurrent(bool on) {
     highlightsCurrent_ = on;
     viewport()->update();
@@ -40,12 +46,13 @@ void ChannelTreeView::currentChanged(const QModelIndex& current, const QModelInd
 
 bool ChannelTreeView::isActive(const QModelIndex& index) const {
     if (highlightsCurrent_) return index.isValid() && index == currentIndex();
-    if (activeChannelId_ == 0 || !index.parent().isValid()) return false;
+    if (!index.parent().isValid()) return false;
     const QVariant id = index.data(PersistentIdRole);
     // A string while the server has yet to give it a number ("temp-..."),
     // which converts to 0 and so is never the open one.
     const quint64 value = id.userType() == QMetaType::QString ? id.toString().toULongLong() : id.toULongLong();
-    return value == activeChannelId_;
+    const quint64 active = isThreadRow(index) ? activeThreadId_ : activeChannelId_;
+    return active != 0 && value == active;
 }
 
 void ChannelTreeView::drawRow(QPainter* painter,

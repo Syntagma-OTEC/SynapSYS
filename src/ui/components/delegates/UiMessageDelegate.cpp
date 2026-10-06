@@ -65,6 +65,9 @@ static const int CHIP_H        = 26;   // a reaction under a message
 static const int CHIP_GAP      = 4;    // between reactions
 static const int CHIP_EMOJI    = 18;   // the emoji in one
 static const int REACTIONS_GAP = 6;    // between a message and its reactions
+static const int THREAD_CHIP_H   = 34; // the thread a message started, under it
+static const int THREAD_CHIP_W   = 360;
+static const int THREAD_CHIP_GAP = 6;  // above it
 
 using Attachment = synapsys::utils::MessageMarkup::Attachment;
 using FileAttachment = synapsys::utils::MessageMarkup::FileAttachment;
@@ -76,6 +79,7 @@ static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
 static const QLatin1String kReplyIcon(":/icons/assets/reply.svg");
 static const QLatin1String kPinIcon(":/icons/assets/pin.svg");
 static const QLatin1String kReactIcon(":/icons/assets/emoji.svg");
+static const QLatin1String kThreadIcon(":/icons/assets/thread.svg");
 
 // The mention yellow: a warm wash that reads in both themes.
 static const QColor kMentionWash(250, 168, 26);
@@ -229,9 +233,13 @@ int UiMessageDelegate::availableContentWidth(const QRect& rect) const {
     constexpr int avatarSize    = 40;
     constexpr int avatarSpacing = 12;
 
+    // The hover bar keeps a column of its own beside the text; a narrow list,
+    // such as a thread beside its channel, cannot spare one, and the bar
+    // floats over the text's end while a message is pointed at.
+    constexpr int kNarrowList = 560;
+    const int bar = BAR_PAD * 2 + BTN_SIZE * MAX_ACTIONS + BTN_SPACING * (MAX_ACTIONS - 1) + BTN_MARGIN + 8;
     int textX = rect.left() + leftOffset() + padding + avatarSize + avatarSpacing;
-    return rect.width() - textX - padding
-           - (BAR_PAD * 2 + BTN_SIZE * MAX_ACTIONS + BTN_SPACING * (MAX_ACTIONS - 1) + BTN_MARGIN + 8);
+    return rect.width() - textX - padding - (rect.width() >= kNarrowList ? bar : 2 * padding);
 }
 
 QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const {
@@ -507,6 +515,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (imageAt(itemRect, index, pos) >= 0) return true;
     for (const ReactionChip& chip : reactionChipsOnScreen(itemRect, index))
         if (chip.rect.contains(pos)) return true;
+    if (threadChipOnScreen(itemRect, index).contains(pos)) return true;
     for (const FileCard& c : fileCardsOnScreen(itemRect, index))
         if (c.action.contains(pos) || c.poster.contains(pos)) return true;
     if (previewCardRect(itemRect, index).contains(pos)) return true;
@@ -1552,6 +1561,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     paintFiles(painter, option, index, layout);
     paintPreviewCard(painter, option, index, layout);
     paintReactions(painter, option, index, layout);
+    paintThreadChip(painter, option, index, layout);
 
     const QRect bar = (index == hoveredIndex_ && !bulkModeActive_)
         ? actionBarRect(rect, index)
@@ -1781,6 +1791,75 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
     painter->restore();
 }
 
+QRect UiMessageDelegate::threadChipRect(const QStyleOptionViewItem& option, const QModelIndex& index,
+                                        const CachedLayout* layout) const {
+    if (!layout || index.data(UiMessageModel::DeletedRole).toBool()
+        || index.data(UiMessageModel::ThreadIdRole).toString().isEmpty())
+        return {};
+    int reactionsHeight = 0;
+    reactionChips(option, index, layout, &reactionsHeight);
+    const int top = contentBottom(option, index, layout) + reactionsHeight + THREAD_CHIP_GAP;
+    return QRect(contentOrigin(option, index).x(), top,
+                 std::min(availableContentWidth(option.rect), THREAD_CHIP_W), THREAD_CHIP_H);
+}
+
+QRect UiMessageDelegate::threadChipOnScreen(const QRect& itemRect, const QModelIndex& index) const {
+    if (!index.isValid() || bulkModeActive_) return {};
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
+    option.font = lastFont_;
+    const CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
+                                                      + QLatin1Char('|') + QString::number(availableContentWidth(itemRect)));
+    return threadChipRect(option, index, layout);
+}
+
+void UiMessageDelegate::paintThreadChip(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                                        const CachedLayout* layout) const {
+    const QRect chip = threadChipRect(option, index, layout);
+    if (chip.isNull()) return;
+    const ThreadInfo info = threadInfo_ ? threadInfo_(index.data(UiMessageModel::ThreadIdRole).toString()) : ThreadInfo{};
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const bool over = index == hoveredIndex_ && !bulkModeActive_ && chip.contains(hoveredPos_);
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(QPen(colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
+    painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+    painter->drawRoundedRect(QRectF(chip).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+
+    const int icon = 16;
+    QColor tint = colors.color(QStringLiteral("text-primary"));
+    tint.setAlpha(over ? 255 : 180);
+    painter->drawPixmap(QRect(chip.left() + 10, chip.center().y() - icon / 2 + 1, icon, icon), tintedIcon(kThreadIcon, icon, tint));
+
+    int x = chip.left() + 10 + icon + 8;
+    const int right = chip.right() - 12;
+    QFont nameFont = option.font;
+    nameFont.setBold(true);
+    QFont small = option.font;
+    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.0));
+    const QFontMetrics nfm(nameFont), sfm(small);
+
+    // What it is called, then how much has been said in it, as much of each as fits.
+    const QString count = info.name.isEmpty() ? QString()
+        : tr("label.threadChipMessages").arg(info.messages);
+    const int countWidth = count.isEmpty() ? 0 : sfm.horizontalAdvance(count) + 10;
+    const QString name = info.name.isEmpty() ? tr("label.threadChipUnknown") : info.name;
+    const QString shown = nfm.elidedText(name, Qt::ElideRight, std::max(0, right - x - countWidth));
+    painter->setFont(nameFont);
+    painter->setPen(colors.color(info.name.isEmpty() ? QStringLiteral("text-muted") : QStringLiteral("text-bright")));
+    painter->drawText(QRect(x, chip.top(), std::max(0, right - x), chip.height()), Qt::AlignLeft | Qt::AlignVCenter, shown);
+    x += nfm.horizontalAdvance(shown) + 10;
+    if (!count.isEmpty() && x < right) {
+        painter->setFont(small);
+        painter->setPen(colors.color(QStringLiteral("text-muted")));
+        painter->drawText(QRect(x, chip.top(), right - x, chip.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                          sfm.elidedText(count, Qt::ElideRight, right - x));
+    }
+    painter->restore();
+}
+
 void UiMessageDelegate::paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     const quint64 id = index.data(UiMessageModel::StickerRole).toULongLong();
     const QRect box(contentOrigin(option, index), QSize(STICKER_SIZE, STICKER_SIZE));
@@ -1862,6 +1941,8 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
     int reactionsHeight = 0;
     reactionChips(sized, index, layout, &reactionsHeight);
     previewHeight += reactionsHeight;
+    // The chip of the thread it started, under all of that.
+    if (!threadChipRect(sized, index, layout).isNull()) previewHeight += THREAD_CHIP_GAP + THREAD_CHIP_H;
     // One that follows on from the one above is only its content, and at
     // least as high as the action bar it shows when pointed at.
     if (continues(index)) {
@@ -1927,6 +2008,10 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 if (!chip.rect.contains(me->pos())) continue;
                 if (chip.key.isEmpty()) emit reactionPickerRequested(index, globalRect(chip.rect));
                 else emit reactionToggled(index, chip.key);
+                return true;
+            }
+            if (threadChipOnScreen(rowOption.rect, index).contains(me->pos())) {
+                emit threadChipClicked(index.data(UiMessageModel::ThreadIdRole).toString());
                 return true;
             }
             if (replyStripRect(option.rect, index).contains(me->pos())) {

@@ -8,12 +8,15 @@
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+#include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
 
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QStackedWidget>
+
+#include <algorithm>
 
 ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
     setObjectName("chatPage");
@@ -68,12 +71,12 @@ bool ChatPage::showsMessages() const {
 }
 
 void ChatPage::alignHeaders() {
-    // The server's header, the bar naming what is open and the controls over
-    // the members line up across the top.
-    const int height = serverHeader_->sizeHint().height();
-    serverHeader_->setFixedHeight(height);
-    channelBar_->setFixedHeight(height);
-    if (controls_) controls_->setFixedHeight(height);
+    // The server's header grows with its message; the bar naming what is open
+    // and the controls over the members keep to one line, as tall as the
+    // header with its name alone.
+    serverHeader_->setFixedHeight(serverHeader_->sizeHint().height());
+    channelBar_->setFixedHeight(ServerHeader::lineHeight());
+    if (controls_) controls_->setFixedHeight(ServerHeader::lineHeight());
 }
 
 void ChatPage::buildSearch() {
@@ -88,13 +91,37 @@ void ChatPage::buildSearch() {
     ui_->chatRightLayout->removeWidget(ui_->usrTreeView);
     searchPanel_ = new SearchPanel(rightPages_);
     searchPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+    // Asks for no width either: the column is made wider while it shows.
+    threadPanel_ = new ThreadPanel(rightPages_);
+    threadPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
     rightPages_->addWidget(ui_->usrTreeView);
     rightPages_->addWidget(searchPanel_);
+    rightPages_->addWidget(threadPanel_);
     ui_->chatRightLayout->insertWidget(at, rightPages_, 1);
 }
 
+void ChatPage::showRight(QWidget* page) {
+    // A conversation wants room the members list does not.
+    constexpr int kThreadWidth = 400;
+    if (page == threadPanel_) {
+        rightPages_->setFixedWidth(std::max(kThreadWidth, rightPages_->sizeHint().width()));
+    } else {
+        rightPages_->setMinimumWidth(0);
+        rightPages_->setMaximumWidth(QWIDGETSIZE_MAX);
+    }
+    rightPages_->setCurrentWidget(page);
+}
+
 void ChatPage::showSearch(bool shown) {
-    rightPages_->setCurrentWidget(shown ? static_cast<QWidget*>(searchPanel_) : ui_->usrTreeView);
+    showRight(shown ? static_cast<QWidget*>(searchPanel_)
+                    : threadShown_ ? static_cast<QWidget*>(threadPanel_) : ui_->usrTreeView);
+}
+
+void ChatPage::showThread(bool shown) {
+    threadShown_ = shown;
+    // Opened, it comes over the search; closed, the search stays if it is up.
+    if (shown) showRight(threadPanel_);
+    else if (!isSearchShown()) showRight(ui_->usrTreeView);
 }
 
 bool ChatPage::isSearchShown() const {
@@ -121,6 +148,8 @@ void ChatPage::buildControls() {
     searchButton_ = addControl(QStringLiteral(":/icons/assets/search.svg"), QStringLiteral("searchButton"));
     pinsButton_ = addControl(QStringLiteral(":/icons/assets/pin.svg"), QStringLiteral("pinsButton"));
     pinsButton_->setEnabled(false);
+    threadsButton_ = addControl(QStringLiteral(":/icons/assets/thread.svg"), QStringLiteral("threadsButton"));
+    threadsButton_->setEnabled(false);
     retranslateControls();
     ui_->chatRightLayout->insertWidget(0, card);
 }
@@ -138,6 +167,8 @@ void ChatPage::retranslateControls() {
     searchButton_->setAccessibleName(tr("tooltip.search"));
     pinsButton_->setToolTip(tr("tooltip.pinnedMessages"));
     pinsButton_->setAccessibleName(tr("tooltip.pinnedMessages"));
+    threadsButton_->setToolTip(tr("tooltip.threads"));
+    threadsButton_->setAccessibleName(tr("tooltip.threads"));
 }
 
 ChatPage::~ChatPage() {

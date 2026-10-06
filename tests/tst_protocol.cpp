@@ -26,6 +26,7 @@
 
 #include "src/utils/FileCrypto.h"
 #include "src/utils/NCCrypt.h"
+#include "src/model/Thread.h"
 #include "src/model/SearchText.h"
 #include "src/model/Expressions.h"
 #include "support/ProtocolClient.h"
@@ -1288,6 +1289,230 @@ private slots:
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
     }
 
+    void threadsBranchOffATextChannelAndKeepItsRules() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        const QString aId = f.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(login(b, userB_, passB_, &f));
+        const QString bId = f.payload.value("user").toObject().value("userId").toString();
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Branches"}, {"client_id", "temp-br"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "trunk"}, {"client_id", "temp-tr"}, {"category_id", "temp-br"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "other"}, {"client_id", "temp-ot"}, {"category_id", "temp-br"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "hall"}, {"client_id", "temp-hl"}, {"category_id", "temp-br"},
+                                {"channel_type", "voice"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-br").toString(), trunk = ids.value("temp-tr").toString(),
+                      other = ids.value("temp-ot").toString(), hall = ids.value("temp-hl").toString();
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        // A thread's messages are sealed under its channel's key, as the client seals them.
+        const uint32_t trunkKey = keyIn(tree, trunk);
+        QVERIFY(trunkKey != 0);
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // A message to start from, and one in another channel.
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("start here")}, {"channelId", trunk} });
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString starter = f.payload.value("message").toObject().value("id").toString();
+        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("elsewhere")}, {"channelId", other} });
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString elsewhere = f.payload.value("message").toObject().value("id").toString();
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        // Malformed, from somebody else's channel's message, in a channel without messages: refused.
+        auto create = [&](ProtocolClient& c, const QJsonObject& body) {
+            c.send(MAGIC_THREAD_CREATE, body);
+            Frame answer;
+            return c.await(MAGIC_THREAD_CREATE_RESPONSE, &answer) ? answer.payload : QJsonObject{ {"error", "NO_ANSWER"} };
+        };
+        QCOMPARE(create(a, { {"channelId", trunk}, {"name", "   "} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", trunk}, {"name", QString(kThreadNameMax + 1, QLatin1Char('x'))} }).value("error").toString(),
+                 QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", "abc"}, {"name", "x"} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", trunk}, {"name", "x"}, {"messageId", "0"} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create(a, { {"channelId", trunk}, {"name", "x"}, {"messageId", elsewhere} }).value("error").toString(),
+                 QStringLiteral("MESSAGE_NOT_FOUND"));
+        QCOMPARE(create(a, { {"channelId", hall}, {"name", "x"} }).value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Started from the message: its starter follows it, and the channel is told.
+        const QJsonObject made = create(a, { {"channelId", trunk}, {"name", QStringLiteral("  first\nbranch ")}, {"messageId", starter} });
+        QCOMPARE(made.value("status").toString(), QStringLiteral("success"));
+        const Thread started = Thread::fromJson(made.value("thread").toObject());
+        QVERIFY(started.id != 0);
+        QCOMPARE(QString::number(started.channelId), trunk);
+        QCOMPARE(started.name, QStringLiteral("first branch"));
+        QCOMPARE(QString::number(started.starterMessageId), starter);
+        QCOMPARE(started.followers, QVector<quint64>{ aId.toULongLong() });
+        const QString tid = QString::number(started.id);
+        QVERIFY(b.await(MAGIC_THREAD_UPDATE, &f));
+        QCOMPARE(f.payload.value("op").toString(), QStringLiteral("created"));
+        QCOMPARE(f.payload.value("thread").toObject().value("id").toString(), tid);
+        // One message, one thread; and none inside a thread.
+        QCOMPARE(create(b, { {"channelId", trunk}, {"name", "again"}, {"messageId", starter} }).value("error").toString(),
+                 QStringLiteral("THREAD_EXISTS"));
+        QCOMPARE(create(b, { {"channelId", tid}, {"name", "nested"} }).value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // The message says so in the channel's history.
+        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", trunk} });
+        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
+        bool marked = false;
+        for (const QJsonValue& v : f.payload.value("messages").toArray())
+            if (v.toObject().value("id").toString() == starter) marked = v.toObject().value("threadId").toString() == tid;
+        QVERIFY2(marked, "the starting message does not name its thread");
+
+        // Written in like a channel: whoever writes follows it, and its channel is told.
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+        const QString sealedReply = QString::fromStdString(NCCrypt(trunkKey).msgEncrypt("a reply in the thread"));
+        b.send(MAGIC_CHAT_SEND, { {"content", sealedReply}, {"channelId", tid} });
+        // The thread first, the message after it: a client that had forgotten
+        // the thread knows it, and its key, by the time the message comes.
+        QVector<Frame> seen;
+        int message = -1, update = -1;
+        QElapsedTimer waited;
+        waited.start();
+        while ((message < 0 || update < 0) && waited.elapsed() < 8000) {
+            for (const Frame& fr : a.collect(200)) {
+                if (fr.magic == MAGIC_CHAT_MESSAGE && message < 0) message = int(seen.size());
+                if (fr.magic == MAGIC_THREAD_UPDATE && update < 0) update = int(seen.size());
+                seen.append(fr);
+            }
+        }
+        QVERIFY(message >= 0 && update >= 0);
+        QVERIFY2(update < message, "the thread's news came after its message");
+        QCOMPARE(seen[message].payload.value("message").toObject().value("channelId").toString(), tid);
+        Thread after = Thread::fromJson(seen[update].payload.value("thread").toObject());
+        QCOMPARE(after.messageCount, 1);
+        QVERIFY(after.followers.contains(bId.toULongLong()));
+        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", tid} });
+        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
+        QCOMPARE(f.payload.value("messages").toArray().size(), 1);
+
+        // Listed with its channel, and in the tree of whoever follows it.
+        b.send(MAGIC_THREAD_LIST, { {"channelId", trunk} });
+        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("threads").toArray().size(), 1);
+        QVERIFY(!f.payload.value("more").toBool());
+        b.send(MAGIC_THREAD_LIST, { {"channelId", tid} });
+        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Asked for by id, as the channel's messages name them: only that channel's, and only asked for properly.
+        b.send(MAGIC_THREAD_LIST, { {"channelId", trunk}, {"ids", QJsonArray{ tid, starter }} });
+        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &f));
+        QVERIFY(f.payload.value("byId").toBool());
+        QCOMPARE(f.payload.value("threads").toArray().size(), 1);
+        QCOMPARE(f.payload.value("threads").toArray().at(0).toObject().value("id").toString(), tid);
+        b.send(MAGIC_THREAD_LIST, { {"channelId", other}, {"ids", QJsonArray{ tid }} });
+        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &f));
+        QVERIFY2(f.payload.value("threads").toArray().isEmpty(), "a thread was given out under a channel it is not in");
+        QJsonArray tooMany;
+        for (int i = 0; i <= kThreadPageSize; ++i) tooMany.append(tid);
+        for (const QJsonValue& ids : { QJsonValue(tid), QJsonValue(QJsonArray{}), QJsonValue(QJsonArray{ "0" }),
+                                       QJsonValue(QJsonArray{ 12 }), QJsonValue(tooMany) }) {
+            b.send(MAGIC_THREAD_LIST, { {"channelId", trunk}, {"ids", ids} });
+            QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
+        {
+            ProtocolClient again;
+            Frame tree;
+            QVERIFY(login(again, userB_, passB_, &tree));
+            bool listed = false;
+            for (const QJsonValue& cat : tree.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == trunk)
+                        for (const QJsonValue& t : ch.toObject().value("threads").toArray())
+                            listed |= t.toObject().value("id").toString() == tid;
+            QVERIFY2(listed, "the tree does not carry the thread under its channel");
+        }
+
+        // Renamed by its starter, not by just anyone; followed and left.
+        b.send(MAGIC_THREAD_RENAME, { {"threadId", tid}, {"name", "mine now"} });
+        QVERIFY(b.await(MAGIC_THREAD_RENAME_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_THREAD_RENAME, { {"threadId", tid}, {"name", "renamed branch"} });
+        QVERIFY(a.await(MAGIC_THREAD_RENAME_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        b.send(MAGIC_THREAD_FOLLOW, { {"threadId", tid}, {"on", false} });
+        QVERIFY(b.await(MAGIC_THREAD_FOLLOW_RESPONSE, &f));
+        QVERIFY(!Thread::fromJson(f.payload.value("thread").toObject()).followers.contains(bId.toULongLong()));
+        b.send(MAGIC_THREAD_FOLLOW, { {"threadId", tid}, {"on", "yes"} });
+        QVERIFY(b.await(MAGIC_THREAD_FOLLOW_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // Found by search, which says which thread it is in.
+        {
+            b.collect(300); b.forget();
+            Frame found;
+            QElapsedTimer clock;
+            clock.start();
+            for (;;) {
+                b.send(MAGIC_SEARCH, { {"requestId", 7701}, {"text", QStringLiteral("reply")} });
+                QVERIFY(b.await(MAGIC_SEARCH_RESPONSE, &found));
+                if (found.payload.value("error").toString() != QLatin1String("INDEXING")) break;
+                QVERIFY2(clock.elapsed() < 15000, "the index never became ready");
+                QTest::qWait(200);
+            }
+            bool inThread = false;
+            for (const QJsonValue& v : found.payload.value("messages").toArray())
+                inThread |= v.toObject().value("channelId").toString() == tid;
+            QVERIFY2(inThread, "the reply in the thread was not found");
+            QCOMPARE(found.payload.value("threads").toObject().value(tid).toObject().value("channelId").toString(), trunk);
+        }
+
+        // Kept from whoever may not see its channel: no history, no sending, no list, no news of it.
+        QJsonArray hide;
+        hide.append(QJsonObject{ {"type", "set_permissions"}, {"id", trunk}, {"kind", "channel"},
+                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        QVERIFY(channelBatch(owner, hide, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", tid} });
+        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
+        QVERIFY(f.payload.value("messages").toArray().isEmpty());
+        b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("sneaking in")}, {"channelId", tid} });
+        QVERIFY(b.await(MAGIC_ERROR, &f));
+        b.send(MAGIC_THREAD_FOLLOW, { {"threadId", tid}, {"on", true} });
+        QVERIFY(b.await(MAGIC_THREAD_FOLLOW_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("THREAD_NOT_FOUND"));
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("only for some")}, {"channelId", tid} });
+        for (const Frame& fr : b.collect(1200)) {
+            QVERIFY2(fr.magic != MAGIC_CHAT_MESSAGE, "a message in a hidden thread reached someone who cannot see it");
+            QVERIFY2(fr.magic != MAGIC_THREAD_UPDATE, "news of a hidden thread reached someone who cannot see it");
+        }
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1', content: 'sneaking in'}").arg(tid)), 0);
+
+        // Deleted only by someone who manages the channel's messages, with what was said in it.
+        a.send(MAGIC_THREAD_DELETE, { {"threadId", tid} });
+        QVERIFY(a.await(MAGIC_THREAD_DELETE_RESPONSE, &f));
+        QVERIFY(!f.payload.value("error").toString().isEmpty());
+        owner.send(MAGIC_THREAD_DELETE, { {"threadId", tid} });
+        QVERIFY(owner.await(MAGIC_THREAD_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(server_.mongoCount("threads", QStringLiteral("{_id: NumberLong('%1')}").arg(tid)), 0);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(tid)), 0);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(),
+                                    QStringLiteral("{_id: NumberLong('%1'), threadId: {$exists: true}}").arg(starter)), 0);
+
+        // A channel's threads go with it.
+        QVERIFY(create(owner, { {"channelId", trunk}, {"name", "doomed"} }).value("status").toString() == QLatin1String("success"));
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QCOMPARE(server_.mongoCount("threads", QStringLiteral("{channelId: NumberLong('%1')}").arg(trunk)), 0);
+    }
+
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
 
     void chatMessageReachesTheOtherClient() {
@@ -1331,7 +1556,8 @@ private slots:
         QVERIFY(loginOwner(owner, &f));
         const QString ownerId = f.payload.value("user").toObject().value("userId").toString();
         QVERIFY(login(a, userA_, passA_, &f));
-        QVERIFY(f.payload.value("limits").toObject().contains("maxPinsPerChannel"));
+        // A channel may pin as many as it likes: there is no limit to tell.
+        QVERIFY(!f.payload.value("limits").toObject().contains("maxPinsPerChannel"));
         QVERIFY(login(b, userB_, passB_, &f));
         for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
 
@@ -1357,14 +1583,6 @@ private slots:
         QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
 
-        // Two per channel, from the app; everyone is told.
-        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 2} });
-        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
-        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
-        QCOMPARE(f.payload.value("settings").toObject().value("maxPinsPerChannel").toObject().value("value").toInt(), 2);
-        QVERIFY(b.await(MAGIC_SETTINGS_CHANGED, &f));
-        QCOMPARE(f.payload.value("limits").toObject().value("maxPinsPerChannel").toInt(), 2);
-
         owner.send(MAGIC_PIN_SET, { {"messageId", ids[0]}, {"pinned", true} });
         QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
@@ -1384,8 +1602,7 @@ private slots:
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
         owner.send(MAGIC_PIN_SET, { {"messageId", ids[2]}, {"pinned", true} });
         QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
-        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PIN_LIMIT"));
-        QCOMPARE(f.payload.value("max").toInt(), 2);
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
         // A notice is nobody's message to pin.
         owner.send(MAGIC_PIN_SET, { {"messageId", noticeId}, {"pinned", true} });
         QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
@@ -1401,16 +1618,36 @@ private slots:
             QVERIFY2(fr.magic != MAGIC_CHAT_MESSAGE, "an unchanged pin wrote a notice");
         }
 
-        // Listed, newest pin first, and carried by the messages themselves.
+        // Listed a page at a time, newest pin first, and carried by the messages themselves.
         b.send(MAGIC_PIN_LIST, { {"channelId", channelId_} });
         QVERIFY(b.await(MAGIC_PIN_LIST_RESPONSE, &f));
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
-        QCOMPARE(f.payload.value("max").toInt(), 2);
+        QVERIFY(!f.payload.contains("max"));
+        QCOMPARE(f.payload.value("total").toInt(), 3);
+        QVERIFY(f.payload.value("first").toBool());
+        QVERIFY(!f.payload.value("more").toBool());
         const QJsonArray pins = f.payload.value("messages").toArray();
-        QCOMPARE(pins.size(), 2);
-        QCOMPARE(pins.at(0).toObject().value("id").toString(), ids[1]);
-        QCOMPARE(pins.at(1).toObject().value("id").toString(), ids[0]);
+        QCOMPARE(pins.size(), 3);
+        QCOMPARE(pins.at(0).toObject().value("id").toString(), ids[2]);
+        QCOMPARE(pins.at(1).toObject().value("id").toString(), ids[1]);
+        QCOMPARE(pins.at(2).toObject().value("id").toString(), ids[0]);
         QVERIFY(!pins.at(0).toObject().value("pinnedAt").toString().isEmpty());
+        // The next page starts after the last one shown.
+        b.send(MAGIC_PIN_LIST, { {"channelId", channelId_}, {"beforeAt", pins.at(0).toObject().value("pinnedAt").toString()},
+                                 {"beforeId", ids[2]} });
+        QVERIFY(b.await(MAGIC_PIN_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("messages").toArray().size(), 2);
+        QCOMPARE(f.payload.value("messages").toArray().at(0).toObject().value("id").toString(), ids[1]);
+        QVERIFY(!f.payload.value("first").toBool());
+        QVERIFY(!f.payload.contains("total"));
+        // A cursor is both halves, well formed, or nothing.
+        for (const QJsonObject& bad : { QJsonObject{ {"channelId", channelId_}, {"beforeAt", "yesterday"}, {"beforeId", ids[2]} },
+                                        QJsonObject{ {"channelId", channelId_}, {"beforeAt", pins.at(0).toObject().value("pinnedAt").toString()} },
+                                        QJsonObject{ {"channelId", channelId_}, {"beforeId", ids[2]} } }) {
+            b.send(MAGIC_PIN_LIST, bad);
+            QVERIFY(b.await(MAGIC_PIN_LIST_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
         b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_} });
         QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
         bool sawPinned = false, sawNotice = false;
@@ -1434,6 +1671,9 @@ private slots:
         QCOMPARE(f.payload.value("messageId").toString(), ids[1]);
         QVERIFY(!f.payload.value("pinned").toBool());
         b.collect(500); b.forget();
+        owner.send(MAGIC_PIN_SET, { {"messageId", ids[2]}, {"pinned", false} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        b.collect(500); b.forget();
         a.send(MAGIC_MSG_DELETE, { {"messageId", ids[0]}, {"channelId", channelId_} });
         QSet<QString> gone;
         for (const Frame& fr : b.collect(1500))
@@ -1455,9 +1695,7 @@ private slots:
             ++pinsLogged;
             QVERIFY(!QJsonDocument(e).toJson().contains("pin me"));
         }
-        QVERIFY2(pinsLogged >= 3, qPrintable(QStringLiteral("%1 pin entries in the log").arg(pinsLogged)));
-        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 50} });
-        QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        QVERIFY2(pinsLogged >= 5, qPrintable(QStringLiteral("%1 pin entries in the log").arg(pinsLogged)));
     }
 
     void serverSettingsAreForAdministratorsAndChecked() {
@@ -1470,7 +1708,7 @@ private slots:
         a.send(MAGIC_SETTINGS_REQUEST, {});
         QVERIFY(a.await(MAGIC_SETTINGS_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
-        a.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 3} });
+        a.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxStickers"}, {"value", 3} });
         QVERIFY(a.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
@@ -1478,16 +1716,19 @@ private slots:
         owner.collect(300); owner.forget();
         owner.send(MAGIC_SETTINGS_REQUEST, {});
         QVERIFY(owner.await(MAGIC_SETTINGS_RESPONSE, &f));
-        const QJsonObject pins = f.payload.value("settings").toObject().value("maxPinsPerChannel").toObject();
-        QCOMPARE(pins.value("min").toInt(), 1);
-        QCOMPARE(pins.value("max").toInt(), 1000);
-        QVERIFY(pins.value("default").toInt() >= 1);
+        // There is no pin limit to set any more.
+        QVERIFY(!f.payload.value("settings").toObject().contains("maxPinsPerChannel"));
+        const QJsonObject stickers = f.payload.value("settings").toObject().value("maxStickers").toObject();
+        QCOMPARE(stickers.value("min").toInt(), 0);
+        QCOMPARE(stickers.value("max").toInt(), 500);
+        QVERIFY(stickers.value("default").toInt() >= 0);
 
         // Only a whole number in range, of a setting there is.
-        for (const QJsonObject& bad : { QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 0} },
-                                        QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 1001} },
-                                        QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 2.5} },
-                                        QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", "5"} },
+        for (const QJsonObject& bad : { QJsonObject{ {"name", "maxStickers"}, {"value", -1} },
+                                        QJsonObject{ {"name", "maxStickers"}, {"value", 501} },
+                                        QJsonObject{ {"name", "maxStickers"}, {"value", 2.5} },
+                                        QJsonObject{ {"name", "maxStickers"}, {"value", "5"} },
+                                        QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 5} },
                                         QJsonObject{ {"name", "noSuchSetting"}, {"value", 5} },
                                         QJsonObject{} }) {
             owner.send(MAGIC_SETTINGS_UPDATE, bad);
@@ -1496,16 +1737,16 @@ private slots:
         }
 
         // Kept in the database, so a value set from the app outlives the session that set it.
-        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 7} });
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxStickers"}, {"value", 7} });
         QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
         QString why;
-        const auto rows = server_.query(QStringLiteral("SELECT value FROM server_settings WHERE name = 'maxPinsPerChannel'"), &why);
+        const auto rows = server_.query(QStringLiteral("SELECT value FROM server_settings WHERE name = 'maxStickers'"), &why);
         QVERIFY2(rows.size() == 1, qPrintable(why));
         QCOMPARE(rows.first().at(0).toString(), QStringLiteral("7"));
         ProtocolClient again;
         QVERIFY(login(again, userB_, passB_, &f));
-        QCOMPARE(f.payload.value("limits").toObject().value("maxPinsPerChannel").toInt(), 7);
-        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxPinsPerChannel"}, {"value", 50} });
+        QCOMPARE(f.payload.value("limits").toObject().value("maxStickers").toInt(), 7);
+        owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxStickers"}, {"value", 30} });
         QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
     }
 

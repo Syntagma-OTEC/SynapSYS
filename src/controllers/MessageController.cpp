@@ -89,6 +89,7 @@ void MessageController::loadChannelKeys(const QJsonArray& structure) {
     // Replaced, not merged: a deleted channel's key has no business lingering,
     // and neither does one from the last server logged into.
     channelKeys.clear();
+    threadParents_.clear();
     for (const auto& val : structure) {
         for (const auto& chVal : val.toObject()["channels"].toArray()) {
             const QJsonObject chObj = chVal.toObject();
@@ -100,6 +101,11 @@ void MessageController::loadChannelKeys(const QJsonArray& structure) {
             if (ok) channelKeys[chId] = key;
         }
     }
+    // Then the threads the tree carries, each under a channel it has a key for.
+    for (const auto& val : structure)
+        for (const auto& chVal : val.toObject()["channels"].toArray())
+            for (const auto& t : chVal.toObject()["threads"].toArray())
+                noteThreadParent(t.toObject()["id"].toString(), chVal.toObject()["id"].toString());
 }
 
 void MessageController::handleChannelStructure(const QJsonObject& obj) {
@@ -204,6 +210,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"OWNER_CANNOT_DELETE","messageBox.ownerCannotDelete.error"},
         {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},
         {"TOO_MANY_SESSIONS",  "messageBox.tooManySessions.error"},
+        {"THREAD_EXISTS",      "messageBox.threadExists.error"},
+        {"THREAD_LIMIT",       "messageBox.threadLimit.error"},
+        {"THREAD_NOT_FOUND",   "messageBox.threadNotFound.error"},
+        {"MESSAGE_NOT_FOUND",  "messageBox.messageNotFound.error"},
     };
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;
@@ -874,13 +884,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_MSG_DELETE_BROADCAST:        handleMessageDeleteBroadcast(obj); break;
     case MAGIC_PIN_SET_RESPONSE: {
         const bool ok = isSuccessStatus(obj);
-        QString error;
-        if (!ok) {
-            const QString code = obj["error"].toString(QStringLiteral("ACTION_FAILED"));
-            error = code == QLatin1String("PIN_LIMIT")
-                ? QApplication::translate("MessageController", "messageBox.pinLimit.error").arg(obj["max"].toInt())
-                : getErrorMessage(code);
-        }
+        const QString error = ok ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
         emit pinAnswered(obj["messageId"].toString(), ok, error);
         break;
     }
@@ -896,10 +900,57 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         QList<Message> pins;
         for (const QJsonValue& v : obj["messages"].toArray())
             pins.append(decryptForDisplay(Message::fromJsonObject(v.toObject())));
-        emit pinsReceived(obj["channelId"].toString(), pins);
+        emit pinsReceived(obj["channelId"].toString(), pins, obj["more"].toBool(false),
+                          obj.contains("total") ? obj["total"].toInt() : -1, obj["first"].toBool(true));
         break;
     }
-    case MAGIC_SEARCH_RESPONSE:             emit searchAnswered(obj); break;
+    case MAGIC_THREAD_CREATE_RESPONSE:
+        if (isSuccessStatus(obj)) {
+            const auto thread = synapsys::model::Thread::fromJson(obj["thread"].toObject());
+            noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
+            emit threadCreated(thread);
+        } else {
+            emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        }
+        break;
+    case MAGIC_THREAD_LIST_RESPONSE: {
+        if (!isSuccessStatus(obj)) break;
+        QVector<synapsys::model::Thread> threads;
+        for (const QJsonValue& v : obj["threads"].toArray()) {
+            threads.append(synapsys::model::Thread::fromJson(v.toObject()));
+            noteThreadParent(QString::number(threads.last().id), QString::number(threads.last().channelId));
+        }
+        // Asked for by id rather than a page: no place in the list.
+        emit threadsListed(obj["channelId"].toString(), obj["byId"].toBool() ? -1 : obj["offset"].toInt(), threads, obj["more"].toBool());
+        break;
+    }
+    case MAGIC_THREAD_RENAME_RESPONSE:
+    case MAGIC_THREAD_DELETE_RESPONSE:
+    case MAGIC_THREAD_FOLLOW_RESPONSE:
+        // What changed reaches everyone, this account too, as MAGIC_THREAD_UPDATE.
+        if (!isSuccessStatus(obj))
+            emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_THREAD_UPDATE:
+        if (obj["op"].toString() == QLatin1String("deleted")) {
+            emit threadDeleted(obj["threadId"].toString(), obj["channelId"].toString());
+        } else {
+            const auto thread = synapsys::model::Thread::fromJson(obj["thread"].toObject());
+            if (thread.id == 0 || thread.channelId == 0) break;
+            noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
+            emit threadChanged(thread, obj["op"].toString());
+        }
+        break;
+    case MAGIC_SEARCH_RESPONSE: {
+        // Results in threads are sealed under their channels' keys: known before they are opened.
+        const QJsonObject threads = obj["threads"].toObject();
+        for (auto it = threads.constBegin(); it != threads.constEnd(); ++it) {
+            const QJsonObject t = it.value().toObject();
+            if (t["id"].toString() == it.key()) noteThreadParent(it.key(), t["channelId"].toString());
+        }
+        emit searchAnswered(obj);
+        break;
+    }
     case MAGIC_EXPRESSIONS_CHANGED:         emit expressionsReceived(obj["expressions"].toArray()); break;
     case MAGIC_EXPRESSION_ADD_RESPONSE:     emit expressionAnswered(QStringLiteral("add"), obj); break;
     case MAGIC_EXPRESSION_RENAME_RESPONSE:  emit expressionAnswered(QStringLiteral("rename"), obj); break;

@@ -155,6 +155,12 @@ signals:
     /** @brief Ask TypingController to clear remote typing indicators. */
     void typingResetRequested();
 
+    /**
+     * @brief A thread's row was clicked: its channel is open now, and the thread is to open beside it.
+     * @param threadId The thread.
+     */
+    void threadRowActivated(const QString& threadId);
+
 private:
     /** @brief Qt Designer UI pointer for direct widget access. */
     Ui::ChatPage*          ui_;

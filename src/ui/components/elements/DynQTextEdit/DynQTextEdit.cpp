@@ -555,6 +555,10 @@ void DynQTextEdit::refreshAttachmentTray() {
     emit geometryAdjusted();
 }
 
+QWidget* DynQTextEdit::attachButton() const {
+    return attachButton_;
+}
+
 void DynQTextEdit::setAttachmentsEnabled(bool enabled) {
     if (attachButton_->isHidden() == !enabled) return;
     attachButton_->setVisible(enabled);

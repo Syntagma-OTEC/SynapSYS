@@ -9,6 +9,41 @@
 namespace {
     constexpr int kGlyph = 14;        ///< A category's chevron.
     constexpr int kChannelGlyph = 16; ///< A channel's kind.
+    constexpr int kThreadGlyph = 14;  ///< A thread, a size down from its channel.
+    constexpr int kThreadIndent = 20; ///< A thread's row, in from its channel's.
+
+    /**
+     * @brief An SVG in one colour, cached.
+     * @param path The SVG.
+     * @param size Edge in logical pixels.
+     * @param colour Its colour.
+     * @param ratio Device pixel ratio to draw at.
+     * @return The glyph.
+     */
+    QPixmap svgGlyph(const QString& path, int size, const QColor& colour, qreal ratio) {
+        static QHash<QString, QPixmap> cache;
+        const QString key = path + QLatin1Char('|') + QString::number(size) + QLatin1Char('|')
+                          + colour.name(QColor::HexArgb) + QLatin1Char('|') + QString::number(ratio);
+        if (const auto it = cache.constFind(key); it != cache.constEnd()) return *it;
+
+        QPixmap pm(QSize(size, size) * ratio);
+        pm.fill(Qt::transparent);
+        pm.setDevicePixelRatio(ratio);
+        QSvgRenderer renderer(path);
+        if (renderer.isValid()) {
+            QPainter p(&pm);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            // The icons keep a margin inside their 24-unit grid that the drawn '#'
+            // has none of; past it they stand as large as the '#' beside them.
+            const qreal over = size * 0.08;
+            renderer.render(&p, QRectF(-over, -over, size + 2 * over, size + 2 * over));
+            // The files ship their own grey; painted over so the glyph follows the theme.
+            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            p.fillRect(QRectF(0, 0, size, size), colour);
+        }
+        cache.insert(key, pm);
+        return pm;
+    }
 
     QColor glyphColour(const QStyleOptionViewItem& option) {
         QColor c = option.palette.text().color();
@@ -56,41 +91,32 @@ QPixmap ChannelItemDelegate::typeGlyph(synapsys::model::ChannelType type, int si
     using synapsys::model::ChannelType;
     if (type == ChannelType::Text) return hashGlyph(size, colour, ratio);
 
-    static QHash<QString, QPixmap> cache;
-    const QString path = QStringLiteral(":/icons/assets/channel-types/") + synapsys::model::channelTypeKey(type)
-                       + QStringLiteral(".svg");
-    const QString key = path + QLatin1Char('|') + QString::number(size) + QLatin1Char('|')
-                      + colour.name(QColor::HexArgb) + QLatin1Char('|') + QString::number(ratio);
-    if (const auto it = cache.constFind(key); it != cache.constEnd()) return *it;
+    return svgGlyph(QStringLiteral(":/icons/assets/channel-types/") + synapsys::model::channelTypeKey(type) + QStringLiteral(".svg"),
+                    size, colour, ratio);
+}
 
-    QPixmap pm(QSize(size, size) * ratio);
-    pm.fill(Qt::transparent);
-    pm.setDevicePixelRatio(ratio);
-    QSvgRenderer renderer(path);
-    if (renderer.isValid()) {
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        // The icons keep a margin inside their 24-unit grid that the drawn '#'
-        // has none of; past it they stand as large as the '#' beside them.
-        const qreal over = size * 0.08;
-        renderer.render(&p, QRectF(-over, -over, size + 2 * over, size + 2 * over));
-        // The files ship their own grey; painted over so the glyph follows the theme.
-        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        p.fillRect(QRectF(0, 0, size, size), colour);
-    }
-    cache.insert(key, pm);
-    return pm;
+QPixmap ChannelItemDelegate::threadGlyph(int size, const QColor& colour, qreal ratio) {
+    return svgGlyph(QStringLiteral(":/icons/assets/thread.svg"), size, colour, ratio);
+}
+
+void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    if (!isThreadRow(index)) { QStyledItemDelegate::paint(painter, option, index); return; }
+    QStyleOptionViewItem indented = option;
+    indented.rect.setLeft(option.rect.left() + kThreadIndent);
+    QStyledItemDelegate::paint(painter, indented, index);
 }
 
 void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const {
     QStyledItemDelegate::initStyleOption(option, index);
     const qreal ratio = view_ ? view_->devicePixelRatioF() : 1.0;
     const bool category = !index.parent().isValid();
+    const bool thread = isThreadRow(index);
     const auto type = static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt());
     const QPixmap glyph = category ? chevron(view_ && view_->isExpanded(index), glyphColour(*option), ratio)
+                        : thread   ? threadGlyph(kThreadGlyph, glyphColour(*option), ratio)
                                    : typeGlyph(type, kChannelGlyph, glyphColour(*option), ratio);
     option->icon = QIcon(glyph);
-    const int edge = category ? kGlyph : kChannelGlyph;
+    const int edge = category ? kGlyph : thread ? kThreadGlyph : kChannelGlyph;
     option->decorationSize = QSize(edge, edge);
     option->features |= QStyleOptionViewItem::HasDecoration;
 }

@@ -152,6 +152,30 @@ private slots:
         QCOMPARE(sent.at(1).toObject().value("channels").toArray(), (QJsonArray{ "201" }));
     }
 
+    void aChannelsThreadsStayOutOfTheEditor() {
+        // The live tree shows threads under their channels; the editor edits categories and channels.
+        cleanup();
+        source_ = new QStandardItemModel;
+        fillSource();
+        auto* thread = new QStandardItem("a thread");
+        thread->setData("901", PersistentIdRole);
+        source_->item(0)->child(0)->appendRow(thread);
+        QVERIFY(isThreadRow(source_->index(0, 0, source_->index(0, 0, source_->index(0, 0)))));
+        QVERIFY(!isThreadRow(source_->index(0, 0, source_->index(0, 0))));
+        session_ = new synapsys::session::ClientSession;
+        User user;
+        user.setRoles({ kEveryoneRoleId });
+        session_->setUser(user);
+        grant(ManageChannels | ManagePermissions | ViewChannel);
+        section_ = new ChannelsSection(source_, session_);
+        QCOMPARE(working()->item(0)->child(0)->rowCount(), 0);
+        QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));
+        const QJsonArray ops = save();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops.at(0).toObject().value("layout").toArray().at(0).toObject().value("channels").toArray(),
+                 (QJsonArray{ "102", "101" }));
+    }
+
     void droppingAnItemWhereItIsChangesNothing() {
         QVERIFY(!section_->moveItem(channel(0, 0), category(0), 0));
         QVERIFY(!section_->moveItem(channel(0, 0), category(0), 1));

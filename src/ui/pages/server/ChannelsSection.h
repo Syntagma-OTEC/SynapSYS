@@ -231,11 +231,16 @@ private:
     void copyModelStructure(const QStandardItemModel *src, QStandardItemModel *dst);
 
     /**
-     * @brief Deep-clones a QStandardItem and all its children.
+     * @brief Clones a category and its channels.
+     *
+     * The threads the live tree shows under its channels are not part of
+     * its structure, and are left behind.
+     *
      * @param src Item to clone.
+     * @param depth How far down the tree @p src is: 0 for a category.
      * @return Pointer to the cloned item.
      */
-    QStandardItem* deepClone(const QStandardItem *src) const;
+    QStandardItem* deepClone(const QStandardItem *src, int depth = 0) const;
 
     /**
      * @brief Retrieves the persistent ID string from an item.

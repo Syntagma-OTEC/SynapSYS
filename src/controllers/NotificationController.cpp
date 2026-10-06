@@ -80,7 +80,11 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     if (reason == Reason::None) return;
 
     UiMessageModel* model = uiController_->getMessageModel();
-    const QString channel = model->nameForChannelId(message.channelId().toULongLong());
+    // Said in a thread: named, and opened, by its channel.
+    const quint64 thread = message.channelId().toULongLong();
+    const quint64 parent = session_->threadParent(thread);
+    const QString place = parent != 0 ? QString::number(parent) : message.channelId();
+    const QString channel = model->nameForChannelId(place.toULongLong());
     const QString title = channel.isEmpty()
         ? message.username()
         : QCoreApplication::translate("NotificationController", "label.notificationChannelTitle").arg(message.username(), channel);
@@ -100,7 +104,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
         }
     }
 
-    notifier_->notify(kChannelKey + message.channelId(), title, body);
+    notifier_->notify(kChannelKey + place, title, body);
 }
 
 void NotificationController::onDirectMessageArrived(const QString& fromUserId, const QString& displayName) {

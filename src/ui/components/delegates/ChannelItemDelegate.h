@@ -20,6 +20,8 @@ class QTreeView;
 /**
  * @class ChannelItemDelegate
  * @brief Adds each channel's kind, '#' for text, and an open or shut chevron to categories.
+ *
+ * A thread's row, under its channel, is indented and carries the thread glyph.
  */
 class ChannelItemDelegate : public QStyledItemDelegate {
 public:
@@ -48,6 +50,18 @@ public:
      * @return The glyph.
      */
     static QPixmap typeGlyph(synapsys::model::ChannelType type, int size, const QColor& colour, qreal ratio);
+
+    /**
+     * @brief The glyph of a thread.
+     * @param size Edge in logical pixels.
+     * @param colour Its colour.
+     * @param ratio Device pixel ratio to draw at.
+     * @return The glyph.
+     */
+    static QPixmap threadGlyph(int size, const QColor& colour, qreal ratio);
+
+    /** @brief Draws a thread's row indented under its channel, anything else as the theme does. */
+    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 protected:
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;

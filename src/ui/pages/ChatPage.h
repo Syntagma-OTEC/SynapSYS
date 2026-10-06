@@ -27,6 +27,7 @@ class QToolButton;
 class SelfPanel;
 class ServerHeader;
 class SidebarSwitch;
+class ThreadPanel;
 
 namespace Ui {
 class ChatPage;
@@ -87,6 +88,23 @@ public:
     /** @return Whether the search is shown instead of the members list. */
     bool isSearchShown() const;
 
+    /** @return The control over the members list that lists the open channel's threads. */
+    QToolButton* threadsButton() const { return threadsButton_; }
+
+    /** @return The open thread, in the members list's place while it is open. */
+    ThreadPanel* threadPanel() const { return threadPanel_; }
+
+    /**
+     * @brief Shows the open thread where the members list is, or the list again.
+     *
+     * The search goes over it while it is open, and closing the search
+     * comes back to it.
+     */
+    void showThread(bool shown);
+
+    /** @return Whether a thread is open, shown or under the search. */
+    bool isThreadShown() const { return threadShown_; }
+
     /**
      * @brief Adds an icon button to the controls over the members list.
      * @param svg The glyph, as a resource path.
@@ -112,13 +130,16 @@ private:
     /** @brief Re-reads the controls' tooltips. */
     void retranslateControls();
 
-    /** @brief Puts the members list and the search on pages of the right-hand column. */
+    /** @brief Puts the members list, the search and the open thread on pages of the right-hand column. */
     void buildSearch();
+
+    /** @brief Shows a page of the right-hand column, the column as wide as that page wants. */
+    void showRight(QWidget* page);
 
     /** @brief Puts the bar naming what is open over the middle, and the middle's kinds on pages under it. */
     void buildMiddle();
 
-    /** @brief Makes the bars across the top as tall as the server's header, which grows with its message. */
+    /** @brief Lines up the bars across the top: the server's header grows with its message, the others keep to one line. */
     void alignHeaders();
 
     Ui::ChatPage* ui_;
@@ -130,8 +151,11 @@ private:
     QHBoxLayout*    controlsRow_   = nullptr;
     QToolButton*    pinsButton_    = nullptr;
     QToolButton*    searchButton_  = nullptr;
+    QToolButton*    threadsButton_ = nullptr;
     QStackedWidget* rightPages_    = nullptr;
     SearchPanel*    searchPanel_   = nullptr;
+    ThreadPanel*    threadPanel_   = nullptr;
+    bool            threadShown_   = false;
     ChannelBar*     channelBar_    = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;

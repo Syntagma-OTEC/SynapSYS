@@ -12,6 +12,7 @@
 
 #include "src/model/User.h"
 #include "src/model/Message.h"
+#include "src/model/Thread.h"
 #include "src/utils/DmRatchet.h"
 #include "src/network/SecureProtocol.h"
 #include <QObject>
@@ -95,7 +96,16 @@ namespace synapsys::controller {
          * @return Its key, or 0 if none was received.
          */
         uint32_t getChannelKey(const QString& channelId) const {
-            return channelKeys.value(channelId, 0);
+            // A thread's messages are sealed under its channel's key.
+            if (const auto it = channelKeys.constFind(channelId); it != channelKeys.constEnd()) return *it;
+            return channelKeys.value(threadParents_.value(channelId), 0);
+        }
+
+        /** @brief Records which channel a thread belongs to, for its messages to be sealed and opened with that channel's key. */
+        void noteThreadParent(const QString& threadId, const QString& channelId) {
+            // Only under a channel whose key is here, and never in a channel's place.
+            if (!threadId.isEmpty() && threadId != channelId && channelKeys.contains(channelId) && !channelKeys.contains(threadId))
+                threadParents_.insert(threadId, channelId);
         }
 
         /**
@@ -108,7 +118,7 @@ namespace synapsys::controller {
          * @return true if it arrived with the channel tree.
          */
         bool hasChannelKey(const QString& channelId) const {
-            return channelKeys.contains(channelId);
+            return channelKeys.contains(channelId) || channelKeys.contains(threadParents_.value(channelId));
         }
 
         /**
@@ -256,11 +266,29 @@ namespace synapsys::controller {
         void pinChanged(const QString& channelId, const QString& messageId, bool pinned, quint64 by, const QDateTime& at);
 
         /**
-         * @brief A channel's pinned messages arrived.
+         * @brief A page of a channel's pinned messages arrived.
          * @param channelId The channel.
          * @param messages The messages, decrypted, newest pin first.
+         * @param more Whether there are more after these.
+         * @param total How many are pinned, said with the first page; -1 with a later one.
+         * @param first Whether it is the first page.
          */
-        void pinsReceived(const QString& channelId, const QList<Message>& messages);
+        void pinsReceived(const QString& channelId, const QList<Message>& messages, bool more, int total, bool first);
+
+        /** @brief A thread was started, by this account. */
+        void threadCreated(const synapsys::model::Thread& thread);
+
+        /** @brief A page of a channel's threads arrived; @p offset is -1 for threads asked for by id. */
+        void threadsListed(const QString& channelId, int offset, const QVector<synapsys::model::Thread>& threads, bool more);
+
+        /** @brief A thread as it stands now: @p op is "created", "updated" or "renamed". */
+        void threadChanged(const synapsys::model::Thread& thread, const QString& op);
+
+        /** @brief A thread is gone, with everything said in it. */
+        void threadDeleted(const QString& threadId, const QString& channelId);
+
+        /** @brief A thread request was refused; @p error says why, translated. */
+        void threadRefused(const QString& error);
 
         /**
          * @brief The server's settings arrived, for an administrator to change.
@@ -965,6 +993,9 @@ namespace synapsys::controller {
 
         /** @brief Per-channel obfuscation keys, received at login. */
         QHash<QString, uint32_t> channelKeys;
+
+        /** @brief The channel of each thread known; see noteThreadParent(). */
+        QHash<QString, QString> threadParents_;
 
         /**
          * @brief The roster as it arrived, before avatars were pasted back in.

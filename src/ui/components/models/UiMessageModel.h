@@ -71,7 +71,9 @@ public:
         PinnedRole,                         ///< Whether it is pinned.
         NoticeTargetRole,                   ///< For the notice of a pin, the message pinned; empty otherwise.
         ReactionsRole,                      ///< Its reactions, as a QVector<model::Reaction>.
-        StickerRole                         ///< The server sticker it is, as its id; 0 for any other message.
+        StickerRole,                        ///< The server sticker it is, as its id; 0 for any other message.
+        ThreadIdRole,                       ///< The thread started from it; empty for none.
+        ThreadChipRole                      ///< Changes when what its thread's chip says does: for repainting, no data of its own.
     };
 
     /**
@@ -159,6 +161,15 @@ public:
      * @param roles Role ids.
      */
     void setOwnRoles(const QVector<quint64>& roles);
+
+    /**
+     * @brief Takes who is who from @p source, now and whenever it changes there.
+     *
+     * Names, roles, avatars, channel names and the logged-in account: what a
+     * second list of messages, such as a thread's, needs to show them as the
+     * channel's list does. The avatars it takes are not saved again.
+     */
+    void followContextOf(UiMessageModel* source);
 
     /**
      * @brief The name to show for an account in a mention.
@@ -346,6 +357,12 @@ public:
      */
     void setPinned(const QString& messageId, const QDateTime& at, quint64 by);
 
+    /** @brief Marks a message as where a thread started, or as starting none; and its row grows or shrinks by the chip. */
+    void setThreadOf(const QString& messageId, const QString& threadId);
+
+    /** @brief Redraws the rows of the messages threads started from: a thread's name, count or activity changed. */
+    void refreshThreadChips();
+
     /**
      * @brief Adds or takes back one person's reaction to a loaded message.
      * @return Whether anything changed.
@@ -367,6 +384,9 @@ public:
 signals:
     /** @brief The "new messages" line was placed, moved or taken away. */
     void newMessagesLineChanged();
+
+    /** @brief Who is who changed: names, roles, avatars, channel names or the logged-in account. */
+    void contextChanged();
 
 
 private:
@@ -479,6 +499,9 @@ private:
 
     /** @brief Whether a member list has arrived, so an id missing from it is a deleted account. */
     bool rosterKnown_ = false;
+
+    /** @brief Whether avatars it learns are saved; not for one that follows another, which saves them. */
+    bool savesAvatars_ = true;
 
     /** @brief See setNewMessagesLine(). */
     QString newMessagesId_;

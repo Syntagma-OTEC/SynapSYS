@@ -294,6 +294,16 @@ void SearchController::onAnswer(const QJsonObject& answer) {
         return;
     }
 
+    // The threads results are in, each under a channel the results' own say.
+    if (!appending_) resultThreads_.clear();
+    const QJsonObject threads = answer.value("threads").toObject();
+    for (auto it = threads.constBegin(); it != threads.constEnd() && resultThreads_.size() < 1000; ++it) {
+        const model::Thread t = model::Thread::fromJson(it.value().toObject());
+        if (t.id == 0 || t.channelId == 0 || QString::number(t.id) != it.key() || t.id == t.channelId) continue;
+        if (session_->channelPermissions(t.channelId) == 0 || session_->threadParent(t.channelId) != 0) continue;
+        resultThreads_.insert(it.key(), t);
+    }
+
     UiMessageModel* model = uiController_->getMessageModel();
     QVector<SearchPanel::Result> results;
     for (const QJsonValue& v : answer.value("messages").toArray()) {
@@ -303,8 +313,12 @@ void SearchController::onAnswer(const QJsonObject& answer) {
             [model](quint64 id) { return model->nameForChannelId(id); },
             [model](quint64 id) { return model->nameForRoleId(id); });
         const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
-        results.append({ m.id(), m.channelId(), model->nameForChannelId(m.channelId().toULongLong()), author,
-                         m.timestamp(), excerpt });
+        // In a thread: its channel, and the thread's name after it.
+        const auto thread = resultThreads_.constFind(m.channelId());
+        const QString where = thread == resultThreads_.constEnd()
+            ? model->nameForChannelId(m.channelId().toULongLong())
+            : text("label.searchInThread").arg(model->nameForChannelId(thread->channelId), thread->name);
+        results.append({ m.id(), m.channelId(), where, author, m.timestamp(), excerpt });
     }
     panel_->setResults(results, static_cast<qint64>(answer.value("total").toDouble()), answer.value("more").toBool(),
                        appending_, search::terms(query_.text));
@@ -405,6 +419,8 @@ void SearchController::activate(int index) {
     if (index < 0 || index >= panel_->results().size()) return;
     const SearchPanel::Result& r = panel_->results().at(index);
     if (r.channelId.isEmpty()) channelController_->jumpToMessage(r.messageId);
+    else if (const auto thread = resultThreads_.constFind(r.channelId); thread != resultThreads_.constEnd())
+        emit threadMessageRequested(*thread, r.messageId);
     else channelController_->openMessage(r.channelId, r.messageId);
 }
 

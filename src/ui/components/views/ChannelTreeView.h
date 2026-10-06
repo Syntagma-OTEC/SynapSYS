@@ -43,6 +43,12 @@ public:
     void setActiveChannelId(quint64 channelId);
 
     /**
+     * @brief Marks the thread that is open, beside its channel.
+     * @param threadId The open thread; 0 for none.
+     */
+    void setActiveThreadId(quint64 threadId);
+
+    /**
      * @brief Marks the current row instead, category or channel.
      *
      * For a tree whose current row is what the page beside it edits.
@@ -71,6 +77,9 @@ private:
 
     /** @brief See setActiveChannelId(). */
     quint64 activeChannelId_ = 0;
+
+    /** @brief See setActiveThreadId(). */
+    quint64 activeThreadId_ = 0;
 
     /** @brief See setHighlightsCurrent(). */
     bool highlightsCurrent_ = false;

@@ -56,6 +56,9 @@ public:
     /** @return The height of the name, and of the message under it when there is one, with the panel's padding. */
     QSize sizeHint() const override;
 
+    /** @return Its height with the name alone: what the bars across the top from it keep to. */
+    static int lineHeight();
+
 signals:
     /** @brief The message came or went, and with it the header's height. */
     void heightChanged();

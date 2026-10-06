@@ -173,6 +173,8 @@ void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) 
 void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     if (!store_) return;
     const QString channelId = message.channelId();
+    // A thread's messages are read in the thread, not counted against its channel.
+    if (session_->threadParent(channelId.toULongLong()) != 0) return;
     const quint64 me = static_cast<quint64>(session_->user().userId());
 
     // Writing in a channel is reading it.

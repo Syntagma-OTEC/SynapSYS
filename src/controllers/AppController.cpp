@@ -1,4 +1,6 @@
 #include "AppController.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/utils/ExpressionCatalog.h"
 
 #include "src/session/ClientSession.h"
@@ -77,9 +79,30 @@ AppController::AppController(
     gifService_ = new network::GifService(socketManager, this);
 
     // Last: needs ChannelController and DmMessageController to dispatch to.
-    composerController_ = new ComposerController(ui, uiController, socketManager, session_, prompts,
+    ComposerController::Target channelComposer;
+    channelComposer.input = ui->inputMessage;
+    channelComposer.view = ui->listMessages;
+    channelComposer.model = uiController->getMessageModel();
+    channelComposer.channel = [this] { return session_->currentChannelId(); };
+    channelComposer.main = true;
+    composerController_ = new ComposerController(channelComposer, uiController, socketManager, session_, prompts,
                                                    channelController_, dmMessageController_,
                                                    attachmentTransfer_, gifService_, this);
+
+    // The open thread, beside its channel, with a composer of its own.
+    threadController_ = new ThreadController(uiController->chatPage(), uiController, messageController, socketManager,
+                                             session_, channelController_, prompts, this);
+    ComposerController::Target threadComposer;
+    threadComposer.input = uiController->chatPage()->threadPanel()->input();
+    threadComposer.view = uiController->chatPage()->threadPanel()->view();
+    threadComposer.model = threadController_->model();
+    threadComposer.channel = [this] { return threadController_->openThreadId(); };
+    threadComposer.main = false;
+    threadComposer_ = new ComposerController(threadComposer, uiController, socketManager, session_, prompts,
+                                             channelController_, dmMessageController_,
+                                             attachmentTransfer_, gifService_, this);
+    threadController_->setComposer(threadComposer_);
+    composerController_->setThreadStarter([this] { threadController_->startNew(); });
 }
 
 // --- Wiring ---
@@ -155,6 +178,8 @@ void AppController::connectSignals() {
             gifService_, &network::GifService::handleFrame);
     connect(messageController, &MessageController::attachmentLimitReceived,
             composerController_, &ComposerController::setMaxFileBytes);
+    connect(messageController, &MessageController::attachmentLimitReceived,
+            threadComposer_, &ComposerController::setMaxFileBytes);
     connect(messageController, &MessageController::gifSearchAvailable,
             gifService_, &network::GifService::setAvailable);
     connect(socketManager, &SocketManager::reconnecting, attachmentTransfer_,
@@ -163,6 +188,7 @@ void AppController::connectSignals() {
         synapsys::utils::AttachmentImages::instance().retryTransient();
         synapsys::utils::AttachmentFiles::instance().retryTransient();
         composerController_->retryAttachments();
+        threadComposer_->retryAttachments();
     });
     // DM images and files live on disk per account, which is known once its identity is.
     connect(dmIdentityController_, &DmIdentityController::identityReady, this, [this] {
@@ -304,6 +330,12 @@ void AppController::connectSignals() {
     reactionController_ = new ReactionController(mainWindow, uiController, messageController, socketManager, session_,
                                                  dmMessageController_, prompts_, this);
     reactionController_->connectSignals();
+    threadController_->connectSignals();
+    connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
+    // Reactions in the thread go the same way as in its channel.
+    auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());
+    connect(threadDelegate, &UiMessageDelegate::reactionToggled, reactionController_, &ReactionController::toggle);
+    connect(threadDelegate, &UiMessageDelegate::reactionPickerRequested, reactionController_, &ReactionController::openPicker);
 
     // The server's emoji and stickers: the list from the server, the pictures
     // fetched by hash like avatars and kept the same way.
@@ -317,6 +349,7 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::imagesStored, &expressions, &synapsys::utils::ExpressionCatalog::picturesStored);
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
     composerController_->connectSignals();
+    threadComposer_->connectSignals();
 
     dmIdentityController_->connectSignals();
     dmSessionController_->connectSignals();
@@ -331,6 +364,7 @@ void AppController::connectSignals() {
 
 void AppController::disconnectFromServer() {
     composerController_->resetComposerMode();
+    threadComposer_->resetComposerMode();
     // A deletion asked for on this connection is not answered on the next.
     accountDeletionAsked_ = false;
     ownerWelcomeDue_ = false;

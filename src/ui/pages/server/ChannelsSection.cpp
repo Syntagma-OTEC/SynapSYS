@@ -141,12 +141,14 @@ void ChannelsSection::copyModelStructure(const QStandardItemModel *src, QStandar
     }
 }
 
-QStandardItem* ChannelsSection::deepClone(const QStandardItem *src) const {
+QStandardItem* ChannelsSection::deepClone(const QStandardItem *src, int depth) const {
     if (!src) return nullptr;
     auto *clone = src->clone();
+    // Categories and their channels; a channel's threads are not edited here.
+    if (depth >= 1) return clone;
     for (int i = 0; i < src->rowCount(); ++i) {
         if (auto *child = src->child(i)) {
-            clone->appendRow(deepClone(child));
+            clone->appendRow(deepClone(child, depth + 1));
         }
     }
     return clone;

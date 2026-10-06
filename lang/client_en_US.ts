@@ -169,6 +169,10 @@ New Identity: %3</translation>
             <source>messageBox.vaultOfAnotherServer.body</source>
             <translation>This device keeps the direct messages of an account with this id for another server, so they were not opened here. If you did not expect this, this server may be passing itself off as that account. Direct messages stay off for this login.</translation>
         </message>
+        <message>
+            <source>placeholder.threadInput.text</source>
+            <translation>Reply in the thread...</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -1489,8 +1493,20 @@ You will be shown the new codes once. Continue?</translation>
             <translation>This account is logged in on too many devices. Log out on one of them and try again.</translation>
         </message>
         <message>
-            <source>messageBox.pinLimit.error</source>
-            <translation>There are already %1 pinned messages here. Unpin one first.</translation>
+            <source>messageBox.threadExists.error</source>
+            <translation>A thread was already started from this message.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadLimit.error</source>
+            <translation>This channel has as many threads as it can hold. Delete one before starting another.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadNotFound.error</source>
+            <translation>That thread no longer exists.</translation>
+        </message>
+        <message>
+            <source>messageBox.messageNotFound.error</source>
+            <translation>That message no longer exists.</translation>
         </message>
     </context>
     <context>
@@ -2006,6 +2022,14 @@ Open it in your mail app?</translation>
             <source>contextAction.addReaction.text</source>
             <translation>Add Reaction</translation>
         </message>
+        <message>
+            <source>contextAction.createThread.text</source>
+            <translation>Create thread</translation>
+        </message>
+        <message>
+            <source>contextAction.openThread.text</source>
+            <translation>Open thread</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2164,6 +2188,14 @@ Open it in your mail app?</translation>
         <message>
             <source>label.stickerGone</source>
             <translation>The sticker “%1” is no longer on this server.</translation>
+        </message>
+        <message>
+            <source>label.threadChipMessages</source>
+            <translation>%1 messages</translation>
+        </message>
+        <message>
+            <source>label.threadChipUnknown</source>
+            <translation>Thread</translation>
         </message>
     </context>
     <context>
@@ -2907,6 +2939,14 @@ Open it in your mail app?</translation>
             <source>label.fetchingLinkPreview</source>
             <translation>Fetching preview…</translation>
         </message>
+        <message>
+            <source>menu.uploadFile</source>
+            <translation>Upload a file</translation>
+        </message>
+        <message>
+            <source>menu.startThread</source>
+            <translation>Start a thread</translation>
+        </message>
     </context>
     <context>
         <name>DeleteAccountDialog</name>
@@ -3573,6 +3613,18 @@ Open it in your mail app?</translation>
             <source>audit.type.streaming</source>
             <translation>Streaming</translation>
         </message>
+        <message>
+            <source>audit.thread.rename</source>
+            <translation>%1 renamed a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.delete</source>
+            <translation>%1 deleted a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.thread</source>
+            <translation>Thread: %1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -3747,16 +3799,32 @@ Open it in your mail app?</translation>
             <translation>Loading…</translation>
         </message>
         <message>
-            <source>label.pinsCount</source>
-            <translation>%1 of %2</translation>
-        </message>
-        <message>
             <source>label.noPinsTitle</source>
             <translation>Nothing pinned yet</translation>
         </message>
         <message>
             <source>label.noPinsHint</source>
             <translation>Point at a message and click its pin, or right-click it.</translation>
+        </message>
+        <message>
+            <source>placeholder.searchPins</source>
+            <translation>Search pinned messages</translation>
+        </message>
+        <message>
+            <source>label.pinsTotal</source>
+            <translation>%1 pinned</translation>
+        </message>
+        <message>
+            <source>label.pinsFound</source>
+            <translation>%1 found</translation>
+        </message>
+        <message>
+            <source>label.pinsNoMatchTitle</source>
+            <translation>Nothing pinned matches</translation>
+        </message>
+        <message>
+            <source>label.pinsNoMatchHint</source>
+            <translation>Try other words.</translation>
         </message>
     </context>
     <context>
@@ -3769,20 +3837,16 @@ Open it in your mail app?</translation>
             <source>tooltip.search</source>
             <translation>Search</translation>
         </message>
+        <message>
+            <source>tooltip.threads</source>
+            <translation>Threads</translation>
+        </message>
     </context>
     <context>
         <name>LimitsSection</name>
         <message>
             <source>label.limitsIntro</source>
             <translation>Limits this server keeps. A change takes effect at once and stays after a restart; the default is what the server&apos;s .env says.</translation>
-        </message>
-        <message>
-            <source>label.limitMaxPins</source>
-            <translation>Pinned messages per channel</translation>
-        </message>
-        <message>
-            <source>label.limitMaxPinsHelp</source>
-            <translation>How many messages each channel can have pinned at once. Direct conversations follow the same limit.</translation>
         </message>
         <message>
             <source>label.limitDefault</source>
@@ -3936,6 +4000,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.searchFailed</source>
             <translation>The search did not go through. Try again.</translation>
+        </message>
+        <message>
+            <source>label.searchInThread</source>
+            <translation>%1 › %2</translation>
         </message>
     </context>
     <context>
@@ -4160,6 +4228,99 @@ Open it in your mail app?</translation>
         <message>
             <source>label.typeStreamingDescription</source>
             <translation>A placeholder until streaming arrives</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadPanel</name>
+        <message>
+            <source>label.threadIn</source>
+            <translation>Thread in #%1</translation>
+        </message>
+        <message>
+            <source>label.threadFollowers</source>
+            <translation>%1 following</translation>
+        </message>
+        <message>
+            <source>tooltip.threadMenu</source>
+            <translation>Thread options</translation>
+        </message>
+        <message>
+            <source>tooltip.closeThread</source>
+            <translation>Close thread</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadListPopup</name>
+        <message>
+            <source>label.threads</source>
+            <translation>Threads</translation>
+        </message>
+        <message>
+            <source>button.newThread</source>
+            <translation>New thread</translation>
+        </message>
+        <message>
+            <source>label.threadFollowing</source>
+            <translation>Following</translation>
+        </message>
+        <message>
+            <source>label.threadSummary</source>
+            <translation>%1 messages · %2</translation>
+        </message>
+        <message>
+            <source>label.threadsLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.noThreadsTitle</source>
+            <translation>No threads here yet</translation>
+        </message>
+        <message>
+            <source>label.noThreadsHint</source>
+            <translation>Start one with New thread, or from a message: right-click it.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadController</name>
+        <message>
+            <source>messageBox.threadFailed.title</source>
+            <translation>Thread</translation>
+        </message>
+        <message>
+            <source>label.startThreadTitle</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>label.threadNameLabel</source>
+            <translation>Thread name</translation>
+        </message>
+        <message>
+            <source>label.renameThreadTitle</source>
+            <translation>Rename thread</translation>
+        </message>
+        <message>
+            <source>label.deleteThreadTitle</source>
+            <translation>Delete thread</translation>
+        </message>
+        <message>
+            <source>label.deleteThreadBody</source>
+            <translation>Delete the thread “%1” and everything said in it? This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>menu.followThread</source>
+            <translation>Follow</translation>
+        </message>
+        <message>
+            <source>menu.unfollowThread</source>
+            <translation>Unfollow</translation>
+        </message>
+        <message>
+            <source>menu.renameThread</source>
+            <translation>Rename…</translation>
+        </message>
+        <message>
+            <source>menu.deleteThread</source>
+            <translation>Delete thread</translation>
         </message>
     </context>
 </TS>

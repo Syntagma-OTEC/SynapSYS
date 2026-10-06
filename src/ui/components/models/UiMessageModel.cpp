@@ -85,6 +85,7 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) 
     const bool changed = !rosterKnown_ || names != currentNameByUserId_;
     currentNameByUserId_ = names;
     rosterKnown_ = true;
+    if (changed) emit contextChanged();
 
     if (!changed || rowCount() == 0) return;
 
@@ -98,11 +99,13 @@ void UiMessageModel::setUserRoles(const QHash<quint64, QVector<quint64>>& rolesB
     if (rolesByUserId_ == rolesByUserId) return;
     rolesByUserId_ = rolesByUserId;
     if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
+    emit contextChanged();
 }
 
 void UiMessageModel::setRoles(const QVector<synapsys::model::RoleDef>& roles) {
     roles_ = roles;
     if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
+    emit contextChanged();
 }
 
 QColor UiMessageModel::authorColor(quint64 userId) const {
@@ -126,6 +129,7 @@ void UiMessageModel::setOwnUserId(quint64 userId) {
     markupCache_.clear();
     if (rowCount() > 0)
         emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
+    emit contextChanged();
 }
 
 void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
@@ -134,6 +138,26 @@ void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
     markupCache_.clear();
     if (rowCount() > 0)
         emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
+    emit contextChanged();
+}
+
+void UiMessageModel::followContextOf(UiMessageModel* source) {
+    if (!source || source == this) return;
+    savesAvatars_ = false;
+    auto take = [this, source] {
+        QMap<QString, QString> avatars;
+        for (auto it = source->profilePictureCache.constBegin(); it != source->profilePictureCache.constEnd(); ++it)
+            avatars.insert(it.key(), it.value());
+        setProfilePictureCache(avatars);
+        if (source->rosterKnown_) setUserNames(source->currentNameByUserId_);
+        setUserRoles(source->rolesByUserId_);
+        setRoles(source->roles_);
+        setChannelNames(source->channelNames_);
+        setOwnUserId(source->ownUserId_);
+        setOwnRoles(source->ownRoles_);
+    };
+    take();
+    connect(source, &UiMessageModel::contextChanged, this, take);
 }
 
 QString UiMessageModel::nameForUserId(quint64 userId) const {
@@ -218,6 +242,7 @@ void UiMessageModel::setChannelNames(const QHash<QString, QString>& namesById) {
     if (channelNames_ == namesById) return;
     channelNames_ = namesById;
     notifyReplyPreviewsChanged();
+    emit contextChanged();
 }
 
 QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& replyChannelId) const {
@@ -331,8 +356,9 @@ void UiMessageModel::setProfilePictureCache(const QMap<QString, QString>& cache)
 
     if (!changed) return; // avoid a disk write + full-model dataChanged for a no-op update
 
-    scheduleProfilePictureCacheSave();
+    if (savesAvatars_) scheduleProfilePictureCacheSave();
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
+    emit contextChanged();
 }
 
 QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
@@ -351,6 +377,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case DividerRole: return isDivider(msg);
     case PinnedRole: return msg.pinned();
     case ReactionsRole: return QVariant::fromValue(msg.reactions());
+    case ThreadIdRole: return msg.threadId();
     case StickerRole: {
         const auto m = synapsys::model::expressions::stickerTokenPattern().match(synapsys::utils::MessageMarkup::body(msg.content()));
         return m.hasMatch() ? m.captured(1).toULongLong() : 0ull;
@@ -603,6 +630,19 @@ void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, qu
     m_messages[row].setPinned(at, by);
     const QModelIndex at_ = index(row);
     emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
+}
+
+void UiMessageModel::setThreadOf(const QString& messageId, const QString& threadId) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || m_messages[row].threadId() == threadId) return;
+    m_messages[row].setThreadId(threadId);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ThreadIdRole});
+}
+
+void UiMessageModel::refreshThreadChips() {
+    for (int row = 0; row < m_messages.size(); ++row)
+        if (!m_messages[row].threadId().isEmpty()) emit dataChanged(index(row), index(row), {ThreadChipRole});
 }
 
 bool UiMessageModel::setReaction(const QString& messageId, const QString& key, quint64 userId, bool on) {

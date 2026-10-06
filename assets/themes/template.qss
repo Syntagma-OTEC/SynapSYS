@@ -708,6 +708,14 @@ QScrollBar::sub-line {
     background: none;
 }
 
+/* The line that scrolls back sits in the bar's top corner, where an empty
+   box is the null rectangle: Qt takes that for no rule and draws the
+   platform's arrow. A pixel of nothing instead. */
+QScrollBar::sub-line {
+    width: 1px;
+    height: 1px;
+}
+
 QScrollBar::add-page,
 QScrollBar::sub-page {
     background: none;
@@ -883,7 +891,8 @@ QWidget#gifPicker {
 
 QLineEdit#emojiSearchEdit,
 QLineEdit#gifSearchEdit,
-QLineEdit#searchPanelField {
+QLineEdit#searchPanelField,
+QLineEdit#pinsPanelSearch {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -892,7 +901,8 @@ QLineEdit#searchPanelField {
 
 QLineEdit#emojiSearchEdit:focus,
 QLineEdit#gifSearchEdit:focus,
-QLineEdit#searchPanelField:focus {
+QLineEdit#searchPanelField:focus,
+QLineEdit#pinsPanelSearch:focus {
     border: 2px solid @accent@;
     background-color: @bg-elevated@;
     padding: 5px 9px;
@@ -1095,10 +1105,29 @@ QWidget#sidebarSwitch,
 QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
-QWidget#searchPanel {
+QWidget#searchPanel,
+QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* The open thread shows the page behind it, like the middle does: its header, list and composer are its panels. */
+QWidget#threadPanel {
+    background: transparent;
+}
+
+QPushButton#threadListNew {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-weight: 600;
+}
+
+QPushButton#threadListNew:hover {
+    background-color: @accent-hover@;
 }
 
 

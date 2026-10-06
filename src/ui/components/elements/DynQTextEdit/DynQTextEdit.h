@@ -137,6 +137,9 @@ public:
      */
     void setAttachmentsEnabled(bool enabled);
 
+    /** @return The attach button, what a menu of its own hangs from. */
+    QWidget* attachButton() const;
+
     /**
      * @brief Puts text in that was not typed, such as a draft coming back.
      * @param text The text, as plain text.

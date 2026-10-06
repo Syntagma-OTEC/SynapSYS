@@ -7,7 +7,10 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
+#include <QScrollBar>
+#include <QTimer>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -151,6 +154,23 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     head->addWidget(count_, 0, Qt::AlignVCenter);
     column->addLayout(head);
 
+    // Words among the pins, looked for once the typing pauses.
+    search_ = new QLineEdit(this);
+    search_->setObjectName(QStringLiteral("pinsPanelSearch"));
+    search_->setPlaceholderText(QCoreApplication::translate("PinsPanel", "placeholder.searchPins"));
+    search_->setClearButtonEnabled(true);
+    search_->setMaxLength(200);
+    auto* searchRow = new QHBoxLayout;
+    searchRow->setContentsMargins(8, 0, 8, 0);
+    searchRow->addWidget(search_);
+    column->addLayout(searchRow);
+    searchPause_ = new QTimer(this);
+    searchPause_->setSingleShot(true);
+    searchPause_->setInterval(350);
+    connect(search_, &QLineEdit::textEdited, searchPause_, qOverload<>(&QTimer::start));
+    connect(search_, &QLineEdit::returnPressed, this, [this] { searchPause_->stop(); emit searchChanged(searchText()); });
+    connect(searchPause_, &QTimer::timeout, this, [this] { emit searchChanged(searchText()); });
+
     // Read from the left like everything else on the card: what is (not)
     // here, and under it, muted, how to change that.
     empty_ = new QWidget(this);
@@ -182,16 +202,36 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     list_->setFocusPolicy(Qt::NoFocus);
     list_->setUniformItemSizes(true);
     list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    // Rows fit the card's width; nothing to scroll across to.
+    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list_->setItemDelegate(new PinRowDelegate(this));
     // On the card, not in boxes of their own: the theme frames lists and some labels.
     setStyleSheet(QStringLiteral("#pinsPanel QLabel, #pinsPanelEmpty { background: transparent; border: none; }"
                                  "#pinsPanelList { background: transparent; border: none; }"));
     column->addWidget(list_, 1);
+    // The next page once the end is near, one at a time.
+    connect(list_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
+        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - kRowHeight) return;
+        loadingMore_ = true;
+        emit moreWanted();
+    });
     setLoading();
+}
+
+QString PinsPanel::searchText() const {
+    return search_->text().trimmed();
+}
+
+void PinsPanel::clearSearch() {
+    searchPause_->stop();
+    search_->clear();
 }
 
 void PinsPanel::setLoading() {
     pins_.clear();
+    more_ = false;
+    loadingMore_ = false;
+    total_ = -1;
     list_->clear();
     list_->hide();
     count_->clear();
@@ -201,18 +241,42 @@ void PinsPanel::setLoading() {
     adjustSize();
 }
 
-void PinsPanel::setPins(const QVector<Entry>& pins, int max, bool mayUnpin) {
+void PinsPanel::setPins(const QVector<Entry>& pins, int total, bool more, bool mayUnpin) {
     pins_ = pins;
+    total_ = total;
     mayUnpin_ = mayUnpin;
+    more_ = more;
+    loadingMore_ = false;
     list_->clear();
     for (int i = 0; i < pins_.size(); ++i) list_->addItem(QString());
-    count_->setText(QCoreApplication::translate("PinsPanel", "label.pinsCount").arg(pins_.size()).arg(max));
-    emptyTitle_->setText(QCoreApplication::translate("PinsPanel", "label.noPinsTitle"));
-    emptyHint_->setText(QCoreApplication::translate("PinsPanel", "label.noPinsHint"));
+    refresh();
+}
+
+void PinsPanel::appendPins(const QVector<Entry>& pins, bool more) {
+    more_ = more;
+    loadingMore_ = false;
+    for (const Entry& e : pins) {
+        pins_.append(e);
+        list_->addItem(QString());
+    }
+    refresh();
+}
+
+void PinsPanel::refresh() {
+    const bool searching = !searchText().isEmpty();
+    const int count = total_ >= 0 ? total_ : int(pins_.size());
+    count_->setText(QCoreApplication::translate("PinsPanel", searching ? "label.pinsFound" : "label.pinsTotal").arg(count));
+    if (searching) {
+        emptyTitle_->setText(QCoreApplication::translate("PinsPanel", "label.pinsNoMatchTitle"));
+        emptyHint_->setText(QCoreApplication::translate("PinsPanel", "label.pinsNoMatchHint"));
+    } else {
+        emptyTitle_->setText(QCoreApplication::translate("PinsPanel", "label.noPinsTitle"));
+        emptyHint_->setText(QCoreApplication::translate("PinsPanel", "label.noPinsHint"));
+    }
     emptyHint_->show();
     empty_->setVisible(pins_.isEmpty());
     list_->setVisible(!pins_.isEmpty());
-    // As tall as its rows, up to eight of them.
+    // As tall as its rows, up to eight of them; the rest scroll.
     list_->setFixedHeight(std::min<int>(int(pins_.size()), 8) * kRowHeight + 2);
     adjustSize();
 }

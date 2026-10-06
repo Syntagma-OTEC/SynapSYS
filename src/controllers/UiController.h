@@ -46,8 +46,11 @@ QT_END_NAMESPACE
 class ChatPage;
 class LoginPage;
 
+class DynQTextEdit;
 class EmojiPicker;
 class SelfPanel;
+class UiMessageModel;
+class UiMessageView;
 class ServerHeader;
 class ServerSettingsPage;
 class SidebarSwitch;
@@ -166,6 +169,20 @@ namespace synapsys::controller {
 
         /** @brief Heads @p picker's server emoji with the connected server, now and whenever it changes. */
         void followServerIdentity(EmojiPicker* picker);
+
+        /**
+         * @brief Makes a list of messages behave as the channel's does: drawn, hovered, clicked and right-clicked the same way.
+         * @param view The list.
+         * @param model What it shows.
+         * @param composer Where its replies are written; whether it is enabled says whether one may reply.
+         * @param channel The channel whose permissions hold in it, as it is now.
+         * @param main Whether it is the channel's own list, which alone pins and selects several messages.
+         */
+        void bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
+                             std::function<quint64()> channel, bool main = false);
+
+        /** @return The composer the emoji picker was last opened from, where what it picks goes. */
+        DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
 
         /**
          * @brief The server applied a channel batch; the open settings page takes its new ids.
@@ -308,6 +325,12 @@ namespace synapsys::controller {
          * @param index The message to reply to.
          */
         void replyMessageRequested(const QModelIndex& index);
+
+        /** @brief A thread is to start from a channel's message. */
+        void threadCreateRequested(const QModelIndex& index);
+
+        /** @brief A thread is to be opened, by its id. */
+        void threadOpenRequested(const QString& threadId);
 
         /**
          * @brief The user asked to delete a message.
@@ -493,6 +516,21 @@ namespace synapsys::controller {
         /** @brief True while the message view shows selection checkboxes. */
         bool bulkModeActive_ = false;
 
+        /** @brief A list of messages as bindMessageList() was given it. */
+        struct MessageList {
+            UiMessageView*           view = nullptr;
+            UiMessageModel*          model = nullptr;
+            DynQTextEdit*            composer = nullptr;
+            std::function<quint64()> channel;
+            bool                     main = false;
+        };
+
+        /** @return The list whose view or model @p viewOrModel is; null for none. */
+        const MessageList* listFor(const QObject* viewOrModel) const;
+
+        /** @brief Every list of messages bound, the channel's first. */
+        QVector<MessageList> lists_;
+
         /** @brief Messages ticked in multi-select mode. */
         QSet<QString> bulkSelectedIds_;
 
@@ -509,10 +547,12 @@ namespace synapsys::controller {
         void handleEmojiButton(QWidget* anchor);
 
         /**
-         * @brief Opens the message view's context menu.
+         * @brief Opens a message list's context menu.
+         * @param view The list.
          * @param pos Where the menu was asked for, in view coordinates.
          */
-        void onMessageContextMenu(const QPoint& pos);
+        void onMessageContextMenu(UiMessageView* view, const QPoint& pos);
+
 
         /**
          * @brief Stars a GIF from a message, or unstars it if it already is.
