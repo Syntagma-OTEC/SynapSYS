@@ -179,9 +179,13 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     QStringList allowed;
     for (const model::RoleDef& role : session_->roles())
         if (ids.contains(role.id) && role.id != model::kEveryoneRoleId) allowed << role.name;
-    if (ids.contains(model::kEveryoneRoleId)) section->addWidget(plainLabel(text("label.everyoneCanPost"), "sidePanelText", panel_));
-    else if (allowed.isEmpty()) section->addWidget(plainLabel(text("label.nobodyCanPost"), "sidePanelMuted", panel_));
-    else for (const QString& name : std::as_const(allowed)) section->addWidget(plainLabel(name, "sidePanelText", panel_));
+    if (ids.contains(model::kEveryoneRoleId)) {
+        section->addWidget(plainLabel(text("label.everyoneCanPost"), "sidePanelText", panel_));
+    } else {
+        section->addWidget(allowed.isEmpty() ? plainLabel(text("label.nobodyCanPost"), "sidePanelMuted", panel_)
+                                             : plainLabel(allowed.join(QStringLiteral(", ")), "sidePanelText", panel_));
+        section->addWidget(plainLabel(text("label.othersReadAndComment"), "sidePanelMuted", panel_));
+    }
 
     // How this device tells of new posts here.
     QVBoxLayout* notify = panel_->addSection(text("label.postNotifications"));
@@ -194,6 +198,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
         QSettings().setValue(notifyKey(QString::number(channel)), choice->currentData().toString());
     });
     notify->addWidget(choice);
+    notify->addWidget(plainLabel(text("label.notifyHint"), "sidePanelMuted", panel_));
 
     // The months there are posts in, the newest first; each opens at its first post.
     QVBoxLayout* archive = panel_->addSection(text("label.postArchive"));

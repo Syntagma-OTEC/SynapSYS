@@ -2343,7 +2343,11 @@ Open it in your mail app?</translation>
         </message>
         <message>
             <source>label.postComments</source>
-            <translation>Comments: %1</translation>
+            <translation>%1 comments</translation>
+        </message>
+        <message>
+            <source>label.postOneComment</source>
+            <translation>1 comment</translation>
         </message>
     </context>
     <context>
@@ -4961,7 +4965,7 @@ Open it in your mail app?</translation>
         </message>
         <message>
             <source>label.postNotifications</source>
-            <translation>New posts on this device</translation>
+            <translation>Notifications</translation>
         </message>
         <message>
             <source>label.notifyAll</source>
@@ -4985,7 +4989,15 @@ Open it in your mail app?</translation>
         </message>
         <message>
             <source>label.archiveMonth</source>
-            <translation>%1 (%2)</translation>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.notifyHint</source>
+            <translation>Only for you, on this device.</translation>
+        </message>
+        <message>
+            <source>label.othersReadAndComment</source>
+            <translation>Everyone else reads, reacts and comments.</translation>
         </message>
     </context>
     <context>

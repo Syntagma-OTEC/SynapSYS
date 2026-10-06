@@ -1170,7 +1170,7 @@ QWidget#sidePanelSection {
 QLabel#sidePanelHeading {
     color: @text-muted@;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     background: transparent;
 }
 
@@ -1187,14 +1187,14 @@ QLabel#sidePanelMuted {
 QPushButton#sidePanelLink {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 4px;
     color: @link@;
-    padding: 3px 6px;
+    padding: 2px 0;
     text-align: left;
 }
 
 QPushButton#sidePanelLink:hover {
-    background-color: @hover-surface@;
+    text-decoration: underline;
 }
 
 /* The rules page: a heading, then each rule on a numbered card. */

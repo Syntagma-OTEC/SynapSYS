@@ -2343,7 +2343,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.postComments</source>
-            <translation>Kommentare: %1</translation>
+            <translation>%1 Kommentare</translation>
+        </message>
+        <message>
+            <source>label.postOneComment</source>
+            <translation>1 Kommentar</translation>
         </message>
     </context>
     <context>
@@ -4961,7 +4965,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.postNotifications</source>
-            <translation>Neue Beiträge auf diesem Gerät</translation>
+            <translation>Benachrichtigungen</translation>
         </message>
         <message>
             <source>label.notifyAll</source>
@@ -4985,7 +4989,15 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.archiveMonth</source>
-            <translation>%1 (%2)</translation>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.notifyHint</source>
+            <translation>Nur für dich, auf diesem Gerät.</translation>
+        </message>
+        <message>
+            <source>label.othersReadAndComment</source>
+            <translation>Alle anderen lesen, reagieren und kommentieren.</translation>
         </message>
     </context>
     <context>

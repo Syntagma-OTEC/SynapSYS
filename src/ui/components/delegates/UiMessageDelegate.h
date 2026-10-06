@@ -361,9 +361,10 @@ private:
      * Shared by sizeHint() and paint() so the two cannot disagree.
      *
      * @param rect The row's rectangle.
+     * @param index The row's message: a post's text runs across its card.
      * @return The usable width in pixels.
      */
-    int availableContentWidth(const QRect& rect) const;
+    int availableContentWidth(const QRect& rect, const QModelIndex& index) const;
 
     /**
      * @brief The font one row's content is drawn in.
@@ -717,6 +718,13 @@ private:
     /** @brief The chips as reactionChips() lays them out, in a row on screen. */
     QVector<ReactionChip> reactionChipsOnScreen(const QRect& itemRect, const QModelIndex& index) const;
 
+    /**
+     * @brief Lays out a message's reactions from @p left to @p right, starting at @p top.
+     * @param bottom Receives where the last row ends; @p top for none.
+     */
+    QVector<ReactionChip> placeReactionChips(const QModelIndex& index, const QFont& font, int left, int top, int right,
+                                             int* bottom) const;
+
     /** @brief Where the last of a message's content ends: text, pictures, files and preview. */
     int contentBottom(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
 
@@ -744,13 +752,48 @@ private:
     /** @return Whether a row is an announcement post. */
     static bool isPost(const QModelIndex& index);
 
-    /** @return How tall a post's title and cover are, above its body, at @p width; 0 for anything else. */
-    int postHeaderHeight(const QModelIndex& index, const QFont& font, int width) const;
+    /** @return Whether a row is a post drawn as its card: one that is not deleted. */
+    static bool isPostCard(const QModelIndex& index);
 
-    /** @brief Paints a post's title and cover above its body. */
-    void paintPostHeader(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+    /** @return A post's card in its row, below its bands: inset from the list's sides, a gap above and below. */
+    QRect postCard(const QRect& row) const;
 
-    /** @return Whether a post's body is shown cut short, with "Read all" under it. */
+    /** @brief Where everything on a post's card is, in the row. */
+    struct PostGeometry {
+        QRect card;              ///< The card itself.
+        QRect avatar;            ///< Its author's picture.
+        QPoint name;             ///< The start of the author's name, on its baseline.
+        QPoint date;             ///< The start of when it was posted, on its baseline.
+        QRect title;             ///< Its title; null for none.
+        QRect cover;             ///< Its cover; null for none.
+        QPoint body;             ///< Where its body starts.
+        int bodyHeight = 0;      ///< How much of its body shows, up to its fold.
+        QRect footer;            ///< Its reactions and links.
+        QRect comments;          ///< "N comments", or "Comment".
+        QRect readAll;           ///< "Read all"; null when it is not folded.
+        int reactionsRight = 0;  ///< How far its reactions may run before the links.
+        int bottom = 0;          ///< Where its row ends.
+    };
+
+    /**
+     * @brief Lays out a post's card in @p row.
+     * @param layout Its body's layout; without one, only where the body starts is known.
+     */
+    PostGeometry postGeometry(const QRect& row, const QModelIndex& index, const QFont& font, const CachedLayout* layout) const;
+
+    /** @return What a post's comments link says: "Comment", or how many there are. */
+    QString postCommentsText(const QModelIndex& index) const;
+
+    /** @brief Paints a post as its card: author, title, cover, body, reactions, links. */
+    void paintPost(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief Paints the tint and box of a row while choosing messages. */
+    void paintBulkMark(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief Paints the hover bar on the row or card being pointed at. */
+    void paintActionBar(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @return Whether a post's body is shown cut short, with "Read all" at its card's foot. */
     bool isFolded(const QModelIndex& index, const CachedLayout* layout) const;
 
     /** @return Where a folded post's "Read all" is, in a row on screen; null when it is not folded. */
@@ -845,6 +888,9 @@ private:
      * @return The pill's rectangle.
      */
     QRect actionBarRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @return What the hover bar is placed against: a post's card's top corner, any other row's. */
+    QRect barAnchor(const QRect& itemRect, const QModelIndex& index) const;
 
     /**
      * @brief One action button's slot, counted from the right-hand end.

@@ -3,6 +3,7 @@
 #include "src/theme/WallpaperSurface.h"
 
 #include <QLabel>
+#include <QLocale>
 #include <QScrollArea>
 #include <QVBoxLayout>
 
@@ -41,11 +42,15 @@ QVBoxLayout* SidePanel::addSection(const QString& heading) {
     auto* section = new QWidget(this);
     section->setObjectName(QStringLiteral("sidePanelSection"));
     auto* column = new QVBoxLayout(section);
-    column->setContentsMargins(0, sections_->count() > 1 ? 12 : 0, 0, 0);
-    column->setSpacing(4);
-    auto* title = new QLabel(heading, section);
+    column->setContentsMargins(0, sections_->count() > 1 ? 18 : 0, 0, 0);
+    column->setSpacing(6);
+    // In small capitals, spaced out a little, as headings over a panel's parts are.
+    auto* title = new QLabel(QLocale().toUpper(heading), section);
     title->setObjectName(QStringLiteral("sidePanelHeading"));
     title->setTextFormat(Qt::PlainText);
+    QFont spaced = title->font();
+    spaced.setLetterSpacing(QFont::PercentageSpacing, 104);
+    title->setFont(spaced);
     column->addWidget(title);
     sections_->insertWidget(sections_->count() - 1, section);
     return column;
