@@ -92,6 +92,7 @@ void ReactionController::openPicker(const QModelIndex& index, const QRect& ancho
     if (!picker_) {
         picker_ = new EmojiPicker(window_);
         picker_->setWindowFlags(Qt::Popup);
+        uiController_->followServerIdentity(picker_);
         auto chosen = [this](const QString& key) {
             picker_->hide();
             if (pickingFor_.isValid()) toggle(pickingFor_, key);

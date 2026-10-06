@@ -62,14 +62,20 @@ void AuthController::connectSignals() {
     connect(page_->registerForm(), &RegisterForm::submitted, this, &AuthController::handleRegister);
 
     // A registration waits from the moment it is confirmed until the new
-    // account's details are up, or until it fails, whichever way.
+    // account's details are up; a login from the moment it is asked for until
+    // the chat page has its own wait up, for the channels and members. Either
+    // ends early if it fails, whichever way.
     connect(socketManager_, &network::SocketManager::registrationComplete, this, [this] {
-        QMetaObject::invokeMethod(this, &AuthController::stopRegistering, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, &AuthController::stopWaiting, Qt::QueuedConnection);
     });
-    connect(messageController_, &MessageController::registerFailed, this, &AuthController::stopRegistering);
-    connect(socketManager_, &network::SocketManager::serverUnreachable, this, &AuthController::stopRegistering);
-    connect(socketManager_, &network::SocketManager::serverIdentityChanged, this, &AuthController::stopRegistering);
-    connect(socketManager_, &network::SocketManager::connectionEnded, this, &AuthController::stopRegistering);
+    connect(messageController_, &MessageController::loginSuccessful, this, [this] {
+        QMetaObject::invokeMethod(this, &AuthController::stopWaiting, Qt::QueuedConnection);
+    });
+    connect(messageController_, &MessageController::registerFailed, this, &AuthController::stopWaiting);
+    connect(messageController_, &MessageController::loginFailed, this, &AuthController::stopWaiting);
+    connect(socketManager_, &network::SocketManager::serverUnreachable, this, &AuthController::stopWaiting);
+    connect(socketManager_, &network::SocketManager::serverIdentityChanged, this, &AuthController::stopWaiting);
+    connect(socketManager_, &network::SocketManager::connectionEnded, this, &AuthController::stopWaiting);
 
     connect(page_->recoveryForm(), &RecoveryForm::backupCodeRecoveryRequested,
         this, [this](const QString& accountId,
@@ -172,6 +178,7 @@ void AuthController::handleLogin() {
         username,
         password
     );
+    startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
 }
 
 void AuthController::handleRegister(const QString& username, const QString& password, const QString& inviteCode) {
@@ -201,13 +208,18 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         username, password, inviteCode
     );
 
-    // After the call: starting it ends any connection before this one, which stops the wait.
-    if (!registering_) registering_ = new BusyOverlay(page_);
-    registering_->start(QCoreApplication::translate("AuthController", "label.creatingAccount"), 0, true);
+    startWaiting(QCoreApplication::translate("AuthController", "label.creatingAccount"));
 }
 
-void AuthController::stopRegistering() {
-    if (registering_) registering_->stop();
+void AuthController::startWaiting(const QString& label) {
+    // After the connection is asked for: asking ends any connection before
+    // this one, which stops the wait.
+    if (!waiting_) waiting_ = new BusyOverlay(page_);
+    waiting_->start(label, 0, true);
+}
+
+void AuthController::stopWaiting() {
+    if (waiting_) waiting_->stop();
 }
 
 void AuthController::openRegistration() {
@@ -347,6 +359,7 @@ void AuthController::tryAutoLogin() {
     pendingStorageSecret_ = storageSecret;
 
     socketManager_->connectWithCredential(server.id, server.host, server.port, username, credential);
+    startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
 }
 
 } // namespace synapsys::controller

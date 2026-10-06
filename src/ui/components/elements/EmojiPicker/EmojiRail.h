@@ -1,0 +1,58 @@
+/**
+ * @file EmojiRail.h
+ * @brief The picker's column of categories, down its left side.
+ * @author SashexSRB
+ */
+
+#pragma once
+
+#include <QPixmap>
+#include <QString>
+#include <QVector>
+#include <QWidget>
+
+/**
+ * @class EmojiRail
+ * @brief One icon per section, the one being looked at marked; a click goes to it.
+ */
+class EmojiRail : public QWidget {
+    Q_OBJECT
+public:
+    /** @brief One section's place on the rail. */
+    struct Entry {
+        QPixmap icon;
+        QString tip;
+    };
+
+    explicit EmojiRail(QWidget* parent = nullptr);
+
+    /** @brief Shows these, none marked yet. */
+    void setEntries(QVector<Entry> entries);
+
+    /** @brief Marks @p index as the one being looked at, scrolled into sight; -1 for none. */
+    void setCurrent(int index);
+
+    QSize sizeHint() const override;
+
+signals:
+    /** @brief An entry was clicked. */
+    void chosen(int index);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+    bool event(QEvent* event) override;
+
+private:
+    int entryAt(const QPoint& pos) const;
+    QRect entryRect(int index) const;
+    int maxOffset() const;
+
+    QVector<Entry> entries_;
+    int current_ = -1;
+    int hover_ = -1;
+    int offset_ = 0; ///< Scrolled down by, when they do not all fit.
+};

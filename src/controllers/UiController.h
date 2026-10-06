@@ -164,6 +164,9 @@ namespace synapsys::controller {
          */
         void setServerIdentity(const QString& name, const QString& iconBase64);
 
+        /** @brief Heads @p picker's server emoji with the connected server, now and whenever it changes. */
+        void followServerIdentity(EmojiPicker* picker);
+
         /**
          * @brief The server applied a channel batch; the open settings page takes its new ids.
          * @param mappings Temporary ids to the ones the server gave them.
@@ -261,6 +264,9 @@ namespace synapsys::controller {
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
     signals:
+        /** @brief The connected server's name or icon changed. */
+        void serverIdentityChanged(const QString& name, const QString& iconBase64);
+
         /** @brief The login button was clicked. */
         void loginButtonClicked();
 

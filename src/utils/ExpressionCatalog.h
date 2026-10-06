@@ -84,7 +84,15 @@ namespace synapsys::utils {
          * @param ratio The screen's device pixel ratio.
          * @return Null until its picture is here, or if there is none.
          */
-        QPixmap picture(quint64 id, int edge, qreal ratio = 1.0);
+        QPixmap picture(quint64 id, int edge, qreal ratio = 1.0, bool trimmed = false);
+
+        /**
+         * @brief How large the visible part of one's picture is, borders that are wholly transparent left out.
+         *
+         * For a still picture; an animation keeps its whole canvas, which a
+         * later frame may fill. Empty until the picture is here.
+         */
+        QSize visibleSize(quint64 id);
 
     public slots:
         /** @brief Pictures arrived: whatever showed nothing may show them now. */
@@ -114,6 +122,10 @@ namespace synapsys::utils {
         QHash<QString, QImage> stills_;  ///< By hash.
         QHash<QString, Movie> movies_;   ///< By hash.
         QHash<QString, QPixmap> scaled_; ///< By hash|edge|ratio|frame.
+        QHash<QString, QRect> visible_;  ///< By hash: the part of a still picture that is not transparent.
+
+        /** @brief The visible part of @p frame for @p e; the whole of it for an animation. */
+        QRect visibleRect(const Expression& e, const QImage& frame);
         QTimer* sweep_ = nullptr;
         int generation_ = 0;
         qint64 now() const;

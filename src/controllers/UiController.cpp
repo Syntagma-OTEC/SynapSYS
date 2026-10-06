@@ -310,6 +310,12 @@ void UiController::updateAdminAccess() {
 void UiController::setServerIdentity(const QString& name, const QString& iconBase64) {
     serverHeader_->setServer(name, iconBase64);
     if (serverSettings_) serverSettings_->setServerName(name);
+    emit serverIdentityChanged(name, iconBase64);
+}
+
+void UiController::followServerIdentity(EmojiPicker* picker) {
+    picker->setServer(serverHeader_->name(), serverHeader_->iconBase64());
+    connect(this, &UiController::serverIdentityChanged, picker, &EmojiPicker::setServer);
 }
 
 void UiController::openServerSettings() {
@@ -420,6 +426,7 @@ void UiController::showChatUI() {
         connect(emojiPicker, &EmojiPicker::emojiSelected, this, &UiController::emojiSelected);
         connect(emojiPicker, &EmojiPicker::customEmojiSelected, this, &UiController::customEmojiSelected);
         emojiPicker->setStickersShown(true);
+        followServerIdentity(emojiPicker);
         connect(emojiPicker, &EmojiPicker::stickerSelected, this, [this](quint64 id) {
             emojiPicker->hide();
             emit stickerSelected(id);

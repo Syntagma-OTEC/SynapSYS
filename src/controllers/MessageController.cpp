@@ -202,7 +202,6 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"BUILTIN",            "messageBox.roleBuiltin.error"},
         {"CANNOT_TARGET_SELF", "messageBox.cannotTargetSelf.error"},
         {"OWNER_CANNOT_DELETE","messageBox.ownerCannotDelete.error"},
-        {"DEFAULT_CHANNEL",    "messageBox.defaultChannel.error"},
         {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},
         {"TOO_MANY_SESSIONS",  "messageBox.tooManySessions.error"},
     };

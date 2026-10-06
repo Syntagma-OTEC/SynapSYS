@@ -1161,7 +1161,7 @@ private slots:
         QCOMPARE(server_.mongoCount("channels", QStringLiteral("{_id: {$in: [NumberLong('%1'), NumberLong('%2')]}}").arg(one, two)), 0);
     }
 
-    void theDefaultChannelAndItsCategoryAreKept() {
+    void theFirstChannelIsLikeAnyOther() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
 
@@ -1170,7 +1170,10 @@ private slots:
         QVERIFY(loginOwner(owner, &login));
         owner.collect(400); owner.forget();
 
-        // The one the server made on its first start.
+        // Made once, on the first start, and marked so it is not made again.
+        QCOMPARE(server_.mongoCount("meta", QStringLiteral("{_id: 'structure'}")), 1);
+        QCOMPARE(server_.mongoCount("channels", QStringLiteral("{isDefault: {$exists: true}}")), 0);
+
         QString channel, category;
         for (const QJsonValue& cat : login.payload.value("channels").toArray())
             for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
@@ -1180,14 +1183,19 @@ private slots:
                 }
         QVERIFY2(!channel.isEmpty(), "no General channel in the tree");
 
-        for (const auto& [type, id] : { std::pair{QStringLiteral("delete_channel"), channel},
-                                        std::pair{QStringLiteral("delete_category"), category} }) {
-            owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", type}, {"id", id} } }} });
-            Frame f;
-            QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
-            QVERIFY(!f.payload.value("success").toBool());
-            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEFAULT_CHANNEL"));
-        }
+        // There is no default to set any more.
+        Frame f;
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "set_default_channel"}, {"id", channel} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY(!f.payload.value("success").toBool());
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // And it goes like any other, with the category that holds it.
+        owner.collect(400); owner.forget();
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QCOMPARE(server_.mongoCount("channels", QStringLiteral("{_id: NumberLong('%1')}").arg(channel)), 0);
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
@@ -2393,8 +2401,7 @@ private slots:
         QVERIFY(!QJsonDocument(f.payload).toJson().contains(secret.toUtf8()));
 
         // Structure needs sight too: someone who may manage channels, and
-        // nothing else, cannot rename, delete, pick as the default or add to
-        // what they cannot see.
+        // nothing else, cannot rename, delete or add to what they cannot see.
         const QString channelsRole = makeRole(owner, QStringLiteral("Channels Only"), ManageChannels);
         QString mName, mPass, mId;
         QVERIFY(registerThrowaway(QStringLiteral("chans"), &mName, &mPass, &mId));
@@ -2404,7 +2411,6 @@ private slots:
         const QList<QJsonObject> blind = {
             { {"type", "update_channel"}, {"id", secret}, {"name", "renamed"} },
             { {"type", "delete_channel"}, {"id", secret} },
-            { {"type", "set_default_channel"}, {"id", secret} },
             { {"type", "update_category"}, {"id", secretCat}, {"name", "renamed"} },
             { {"type", "delete_category"}, {"id", secretCat} },
             { {"type", "create_channel"}, {"name", "planted"}, {"client_id", "temp-pl"}, {"category_id", secretCat} },

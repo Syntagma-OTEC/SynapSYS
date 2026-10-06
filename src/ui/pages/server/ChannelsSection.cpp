@@ -340,31 +340,6 @@ void ChannelsSection::addDeleteOp(QStandardItem *item) {
     }
 }
 
-void ChannelsSection::onSetDefault() {
-    QModelIndex idx = ui->tree->currentIndex();
-    if (!idx.isValid() || !idx.parent().isValid()) {
-        synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.invalidTitle"), tr("errorMsg.selectChannelFirst"));
-        return;
-    }
-
-    QStandardItem* item = workingModel->itemFromIndex(idx);
-    QString idStr = getItemIdString(item);
-    if (isTempId(idStr)) {
-        synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.invalidTitle"), tr("errorMsg.cannotSetTempDefault"));
-        return;
-    }
-
-    uint64_t realId = idStr.toULongLong();
-    operations.emplace_back(
-        Operation::Type::SetDefaultChannel,
-        QString{},
-        realId,
-        QString{},
-        QString{}
-    );
-    updateSaveButtons();
-}
-
 void ChannelsSection::onCurrentChanged(const QModelIndex &current, const QModelIndex &) {
     using namespace synapsys::model;
     bool hasSel = current.isValid();
@@ -531,7 +506,6 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         case Operation::Type::CreateChannel:        typeStr = "create_channel";  break;
         case Operation::Type::UpdateChannel:        typeStr = "update_channel";  break;
         case Operation::Type::DeleteChannel:        typeStr = "delete_channel";  break;
-        case Operation::Type::SetDefaultChannel:    typeStr = "set_default_channel"; break;
         case Operation::Type::SetPermissions:       typeStr = "set_permissions"; break;
         case Operation::Type::ClearPermissions:     typeStr = "clear_permissions"; break;
         }

@@ -196,10 +196,6 @@ Neue Identität: %3</translation>
             <translation>Nach unten</translation>
         </message>
         <message>
-            <source>errorMsg.cannotSetTempDefault</source>
-            <translation>Ein temporärer Kanal kann nicht als Standard festgelegt werden</translation>
-        </message>
-        <message>
             <source>errorMsg.selectCategoryFirst</source>
             <translation>Bitte wähle zuerst eine Kategorie aus.</translation>
         </message>
@@ -963,8 +959,60 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Server-Emojis</translation>
         </message>
         <message>
-            <source>label.serverStickers</source>
+            <source>tab.stickers</source>
             <translation>Sticker</translation>
+        </message>
+        <message>
+            <source>tab.emoji</source>
+            <translation>Emoji</translation>
+        </message>
+        <message>
+            <source>placeholder.searchStickers</source>
+            <translation>Sticker suchen...</translation>
+        </message>
+        <message>
+            <source>label.noStickers</source>
+            <translation>Dieser Server hat noch keine Sticker.</translation>
+        </message>
+        <message>
+            <source>label.nothingFound</source>
+            <translation>Nichts gefunden.</translation>
+        </message>
+        <message>
+            <source>category.smileys</source>
+            <translation>Smileys &amp; Gefühle</translation>
+        </message>
+        <message>
+            <source>category.people</source>
+            <translation>Menschen &amp; Körper</translation>
+        </message>
+        <message>
+            <source>category.nature</source>
+            <translation>Tiere &amp; Natur</translation>
+        </message>
+        <message>
+            <source>category.food</source>
+            <translation>Essen &amp; Trinken</translation>
+        </message>
+        <message>
+            <source>category.travel</source>
+            <translation>Reisen &amp; Orte</translation>
+        </message>
+        <message>
+            <source>category.activities</source>
+            <translation>Aktivitäten</translation>
+        </message>
+        <message>
+            <source>category.objects</source>
+            <translation>Objekte</translation>
+        </message>
+        <message>
+            <source>category.symbols</source>
+            <translation>Symbole</translation>
+        </message>
+        <message>
+            <source>category.flags</source>
+            <translation>Flaggen</translation>
         </message>
     </context>
     <context>
@@ -1439,10 +1487,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.channelUpdateFailed</source>
             <translation>Kanaländerung fehlgeschlagen: %1</translation>
-        </message>
-        <message>
-            <source>messageBox.defaultChannel.error</source>
-            <translation>Der Standardkanal kann nicht gelöscht werden, ebenso wenig die Kategorie, in der er liegt. Lege zuerst einen anderen Kanal als Standard fest.</translation>
         </message>
         <message>
             <source>messageBox.statusTooLong.error</source>
@@ -3762,6 +3806,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.creatingAccount</source>
             <translation>Dein Konto wird erstellt …</translation>
+        </message>
+        <message>
+            <source>label.signingIn</source>
+            <translation>Anmeldung läuft …</translation>
         </message>
     </context>
     <context>

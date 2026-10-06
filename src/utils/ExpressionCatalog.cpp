@@ -5,6 +5,7 @@
 #include "src/utils/PictureMovie.h"
 
 #include <QDateTime>
+#include <algorithm>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
@@ -46,6 +47,7 @@ void ExpressionCatalog::setAll(const QJsonArray& expressions) {
     ++generation_;
     // Pictures nobody names any more are let go.
     for (auto it = stills_.begin(); it != stills_.end();) it = hashes.contains(it.key()) ? std::next(it) : stills_.erase(it);
+    for (auto it = visible_.begin(); it != visible_.end();) it = hashes.contains(it.key()) ? std::next(it) : visible_.erase(it);
     for (auto it = movies_.begin(); it != movies_.end();) {
         if (hashes.contains(it.key())) { ++it; continue; }
         delete it->movie;
@@ -62,6 +64,7 @@ void ExpressionCatalog::clear() {
     all_.clear();
     ++generation_;
     stills_.clear();
+    visible_.clear();
     for (Movie& m : movies_) delete m.movie;
     movies_.clear();
     scaled_.clear();
@@ -122,7 +125,10 @@ QStringList ExpressionCatalog::missingPictures() const {
 }
 
 void ExpressionCatalog::picturesStored() {
-    if (!all_.isEmpty()) emit framesAdvanced();
+    if (all_.isEmpty()) return;
+    // A sticker's box follows its picture's shape, which is known only now.
+    emit changed();
+    emit framesAdvanced();
 }
 
 QImage ExpressionCatalog::frameOf(const Expression& e) {
@@ -155,13 +161,41 @@ QImage ExpressionCatalog::frameOf(const Expression& e) {
     return image;
 }
 
-QPixmap ExpressionCatalog::picture(quint64 id, int edge, qreal ratio) {
+QRect ExpressionCatalog::visibleRect(const Expression& e, const QImage& frame) {
+    if (e.animated) return frame.rect();
+    if (auto it = visible_.constFind(e.hash); it != visible_.constEnd()) return *it;
+    // The rows and columns with anything showing in them; all of it if none has.
+    const QImage argb = frame.convertToFormat(QImage::Format_ARGB32);
+    int top = argb.height(), bottom = -1, left = argb.width(), right = -1;
+    for (int y = 0; y < argb.height(); ++y) {
+        const auto* line = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
+        for (int x = 0; x < argb.width(); ++x) {
+            if (qAlpha(line[x]) <= 8) continue;
+            top = std::min(top, y); bottom = std::max(bottom, y);
+            left = std::min(left, x); right = std::max(right, x);
+        }
+    }
+    const QRect visible = bottom < 0 ? argb.rect() : QRect(QPoint(left, top), QPoint(right, bottom));
+    visible_.insert(e.hash, visible);
+    return visible;
+}
+
+QSize ExpressionCatalog::visibleSize(quint64 id) {
+    const auto e = byId(id);
+    if (!e) return {};
+    const QImage frame = frameOf(*e);
+    return frame.isNull() ? QSize() : visibleRect(*e, frame).size();
+}
+
+QPixmap ExpressionCatalog::picture(quint64 id, int edge, qreal ratio, bool trimmed) {
     const auto e = byId(id);
     if (!e || edge <= 0) return {};
-    const QImage frame = frameOf(*e);
+    QImage frame = frameOf(*e);
     if (frame.isNull()) return {};
+    if (trimmed) frame = frame.copy(visibleRect(*e, frame));
     const bool moving = movies_.contains(e->hash);
-    const QString key = e->hash + QLatin1Char('|') + QString::number(edge) + QLatin1Char('|') + QString::number(ratio);
+    const QString key = e->hash + QLatin1Char('|') + QString::number(edge) + QLatin1Char('|') + QString::number(ratio)
+                      + (trimmed ? QStringLiteral("|t") : QString());
     if (!moving) {
         if (auto it = scaled_.constFind(key); it != scaled_.constEnd()) return *it;
     }

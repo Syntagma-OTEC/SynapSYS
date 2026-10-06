@@ -38,6 +38,9 @@ public:
     /** @return The server's name. */
     QString name() const { return name_; }
 
+    /** @return The server's icon as base64; empty when it has none. */
+    QString iconBase64() const { return icon_; }
+
     /**
      * @brief Shows or hides the gear.
      * @param visible true while the account may administer something.

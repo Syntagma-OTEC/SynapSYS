@@ -10,6 +10,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QApplication>
 #include <QPainter>
+#include <QtMath>
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/PlainText.h"
 #include <cmath>
@@ -732,9 +733,12 @@ QVector<UiMessageDelegate::ImageCell> UiMessageDelegate::layoutImages(const QVec
 }
 
 int UiMessageDelegate::textHeight(const CachedLayout* layout, const QModelIndex& index) const {
-    // A sticker is all a sticker message says.
-    if (index.data(UiMessageModel::StickerRole).toULongLong() != 0 && !index.data(UiMessageModel::DeletedRole).toBool())
-        return STICKER_SIZE;
+    // A sticker is all a sticker message says, as tall as its picture is at the sticker's size.
+    if (const quint64 sticker = index.data(UiMessageModel::StickerRole).toULongLong();
+        sticker != 0 && !index.data(UiMessageModel::DeletedRole).toBool()) {
+        const QSize visible = synapsys::utils::ExpressionCatalog::instance().visibleSize(sticker);
+        return visible.isEmpty() ? STICKER_SIZE : visible.scaled(STICKER_SIZE, STICKER_SIZE, Qt::KeepAspectRatio).height();
+    }
     // A message that is only pictures or files has no line of text above them.
     if (index.data(UiMessageModel::BodyRole).toString().trimmed().isEmpty()
         && !index.data(UiMessageModel::DeletedRole).toBool()
@@ -1674,18 +1678,60 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::reactionChipsOnScree
     return reactionChips(option, index, layout, nullptr);
 }
 
-void UiMessageDelegate::paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio) {
-    if (const quint64 custom = synapsys::model::expressions::customReactionId(key)) {
-        const QPixmap pm = synapsys::utils::ExpressionCatalog::instance().picture(custom, box.width(), ratio);
-        if (pm.isNull()) return;
-        const QSize shown = (pm.size() / pm.devicePixelRatio()).scaled(box.size(), Qt::KeepAspectRatio);
-        painter->drawPixmap(QRect(QPoint(box.center().x() - shown.width() / 2 + 1, box.center().y() - shown.height() / 2 + 1), shown), pm);
-        return;
+namespace {
+    /**
+     * @brief A written emoji drawn as a picture of what is visible of it, at most @p edge across.
+     *
+     * The emoji font leaves room above and below its glyphs that differs from
+     * one to the next; without it the emoji centres in a box as a picture does.
+     */
+    QPixmap writtenEmojiPicture(const QString& glyph, int edge, qreal ratio) {
+        static QHash<QString, QPixmap> cache;
+        const QString key = glyph + QLatin1Char('|') + QString::number(edge) + QLatin1Char('|') + QString::number(ratio);
+        if (const auto it = cache.constFind(key); it != cache.constEnd()) return *it;
+        if (cache.size() > 512) cache.clear();
+
+        // Drawn large on a canvas with room around it, then cut to what shows.
+        const int canvas = qCeil(edge * ratio * 2);
+        QImage image(canvas, canvas, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        {
+            QPainter p(&image);
+            QFont f = EmojiFont::font();
+            f.setPixelSize(qRound(edge * ratio));
+            p.setFont(f);
+            p.drawText(image.rect(), Qt::AlignCenter, glyph);
+        }
+        int left = canvas, top = canvas, right = -1, bottom = -1;
+        for (int y = 0; y < canvas; ++y) {
+            const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+            for (int x = 0; x < canvas; ++x)
+                if (qAlpha(line[x]) > 8) {
+                    left = std::min(left, x); right = std::max(right, x);
+                    top = std::min(top, y); bottom = std::max(bottom, y);
+                }
+        }
+        QPixmap out;
+        if (right >= 0) {
+            const QImage visible = image.copy(QRect(QPoint(left, top), QPoint(right, bottom)))
+                                       .scaled(QSize(edge, edge) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            out = QPixmap::fromImage(visible);
+            out.setDevicePixelRatio(ratio);
+        }
+        cache.insert(key, out);
+        return out;
     }
-    QFont f = EmojiFont::font();
-    f.setPixelSize(std::max(8, box.height() - 3));
-    painter->setFont(f);
-    painter->drawText(box.adjusted(-4, -2, 4, 2), Qt::AlignCenter, key);
+}
+
+void UiMessageDelegate::paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio) {
+    const quint64 custom = synapsys::model::expressions::customReactionId(key);
+    const QPixmap pm = custom ? synapsys::utils::ExpressionCatalog::instance().picture(custom, box.width(), ratio, true)
+                              : writtenEmojiPicture(key, box.width(), ratio);
+    if (pm.isNull()) return;
+    // Either way centred on what shows of it, so it sits level with the count.
+    const QSizeF shown = QSizeF(pm.size() / pm.devicePixelRatio()).scaled(QSizeF(box.size()), Qt::KeepAspectRatio);
+    const QPointF centre = QRectF(box).center();
+    painter->drawPixmap(QRectF(centre - QPointF(shown.width() / 2, shown.height() / 2), shown), pm, QRectF(pm.rect()));
 }
 
 void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
@@ -1723,13 +1769,14 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
         painter->setPen(QPen(edge, 1));
         painter->setBrush(fill);
         painter->drawRoundedRect(QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5), CHIP_H / 2.0, CHIP_H / 2.0);
-        paintReactionEmoji(painter, QRect(chip.rect.left() + 8, chip.rect.center().y() - CHIP_EMOJI / 2, CHIP_EMOJI, CHIP_EMOJI),
+        const qreal middle = QRectF(chip.rect).center().y();
+        paintReactionEmoji(painter, QRect(chip.rect.left() + 8, qRound(middle - CHIP_EMOJI / 2.0), CHIP_EMOJI, CHIP_EMOJI),
                            chip.key, ratio);
         painter->setFont(countFont);
         painter->setPen(colors.color(chip.mine ? QStringLiteral("text-bright") : QStringLiteral("text-primary")));
-        painter->drawText(QRect(chip.rect.left() + 8 + CHIP_EMOJI + 5, chip.rect.top(), chip.rect.width() - 8 - CHIP_EMOJI - 5,
-                                chip.rect.height()),
-                          Qt::AlignLeft | Qt::AlignVCenter, QString::number(chip.count));
+        // Its digits centred, rather than its line with the room below for descenders.
+        painter->drawText(QPointF(chip.rect.left() + 8 + CHIP_EMOJI + 5, middle + QFontMetricsF(countFont).capHeight() / 2),
+                          QString::number(chip.count));
     }
     painter->restore();
 }
@@ -1739,7 +1786,8 @@ void UiMessageDelegate::paintSticker(QPainter* painter, const QStyleOptionViewIt
     const QRect box(contentOrigin(option, index), QSize(STICKER_SIZE, STICKER_SIZE));
     const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
     auto& catalog = synapsys::utils::ExpressionCatalog::instance();
-    const QPixmap pm = catalog.picture(id, STICKER_SIZE, ratio);
+    // Without the transparent border it may have, so it sits where the message starts.
+    const QPixmap pm = catalog.picture(id, STICKER_SIZE, ratio, true);
     if (!pm.isNull()) {
         const QSize shown = (pm.size() / pm.devicePixelRatio()).scaled(box.size(), Qt::KeepAspectRatio);
         painter->drawPixmap(QRect(box.topLeft(), shown), pm);

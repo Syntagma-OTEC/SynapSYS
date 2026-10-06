@@ -63,7 +63,6 @@ namespace MessageDocument {
         QColor codeBorder;            ///< Around them.
         QColor rule;                  ///< Quote bars and the rule under a table header.
         QColor spoiler;               ///< What covers a hidden spoiler.
-        qreal  emojiPointSize = 16.0; ///< Emoji are drawn at this size.
         bool   dark = true;           ///< Picks the dark or light code and alert colours.
     };
 

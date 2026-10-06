@@ -877,26 +877,29 @@ QLineEdit#searchPanelField:focus {
     padding: 5px 9px;
 }
 
-QTabBar#emojiCategoryTabBar {
+QWidget#emojiModeSwitch {
     background: transparent;
 }
 
-QTabBar#emojiCategoryTabBar::tab {
-    width: 32px;
-    height: 30px;
-    padding: 0px;
-    margin: 2px;
-    border-radius: 6px;
+QAbstractScrollArea#emojiGrid,
+QAbstractScrollArea#emojiGrid QWidget#qt_scrollarea_viewport,
+QWidget#emojiRail {
+    background: transparent;
+    border: none;
+}
+
+QWidget#emojiPreview {
+    background-color: @bg-elevated@;
+    border-radius: 8px;
+}
+
+QWidget#emojiPreview QLabel {
     background: transparent;
 }
 
-QTabBar#emojiCategoryTabBar::tab:hover {
-    background-color: @hover-surface@;
-}
-
-QTabBar#emojiCategoryTabBar::tab:selected {
-    background-color: @accent@;
-    border-radius: 6px;
+QLabel#emojiPreviewName {
+    color: @text-bright@;
+    font-weight: 600;
 }
 
 QScrollArea#gifScroll,
@@ -905,11 +908,6 @@ QWidget#gifGrid,
 QLabel#gifAttribution,
 QLabel#gifStatus {
     background: transparent;
-    border: none;
-}
-
-QListView#emojiListView {
-    background-color: transparent;
     border: none;
 }
 

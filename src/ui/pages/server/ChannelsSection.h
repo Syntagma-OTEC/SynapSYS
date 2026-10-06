@@ -119,7 +119,6 @@ private:
             CreateChannel,      ///< Create new channel
             UpdateChannel,      ///< Rename existing channel
             DeleteChannel,      ///< Delete channel
-            SetDefaultChannel,  ///< Mark channel as default
             SetPermissions,     ///< Set one role's overwrite on a channel or category
             ClearPermissions,   ///< Remove one role's overwrite from a channel or category
         };
@@ -311,9 +310,6 @@ private slots:
 
     /** @brief Deletes the selected category or channel. */
     void onDeleteSelected();
-
-    /** @brief Marks the selected channel as the server's default. */
-    void onSetDefault();
 
     /** @brief Edits the overwrites of the selected channel or category. */
     void onEditPermissions();

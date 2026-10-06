@@ -7,6 +7,9 @@
 #include "src/model/Expressions.h"
 
 #include <QAbstractTextDocumentLayout>
+#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
+#include <QFontInfo>
+#include <QTextBoundaryFinder>
 #include <QCoreApplication>
 #include <QPainterPath>
 #include <QPainter>
@@ -575,6 +578,17 @@ namespace {
     constexpr int kEmojiIdProperty = QTextFormat::UserProperty + 4;
     /** @brief How large it is drawn, either way. */
     constexpr int kEmojiSizeProperty = QTextFormat::UserProperty + 5;
+    /** @brief How much of it stands above the baseline; the rest hangs below, as a written emoji's does. */
+    constexpr int kEmojiRiseProperty = QTextFormat::UserProperty + 6;
+
+    /**
+     * @brief Where a written emoji's middle sits above the baseline, as a share of its size.
+     *
+     * Measured from the emoji font: its pictures stand mostly above the
+     * line, so their middle is a little under a third of their height up, at
+     * any size.
+     */
+    constexpr qreal kWrittenEmojiMiddle = 0.29;
 
     /** @brief Where an emoji stands while the Markdown is read: a token would be taken for a link. */
     const QChar kEmojiOpen(0xE000), kEmojiClose(0xE001);
@@ -590,8 +604,12 @@ namespace {
         explicit CustomEmojiObject(QObject* parent) : QObject(parent) {}
 
         QSizeF intrinsicSize(QTextDocument*, int, const QTextFormat& format) override {
+            // Qt hangs a baseline-aligned object below the baseline by the
+            // font's descent; the rest of it stands above. The picture is
+            // drawn from its top, so its top is kEmojiRiseProperty up.
             const qreal size = format.doubleProperty(kEmojiSizeProperty);
-            return QSizeF(size + 2, size);
+            const int descent = QFontMetrics(format.toCharFormat().font()).descent();
+            return QSizeF(size + 2, format.doubleProperty(kEmojiRiseProperty) + descent);
         }
 
         void drawObject(QPainter* painter, const QRectF& rect, QTextDocument*, int, const QTextFormat& format) override {
@@ -601,6 +619,7 @@ namespace {
             const QPixmap pm = customEmoji().picture(format.property(kEmojiIdProperty).toULongLong(), size, ratio);
             if (pm.isNull()) return;   // its picture is on its way
             const QSizeF shown = QSizeF(pm.size() / pm.devicePixelRatio()).scaled(QSizeF(size, size), Qt::KeepAspectRatio);
+            // From the object's top down, past its bottom by what hangs below the baseline.
             painter->drawPixmap(QRectF(QPointF(rect.left() + 1 + (size - shown.width()) / 2, rect.top() + (size - shown.height()) / 2),
                                        shown), pm, QRectF(QPointF(0, 0), pm.size()));
         }
@@ -620,9 +639,51 @@ namespace {
         return out;
     }
 
+    // --- How large emoji are drawn ---
+    //
+    // One rule for both kinds, written and the server's: beside text an emoji
+    // is a little taller than the letters; a message that is nothing but
+    // emoji, up to kMaxJumboEmoji of them, shows them at kJumboEmojiPixels.
+
+    /** @brief The most emoji a message may have and still show them large. */
+    constexpr int kMaxJumboEmoji = 27;
+    /** @brief An emoji beside text, as a share of the font's size. */
+    constexpr qreal kInlineEmojiScale = 1.375;
+    /** @brief An emoji in a message of nothing but emoji, in pixels. */
+    constexpr int kJumboEmojiPixels = 36;
+
+    /** @brief The font's size in pixels: what the shares above are of. */
+    qreal emPixels(const QFont& font) {
+        const QFontInfo info(font);
+        return info.pixelSize() > 0 ? info.pixelSize() : QFontMetricsF(font).height() / 1.2;
+    }
+
+    /** @brief How large an emoji is drawn, either way, in pixels. */
+    int emojiPixels(const Style& style, bool jumbo) {
+        return jumbo ? kJumboEmojiPixels : qRound(emPixels(style.font) * kInlineEmojiScale);
+    }
+
+    /**
+     * @brief Whether @p text, the server's emoji already taken out, is only written emoji and space.
+     * @param count Receives how many there are.
+     */
+    bool onlyWrittenEmoji(const QString& text, int* count) {
+        *count = 0;
+        QTextBoundaryFinder graphemes(QTextBoundaryFinder::Grapheme, text);
+        int start = 0;
+        for (int end = static_cast<int>(graphemes.toNextBoundary()); end > 0; end = static_cast<int>(graphemes.toNextBoundary())) {
+            const QString cluster = text.mid(start, end - start);
+            start = end;
+            if (cluster.trimmed().isEmpty()) continue;
+            if (!synapsys::model::expressions::isEmojiReaction(cluster)) return false;
+            ++*count;
+        }
+        return true;
+    }
+
     /**
      * @brief Puts a placeholder where each of the server's emoji stands, its name where one is gone.
-     * @param onlyEmoji Set to whether the text is nothing but emoji, theirs or written.
+     * @param onlyEmoji Set to whether the text is nothing but emoji, theirs or written, and few enough to show large.
      */
     QString withEmojiPlaceholders(const QString& body, bool* onlyEmoji) {
         QString out;
@@ -646,17 +707,31 @@ namespace {
         rest += QStringView(body).mid(last);
         if (onlyEmoji) {
             // Written emoji count too: "🎉 :party:" is all emoji.
-            QString left = rest;
-            left.remove(QRegularExpression(QStringLiteral("\\s")));
-            *onlyEmoji = count > 0 && count <= 27
-                      && (left.isEmpty() || synapsys::model::expressions::isEmojiReaction(left.left(64)));
+            int written = 0;
+            const bool all = onlyWrittenEmoji(rest, &written);
+            *onlyEmoji = all && count + written > 0 && count + written <= kMaxJumboEmoji;
         }
         return out;
     }
 
+    /**
+     * @brief The font a written emoji is set in, as large as the server's emoji.
+     *
+     * In points, as the text around it is sized: a pixel size would lose to
+     * the point size the text already carries. Converted at the text's own
+     * ratio of points to pixels, so it comes out the same on any screen.
+     */
+    QTextCharFormat writtenEmojiFormat(const Style& style, bool jumbo) {
+        QTextCharFormat format;
+        format.setFontFamilies({ EmojiFont::familyName() });
+        const qreal basePoints = style.font.pointSizeF() > 0 ? style.font.pointSizeF() : emPixels(style.font) * 0.75;
+        format.setFontPointSize(emojiPixels(style, jumbo) * basePoints / emPixels(style.font));
+        return format;
+    }
+
     void styleCustomEmoji(QTextDocument* doc, const Style& style, bool jumbo) {
         static const QRegularExpression placeholder(QString(kEmojiOpen) + QStringLiteral("([0-9]{1,20})") + QString(kEmojiClose));
-        const qreal size = jumbo ? 48.0 : std::round(QFontMetricsF(style.font).height() * 1.3);
+        const qreal size = emojiPixels(style, jumbo);
         bool any = false;
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
             // From the end, so earlier positions in the block stay where they were.
@@ -672,7 +747,13 @@ namespace {
                 f.setObjectType(kEmojiObjectType);
                 f.setProperty(kEmojiIdProperty, m.captured(1).toULongLong());
                 f.setProperty(kEmojiSizeProperty, size);
-                f.setVerticalAlignment(QTextCharFormat::AlignMiddle);
+                // Set in a written emoji's font, so it hangs below the baseline
+                // as far as one does and its line is as tall; its middle where
+                // a written emoji's is, and nothing cut off below.
+                f.merge(writtenEmojiFormat(style, jumbo));
+                const int descent = QFontMetrics(f.font()).descent();
+                f.setProperty(kEmojiRiseProperty, std::max(size * (0.5 + kWrittenEmojiMiddle), size - descent));
+                f.setVerticalAlignment(QTextCharFormat::AlignBaseline);
                 c.insertText(QString(QChar::ObjectReplacementCharacter), f);
                 any = true;
             }
@@ -902,14 +983,16 @@ namespace {
         return spoilers;
     }
 
-    void enlargeEmoji(QTextDocument* doc, const Style& style) {
+    void enlargeEmoji(QTextDocument* doc, const Style& style, bool jumbo) {
+        // As large as the server's emoji beside them: the same rule, the same size.
+        const QTextCharFormat format = writtenEmojiFormat(style, jumbo);
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
-            const auto ranges = EmojiTextUtils::emojiFormatRanges(b.text(), style.font, 1.35, style.emojiPointSize);
+            const auto ranges = EmojiTextUtils::emojiFormatRanges(b.text(), style.font, 1.0, 0);
             for (const auto& r : ranges) {
                 QTextCursor c(doc);
                 c.setPosition(b.position() + r.start);
                 c.setPosition(b.position() + r.start + r.length, QTextCursor::KeepAnchor);
-                c.mergeCharFormat(r.format);
+                c.mergeCharFormat(format);
             }
         }
     }
@@ -1021,7 +1104,7 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     built.codeBlocks = codeRuns(built.doc.get());
     padCodeRuns(built.doc.get(), built.codeBlocks);
     highlightCode(built.doc.get(), built.codeBlocks, style);
-    enlargeEmoji(built.doc.get(), style);
+    enlargeEmoji(built.doc.get(), style, onlyEmoji);
     styleCustomEmoji(built.doc.get(), style, onlyEmoji);
     built.inlineCode = inlineCodeRanges(built.doc.get());
     built.mentions = mentionRanges(built.doc.get());
@@ -1036,7 +1119,7 @@ Built buildPlain(const QString& text, const Style& style, int width) {
     Built built;
     built.doc = makeDocument(style, width);
     built.doc->setPlainText(text);
-    enlargeEmoji(built.doc.get(), style);
+    enlargeEmoji(built.doc.get(), style, false);
     return built;
 }
 

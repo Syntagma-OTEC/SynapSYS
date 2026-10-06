@@ -1,7 +1,5 @@
 #include "EmojiModel.h"
 
-#include <algorithm>
-
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -59,6 +57,9 @@ bool EmojiModel::loadFromJsonResource(const QString &resourcePath) {
         e.glyph = firstNonEmpty(obj, {"emoji", "char", "glyph"});
         e.shortcode = firstNonEmpty(obj, {"shortcode", "slug", "name"});
         e.category = firstNonEmpty(obj, {"group", "category", "cName"});
+        e.keywords = QStringList{ e.shortcode };
+        for (const QJsonValue &alias : obj.value(QStringLiteral("slugs")).toArray())
+            if (const QString a = alias.toString(); !a.isEmpty() && !e.keywords.contains(a)) e.keywords.append(a);
 
         if (e.glyph.isEmpty())
             continue; // unusable without an actual glyph
@@ -95,10 +96,8 @@ QVariant EmojiModel::data(const QModelIndex &index, int role) const {
             return e.shortcode;
         case CategoryRole:
             return e.category;
-        case CustomIdRole:
-            return e.customId;
-        case StickerRole:
-            return e.sticker;
+        case KeywordsRole:
+            return e.keywords;
         case Qt::ToolTipRole:
             return e.shortcode;
         default:
@@ -112,40 +111,6 @@ QHash<int, QByteArray> EmojiModel::roleNames() const {
     roles[ShortcodeRole] = "shortcode";
     roles[CategoryRole] = "category";
     return roles;
-}
-
-void EmojiModel::setServerEmoji(const QVector<QPair<quint64, QString>> &emoji, const QString &category) {
-    beginResetModel();
-    QString previous;
-    for (const Entry &e : std::as_const(entries))
-        if (e.customId != 0) { previous = e.category; break; }
-    entries.erase(std::remove_if(entries.begin(), entries.end(), [](const Entry &e) { return e.customId != 0 && !e.sticker; }), entries.end());
-    if (!previous.isEmpty()) categoryOrder.removeAll(previous);
-    QVector<Entry> mine;
-    for (const auto &[id, name] : emoji) mine.append({ QString(), name, category, id, false });
-    entries = mine + entries;
-    if (!mine.isEmpty()) categoryOrder.prepend(category);
-    endResetModel();
-}
-
-void EmojiModel::setServerStickers(const QVector<QPair<quint64, QString>> &stickers, const QString &category) {
-    beginResetModel();
-    QString previous;
-    for (const Entry &e : std::as_const(entries))
-        if (e.sticker) { previous = e.category; break; }
-    entries.erase(std::remove_if(entries.begin(), entries.end(), [](const Entry &e) { return e.sticker; }), entries.end());
-    if (!previous.isEmpty()) categoryOrder.removeAll(previous);
-    QVector<Entry> mine;
-    for (const auto &[id, name] : stickers) mine.append({ QString(), name, category, id, true });
-    // After the server's emoji, before the written ones.
-    int at = 0;
-    while (at < entries.size() && entries.at(at).customId != 0) ++at;
-    for (int i = 0; i < mine.size(); ++i) entries.insert(at + i, mine.at(i));
-    if (!mine.isEmpty()) {
-        const bool emojiFirst = !entries.isEmpty() && entries.first().customId != 0 && !entries.first().sticker;
-        categoryOrder.insert(emojiFirst ? 1 : 0, category);
-    }
-    endResetModel();
 }
 
 QStringList EmojiModel::orderedCategories() const {

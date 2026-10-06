@@ -8,6 +8,8 @@
 #include "src/utils/ImagePrep.h"
 
 #include <QBuffer>
+#include <algorithm>
+#include <QImageReader>
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileDialog>
@@ -34,6 +36,39 @@ namespace {
 
     QString tr(const char* key) { return QCoreApplication::translate("ExpressionsSection", key); }
 
+    /** @brief The part of @p image that is not wholly transparent; all of it if none is. */
+    QRect visibleArea(const QImage& image) {
+        const QImage argb = image.convertToFormat(QImage::Format_ARGB32);
+        int top = argb.height(), bottom = -1, left = argb.width(), right = -1;
+        for (int y = 0; y < argb.height(); ++y) {
+            const auto* line = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
+            for (int x = 0; x < argb.width(); ++x) {
+                if (qAlpha(line[x]) <= 8) continue;
+                top = std::min(top, y); bottom = std::max(bottom, y);
+                left = std::min(left, x); right = std::max(right, x);
+            }
+        }
+        return bottom < 0 ? argb.rect() : QRect(QPoint(left, top), QPoint(right, bottom));
+    }
+
+    /** @brief The part of an animation any of its frames shows, at most kMaxFrames of them looked at. */
+    QRect visibleArea(const QByteArray& bytes, const QString& type, const QSize& canvas) {
+        QByteArray copy = bytes;
+        QBuffer buffer(&copy);
+        buffer.open(QIODevice::ReadOnly);
+        QImageReader reader(&buffer, type.toLatin1());
+        reader.setAutoTransform(false);
+        QRect area;
+        for (int n = 0; n < synapsys::utils::AnimatedPicture::kMaxFrames; ++n) {
+            const QImage frame = reader.read();
+            if (frame.isNull()) break;
+            area |= visibleArea(frame);
+            if (area.size() == canvas) break;   // nothing left to trim
+            if (!reader.canRead()) break;
+        }
+        return area.isEmpty() ? QRect(QPoint(0, 0), canvas) : area.intersected(QRect(QPoint(0, 0), canvas));
+    }
+
     /**
      * @brief Makes a picked file into what the server takes for @p kind.
      *
@@ -50,9 +85,11 @@ namespace {
         if (AP::isAnimation(bytes)) {
             const QSize canvas = ImagePrep::imageSize(bytes, type);
             if (!canvas.isValid()) return { {}, tr("errorMsg.expressionUnreadable") };
-            const QSize size = canvas.width() > edge || canvas.height() > edge
-                ? canvas.scaled(edge, edge, Qt::KeepAspectRatio) : canvas;
-            const AP::Result r = AP::make(bytes, QRectF(QPointF(0, 0), QSizeF(canvas)), size.expandedTo(QSize(1, 1)), maxBytes);
+            // A sticker without the empty border around it, where every frame leaves one.
+            const QRect area = kind == ex::Kind::Sticker ? visibleArea(bytes, type, canvas) : QRect(QPoint(0, 0), canvas);
+            const QSize size = area.width() > edge || area.height() > edge
+                ? area.size().scaled(edge, edge, Qt::KeepAspectRatio) : area.size();
+            const AP::Result r = AP::make(bytes, QRectF(area), size.expandedTo(QSize(1, 1)), maxBytes);
             switch (r.error) {
             case AP::Error::None:          return { QString::fromLatin1(r.gif.toBase64()), {} };
             case AP::Error::TooLarge:      return { {}, tr("errorMsg.expressionTooLarge").arg(maxBytes / 1024) };
@@ -63,6 +100,8 @@ namespace {
 
         QImage image = ImagePrep::decode(bytes, type);
         if (image.isNull()) return { {}, tr("errorMsg.expressionUnreadable") };
+        // A sticker without the empty border around it: what shows fills its box.
+        if (kind == ex::Kind::Sticker) image = image.copy(visibleArea(image));
         if (image.width() > edge || image.height() > edge)
             image = image.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         QByteArray png;
@@ -175,7 +214,7 @@ void ExpressionsSection::rebuild() {
         picture->setFixedSize(edge, edge);
         picture->setAlignment(Qt::AlignCenter);
         // Still here: the first frame, so the page does not move.
-        const QPixmap pm = catalog.picture(e.id, edge, devicePixelRatioF());
+        const QPixmap pm = catalog.picture(e.id, edge, devicePixelRatioF(), sticker);
         if (!pm.isNull()) picture->setPixmap(pm);
         else missingPicture_ = true;
         auto* text = new QLabel(row);

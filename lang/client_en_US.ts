@@ -196,10 +196,6 @@ New Identity: %3</translation>
             <translation>Move down</translation>
         </message>
         <message>
-            <source>errorMsg.cannotSetTempDefault</source>
-            <translation>Cannot set temporary channel as default</translation>
-        </message>
-        <message>
             <source>errorMsg.selectCategoryFirst</source>
             <translation>Please select a category first.</translation>
         </message>
@@ -963,8 +959,60 @@ You will be shown the new codes once. Continue?</translation>
             <translation>Server emoji</translation>
         </message>
         <message>
-            <source>label.serverStickers</source>
+            <source>tab.stickers</source>
             <translation>Stickers</translation>
+        </message>
+        <message>
+            <source>tab.emoji</source>
+            <translation>Emoji</translation>
+        </message>
+        <message>
+            <source>placeholder.searchStickers</source>
+            <translation>Search stickers...</translation>
+        </message>
+        <message>
+            <source>label.noStickers</source>
+            <translation>This server has no stickers yet.</translation>
+        </message>
+        <message>
+            <source>label.nothingFound</source>
+            <translation>Nothing found.</translation>
+        </message>
+        <message>
+            <source>category.smileys</source>
+            <translation>Smileys &amp; Emotion</translation>
+        </message>
+        <message>
+            <source>category.people</source>
+            <translation>People &amp; Body</translation>
+        </message>
+        <message>
+            <source>category.nature</source>
+            <translation>Animals &amp; Nature</translation>
+        </message>
+        <message>
+            <source>category.food</source>
+            <translation>Food &amp; Drink</translation>
+        </message>
+        <message>
+            <source>category.travel</source>
+            <translation>Travel &amp; Places</translation>
+        </message>
+        <message>
+            <source>category.activities</source>
+            <translation>Activities</translation>
+        </message>
+        <message>
+            <source>category.objects</source>
+            <translation>Objects</translation>
+        </message>
+        <message>
+            <source>category.symbols</source>
+            <translation>Symbols</translation>
+        </message>
+        <message>
+            <source>category.flags</source>
+            <translation>Flags</translation>
         </message>
     </context>
     <context>
@@ -1439,10 +1487,6 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>label.channelUpdateFailed</source>
             <translation>Channel update failed: %1</translation>
-        </message>
-        <message>
-            <source>messageBox.defaultChannel.error</source>
-            <translation>The default channel cannot be deleted, and neither can the category that holds it. Make another channel the default first.</translation>
         </message>
         <message>
             <source>messageBox.statusTooLong.error</source>
@@ -3762,6 +3806,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.creatingAccount</source>
             <translation>Creating your account…</translation>
+        </message>
+        <message>
+            <source>label.signingIn</source>
+            <translation>Signing in…</translation>
         </message>
     </context>
     <context>

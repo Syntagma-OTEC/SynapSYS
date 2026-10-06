@@ -147,11 +147,14 @@ private slots:
     void confirmRememberedLogin();
 
 private:
-    /** @brief The wait from confirming a registration to the new account's details; made on first use. */
-    BusyOverlay* registering_ = nullptr;
+    /** @brief The wait from confirming a registration or a login until it is through; made on first use. */
+    BusyOverlay* waiting_ = nullptr;
 
-    /** @brief Ends that wait, however the registration ended. */
-    void stopRegistering();
+    /** @brief Shows that wait, saying @p label, once the connection has been asked for. */
+    void startWaiting(const QString& label);
+
+    /** @brief Ends that wait, however the registration or login ended. */
+    void stopWaiting();
 
     /** @brief The login page. */
     LoginPage*              page_;
