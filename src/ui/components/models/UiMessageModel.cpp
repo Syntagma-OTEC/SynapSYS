@@ -396,6 +396,9 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         const auto& cover = markupFor(msg).previewImage;
         return cover.id.isEmpty() ? QVariant() : QVariant::fromValue(cover);
     }
+    case PostLayoutRole:
+        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        return static_cast<int>(synapsys::utils::cards::postOf(msg).layout);
     case CardRole: {
         if (!synapsys::model::cards::isCardKind(msg.kind()) || msg.deleted()) return QVariant();
         return QVariant::fromValue(QJsonObject{ {"kind", msg.kind()}, {"words", synapsys::utils::cards::wordsOf(msg)},

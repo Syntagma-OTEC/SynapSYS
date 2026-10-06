@@ -5058,5 +5058,25 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.noCover</source>
             <translation>Kein Titelbild</translation>
         </message>
+        <message>
+            <source>label.postLayout</source>
+            <translation>Anordnung</translation>
+        </message>
+        <message>
+            <source>button.layoutBanner</source>
+            <translation>Bild oben</translation>
+        </message>
+        <message>
+            <source>button.layoutRight</source>
+            <translation>Bild rechts</translation>
+        </message>
+        <message>
+            <source>button.layoutLeft</source>
+            <translation>Bild links</translation>
+        </message>
+        <message>
+            <source>button.layoutLast</source>
+            <translation>Bild unten</translation>
+        </message>
     </context>
 </TS>

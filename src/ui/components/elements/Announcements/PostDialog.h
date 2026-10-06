@@ -10,6 +10,7 @@
 
 #include <QDialog>
 
+class QButtonGroup;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -27,11 +28,16 @@ public:
      * @param body The body as it would be typed.
      * @param hasCover Whether the post being changed has a cover, which stays unless taken off.
      * @param editing Whether a post is being changed; its cover is then not replaced here.
+     * @param layout Where its cover goes, to start from.
      */
-    PostDialog(const QString& title, const QString& body, bool hasCover, bool editing, QWidget* parent = nullptr);
+    PostDialog(const QString& title, const QString& body, bool hasCover, bool editing,
+               synapsys::model::posts::Layout layout = synapsys::model::posts::Layout::Banner, QWidget* parent = nullptr);
 
     QString title() const;
     QString body() const;
+
+    /** @return Where the cover goes, as picked. */
+    synapsys::model::posts::Layout layout() const;
 
     /** @return A picture file to make the cover; empty for none. */
     QString coverPath() const { return coverPath_; }
@@ -52,6 +58,7 @@ private:
     QPushButton*    pickCover_ = nullptr;
     QPushButton*    dropCover_ = nullptr;
     QPushButton*    post_ = nullptr;
+    QButtonGroup*   layouts_ = nullptr;
     QString coverPath_;
     bool    hadCover_ = false;
     bool    coverRemoved_ = false;

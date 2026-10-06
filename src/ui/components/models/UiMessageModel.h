@@ -76,7 +76,8 @@ public:
         ThreadChipRole,                     ///< Changes when what its thread's chip says does: for repainting, no data of its own.
         CardRole,                           ///< A poll or a form, as a QJsonObject {kind, words, state}; empty for any other message.
         PostTitleRole,                      ///< A post's title; invalid for any other message. Its body is BodyRole.
-        PostCoverRole                       ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
+        PostCoverRole,                      ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
+        PostLayoutRole                      ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
     };
 
     /**

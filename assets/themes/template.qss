@@ -1197,6 +1197,30 @@ QPushButton#sidePanelLink:hover {
     text-decoration: underline;
 }
 
+/* Where a post's cover goes: four pictures of a card, the one picked lit. */
+QToolButton#postLayoutButton {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 10px 6px 8px 6px;
+    color: @text-muted@;
+}
+
+QToolButton#postLayoutButton:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QToolButton#postLayoutButton:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+    color: @text-bright@;
+}
+
+QToolButton#postLayoutButton:disabled {
+    color: @text-disabled@;
+}
+
 /* The rules page: a heading, then each rule on a numbered card. */
 QWidget#rulesView,
 QWidget#rulesPage,

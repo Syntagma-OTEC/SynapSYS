@@ -5058,5 +5058,25 @@ Open it in your mail app?</translation>
             <source>label.noCover</source>
             <translation>No cover picture</translation>
         </message>
+        <message>
+            <source>label.postLayout</source>
+            <translation>Layout</translation>
+        </message>
+        <message>
+            <source>button.layoutBanner</source>
+            <translation>Image on top</translation>
+        </message>
+        <message>
+            <source>button.layoutRight</source>
+            <translation>Image right</translation>
+        </message>
+        <message>
+            <source>button.layoutLeft</source>
+            <translation>Image left</translation>
+        </message>
+        <message>
+            <source>button.layoutLast</source>
+            <translation>Image last</translation>
+        </message>
     </context>
 </TS>

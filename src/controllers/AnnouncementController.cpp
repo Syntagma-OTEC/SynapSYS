@@ -135,7 +135,7 @@ void AnnouncementController::connectSignals() {
     connect(cover_, &ComposerAttachments::allUploaded, this, [this] {
         if (!pending_) return;
         pending_ = false;
-        send(pendingChannel_, pendingTitle_, pendingBody_);
+        send(pendingChannel_, pendingTitle_, pendingBody_, pendingLayout_);
     });
     connect(cover_, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
         pending_ = false;
@@ -230,21 +230,23 @@ void AnnouncementController::newPost() {
             pendingChannel_ = channel;
             pendingTitle_ = dialog->title();
             pendingBody_ = dialog->body();
+            pendingLayout_ = dialog->layout();
             cover_->clear();
             cover_->addFiles({ dialog->coverPath() }, QString());
             if (cover_->isEmpty()) pending_ = false;   // not taken: it said why
             return;
         }
-        send(channel, dialog->title(), dialog->body());
+        send(channel, dialog->title(), dialog->body(), dialog->layout());
     });
     synapsys::ui::Overlay::open(dialog, page_->window());
 }
 
-void AnnouncementController::send(const QString& channelId, const QString& title, const QString& body) {
+void AnnouncementController::send(const QString& channelId, const QString& title, const QString& body,
+                                  posts::Layout layout) {
     if (!socketManager_->isConnected() || !messageController_->hasChannelKey(channelId)) return;
     const QString encoded = composer_->encodeOutgoing(body);
     const QString markup = MessageMarkup::withAttachments(cover_->attachments(), encoded);
-    const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ title, markup }.toJson()).toJson(QJsonDocument::Compact));
+    const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ title, markup, layout }.toJson()).toJson(QJsonDocument::Compact));
     const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
     if (sealed.size() > kMaxSealedContent) {
         cover_->clear();
@@ -276,14 +278,15 @@ void AnnouncementController::editPost(const QModelIndex& index) {
         [names](quint64 id) { return names->nameForUserId(id); },
         [names](quint64 id) { return names->nameForChannelId(id); },
         [names](quint64 id) { return names->nameForRoleId(id); });
-    auto* dialog = new PostDialog(words.title, typed, !pictures.isEmpty(), true);
+    auto* dialog = new PostDialog(words.title, typed, !pictures.isEmpty(), true, words.layout);
     const QString messageId = message.id(), channelId = message.channelId();
     connect(dialog, &QDialog::accepted, this, [this, dialog, messageId, channelId, pictures] {
         if (!socketManager_->isConnected() || !messageController_->hasChannelKey(channelId)) return;
         // The cover it had stays, unless it was taken off.
         const QString markup = MessageMarkup::withAttachments(dialog->coverRemoved() ? QVector<MessageMarkup::Attachment>{} : pictures,
                                                               composer_->encodeOutgoing(dialog->body()));
-        const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ dialog->title(), markup }.toJson()).toJson(QJsonDocument::Compact));
+        const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ dialog->title(), markup, dialog->layout() }
+                                                                  .toJson()).toJson(QJsonDocument::Compact));
         const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
         if (sealed.size() > kMaxSealedContent) {
             prompts_->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));

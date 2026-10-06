@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "src/model/Post.h"
+
 #include <QJsonArray>
 #include <QModelIndex>
 #include <QObject>
@@ -75,7 +77,8 @@ namespace synapsys::controller {
         void fillPanel(const QJsonArray& months, const QJsonArray& posters);
 
         /** @brief Seals a post and sends it, its cover named in it once uploaded. */
-        void send(const QString& channelId, const QString& title, const QString& body);
+        void send(const QString& channelId, const QString& title, const QString& body,
+                  synapsys::model::posts::Layout layout);
 
         /** @return Whether an announcements channel is what is open. */
         bool announcementsOpen() const;
@@ -96,6 +99,7 @@ namespace synapsys::controller {
         /** @brief The cover being uploaded, and the post waiting for it. */
         ComposerAttachments* cover_ = nullptr;
         QString pendingChannel_, pendingTitle_, pendingBody_;
+        synapsys::model::posts::Layout pendingLayout_ = synapsys::model::posts::Layout::Banner;
         bool    pending_ = false;
     };
 

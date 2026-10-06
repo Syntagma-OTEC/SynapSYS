@@ -781,6 +781,9 @@ private:
      */
     PostGeometry postGeometry(const QRect& row, const QModelIndex& index, const QFont& font, const CachedLayout* layout) const;
 
+    /** @return How wide a post's words run in its card: all of it, or what a cover beside them leaves. */
+    int postTextWidth(const QRect& row, const QModelIndex& index) const;
+
     /** @return What a post's comments link says: "Comment", or how many there are. */
     QString postCommentsText(const QModelIndex& index) const;
 

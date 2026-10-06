@@ -9,6 +9,7 @@
 #include "src/network/GifFavorites.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/model/Card.h"
+#include "src/model/Post.h"
 #include <QJsonDocument>
 #include <QApplication>
 #include <QPainter>
@@ -81,6 +82,8 @@ static const int POST_SECTION   = 10;  // between the parts of a card
 static const int POST_COVER_MAX = 320; // a cover's height, at most
 static const int POST_COVER_DEF = 180; // a cover's height while its size is not known
 static const int POST_LINK_GAP  = 16;  // between the links at a card's foot
+static const int POST_SIDE_GAP  = 20;  // between a cover beside the words and the words
+static const int POST_SIDE_MIN  = 460; // the narrowest card that has a cover beside its words; narrower, above them
 
 using Attachment = synapsys::utils::MessageMarkup::Attachment;
 using FileAttachment = synapsys::utils::MessageMarkup::FileAttachment;
@@ -254,7 +257,7 @@ QRect UiMessageDelegate::checkboxRect(const QRect& r) const {
 
 int UiMessageDelegate::availableContentWidth(const QRect& rect, const QModelIndex& index) const {
     // A post's text runs across its card, with no picture beside it.
-    if (isPostCard(index)) return postCard(rect).width() - 2 * POST_PAD_X;
+    if (isPostCard(index)) return postTextWidth(rect, index);
 
     constexpr int padding       = 8;
     constexpr int avatarSize    = 40;
@@ -1984,12 +1987,19 @@ namespace {
         return f;
     }
 
-    /** @return How tall a post's cover is at @p width: as its own shape would have it, up to a banner's height. */
-    int coverHeight(const Attachment& cover, int width) {
-        if (width <= 0) return 0;
-        if (cover.width <= 0 || cover.height <= 0) return std::min(POST_COVER_DEF, width);
-        const qint64 natural = qint64(width) * cover.height / cover.width;
-        return static_cast<int>(std::clamp<qint64>(natural, 1, POST_COVER_MAX));
+    /**
+     * @return How large a post's cover is drawn, @p width at most: its own shape, so nothing shows
+     * around it. Up to half as large again as it is, and no taller than a banner: one a little
+     * taller is cut to fill it, one far taller drawn whole and narrower.
+     */
+    QSize coverSize(const Attachment& cover, int width) {
+        if (width <= 0) return {};
+        if (cover.width <= 0 || cover.height <= 0) return QSize(width, std::min(POST_COVER_DEF, width));
+        const int w = static_cast<int>(std::min<qint64>(width, qint64(cover.width) * 3 / 2));
+        const qint64 tall = qint64(w) * cover.height / cover.width;
+        if (tall <= POST_COVER_MAX) return QSize(w, static_cast<int>(std::max<qint64>(1, tall)));
+        if (tall * 3 <= POST_COVER_MAX * 4) return QSize(w, POST_COVER_MAX);
+        return QSize(cover.width, cover.height).scaled(QSize(w, POST_COVER_MAX), Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
     }
 }
 
@@ -1997,6 +2007,32 @@ QRect UiMessageDelegate::postCard(const QRect& row) const {
     return QRect(row.left() + leftOffset() + POST_MARGIN_X, row.top() + POST_GAP,
                  std::max(2 * POST_PAD_X + 40, row.width() - leftOffset() - 2 * POST_MARGIN_X),
                  std::max(0, row.height() - 2 * POST_GAP));
+}
+
+namespace {
+    using PostLayout = synapsys::model::posts::Layout;
+
+    PostLayout postLayout(const QModelIndex& index) {
+        const QVariant v = index.data(UiMessageModel::PostLayoutRole);
+        return v.isValid() ? static_cast<PostLayout>(v.toInt()) : PostLayout::Banner;
+    }
+
+    /** @return How wide a cover beside a post's words is, in a card @p inner wide. */
+    int sideCoverWidth(int inner) {
+        return std::clamp(inner * 2 / 5, 160, 340);
+    }
+
+    /** @return Whether a post's cover goes beside its words: as its author chose, where there is room. */
+    bool coverBeside(const QModelIndex& index, int inner) {
+        const PostLayout layout = postLayout(index);
+        return (layout == PostLayout::ImageRight || layout == PostLayout::ImageLeft)
+            && index.data(UiMessageModel::PostCoverRole).isValid() && inner >= POST_SIDE_MIN;
+    }
+}
+
+int UiMessageDelegate::postTextWidth(const QRect& row, const QModelIndex& index) const {
+    const int inner = postCard(row).width() - 2 * POST_PAD_X;
+    return coverBeside(index, inner) ? inner - sideCoverWidth(inner) - POST_SIDE_GAP : inner;
 }
 
 QString UiMessageDelegate::postCommentsText(const QModelIndex& index) const {
@@ -2027,24 +2063,53 @@ UiMessageDelegate::PostGeometry UiMessageDelegate::postGeometry(const QRect& row
     g.date = QPoint(g.name.x(), textTop + bm.height() + 2 + sm.ascent());
     y += header + POST_SECTION;
 
-    // Its title across the card, then its cover.
+    // Then its title, body and cover, as its author laid them out.
     const QString title = index.data(UiMessageModel::PostTitleRole).toString();
-    if (!title.isEmpty()) {
-        const int h = QFontMetrics(postTitleFont(font)).boundingRect(QRect(0, 0, inner, 100000), Qt::TextWordWrap, title).height();
-        g.title = QRect(x, y, inner, h);
-        y += h + POST_SECTION;
-    }
     const QVariant cover = index.data(UiMessageModel::PostCoverRole);
-    if (cover.isValid()) {
-        g.cover = QRect(x, y, inner, coverHeight(cover.value<Attachment>(), inner));
-        y += g.cover.height() + POST_SECTION;
+    const PostLayout arrangement = postLayout(index);
+    const QFontMetrics tm(postTitleFont(font));
+    if (coverBeside(index, inner)) {
+        // The cover in a column of its own, the words beside it.
+        const int coverWidth = sideCoverWidth(inner);
+        const int textWidth = inner - coverWidth - POST_SIDE_GAP;
+        const bool right = arrangement == PostLayout::ImageRight;
+        const int textX = right ? x : x + coverWidth + POST_SIDE_GAP;
+        // Against the card's edge, whatever its width.
+        const QSize size = coverSize(cover.value<Attachment>(), coverWidth);
+        g.cover = QRect(right ? x + inner - size.width() : x, y, size.width(), size.height());
+        int words = y;
+        if (!title.isEmpty()) {
+            const int h = tm.boundingRect(QRect(0, 0, textWidth, 100000), Qt::TextWordWrap, title).height();
+            g.title = QRect(textX, words, textWidth, h);
+            words += h + POST_SECTION;
+        }
+        g.body = QPoint(textX, words);
+        if (!layout) return g;
+        g.bodyHeight = textHeight(layout, index);
+        if (g.bodyHeight > 0) words += g.bodyHeight + POST_SECTION;
+        y = std::max(words, g.cover.bottom() + 1 + POST_SECTION);
+    } else {
+        // Across the card: the title, then the cover above the body, or under it.
+        const bool last = arrangement == PostLayout::ImageLast;
+        if (!title.isEmpty()) {
+            const int h = tm.boundingRect(QRect(0, 0, inner, 100000), Qt::TextWordWrap, title).height();
+            g.title = QRect(x, y, inner, h);
+            y += h + POST_SECTION;
+        }
+        if (cover.isValid() && !last) {
+            g.cover = QRect(QPoint(x, y), coverSize(cover.value<Attachment>(), inner));
+            y += g.cover.height() + POST_SECTION;
+        }
+        g.body = QPoint(x, y);
+        // Where the body starts is all there is to know before it is laid out.
+        if (!layout) return g;
+        g.bodyHeight = textHeight(layout, index);
+        if (g.bodyHeight > 0) y += g.bodyHeight + POST_SECTION;
+        if (cover.isValid() && last) {
+            g.cover = QRect(QPoint(x, y), coverSize(cover.value<Attachment>(), inner));
+            y += g.cover.height() + POST_SECTION;
+        }
     }
-    g.body = QPoint(x, y);
-    // Where the body starts is all there is to know before it is laid out.
-    if (!layout) return g;
-
-    g.bodyHeight = textHeight(layout, index);
-    if (g.bodyHeight > 0) y += g.bodyHeight + POST_SECTION;
 
     // Its foot: the reactions from the left; how many have commented, and "Read all", on the right.
     const QFontMetrics fm(font);
@@ -2164,28 +2229,24 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
                           index.data(UiMessageModel::PostTitleRole).toString());
     }
 
-    // Its cover, the whole of it, in a banner as wide as the card.
+    // Its cover, its own shape, so nothing shows around it; cut to fit only when a little too tall.
     if (!g.cover.isNull()) {
         const auto cover = index.data(UiMessageModel::PostCoverRole).value<Attachment>();
         QPainterPath round;
         round.addRoundedRect(QRectF(g.cover), 8, 8);
         painter->save();
         painter->setClipPath(round);
-        painter->fillRect(g.cover, colors.color(QStringLiteral("bg-panel")));
-        // Filling the banner when that crops only a little of it; otherwise the whole of
-        // it, so an emblem or a portrait is not cut in half.
-        QSize shown = g.cover.size();
-        if (cover.width > 0 && cover.height > 0) {
-            const QSize natural(cover.width, cover.height);
-            const QSize filled = natural.scaled(g.cover.size(), Qt::KeepAspectRatioByExpanding);
-            const bool littleLost = filled.height() * 3 <= g.cover.height() * 4 && filled.width() * 3 <= g.cover.width() * 4;
-            shown = littleLost ? filled : natural.scaled(g.cover.size(), Qt::KeepAspectRatio);
-        }
+        const QSize shown = cover.width > 0 && cover.height > 0
+                          ? QSize(cover.width, cover.height).scaled(g.cover.size(), Qt::KeepAspectRatioByExpanding)
+                          : g.cover.size();
         const QRect box(g.cover.center() - QPoint(shown.width() / 2, shown.height() / 2), shown);
         const auto frame = AttachmentImages::instance().frameFor(cover, shown, isDmContext_);
         if (frame.state == AttachmentImages::State::Ready) {
             painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
             painter->drawPixmap(box, frame.pixmap);
+        } else {
+            // Until it is here: its place, faintly.
+            painter->fillPath(round, colors.color(QStringLiteral("hover-surface")));
         }
         painter->restore();
     }
