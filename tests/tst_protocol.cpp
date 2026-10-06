@@ -26,6 +26,7 @@
 
 #include "src/utils/FileCrypto.h"
 #include "src/utils/NCCrypt.h"
+#include "src/model/SearchText.h"
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
 #include "support/FakeKlipy.h"
@@ -4139,6 +4140,158 @@ private:
     }
 
 private slots:
+    // --- MAGIC_SEARCH, and history around a message ---
+
+    void searchFindsWordsOnlyWhereTheAskerMayRead() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame tree, f;
+        QVERIFY(loginOwner(owner, &tree));
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Search"}, {"client_id", "temp-sc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "found"}, {"client_id", "temp-so"}, {"category_id", "temp-sc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "hidden"}, {"client_id", "temp-sh"}, {"category_id", "temp-sc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-sh"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString open = f.payload.value("mappings").toObject().value("temp-so").toString();
+        const QString hidden = f.payload.value("mappings").toObject().value("temp-sh").toString();
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t openKey = keyIn(tree, open), hiddenKey = keyIn(tree, hidden);
+        QVERIFY(openKey != 0 && hiddenKey != 0);
+        owner.collect(300); owner.forget();
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("seeker"), &mName, &mPass, &mId));
+        ProtocolClient member;
+        QVERIFY(loginAs(member, mName, mPass));
+        member.collect(300); member.forget();
+
+        // Said as the client says it: obfuscated under the channel's key.
+        // Known by its own ciphertext: others' messages may still be on their way to this connection.
+        auto say = [&](ProtocolClient& who, const QString& channel, uint32_t key, const QString& text) {
+            const QString sealed = QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString()));
+            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            for (const Frame& fr : who.collect(1500)) {
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+            }
+            return QString();
+        };
+        const QString fine     = say(owner, open, openKey, QStringLiteral("The deployment went fine"));
+        const QString staging  = say(owner, open, openKey, QStringLiteral("deploy to staging tonight"));
+        const QString lunch    = say(owner, open, openKey, QStringLiteral("lunch plans, anyone?"));
+        const QString secret   = say(owner, hidden, hiddenKey, QStringLiteral("deploy the secret thing"));
+        const QString mine     = say(member, open, openKey, QStringLiteral("Deployed staging myself"));
+        const QString withFile = say(member, open, openKey,
+            QStringLiteral("<file:%1:%2:2048:quarterly-report.pdf>see the figures").arg(QString(32, QLatin1Char('c')), QString(43, QLatin1Char('k'))));
+        QVERIFY(!fine.isEmpty() && !staging.isEmpty() && !lunch.isEmpty() && !secret.isEmpty() && !mine.isEmpty() && !withFile.isEmpty());
+
+        int requestId = 0;
+        auto ask = [&](ProtocolClient& who, QJsonObject query, Frame* out) {
+            query["requestId"] = ++requestId;
+            // Ready within moments of starting; until then it says how far along it is.
+            QElapsedTimer clock;
+            clock.start();
+            for (;;) {
+                who.send(MAGIC_SEARCH, query);
+                if (!who.await(MAGIC_SEARCH_RESPONSE, out)) return false;
+                if (out->payload.value("error").toString() != QLatin1String("INDEXING")) break;
+                if (clock.elapsed() > 15000) return false;
+                QTest::qWait(200);
+            }
+            return out->payload.value("requestId").toInt() == requestId;
+        };
+        auto idsOf = [](const Frame& fr) {
+            QStringList ids;
+            for (const QJsonValue& v : fr.payload.value("messages").toArray()) ids << v.toObject().value("id").toString();
+            return ids;
+        };
+        const QJsonArray onlyHere{ open, hidden };
+
+        // Word starts, newest first, in every channel the member reads and none other.
+        QVERIFY(ask(member, { {"text", "deploy"}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(idsOf(f), (QStringList{ mine, staging, fine }));
+        QCOMPARE(f.payload.value("total").toInt(), 3);
+        QVERIFY(!f.payload.value("more").toBool());
+        const QJsonObject first = f.payload.value("messages").toArray().first().toObject();
+        QCOMPARE(QString::fromStdString(NCCrypt(openKey).msgDecrypt(first.value("content").toString().toStdString())),
+                 QStringLiteral("Deployed staging myself"));
+        QCOMPARE(first.value("username").toString(), mName);
+        // The owner reads both.
+        QVERIFY(ask(owner, { {"text", "deploy"}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), (QStringList{ mine, secret, staging, fine }));
+        // Asking for the hidden channel by name finds nothing, as if it were empty.
+        QVERIFY(ask(member, { {"text", "deploy"}, {"channelIds", QJsonArray{ hidden }} }, &f));
+        QCOMPARE(f.payload.value("total").toInt(), 0);
+        QVERIFY(ask(member, { {"text", "secret"} }, &f));
+        QCOMPARE(f.payload.value("total").toInt(), 0);
+
+        // Every word, quoted ones whole.
+        QVERIFY(ask(member, { {"text", "STAGING deploy"}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), (QStringList{ mine, staging }));
+        QVERIFY(ask(member, { {"text", "\"deploy\""}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), QStringList{ staging });
+
+        // Filters, alone or with words.
+        QVERIFY(ask(member, { {"authorIds", QJsonArray{ mId }}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), (QStringList{ withFile, mine }));
+        QVERIFY(ask(member, { {"has", search::HasFile}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), QStringList{ withFile });
+        QVERIFY(ask(member, { {"text", "quarterly"}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), QStringList{ withFile });
+        QVERIFY(ask(member, { {"text", "k"}, {"channelIds", onlyHere} }, &f));
+        QVERIFY2(!idsOf(f).contains(withFile), "the key a file is sealed with was searchable");
+
+        // The next page, after the last one shown.
+        QVERIFY(ask(member, { {"text", "deploy"}, {"channelIds", onlyHere}, {"olderThan", mine} }, &f));
+        QCOMPARE(idsOf(f), (QStringList{ staging, fine }));
+        QCOMPARE(f.payload.value("total").toInt(), 3);
+
+        // An edit is found by its new words, not its old; a deletion not at all.
+        member.send(MAGIC_MSG_EDIT, { {"messageId", mine}, {"channelId", open},
+                                      {"content", QString::fromStdString(NCCrypt(openKey).msgEncrypt("all about cats now"))} });
+        member.collect(800); member.forget();
+        QVERIFY(ask(member, { {"text", "staging"}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), QStringList{ staging });
+        QVERIFY(ask(member, { {"text", "cats"}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(idsOf(f), QStringList{ mine });
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", lunch}, {"channelId", open} });
+        owner.collect(800); owner.forget();
+        QVERIFY(ask(owner, { {"text", "lunch"}, {"channelIds", onlyHere} }, &f));
+        QCOMPARE(f.payload.value("total").toInt(), 0);
+
+        // A query of nothing, or of nonsense, is refused.
+        QVERIFY(ask(member, { {"text", "  !? "} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("EMPTY_QUERY"));
+        QVERIFY(ask(member, { {"text", "x"}, {"authorIds", QJsonArray{ QStringLiteral("not-an-id") }} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_QUERY"));
+
+        // History around a message, and after it: a stretch of the past to page from either way.
+        member.send(MAGIC_CHANNEL_HISTORY, { {"channelId", open}, {"around", staging}, {"limit", 2} });
+        QVERIFY(member.await(MAGIC_CHANNEL_HISTORY, &f));
+        QCOMPARE(f.payload.value("around").toString(), staging);
+        QStringList around;
+        for (const QJsonValue& v : f.payload.value("messages").toArray()) around << v.toObject().value("id").toString();
+        QVERIFY2(around.contains(staging) && around.contains(fine), qPrintable(around.join(',')));
+        QCOMPARE(around.indexOf(fine) + 1, around.indexOf(staging));
+        QVERIFY(f.payload.value("hasNewer").toBool());
+        member.send(MAGIC_CHANNEL_HISTORY, { {"channelId", open}, {"after", staging}, {"limit", 50} });
+        QVERIFY(member.await(MAGIC_CHANNEL_HISTORY, &f));
+        QStringList after;
+        for (const QJsonValue& v : f.payload.value("messages").toArray()) after << v.toObject().value("id").toString();
+        QCOMPARE(after, (QStringList{ mine, withFile }));
+        QVERIFY(!f.payload.value("hasNewer").toBool());
+        member.send(MAGIC_CHANNEL_HISTORY, { {"channelId", hidden}, {"around", secret} });
+        QVERIFY(member.await(MAGIC_CHANNEL_HISTORY, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
     void usernamesAndBiosAreSealedAtRest() {
         REQUIRE_SERVER();
 

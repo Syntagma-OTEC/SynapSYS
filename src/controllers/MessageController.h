@@ -64,7 +64,22 @@ namespace synapsys::controller {
          * @brief Sets the channel incoming messages are filtered against.
          * @param id The channel's identifier.
          */
-        void setCurrentChannelId(const QString& id) { currentChannelId = id; }
+        void setCurrentChannelId(const QString& id) { currentChannelId = id; detached_ = false; held_.clear(); }
+
+        /**
+         * @brief Whether the open channel shows a stretch of the past rather than its newest messages.
+         *
+         * While it does, what arrives live is held back instead of shown under
+         * messages it does not follow, and handed over with takeHeld() once
+         * the view has caught up.
+         */
+        void setDetached(bool detached) { detached_ = detached; if (!detached) held_.clear(); }
+
+        /** @return Whether the open channel shows a stretch of the past. */
+        bool isDetached() const { return detached_; }
+
+        /** @return What arrived live while detached, in order, and forgets it. */
+        QVector<Message> takeHeld() { QVector<Message> out; out.swap(held_); return out; }
 
         /**
          * @brief Whether this login has to choose a password before anything else.
@@ -460,6 +475,32 @@ namespace synapsys::controller {
          * @param hasMore Whether further pages exist.
          */
         void olderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
+
+        /**
+         * @brief The page around one message arrived, to show that stretch of the past.
+         * @param channelId The channel it belongs to.
+         * @param aroundId The message it was asked around.
+         * @param messages The messages, oldest first.
+         * @param hasOlder Whether older pages exist.
+         * @param hasNewer Whether newer pages exist.
+         */
+        void aroundMessagesReceived(const QString& channelId, const QString& aroundId, const QVector<Message>& messages,
+                                    bool hasOlder, bool hasNewer);
+
+        /**
+         * @brief A newer page of a stretch of the past arrived.
+         * @param channelId The channel it belongs to.
+         * @param messages The messages, oldest first.
+         * @param hasNewer Whether still newer pages exist.
+         */
+        void newerMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasNewer);
+
+        /**
+         * @brief The server answered a search.
+         * @param answer The response as it came: requestId, and either total, more and messages
+         *               (still sealed) or error and, while the index is built, progress.
+         */
+        void searchAnswered(const QJsonObject& answer);
 
         /**
          * @brief A moderation action was carried out, or refused.
@@ -876,6 +917,12 @@ namespace synapsys::controller {
 
         /** @brief Identifier of the currently active channel. */
         QString currentChannelId;
+
+        /** @brief Whether the open channel shows a stretch of the past; see setDetached(). */
+        bool detached_ = false;
+
+        /** @brief What arrived live for the open channel while detached. */
+        QVector<Message> held_;
 
         /** @brief Per-channel obfuscation keys, received at login. */
         QHash<QString, uint32_t> channelKeys;

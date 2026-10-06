@@ -9,6 +9,10 @@
  * starts, its name stands over a line picked at random: above its first
  * message, or alone while there is none. While the first unread message is
  * above what is in view, a bar across the top says so and jumps to it.
+ *
+ * Opened at a message from the past, the list is detached: it shows that
+ * stretch, does not follow the bottom, asks for the next stretch when it is
+ * scrolled to its end, and a bar along the bottom leads back to the present.
  */
 
 #pragma once
@@ -16,6 +20,7 @@
 #include <QListView>
 
 class NewMessagesBar;
+class PresentBar;
 
 /**
  * @class UiMessageView
@@ -43,6 +48,9 @@ public:
     /** @brief The channel's oldest message is in the list, or it has none: the welcome shows. */
     void historyStartReached();
 
+    /** @brief The list is about to show another stretch: no welcome until its start is reached again. */
+    void historyStartUnknown();
+
     /** @return Whether the welcome is shown, above the first message or alone. */
     bool isWelcomeShown() const;
 
@@ -55,9 +63,24 @@ public:
     /** @brief Scrolls the "new messages" line to the top, or asks for the history it is in. */
     void jumpToNewMessages();
 
+    /**
+     * @brief Shows a stretch of the past, or the present again.
+     * @param detached true while newer messages exist than those loaded.
+     */
+    void setDetached(bool detached);
+
+    /** @return Whether a stretch of the past is shown. */
+    bool isDetached() const { return detached_; }
+
 signals:
     /** @brief The first unread message is older than anything loaded; the history above has to come in. */
     void newMessagesAboveWanted();
+
+    /** @brief Detached, and scrolled to the end of what is loaded: the next stretch is wanted. */
+    void newerWanted();
+
+    /** @brief The bar back to the present was clicked. */
+    void presentWanted();
 
 protected:
     /**
@@ -111,6 +134,18 @@ private:
 
     /** @brief The bar over the top of the list while the first unread message is above it. */
     NewMessagesBar* newBar_ = nullptr;
+
+    /** @brief See setDetached(). */
+    bool detached_ = false;
+
+    /** @brief The bar along the bottom while detached. */
+    PresentBar* presentBar_ = nullptr;
+
+    /** @brief Space under the newest message, and under the bar while there is one. */
+    int bottomGap() const;
+
+    /** @brief Puts the bar back to the present along the bottom of the list. */
+    void placePresentBar();
 
     /** @brief Shows the bar while the line is out of view above, and hides it otherwise. */
     void updateNewMessagesBar();

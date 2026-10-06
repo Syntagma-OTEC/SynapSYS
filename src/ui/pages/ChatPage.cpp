@@ -1,6 +1,7 @@
 #include "ChatPage.h"
 #include "ui_chatPage.h"
 
+#include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
@@ -18,6 +19,32 @@ ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
     buildSidebar();
 
     buildControls();
+    buildSearch();
+}
+
+void ChatPage::buildSearch() {
+    // In the members list's place, as wide as it: the list sets the width,
+    // the search asks for none of its own.
+    rightPages_ = new QStackedWidget(this);
+    rightPages_->setObjectName(QStringLiteral("rightPages"));
+    // Fixed across: as wide as the list asks. Anything that may grow passes
+    // on the search field's wish to, and the column would take half the window.
+    rightPages_->setSizePolicy(QSizePolicy::Fixed, ui_->usrTreeView->sizePolicy().verticalPolicy());
+    const int at = ui_->chatRightLayout->indexOf(ui_->usrTreeView);
+    ui_->chatRightLayout->removeWidget(ui_->usrTreeView);
+    searchPanel_ = new SearchPanel(rightPages_);
+    searchPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+    rightPages_->addWidget(ui_->usrTreeView);
+    rightPages_->addWidget(searchPanel_);
+    ui_->chatRightLayout->insertWidget(at, rightPages_, 1);
+}
+
+void ChatPage::showSearch(bool shown) {
+    rightPages_->setCurrentWidget(shown ? static_cast<QWidget*>(searchPanel_) : ui_->usrTreeView);
+}
+
+bool ChatPage::isSearchShown() const {
+    return rightPages_->currentWidget() == searchPanel_;
 }
 
 void ChatPage::buildControls() {
@@ -38,6 +65,7 @@ void ChatPage::buildControls() {
     controlsRow_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     controls_ = card;
 
+    searchButton_ = addControl(QStringLiteral(":/icons/assets/search.svg"), QStringLiteral("searchButton"));
     pinsButton_ = addControl(QStringLiteral(":/icons/assets/pin.svg"), QStringLiteral("pinsButton"));
     pinsButton_->setEnabled(false);
     retranslateControls();
@@ -53,6 +81,8 @@ QToolButton* ChatPage::addControl(const QString& svg, const QString& objectName)
 }
 
 void ChatPage::retranslateControls() {
+    searchButton_->setToolTip(tr("tooltip.search"));
+    searchButton_->setAccessibleName(tr("tooltip.search"));
     pinsButton_->setToolTip(tr("tooltip.pinnedMessages"));
     pinsButton_->setAccessibleName(tr("tooltip.pinnedMessages"));
 }

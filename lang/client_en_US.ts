@@ -3522,6 +3522,14 @@ Open it in your mail app?</translation>
             <source>tooltip.markNewMessagesRead</source>
             <translation>Mark as read</translation>
         </message>
+        <message>
+            <source>label.viewingOlderMessages</source>
+            <translation>You&apos;re viewing older messages</translation>
+        </message>
+        <message>
+            <source>button.jumpToPresent</source>
+            <translation>Jump to present</translation>
+        </message>
     </context>
     <context>
         <name>QuickSwitcher</name>
@@ -3595,8 +3603,12 @@ Open it in your mail app?</translation>
             <translation>%1 of %2</translation>
         </message>
         <message>
-            <source>label.noPins</source>
-            <translation>Nothing is pinned here yet. Point at a message and click its pin, or right-click it.</translation>
+            <source>label.noPinsTitle</source>
+            <translation>Nothing pinned yet</translation>
+        </message>
+        <message>
+            <source>label.noPinsHint</source>
+            <translation>Point at a message and click its pin, or right-click it.</translation>
         </message>
     </context>
     <context>
@@ -3604,6 +3616,10 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.pinnedMessages</source>
             <translation>Pinned messages</translation>
+        </message>
+        <message>
+            <source>tooltip.search</source>
+            <translation>Search</translation>
         </message>
     </context>
     <context>
@@ -3634,6 +3650,116 @@ Open it in your mail app?</translation>
         <message>
             <source>label.creatingAccount</source>
             <translation>Creating your account…</translation>
+        </message>
+    </context>
+    <context>
+        <name>SearchPanel</name>
+        <message>
+            <source>tooltip.closeSearch</source>
+            <translation>Close search</translation>
+        </message>
+        <message>
+            <source>label.searchHintsTitle</source>
+            <translation>Narrow it down</translation>
+        </message>
+        <message>
+            <source>label.searchNoResults</source>
+            <translation>Nothing found.</translation>
+        </message>
+        <message>
+            <source>label.searchResultOne</source>
+            <translation>1 result</translation>
+        </message>
+        <message>
+            <source>label.searchResultsMany</source>
+            <translation>%1 results</translation>
+        </message>
+    </context>
+    <context>
+        <name>SearchController</name>
+        <message>
+            <source>placeholder.searchServer</source>
+            <translation>Search messages</translation>
+        </message>
+        <message>
+            <source>placeholder.searchConversation</source>
+            <translation>Search your conversation with %1</translation>
+        </message>
+        <message>
+            <source>hint.fromDetail</source>
+            <translation>written by a member</translation>
+        </message>
+        <message>
+            <source>hint.mentionsDetail</source>
+            <translation>mentioning a member</translation>
+        </message>
+        <message>
+            <source>hint.inDetail</source>
+            <translation>in a channel</translation>
+        </message>
+        <message>
+            <source>hint.hasDetail</source>
+            <translation>a link, image, file or video</translation>
+        </message>
+        <message>
+            <source>hint.pinnedDetail</source>
+            <translation>yes or no</translation>
+        </message>
+        <message>
+            <source>hint.beforeDetail</source>
+            <translation>sent before a day</translation>
+        </message>
+        <message>
+            <source>hint.afterDetail</source>
+            <translation>sent after a day</translation>
+        </message>
+        <message>
+            <source>hint.duringDetail</source>
+            <translation>sent on a day</translation>
+        </message>
+        <message>
+            <source>hint.hasLink</source>
+            <translation>a link</translation>
+        </message>
+        <message>
+            <source>hint.hasImage</source>
+            <translation>an image</translation>
+        </message>
+        <message>
+            <source>hint.hasFile</source>
+            <translation>a file</translation>
+        </message>
+        <message>
+            <source>hint.hasVideo</source>
+            <translation>a video</translation>
+        </message>
+        <message>
+            <source>hint.today</source>
+            <translation>today</translation>
+        </message>
+        <message>
+            <source>hint.yesterday</source>
+            <translation>yesterday</translation>
+        </message>
+        <message>
+            <source>label.searchUnknownFilter</source>
+            <translation>No member, channel or value matches %1.</translation>
+        </message>
+        <message>
+            <source>label.searchOffline</source>
+            <translation>Not connected to the server.</translation>
+        </message>
+        <message>
+            <source>label.searchIndexing</source>
+            <translation>Search is getting ready (%1%). It starts by itself in a moment.</translation>
+        </message>
+        <message>
+            <source>label.searchTooFast</source>
+            <translation>Searching too often. Trying again in %1 s.</translation>
+        </message>
+        <message>
+            <source>label.searchFailed</source>
+            <translation>The search did not go through. Try again.</translation>
         </message>
     </context>
 </TS>

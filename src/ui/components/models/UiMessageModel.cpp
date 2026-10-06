@@ -561,6 +561,17 @@ QString UiMessageModel::oldestMessageId() const {
     return m_messages.isEmpty() ? QString() : m_messages.first().id();
 }
 
+void UiMessageModel::appendMessages(const QList<Message>& messages) {
+    QList<Message> fresh;
+    for (const Message& m : messages)
+        if (!m.deleted() && rowForMessageId(m.id()) < 0) fresh.append(m);
+    if (fresh.isEmpty()) return;
+    beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size() + fresh.size() - 1);
+    m_messages.append(fresh);
+    rowIndexDirty_ = true;
+    endInsertRows();
+}
+
 void UiMessageModel::setNewMessagesLine(const QString& messageId) {
     if (messageId == newMessagesId_ && !newMessagesAbove_) return;
     const QString before = newMessagesId_;

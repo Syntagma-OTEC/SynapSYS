@@ -263,6 +263,10 @@ void AppController::connectSignals() {
     auto* switcher = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), uiController->chatPage());
     switcher->setContext(Qt::WidgetWithChildrenShortcut);
     connect(switcher, &QShortcut::activated, this, &AppController::openQuickSwitcher);
+    // And Ctrl+F looks for something said.
+    auto* find = new QShortcut(QKeySequence::Find, uiController->chatPage());
+    find->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(find, &QShortcut::activated, this, [this] { searchController_->open(); });
 
     connect(loadingController_, &LoadingController::disconnectRequested,
             this, &AppController::disconnectFromServer);
@@ -280,6 +284,9 @@ void AppController::connectSignals() {
     pinController_ = new PinController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                        channelController_, dmMessageController_, dmConversationController_, prompts_, this);
     pinController_->connectSignals();
+    searchController_ = new SearchController(uiController->chatPage(), uiController, messageController, socketManager,
+                                             session_, channelController_, this);
+    searchController_->connectSignals();
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
     composerController_->connectSignals();
 

@@ -62,10 +62,24 @@ public:
 
 public slots:
     /**
-     * @brief Scrolls to a message of the open channel or conversation and highlights it, paging older history in if need be.
+     * @brief Scrolls to a message of the open channel or conversation and highlights it.
+     *
+     * One that is not loaded is shown with the stretch of history around it,
+     * detached from the present until the view is scrolled back down to it.
+     *
      * @param messageId The message.
      */
     void jumpToMessage(const QString& messageId);
+
+    /**
+     * @brief Opens a channel at one of its messages.
+     * @param channelId The channel; the open one is not opened again.
+     * @param messageId The message.
+     */
+    void openMessage(const QString& channelId, const QString& messageId);
+
+    /** @brief Leaves a stretch of the past for the channel's newest messages. */
+    void jumpToPresent();
 
     /**
      * @brief Opens the newly selected channel.
@@ -203,6 +217,25 @@ private:
      */
     void scrollToAndFlash(int row);
 
+    /** @brief Asks for the stretch of history around a message of the open channel. */
+    void requestAround(const QString& messageId);
+
+    /** @brief Detached: asks for the stretch after the newest message loaded. */
+    void requestNewerMessages();
+
+    /** @brief Shows the stretch around a message, detached unless it reaches the present. */
+    void onAroundMessages(const QString& channelId, const QString& aroundId,
+                          const QVector<synapsys::model::Message>& messages, bool hasOlder, bool hasNewer);
+
+    /** @brief Adds the next stretch, and catches up with the present once there is none after it. */
+    void onNewerMessages(const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasNewer);
+
+    /** @brief The view has the newest messages again: what arrived meanwhile goes under them. */
+    void attachToPresent();
+
+    /** @brief Decrypts a page for the view, leaving out what has nothing to show. */
+    QList<synapsys::model::Message> forDisplay(const QVector<synapsys::model::Message>& messages) const;
+
     /** @brief Reply parents already asked for in this channel. */
     QSet<QString> requestedRefs_;
 
@@ -220,6 +253,9 @@ private:
 
     /** @brief True while a page of older history is on its way; one at a time. */
     bool loadingOlder_ = false;
+
+    /** @brief True while a newer stretch is on its way, detached; one at a time. */
+    bool loadingNewer_ = false;
 
     /** @brief True while a lookup of missing parents is queued for the next turn of the event loop. */
     bool lookupScheduled_ = false;

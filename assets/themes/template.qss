@@ -861,7 +861,8 @@ QWidget#gifPicker {
 }
 
 QLineEdit#emojiSearchEdit,
-QLineEdit#gifSearchEdit {
+QLineEdit#gifSearchEdit,
+QLineEdit#searchPanelField {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -869,7 +870,8 @@ QLineEdit#gifSearchEdit {
 }
 
 QLineEdit#emojiSearchEdit:focus,
-QLineEdit#gifSearchEdit:focus {
+QLineEdit#gifSearchEdit:focus,
+QLineEdit#searchPanelField:focus {
     border: 2px solid @accent@;
     background-color: @bg-elevated@;
     padding: 5px 9px;
@@ -1071,7 +1073,8 @@ QPushButton[class="sidebarTab"]:checked {
 QWidget#selfPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
-QWidget#chatControls {
+QWidget#chatControls,
+QWidget#searchPanel {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;

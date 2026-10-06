@@ -56,6 +56,25 @@ void ChannelController::connectSignals() {
             &QItemSelectionModel::currentChanged,
             this, &ChannelController::onChannelSelected);
 
+    // A stretch of the past: the next one at its end, the present on request.
+    connect(ui_->listMessages, &UiMessageView::newerWanted, this, &ChannelController::requestNewerMessages);
+    connect(ui_->listMessages, &UiMessageView::presentWanted, this, &ChannelController::jumpToPresent);
+    connect(messageController_, &MessageController::aroundMessagesReceived, this, &ChannelController::onAroundMessages);
+    connect(messageController_, &MessageController::newerMessagesReceived, this, &ChannelController::onNewerMessages);
+    // Writing in the channel goes back to the present, where what was written shows.
+    connect(messageController_, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
+        if (messageController_->isDetached() && isOpenChannel(m.channelId())
+            && m.userId() == static_cast<quint64>(session_->user().userId()))
+            jumpToPresent();
+    });
+    // A conversation is never detached.
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this] {
+        if (session_->currentDmPeerId().isEmpty()) return;
+        messageController_->setDetached(false);
+        ui_->listMessages->setDetached(false);
+        loadingNewer_ = false;
+    });
+
     connect(ui_->listMessages->verticalScrollBar(), &QScrollBar::valueChanged,
         this, [this](int value) {
             if (value == ui_->listMessages->verticalScrollBar()->minimum()) {
@@ -250,6 +269,10 @@ void ChannelController::handleChannelsUpdate(const QByteArray& payload) {
 }
 
 void ChannelController::loadMessagesForChannel(uint64_t channelId) {
+    // The newest page: the present, whatever was shown before.
+    messageController_->setDetached(false);
+    ui_->listMessages->setDetached(false);
+    loadingNewer_ = false;
     if (!socketManager_->isConnected()) return;
 
     QJsonObject req;
@@ -453,13 +476,111 @@ void ChannelController::jumpToMessage(const QString& messageId) {
     if (messageId.isEmpty()) return;
     const int row = uiController_->getMessageModel()->rowForMessageId(messageId);
     if (row >= 0) { scrollToAndFlash(row); return; }
-    // A conversation's history is all here already; a channel's is paged in until it is.
+    // A conversation's history is all here already; a channel's comes in around it.
     if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
     jumpingToNew_ = false;
+    requestAround(messageId);
+}
+
+void ChannelController::openMessage(const QString& channelId, const QString& messageId) {
+    if (channelId.isEmpty() || messageId.isEmpty()) return;
+    if (isOpenChannel(channelId)) { jumpToMessage(messageId); return; }
+    QStandardItemModel* channels = uiController_->getChannelModel();
+    for (int cat = 0; cat < channels->rowCount(); ++cat) {
+        QStandardItem* category = channels->item(cat);
+        for (int r = 0; r < category->rowCount(); ++r) {
+            QStandardItem* item = category->child(r);
+            if (item->data(PersistentIdRole).toString() != channelId) continue;
+            // Looked for once the channel's newest page is in.
+            jumpingToNew_ = false;
+            pendingJumpId_ = messageId;
+            pendingJumpChannelId_ = channelId;
+            ui_->channelTree->setCurrentIndex(item->index());
+            return;
+        }
+    }
+}
+
+void ChannelController::requestAround(const QString& messageId) {
+    if (!socketManager_->isConnected() || session_->currentChannelId() == 0) return;
     pendingJumpId_ = messageId;
     pendingJumpChannelId_ = QString::number(session_->currentChannelId());
-    jumpPagesLeft_ = 20;
-    requestMoreMessages();
+    QJsonObject req;
+    req["channelId"] = pendingJumpChannelId_;
+    req["around"]    = messageId;
+    req["limit"]     = 50;
+    socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
+}
+
+void ChannelController::requestNewerMessages() {
+    if (!messageController_->isDetached() || loadingNewer_ || !socketManager_->isConnected()) return;
+    const QString newest = uiController_->getMessageModel()->newestMessageId();
+    if (newest.isEmpty() || session_->currentChannelId() == 0) return;
+    loadingNewer_ = true;
+    QJsonObject req;
+    req["channelId"] = QString::number(session_->currentChannelId());
+    req["after"]     = newest;
+    req["limit"]     = 50;
+    socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
+}
+
+QList<synapsys::model::Message> ChannelController::forDisplay(const QVector<synapsys::model::Message>& messages) const {
+    QList<synapsys::model::Message> out;
+    out.reserve(messages.size());
+    for (const auto& m : messages) {
+        if (m.content().isEmpty() && !m.deleted() && m.kind().isEmpty()) continue;
+        out.append(messageController_->decryptForDisplay(m));
+    }
+    return out;
+}
+
+void ChannelController::onAroundMessages(const QString& channelId, const QString& aroundId,
+                                         const QVector<synapsys::model::Message>& messages, bool hasOlder, bool hasNewer) {
+    if (!isOpenChannel(channelId) || aroundId != pendingJumpId_) return;
+    pendingJumpId_.clear();
+    pendingJumpChannelId_.clear();
+    loadingOlder_ = false;
+    loadingNewer_ = false;
+
+    UiMessageModel* model = uiController_->getMessageModel();
+    messageController_->setDetached(hasNewer);
+    ui_->listMessages->historyStartUnknown();
+    model->setMessages(forDisplay(messages));
+    ui_->listMessages->setDetached(hasNewer);
+    if (!hasOlder) ui_->listMessages->historyStartReached();
+
+    const int row = model->rowForMessageId(aroundId);
+    // Once the view has laid the stretch out, so the message is where it will be drawn.
+    if (row >= 0)
+        QMetaObject::invokeMethod(this, [this, aroundId] {
+            const int r = uiController_->getMessageModel()->rowForMessageId(aroundId);
+            if (r >= 0) scrollToAndFlash(r);
+        }, Qt::QueuedConnection);
+}
+
+void ChannelController::onNewerMessages(const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasNewer) {
+    loadingNewer_ = false;
+    if (!isOpenChannel(channelId) || !messageController_->isDetached()) return;
+    uiController_->getMessageModel()->appendMessages(forDisplay(messages));
+    if (!hasNewer) attachToPresent();
+}
+
+void ChannelController::attachToPresent() {
+    // What came live meanwhile, after what is loaded and not already in it.
+    const QVector<synapsys::model::Message> held = messageController_->takeHeld();
+    messageController_->setDetached(false);
+    ui_->listMessages->setDetached(false);
+    uiController_->getMessageModel()->appendMessages(forDisplay(held));
+}
+
+void ChannelController::jumpToPresent() {
+    if (session_->currentChannelId() == 0) return;
+    pendingJumpId_.clear();
+    pendingJumpChannelId_.clear();
+    loadingOlder_ = false;
+    uiController_->getMessageModel()->clear();
+    ui_->listMessages->historyStartUnknown();
+    loadMessagesForChannel(session_->currentChannelId());
 }
 
 void ChannelController::continuePendingJump(bool hasMore) {
@@ -490,8 +611,9 @@ void ChannelController::continuePendingJump(bool hasMore) {
         return;
     }
 
-    if (hasMore && --jumpPagesLeft_ > 0) {
-        requestMoreMessages();
+    // Further back than what is loaded: the stretch around it, in one request.
+    if (hasMore) {
+        requestAround(pendingJumpId_);
         return;
     }
     pendingJumpId_.clear();

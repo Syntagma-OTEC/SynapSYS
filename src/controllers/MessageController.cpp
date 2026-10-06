@@ -354,7 +354,10 @@ void MessageController::handleChatMessage(const QJsonObject& obj) {
         if (!msg.channelId().isEmpty())
             emit channelMessageArrived(msg);
 
-        if (msg.channelId() == currentChannelId || msg.channelId().isEmpty()) {
+        if (msg.channelId() == currentChannelId && detached_) {
+            // Shown once the view has caught up with the present, not under the past.
+            held_.append(msg);
+        } else if (msg.channelId() == currentChannelId || msg.channelId().isEmpty()) {
             emit chatMessageReceived(msg);
         }
     } else {
@@ -402,7 +405,11 @@ void MessageController::handleChannelHistory(const QJsonObject& obj) {
         messages.append(Message::fromJsonObject(val.toObject()));
     }
 
-    if (isPagination)
+    if (obj.contains("around"))
+        emit aroundMessagesReceived(channelId, obj["around"].toString(), messages, hasMore, obj["hasNewer"].toBool());
+    else if (obj.contains("after"))
+        emit newerMessagesReceived(channelId, messages, obj["hasNewer"].toBool());
+    else if (isPagination)
         emit olderMessagesReceived(channelId, messages, hasMore);
     else
         emit channelHistoryReceived(channelId, messages, hasMore);
@@ -881,6 +888,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit pinsReceived(obj["channelId"].toString(), pins);
         break;
     }
+    case MAGIC_SEARCH_RESPONSE:             emit searchAnswered(obj); break;
     case MAGIC_SETTINGS_RESPONSE:
     case MAGIC_SETTINGS_UPDATE_RESPONSE:
         if (isSuccessStatus(obj)) emit serverSettingsReceived(obj["settings"].toObject());

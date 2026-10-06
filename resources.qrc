@@ -33,5 +33,6 @@
         <file>assets/disconnect.svg</file>
         <file>assets/settings.svg</file>
         <file>assets/pin.svg</file>
+        <file>assets/search.svg</file>
     </qresource>
 </RCC>

@@ -16,6 +16,7 @@
 #include <QWidget>
 
 class QHBoxLayout;
+class SearchPanel;
 class QStackedWidget;
 class QToolButton;
 class SelfPanel;
@@ -57,6 +58,18 @@ public:
     /** @return The control over the members list that opens the pinned messages. */
     QToolButton* pinsButton() const { return pinsButton_; }
 
+    /** @return The control over the members list that opens the search. */
+    QToolButton* searchButton() const { return searchButton_; }
+
+    /** @return The search, in the members list's place while it is open. */
+    SearchPanel* searchPanel() const { return searchPanel_; }
+
+    /** @brief Shows the search where the members list is, or the list again. */
+    void showSearch(bool shown);
+
+    /** @return Whether the search is shown instead of the members list. */
+    bool isSearchShown() const;
+
     /**
      * @brief Adds an icon button to the controls over the members list.
      * @param svg The glyph, as a resource path.
@@ -82,6 +95,9 @@ private:
     /** @brief Re-reads the controls' tooltips. */
     void retranslateControls();
 
+    /** @brief Puts the members list and the search on pages of the right-hand column. */
+    void buildSearch();
+
     Ui::ChatPage* ui_;
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
@@ -90,4 +106,7 @@ private:
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;
     QToolButton*    pinsButton_    = nullptr;
+    QToolButton*    searchButton_  = nullptr;
+    QStackedWidget* rightPages_    = nullptr;
+    SearchPanel*    searchPanel_   = nullptr;
 };

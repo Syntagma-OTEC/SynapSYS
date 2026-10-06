@@ -79,7 +79,9 @@ protected:
 private:
     QLabel*      title_ = nullptr;
     QLabel*      count_ = nullptr;
-    QLabel*      empty_ = nullptr;
+    QWidget*     empty_ = nullptr;      ///< What shows instead of the list: loading, or nothing pinned.
+    QLabel*      emptyTitle_ = nullptr;
+    QLabel*      emptyHint_ = nullptr;
     QListWidget* list_  = nullptr;
     QVector<Entry> pins_;
     bool mayUnpin_ = false;

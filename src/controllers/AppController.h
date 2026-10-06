@@ -33,6 +33,7 @@
 #include "src/controllers/NotificationController.h"
 #include "src/controllers/PresenceController.h"
 #include "src/controllers/PinController.h"
+#include "src/controllers/SearchController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -197,6 +198,7 @@ private:
 
     /** @brief Pinned messages: the pin actions, the list, the jump. */
     PinController* pinController_ = nullptr;
+    SearchController* searchController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;

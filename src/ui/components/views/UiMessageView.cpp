@@ -97,6 +97,65 @@ private:
     QToolButton* dismiss_ = nullptr;
 };
 
+/**
+ * @class PresentBar
+ * @brief "You are viewing older messages", along the bottom of the list: a click goes back to the present.
+ */
+class PresentBar : public QWidget {
+public:
+    static constexpr int kHeight = 30;
+
+    PresentBar(QWidget* parent, std::function<void()> onClick) : QWidget(parent), onClick_(std::move(onClick)) {
+        setObjectName(QStringLiteral("presentBar"));
+        setCursor(Qt::PointingHandCursor);
+        auto* row = new QHBoxLayout(this);
+        row->setContentsMargins(12, 0, 12, 0);
+        row->setSpacing(6);
+        label_ = new QLabel(this);
+        jump_ = new QLabel(this);
+        row->addWidget(label_);
+        row->addStretch(1);
+        row->addWidget(jump_);
+        retranslate();
+        restyle();
+        hide();
+    }
+
+    void retranslate() {
+        label_->setText(QCoreApplication::translate("UiMessageView", "label.viewingOlderMessages"));
+        jump_->setText(QCoreApplication::translate("UiMessageView", "button.jumpToPresent"));
+    }
+
+    void restyle() {
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        label_->setStyleSheet(QStringLiteral("color: %1; background: transparent; border: none;")
+                                  .arg(colors.color(QStringLiteral("text-muted")).name()));
+        jump_->setStyleSheet(QStringLiteral("color: %1; background: transparent; border: none; font-weight: bold;")
+                                 .arg(colors.color(QStringLiteral("text-bright")).name()));
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(QPen(colors.color(QStringLiteral("border")), 1));
+        p.setBrush(colors.color(QStringLiteral("bg-elevated")));
+        p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+    }
+
+    void mousePressEvent(QMouseEvent* event) override {
+        if (event->button() == Qt::LeftButton) { onClick_(); event->accept(); return; }
+        QWidget::mousePressEvent(event);
+    }
+
+private:
+    std::function<void()> onClick_;
+    QLabel* label_ = nullptr;
+    QLabel* jump_ = nullptr;
+};
+
 UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     // By the pixel: by the message, a tall last one could not be shown to its
     // end, and left a gap under it at the bottom of the list.
@@ -106,7 +165,9 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
 
     QScrollBar* bar = verticalScrollBar();
     connect(bar, &QScrollBar::valueChanged, this, [this, bar](int value) {
-        if (!pinning_) pinned_ = value >= bar->maximum();
+        // Detached, the bottom is only the end of what is loaded: nothing to follow.
+        if (!pinning_) pinned_ = !detached_ && value >= bar->maximum();
+        if (detached_ && !pinning_ && value >= bar->maximum() && bar->maximum() > 0) emit newerWanted();
         updateNewMessagesBar();
     });
     // Something above grew or shrank, or a message came: still at the bottom.
@@ -124,6 +185,32 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     });
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             newBar_, qOverload<>(&QWidget::update));
+
+    presentBar_ = new PresentBar(this, [this] { emit presentWanted(); });
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
+            presentBar_, [this] { presentBar_->restyle(); });
+}
+
+void UiMessageView::setDetached(bool detached) {
+    if (detached == detached_) return;
+    detached_ = detached;
+    pinned_ = !detached;
+    presentBar_->setVisible(detached);
+    // Room under the last message for the bar, so it never covers it.
+    setViewportMargins(0, viewportMargins().top(), 0, bottomGap());
+    placePresentBar();
+}
+
+int UiMessageView::bottomGap() const {
+    return kBottomGap + (detached_ ? PresentBar::kHeight + 8 : 0);
+}
+
+void UiMessageView::placePresentBar() {
+    if (!detached_) return;
+    const QRect area = viewport()->geometry();
+    presentBar_->setGeometry(area.left() + 8, area.bottom() + 1 + bottomGap() - PresentBar::kHeight - 4,
+                             area.width() - 16, PresentBar::kHeight);
+    presentBar_->raise();
 }
 
 void UiMessageView::setModel(QAbstractItemModel* model) {
@@ -186,6 +273,14 @@ void UiMessageView::historyStartReached() {
     viewport()->update();
 }
 
+void UiMessageView::historyStartUnknown() {
+    if (!startReached_) return;
+    startReached_ = false;
+    if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->setWelcome(QString(), 0);
+    scheduleDelayedItemsLayout();
+    viewport()->update();
+}
+
 bool UiMessageView::isWelcomeShown() const {
     return startReached_ && !channelName_.isEmpty();
 }
@@ -194,6 +289,7 @@ void UiMessageView::resizeEvent(QResizeEvent* event) {
     QListView::resizeEvent(event);
     doItemsLayout();
     updateNewMessagesBar();
+    placePresentBar();
 }
 
 void UiMessageView::updateGeometries() {
@@ -208,9 +304,10 @@ void UiMessageView::updateGeometries() {
     }
     if (spare == viewportMargins().top()) return;
     adjustingMargin_ = true;
-    setViewportMargins(0, spare, 0, kBottomGap);
+    setViewportMargins(0, spare, 0, bottomGap());
     adjustingMargin_ = false;
     updateNewMessagesBar();
+    placePresentBar();
 }
 
 void UiMessageView::dataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight, const QList<int>& roles) {
@@ -235,6 +332,7 @@ void UiMessageView::changeEvent(QEvent* event) {
     QListView::changeEvent(event);
     if (event->type() == QEvent::LanguageChange) {
         newBar_->retranslate();
+        presentBar_->retranslate();
         viewport()->update();
     }
 }

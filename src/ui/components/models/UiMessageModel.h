@@ -169,6 +169,12 @@ public:
      */
     QString nameForChannelId(quint64 channelId) const;
 
+    /** @return Every account's current name, by id, as the roster gave them. */
+    const QHash<quint64, QString>& userNames() const { return currentNameByUserId_; }
+
+    /** @return Every channel's name, by id, as the tree gave them. */
+    const QHash<QString, QString>& channelNames() const { return channelNames_; }
+
     /**
      * @brief The name a role mention shows.
      * @param roleId The role.
@@ -301,6 +307,12 @@ public:
      * @return Its id, empty if the model has no messages.
      */
     QString oldestMessageId() const;
+
+    /**
+     * @brief Adds messages after the newest, leaving out any already here.
+     * @param messages Oldest first, all newer than what is loaded.
+     */
+    void appendMessages(const QList<Message>& messages);
 
     /**
      * @brief Draws the "new messages" line above one message: the first that arrived unread.

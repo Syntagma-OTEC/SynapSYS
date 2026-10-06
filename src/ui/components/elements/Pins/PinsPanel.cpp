@@ -143,16 +143,37 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     title_->setFont(bold);
     count_ = new QLabel(this);
     count_->setObjectName(QStringLiteral("pinsPanelCount"));
+    QFont small = count_->font();
+    small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.5));
+    count_->setFont(small);
     head->addWidget(title_);
     head->addStretch(1);
-    head->addWidget(count_);
+    head->addWidget(count_, 0, Qt::AlignVCenter);
     column->addLayout(head);
 
-    empty_ = new QLabel(this);
-    empty_->setWordWrap(true);
-    empty_->setAlignment(Qt::AlignCenter);
-    empty_->setContentsMargins(16, 24, 16, 24);
+    // Read from the left like everything else on the card: what is (not)
+    // here, and under it, muted, how to change that.
+    empty_ = new QWidget(this);
+    empty_->setObjectName(QStringLiteral("pinsPanelEmpty"));
+    auto* emptyColumn = new QVBoxLayout(empty_);
+    emptyColumn->setContentsMargins(10, 10, 10, 12);
+    emptyColumn->setSpacing(3);
+    emptyTitle_ = new QLabel(empty_);
+    emptyTitle_->setWordWrap(true);
+    emptyHint_ = new QLabel(empty_);
+    emptyHint_->setWordWrap(true);
+    for (QLabel* l : { emptyTitle_, emptyHint_ }) l->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    emptyColumn->addWidget(emptyTitle_);
+    emptyColumn->addWidget(emptyHint_);
     column->addWidget(empty_);
+    auto restyle = [this] {
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        count_->setStyleSheet(QStringLiteral("color: %1;").arg(colors.color(QStringLiteral("text-faint")).name()));
+        emptyTitle_->setStyleSheet(QStringLiteral("color: %1;").arg(colors.color(QStringLiteral("text-primary")).name()));
+        emptyHint_->setStyleSheet(QStringLiteral("color: %1;").arg(colors.color(QStringLiteral("text-muted")).name()));
+    };
+    restyle();
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, restyle);
 
     list_ = new QListWidget(this);
     list_->setObjectName(QStringLiteral("pinsPanelList"));
@@ -163,7 +184,7 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     list_->setItemDelegate(new PinRowDelegate(this));
     // On the card, not in boxes of their own: the theme frames lists and some labels.
-    setStyleSheet(QStringLiteral("#pinsPanel QLabel { background: transparent; border: none; }"
+    setStyleSheet(QStringLiteral("#pinsPanel QLabel, #pinsPanelEmpty { background: transparent; border: none; }"
                                  "#pinsPanelList { background: transparent; border: none; }"));
     column->addWidget(list_, 1);
     setLoading();
@@ -174,7 +195,8 @@ void PinsPanel::setLoading() {
     list_->clear();
     list_->hide();
     count_->clear();
-    empty_->setText(QCoreApplication::translate("PinsPanel", "label.pinsLoading"));
+    emptyTitle_->setText(QCoreApplication::translate("PinsPanel", "label.pinsLoading"));
+    emptyHint_->hide();
     empty_->show();
     adjustSize();
 }
@@ -185,7 +207,9 @@ void PinsPanel::setPins(const QVector<Entry>& pins, int max, bool mayUnpin) {
     list_->clear();
     for (int i = 0; i < pins_.size(); ++i) list_->addItem(QString());
     count_->setText(QCoreApplication::translate("PinsPanel", "label.pinsCount").arg(pins_.size()).arg(max));
-    empty_->setText(QCoreApplication::translate("PinsPanel", "label.noPins"));
+    emptyTitle_->setText(QCoreApplication::translate("PinsPanel", "label.noPinsTitle"));
+    emptyHint_->setText(QCoreApplication::translate("PinsPanel", "label.noPinsHint"));
+    emptyHint_->show();
     empty_->setVisible(pins_.isEmpty());
     list_->setVisible(!pins_.isEmpty());
     // As tall as its rows, up to eight of them.
