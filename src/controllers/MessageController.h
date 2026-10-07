@@ -388,6 +388,9 @@ namespace synapsys::controller {
         /** @brief A forum's guidelines or tags changed: ask again. */
         void forumSettingsChanged(const QString& channelId);
 
+        /** @brief Anything about docs channels: an answer or a change, as the server sent it (MAGIC_DOCS_*). */
+        void docsFrame(quint32 magic, const QJsonObject& obj);
+
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.

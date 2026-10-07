@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "src/model/ChannelType.h"
+
 #include <functional>
 #include <QDateTime>
 
@@ -133,8 +135,10 @@ public:
      * @brief The welcome over the first message, once the channel's history starts there.
      * @param channelName The channel's name; empty for none, as while older messages are still to come.
      * @param line Which of the welcome's lines it shows, from 0 to kWelcomeLines - 1.
+     * @param type The channel's kind, whose glyph is in its badge.
      */
-    void setWelcome(const QString& channelName, int line);
+    void setWelcome(const QString& channelName, int line,
+                    synapsys::model::ChannelType type = synapsys::model::ChannelType::Text);
 
     /** @brief How many lines the welcome picks from. */
     static constexpr int kWelcomeLines = 10;
@@ -464,6 +468,7 @@ private:
     /** @brief See setWelcome(). */
     QString welcomeChannel_;
     int welcomeLine_ = 0;
+    synapsys::model::ChannelType welcomeType_ = synapsys::model::ChannelType::Text;
 
     /**
      * @brief Whether a message is shown under the one above it, without its name and picture.

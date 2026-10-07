@@ -1328,6 +1328,191 @@ QPushButton#sidePanelButton[on="true"] {
     padding: 6px 13px;
 }
 
+/* The bar's quieter button, such as "History", beside its action. */
+QPushButton#channelBarSecondary {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 3px 12px;
+}
+
+QPushButton#channelBarSecondary:hover {
+    border-color: @border-hover@;
+    background-color: @hover-surface@;
+}
+
+QPushButton#channelBarSecondary:disabled,
+QPushButton#channelBarAction:disabled {
+    color: @text-disabled@;
+}
+
+/* A docs channel: its pages in a tree on the inner left, the page beside it, on one panel. */
+QWidget#docsView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QWidget#docsNav {
+    background: transparent;
+    border: none;
+    border-right: 1px solid @border@;
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+}
+
+QTreeWidget#docsTree {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: @text-muted@;
+    outline: none;
+    show-decoration-selected: 0;
+    selection-background-color: transparent;
+}
+
+/* Its rows are drawn by the tree's own delegate, lit across their width; nothing of the theme's behind them. */
+QTreeWidget#docsTree::item,
+QTreeWidget#docsTree::item:hover,
+QTreeWidget#docsTree::item:selected,
+QTreeWidget#docsTree::item:selected:!active,
+QTreeWidget#docsTree::branch,
+QTreeWidget#docsTree::branch:selected {
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+QPushButton#docsNewPage {
+    background: transparent;
+    border: 2px dashed @border-hover@;
+    border-radius: 6px;
+    color: @text-muted@;
+    min-height: 28px;
+}
+
+QPushButton#docsNewPage:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QStackedWidget#docsPages,
+QScrollArea#docsPageScroll,
+QWidget#docsPage,
+QWidget#docsEditor,
+QWidget#docsEditorPlace {
+    background: transparent;
+    border: none;
+}
+
+/* The preview sits in the same box as the words it reads back. */
+QScrollArea#docsPreviewScroll {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+}
+
+QLabel#docsEmptyTitle {
+    color: @text-bright@;
+    font-size: 16px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#docsEmptyHint,
+QLabel#docsEditorHint {
+    color: @text-muted@;
+    background: transparent;
+}
+
+/* Writing a page: its title large, a row of tools, then the Markdown. */
+QLineEdit#docsEditorTitle {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid @border@;
+    border-radius: 0;
+    color: @text-bright@;
+    padding: 4px 0;
+}
+
+QLineEdit#docsEditorTitle:focus {
+    border-bottom: 1px solid @accent@;
+    padding: 4px 0;
+}
+
+QPlainTextEdit#docsEditorBody {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    padding: 6px;
+}
+
+QPushButton#docsTool {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 5px;
+}
+
+QPushButton#docsTool:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton#docsMode {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 4px 12px;
+}
+
+QPushButton#docsMode:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QPushButton#docsMode:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+    color: @text-bright@;
+}
+
+/* A page's history: its versions, and one read or compared. */
+QListWidget#docsVersions {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+}
+
+QListWidget#docsVersions::item {
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+
+QListWidget#docsVersions::item:selected {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+}
+
+QTextEdit#docsChanges {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    font-family: "IBM Plex Mono", monospace;
+}
+
+/* Beside a page: its outline and versions, the current version brighter. */
+QPushButton#sidePanelLink[current="true"] {
+    color: @text-primary@;
+}
+
+QPushButton#sidePanelLink[current="false"] {
+    color: @text-muted@;
+}
+
 /* The rules page: a heading, then each rule on a numbered card. */
 QWidget#rulesView,
 QWidget#rulesPage,

@@ -353,6 +353,10 @@ void AppController::connectSignals() {
         const synapsys::model::Thread t = threadController_->knownThread(threadId);
         return t.followers.contains(static_cast<quint64>(session_->user().userId())) ? t.name : QString();
     });
+    docsController_ = new DocsController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                         attachmentTransfer_, prompts_, this);
+    docsController_->connectSignals();
+    connect(messageController, &MessageController::attachmentLimitReceived, docsController_, &DocsController::setMaxFileBytes);
     rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            prompts_, this);
     rulesController_->connectSignals();

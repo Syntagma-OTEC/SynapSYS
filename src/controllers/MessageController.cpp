@@ -223,6 +223,15 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"TAGS_REQUIRED",      "messageBox.tagsRequired.error"},
         {"TAG_UNKNOWN",        "messageBox.tagUnknown.error"},
         {"POST_NOT_FOUND",     "messageBox.postNotFound.error"},
+        {"PAGE_NOT_FOUND",     "messageBox.pageNotFound.error"},
+        {"PARENT_NOT_FOUND",   "messageBox.pageParentNotFound.error"},
+        {"TOO_DEEP",           "messageBox.pageTooDeep.error"},
+        {"PAGE_LIMIT",         "messageBox.pageLimit.error"},
+        {"NOT_LOCKED",         "messageBox.pageNotLocked.error"},
+        {"LOCKED",             "messageBox.pageLocked.error"},
+        {"HOLD_LIMIT",         "messageBox.pageHoldLimit.error"},
+        {"VERSION_CHANGED",    "messageBox.pageVersionChanged.error"},
+        {"VERSION_NOT_FOUND",  "messageBox.pageVersionNotFound.error"},
         {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
         {"ANSWER_TOO_LONG",    "messageBox.answerTooLong.error"},
         {"TOO_MANY_ANSWERS",   "messageBox.invalidJSON.error"},
@@ -1000,6 +1009,19 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     case MAGIC_FORUM_SETTINGS_UPDATE:
         emit forumSettingsChanged(obj["channelId"].toString());
+        break;
+    case MAGIC_DOCS_LIST_RESPONSE:
+    case MAGIC_DOCS_PAGE_RESPONSE:
+    case MAGIC_DOCS_CREATE_RESPONSE:
+    case MAGIC_DOCS_SAVE_RESPONSE:
+    case MAGIC_DOCS_LOCK_RESPONSE:
+    case MAGIC_DOCS_MOVE_RESPONSE:
+    case MAGIC_DOCS_HISTORY_RESPONSE:
+    case MAGIC_DOCS_VERSION_RESPONSE:
+    case MAGIC_DOCS_RESTORE_RESPONSE:
+    case MAGIC_DOCS_DELETE_RESPONSE:
+    case MAGIC_DOCS_UPDATE:
+        emit docsFrame(magic, obj);
         break;
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),

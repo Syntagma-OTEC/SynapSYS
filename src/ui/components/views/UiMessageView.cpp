@@ -162,6 +162,9 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     // end, and left a gap under it at the bottom of the list.
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     verticalScrollBar()->setSingleStep(kScrollStep);
+    // Everything in it wraps to its width: it never scrolls sideways. Left to come as needed, a row
+    // a pixel too wide in a narrow window brought a bar that took height, and with it the other bar.
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setViewportMargins(0, 0, scrollGutter(), kBottomGap);
 
     QScrollBar* bar = verticalScrollBar();
@@ -271,8 +274,9 @@ void UiMessageView::updateNewMessagesBar() {
     newBar_->setVisible(show);
 }
 
-void UiMessageView::setChannelName(const QString& channelName) {
+void UiMessageView::setChannelName(const QString& channelName, synapsys::model::ChannelType type) {
     channelName_ = channelName;
+    channelType_ = type;
     startReached_ = false;
     welcomeLine_ = int(QRandomGenerator::global()->bounded(UiMessageDelegate::kWelcomeLines));
     pinned_ = true;
@@ -284,7 +288,7 @@ void UiMessageView::setChannelName(const QString& channelName) {
 void UiMessageView::historyStartReached() {
     if (startReached_ || channelName_.isEmpty()) return;
     startReached_ = true;
-    if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->setWelcome(channelName_, welcomeLine_);
+    if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->setWelcome(channelName_, welcomeLine_, channelType_);
     // The first message is taller now, by the welcome above it.
     scheduleDelayedItemsLayout();
     viewport()->update();

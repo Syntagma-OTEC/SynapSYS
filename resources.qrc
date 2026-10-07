@@ -35,6 +35,14 @@
         <file>assets/pin.svg</file>
         <file>assets/search.svg</file>
         <file>assets/thread.svg</file>
+        <file>assets/docs-tools/bold.svg</file>
+        <file>assets/docs-tools/italic.svg</file>
+        <file>assets/docs-tools/heading.svg</file>
+        <file>assets/docs-tools/code.svg</file>
+        <file>assets/docs-tools/link.svg</file>
+        <file>assets/docs-tools/list.svg</file>
+        <file>assets/docs-tools/page-link.svg</file>
+        <file>assets/docs-tools/attach.svg</file>
         <file>assets/upload.svg</file>
         <file>assets/poll.svg</file>
         <file>assets/form.svg</file>

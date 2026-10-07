@@ -242,7 +242,7 @@ void ChannelController::onChannelSelected(
     applyChannelPermissions();
     messageController_->setCurrentChannelId(QString::number(session_->currentChannelId()));
     uiController_->getMessageModel()->clear();
-    ui_->listMessages->setChannelName(item->text());
+    ui_->listMessages->setChannelName(item->text(), type);
     emit composerResetRequested();
     // A channel without messages shows its own page, and has no history to fetch.
     uiController_->chatPage()->showChannelView(type);

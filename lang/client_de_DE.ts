@@ -1556,6 +1556,42 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.postNotFound.error</source>
             <translation>Dieser Beitrag existiert nicht mehr.</translation>
         </message>
+        <message>
+            <source>messageBox.pageNotFound.error</source>
+            <translation>Diese Seite existiert nicht mehr.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageParentNotFound.error</source>
+            <translation>Die Seite, in die sie sollte, existiert nicht mehr oder liegt in ihr.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageTooDeep.error</source>
+            <translation>Seiten lassen sich höchstens vier Ebenen tief verschachteln.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageLimit.error</source>
+            <translation>Dieser Kanal hat so viele Seiten, wie er fassen kann.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageNotLocked.error</source>
+            <translation>Die Seite ist nicht mehr für dich zum Bearbeiten geöffnet.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageLocked.error</source>
+            <translation>Jemand anderes bearbeitet diese Seite gerade.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageVersionChanged.error</source>
+            <translation>Die Seite hat sich geändert, seit du sie geöffnet hast. Öffne sie neu und wiederhole deine Änderung.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageVersionNotFound.error</source>
+            <translation>Diese Version wird nicht mehr aufbewahrt.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageHoldLimit.error</source>
+            <translation>Du bearbeitest bereits andere Seiten. Speichere oder verlasse zuerst eine.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3869,6 +3905,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.forumTags</source>
             <translation>Tags: %1</translation>
         </message>
+        <message>
+            <source>audit.message.page_delete</source>
+            <translation>%1 hat eine Seite in %2 gelöscht</translation>
+        </message>
+        <message>
+            <source>audit.type.docs</source>
+            <translation>Dokumente</translation>
+        </message>
+        <message>
+            <source>audit.detail.pagesWithIt</source>
+            <translation>Mit den %1 Seiten darin</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4496,6 +4544,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.typeForumDescription</source>
             <translation>Fragen mit Antworten, Tags und Lösungen</translation>
+        </message>
+        <message>
+            <source>label.typeDocs</source>
+            <translation>Dokumente</translation>
+        </message>
+        <message>
+            <source>label.typeDocsDescription</source>
+            <translation>Seiten in einem Baum, mit Verlauf</translation>
         </message>
     </context>
     <context>
@@ -5446,6 +5502,373 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>menu.unmarkSolution</source>
             <translation>Nicht mehr die Lösung</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsPageView</name>
+        <message>
+            <source>action.copy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>action.selectAll</source>
+            <translation>Alles auswählen</translation>
+        </message>
+        <message>
+            <source>label.docsMediaMissing</source>
+            <translation>Diese Datei ist nicht mehr auf der Seite.</translation>
+        </message>
+        <message>
+            <source>label.docsMediaFailed</source>
+            <translation>Dieses Bild konnte nicht geladen werden.</translation>
+        </message>
+        <message>
+            <source>label.docsMediaLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsEditor</name>
+        <message>
+            <source>placeholder.docsTitle</source>
+            <translation>Seitentitel</translation>
+        </message>
+        <message>
+            <source>label.docsInside</source>
+            <translation>In:</translation>
+        </message>
+        <message>
+            <source>label.docsTopLevel</source>
+            <translation>Oberste Ebene</translation>
+        </message>
+        <message>
+            <source>tooltip.docsBold</source>
+            <translation>Fett</translation>
+        </message>
+        <message>
+            <source>tooltip.docsItalic</source>
+            <translation>Kursiv</translation>
+        </message>
+        <message>
+            <source>tooltip.docsHeading</source>
+            <translation>Überschrift</translation>
+        </message>
+        <message>
+            <source>tooltip.docsCode</source>
+            <translation>Code: im Text oder als Block über mehrere Zeilen</translation>
+        </message>
+        <message>
+            <source>button.docsLink</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>tooltip.docsLink</source>
+            <translation>Link zu einer Website</translation>
+        </message>
+        <message>
+            <source>button.docsList</source>
+            <translation>Liste</translation>
+        </message>
+        <message>
+            <source>tooltip.docsList</source>
+            <translation>Aufzählung</translation>
+        </message>
+        <message>
+            <source>button.docsPageLink</source>
+            <translation>Seite</translation>
+        </message>
+        <message>
+            <source>tooltip.docsPageLink</source>
+            <translation>Link zu einer anderen Seite dieses Kanals</translation>
+        </message>
+        <message>
+            <source>button.docsAttach</source>
+            <translation>Anhängen</translation>
+        </message>
+        <message>
+            <source>tooltip.docsAttach</source>
+            <translation>Bilder, Videos oder Dateien an der Cursorposition einfügen</translation>
+        </message>
+        <message>
+            <source>button.docsWrite</source>
+            <translation>Schreiben</translation>
+        </message>
+        <message>
+            <source>button.docsPreview</source>
+            <translation>Vorschau</translation>
+        </message>
+        <message>
+            <source>placeholder.docsBody</source>
+            <translation>Schreibe die Seite in Markdown. Bilder, Videos und Dateien landen an der Cursorposition.</translation>
+        </message>
+        <message>
+            <source>placeholder.docsLinkWords</source>
+            <translation>Linktext</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsView</name>
+        <message>
+            <source>button.docsNewPage</source>
+            <translation>+ Neue Seite</translation>
+        </message>
+        <message>
+            <source>tooltip.docsBeingEdited</source>
+            <translation>%1 – %2 bearbeitet sie gerade</translation>
+        </message>
+        <message>
+            <source>label.docsNoPages</source>
+            <translation>Noch keine Seiten</translation>
+        </message>
+        <message>
+            <source>label.docsPickPage</source>
+            <translation>Wähle eine Seite</translation>
+        </message>
+        <message>
+            <source>label.docsNoPagesWriter</source>
+            <translation>Beginne die erste mit „+ Neue Seite“.</translation>
+        </message>
+        <message>
+            <source>label.docsNoPagesReader</source>
+            <translation>Seiten erscheinen hier, sobald jemand eine schreibt.</translation>
+        </message>
+        <message>
+            <source>label.docsLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsHistoryDialog</name>
+        <message>
+            <source>dialog.docsHistory.title</source>
+            <translation>Verlauf von „%1“</translation>
+        </message>
+        <message>
+            <source>button.docsOlderVersions</source>
+            <translation>Ältere Versionen</translation>
+        </message>
+        <message>
+            <source>button.docsAsPage</source>
+            <translation>Seite</translation>
+        </message>
+        <message>
+            <source>button.docsAsChanges</source>
+            <translation>Änderungen</translation>
+        </message>
+        <message>
+            <source>button.docsRestore</source>
+            <translation>Diese Version wiederherstellen</translation>
+        </message>
+        <message>
+            <source>label.docsLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+        <message>
+            <source>label.docsNothingBefore</source>
+            <translation>Das ist die älteste gespeicherte Version: Es gibt nichts davor zum Vergleichen.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsController</name>
+        <message>
+            <source>button.docsHistory</source>
+            <translation>Verlauf</translation>
+        </message>
+        <message>
+            <source>button.docsEdit</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>button.docsCancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.docsSave</source>
+            <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>button.docsAllVersions</source>
+            <translation>Alle %1 Versionen</translation>
+        </message>
+        <message>
+            <source>label.docsOnThisPage</source>
+            <translation>AUF DIESER SEITE</translation>
+        </message>
+        <message>
+            <source>label.docsVersions</source>
+            <translation>VERSIONEN</translation>
+        </message>
+        <message>
+            <source>label.docsWhoCanEdit</source>
+            <translation>WER BEARBEITEN DARF</translation>
+        </message>
+        <message>
+            <source>label.docsEveryoneEdits</source>
+            <translation>Alle</translation>
+        </message>
+        <message>
+            <source>label.docsNobodyEdits</source>
+            <translation>Noch niemand: Erlaube Rollen hier „Beiträge erstellen“.</translation>
+        </message>
+        <message>
+            <source>label.docsOneEditor</source>
+            <translation>Eine Seite wird immer nur von einer Person bearbeitet.</translation>
+        </message>
+        <message>
+            <source>label.docsLastEdited</source>
+            <translation>Zuletzt bearbeitet von %1 · %2 · Version %3</translation>
+        </message>
+        <message>
+            <source>label.docsVersionMeta</source>
+            <translation>Version %3 · von %1 · %2</translation>
+        </message>
+        <message>
+            <source>label.docsLockedBy</source>
+            <translation>%1 bearbeitet sie gerade</translation>
+        </message>
+        <message>
+            <source>label.docsRestoredFrom</source>
+            <translation>%1 wiederhergestellt</translation>
+        </message>
+        <message>
+            <source>label.docsJustNow</source>
+            <translation>gerade eben</translation>
+        </message>
+        <message>
+            <source>label.docsMinutesAgo</source>
+            <translation>vor %1 Min.</translation>
+        </message>
+        <message>
+            <source>label.docsHoursAgo</source>
+            <translation>vor %1 Std.</translation>
+        </message>
+        <message>
+            <source>label.docsYesterday</source>
+            <translation>gestern</translation>
+        </message>
+        <message>
+            <source>label.docsDaysAgo</source>
+            <translation>vor %1 Tagen</translation>
+        </message>
+        <message>
+            <source>label.docsWeeksAgo</source>
+            <translation>vor %1 Wochen</translation>
+        </message>
+        <message>
+            <source>label.docsSomeone</source>
+            <translation>jemand</translation>
+        </message>
+        <message>
+            <source>label.docsUntitled</source>
+            <translation>Ohne Titel</translation>
+        </message>
+        <message>
+            <source>label.docsNewPage</source>
+            <translation>Neue Seite</translation>
+        </message>
+        <message>
+            <source>label.docsNoPages</source>
+            <translation>Noch keine Seiten</translation>
+        </message>
+        <message>
+            <source>label.docsTakingHold</source>
+            <translation>Die Seite wird zum Bearbeiten geöffnet …</translation>
+        </message>
+        <message>
+            <source>label.docsHoldLost</source>
+            <translation>Diese Seite kann von hier nicht mehr gespeichert werden: %1. Kopiere deinen Text, bevor du gehst.</translation>
+        </message>
+        <message>
+            <source>label.docsDraftPageDeleted</source>
+            <translation>Jemand hat diese Seite gelöscht. Kopiere deinen Text, bevor du gehst.</translation>
+        </message>
+        <message>
+            <source>label.docsUploading</source>
+            <translation>Wird hochgeladen …</translation>
+        </message>
+        <message>
+            <source>label.docsWaitForFiles</source>
+            <translation>Warte, bis die Dateien hochgeladen sind, und speichere dann.</translation>
+        </message>
+        <message>
+            <source>label.docsTitleNeeded</source>
+            <translation>Gib der Seite einen Titel.</translation>
+        </message>
+        <message>
+            <source>label.docsTooLong</source>
+            <translation>Die Seite ist zu lang. Eine Seite fasst bis zu %1 Zeichen.</translation>
+        </message>
+        <message>
+            <source>label.docsTooManyFiles</source>
+            <translation>Eine Seite fasst bis zu %1 Bilder, Videos und Dateien.</translation>
+        </message>
+        <message>
+            <source>label.docsTooManyNewFiles</source>
+            <translation>Speichere höchstens %1 neue Dateien auf einmal.</translation>
+        </message>
+        <message>
+            <source>label.docsLeaveTitle</source>
+            <translation>Ohne Speichern verlassen?</translation>
+        </message>
+        <message>
+            <source>label.docsLeaveBody</source>
+            <translation>Deine Änderungen an dieser Seite gehen verloren.</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteTitle</source>
+            <translation>Seite löschen</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteBody</source>
+            <translation>„%1“ löschen? Ihr Verlauf und ihre Dateien werden mitgelöscht.</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteWithPages</source>
+            <translation>„%1“ und die %2 Seiten darin löschen? Ihr Verlauf und ihre Dateien werden mitgelöscht.</translation>
+        </message>
+        <message>
+            <source>label.docsRestoreTitle</source>
+            <translation>Version wiederherstellen</translation>
+        </message>
+        <message>
+            <source>label.docsRestoreBody</source>
+            <translation>Version %1 wiederherstellen? Sie wird zu Version %2; die späteren Versionen bleiben im Verlauf.</translation>
+        </message>
+        <message>
+            <source>label.docsRestoreWhileEditing</source>
+            <translation>Beende oder verwirf zuerst deine Bearbeitung dieser Seite.</translation>
+        </message>
+        <message>
+            <source>menu.docsOpen</source>
+            <translation>Öffnen</translation>
+        </message>
+        <message>
+            <source>menu.docsNewInside</source>
+            <translation>Neue Seite darin</translation>
+        </message>
+        <message>
+            <source>menu.docsDelete</source>
+            <translation>Seite löschen</translation>
+        </message>
+        <message>
+            <source>messageBox.docsFailed.title</source>
+            <translation>Dokumente</translation>
+        </message>
+        <message>
+            <source>messageBox.docsSaveFailed.title</source>
+            <translation>Seite konnte nicht gespeichert werden</translation>
+        </message>
+        <message>
+            <source>messageBox.docsEditRefused.title</source>
+            <translation>Diese Seite kann gerade nicht bearbeitet werden</translation>
+        </message>
+        <message>
+            <source>messageBox.docsPageGone.title</source>
+            <translation>Seite nicht gefunden</translation>
+        </message>
+        <message>
+            <source>messageBox.docsPageGone.body</source>
+            <translation>Diese Seite wurde gelöscht oder liegt in einem anderen Kanal.</translation>
         </message>
     </context>
 </TS>

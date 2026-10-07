@@ -26,6 +26,13 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(kPad, 0, 8, 0);
     row->addStretch(1);
+    // A quieter one before it, for what is offered beside the main thing.
+    secondary_ = new QPushButton(this);
+    secondary_->setObjectName(QStringLiteral("channelBarSecondary"));
+    secondary_->setCursor(Qt::PointingHandCursor);
+    secondary_->hide();
+    row->addWidget(secondary_, 0, Qt::AlignVCenter);
+    row->addSpacing(8);
     action_ = new QPushButton(this);
     action_->setObjectName(QStringLiteral("channelBarAction"));
     action_->setCursor(Qt::PointingHandCursor);
@@ -38,6 +45,8 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
     type_ = type;
     name_ = name;
     trail_.clear();
+    path_.clear();
+    pathBoxes_.clear();
     setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
@@ -46,6 +55,8 @@ void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
     name_ = peerName;
     trail_.clear();
+    path_.clear();
+    pathBoxes_.clear();
     setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
@@ -54,6 +65,8 @@ void ChannelBar::clear() {
     shows_ = Shows::Nothing;
     name_.clear();
     trail_.clear();
+    path_.clear();
+    pathBoxes_.clear();
     setToolTip(QString());
     update();
 }
@@ -68,9 +81,28 @@ void ChannelBar::setTrail(const QString& place) {
     update();
 }
 
+void ChannelBar::setPath(const QStringList& places) {
+    if (places == path_) return;
+
+    path_ = places;
+    pathBoxes_.clear();
+    setToolTip(synapsys::ui::plainToolTip(path_.isEmpty() ? name_ : name_ + QStringLiteral(" / ") + path_.join(QStringLiteral(" / "))));
+    setMouseTracking(!path_.isEmpty() || !trail_.isEmpty());
+    if (path_.isEmpty()) unsetCursor();
+    update();
+}
+
 void ChannelBar::mousePressEvent(QMouseEvent* event) {
-    if (!trail_.isEmpty() && event->button() == Qt::LeftButton && back_.contains(event->position().toPoint())) {
+    const QPoint pos = event->position().toPoint();
+    if (!trail_.isEmpty() && event->button() == Qt::LeftButton && back_.contains(pos)) {
         emit backRequested();
+        event->accept();
+        return;
+    }
+
+    for (int i = 0; i < pathBoxes_.size(); ++i) {
+        if (event->button() != Qt::LeftButton || !pathBoxes_[i].contains(pos)) continue;
+        emit pathClicked(i);
         event->accept();
         return;
     }
@@ -78,7 +110,11 @@ void ChannelBar::mousePressEvent(QMouseEvent* event) {
 }
 
 void ChannelBar::mouseMoveEvent(QMouseEvent* event) {
-    if (!trail_.isEmpty()) setCursor(back_.contains(event->position().toPoint()) ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    const QPoint pos = event->position().toPoint();
+    bool leads = !trail_.isEmpty() && back_.contains(pos);
+    for (const QRect& box : std::as_const(pathBoxes_)) leads = leads || box.contains(pos);
+
+    if (!trail_.isEmpty() || !path_.isEmpty()) setCursor(leads ? Qt::PointingHandCursor : Qt::ArrowCursor);
     QWidget::mouseMoveEvent(event);
 }
 
@@ -114,7 +150,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         QFont placeFont = font();
         placeFont.setWeight(QFont::DemiBold);
         const QFontMetrics fm(placeFont);
-        const int right = action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
+        const int right = secondary_->isVisible() ? secondary_->x() - 12 : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
         const int width = std::max(0, right - x);
         p.setFont(placeFont);
         p.setPen(palette().text().color());
@@ -147,8 +183,36 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const QFontMetrics fm(nameFont);
     p.setFont(nameFont);
     p.setPen(palette().text().color());
-    // Clear of the action button at the right end.
-    const int right = action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
+    // Clear of the buttons at the right end.
+    const int right = secondary_->isVisible() ? secondary_->x() - 12 : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
     const int width = std::max(0, right - x);
-    p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(name_, Qt::ElideRight, width));
+    const QString name = fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() ? width : std::min(width, 200));
+    p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
+    if (path_.isEmpty() || shows_ != Shows::Channel) return;
+
+    // Where in the channel: each place smaller, the ones before the last leading back to them.
+    x += fm.horizontalAdvance(name) + 10;
+    QFont small = font();
+    small.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.0));
+    const QFontMetrics sm(small);
+    p.setFont(small);
+    QColor faint = muted;
+    faint.setAlpha(100);
+    pathBoxes_.clear();
+
+    for (int i = 0; i < path_.size() && x < right; ++i) {
+        const bool last = i == path_.size() - 1;
+        p.setPen(faint);
+        p.drawText(QRect(x, 0, sm.horizontalAdvance(QStringLiteral("/")), height()), Qt::AlignLeft | Qt::AlignVCenter,
+                   QStringLiteral("/"));
+        x += sm.horizontalAdvance(QStringLiteral("/")) + 10;
+
+        // The last takes what is left; the others a fair share.
+        const int room = std::max(0, right - x);
+        const QString place = sm.elidedText(path_[i], Qt::ElideRight, last ? room : std::min(room, 180));
+        p.setPen(last ? palette().text().color() : muted);
+        p.drawText(QRect(x, 0, room, height()), Qt::AlignLeft | Qt::AlignVCenter, place);
+        if (!last) pathBoxes_.append(QRect(x - 4, 0, sm.horizontalAdvance(place) + 8, height()));
+        x += sm.horizontalAdvance(place) + 10;
+    }
 }

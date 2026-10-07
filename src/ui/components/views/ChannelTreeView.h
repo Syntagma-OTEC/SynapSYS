@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <QPersistentModelIndex>
 #include <QTreeView>
 
 class QPainter;
@@ -58,6 +59,9 @@ public:
     void setHighlightsCurrent(bool on);
 
 protected:
+    /** @brief Follows the row the pointer is over, which a thread's row draws as pointed at itself. */
+    bool viewportEvent(QEvent* event) override;
+
     /** @brief Redraws, so the mark follows the current row. */
     void currentChanged(const QModelIndex& current, const QModelIndex& previous) override;
 
@@ -77,6 +81,8 @@ private:
 
     /** @brief See setActiveChannelId(). */
     quint64 activeChannelId_ = 0;
+    /** @brief The row under the pointer; invalid when it is over none. */
+    QPersistentModelIndex hovered_;
 
     /** @brief See setActiveThreadId(). */
     quint64 activeThreadId_ = 0;

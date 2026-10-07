@@ -420,6 +420,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "overwrite.set", "overwrite.clear",
         "invite.create", "invite.revoke",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
+        "message.page_delete",
         "settings.update",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
@@ -450,9 +451,12 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (type == QLatin1String("announcements")) lines << tr("audit.detail.channelType").arg(tr("audit.type.announcements"));
         else if (type == QLatin1String("rules"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.rules"));
         else if (type == QLatin1String("forum"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.forum"));
+        else if (type == QLatin1String("docs"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.docs"));
         else if (!type.isEmpty() && type != QLatin1String("text")) lines << tr("audit.detail.channelType").arg(clean(type));
     } else if (action == QLatin1String("channel.forum")) {
         lines << tr("audit.detail.forumTags").arg(d["tags"].toInt());
+    } else if (action == QLatin1String("message.page_delete")) {
+        if (d["pages"].toInt() > 1) lines << tr("audit.detail.pagesWithIt").arg(d["pages"].toInt() - 1);
     } else if (action == QLatin1String("channel.rules")) {
         if (d["version"].toInt() > 0) lines << tr("audit.detail.rulesVersion").arg(d["version"].toInt());
         if (d["reagree"].toBool()) lines << tr("audit.detail.rulesAskedAgain");

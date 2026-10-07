@@ -28,6 +28,7 @@ class SelfPanel;
 class ServerHeader;
 class SidebarSwitch;
 class ThreadPanel;
+class DocsView;
 class ForumView;
 class RulesView;
 
@@ -80,6 +81,9 @@ public:
 
     /** @return A forum's list of posts, in the middle while it is open. */
     ForumView* forumView() const { return forumView_; }
+
+    /** @return A docs channel's pages, in the middle while it is open. */
+    DocsView* docsView() const { return docsView_; }
 
     /**
      * @brief Shows the open thread in the middle, in place of what its channel shows there, or puts it
@@ -190,6 +194,7 @@ private:
     bool            threadShown_   = false;
     bool            threadInMiddle_ = false;
     ForumView*      forumView_     = nullptr;
+    DocsView*       docsView_      = nullptr;
     ChannelBar*     channelBar_    = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;

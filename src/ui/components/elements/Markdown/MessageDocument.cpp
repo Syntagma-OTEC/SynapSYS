@@ -1128,7 +1128,8 @@ Built buildPlain(const QString& text, const Style& style, int width) {
     return built;
 }
 
-void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const Style& style, const QSet<int>& revealed) {
+void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const Style& style, const QSet<int>& revealed,
+           const QVector<QAbstractTextDocumentLayout::Selection>& selections) {
     if (!built.doc) return;
     painter->save();
     painter->translate(topLeft);
@@ -1200,6 +1201,7 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
     QAbstractTextDocumentLayout::PaintContext ctx;
     ctx.palette.setColor(QPalette::Text, style.text);
     ctx.palette.setColor(QPalette::Link, style.link);
+    ctx.selections = selections;
     built.doc->documentLayout()->draw(painter, ctx);
 
     // Covered, not recoloured: colour emoji ignore the text colour, so a

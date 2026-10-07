@@ -33,24 +33,27 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
     sessionTimeout_->setInterval(kGiveUpMs);
     connect(sessionTimeout_, &QTimer::timeout, this, [this] {
         channelsIn_ = membersIn_ = true;
-        sessionOverlay_->stop();
+        if (sessionOverlay_) sessionOverlay_->stop();
     });
     historyTimeout_ = new QTimer(this);
     historyTimeout_->setSingleShot(true);
     historyTimeout_->setInterval(kGiveUpMs);
     connect(historyTimeout_, &QTimer::timeout, this, [this] {
         awaitedChannel_ = 0;
-        history_->stop();
+        if (history_) history_->stop();
     });
 
     // --- A login, or the re-login after a reconnect -------------------------
     connect(messageController_, &MessageController::loginSuccessful, this, [this](const User& user) {
         // The forced password page covers everything, and nothing else loads until it is done.
-        if (user.mustChangePassword()) { sessionOverlay_->stop(); return; }
+        if (user.mustChangePassword()) {
+            if (sessionOverlay_) sessionOverlay_->stop();
+            return;
+        }
         channelsIn_ = membersIn_ = false;
-        sessionOverlay_->clearAction();
+        if (sessionOverlay_) sessionOverlay_->clearAction();
         // At once: the chat is never shown before it is filled in.
-        sessionOverlay_->start(text("label.loadingServer"), 0, false);
+        if (sessionOverlay_) sessionOverlay_->start(text("label.loadingServer"), 0, false);
         sessionTimeout_->start();
     });
     connect(messageController_, &MessageController::channelsLoaded, this, [this] {
@@ -65,10 +68,10 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
     // --- A lost connection ---------------------------------------------------
     connect(socketManager_, &network::SocketManager::reconnecting, this, [this](int attempt, int maxAttempts, int) {
         sessionTimeout_->stop();
-        history_->stop();
+        if (history_) history_->stop();
         awaitedChannel_ = 0;
-        sessionOverlay_->start(text("label.reconnecting").arg(attempt).arg(maxAttempts), 0);
-        sessionOverlay_->setAction(text("button.disconnect"), [this] { emit disconnectRequested(); });
+        if (sessionOverlay_) sessionOverlay_->start(text("label.reconnecting").arg(attempt).arg(maxAttempts), 0);
+        if (sessionOverlay_) sessionOverlay_->setAction(text("button.disconnect"), [this] { emit disconnectRequested(); });
     });
     connect(socketManager_, &network::SocketManager::reconnectAbandoned, this, &LoadingController::stopAll);
     connect(session_, &session::ClientSession::cleared, this, &LoadingController::stopAll);
@@ -80,17 +83,17 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
         if (channelId == 0 || !socketManager_->isConnected()) {
             awaitedChannel_ = 0;
             historyTimeout_->stop();
-            history_->stop();
+            if (history_) history_->stop();
             return;
         }
-        history_->start(QString(), 150);
+        if (history_) history_->start(QString(), 150);
         historyTimeout_->start();
     });
     auto historyAnswered = [this](const QString& channelId) {
         if (awaitedChannel_ == 0 || channelId.toULongLong() != awaitedChannel_) return;
         awaitedChannel_ = 0;
         historyTimeout_->stop();
-        history_->stop();
+        if (history_) history_->stop();
     };
     // Either answer: the server marks every page with where it starts, the
     // first one too, so a first page can arrive as an older one.
@@ -104,8 +107,8 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
 void LoadingController::finishSessionIfLoaded() {
     if (!channelsIn_ || !membersIn_) return;
     sessionTimeout_->stop();
-    sessionOverlay_->clearAction();
-    sessionOverlay_->stop();
+    if (sessionOverlay_) sessionOverlay_->clearAction();
+    if (sessionOverlay_) sessionOverlay_->stop();
 }
 
 void LoadingController::stopAll() {
@@ -113,9 +116,9 @@ void LoadingController::stopAll() {
     awaitedChannel_ = 0;
     sessionTimeout_->stop();
     historyTimeout_->stop();
-    sessionOverlay_->clearAction();
-    sessionOverlay_->stop();
-    history_->stop();
+    if (sessionOverlay_) sessionOverlay_->clearAction();
+    if (sessionOverlay_) sessionOverlay_->stop();
+    if (history_) history_->stop();
 }
 
 }

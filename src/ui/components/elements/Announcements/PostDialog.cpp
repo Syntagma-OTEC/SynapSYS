@@ -179,6 +179,7 @@ p::Layout PostDialog::layout() const {
 }
 
 void PostDialog::refresh() {
+    if (!post_) return;
     post_->setEnabled(!title().isEmpty() && !body().isEmpty());
 }
 

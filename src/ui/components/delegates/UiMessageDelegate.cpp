@@ -1,4 +1,5 @@
 #include "UiMessageDelegate.h"
+#include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/model/Expressions.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
@@ -396,16 +397,19 @@ bool UiMessageDelegate::showsWelcome(const QModelIndex& index) const {
     return !welcomeChannel_.isEmpty() && index.isValid() && index.row() == 0;
 }
 
-void UiMessageDelegate::setWelcome(const QString& channelName, int line) {
+void UiMessageDelegate::setWelcome(const QString& channelName, int line, synapsys::model::ChannelType type) {
     welcomeChannel_ = channelName;
+    welcomeType_ = type;
     welcomeLine_ = std::clamp(line, 0, kWelcomeLines - 1);
 }
 
 namespace {
     /** @brief The welcome's badge, and the space around its parts. */
     constexpr int kWelcomeBadge  = 64;
+    constexpr int kWelcomeGlyph  = 30;   ///< A kind's glyph in the badge, for all but text, whose '#' is typed.
     constexpr int kWelcomeMargin = 16;
     constexpr int kWelcomeTop    = 24;
+    constexpr int kWelcomeInset  = 12;   ///< In from the pictures of the messages below.
 
     QFont welcomeHeadingFont(const QFont& font) {
         QFont f = font;
@@ -437,8 +441,8 @@ void UiMessageDelegate::paintWelcome(QPainter* painter, const QRect& band, const
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
-    // In line with the pictures of the messages below it.
-    const int x = band.left() + leftOffset() + 8;
+    // A little in from the pictures of the messages below it.
+    const int x = band.left() + leftOffset() + 8 + kWelcomeInset;
     const int width = std::max(0, band.right() - x - kWelcomeMargin);
     int y = band.top() + kWelcomeTop;
 
@@ -446,9 +450,18 @@ void UiMessageDelegate::paintWelcome(QPainter* painter, const QRect& band, const
     painter->setPen(Qt::NoPen);
     painter->setBrush(colors.color(QStringLiteral("hover-surface")));
     painter->drawEllipse(badge);
+    // The channel's kind: its '#', or the glyph the channel list gives it.
     painter->setFont(badgeFont);
     painter->setPen(colors.color(QStringLiteral("text-bright")));
-    painter->drawText(badge, Qt::AlignCenter, QStringLiteral("#"));
+    if (welcomeType_ == synapsys::model::ChannelType::Text) {
+        painter->drawText(badge, Qt::AlignCenter, QStringLiteral("#"));
+    } else {
+        const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+        const QRect glyph(badge.center().x() - kWelcomeGlyph / 2 + 1, badge.center().y() - kWelcomeGlyph / 2 + 1,
+                          kWelcomeGlyph, kWelcomeGlyph);
+        painter->drawPixmap(glyph, ChannelItemDelegate::typeGlyph(welcomeType_, kWelcomeGlyph,
+                                                                  colors.color(QStringLiteral("text-bright")), ratio));
+    }
     y += kWelcomeBadge + 14;
 
     const QFontMetrics headingMetrics(headingFont);

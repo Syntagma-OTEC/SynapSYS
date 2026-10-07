@@ -2157,6 +2157,240 @@ private slots:
         QCOMPARE(f.payload.value("total").toInt(), 1);
     }
 
+    // --- MAGIC_DOCS_*: pages in a tree, one writer at a time, every version kept ---
+
+    void docsPagesNestKeepTheirVersionsAndHaveOneWriterAtATime() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, other, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(loginOwner(other, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        for (ProtocolClient* c : { &owner, &other, &a }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Knowledge"}, {"client_id", "temp-dc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "wiki"}, {"client_id", "temp-dw"}, {"category_id", "temp-dc"},
+                                {"channel_type", "docs"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chat"}, {"client_id", "temp-dt"}, {"category_id", "temp-dc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-dc").toString(), wiki = ids.value("temp-dw").toString(),
+                      chat = ids.value("temp-dt").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, wiki);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        auto words = [&seal](const QString& body) { return seal(QStringLiteral("{\"body\":\"%1\",\"media\":[]}").arg(body)); };
+        for (ProtocolClient* c : { &owner, &other, &a }) { c->collect(500); c->forget(); }
+
+        // Written by those let to, which in a new docs channel is nobody but its managers; read by everyone.
+        auto create = [&](ProtocolClient& c, const QString& parent, const QString& title, Frame* answer) {
+            c.send(MAGIC_DOCS_CREATE, { {"channelId", wiki}, {"parentId", parent}, {"title", seal(title)}, {"content", words(title)} });
+            return c.await(MAGIC_DOCS_CREATE_RESPONSE, answer);
+        };
+        QVERIFY(create(a, "0", "Mine", &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_DOCS_CREATE, { {"channelId", chat}, {"parentId", "0"}, {"title", seal("x")}, {"content", words("x")} });
+        QVERIFY(owner.await(MAGIC_DOCS_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        owner.send(MAGIC_DOCS_CREATE, { {"channelId", wiki}, {"parentId", "0"}, {"title", ""}, {"content", words("x")} });
+        QVERIFY(owner.await(MAGIC_DOCS_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        QVERIFY(create(owner, "0", "Getting started", &f));
+        const QString start = f.payload.value("pageId").toString();
+        QVERIFY(!start.isEmpty());
+        QVERIFY(a.await(MAGIC_DOCS_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("created"));
+        QCOMPARE(f.payload.value("page").toObject().value("id").toString(), start);
+        QVERIFY(create(owner, "0", "Server setup", &f));
+        const QString setup = f.payload.value("pageId").toString();
+        QVERIFY(create(owner, setup, "Docker", &f));
+        const QString docker = f.payload.value("pageId").toString();
+        QVERIFY(create(owner, docker, "Compose", &f));
+        const QString compose = f.payload.value("pageId").toString();
+        QVERIFY(create(owner, compose, "Secrets", &f));
+        const QString secrets = f.payload.value("pageId").toString();
+        QVERIFY(create(owner, secrets, "Too deep", &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_DEEP"));
+        QVERIFY(create(owner, chat, "Nowhere", &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PARENT_NOT_FOUND"));
+        for (ProtocolClient* c : { &owner, &other, &a }) { c->collect(300); c->forget(); }
+
+        a.send(MAGIC_DOCS_LIST, { {"channelId", wiki} });
+        QVERIFY(a.await(MAGIC_DOCS_LIST_RESPONSE, &f));
+        const QJsonArray pages = f.payload.value("pages").toArray();
+        QCOMPARE(pages.size(), 5);
+        for (const QJsonValue& v : pages) {
+            const QJsonObject p = v.toObject();
+            if (p.value("id").toString() == setup) QCOMPARE(p.value("position").toInt(), 1);
+            if (p.value("id").toString() == docker) QCOMPARE(p.value("parentId").toString(), setup);
+        }
+        QVERIFY(!f.payload.value("editors").toArray().contains(QString::number(kEveryoneRoleId)));
+        a.send(MAGIC_DOCS_LIST, { {"channelId", chat} });
+        QVERIFY(a.await(MAGIC_DOCS_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // One connection holds a page; another, the same account's too, waits.
+        owner.send(MAGIC_DOCS_LOCK, { {"pageId", docker}, {"on", true} });
+        QVERIFY(owner.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(a.await(MAGIC_DOCS_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("locked"));
+        QCOMPARE(f.payload.value("lockedBy").toString(), ownerId_);
+        other.send(MAGIC_DOCS_LOCK, { {"pageId", docker}, {"on", true} });
+        QVERIFY(other.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("LOCKED"));
+        QCOMPARE(f.payload.value("lockedBy").toString(), ownerId_);
+        a.send(MAGIC_DOCS_LOCK, { {"pageId", docker}, {"on", true} });
+        QVERIFY(a.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        auto save = [&](ProtocolClient& c, int base, const QString& body, Frame* answer) {
+            c.send(MAGIC_DOCS_SAVE, { {"pageId", docker}, {"baseVersion", base}, {"title", seal("Docker")}, {"content", words(body)} });
+            return c.await(MAGIC_DOCS_SAVE_RESPONSE, answer);
+        };
+        QVERIFY(save(other, 1, "Not mine to save", &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_LOCKED"));
+        QVERIFY(save(owner, 1, "Run it with compose.", &f));
+        QCOMPARE(f.payload.value("version").toInt(), 2);
+        QVERIFY(save(owner, 1, "From an old copy", &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("VERSION_CHANGED"));
+        QVERIFY(a.await(MAGIC_DOCS_UPDATE, &f));
+        while (f.payload.value("change").toString() != QLatin1String("saved")) QVERIFY(a.await(MAGIC_DOCS_UPDATE, &f));
+        QCOMPARE(f.payload.value("page").toObject().value("version").toInt(), 2);
+
+        // Read as it is now, and each version as it was.
+        a.send(MAGIC_DOCS_PAGE, { {"pageId", docker} });
+        QVERIFY(a.await(MAGIC_DOCS_PAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("content").toString().isEmpty(), false);
+        QCOMPARE(QString::fromStdString(NCCrypt(key).msgDecrypt(f.payload.value("content").toString().toStdString())),
+                 QStringLiteral("{\"body\":\"Run it with compose.\",\"media\":[]}"));
+        QCOMPARE(f.payload.value("versionCount").toInt(), 2);
+        QCOMPARE(f.payload.value("page").toObject().value("lockedBy").toString(), ownerId_);
+        a.send(MAGIC_DOCS_VERSION, { {"pageId", docker}, {"version", 1} });
+        QVERIFY(a.await(MAGIC_DOCS_VERSION_RESPONSE, &f));
+        QCOMPARE(QString::fromStdString(NCCrypt(key).msgDecrypt(f.payload.value("content").toString().toStdString())),
+                 QStringLiteral("{\"body\":\"Docker\",\"media\":[]}"));
+        a.send(MAGIC_DOCS_VERSION, { {"pageId", docker}, {"version", 9} });
+        QVERIFY(a.await(MAGIC_DOCS_VERSION_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("VERSION_NOT_FOUND"));
+
+        // Brought back only while nobody else holds it; as a new version, the ones after it kept.
+        other.send(MAGIC_DOCS_RESTORE, { {"pageId", docker}, {"version", 1}, {"baseVersion", 2} });
+        QVERIFY(other.await(MAGIC_DOCS_RESTORE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("LOCKED"));
+        owner.send(MAGIC_DOCS_LOCK, { {"pageId", docker}, {"on", false} });
+        QVERIFY(owner.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        a.collect(300); a.forget();
+        other.send(MAGIC_DOCS_RESTORE, { {"pageId", docker}, {"version", 1}, {"baseVersion", 2} });
+        QVERIFY(other.await(MAGIC_DOCS_RESTORE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("version").toInt(), 3);
+        a.send(MAGIC_DOCS_HISTORY, { {"pageId", docker} });
+        QVERIFY(a.await(MAGIC_DOCS_HISTORY_RESPONSE, &f));
+        const QJsonArray versions = f.payload.value("versions").toArray();
+        QCOMPARE(versions.size(), 3);
+        QCOMPARE(versions.at(0).toObject().value("version").toInt(), 3);
+        QCOMPARE(versions.at(0).toObject().value("restoredFrom").toInt(), 1);
+        QCOMPARE(f.payload.value("total").toInt(), 3);
+
+        // A few pages at a time, not a whole channel.
+        for (const QString& page : { setup, compose, secrets }) {
+            owner.send(MAGIC_DOCS_LOCK, { {"pageId", page}, {"on", true} });
+            QVERIFY(owner.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+            QCOMPARE(f.status, quint32(0));
+        }
+        owner.send(MAGIC_DOCS_LOCK, { {"pageId", start}, {"on", true} });
+        QVERIFY(owner.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("HOLD_LIMIT"));
+        for (const QString& page : { setup, compose, secrets }) {
+            owner.send(MAGIC_DOCS_LOCK, { {"pageId", page}, {"on", false} });
+            QVERIFY(owner.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        }
+
+        // A connection that goes lets go of what it held.
+        other.send(MAGIC_DOCS_LOCK, { {"pageId", start}, {"on", true} });
+        QVERIFY(other.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        a.collect(300); a.forget();
+        other.close();
+        bool released = false;
+        for (int i = 0; i < 6 && !released && a.await(MAGIC_DOCS_UPDATE, &f); ++i)
+            released = f.payload.value("change").toString() == QLatin1String("unlocked") && f.payload.value("pageId").toString() == start;
+        QVERIFY2(released, "a page stayed held after its connection went");
+
+        // Moved anywhere but inside itself, the rows numbered again.
+        owner.send(MAGIC_DOCS_MOVE, { {"pageId", docker}, {"parentId", compose}, {"index", 0} });
+        QVERIFY(owner.await(MAGIC_DOCS_MOVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PARENT_NOT_FOUND"));
+        owner.send(MAGIC_DOCS_MOVE, { {"pageId", start}, {"parentId", secrets}, {"index", 0} });
+        QVERIFY(owner.await(MAGIC_DOCS_MOVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_DEEP"));
+        a.collect(300); a.forget();
+        owner.send(MAGIC_DOCS_MOVE, { {"pageId", docker}, {"parentId", "0"}, {"index", 0} });
+        QVERIFY(owner.await(MAGIC_DOCS_MOVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(a.await(MAGIC_DOCS_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("moved"));
+        QHash<QString, QPair<QString, int>> places;
+        for (const QJsonValue& v : f.payload.value("places").toArray())
+            places.insert(v.toObject().value("id").toString(), { v.toObject().value("parentId").toString(), v.toObject().value("position").toInt() });
+        QCOMPARE(places.value(docker), qMakePair(QStringLiteral("0"), 0));
+        QCOMPARE(places.value(start), qMakePair(QStringLiteral("0"), 1));
+        QCOMPARE(places.value(setup), qMakePair(QStringLiteral("0"), 2));
+
+        // A page's files go where the page goes, and with it.
+        QString error;
+        const QString file = uploadBlob(owner, randomBlob(2048), QString(), &error);
+        QVERIFY2(!file.isEmpty(), qPrintable(error));
+        owner.send(MAGIC_DOCS_CREATE, { {"channelId", wiki}, {"parentId", "0"}, {"title", seal("Pictures")},
+                                         {"content", words("A picture")}, {"attachments", QJsonArray{ file }} });
+        QVERIFY(owner.await(MAGIC_DOCS_CREATE_RESPONSE, &f));
+        const QString pictures = f.payload.value("pageId").toString();
+        QVERIFY(!pictures.isEmpty());
+        QVERIFY(!fetchBlob(a, file, &error).isEmpty());
+
+        // Deleted by its creator or a moderator, with what is inside it.
+        a.send(MAGIC_DOCS_DELETE, { {"pageId", setup} });
+        QVERIFY(a.await(MAGIC_DOCS_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.collect(300); a.forget();
+        owner.send(MAGIC_DOCS_DELETE, { {"pageId", docker} });
+        QVERIFY(owner.await(MAGIC_DOCS_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("removed").toInt(), 3);
+        QVERIFY(a.await(MAGIC_DOCS_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("deleted"));
+        QCOMPARE(f.payload.value("pageIds").toArray().size(), 3);
+        a.send(MAGIC_DOCS_HISTORY, { {"pageId", compose} });
+        QVERIFY(a.await(MAGIC_DOCS_HISTORY_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PAGE_NOT_FOUND"));
+        owner.send(MAGIC_DOCS_DELETE, { {"pageId", pictures} });
+        QVERIFY(owner.await(MAGIC_DOCS_DELETE_RESPONSE, &f));
+        QVERIFY(fetchBlob(a, file, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+
+        // The channel gone, its pages and versions go too.
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", wiki} } }, &f));
+        QVERIFY(f.payload.value("success").toBool());
+        QCOMPARE(server_.mongoCount("doc_pages", QStringLiteral("{channelId: NumberLong('%1')}").arg(wiki)), 0);
+        QCOMPARE(server_.mongoCount("doc_versions", QStringLiteral("{channelId: NumberLong('%1')}").arg(wiki)), 0);
+    }
+
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
 
     void chatMessageReachesTheOtherClient() {

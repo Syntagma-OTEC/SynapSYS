@@ -3,6 +3,7 @@
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
+#include <QHoverEvent>
 #include <QPainter>
 #include <QStyleOptionViewItem>
 
@@ -39,6 +40,21 @@ void ChannelTreeView::setHighlightsCurrent(bool on) {
     viewport()->update();
 }
 
+bool ChannelTreeView::viewportEvent(QEvent* event) {
+    if (event->type() == QEvent::HoverMove || event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
+        const QModelIndex now = event->type() == QEvent::HoverLeave
+            ? QModelIndex() : indexAt(static_cast<QHoverEvent*>(event)->position().toPoint());
+        if (now != QModelIndex(hovered_)) {
+            // A thread's row is only its own pill: both rows it moved between are drawn again.
+            const QModelIndex was = hovered_;
+            hovered_ = now;
+            if (was.isValid()) viewport()->update(visualRect(was));
+            if (now.isValid()) viewport()->update(visualRect(now));
+        }
+    }
+    return QTreeView::viewportEvent(event);
+}
+
 void ChannelTreeView::currentChanged(const QModelIndex& current, const QModelIndex& previous) {
     QTreeView::currentChanged(current, previous);
     if (highlightsCurrent_) viewport()->update();
@@ -72,6 +88,16 @@ void ChannelTreeView::drawRow(QPainter* painter,
     // The view adds what its selection model says to this, and that is
     // always nothing here.
     if (isActive(index)) opt.state |= QStyle::State_Selected;
+
+    // A thread's row is drawn by its delegate alone: its connector to the channel, then a pill
+    // that is lit, pointed at or chosen, where the view would light the whole width.
+    if (isThreadRow(index)) {
+        opt.state &= ~QStyle::State_MouseOver;
+        if (index == QModelIndex(hovered_)) opt.state |= QStyle::State_MouseOver;
+        itemDelegateForIndex(index)->paint(painter, opt, index);
+        UnreadBadge::paint(painter, opt.rect, mentions, opt.font);
+        return;
+    }
 
     QTreeView::drawRow(painter, opt, index);
 

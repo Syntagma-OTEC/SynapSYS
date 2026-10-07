@@ -12,6 +12,8 @@
 
 #include "src/model/ChannelType.h"
 
+#include <QStringList>
+#include <QVector>
 #include <QWidget>
 
 class QPushButton;
@@ -49,9 +51,21 @@ public:
      */
     QPushButton* actionButton() const { return action_; }
 
+    /** @return A quieter button before it, as "History"; hidden until a controller gives it words. */
+    QPushButton* secondaryButton() const { return secondary_; }
+
+    /**
+     * @brief Shows where in the open channel its reader is, after its name, as "wiki / Server setup / Docker":
+     *        each place but the last leads there. Empty for none.
+     */
+    void setPath(const QStringList& places);
+
 signals:
     /** @brief The channel's name before a trail was clicked: back to the channel. */
     void backRequested();
+
+    /** @brief A place on the path was clicked, by its index. */
+    void pathClicked(int index);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -65,7 +79,11 @@ private:
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;
     QString name_;
     QString trail_;
+    QStringList path_;
     /** @brief Where the way back is, as last painted. */
     QRect back_;
+    /** @brief Where each place on the path that leads somewhere is, as last painted. */
+    QVector<QRect> pathBoxes_;
+    QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;
 };

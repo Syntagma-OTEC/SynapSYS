@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "src/model/ChannelType.h"
+
 #include <QListView>
 
 class NewMessagesBar;
@@ -48,8 +50,10 @@ public:
      * a message that has older ones above it still to come.
      *
      * @param channelName Its name; empty for a conversation or no channel, which have none.
+     * @param type Its kind, whose glyph the welcome shows.
      */
-    void setChannelName(const QString& channelName);
+    void setChannelName(const QString& channelName,
+                        synapsys::model::ChannelType type = synapsys::model::ChannelType::Text);
 
     /** @brief The channel's oldest message is in the list, or it has none: the welcome shows. */
     void historyStartReached();
@@ -137,6 +141,7 @@ private:
 
     /** @brief See setChannelName(). */
     QString channelName_;
+    synapsys::model::ChannelType channelType_ = synapsys::model::ChannelType::Text;
 
     /** @brief See historyStartReached(). */
     bool startReached_ = false;

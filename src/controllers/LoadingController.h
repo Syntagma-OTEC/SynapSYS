@@ -13,6 +13,7 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
 class BusyOverlay;
@@ -60,11 +61,14 @@ namespace synapsys::controller {
         network::SocketManager*   socketManager_;
         session::ClientSession*   session_;
 
-        /** @brief Over the whole chat page. */
-        BusyOverlay* sessionOverlay_ = nullptr;
+        /**
+         * @brief Over the whole chat page. Both are held weakly: they are the page's children, and go
+         *        with it when the window closes, before the session's last signals reach this.
+         */
+        QPointer<BusyOverlay> sessionOverlay_;
 
         /** @brief Over the message list alone. */
-        BusyOverlay* history_ = nullptr;
+        QPointer<BusyOverlay> history_;
 
         /** @brief Whether the login being loaded has had its channel tree, and its member list. */
         bool channelsIn_ = true;

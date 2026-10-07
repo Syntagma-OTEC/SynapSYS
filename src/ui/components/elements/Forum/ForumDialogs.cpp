@@ -185,6 +185,9 @@ QStringList ForumPostDialog::tags() const {
 }
 
 void ForumPostDialog::refresh() {
+    // Called as fields fill in, which may be before the button it sets is made.
+    if (!post_) return;
+
     const int picked = static_cast<int>(tags().size());
     post_->setEnabled(!title().isEmpty() && !body().isEmpty() && (!hasTags_ || (picked >= 1 && picked <= f::kMaxTagsPerPost)));
 }
@@ -246,7 +249,6 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, QWidget
     tagRows_->addStretch(1);
     scroll->setWidget(inner);
     root->addWidget(scroll, 1);
-    for (const auto& t : current.tags) addTag(t.id, t.name);
 
     add_ = new QPushButton(text("button.addTag"), this);
     add_->setProperty("class", QStringLiteral("link"));
@@ -268,6 +270,9 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, QWidget
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     root->addWidget(buttons);
+
+    // The tags it has, once the buttons each one's row looks at are there.
+    for (const auto& t : current.tags) addTag(t.id, t.name);
     refresh();
 }
 
@@ -301,6 +306,8 @@ void ForumSettingsDialog::addTag(const QString& id, const QString& name) {
 }
 
 void ForumSettingsDialog::refresh() {
+    if (!add_ || !save_) return;
+
     add_->setEnabled(tags_.size() < f::kMaxTags);
     // Every tag named, each name once.
     QSet<QString> names;
