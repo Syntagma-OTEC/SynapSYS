@@ -26,6 +26,17 @@ namespace {
         return synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
     }
 
+    /** @return A section's label as the board has them: small capitals, spaced a little apart. */
+    QLabel* sectionLabel(const QString& words, QWidget* parent) {
+        auto* l = new QLabel(words.toUpper(), parent);
+        l->setObjectName(QStringLiteral("createChannelSection"));
+        l->setTextFormat(Qt::PlainText);
+        QFont f = l->font();
+        f.setLetterSpacing(QFont::PercentageSpacing, 104);
+        l->setFont(f);
+        return l;
+    }
+
     QString typeName(ChannelType t) {
         switch (t) {
             case ChannelType::Voice:     return CreateChannelDialog::tr("label.typeVoice");
@@ -33,6 +44,7 @@ namespace {
             case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncements");
             case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForum");
             case ChannelType::Docs:      return CreateChannelDialog::tr("label.typeDocs");
+            case ChannelType::List:      return CreateChannelDialog::tr("label.typeList");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRules");
             default:                     return CreateChannelDialog::tr("label.typeText");
         }
@@ -45,6 +57,7 @@ namespace {
             case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncementsDescription");
             case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForumDescription");
             case ChannelType::Docs:      return CreateChannelDialog::tr("label.typeDocsDescription");
+            case ChannelType::List:      return CreateChannelDialog::tr("label.typeListDescription");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRulesDescription");
             default:                     return CreateChannelDialog::tr("label.typeTextDescription");
         }
@@ -135,13 +148,21 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
     auto* root = new QVBoxLayout(this);
     root->setSpacing(10);
 
+    // Its own heading, as the board has it: the title large, where it goes under it.
+    auto* heading = new QVBoxLayout;
+    heading->setSpacing(4);
+    auto* title = new QLabel(windowTitle(), this);
+    title->setObjectName(QStringLiteral("createChannelTitle"));
+    title->setTextFormat(Qt::PlainText);
+    heading->addWidget(title);
     auto* where = new QLabel(tr("label.inCategory").arg(categoryName), this);
     where->setObjectName(QStringLiteral("createChannelWhere"));
     where->setTextFormat(Qt::PlainText);
-    root->addWidget(where);
+    heading->addWidget(where);
+    root->addLayout(heading);
+    root->addSpacing(6);
 
-    auto* typeLabel = new QLabel(tr("label.channelType"), this);
-    typeLabel->setObjectName(QStringLiteral("createChannelSection"));
+    auto* typeLabel = sectionLabel(tr("label.channelType"), this);
     root->addWidget(typeLabel);
 
     // The kinds that can be made now; the rest join as they are built.
@@ -160,8 +181,7 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
     types_->button(static_cast<int>(ChannelType::Text))->setChecked(true);
     root->addLayout(grid);
 
-    auto* nameLabel = new QLabel(tr("label.channelName"), this);
-    nameLabel->setObjectName(QStringLiteral("createChannelSection"));
+    auto* nameLabel = sectionLabel(tr("label.channelName"), this);
     root->addSpacing(6);
     root->addWidget(nameLabel);
     name_ = new QLineEdit(this);

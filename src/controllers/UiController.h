@@ -276,13 +276,13 @@ namespace synapsys::controller {
 
         /**
          * @brief Turns the message view's multi-select mode on or off.
-         * @param active true to show the selection checkboxes.
+         * @param active true to start choosing messages.
          */
         void setBulkSelectModeActive(bool active);
 
         /**
          * @brief Whether multi-select mode is on.
-         * @return true while the selection checkboxes are shown.
+         * @return true while messages are being chosen.
          */
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
@@ -449,6 +449,13 @@ namespace synapsys::controller {
         /** @brief Builds the widgets, models and view configuration. */
         void setupUiComponents();
 
+        /**
+         * @brief Opens a message list's context menu.
+         * @param view The list.
+         * @param pos Where the menu was asked for, in view coordinates.
+         */
+        void onMessageContextMenu(UiMessageView* view, const QPoint& pos);
+
         /** @brief The chat page's Designer form, for its widgets. */
         Ui::ChatPage* ui;
 
@@ -528,7 +535,7 @@ namespace synapsys::controller {
         qint64 currentUserId_ = 0;
 
 
-        /** @brief True while the message view shows selection checkboxes. */
+        /** @brief True while messages are being chosen in the message view. */
         bool bulkModeActive_ = false;
 
         /** @brief A list of messages as bindMessageList() was given it. */
@@ -548,7 +555,7 @@ namespace synapsys::controller {
         /** @brief Every list of messages bound, the channel's first. */
         QVector<MessageList> lists_;
 
-        /** @brief Messages ticked in multi-select mode. */
+        /** @brief Messages picked while choosing messages. */
         QSet<QString> bulkSelectedIds_;
 
         /**
@@ -562,14 +569,6 @@ namespace synapsys::controller {
          * @param anchor The widget the popup is positioned against.
          */
         void handleEmojiButton(QWidget* anchor);
-
-        /**
-         * @brief Opens a message list's context menu.
-         * @param view The list.
-         * @param pos Where the menu was asked for, in view coordinates.
-         */
-        void onMessageContextMenu(UiMessageView* view, const QPoint& pos);
-
 
         /**
          * @brief Stars a GIF from a message, or unstars it if it already is.
@@ -603,7 +602,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Adds or removes one message from the multi-select set.
-         * @param index The message whose checkbox was clicked.
+         * @param index The message whose row was clicked.
          */
         void onBulkCheckToggled(const QModelIndex& index);
     };

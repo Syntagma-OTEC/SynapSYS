@@ -230,6 +230,11 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"NOT_LOCKED",         "messageBox.pageNotLocked.error"},
         {"LOCKED",             "messageBox.pageLocked.error"},
         {"HOLD_LIMIT",         "messageBox.pageHoldLimit.error"},
+        {"ITEM_NOT_FOUND",     "messageBox.itemNotFound.error"},
+        {"COLUMN_NOT_FOUND",   "messageBox.columnNotFound.error"},
+        {"LABEL_NOT_FOUND",    "messageBox.labelNotFound.error"},
+        {"ASSIGNEE_INVALID",   "messageBox.assigneeInvalid.error"},
+        {"ITEM_LIMIT",         "messageBox.itemLimit.error"},
         {"VERSION_CHANGED",    "messageBox.pageVersionChanged.error"},
         {"VERSION_NOT_FOUND",  "messageBox.pageVersionNotFound.error"},
         {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
@@ -1022,6 +1027,19 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DOCS_DELETE_RESPONSE:
     case MAGIC_DOCS_UPDATE:
         emit docsFrame(magic, obj);
+        break;
+    case MAGIC_LIST_GET_RESPONSE:
+    case MAGIC_LIST_ITEM_RESPONSE:
+    case MAGIC_LIST_CREATE_RESPONSE:
+    case MAGIC_LIST_EDIT_RESPONSE:
+    case MAGIC_LIST_MOVE_RESPONSE:
+    case MAGIC_LIST_CHECK_RESPONSE:
+    case MAGIC_LIST_VOTE_RESPONSE:
+    case MAGIC_LIST_DELETE_RESPONSE:
+    case MAGIC_LIST_THREAD_RESPONSE:
+    case MAGIC_LIST_SETTINGS_SAVE_RESPONSE:
+    case MAGIC_LIST_UPDATE:
+        emit listFrame(magic, obj);
         break;
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),

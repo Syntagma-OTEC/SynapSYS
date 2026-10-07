@@ -1,0 +1,94 @@
+/**
+ * @file ListItemPanel.h
+ * @brief An item of a list, open beside the board: its fields, words, checklist and what happened to it.
+ * @author SashexSRB
+ *
+ * Status, assignee, due date and label are changed right here, by whoever may
+ * change the item; anyone who may vote votes. The panel only shows and asks:
+ * what it is told comes back from the server.
+ */
+
+#pragma once
+
+#include <QPair>
+#include <QStringList>
+#include <QVector>
+#include <QWidget>
+
+class QComboBox;
+class QLabel;
+class QPushButton;
+class QScrollArea;
+class QVBoxLayout;
+
+/**
+ * @class ListItemPanel
+ * @brief The open item, in the column beside the middle.
+ */
+class ListItemPanel : public QWidget {
+    Q_OBJECT
+public:
+    /** @brief What it shows, already opened and named. */
+    struct Data {
+        QString title;
+        QString body;
+        QStringList checklist;
+        QVector<bool> checks;
+        QVector<QPair<QString, QString>> columns;       ///< Ids and names, in order.
+        QString column;
+        QVector<QPair<QString, QString>> labels;        ///< Ids and names.
+        QString label;
+        QVector<QPair<quint64, QString>> members;       ///< Who it may be assigned to: ids and names.
+        quint64 assignee = 0;
+        QString assigneeName;                           ///< Even when they are not among the members.
+        QString due;                                    ///< yyyy-MM-dd; empty for none.
+        int votes = 0;
+        bool voted = false;
+        int comments = 0;
+        QStringList activity;                           ///< Each line as it reads, newest first.
+        bool loading = false;                           ///< Its words are still on their way.
+        bool mayChange = false;
+        bool mayVote = false;
+        bool mayComment = false;
+    };
+
+    explicit ListItemPanel(QWidget* parent = nullptr);
+
+    /** @brief Shows an item. */
+    void setData(const Data& data);
+
+signals:
+    void closeRequested();
+    void columnPicked(const QString& columnId);
+    void assigneePicked(quint64 userId);
+    void duePicked(const QString& due);
+    void labelPicked(const QString& labelId);
+    void voteToggled(bool on);
+    void checkToggled(int index, bool done);
+    void commentsRequested();
+    void editRequested();
+    void deleteRequested();
+
+private:
+    /** @brief The due date's menu: a calendar, and none. */
+    void pickDue();
+
+    QLabel*      title_ = nullptr;
+    QComboBox*   status_ = nullptr;
+    QComboBox*   assignee_ = nullptr;
+    QPushButton* due_ = nullptr;
+    QComboBox*   label_ = nullptr;
+    QPushButton* votes_ = nullptr;
+    QLabel*      body_ = nullptr;
+    QLabel*      checklistHeading_ = nullptr;
+    QWidget*     checklist_ = nullptr;
+    QVBoxLayout* checklistRows_ = nullptr;
+    QWidget*     activity_ = nullptr;
+    QScrollArea* activityScroll_ = nullptr;
+    QVBoxLayout* activityRows_ = nullptr;
+    QPushButton* comments_ = nullptr;
+    QPushButton* edit_ = nullptr;
+    QPushButton* delete_ = nullptr;
+
+    Data data_;
+};

@@ -415,12 +415,12 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
-        "channel.rules", "channel.forum",
+        "channel.rules", "channel.forum", "channel.list",
         "thread.rename", "thread.delete",
         "overwrite.set", "overwrite.clear",
         "invite.create", "invite.revoke",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
-        "message.page_delete",
+        "message.page_delete", "message.item_delete",
         "settings.update",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
@@ -452,9 +452,12 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (type == QLatin1String("rules"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.rules"));
         else if (type == QLatin1String("forum"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.forum"));
         else if (type == QLatin1String("docs"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.docs"));
+        else if (type == QLatin1String("list"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.list"));
         else if (!type.isEmpty() && type != QLatin1String("text")) lines << tr("audit.detail.channelType").arg(clean(type));
     } else if (action == QLatin1String("channel.forum")) {
         lines << tr("audit.detail.forumTags").arg(d["tags"].toInt());
+    } else if (action == QLatin1String("channel.list")) {
+        lines << tr("audit.detail.listShape").arg(d["columns"].toInt()).arg(d["labels"].toInt());
     } else if (action == QLatin1String("message.page_delete")) {
         if (d["pages"].toInt() > 1) lines << tr("audit.detail.pagesWithIt").arg(d["pages"].toInt() - 1);
     } else if (action == QLatin1String("channel.rules")) {

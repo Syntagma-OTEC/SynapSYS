@@ -10,6 +10,7 @@
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
+#include "src/ui/components/elements/Lists/ListView.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
@@ -52,6 +53,7 @@ void ChatPage::buildMiddle() {
     rulesView_ = new RulesView(this);
     forumView_ = new ForumView(this);
     docsView_ = new DocsView(this);
+    listView_ = new ListView(this);
 
     middlePages_ = new QStackedWidget(this);
     middlePages_->setObjectName(QStringLiteral("middlePages"));
@@ -60,6 +62,7 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(rulesView_);
     middlePages_->addWidget(forumView_);
     middlePages_->addWidget(docsView_);
+    middlePages_->addWidget(listView_);
 
     middle->addWidget(channelBar_);
     middle->addWidget(middlePages_, 1);
@@ -90,6 +93,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     }
     if (type == ChannelType::Rules) { middlePages_->setCurrentWidget(rulesView_); return; }
     if (type == ChannelType::Docs) { middlePages_->setCurrentWidget(docsView_); return; }
+    if (type == ChannelType::List) { middlePages_->setCurrentWidget(listView_); return; }
     placeholder_->setType(type);
     middlePages_->setCurrentWidget(placeholder_);
 }

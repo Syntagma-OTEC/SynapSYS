@@ -30,12 +30,12 @@ namespace {
     constexpr qint64 kAnimationIdleMs = 1500;
 }
 
-QPixmap AvatarCache::get(const QString& key, const QString& base64Source, int size) {
+QPixmap AvatarCache::get(const QString& key, const QString& base64Source, int size, bool still) {
     const QString cacheKey = key + QLatin1Char('|') + QString::number(size);
 
     if (Entry* cached = m_cache.object(cacheKey)) {
         if (sameSource(cached->source, base64Source)) {
-            if (cached->animated) {
+            if (cached->animated && !still) {
                 const QPixmap frame = animatedFrame(key, base64Source, size);
                 if (!frame.isNull()) return frame;
             }

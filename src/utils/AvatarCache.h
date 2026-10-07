@@ -54,9 +54,10 @@ public:
      * @param key Identifies the avatar, normally its content hash.
      * @param base64Source The image to decode if nothing suitable is cached.
      * @param size Edge length in pixels of the pixmap wanted.
+     * @param still The first frame of an animated avatar, which then never plays.
      * @return The cached pixmap, which may be stale or null.
      */
-    QPixmap get(const QString& key, const QString& base64Source, int size);
+    QPixmap get(const QString& key, const QString& base64Source, int size, bool still = false);
 
     /** @brief Most animated avatars played at once; past it, the one drawn longest ago stops. */
     static constexpr int kMaxAnimations = 16;

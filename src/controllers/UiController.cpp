@@ -85,7 +85,7 @@ UiController::~UiController() {
 
 void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                                    std::function<quint64()> channel, bool main) {
-    lists_.append({ view, model, composer, std::move(channel), main });
+    lists_.append({ view, model, composer, std::move(channel), main, {} });
     auto msgDelegate = new UiMessageDelegate(view);
 
     view->setModel(model);

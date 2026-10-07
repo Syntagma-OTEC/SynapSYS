@@ -64,6 +64,9 @@ namespace synapsys::controller {
          */
         void onDirectMessageArrived(const QString& fromUserId, const QString& displayName);
 
+        /** @brief An item of a list was just assigned to this account by somebody else. */
+        void onItemAssigned(const QString& channelId, const QString& itemTitle);
+
     signals:
         /**
          * @brief A channel notification was clicked.

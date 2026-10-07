@@ -278,12 +278,23 @@ QWidget#channelPlaceholder QLabel#channelPlaceholderGlyph {
     border-radius: 36px;
 }
 
+QLabel#createChannelTitle {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+}
+
 QLabel#createChannelWhere,
 QLabel#createChannelSection {
     color: @text-muted@;
 }
 
+QLabel#createChannelWhere {
+    font-size: 13px;
+}
+
 QLabel#createChannelSection {
+    font-size: 12px;
     font-weight: 600;
 }
 
@@ -378,6 +389,71 @@ QSpinBox::down-button:hover,
 QDoubleSpinBox::up-button:hover,
 QDoubleSpinBox::down-button:hover {
     background-color: @hover-surface@;
+}
+
+/* A date: a field like a combo box, its calendar dropping down. */
+QDateEdit {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 6px 10px;
+    min-height: 20px;
+}
+
+QDateEdit:hover {
+    border: 1px solid @border-hover@;
+}
+
+QDateEdit:focus {
+    border: 2px solid @accent@;
+    padding: 5px 9px;
+}
+
+QDateEdit:disabled {
+    color: @text-disabled@;
+    border: 1px solid @border-subtle@;
+}
+
+QDateEdit::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 24px;
+    border: none;
+}
+
+QDateEdit::down-arrow {
+    width: 12px;
+    height: 12px;
+    image: url(:/icons/assets/chevron-down.svg);
+    margin-right: 8px;
+}
+
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background-color: @bg-elevated@;
+}
+
+QCalendarWidget QToolButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 4px 8px;
+}
+
+QCalendarWidget QToolButton:hover {
+    background-color: @hover-surface@;
+}
+
+QCalendarWidget QAbstractItemView {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    outline: none;
+    selection-background-color: @accent@;
+    selection-color: @selected-text@;
+}
+
+QCalendarWidget QAbstractItemView:disabled {
+    color: @text-disabled@;
 }
 
 /* =====================
@@ -1162,7 +1238,8 @@ QWidget#sidePanel {
 
 QScrollArea#sidePanelScroll,
 QWidget#sidePanelInner,
-QWidget#sidePanelSection {
+QWidget#sidePanelSection,
+QWidget#sidePanelSection QCheckBox {
     background: transparent;
     border: none;
 }
@@ -1511,6 +1588,178 @@ QPushButton#sidePanelLink[current="true"] {
 
 QPushButton#sidePanelLink[current="false"] {
     color: @text-muted@;
+}
+
+/* A view switch in the bar, such as Board, Table and Checklist. */
+QWidget#channelBarTabs {
+    background-color: @bg-elevated@;
+    border-radius: 8px;
+}
+
+QPushButton#channelBarTab {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 3px 10px;
+}
+
+QPushButton#channelBarTab:hover {
+    color: @text-primary@;
+}
+
+QPushButton#channelBarTab:checked {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+/* A list: its board on a panel, a column for each of its columns. */
+QWidget#listView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the list's panel lies on the panel itself. */
+QStackedWidget#listPages,
+QScrollArea#listBoardScroll,
+QScrollArea#listBoardScroll > QWidget#qt_scrollarea_viewport,
+QWidget#listBoard,
+QWidget#listColumn {
+    background: transparent;
+    border: none;
+}
+
+QLabel#listColumnName {
+    color: @text-primary@;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#listColumnCount,
+QLabel#listMessage {
+    color: @text-muted@;
+    background: transparent;
+}
+
+QListWidget#listCards {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget#listCards::item,
+QListWidget#listCards::item:hover,
+QListWidget#listCards::item:selected {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+QPushButton#listAdd {
+    background: transparent;
+    border: 2px dashed @border-hover@;
+    border-radius: 8px;
+    color: @text-muted@;
+    min-height: 28px;
+}
+
+QPushButton#listAdd:hover {
+    color: @text-primary@;
+}
+
+QTableWidget#listTable,
+QListWidget#listChecklist {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget#listChecklist::item {
+    padding: 6px 4px;
+    border-radius: 6px;
+}
+
+QListWidget#listChecklist::item:hover {
+    background-color: @hover-surface@;
+}
+
+/* The checklist's boxes, as every other checkbox has them. */
+QListWidget#listChecklist::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid @border@;
+    border-radius: 4px;
+    background-color: @bg-panel@;
+}
+
+QListWidget#listChecklist::indicator:hover {
+    border: 1px solid @accent-hover@;
+}
+
+QListWidget#listChecklist::indicator:checked {
+    background-color: @accent@;
+    border: 1px solid @accent@;
+    image: url("@check-mark@");
+}
+
+QListWidget#listChecklist::indicator:checked:hover {
+    background-color: @accent-hover@;
+    border: 1px solid @accent-hover@;
+}
+
+QListWidget#listChecklist::indicator:checked:disabled {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-subtle@;
+    image: url("@check-mark-disabled@");
+}
+
+/* An item open beside the board. */
+QLabel#listItemTitle {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QToolButton#listItemClose {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 4px 7px;
+}
+
+QToolButton#listItemClose:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton#listField {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 4px 6px;
+    text-align: left;
+}
+
+QPushButton#listField:hover {
+    border-color: @border@;
+}
+
+QPushButton#listField[on="true"] {
+    color: @accent@;
+}
+
+QPushButton#listField:disabled {
+    color: @text-primary@;
+}
+
+QPushButton#sidePanelLink[danger="true"] {
+    color: @accent@;
 }
 
 /* The rules page: a heading, then each rule on a numbered card. */

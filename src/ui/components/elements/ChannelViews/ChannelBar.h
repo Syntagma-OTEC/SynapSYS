@@ -55,6 +55,15 @@ public:
     QPushButton* secondaryButton() const { return secondary_; }
 
     /**
+     * @brief Offers views of the open channel to switch between, as "Board, Table, Checklist", @p current picked.
+     *        Empty for none.
+     */
+    void setTabs(const QStringList& names, int current);
+
+    /** @return Which view is picked; -1 with none offered. */
+    int currentTab() const;
+
+    /**
      * @brief Shows where in the open channel its reader is, after its name, as "wiki / Server setup / Docker":
      *        each place but the last leads there. Empty for none.
      */
@@ -66,6 +75,9 @@ signals:
 
     /** @brief A place on the path was clicked, by its index. */
     void pathClicked(int index);
+
+    /** @brief A view was picked, by its index. */
+    void tabClicked(int index);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -84,6 +96,9 @@ private:
     QRect back_;
     /** @brief Where each place on the path that leads somewhere is, as last painted. */
     QVector<QRect> pathBoxes_;
+    QWidget* tabs_ = nullptr;
+    class QButtonGroup* tabGroup_ = nullptr;
+    QStringList tabNames_;
     QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;
 };

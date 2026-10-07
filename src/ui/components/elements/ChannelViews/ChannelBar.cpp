@@ -4,6 +4,7 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 
+#include <QButtonGroup>
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QMouseEvent>
@@ -26,6 +27,19 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(kPad, 0, 8, 0);
     row->addStretch(1);
+    // Views of the channel to switch between, as a row of tabs.
+    tabs_ = new QWidget(this);
+    tabs_->setObjectName(QStringLiteral("channelBarTabs"));
+    tabs_->setAttribute(Qt::WA_StyledBackground, true);
+    auto* tabRow = new QHBoxLayout(tabs_);
+    tabRow->setContentsMargins(3, 3, 3, 3);
+    tabRow->setSpacing(2);
+    tabGroup_ = new QButtonGroup(this);
+    tabGroup_->setExclusive(true);
+    connect(tabGroup_, &QButtonGroup::idClicked, this, &ChannelBar::tabClicked);
+    tabs_->hide();
+    row->addWidget(tabs_, 0, Qt::AlignVCenter);
+    row->addSpacing(8);
     // A quieter one before it, for what is offered beside the main thing.
     secondary_ = new QPushButton(this);
     secondary_->setObjectName(QStringLiteral("channelBarSecondary"));
@@ -47,6 +61,7 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
     trail_.clear();
     path_.clear();
     pathBoxes_.clear();
+    setTabs({}, -1);
     setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
@@ -57,6 +72,7 @@ void ChannelBar::setConversation(const QString& peerName) {
     trail_.clear();
     path_.clear();
     pathBoxes_.clear();
+    setTabs({}, -1);
     setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
@@ -67,6 +83,7 @@ void ChannelBar::clear() {
     trail_.clear();
     path_.clear();
     pathBoxes_.clear();
+    setTabs({}, -1);
     setToolTip(QString());
     update();
 }
@@ -79,6 +96,32 @@ void ChannelBar::setTrail(const QString& place) {
     if (trail_.isEmpty()) unsetCursor();
     back_ = QRect();
     update();
+}
+
+void ChannelBar::setTabs(const QStringList& names, int current) {
+    if (names != tabNames_) {
+        tabNames_ = names;
+        for (QAbstractButton* b : tabGroup_->buttons()) {
+            tabGroup_->removeButton(b);
+            b->deleteLater();
+        }
+        for (int i = 0; i < names.size(); ++i) {
+            auto* tab = new QPushButton(names[i], tabs_);
+            tab->setObjectName(QStringLiteral("channelBarTab"));
+            tab->setCheckable(true);
+            tab->setCursor(Qt::PointingHandCursor);
+            tab->setFocusPolicy(Qt::NoFocus);
+            tabGroup_->addButton(tab, i);
+            tabs_->layout()->addWidget(tab);
+        }
+    }
+    if (QAbstractButton* picked = tabGroup_->button(current)) picked->setChecked(true);
+    tabs_->setVisible(!names.isEmpty());
+    update();
+}
+
+int ChannelBar::currentTab() const {
+    return tabNames_.isEmpty() ? -1 : tabGroup_->checkedId();
 }
 
 void ChannelBar::setPath(const QStringList& places) {
@@ -150,7 +193,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         QFont placeFont = font();
         placeFont.setWeight(QFont::DemiBold);
         const QFontMetrics fm(placeFont);
-        const int right = secondary_->isVisible() ? secondary_->x() - 12 : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
+        const int right = tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
+                    : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
         const int width = std::max(0, right - x);
         p.setFont(placeFont);
         p.setPen(palette().text().color());
@@ -184,7 +228,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     p.setFont(nameFont);
     p.setPen(palette().text().color());
     // Clear of the buttons at the right end.
-    const int right = secondary_->isVisible() ? secondary_->x() - 12 : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
+    const int right = tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
+                    : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
     const int width = std::max(0, right - x);
     const QString name = fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() ? width : std::min(width, 200));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);

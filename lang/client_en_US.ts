@@ -1592,6 +1592,26 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.pageHoldLimit.error</source>
             <translation>You are already editing other pages. Save or leave one first.</translation>
         </message>
+        <message>
+            <source>messageBox.itemNotFound.error</source>
+            <translation>That item is gone.</translation>
+        </message>
+        <message>
+            <source>messageBox.columnNotFound.error</source>
+            <translation>The list no longer has that column.</translation>
+        </message>
+        <message>
+            <source>messageBox.labelNotFound.error</source>
+            <translation>The list no longer has that label.</translation>
+        </message>
+        <message>
+            <source>messageBox.assigneeInvalid.error</source>
+            <translation>They can&apos;t see this list, so it can&apos;t be theirs.</translation>
+        </message>
+        <message>
+            <source>messageBox.itemLimit.error</source>
+            <translation>This list has as many items as it can hold.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3161,6 +3181,10 @@ Open it in your mail app?</translation>
             <source>label.notificationForumReplyBody</source>
             <translation>A new reply</translation>
         </message>
+        <message>
+            <source>label.notificationAssigned</source>
+            <translation>Assigned to you</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -3917,6 +3941,22 @@ Open it in your mail app?</translation>
             <source>audit.detail.pagesWithIt</source>
             <translation>With the %1 pages inside it</translation>
         </message>
+        <message>
+            <source>audit.channel.list</source>
+            <translation>%1 changed the columns and labels of %2</translation>
+        </message>
+        <message>
+            <source>audit.message.item_delete</source>
+            <translation>%1 deleted an item in %2</translation>
+        </message>
+        <message>
+            <source>audit.type.list</source>
+            <translation>List</translation>
+        </message>
+        <message>
+            <source>audit.detail.listShape</source>
+            <translation>%1 columns, %2 labels</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4552,6 +4592,14 @@ Open it in your mail app?</translation>
         <message>
             <source>label.typeDocsDescription</source>
             <translation>Pages in a tree, with history</translation>
+        </message>
+        <message>
+            <source>label.typeList</source>
+            <translation>List</translation>
+        </message>
+        <message>
+            <source>label.typeListDescription</source>
+            <translation>Boards and checklists for tracking work</translation>
         </message>
     </context>
     <context>
@@ -5869,6 +5917,426 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.docsPageGone.body</source>
             <translation>That page was deleted, or is in another channel.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListView</name>
+        <message>
+            <source>button.listAdd</source>
+            <translation>+ Add</translation>
+        </message>
+        <message>
+            <source>label.listTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>label.listStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.listLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>label.listAssignee</source>
+            <translation>Assignee</translation>
+        </message>
+        <message>
+            <source>label.listDue</source>
+            <translation>Due</translation>
+        </message>
+        <message>
+            <source>label.listVotes</source>
+            <translation>Votes</translation>
+        </message>
+        <message>
+            <source>label.listChecklist</source>
+            <translation>Checklist</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListItemPanel</name>
+        <message>
+            <source>label.listStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.listAssignee</source>
+            <translation>Assignee</translation>
+        </message>
+        <message>
+            <source>label.listDue</source>
+            <translation>Due</translation>
+        </message>
+        <message>
+            <source>label.listLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>label.listVotes</source>
+            <translation>Votes</translation>
+        </message>
+        <message>
+            <source>label.listNobody</source>
+            <translation>Nobody</translation>
+        </message>
+        <message>
+            <source>label.listNoLabel</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>label.listNoDue</source>
+            <translation>No due date</translation>
+        </message>
+        <message>
+            <source>action.listNoDue</source>
+            <translation>No due date</translation>
+        </message>
+        <message>
+            <source>label.listVotesCount</source>
+            <translation>%1</translation>
+        </message>
+        <message>
+            <source>label.listVotesYou</source>
+            <translation>%1 · you voted</translation>
+        </message>
+        <message>
+            <source>label.listLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.listChecklistCount</source>
+            <translation>CHECKLIST · %1 OF %2</translation>
+        </message>
+        <message>
+            <source>label.listActivity</source>
+            <translation>ACTIVITY</translation>
+        </message>
+        <message>
+            <source>button.listComment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>button.listComments</source>
+            <translation>%1 comments</translation>
+        </message>
+        <message>
+            <source>button.listEditItem</source>
+            <translation>Edit item</translation>
+        </message>
+        <message>
+            <source>button.listDeleteItem</source>
+            <translation>Delete item</translation>
+        </message>
+        <message>
+            <source>tooltip.listCloseItem</source>
+            <translation>Close the item</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListDialogs</name>
+        <message>
+            <source>dialog.newListItem.title</source>
+            <translation>New item</translation>
+        </message>
+        <message>
+            <source>dialog.editListItem.title</source>
+            <translation>Edit item</translation>
+        </message>
+        <message>
+            <source>label.listItemTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.listItemTitle</source>
+            <translation>What is it?</translation>
+        </message>
+        <message>
+            <source>label.listItemBody</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <source>placeholder.listItemBody</source>
+            <translation>More about it, if there is more to say</translation>
+        </message>
+        <message>
+            <source>label.listStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.listLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>label.listNoLabel</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>label.listAssignee</source>
+            <translation>Assignee</translation>
+        </message>
+        <message>
+            <source>label.listNobody</source>
+            <translation>Nobody</translation>
+        </message>
+        <message>
+            <source>label.listDue</source>
+            <translation>Due</translation>
+        </message>
+        <message>
+            <source>label.listHasDue</source>
+            <translation>Due on</translation>
+        </message>
+        <message>
+            <source>label.listItemChecklist</source>
+            <translation>Checklist</translation>
+        </message>
+        <message>
+            <source>placeholder.listEntry</source>
+            <translation>Something to do</translation>
+        </message>
+        <message>
+            <source>button.listAddEntry</source>
+            <translation>Add an entry</translation>
+        </message>
+        <message>
+            <source>button.listRemoveEntry</source>
+            <translation>Remove the entry</translation>
+        </message>
+        <message>
+            <source>button.listAddItem</source>
+            <translation>Add item</translation>
+        </message>
+        <message>
+            <source>button.listSaveItem</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.listSettings.title</source>
+            <translation>Columns and labels</translation>
+        </message>
+        <message>
+            <source>label.listColumns</source>
+            <translation>Columns</translation>
+        </message>
+        <message>
+            <source>label.listColumnsNote</source>
+            <translation>In order across the board. Items in a column you remove go to the first.</translation>
+        </message>
+        <message>
+            <source>label.listLabels</source>
+            <translation>Labels</translation>
+        </message>
+        <message>
+            <source>label.listLabelsNote</source>
+            <translation>An item has one at most. A label you remove comes off every item.</translation>
+        </message>
+        <message>
+            <source>placeholder.listColumnName</source>
+            <translation>Column name</translation>
+        </message>
+        <message>
+            <source>placeholder.listLabelName</source>
+            <translation>Label name</translation>
+        </message>
+        <message>
+            <source>button.listAddColumn</source>
+            <translation>Add column</translation>
+        </message>
+        <message>
+            <source>button.listAddLabel</source>
+            <translation>Add label</translation>
+        </message>
+        <message>
+            <source>button.listMoveUp</source>
+            <translation>Move left</translation>
+        </message>
+        <message>
+            <source>button.listMoveDown</source>
+            <translation>Move right</translation>
+        </message>
+        <message>
+            <source>button.listRemove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.listSaveSettings</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>label.colourGrey</source>
+            <translation>Grey</translation>
+        </message>
+        <message>
+            <source>label.colourBlue</source>
+            <translation>Blue</translation>
+        </message>
+        <message>
+            <source>label.colourAmber</source>
+            <translation>Amber</translation>
+        </message>
+        <message>
+            <source>label.colourGreen</source>
+            <translation>Green</translation>
+        </message>
+        <message>
+            <source>label.colourRed</source>
+            <translation>Red</translation>
+        </message>
+        <message>
+            <source>label.colourViolet</source>
+            <translation>Violet</translation>
+        </message>
+        <message>
+            <source>label.colourTeal</source>
+            <translation>Teal</translation>
+        </message>
+        <message>
+            <source>label.colourOrange</source>
+            <translation>Orange</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListController</name>
+        <message>
+            <source>button.listNewItem</source>
+            <translation>New item</translation>
+        </message>
+        <message>
+            <source>tab.listBoard</source>
+            <translation>Board</translation>
+        </message>
+        <message>
+            <source>tab.listTable</source>
+            <translation>Table</translation>
+        </message>
+        <message>
+            <source>tab.listChecklist</source>
+            <translation>Checklist</translation>
+        </message>
+        <message>
+            <source>label.listColumnIdeas</source>
+            <translation>Ideas</translation>
+        </message>
+        <message>
+            <source>label.listColumnPlanned</source>
+            <translation>Planned</translation>
+        </message>
+        <message>
+            <source>label.listColumnProgress</source>
+            <translation>In progress</translation>
+        </message>
+        <message>
+            <source>label.listColumnDone</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>label.listColumnsHeading</source>
+            <translation>COLUMNS</translation>
+        </message>
+        <message>
+            <source>label.listLabelsHeading</source>
+            <translation>LABELS</translation>
+        </message>
+        <message>
+            <source>label.listNoLabels</source>
+            <translation>No labels yet.</translation>
+        </message>
+        <message>
+            <source>button.listEditSettings</source>
+            <translation>Edit columns and labels</translation>
+        </message>
+        <message>
+            <source>label.listPickHint</source>
+            <translation>Pick an item to see it here.</translation>
+        </message>
+        <message>
+            <source>label.listLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.listEmpty</source>
+            <translation>Nothing here yet.</translation>
+        </message>
+        <message>
+            <source>label.listUntitled</source>
+            <translation>Untitled</translation>
+        </message>
+        <message>
+            <source>label.listSomeone</source>
+            <translation>someone</translation>
+        </message>
+        <message>
+            <source>label.listJustNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.listMinutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>label.listHours</source>
+            <translation>%1 h</translation>
+        </message>
+        <message>
+            <source>label.listDays</source>
+            <translation>%1 d</translation>
+        </message>
+        <message>
+            <source>label.listActCreated</source>
+            <translation>%1 added it</translation>
+        </message>
+        <message>
+            <source>label.listActMoved</source>
+            <translation>%1 moved it to %2</translation>
+        </message>
+        <message>
+            <source>label.listActAssigned</source>
+            <translation>%1 gave it to %2</translation>
+        </message>
+        <message>
+            <source>label.listActUnassigned</source>
+            <translation>%1 took it off everyone</translation>
+        </message>
+        <message>
+            <source>label.listActDue</source>
+            <translation>%1 set it due %2</translation>
+        </message>
+        <message>
+            <source>label.listActDueCleared</source>
+            <translation>%1 took its due date off</translation>
+        </message>
+        <message>
+            <source>label.listActLabel</source>
+            <translation>%1 changed its label</translation>
+        </message>
+        <message>
+            <source>label.listActChecked</source>
+            <translation>%1 ticked off an entry</translation>
+        </message>
+        <message>
+            <source>label.listActUnchecked</source>
+            <translation>%1 ticked an entry back on</translation>
+        </message>
+        <message>
+            <source>label.listActEdited</source>
+            <translation>%1 edited it</translation>
+        </message>
+        <message>
+            <source>label.listDeleteTitle</source>
+            <translation>Delete item</translation>
+        </message>
+        <message>
+            <source>label.listDeleteBody</source>
+            <translation>Delete “%1”? Its comments go with it.</translation>
+        </message>
+        <message>
+            <source>label.listSettingsTooLong</source>
+            <translation>The columns and labels are too long. Shorten some names.</translation>
+        </message>
+        <message>
+            <source>messageBox.listFailed.title</source>
+            <translation>List</translation>
         </message>
     </context>
 </TS>

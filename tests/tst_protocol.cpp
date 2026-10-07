@@ -2391,6 +2391,226 @@ private slots:
         QCOMPARE(server_.mongoCount("doc_versions", QStringLiteral("{channelId: NumberLong('%1')}").arg(wiki)), 0);
     }
 
+    // --- MAGIC_LIST_*: items in columns, changed by their makers, assignees and moderators ---
+
+    void listItemsMoveBetweenColumnsAndKeepTheirVotesChecksAndComments() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Planning"}, {"client_id", "temp-lc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "roadmap"}, {"client_id", "temp-lr"}, {"category_id", "temp-lc"},
+                                {"channel_type", "list"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chat"}, {"client_id", "temp-lt"}, {"category_id", "temp-lc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-lc").toString(), roadmap = ids.value("temp-lr").toString(),
+                      chat = ids.value("temp-lt").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, roadmap);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        auto words = [&seal](const QString& body) { return seal(QStringLiteral("{\"body\":\"%1\",\"checklist\":[\"one\",\"two\"]}").arg(body)); };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // A new list: the columns every list starts with, nothing in them.
+        a.send(MAGIC_LIST_GET, { {"channelId", roadmap} });
+        QVERIFY(a.await(MAGIC_LIST_GET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("columnIds").toArray(), (QJsonArray{ "ideas", "planned", "progress", "done" }));
+        QCOMPARE(f.payload.value("items").toArray().size(), 0);
+        QCOMPARE(f.payload.value("settings").toString(), QString());
+        a.send(MAGIC_LIST_GET, { {"channelId", chat} });
+        QVERIFY(a.await(MAGIC_LIST_GET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // Added by anyone who may post: in a column it has, with a label it has, for someone who can see it.
+        auto create = [&](ProtocolClient& c, const QJsonObject& extra, Frame* answer) {
+            QJsonObject request{ {"channelId", roadmap}, {"column", "ideas"}, {"title", seal("Threads")}, {"content", words("Branching")},
+                                 {"checks", QJsonArray{ false, false }} };
+            for (auto it = extra.begin(); it != extra.end(); ++it) request[it.key()] = it.value();
+            c.send(MAGIC_LIST_CREATE, request);
+            return c.await(MAGIC_LIST_CREATE_RESPONSE, answer);
+        };
+        QVERIFY(create(a, { {"column", "nope"} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("COLUMN_NOT_FOUND"));
+        QVERIFY(create(a, { {"label", "bug"} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("LABEL_NOT_FOUND"));
+        QVERIFY(create(a, { {"assignee", "999999999"} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ASSIGNEE_INVALID"));
+        QVERIFY(create(a, { {"due", "2026-02-30"} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        QVERIFY(create(a, {}, &f));
+        const QString first = f.payload.value("itemId").toString();
+        QVERIFY(!first.isEmpty());
+        QVERIFY(b.await(MAGIC_LIST_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("item"));
+        QCOMPARE(f.payload.value("item").toObject().value("id").toString(), first);
+        QVERIFY(!f.payload.value("item").toObject().contains("voted"));
+        QVERIFY(create(a, { {"assignee", idB_}, {"due", "2026-10-24"} }, &f));
+        const QString second = f.payload.value("itemId").toString();
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // Moved by the one it is assigned to; not changed by somebody it is nothing to.
+        b.send(MAGIC_LIST_MOVE, { {"itemId", second}, {"column", "progress"}, {"index", 0} });
+        QVERIFY(b.await(MAGIC_LIST_MOVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(a.await(MAGIC_LIST_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("moved"));
+        QCOMPARE(f.payload.value("places").toArray().at(0).toObject().value("column").toString(), QStringLiteral("progress"));
+        b.send(MAGIC_LIST_EDIT, { {"itemId", first}, {"due", "2026-11-01"} });
+        QVERIFY(b.await(MAGIC_LIST_EDIT_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.send(MAGIC_LIST_MOVE, { {"itemId", first}, {"column", "done"}, {"index", 0} });
+        QVERIFY(b.await(MAGIC_LIST_MOVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Checked off by its maker, an entry it has; voted for once by anyone.
+        a.send(MAGIC_LIST_CHECK, { {"itemId", first}, {"index", 1}, {"done", true} });
+        QVERIFY(a.await(MAGIC_LIST_CHECK_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        a.send(MAGIC_LIST_CHECK, { {"itemId", first}, {"index", 5}, {"done", true} });
+        QVERIFY(a.await(MAGIC_LIST_CHECK_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+        for (bool on : { true, true }) {
+            b.send(MAGIC_LIST_VOTE, { {"itemId", first}, {"on", on} });
+            QVERIFY(b.await(MAGIC_LIST_VOTE_RESPONSE, &f));
+        }
+        QVERIFY(a.await(MAGIC_LIST_UPDATE, &f));
+        while (f.payload.value("change").toString() != QLatin1String("vote")) QVERIFY(a.await(MAGIC_LIST_UPDATE, &f));
+        a.collect(300);
+        b.send(MAGIC_LIST_GET, { {"channelId", roadmap} });
+        QVERIFY(b.await(MAGIC_LIST_GET_RESPONSE, &f));
+        for (const QJsonValue& v : f.payload.value("items").toArray()) {
+            const QJsonObject item = v.toObject();
+            if (item.value("id").toString() != first) continue;
+            QCOMPARE(item.value("votes").toInt(), 1);
+            QVERIFY(item.value("voted").toBool());
+            QCOMPARE(item.value("checks").toArray(), (QJsonArray{ false, true }));
+        }
+
+        // Columns and labels, by whoever manages the list's channels; what sat in a column that went, in the first.
+        const QString settings = seal(QStringLiteral("{\"columns\":[{\"id\":\"ideas\",\"name\":\"Ideas\",\"colour\":0},"
+                                                     "{\"id\":\"shipped\",\"name\":\"Shipped\",\"colour\":3}],"
+                                                     "\"labels\":[{\"id\":\"bug\",\"name\":\"Bug\",\"colour\":4}]}"));
+        a.send(MAGIC_LIST_SETTINGS_SAVE, { {"channelId", roadmap}, {"content", settings}, {"columnIds", QJsonArray{ "ideas", "shipped" }},
+                                           {"labelIds", QJsonArray{ "bug" }} });
+        QVERIFY(a.await(MAGIC_LIST_SETTINGS_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_LIST_SETTINGS_SAVE, { {"channelId", roadmap}, {"content", settings}, {"columnIds", QJsonArray{}},
+                                               {"labelIds", QJsonArray{}} });
+        QVERIFY(owner.await(MAGIC_LIST_SETTINGS_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        owner.send(MAGIC_LIST_SETTINGS_SAVE, { {"channelId", roadmap}, {"content", settings}, {"columnIds", QJsonArray{ "ideas", "shipped" }},
+                                               {"labelIds", QJsonArray{ "bug" }} });
+        QVERIFY(owner.await(MAGIC_LIST_SETTINGS_SAVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        a.collect(400);
+        a.send(MAGIC_LIST_GET, { {"channelId", roadmap} });
+        QVERIFY(a.await(MAGIC_LIST_GET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("columnIds").toArray(), (QJsonArray{ "ideas", "shipped" }));
+        QCOMPARE(f.payload.value("settings").toString(), settings);
+        for (const QJsonValue& v : f.payload.value("items").toArray())
+            QCOMPARE(v.toObject().value("column").toString(), QStringLiteral("ideas"));
+
+        // Its label, and everything that happened to it, newest first.
+        a.send(MAGIC_LIST_EDIT, { {"itemId", first}, {"label", "bug"} });
+        QVERIFY(a.await(MAGIC_LIST_EDIT_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        a.send(MAGIC_LIST_ITEM, { {"itemId", first} });
+        QVERIFY(a.await(MAGIC_LIST_ITEM_RESPONSE, &f));
+        QCOMPARE(f.payload.value("item").toObject().value("label").toString(), QStringLiteral("bug"));
+        const QJsonArray activity = f.payload.value("activity").toArray();
+        QStringList kinds;
+        for (const QJsonValue& v : activity) kinds << v.toObject().value("kind").toString();
+        QCOMPARE(kinds, QStringList({ "label", "checked", "created" }));
+        QCOMPARE(QString::fromStdString(NCCrypt(key).msgDecrypt(f.payload.value("content").toString().toStdString())),
+                 QStringLiteral("{\"body\":\"Branching\",\"checklist\":[\"one\",\"two\"]}"));
+
+        // Comments: a thread of the list's, made with the first, kept out of the channel tree, gone with its item.
+        b.send(MAGIC_LIST_THREAD, { {"itemId", first}, {"name", "Threads"} });
+        QVERIFY(b.await(MAGIC_LIST_THREAD_RESPONSE, &f));
+        QString thread = f.payload.value("threadId").toString();
+        QVERIFY(!thread.isEmpty());
+        b.send(MAGIC_LIST_THREAD, { {"itemId", first}, {"name", "Again"} });
+        QVERIFY(b.await(MAGIC_LIST_THREAD_RESPONSE, &f));
+        QCOMPARE(f.payload.value("threadId").toString(), thread);
+        b.send(MAGIC_CHAT_SEND, { {"content", seal("Looks good")}, {"channelId", thread} });
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &f));
+        QCOMPARE(f.payload.value("message").toObject().value("channelId").toString(), thread);
+        a.collect(400);
+        a.send(MAGIC_LIST_ITEM, { {"itemId", first} });
+        QVERIFY(a.await(MAGIC_LIST_ITEM_RESPONSE, &f));
+        QCOMPARE(f.payload.value("item").toObject().value("comments").toInt(), 1);
+        a.send(MAGIC_CHAT_SEND, { {"content", seal("Not here")}, {"channelId", roadmap} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        {
+            ProtocolClient again;
+            Frame login;
+            QVERIFY(this->login(again, userB_, passB_, &login));
+            bool listed = false;
+            for (const QJsonValue& cat : login.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == roadmap) listed = !ch.toObject().value("threads").toArray().isEmpty();
+            QVERIFY2(!listed, "a list item's comments were in the channel list");
+        }
+
+        // Its comments deleted by a moderator: the item stays, and asking again starts a new thread.
+        owner.send(MAGIC_THREAD_DELETE, { {"threadId", thread} });
+        QVERIFY(owner.await(MAGIC_THREAD_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        a.collect(400);
+        a.send(MAGIC_LIST_ITEM, { {"itemId", first} });
+        QVERIFY(a.await(MAGIC_LIST_ITEM_RESPONSE, &f));
+        QCOMPARE(f.payload.value("item").toObject().value("comments").toInt(), 0);
+        QVERIFY(!f.payload.value("item").toObject().contains("threadId"));
+        b.send(MAGIC_LIST_THREAD, { {"itemId", first}, {"name", "Threads"} });
+        QVERIFY(b.await(MAGIC_LIST_THREAD_RESPONSE, &f));
+        const QString fresh = f.payload.value("threadId").toString();
+        QVERIFY(!fresh.isEmpty() && fresh != thread);
+        thread = fresh;
+
+        // Deleted by its maker, comments and all; not by somebody it is nothing to.
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+        b.send(MAGIC_LIST_DELETE, { {"itemId", first} });
+        QVERIFY(b.await(MAGIC_LIST_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_LIST_DELETE, { {"itemId", first} });
+        QVERIFY(a.await(MAGIC_LIST_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        bool threadGone = false;
+        for (int i = 0; i < 6 && !threadGone && b.await(MAGIC_THREAD_UPDATE, &f); ++i)
+            threadGone = f.payload.value("op").toString() == QLatin1String("deleted") && f.payload.value("threadId").toString() == thread;
+        QVERIFY2(threadGone, "a deleted item left its comments behind");
+
+        // The channel gone, its items and settings go too.
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", roadmap} } }, &f));
+        QVERIFY(f.payload.value("success").toBool());
+        QCOMPARE(server_.mongoCount("list_items", QStringLiteral("{channelId: NumberLong('%1')}").arg(roadmap)), 0);
+        QCOMPARE(server_.mongoCount("list_settings", QStringLiteral("{_id: NumberLong('%1')}").arg(roadmap)), 0);
+    }
+
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
 
     void chatMessageReachesTheOtherClient() {

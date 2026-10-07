@@ -232,7 +232,10 @@ void ChannelsSection::onAddChannel() {
         ui->tree->setCurrentIndex(chItem->index());
         updateSaveButtons();
     });
-    synapsys::ui::Overlay::open(dialog, this);
+    // It shows its own heading, as the board has it.
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, this, options);
 }
 
 void ChannelsSection::addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name,

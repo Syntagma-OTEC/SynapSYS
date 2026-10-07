@@ -1,0 +1,150 @@
+/**
+ * @file ListController.h
+ * @brief List channels: their items on a board, in a table and as a checklist, one open beside them.
+ * @author SashexSRB
+ *
+ * A list's titles, words, column names and label names are sealed under the
+ * channel's key, and opened here; the rest of an item is the server's to
+ * keep. Changes go to the server and come back to everyone who sees the list,
+ * this account too, which is when the board changes.
+ */
+
+#pragma once
+
+#include "src/model/Lists.h"
+
+#include <QHash>
+#include <QJsonObject>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+class ChatPage;
+class ListItemPanel;
+class SidePanel;
+
+namespace synapsys::session { class ClientSession; }
+namespace synapsys::network { class SocketManager; }
+namespace synapsys::ui { class IUserPrompts; }
+
+namespace synapsys::controller {
+
+    class MessageController;
+    class NotificationController;
+    class ThreadController;
+    class UiController;
+
+    /**
+     * @class ListController
+     * @brief Drives a list's board, table and checklist, its open item, and writing items.
+     */
+    class ListController : public QObject {
+        Q_OBJECT
+    public:
+        ListController(ChatPage* page, UiController* uiController, MessageController* messageController,
+                       network::SocketManager* socketManager, session::ClientSession* session,
+                       ThreadController* threadController, NotificationController* notifications,
+                       ui::IUserPrompts* prompts, QObject* parent = nullptr);
+
+        /** @brief Connects everything. Call once. */
+        void connectSignals();
+
+    private:
+        /** @brief An item as this client knows it: what the server says, its title opened. */
+        struct Item {
+            model::lists::ItemInfo info;
+            QString title;
+        };
+
+        /** @return Whether a list is what is open. */
+        bool listOpen() const;
+
+        /** @brief What is open changed: the list, its bar and its panel come or go. */
+        void placeChanged();
+
+        /** @brief One frame of MAGIC_LIST_*. */
+        void handleFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief The list's settings and items, as the server sent them. */
+        void showList(const QJsonObject& answer);
+
+        /** @brief A change somebody made, as the server told everyone who sees the list. */
+        void applyUpdate(const QJsonObject& update);
+
+        /** @brief The open item's words and activity, as the server sent them. */
+        void showItem(const QJsonObject& answer);
+
+        /** @brief Draws the board, the table and the checklist again from what is known. */
+        void refreshView();
+
+        /** @brief The assignees' pictures, from the member list, or from their messages when it has none yet. */
+        void refreshPictures();
+
+        /** @brief The panel beside: the open item, or the list's columns and labels. */
+        void refreshPanel();
+
+        /** @brief Opens an item in the panel; empty closes it. */
+        void openItem(const QString& itemId);
+
+        /** @brief Asks for a new item, in @p columnId, then adds it. */
+        void newItem(const QString& columnId);
+
+        /** @brief Asks for the changes to the open item, then saves them. */
+        void editItem();
+
+        /** @brief Asks for the list's columns and labels, then saves them. */
+        void editSettings();
+
+        /** @brief The open item's comments, made with the first. */
+        void openComments();
+
+        /** @return Whether this account may change @p item: its maker, its assignee, or a moderator. */
+        bool mayChange(const model::lists::ItemInfo& item) const;
+
+        /** @return The columns: the list's, or the four every list starts with, named in this language. */
+        QVector<model::lists::SettingsText::Entry> columns() const;
+
+        /** @return Who an item may be assigned to, by name. */
+        QVector<QPair<quint64, QString>> members() const;
+
+        QString seal(const QString& plain) const;
+        QString unseal(const QString& sealed) const;
+        QString nameOf(quint64 userId) const;
+        void send(quint32 magic, const QJsonObject& request);
+
+        QPointer<ChatPage>      page_;
+        UiController*           uiController_;
+        MessageController*      messageController_;
+        network::SocketManager* socketManager_;
+        session::ClientSession* session_;
+        ThreadController*       threadController_;
+        NotificationController* notifications_;
+        ui::IUserPrompts*       prompts_;
+
+        SidePanel*     summary_ = nullptr;
+        ListItemPanel* panel_ = nullptr;
+
+        /** @brief The list shown: its settings, items by id, and the members it may assign to. */
+        QString channel_;
+        model::lists::SettingsText settings_;
+        bool settingsSet_ = false;
+        QStringList columnIds_;
+        QHash<QString, Item> items_;
+        QVector<quint64> memberIds_;
+        bool known_ = false;
+
+        /** @brief The open item, and what is known of it beyond the board. */
+        QString open_;
+        model::lists::ItemText openText_;
+        QVector<model::lists::Activity> openActivity_;
+        bool openLoaded_ = false;
+
+        /** @brief The board's view, by list. */
+        QHash<QString, int> modes_;
+        /** @brief Items this account just assigned to itself: no need to be told. */
+        QStringList selfAssigned_;
+    };
+
+}

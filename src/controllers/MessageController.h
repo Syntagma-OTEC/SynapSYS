@@ -391,6 +391,9 @@ namespace synapsys::controller {
         /** @brief Anything about docs channels: an answer or a change, as the server sent it (MAGIC_DOCS_*). */
         void docsFrame(quint32 magic, const QJsonObject& obj);
 
+        /** @brief Anything about lists: an answer or a change, as the server sent it (MAGIC_LIST_*). */
+        void listFrame(quint32 magic, const QJsonObject& obj);
+
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.

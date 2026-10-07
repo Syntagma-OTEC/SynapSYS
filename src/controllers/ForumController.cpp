@@ -537,7 +537,7 @@ void ForumController::editPost(const QModelIndex& index) {
     const auto files = MessageMarkup::files(words.body);
     const QString oldTitle = words.title;
     const QStringList oldTags = state.tags;
-    connect(dialog, &QDialog::accepted, this, [=, this] {
+    connect(dialog, &QDialog::accepted, this, [this, dialog, messageId, channelId, thread, pictures, files, oldTitle, oldTags] {
         if (!socketManager_->isConnected() || !messageController_->hasChannelKey(channelId)) return;
         // What it carries stays: its words and title change.
         const QString markup = MessageMarkup::withAttachments(pictures, MessageMarkup::withFiles(files, composer_->encodeOutgoing(dialog->body())));

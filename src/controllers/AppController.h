@@ -40,6 +40,7 @@
 #include "src/controllers/AnnouncementController.h"
 #include "src/controllers/DocsController.h"
 #include "src/controllers/ForumController.h"
+#include "src/controllers/ListController.h"
 #include "src/controllers/RulesController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
@@ -222,6 +223,7 @@ private:
     AnnouncementController* announcementController_ = nullptr;
     ForumController*        forumController_        = nullptr;
     DocsController*         docsController_         = nullptr;
+    ListController*         listController_         = nullptr;
     RulesController*        rulesController_        = nullptr;
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */

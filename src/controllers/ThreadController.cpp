@@ -703,7 +703,8 @@ void ThreadController::showMenu() {
             });
         });
     }
-    if (manage) {
+    // A forum post's replies are deleted with the post, from the forum.
+    if (manage && session_->channelType(thread.channelId) != model::ChannelType::Forum) {
         menu.addSeparator();
         menu.addAction(text("menu.deleteThread"), this, [this, id = thread.id, name = thread.name] {
             synapsys::ui::askToConfirm(page_, text("label.deleteThreadTitle"), text("label.deleteThreadBody").arg(name), [this, id] {

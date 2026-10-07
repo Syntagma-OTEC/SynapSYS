@@ -162,13 +162,13 @@ public:
     bool isDmContext() const { return isDmContext_; }
 
     /**
-     * @brief Shows or hides the multi-select checkboxes.
-     * @param active true to draw them.
+     * @brief Starts or ends choosing messages: a click picks a row, and picked rows are lit.
+     * @param active true while choosing.
      */
     void setBulkModeActive(bool active) { bulkModeActive_ = active; }
 
     /**
-     * @brief Points the delegate at the set of ticked messages.
+     * @brief Points the delegate at the set of picked messages.
      * @param checkedIds The set, owned by the caller and outliving this delegate.
      */
     void setCheckedIds(const QSet<QString>* checkedIds) { checkedIds_ = checkedIds; }
@@ -326,8 +326,8 @@ public:
     void videoPlayRequested(const QModelIndex& index, int fileIndex);
 
     /**
-     * @brief A multi-select checkbox was clicked.
-     * @param index The message whose checkbox changed.
+     * @brief A row was clicked while choosing messages.
+     * @param index The message picked, or let go.
      */
     void checkToggled(const QModelIndex& index);
 
@@ -344,7 +344,7 @@ protected:
                    const QStyleOptionViewItem& option, const QModelIndex& index) override;
 
     /**
-     * @brief Handles clicks on the hover buttons and the checkbox.
+     * @brief Handles clicks on the hover buttons, and on rows while choosing messages.
      * @param event The event being delivered.
      * @param model The model behind the view.
      * @param option Style options for the row.
@@ -833,7 +833,7 @@ private:
     /** @brief Paints a post as its card: author, title, cover, body, reactions, links. */
     void paintPost(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
-    /** @brief Paints the tint and box of a row while choosing messages. */
+    /** @brief Paints the tint of a row while choosing messages: brighter once it is picked. */
     void paintBulkMark(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /** @brief Paints the hover bar on the row or card being pointed at. */
@@ -972,22 +972,12 @@ private:
     /** @brief True when the view is showing a direct message conversation. */
     bool isDmContext_ = false;
 
-    /** @brief True while the multi-select checkboxes are drawn. */
+    /** @brief True while messages are being chosen. */
     bool bulkModeActive_ = false;
 
     /** @brief The ticked messages, owned by UiController. */
     const QSet<QString>* checkedIds_ = nullptr;
 
-    /**
-     * @brief How far rows shift right to make room for the checkboxes.
-     * @return The offset in pixels, zero when multi-select is off.
-     */
-    int leftOffset() const { return bulkModeActive_ ? 34 : 0; }
-
-    /**
-     * @brief Where the multi-select checkbox sits in a row.
-     * @param itemRect The row's rectangle.
-     * @return The checkbox's rectangle.
-     */
-    QRect checkboxRect(const QRect& itemRect) const;
+    /** @brief How far in from the list's edge a message, and the welcome over them, starts. */
+    static constexpr int kMessageInset = 12;
 };
