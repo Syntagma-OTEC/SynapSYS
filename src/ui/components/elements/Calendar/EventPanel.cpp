@@ -1,6 +1,7 @@
 #include "EventPanel.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/theme/WallpaperSurface.h"
 #include "src/utils/AvatarCache.h"
 
 #include <QCoreApplication>
@@ -103,6 +104,8 @@ private:
 EventPanel::EventPanel(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("sidePanel"));
     setAttribute(Qt::WA_StyledBackground, true);
+    // A panel: with a wallpaper, it lets it through at the chosen opacity.
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 

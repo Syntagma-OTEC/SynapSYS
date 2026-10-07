@@ -229,11 +229,11 @@ private slots:
     void aChannelIsMadeAsTheKindPicked() {
         tree()->setCurrentIndex(category(0));
         section_->findChild<QPushButton*>("btnAddChannel")->click();
-        // Only the kinds that can be made are offered.
+        // Every kind is offered.
         auto* dialog = section_->window()->findChild<CreateChannelDialog*>();
         QVERIFY(dialog);
         QVERIFY(dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Voice)));
-        QVERIFY(!dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Scheduling)));
+        QVERIFY(dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Scheduling)));
         QVERIFY(create("talk", synapsys::model::ChannelType::Voice));
         QCOMPARE(channel(0, 2).data(ChannelTypeRole).toInt(), static_cast<int>(synapsys::model::ChannelType::Voice));
 

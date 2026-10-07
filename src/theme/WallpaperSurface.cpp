@@ -72,8 +72,12 @@ void WallpaperSurface::applyOverrides() {
         const QString name = w->objectName();
         if (name.isEmpty() || name.startsWith(QLatin1String("qt_"))) continue;
 
+        // Nothing of its own behind it, as a sheet's "transparent" leaves it: nothing to see through.
+        // (Such a brush still says black when asked its colour.)
         w->ensurePolished();
-        const QColor bg = w->palette().color(w->backgroundRole());
+        const QBrush brush = w->palette().brush(w->backgroundRole());
+        if (brush.style() == Qt::NoBrush) continue;
+        const QColor bg = brush.color();
         const bool panel = qobject_cast<QAbstractScrollArea*>(w) || qobject_cast<QLineEdit*>(w) || w->property(WallpaperSurface::kPanelProperty).toBool();
 
 

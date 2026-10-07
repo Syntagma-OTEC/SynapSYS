@@ -32,6 +32,7 @@ class DocsView;
 class ListView;
 class MediaView;
 class CalendarView;
+class SchedulingView;
 class ForumView;
 class RulesView;
 
@@ -96,6 +97,9 @@ public:
 
     /** @return A calendar's month, week or agenda, in the middle while it is open. */
     CalendarView* calendarView() const { return calendarView_; }
+
+    /** @return A scheduling channel's poll, in the middle while it is open. */
+    SchedulingView* schedulingView() const { return schedulingView_; }
 
     /**
      * @brief Shows the open thread in the middle, in place of what its channel shows there, or puts it
@@ -210,6 +214,7 @@ private:
     ListView*       listView_      = nullptr;
     MediaView*      mediaView_     = nullptr;
     CalendarView*   calendarView_  = nullptr;
+    SchedulingView* schedulingView_ = nullptr;
     ChannelBar*     channelBar_    = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;

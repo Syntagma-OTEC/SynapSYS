@@ -3,6 +3,7 @@
 #include "DocsEditor.h"
 #include "DocsPageView.h"
 #include "src/theme/ThemeColors.h"
+#include "src/theme/WallpaperSurface.h"
 #include "src/ui/PlainText.h"
 
 #include <QCoreApplication>
@@ -135,6 +136,8 @@ protected:
 DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("docsView"));
     setAttribute(Qt::WA_StyledBackground, true);
+    // A panel: with a wallpaper, it lets it through at the chosen opacity.
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(0);
@@ -188,6 +191,7 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     pages_->addWidget(editor_);
 
     empty_ = new QWidget(pages_);
+    empty_->setObjectName(QStringLiteral("docsEmpty"));
     auto* emptyColumn = new QVBoxLayout(empty_);
     emptyColumn->addStretch(1);
     emptyTitle_ = new QLabel(empty_);

@@ -19,6 +19,7 @@
 
 #include <QtTest>
 #include "src/model/Events.h"
+#include "src/model/Scheduling.h"
 #include <functional>
 #include <QBuffer>
 #include <QRegularExpression>
@@ -1238,10 +1239,8 @@ private slots:
         QVERIFY(loginOwner(owner, &f));
         owner.collect(400); owner.forget();
 
-        // A kind that cannot be made yet, a name that is no kind, the wrong
-        // shape: the whole batch is refused, its category with it.
-        for (const QJsonValue& bad : { QJsonValue(QStringLiteral("scheduling")), QJsonValue(QStringLiteral("bogus")),
-                                       QJsonValue(3), QJsonValue(QString()) }) {
+        // A name that is no kind, the wrong shape: the whole batch is refused, its category with it.
+        for (const QJsonValue& bad : { QJsonValue(QStringLiteral("bogus")), QJsonValue(3), QJsonValue(QString()) }) {
             QJsonArray ops;
             ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Kinds refused"}, {"client_id", "temp-kr"} });
             ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "nope"}, {"client_id", "temp-kn"},
@@ -2807,6 +2806,198 @@ private slots:
         QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", calendar} } }, &f));
         QVERIFY(f.payload.value("success").toBool());
         QCOMPARE(server_.mongoCount("events", QStringLiteral("{channelId: NumberLong('%1')}").arg(calendar)), 0);
+    }
+
+    void schedulingPollsAreAnsweredBySlotAndRemindOnceInTwelveHours() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+        namespace sc = synapsys::model::scheduling;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Planning"}, {"client_id", "temp-sc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "game-night"}, {"client_id", "temp-sg"}, {"category_id", "temp-sc"},
+                                {"channel_type", "scheduling"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "lounge"}, {"client_id", "temp-sl"}, {"category_id", "temp-sc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-sc").toString(), channel = ids.value("temp-sg").toString(),
+                      lounge = ids.value("temp-sl").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, channel);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // A week of evenings from tomorrow, 17:00 to 23:00 in Berlin: twelve half hours a day.
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const QString tomorrow = QDateTime::currentDateTimeUtc().date().addDays(1).toString(Qt::ISODate);
+        auto pollRequest = [&](const QJsonObject& extra) {
+            QJsonObject o{ {"channelId", channel}, {"title", seal("When are you free next week?")}, {"zone", "Europe/Berlin"},
+                           {"firstDay", tomorrow}, {"days", 7}, {"from", 17 * 60}, {"to", 23 * 60}, {"closesAt", now + 3 * 86400000ll} };
+            for (auto it = extra.begin(); it != extra.end(); ++it) o[it.key()] = it.value();
+            return o;
+        };
+        auto create = [&](ProtocolClient& c, const QJsonObject& request, Frame* answer) {
+            c.send(MAGIC_SCHED_CREATE, request);
+            return c.await(MAGIC_SCHED_CREATE_RESPONSE, answer);
+        };
+        auto get = [&](ProtocolClient& c, Frame* answer) {
+            c.send(MAGIC_SCHED_GET, { {"channelId", channel} });
+            return c.await(MAGIC_SCHED_GET_RESPONSE, answer);
+        };
+
+        // Nobody's to start until it is given; then only a poll that is one.
+        QVERIFY(create(a, pollRequest({}), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(everyoneAlso(owner, CreateEvents));
+        EveryoneBack everyoneBack{ *this, owner };
+        for (const QJsonObject& bad : { pollRequest({ {"days", 0} }), pollRequest({ {"days", 15} }), pollRequest({ {"from", 1000} }),
+                                        pollRequest({ {"from", 23 * 60} }), pollRequest({ {"to", 24 * 60 + 30} }),
+                                        pollRequest({ {"zone", "Mars/Olympus"} }), pollRequest({ {"firstDay", "2026-13-01"} }),
+                                        pollRequest({ {"firstDay", "1999-01-01"} }), pollRequest({ {"closesAt", now - 1} }),
+                                        pollRequest({ {"closesAt", now + sc::kMaxOpenMs + 60000} }), pollRequest({ {"title", ""} }),
+                                        pollRequest({ {"days", 2.5} }) }) {
+            QVERIFY(create(a, bad, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
+        QVERIFY(create(a, pollRequest({ {"channelId", lounge} }), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        QVERIFY(create(a, pollRequest({}), &f));
+        QCOMPARE(f.status, quint32(0));
+        const QString pollId = f.payload.value("pollId").toString();
+        QVERIFY(b.await(MAGIC_SCHED_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("poll"));
+
+        // Its slots as the server worked them out; everyone who sees it not yet answered.
+        QVERIFY(get(b, &f));
+        const sc::PollInfo poll = sc::PollInfo::fromJson(f.payload.value("poll").toObject());
+        QCOMPARE(poll.id, pollId.toULongLong());
+        const int total = sc::slotCount(poll.runs);
+        QCOMPARE(total, 7 * 12);
+        QCOMPARE(poll.runs.size(), 7);
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(poll.runs.first().startMs, QTimeZone("Europe/Berlin")).time(), QTime(17, 0));
+        const QJsonArray notYet = f.payload.value("notYet").toArray();
+        QVERIFY(notYet.contains(idB_) && notYet.contains(idA_));
+        QCOMPARE(f.payload.value("answered").toInt(), 0);
+        QCOMPARE(f.payload.value("mayChange").toBool(), false);
+
+        // Answered as a bitmap of the poll's own size, nothing past its last slot.
+        auto answer = [&](ProtocolClient& c, const QString& free, Frame* reply) {
+            c.send(MAGIC_SCHED_ANSWER, { {"pollId", pollId}, {"free", free} });
+            return c.await(MAGIC_SCHED_ANSWER_RESPONSE, reply);
+        };
+        auto bitmap = [total](int day, int from, int to) {
+            QByteArray bits(sc::bitmapBytes(total), '\0');
+            for (int i = from; i < to; ++i) sc::setBit(bits, day * 12 + i, true);
+            return sc::bitmapToString(bits);
+        };
+        QVERIFY(answer(b, sc::bitmapToString(QByteArray(sc::bitmapBytes(total) + 1, '\0')), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QVERIFY(total % 8 != 0);
+        QByteArray past(sc::bitmapBytes(total), '\0');
+        past[past.size() - 1] = char(0x80);
+        QVERIFY(answer(b, sc::bitmapToString(past), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QVERIFY(answer(b, QStringLiteral("not base64!"), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // Saturday-ish: b free 19:00-22:00 on the sixth evening, a 20:00-23:00.
+        a.collect(300); a.forget();
+        QVERIFY(answer(b, bitmap(5, 4, 10), &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(a.await(MAGIC_SCHED_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("answer"));
+        QCOMPARE(f.payload.value("userId").toString(), idB_);
+        QVERIFY(answer(a, bitmap(5, 6, 12), &f));
+        QCOMPARE(f.status, quint32(0));
+
+        QVERIFY(get(owner, &f));
+        QCOMPARE(f.payload.value("answered").toInt(), 2);
+        QVERIFY(!f.payload.contains("mine"));
+        QVERIFY(f.payload.value("answersComplete").toBool());
+        QVERIFY(!f.payload.value("notYet").toArray().contains(idB_));
+        QVERIFY(f.payload.value("mayChange").toBool());
+        QVector<int> counts;
+        for (const QJsonValue& v : f.payload.value("counts").toArray()) counts.append(v.toInt());
+        QCOMPARE(counts.size(), total);
+        QCOMPARE(counts[5 * 12 + 4], 1);
+        QCOMPARE(counts[5 * 12 + 7], 2);
+        const QVector<sc::Best> best = sc::bestTimes(poll.runs, counts);
+        QVERIFY(!best.isEmpty());
+        QCOMPARE(best.first().free, 2);
+        QCOMPARE(best.first().startMs, sc::slotStart(poll.runs, 5 * 12 + 6));
+        QCOMPARE(best.first().endMs, sc::slotStart(poll.runs, 5 * 12 + 9) + sc::kSlotMs);
+
+        // Reminding is its asker's, once in twelve hours; those who answered are left alone.
+        b.send(MAGIC_SCHED_REMIND, { {"pollId", pollId} });
+        QVERIFY(b.await(MAGIC_SCHED_REMIND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        for (ProtocolClient* c : { &owner, &b }) { c->collect(300); c->forget(); }
+        a.send(MAGIC_SCHED_REMIND, { {"pollId", pollId} });
+        QVERIFY(a.await(MAGIC_SCHED_REMIND_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(owner.await(MAGIC_SCHED_REMINDED, &f));
+        QCOMPARE(f.payload.value("pollId").toString(), pollId);
+        QCOMPARE(f.payload.value("askedBy").toString(), idA_);
+        b.collect(500);
+        QVERIFY(!b.sawAny(MAGIC_SCHED_REMINDED));
+        a.send(MAGIC_SCHED_REMIND, { {"pollId", pollId} });
+        QVERIFY(a.await(MAGIC_SCHED_REMIND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_SOON"));
+        QVERIFY(f.payload.value("retryAt").toInteger() > now + sc::kRemindEveryMs - 60000);
+
+        // Open and somebody else's: not b's to replace; closed by whoever manages events, then anyone's.
+        QVERIFY(create(b, pollRequest({}), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.send(MAGIC_SCHED_CLOSE, { {"pollId", pollId} });
+        QVERIFY(b.await(MAGIC_SCHED_CLOSE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_SCHED_CLOSE, { {"pollId", pollId} });
+        QVERIFY(owner.await(MAGIC_SCHED_CLOSE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(auditPage(owner, { {"action", "event.poll_close"} }, &f));
+        QVERIFY(!aboutTarget(f, channel).isEmpty());
+        QVERIFY(answer(b, bitmap(0, 0, 2), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("POLL_CLOSED"));
+
+        // A new one in its place: the old one remembered by its best times, its answers gone.
+        QVERIFY(create(b, pollRequest({ {"days", 2} }), &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(get(a, &f));
+        QCOMPARE(f.payload.value("poll").toObject().value("createdBy").toString(), idB_);
+        const QJsonArray history = f.payload.value("history").toArray();
+        QCOMPARE(history.size(), 1);
+        const sc::PastPoll past1 = sc::PastPoll::fromJson(history.first().toObject());
+        QCOMPARE(past1.answered, 2);
+        QVERIFY(!past1.best.isEmpty());
+        QCOMPARE(past1.best.first().free, 2);
+        QCOMPARE(server_.mongoCount("sched_answers", QStringLiteral("{pollId: NumberLong('%1')}").arg(pollId)), 0);
+        QVERIFY(create(a, pollRequest({}), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // The channel gone, its polls go too.
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", channel} } }, &f));
+        QVERIFY(f.payload.value("success").toBool());
+        QCOMPARE(server_.mongoCount("sched_polls", QStringLiteral("{channelId: NumberLong('%1')}").arg(channel)), 0);
     }
 
     void mediaItemsFillAGalleryByKindAndTakeTheirCommentsWithThem() {

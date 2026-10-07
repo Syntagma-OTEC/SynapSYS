@@ -100,6 +100,7 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
     type_ = type;
     name_ = name;
     trail_.clear();
+    note_.clear();
     path_.clear();
     pathBoxes_.clear();
     setTabs({}, -1);
@@ -112,6 +113,7 @@ void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
     name_ = peerName;
     trail_.clear();
+    note_.clear();
     path_.clear();
     pathBoxes_.clear();
     setTabs({}, -1);
@@ -124,6 +126,7 @@ void ChannelBar::clear() {
     shows_ = Shows::Nothing;
     name_.clear();
     trail_.clear();
+    note_.clear();
     path_.clear();
     pathBoxes_.clear();
     setTabs({}, -1);
@@ -168,6 +171,15 @@ void ChannelBar::setNavigator(const QString& span) {
     span_->setText(span);
     navigator_->setVisible(!span.isEmpty() && shows_ == Shows::Channel);
     placeNavigator();
+    update();
+}
+
+void ChannelBar::setNote(const QString& note) {
+    if (note == note_) return;
+    note_ = note;
+
+    // Cut short where it does not fit: whole on hover.
+    setToolTip(synapsys::ui::plainToolTip(note_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + note_));
     update();
 }
 
@@ -297,15 +309,26 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
                     : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
     const int width = std::max(0, right - x);
     const bool navigated = navigator_->isVisible();
-    const QString name = fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated ? width : std::min(width, kNavigatedName));
+    const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && shows_ == Shows::Channel;
+    const QString name = fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? width : std::min(width, kNavigatedName));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
 
-    // A line between the name and the navigator.
-    if (navigated) {
+    // A line between the name and the navigator or the note.
+    if (navigated || noted) {
         const int line = x + fm.horizontalAdvance(name) + kSeparatorGap;
         QColor faint = muted;
         faint.setAlpha(70);
         p.fillRect(QRect(line, (height() - 20) / 2, 1, 20), faint);
+
+        // The note in what is left, muted.
+        if (noted) {
+            const int from = line + 1 + kSeparatorGap;
+            const int room = std::max(0, right - from);
+            p.setFont(font());
+            p.setPen(muted);
+            p.drawText(QRect(from, 0, room, height()), Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(font()).elidedText(note_, Qt::ElideRight, room));
+        }
     }
     if (path_.isEmpty() || shows_ != Shows::Channel) return;
 

@@ -367,6 +367,9 @@ void AppController::connectSignals() {
     calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                                  notificationController_, prompts_, this);
     calendarController_->connectSignals();
+    schedulingController_ = new SchedulingController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                                     calendarController_, notificationController_, prompts_, this);
+    schedulingController_->connectSignals();
     rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            prompts_, this);
     rulesController_->connectSignals();

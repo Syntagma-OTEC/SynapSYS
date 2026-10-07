@@ -18,6 +18,7 @@
 
 #include "src/model/Events.h"
 #include "src/ui/components/elements/Calendar/CalendarView.h"
+#include "src/ui/components/elements/Calendar/EventDialog.h"
 
 #include <QDate>
 #include <QHash>
@@ -56,6 +57,9 @@ namespace synapsys::controller {
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
+
+        /** @brief Asks for a new event in calendar @p channelId, written in already: from a scheduling poll's best time. */
+        void newEventIn(quint64 channelId, const QString& title, const QDateTime& start, const QDateTime& end);
 
     private:
         /** @brief An event as this client knows it: what the server says, its title opened. */
@@ -113,6 +117,12 @@ namespace synapsys::controller {
         /** @brief Asks for a new event, on @p day; or for changes to the open one. */
         void newEvent(const QDate& day);
         void editOpen();
+
+        /** @brief Asks for a new event in @p channelId, as @p start has it. */
+        void openNewEvent(const QString& channelId, const EventDialog::Values& start);
+
+        /** @return The channels an event may be in. */
+        EventDialog::Choices placeChoices() const;
 
         /** @brief Cancels the open event, once that is confirmed. */
         void deleteOpen();

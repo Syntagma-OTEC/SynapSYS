@@ -43,6 +43,7 @@
 #include "src/controllers/ListController.h"
 #include "src/controllers/CalendarController.h"
 #include "src/controllers/MediaController.h"
+#include "src/controllers/SchedulingController.h"
 #include "src/controllers/RulesController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
@@ -228,6 +229,7 @@ private:
     ListController*         listController_         = nullptr;
     MediaController*        mediaController_        = nullptr;
     CalendarController*     calendarController_     = nullptr;
+    SchedulingController*   schedulingController_   = nullptr;
     RulesController*        rulesController_        = nullptr;
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */

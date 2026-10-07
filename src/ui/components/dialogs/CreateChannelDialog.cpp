@@ -47,6 +47,7 @@ namespace {
             case ChannelType::List:      return CreateChannelDialog::tr("label.typeList");
             case ChannelType::Media:     return CreateChannelDialog::tr("label.typeMedia");
             case ChannelType::Calendar:  return CreateChannelDialog::tr("label.typeCalendar");
+            case ChannelType::Scheduling: return CreateChannelDialog::tr("label.typeScheduling");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRules");
             default:                     return CreateChannelDialog::tr("label.typeText");
         }
@@ -62,6 +63,7 @@ namespace {
             case ChannelType::List:      return CreateChannelDialog::tr("label.typeListDescription");
             case ChannelType::Media:     return CreateChannelDialog::tr("label.typeMediaDescription");
             case ChannelType::Calendar:  return CreateChannelDialog::tr("label.typeCalendarDescription");
+            case ChannelType::Scheduling: return CreateChannelDialog::tr("label.typeSchedulingDescription");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRulesDescription");
             default:                     return CreateChannelDialog::tr("label.typeTextDescription");
         }

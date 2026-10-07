@@ -1624,6 +1624,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.placeNotFound.error</source>
             <translation>Diesen Kanal gibt es nicht mehr.</translation>
         </message>
+        <message>
+            <source>messageBox.pollNotFound.error</source>
+            <translation>Diese Umfrage gibt es nicht mehr.</translation>
+        </message>
+        <message>
+            <source>messageBox.pollClosed.error</source>
+            <translation>Diese Umfrage ist geschlossen.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooSoon.error</source>
+            <translation>Noch nicht: Das geht später wieder.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3313,6 +3325,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.notificationEventStarting</source>
             <translation>Demnächst: %1</translation>
         </message>
+        <message>
+            <source>label.notificationPollReminder</source>
+            <translation>%1 fragt, wann du Zeit hast</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -4101,6 +4117,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.event.delete</source>
             <translation>%1 hat einen Termin in %2 abgesagt</translation>
         </message>
+        <message>
+            <source>audit.type.scheduling</source>
+            <translation>Terminplanung</translation>
+        </message>
+        <message>
+            <source>audit.event.poll_close</source>
+            <translation>%1 hat eine Umfrage in %2 geschlossen</translation>
+        </message>
+        <message>
+            <source>audit.event.poll_replace</source>
+            <translation>%1 hat eine offene Umfrage in %2 ersetzt</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4760,6 +4788,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.typeCalendarDescription</source>
             <translation>Termine, wer dabei ist, und Erinnerungen</translation>
+        </message>
+        <message>
+            <source>label.typeScheduling</source>
+            <translation>Terminplanung</translation>
+        </message>
+        <message>
+            <source>label.typeSchedulingDescription</source>
+            <translation>Eine Zeit finden, die allen passt</translation>
         </message>
     </context>
     <context>
@@ -7063,6 +7099,230 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.calendarUnreadable</source>
+            <translation>(nicht lesbar)</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingView</name>
+        <message>
+            <source>label.availabilityFree</source>
+            <translation>Frei:</translation>
+        </message>
+        <message>
+            <source>label.availabilitySome</source>
+            <translation>manche</translation>
+        </message>
+        <message>
+            <source>label.availabilityAll</source>
+            <translation>alle %1</translation>
+        </message>
+        <message>
+            <source>label.availabilityPaint</source>
+            <translation>Klicke oder ziehe über die Zeiten, zu denen du frei bist.</translation>
+        </message>
+        <message>
+            <source>label.availabilityReadOnly</source>
+            <translation>Deine Zeiten, wie du sie angegeben hast.</translation>
+        </message>
+        <message>
+            <source>label.availabilityZone</source>
+            <translation>Zeiten in deiner Zeitzone (%1)</translation>
+        </message>
+        <message>
+            <source>tooltip.availabilityFree</source>
+            <translation>%1 frei</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingPanel</name>
+        <message>
+            <source>label.schedulingBestHeading</source>
+            <translation>BESTE ZEITEN</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoBest</source>
+            <translation>Noch hat niemand Zeiten angegeben.</translation>
+        </message>
+        <message>
+            <source>label.schedulingAnswered</source>
+            <translation>GEANTWORTET · %1 VON %2</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastHeading</source>
+            <translation>FRÜHERE UMFRAGEN</translation>
+        </message>
+        <message>
+            <source>button.schedulingRemind</source>
+            <translation>Erinnern</translation>
+        </message>
+        <message>
+            <source>button.schedulingClose</source>
+            <translation>Umfrage schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>AvailabilityPollDialog</name>
+        <message>
+            <source>dialog.newPoll.title</source>
+            <translation>Neue Umfrage</translation>
+        </message>
+        <message>
+            <source>label.pollTitle</source>
+            <translation>Frage</translation>
+        </message>
+        <message>
+            <source>placeholder.pollTitle</source>
+            <translation>Wann hast du nächste Woche Zeit?</translation>
+        </message>
+        <message>
+            <source>label.pollDays</source>
+            <translation>Tage</translation>
+        </message>
+        <message>
+            <source>label.pollDaysSuffix</source>
+            <translation> Tage</translation>
+        </message>
+        <message>
+            <source>label.pollBetween</source>
+            <translation>Zwischen</translation>
+        </message>
+        <message>
+            <source>label.pollAnd</source>
+            <translation>und</translation>
+        </message>
+        <message>
+            <source>label.pollCloses</source>
+            <translation>Schließt</translation>
+        </message>
+        <message>
+            <source>label.pollClosesAfterLastDay</source>
+            <translation>Nach dem letzten Tag</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInADay</source>
+            <translation>In einem Tag</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInThreeDays</source>
+            <translation>In 3 Tagen</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInAWeek</source>
+            <translation>In einer Woche</translation>
+        </message>
+        <message>
+            <source>label.pollClosesByHand</source>
+            <translation>Wenn ich sie schließe</translation>
+        </message>
+        <message>
+            <source>label.pollZone</source>
+            <translation>Gefragt in deiner Zeitzone (%1); alle sehen die Zeiten in ihrer eigenen.</translation>
+        </message>
+        <message>
+            <source>label.pollReplaces</source>
+            <translation>Das ersetzt die offene Umfrage. Ihre Antworten gehen verloren; ihre besten Zeiten bleiben unter den früheren Umfragen.</translation>
+        </message>
+        <message>
+            <source>label.pollEndsFirst</source>
+            <translation>Das Ende muss nach dem Anfang liegen.</translation>
+        </message>
+        <message>
+            <source>button.pollStart</source>
+            <translation>Umfrage starten</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingController</name>
+        <message>
+            <source>button.schedulingNewPoll</source>
+            <translation>Neue Umfrage</translation>
+        </message>
+        <message>
+            <source>tab.schedulingMine</source>
+            <translation>Meine Zeiten</translation>
+        </message>
+        <message>
+            <source>tab.schedulingEveryone</source>
+            <translation>Alle</translation>
+        </message>
+        <message>
+            <source>label.schedulingLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoPoll</source>
+            <translation>Hier gibt es noch keine Umfrage.</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoPollCreate</source>
+            <translation>Hier gibt es noch keine Umfrage. Starte eine mit „Neue Umfrage“.</translation>
+        </message>
+        <message>
+            <source>label.schedulingAskedBy</source>
+            <translation>gefragt von %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingCloses</source>
+            <translation>schließt %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingClosed</source>
+            <translation>geschlossen</translation>
+        </message>
+        <message>
+            <source>label.schedulingFreeOf</source>
+            <translation>%1 von %2 frei</translation>
+        </message>
+        <message>
+            <source>label.schedulingMissing</source>
+            <translation>es fehlen %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingNamesMore</source>
+            <translation>%1 und %2 weitere</translation>
+        </message>
+        <message>
+            <source>label.schedulingNotYet</source>
+            <translation>Noch nicht: %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingReminded</source>
+            <translation>Zuletzt erinnert: %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingRemindedUntil</source>
+            <translation>Erinnert: %1 · wieder ab %2</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastBest</source>
+            <translation>beste Zeit: %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastNone</source>
+            <translation>keine Zeit gefunden</translation>
+        </message>
+        <message>
+            <source>button.schedulingCreateEvent</source>
+            <translation>Termin in #%1 erstellen</translation>
+        </message>
+        <message>
+            <source>dialog.schedulingClose.title</source>
+            <translation>Umfrage schließen</translation>
+        </message>
+        <message>
+            <source>label.schedulingCloseBody</source>
+            <translation>Diese Umfrage schließen? Danach kann niemand mehr seine Zeiten ändern; was gesagt wurde, bleibt.</translation>
+        </message>
+        <message>
+            <source>messageBox.schedulingFailed.title</source>
+            <translation>Terminplanung</translation>
+        </message>
+        <message>
+            <source>label.schedulingSomeone</source>
+            <translation>Jemand</translation>
+        </message>
+        <message>
+            <source>label.schedulingUnreadable</source>
             <translation>(nicht lesbar)</translation>
         </message>
     </context>

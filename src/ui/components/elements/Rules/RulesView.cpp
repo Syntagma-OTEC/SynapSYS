@@ -36,6 +36,8 @@ RulesView::RulesView(QWidget* parent) : QWidget(parent) {
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // Nothing of its own over the rounded panel behind it.
+    scroll->viewport()->setAutoFillBackground(false);
     auto* page = new QWidget(scroll);
     page->setObjectName(QStringLiteral("rulesPage"));
     auto* body = new QVBoxLayout(page);

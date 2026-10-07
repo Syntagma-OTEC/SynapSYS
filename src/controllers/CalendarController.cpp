@@ -830,7 +830,22 @@ void CalendarController::newEvent(const QDate& day) {
     else
         start.start = QDateTime(day, QTime(19, 0));
     start.end = start.start.addSecs(3600);
+    openNewEvent(channel_, start);
+}
 
+void CalendarController::newEventIn(quint64 channelId, const QString& title, const QDateTime& start, const QDateTime& end) {
+    if (!page_ || session_->channelType(channelId) != model::ChannelType::Calendar || session_->threadParent(channelId) != 0
+        || !session_->canIn(channelId, model::CreateEvents))
+        return;
+
+    EventDialog::Values values;
+    values.title = title.simplified().left(events::kMaxTitleChars);
+    values.start = start;
+    values.end = end;
+    openNewEvent(QString::number(channelId), values);
+}
+
+EventDialog::Choices CalendarController::placeChoices() const {
     EventDialog::Choices choices;
     UiMessageModel* names = uiController_->getMessageModel();
     for (quint64 id : session_->channelIds()) {
@@ -838,9 +853,11 @@ void CalendarController::newEvent(const QDate& day) {
         const QString name = names->nameForChannelId(id);
         if (!name.isEmpty()) choices.places.append({ id, name });
     }
+    return choices;
+}
 
-    auto* dialog = new EventDialog(choices, start, false);
-    const QString channelId = channel_;
+void CalendarController::openNewEvent(const QString& channelId, const EventDialog::Values& start) {
+    auto* dialog = new EventDialog(placeChoices(), start, false);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
         QJsonObject request{ {"channelId", channelId} };
         const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
@@ -884,15 +901,7 @@ void CalendarController::editOpen() {
     if (!specOk) was.spec = cards::FormSpec{};
     was.questions = words.questions;
 
-    EventDialog::Choices choices;
-    UiMessageModel* names = uiController_->getMessageModel();
-    for (quint64 id : session_->channelIds()) {
-        if (session_->threadParent(id) != 0 || !session_->canIn(id, model::ViewChannel)) continue;
-        const QString name = names->nameForChannelId(id);
-        if (!name.isEmpty()) choices.places.append({ id, name });
-    }
-
-    auto* dialog = new EventDialog(choices, was, true);
+    auto* dialog = new EventDialog(placeChoices(), was, true);
     const QString eventId = open_.eventId;
     const QString channelId = channel_;
     const QString zoneId = events::isZone(info.zone) ? info.zone : QStringLiteral("UTC");

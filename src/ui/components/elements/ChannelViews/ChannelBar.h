@@ -77,6 +77,9 @@ public:
      */
     void setNavigator(const QString& span);
 
+    /** @brief Says something about the open channel after its name and a line, muted, as "When are you free? · asked by misato"; empty for none. */
+    void setNote(const QString& note);
+
 signals:
     /** @brief The channel's name before a trail was clicked: back to the channel. */
     void backRequested();
@@ -104,6 +107,7 @@ private:
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;
     QString name_;
     QString trail_;
+    QString note_;
     QStringList path_;
     /** @brief Where the way back is, as last painted. */
     QRect back_;

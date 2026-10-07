@@ -1504,6 +1504,7 @@ QPushButton#docsNewPage:hover {
 QStackedWidget#docsPages,
 QScrollArea#docsPageScroll,
 QWidget#docsPage,
+QWidget#docsEmpty,
 QWidget#docsEditor,
 QWidget#docsEditorPlace {
     background: transparent;
@@ -2049,12 +2050,106 @@ QPushButton#eventFootLink:hover {
     text-decoration: underline;
 }
 
-/* The rules page: a heading, then each rule on a numbered card. */
-QWidget#rulesView,
-QWidget#rulesPage,
-QScrollArea#rulesScroll {
+/* A scheduling channel: its poll's half hours on a panel. */
+QWidget#schedulingView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the scheduling panel lies on the panel itself. */
+QStackedWidget#schedulingPages,
+QWidget#schedulingPage,
+QScrollArea#schedulingScroll,
+QScrollArea#schedulingScroll > QWidget#qt_scrollarea_viewport,
+QWidget#availabilityGrid,
+QWidget#availabilityLegend {
     background: transparent;
     border: none;
+}
+
+QLabel#schedulingMessage {
+    color: @text-faint@;
+    background: transparent;
+}
+
+/* Its best times beside it: the first outlined, with its way to a calendar. */
+QWidget#schedulingBest {
+    background-color: @bg-elevated@;
+    border: 1px solid transparent;
+    border-radius: 8px;
+}
+
+QWidget#schedulingBest[first="true"] {
+    border: 2px solid @accent@;
+}
+
+QWidget#schedulingBest QLabel {
+    background: transparent;
+}
+
+QLabel#schedulingBestWhen {
+    color: @text-bright@;
+    font-size: 14px;
+}
+
+QLabel#schedulingBestWhen[first="true"] {
+    font-weight: 600;
+}
+
+QLabel#schedulingBestDetail {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QPushButton#schedulingCreateEvent {
+    background-color: @accent@;
+    border: none;
+    border-radius: 6px;
+    color: @selected-text@;
+    font-weight: 600;
+    padding: 6px 12px;
+}
+
+QPushButton#schedulingCreateEvent:hover {
+    background-color: @accent-hover@;
+}
+
+QLabel#schedulingNotYet {
+    background: transparent;
+    color: @text-muted@;
+}
+
+QPushButton#schedulingRemind {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 5px 12px;
+}
+
+QPushButton#schedulingRemind:hover {
+    border-color: @border-hover@;
+    color: @text-bright@;
+}
+
+QPushButton#schedulingRemind:disabled {
+    color: @text-disabled@;
+    border-color: @border-subtle@;
+}
+
+/* The rules page: a heading, then each rule on a numbered card. */
+QWidget#rulesView,
+QWidget#rulesPage {
+    background: transparent;
+    border: none;
+}
+
+/* The rules on a panel, as a channel's messages are, with the agreement under it where the composer would be. */
+QScrollArea#rulesScroll {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
 }
 
 QLabel#rulesTitle {

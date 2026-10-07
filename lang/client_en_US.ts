@@ -1624,6 +1624,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.placeNotFound.error</source>
             <translation>That channel is no longer there.</translation>
         </message>
+        <message>
+            <source>messageBox.pollNotFound.error</source>
+            <translation>That poll is no longer there.</translation>
+        </message>
+        <message>
+            <source>messageBox.pollClosed.error</source>
+            <translation>That poll is closed.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooSoon.error</source>
+            <translation>Not yet: that can be done again later.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3313,6 +3325,10 @@ Open it in your mail app?</translation>
             <source>label.notificationEventStarting</source>
             <translation>Coming up: %1</translation>
         </message>
+        <message>
+            <source>label.notificationPollReminder</source>
+            <translation>%1 asks when you&apos;re free</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -4101,6 +4117,18 @@ Open it in your mail app?</translation>
             <source>audit.event.delete</source>
             <translation>%1 cancelled an event in %2</translation>
         </message>
+        <message>
+            <source>audit.type.scheduling</source>
+            <translation>Scheduling</translation>
+        </message>
+        <message>
+            <source>audit.event.poll_close</source>
+            <translation>%1 closed a poll in %2</translation>
+        </message>
+        <message>
+            <source>audit.event.poll_replace</source>
+            <translation>%1 replaced an open poll in %2</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4760,6 +4788,14 @@ Open it in your mail app?</translation>
         <message>
             <source>label.typeCalendarDescription</source>
             <translation>Events, who&apos;s going, and reminders</translation>
+        </message>
+        <message>
+            <source>label.typeScheduling</source>
+            <translation>Scheduling</translation>
+        </message>
+        <message>
+            <source>label.typeSchedulingDescription</source>
+            <translation>Find a time that suits everyone</translation>
         </message>
     </context>
     <context>
@@ -7063,6 +7099,230 @@ Open it in your mail app?</translation>
         </message>
         <message>
             <source>label.calendarUnreadable</source>
+            <translation>(unreadable)</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingView</name>
+        <message>
+            <source>label.availabilityFree</source>
+            <translation>Free:</translation>
+        </message>
+        <message>
+            <source>label.availabilitySome</source>
+            <translation>some</translation>
+        </message>
+        <message>
+            <source>label.availabilityAll</source>
+            <translation>all %1</translation>
+        </message>
+        <message>
+            <source>label.availabilityPaint</source>
+            <translation>Click or drag over the times you&apos;re free.</translation>
+        </message>
+        <message>
+            <source>label.availabilityReadOnly</source>
+            <translation>Your times, as you gave them.</translation>
+        </message>
+        <message>
+            <source>label.availabilityZone</source>
+            <translation>Times in your zone (%1)</translation>
+        </message>
+        <message>
+            <source>tooltip.availabilityFree</source>
+            <translation>%1 free</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingPanel</name>
+        <message>
+            <source>label.schedulingBestHeading</source>
+            <translation>BEST TIMES</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoBest</source>
+            <translation>Nobody has said when they&apos;re free yet.</translation>
+        </message>
+        <message>
+            <source>label.schedulingAnswered</source>
+            <translation>ANSWERED · %1 OF %2</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastHeading</source>
+            <translation>EARLIER POLLS</translation>
+        </message>
+        <message>
+            <source>button.schedulingRemind</source>
+            <translation>Remind them</translation>
+        </message>
+        <message>
+            <source>button.schedulingClose</source>
+            <translation>Close poll</translation>
+        </message>
+    </context>
+    <context>
+        <name>AvailabilityPollDialog</name>
+        <message>
+            <source>dialog.newPoll.title</source>
+            <translation>New poll</translation>
+        </message>
+        <message>
+            <source>label.pollTitle</source>
+            <translation>Question</translation>
+        </message>
+        <message>
+            <source>placeholder.pollTitle</source>
+            <translation>When are you free next week?</translation>
+        </message>
+        <message>
+            <source>label.pollDays</source>
+            <translation>Days</translation>
+        </message>
+        <message>
+            <source>label.pollDaysSuffix</source>
+            <translation> days</translation>
+        </message>
+        <message>
+            <source>label.pollBetween</source>
+            <translation>Between</translation>
+        </message>
+        <message>
+            <source>label.pollAnd</source>
+            <translation>and</translation>
+        </message>
+        <message>
+            <source>label.pollCloses</source>
+            <translation>Closes</translation>
+        </message>
+        <message>
+            <source>label.pollClosesAfterLastDay</source>
+            <translation>After its last day</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInADay</source>
+            <translation>In a day</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInThreeDays</source>
+            <translation>In 3 days</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInAWeek</source>
+            <translation>In a week</translation>
+        </message>
+        <message>
+            <source>label.pollClosesByHand</source>
+            <translation>When I close it</translation>
+        </message>
+        <message>
+            <source>label.pollZone</source>
+            <translation>Asked in your time zone (%1); everyone sees the times in theirs.</translation>
+        </message>
+        <message>
+            <source>label.pollReplaces</source>
+            <translation>This replaces the open poll. Its answers go; its best times are kept under earlier polls.</translation>
+        </message>
+        <message>
+            <source>label.pollEndsFirst</source>
+            <translation>The end has to come after the start.</translation>
+        </message>
+        <message>
+            <source>button.pollStart</source>
+            <translation>Start poll</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingController</name>
+        <message>
+            <source>button.schedulingNewPoll</source>
+            <translation>New poll</translation>
+        </message>
+        <message>
+            <source>tab.schedulingMine</source>
+            <translation>My times</translation>
+        </message>
+        <message>
+            <source>tab.schedulingEveryone</source>
+            <translation>Everyone</translation>
+        </message>
+        <message>
+            <source>label.schedulingLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoPoll</source>
+            <translation>No poll here yet.</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoPollCreate</source>
+            <translation>No poll here yet. Start one with New poll.</translation>
+        </message>
+        <message>
+            <source>label.schedulingAskedBy</source>
+            <translation>asked by %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingCloses</source>
+            <translation>closes %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingClosed</source>
+            <translation>closed</translation>
+        </message>
+        <message>
+            <source>label.schedulingFreeOf</source>
+            <translation>%1 of %2 free</translation>
+        </message>
+        <message>
+            <source>label.schedulingMissing</source>
+            <translation>missing %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingNamesMore</source>
+            <translation>%1 and %2 more</translation>
+        </message>
+        <message>
+            <source>label.schedulingNotYet</source>
+            <translation>Not yet: %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingReminded</source>
+            <translation>Last reminded %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingRemindedUntil</source>
+            <translation>Reminded %1 · again from %2</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastBest</source>
+            <translation>best: %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastNone</source>
+            <translation>no time found</translation>
+        </message>
+        <message>
+            <source>button.schedulingCreateEvent</source>
+            <translation>Create event in #%1</translation>
+        </message>
+        <message>
+            <source>dialog.schedulingClose.title</source>
+            <translation>Close poll</translation>
+        </message>
+        <message>
+            <source>label.schedulingCloseBody</source>
+            <translation>Close this poll? Nobody can change their times after that; what they said stays.</translation>
+        </message>
+        <message>
+            <source>messageBox.schedulingFailed.title</source>
+            <translation>Scheduling</translation>
+        </message>
+        <message>
+            <source>label.schedulingSomeone</source>
+            <translation>Someone</translation>
+        </message>
+        <message>
+            <source>label.schedulingUnreadable</source>
             <translation>(unreadable)</translation>
         </message>
     </context>

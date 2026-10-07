@@ -400,6 +400,9 @@ namespace synapsys::controller {
         /** @brief Anything about calendars: an answer or a change, as the server sent it (MAGIC_EVENT_*). */
         void eventFrame(quint32 magic, const QJsonObject& obj);
 
+        /** @brief Anything about scheduling channels: an answer, a change or a reminder, as the server sent it (MAGIC_SCHED_*). */
+        void schedulingFrame(quint32 magic, const QJsonObject& obj);
+
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.

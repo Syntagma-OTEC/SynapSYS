@@ -238,6 +238,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"EVENT_NOT_FOUND",    "messageBox.eventNotFound.error"},
         {"EVENT_LIMIT",        "messageBox.eventLimit.error"},
         {"PLACE_NOT_FOUND",    "messageBox.placeNotFound.error"},
+        {"POLL_NOT_FOUND",     "messageBox.pollNotFound.error"},
+        {"POLL_CLOSED",        "messageBox.pollClosed.error"},
+        {"TOO_SOON",           "messageBox.tooSoon.error"},
         {"VERSION_CHANGED",    "messageBox.pageVersionChanged.error"},
         {"VERSION_NOT_FOUND",  "messageBox.pageVersionNotFound.error"},
         {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
@@ -1056,6 +1059,15 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_EVENT_ANSWERS_RESPONSE:
     case MAGIC_EVENT_UPDATE:
         emit eventFrame(magic, obj);
+        break;
+    case MAGIC_SCHED_GET_RESPONSE:
+    case MAGIC_SCHED_CREATE_RESPONSE:
+    case MAGIC_SCHED_ANSWER_RESPONSE:
+    case MAGIC_SCHED_CLOSE_RESPONSE:
+    case MAGIC_SCHED_REMIND_RESPONSE:
+    case MAGIC_SCHED_UPDATE:
+    case MAGIC_SCHED_REMINDED:
+        emit schedulingFrame(magic, obj);
         break;
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),
