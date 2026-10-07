@@ -25,14 +25,17 @@ LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) 
     recovery_ = new RecoveryForm(ui_->loginViews);
     ui_->viewsLayout->addWidget(register_);
     ui_->viewsLayout->addWidget(recovery_);
+
     connect(register_, &RegisterForm::cancelled, this, [this] { showSignIn(); });
     connect(recovery_, &RecoveryForm::cancelled, this, [this] { showSignIn(); });
+
     // Enter in either field signs in, as the button does.
     connect(ui_->inputUname, &QLineEdit::returnPressed, ui_->btnLogin, &QPushButton::click);
     connect(ui_->inputPass, &QLineEdit::returnPressed, ui_->btnLogin, &QPushButton::click);
 
     refreshLogo();
     retranslate();
+
     // The glow follows the theme's accent.
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             this, qOverload<>(&QWidget::update));
@@ -55,6 +58,7 @@ void LoginPage::showView(QWidget* view) {
     // as tall as its tallest page, and would stretch the others to match.
     for (QWidget* each : std::initializer_list<QWidget*>{ ui_->signInView, register_, recovery_ })
         each->setVisible(each == view);
+
     // A form left behind keeps nothing: not a password, a backup code or a
     // seed phrase for whoever opens it next.
     if (view != register_) register_->clear();
@@ -84,6 +88,7 @@ void LoginPage::showRecovery() {
 void LoginPage::refreshLogo() {
     const QPixmap icon(QStringLiteral(":/style/assets/icon.png"));
     if (icon.isNull()) return;
+
     const qreal ratio = devicePixelRatioF();
     QPixmap logo = icon.scaled(QSize(kLogoSize, kLogoSize) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     logo.setDevicePixelRatio(ratio);
@@ -104,6 +109,7 @@ void LoginPage::paintEvent(QPaintEvent*) {
     const QRect card(ui_->loginCard->mapTo(this, QPoint(0, 0)), ui_->loginCard->size());
     const QPointF centre = card.center();
     const qreal radius = std::max(card.width(), card.height()) * 1.1;
+
     QColor accent = colors.color("accent");
     QRadialGradient glow(centre, radius);
     accent.setAlpha(64);
@@ -120,5 +126,6 @@ void LoginPage::changeEvent(QEvent* event) {
         ui_->retranslateUi(this);
         retranslate();
     }
+
     QWidget::changeEvent(event);
 }

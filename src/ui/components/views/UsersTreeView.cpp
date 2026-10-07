@@ -11,6 +11,7 @@ UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
     setSelectionMode(QAbstractItemView::NoSelection);
     setMouseTracking(true);
     setItemDelegate(new UsersItemDelegate(this));
+
     // Animated avatars come from AvatarCache, decoded off the paint thread and played there.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this](const QString&) { viewport()->update(); });
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, viewport(), qOverload<>(&QWidget::update));
@@ -19,6 +20,7 @@ UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
     // A click on a member opens their card; the categories only fold.
     connect(this, &QAbstractItemView::clicked, this, [this](const QModelIndex& idx) {
         if (!idx.isValid() || !idx.parent().isValid()) return;
+
         const QRect row = visualRect(idx);
         emit memberClicked(idx, QRect(viewport()->mapToGlobal(row.topLeft()), row.size()));
     });

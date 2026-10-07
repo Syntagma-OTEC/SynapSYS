@@ -26,6 +26,7 @@ namespace {
     /** @brief One run of Markdown as HTML: the app's own rendering, in the app's dark colours. */
     QString documentHtml(const QString& body, const MessageMarkup::NameForId& names) {
         if (body.trimmed().isEmpty()) return {};
+
         // The colours the app draws a message with on its dark theme.
         MessageDocument::Style style;
         style.text           = QColor(0xe0, 0xe0, 0xe4);
@@ -37,7 +38,9 @@ namespace {
         style.rule           = QColor(0x4a, 0x4e, 0x56);
         style.spoiler        = QColor(0x55, 0x58, 0x5f);
         style.dark           = true;
+
         const MessageDocument::Built built = MessageDocument::build(body, names, false, style, 640);
+
         // Only what is inside <body>: the page has its own.
         const QString doc = built.doc->toHtml();
         static const QRegularExpression inner(QStringLiteral("<body[^>]*>(.*)</body>"),
@@ -50,9 +53,11 @@ namespace {
         // anywhere as the page loads, and no link that runs anything.
         static const QRegularExpression image(QStringLiteral("<img\\b[^>]*>"), QRegularExpression::CaseInsensitiveOption);
         html.remove(image);
+
         static const QRegularExpression href(QStringLiteral("href=\"([^\"]*)\""), QRegularExpression::CaseInsensitiveOption);
         QString safe;
         qsizetype last = 0;
+
         for (auto it = href.globalMatch(html); it.hasNext();) {
             const QRegularExpressionMatch link = it.next();
             const QString target = link.captured(1).trimmed().toLower();
@@ -85,6 +90,7 @@ namespace {
             inner.remove(QStringLiteral("<br />"));
             lines << inner;
         }
+
         if (lines.isEmpty()) return doc;
         return QStringLiteral("<pre class=\"code\">%1</pre>").arg(lines.join(QLatin1Char('\n')));
     }
@@ -113,11 +119,13 @@ namespace {
         QString marked;
         QStringList formulas;
         qsizetype last = 0;
+
         for (auto it = inlineMath.globalMatch(text); it.hasNext();) {
             const QRegularExpressionMatch m = it.next();
             qreal descent = 0;
             const QString svg = mathSvg(m.captured(1), false, &descent);
             if (svg.isEmpty()) continue;
+
             marked += text.mid(last, m.capturedStart(0) - last) + QStringLiteral("SYNMATH%1Z").arg(formulas.size());
             formulas << QStringLiteral("<span class=\"math\" style=\"vertical-align: -%1px\">%2</span>").arg(descent).arg(svg);
             last = m.capturedEnd(0);
@@ -136,6 +144,7 @@ namespace {
                                               QRegularExpression::DotMatchesEverythingOption);
         QString out;
         qsizetype last = 0;
+
         for (auto it = fence.globalMatch(body); it.hasNext();) {
             const QRegularExpressionMatch m = it.next();
             out += textHtml(body.mid(last, m.capturedStart(2) - last), names);
@@ -155,16 +164,19 @@ namespace {
         if (file.isEmpty())
             return QStringLiteral("<div class=\"missing\">%1</div>")
                 .arg(esc(tr("label.transcriptImageMissing").arg(name.isEmpty() ? a.id : name)));
+
         int w = a.width, h = a.height;
         if (w > kImageMax || h > kImageMax) {
             const double scale = double(kImageMax) / std::max(w, h);
             w = int(w * scale); h = int(h * scale);
         }
+
         // The type is the sender's word; only the four the app accepts are written.
         static const QStringList types = { QStringLiteral("png"), QStringLiteral("jpeg"), QStringLiteral("webp"), QStringLiteral("gif") };
         if (!types.contains(a.type))
             return QStringLiteral("<div class=\"missing\">%1</div>")
                 .arg(esc(tr("label.transcriptImageMissing").arg(name.isEmpty() ? a.id : name)));
+
         const QString type = a.type;
         return QStringLiteral("<img src=\"data:image/%1;base64,%2\" width=\"%3\" height=\"%4\" alt=\"%5\">")
             .arg(type, QString::fromLatin1(file.toBase64()), QString::number(w), QString::number(h), esc(name));
@@ -253,6 +265,7 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
             out += QStringLiteral("<div class=\"day\">%1</div>\n")
                        .arg(esc(QLocale().dayName(day.dayOfWeek()) + QStringLiteral(", ") + fmt.formatDate(day)));
         }
+
         if (e.divider) {
             out += QStringLiteral("<div class=\"divider\">%1</div>\n").arg(esc(e.text));
             continue;
@@ -274,8 +287,10 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
         const MessageMarkup::LinkPreview preview = MessageMarkup::linkPreview(e.text);
         const QString body = bodyHtml(MessageMarkup::body(e.text), names);
         if (!body.isEmpty()) out += QStringLiteral("<div class=\"body\">%1</div>\n").arg(body);
+
         for (const MessageMarkup::Attachment& a : MessageMarkup::attachments(e.text))
             out += imageHtml(a, images) + QLatin1Char('\n');
+
         // Files are named, not carried: the copy stays one page, and a file the
         // other person sent stays theirs to share.
         for (const MessageMarkup::FileAttachment& f : MessageMarkup::files(e.text)) {
@@ -283,6 +298,7 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
             out += QStringLiteral("<div class=\"file\">%1 <span class=\"size\">%2</span></div>\n")
                        .arg(esc(f.name.isEmpty() ? f.id : f.name), esc(tr("label.transcriptFileNotIncluded").arg(size)));
         }
+
         if (preview.isValid())
             out += QStringLiteral("<div class=\"card\"><a href=\"%1\">%2</a><br>%3</div>\n")
                        .arg(esc(preview.url), esc(preview.title.isEmpty() ? preview.url : preview.title), esc(preview.description));

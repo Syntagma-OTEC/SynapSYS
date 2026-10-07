@@ -1,0 +1,769 @@
+#include "ListController.h"
+
+#include "src/controllers/MessageController.h"
+#include "src/controllers/NotificationController.h"
+#include "src/controllers/ThreadController.h"
+#include "src/controllers/UiController.h"
+#include "src/model/ChannelType.h"
+#include "src/model/Role.h"
+#include "src/model/Thread.h"
+#include "src/network/SecureProtocol.h"
+#include "src/network/SocketManager.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/ChannelViews/SidePanel.h"
+#include "src/ui/components/elements/Lists/ListDialogs.h"
+#include "src/ui/components/elements/Lists/ListItemPanel.h"
+#include "src/ui/components/elements/Lists/ListView.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/NCCrypt.h"
+
+#include <QCoreApplication>
+#include <QDate>
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLocale>
+#include <QPushButton>
+#include <QSet>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace synapsys::controller {
+
+namespace lists = synapsys::model::lists;
+
+namespace {
+    QString text(const char* key) { return QCoreApplication::translate("ListController", key); }
+
+    /** @brief Whose the bar's action is, while it is this controller's. */
+    const char* kOwner = "list";
+
+    QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
+        auto* l = new QLabel(words, parent);
+        l->setObjectName(QString::fromLatin1(objectName));
+        l->setTextFormat(Qt::PlainText);
+        l->setWordWrap(true);
+        return l;
+    }
+
+    /** @return When something happened, shortly: minutes, hours, days, or the day. */
+    QString agoText(qint64 ms) {
+        if (ms <= 0) return {};
+
+        const qint64 seconds = std::max<qint64>(0, QDateTime::fromMSecsSinceEpoch(ms).secsTo(QDateTime::currentDateTime()));
+        if (seconds < 60) return text("label.listJustNow");
+        if (seconds < 3600) return text("label.listMinutes").arg(seconds / 60);
+        if (seconds < 86400) return text("label.listHours").arg(seconds / 3600);
+        if (seconds < 14 * 86400) return text("label.listDays").arg(seconds / 86400);
+        return QLocale().toString(QDateTime::fromMSecsSinceEpoch(ms).date(), QStringLiteral("d MMM"));
+    }
+
+    /** @return The colour an assignee's initial sits on: one of the list colours, never grey, the same for them always. */
+    QColor personColour(quint64 userId) {
+        return QColor(lists::colourOf(1 + int(userId % (lists::kColours - 1))));
+    }
+}
+
+ListController::ListController(ChatPage* page, UiController* uiController, MessageController* messageController,
+                               network::SocketManager* socketManager, session::ClientSession* session,
+                               ThreadController* threadController, NotificationController* notifications,
+                               ui::IUserPrompts* prompts, QObject* parent)
+    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
+      socketManager_(socketManager), session_(session), threadController_(threadController),
+      notifications_(notifications), prompts_(prompts) {
+    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && threadController_ && notifications_ && prompts_);
+
+    summary_ = new SidePanel(page_);
+    page_->addSidePanel(summary_);
+    panel_ = new ListItemPanel(page_);
+    page_->addSidePanel(panel_);
+}
+
+bool ListController::listOpen() const {
+    const quint64 channel = session_->currentChannelId();
+    return session_->currentDmPeerId().isEmpty() && channel != 0 && session_->threadParent(channel) == 0
+        && session_->channelType(channel) == model::ChannelType::List;
+}
+
+void ListController::connectSignals() {
+    ListView* view = page_->listView();
+    ChannelBar* bar = page_->channelBar();
+
+    // After the channel is open and its bar says so.
+    auto later = [this] { QMetaObject::invokeMethod(this, &ListController::placeChanged, Qt::QueuedConnection); };
+    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
+    connect(session_, &session::ClientSession::permissionsChanged, this, later);
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        channel_.clear();
+        items_.clear();
+        open_.clear();
+        known_ = false;
+        if (page_ && (page_->sidePanel() == summary_ || page_->sidePanel() == panel_)) page_->setSidePanel(nullptr);
+    });
+
+    // The bar: the views, and "New item".
+    connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
+        if (!listOpen()) return;
+        modes_.insert(channel_, index);
+        page_->listView()->setMode(static_cast<ListView::Mode>(std::clamp(index, 0, 2)));
+    });
+    connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
+        if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+        newItem(columnIds_.value(0));
+    });
+
+    // The view.
+    connect(view, &ListView::itemActivated, this, &ListController::openItem);
+    connect(view, &ListView::addRequested, this, &ListController::newItem);
+    connect(view, &ListView::moveRequested, this, [this](const QString& id, const QString& column, int index) {
+        send(MAGIC_LIST_MOVE, QJsonObject{ {"itemId", id}, {"column", column}, {"index", index} });
+    });
+    connect(view, &ListView::checkToggled, this, [this](const QString& id, bool done) {
+        // Done is the last column; not done any more, the first.
+        if (columnIds_.isEmpty()) return;
+        send(MAGIC_LIST_MOVE, QJsonObject{ {"itemId", id}, {"column", done ? columnIds_.last() : columnIds_.first()}, {"index", 0} });
+    });
+
+    // A picture fetched for someone the board shows: the cards, not the board, drawn again.
+    if (UsersTreeModel* users = uiController_->getUsersTreeModel()) {
+        connect(users, &QStandardItemModel::dataChanged, this, [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+            if (roles.isEmpty() || roles.contains(UsersTreeModel::AvatarBase64Role)) refreshPictures();
+        });
+        connect(users, &QStandardItemModel::rowsInserted, this, &ListController::refreshPictures);
+    }
+
+    // The open item's panel.
+    connect(panel_, &ListItemPanel::closeRequested, this, [this] { openItem(QString()); });
+    connect(panel_, &ListItemPanel::columnPicked, this, [this](const QString& column) {
+        send(MAGIC_LIST_MOVE, QJsonObject{ {"itemId", open_}, {"column", column}, {"index", 0} });
+    });
+    connect(panel_, &ListItemPanel::assigneePicked, this, [this](quint64 userId) {
+        if (userId == static_cast<quint64>(session_->user().userId())) selfAssigned_ << open_;
+        send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"assignee", QString::number(userId)} });
+    });
+    connect(panel_, &ListItemPanel::duePicked, this, [this](const QString& due) {
+        send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"due", due} });
+    });
+    connect(panel_, &ListItemPanel::labelPicked, this, [this](const QString& label) {
+        send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"label", label} });
+    });
+    connect(panel_, &ListItemPanel::voteToggled, this, [this](bool on) {
+        send(MAGIC_LIST_VOTE, QJsonObject{ {"itemId", open_}, {"on", on} });
+    });
+    connect(panel_, &ListItemPanel::checkToggled, this, [this](int index, bool done) {
+        send(MAGIC_LIST_CHECK, QJsonObject{ {"itemId", open_}, {"index", index}, {"done", done} });
+    });
+
+    connect(panel_, &ListItemPanel::commentsRequested, this, &ListController::openComments);
+    connect(panel_, &ListItemPanel::editRequested, this, &ListController::editItem);
+    connect(panel_, &ListItemPanel::deleteRequested, this, [this] {
+        const auto it = items_.constFind(open_);
+        if (it == items_.constEnd() || !page_) return;
+        synapsys::ui::askToConfirm(page_->window(), text("label.listDeleteTitle"), text("label.listDeleteBody").arg(it->title),
+                                   [this, id = open_] { send(MAGIC_LIST_DELETE, QJsonObject{ {"itemId", id} }); });
+    });
+
+    // Who is on the server, for assigning.
+    connect(messageController_, &MessageController::userListUpdated, this, [this](const QJsonObject& users) {
+        memberIds_.clear();
+        for (const char* key : { "activeUsers", "inactiveUsers" })
+            for (const QJsonValue& v : users[QLatin1String(key)].toArray()) {
+                const quint64 id = v.toObject()["userId"].toString().toULongLong();
+                if (id != 0 && !memberIds_.contains(id)) memberIds_.append(id);
+            }
+        if (listOpen() && !open_.isEmpty()) refreshPanel();
+    });
+
+    connect(messageController_, &MessageController::listFrame, this, &ListController::handleFrame);
+    connect(messageController_, &MessageController::threadChanged, this, [this](const synapsys::model::Thread& t, const QString&) {
+        // A comment more on an item here.
+        for (auto it = items_.begin(); it != items_.end(); ++it)
+            if (it->info.threadId == t.id && it->info.comments != t.messageCount) {
+                it->info.comments = t.messageCount;
+                if (it.key() == open_) refreshPanel();
+            }
+    });
+    connect(socketManager_, &network::SocketManager::reconnected, this, [this] {
+        if (listOpen()) send(MAGIC_LIST_GET, QJsonObject{ {"channelId", channel_} });
+    });
+}
+
+// --- Where the reader is ---------------------------------------------------------
+
+void ListController::placeChanged() {
+    if (!page_) return;
+    ChannelBar* bar = page_->channelBar();
+    QPushButton* action = bar->actionButton();
+
+    if (!listOpen()) {
+        if (action->property("owner").toString() == QLatin1String(kOwner)) {
+            action->hide();
+            action->setProperty("owner", QVariant());
+        }
+        if (page_->sidePanel() == summary_ || page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        channel_.clear();
+        return;
+    }
+
+    const quint64 channel = session_->currentChannelId();
+    action->setProperty("owner", QString::fromLatin1(kOwner));
+    action->setText(text("button.listNewItem"));
+    action->setVisible(session_->canIn(channel, model::CreateListItems));
+
+    const QString id = QString::number(channel);
+    const int mode = modes_.value(id, 0);
+    bar->setTabs({ text("tab.listBoard"), text("tab.listTable"), text("tab.listChecklist") }, mode);
+    page_->listView()->setMode(static_cast<ListView::Mode>(mode));
+    page_->listView()->setCanWrite(session_->canIn(channel, model::CreateListItems) || session_->canIn(channel, model::ManageListItems));
+
+    if (id == channel_) {
+        // Only what may be done here changed.
+        refreshView();
+        refreshPanel();
+        return;
+    }
+
+    // Another list: its items from the start, nothing open.
+    channel_ = id;
+    items_.clear();
+    columnIds_.clear();
+    settings_ = lists::SettingsText{};
+    settingsSet_ = false;
+    known_ = false;
+    open_.clear();
+    page_->listView()->showMessage(text("label.listLoading"));
+    refreshPanel();
+    send(MAGIC_LIST_GET, QJsonObject{ {"channelId", channel_} });
+}
+
+void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
+    if (!page_) return;
+
+    const bool ok = obj["status"].toString() == QLatin1String("success");
+    const QString error = ok ? QString() : messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
+
+    switch (magic) {
+        case MAGIC_LIST_GET_RESPONSE:
+            if (obj["channelId"].toString() != channel_) break;
+            if (ok) showList(obj);
+            else page_->listView()->showMessage(error);
+            break;
+
+        case MAGIC_LIST_ITEM_RESPONSE:
+            if (ok) showItem(obj);
+            break;
+
+        case MAGIC_LIST_UPDATE:
+            applyUpdate(obj);
+            break;
+
+        case MAGIC_LIST_THREAD_RESPONSE:
+            if (ok && obj["itemId"].toString() == open_) threadController_->open(obj["threadId"].toString());
+            else if (!ok) prompts_->warn(text("messageBox.listFailed.title"), error);
+            break;
+
+        case MAGIC_LIST_CREATE_RESPONSE:
+            // What changed reaches everyone, this account too; a new one opens once it is here.
+            if (ok) openItem(obj["itemId"].toString());
+            else prompts_->warn(text("messageBox.listFailed.title"), error);
+            break;
+
+        case MAGIC_LIST_EDIT_RESPONSE:
+        case MAGIC_LIST_MOVE_RESPONSE:
+        case MAGIC_LIST_CHECK_RESPONSE:
+        case MAGIC_LIST_VOTE_RESPONSE:
+        case MAGIC_LIST_DELETE_RESPONSE:
+        case MAGIC_LIST_SETTINGS_SAVE_RESPONSE:
+            if (!ok) {
+                prompts_->warn(text("messageBox.listFailed.title"), error);
+                // What was dragged or ticked goes back to where it is.
+                refreshView();
+                refreshPanel();
+            }
+            break;
+
+        default:
+            break;
+    }
+}
+
+void ListController::showList(const QJsonObject& answer) {
+    // Its columns and labels: sealed, by the list's own ids.
+    const QString sealed = answer["settings"].toString();
+    settingsSet_ = !sealed.isEmpty();
+    settings_ = settingsSet_ ? lists::SettingsText::fromJson(QJsonDocument::fromJson(unseal(sealed).toUtf8()).object())
+                             : lists::SettingsText{};
+    columnIds_.clear();
+    for (const QJsonValue& v : answer["columnIds"].toArray())
+        if (lists::isId(v.toString())) columnIds_ << v.toString();
+
+    items_.clear();
+    for (const QJsonValue& v : answer["items"].toArray()) {
+        Item item;
+        item.info = lists::ItemInfo::fromJson(v.toObject());
+        if (item.info.id == 0) continue;
+        item.title = unseal(item.info.title).left(lists::kMaxTitleChars);
+        items_.insert(QString::number(item.info.id), item);
+    }
+    known_ = true;
+
+    if (!open_.isEmpty() && !items_.contains(open_)) open_.clear();
+    refreshView();
+    refreshPanel();
+}
+
+void ListController::applyUpdate(const QJsonObject& update) {
+    if (update["channelId"].toString() != channel_ || !known_) return;
+    const QString change = update["change"].toString();
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+
+    if (change == QLatin1String("item")) {
+        const QJsonObject json = update["item"].toObject();
+        Item item;
+        item.info = lists::ItemInfo::fromJson(json);
+        if (item.info.id == 0) return;
+        const QString id = QString::number(item.info.id);
+        item.title = unseal(item.info.title).left(lists::kMaxTitleChars);
+
+        // Whether this account voted is its own to know: kept from before.
+        const auto before = items_.constFind(id);
+        if (before != items_.constEnd()) item.info.voted = before->info.voted;
+
+        // Given to this account by somebody else: told. One it gave itself, here or as it made it, not.
+        const bool isNew = before == items_.constEnd();
+        const bool newlyMine = item.info.assignee == me && (isNew || before->info.assignee != me);
+        const bool ownDoing = selfAssigned_.removeAll(id) > 0 || (isNew && item.info.createdBy == me && selfAssigned_.removeOne(QString()));
+        if (newlyMine && !ownDoing) notifications_->onItemAssigned(channel_, item.title);
+
+        items_.insert(id, item);
+        refreshView();
+        if (id == open_) send(MAGIC_LIST_ITEM, QJsonObject{ {"itemId", id} });
+        return;
+    }
+
+    if (change == QLatin1String("moved")) {
+        for (const QJsonValue& v : update["places"].toArray()) {
+            const QJsonObject place = v.toObject();
+            const QString id = place["id"].toString();
+            if (!items_.contains(id) || !lists::isId(place["column"].toString())) continue;
+            items_[id].info.column = place["column"].toString();
+            items_[id].info.position = std::max(0, place["position"].toInt());
+        }
+        refreshView();
+        if (items_.contains(open_)) send(MAGIC_LIST_ITEM, QJsonObject{ {"itemId", open_} });
+        return;
+    }
+
+    if (change == QLatin1String("vote")) {
+        const QString id = update["itemId"].toString();
+        if (!items_.contains(id)) return;
+        items_[id].info.votes = std::max(0, update["votes"].toInt());
+        if (update["userId"].toString().toULongLong() == me) items_[id].info.voted = update["on"].toBool();
+        refreshView();
+        if (id == open_) refreshPanel();
+        return;
+    }
+
+    if (change == QLatin1String("deleted")) {
+        const QString id = update["itemId"].toString();
+        items_.remove(id);
+        if (id == open_) open_.clear();
+        refreshView();
+        refreshPanel();
+        return;
+    }
+
+    if (change == QLatin1String("settings")) send(MAGIC_LIST_GET, QJsonObject{ {"channelId", channel_} });
+}
+
+void ListController::showItem(const QJsonObject& answer) {
+    if (answer["channelId"].toString() != channel_) return;
+
+    const lists::ItemInfo info = lists::ItemInfo::fromJson(answer["item"].toObject());
+    const QString id = QString::number(info.id);
+    if (id != open_) return;
+
+    // The board's copy brought up to date, this account's vote with it.
+    Item item;
+    item.info = info;
+    item.title = unseal(info.title).left(lists::kMaxTitleChars);
+    items_.insert(id, item);
+
+    openText_ = lists::ItemText::fromJson(QJsonDocument::fromJson(unseal(answer["content"].toString()).toUtf8()).object());
+    openActivity_.clear();
+    for (const QJsonValue& v : answer["activity"].toArray()) openActivity_.append(lists::Activity::fromJson(v.toObject()));
+    openLoaded_ = true;
+    refreshView();
+    refreshPanel();
+}
+
+// --- Drawing ---------------------------------------------------------------------
+
+QVector<lists::SettingsText::Entry> ListController::columns() const {
+    QVector<lists::SettingsText::Entry> out;
+    static const char* names[] = { "label.listColumnIdeas", "label.listColumnPlanned", "label.listColumnProgress", "label.listColumnDone" };
+    for (const QString& id : columnIds_) {
+        if (const auto e = lists::SettingsText::find(settings_.columns, id)) {
+            out.append(*e);
+            continue;
+        }
+        // One every list starts with, in this language; any other, by its id until its name is known.
+        const int place = int(lists::defaultColumnIds().indexOf(id));
+        out.append({ id, place >= 0 ? text(names[place]) : id, place >= 0 ? lists::defaultColumnColour(place) : 0 });
+    }
+    return out;
+}
+
+QVector<QPair<quint64, QString>> ListController::members() const {
+    QVector<QPair<quint64, QString>> out;
+    for (quint64 id : memberIds_) {
+        const QString name = nameOf(id);
+        if (!name.isEmpty()) out.append({ id, name });
+    }
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second.compare(b.second, Qt::CaseInsensitive) < 0; });
+    return out;
+}
+
+void ListController::refreshView() {
+    if (!page_ || !listOpen() || !known_) return;
+
+    QVector<ListView::Column> viewColumns;
+    for (const auto& c : columns()) viewColumns.append({ c.id, c.name, QColor(lists::colourOf(c.colour)) });
+
+    QVector<ListView::Card> cards;
+    const QLocale locale;
+    for (auto it = items_.constBegin(); it != items_.constEnd(); ++it) {
+        const lists::ItemInfo& i = it->info;
+        ListView::Card c;
+        c.id = it.key();
+        c.column = columnIds_.contains(i.column) ? i.column : columnIds_.value(0);
+        c.position = i.position;
+        c.title = it->title.isEmpty() ? text("label.listUntitled") : it->title;
+        if (const auto label = lists::SettingsText::find(settings_.labels, i.label)) {
+            c.label = label->name;
+            c.labelColour = QColor(lists::colourOf(label->colour));
+        }
+        c.votes = i.votes;
+        c.voted = i.voted;
+        if (i.assignee != 0) {
+            c.assignee = nameOf(i.assignee);
+            c.assigneeColour = personColour(i.assignee);
+        }
+        const QDate due = QDate::fromString(i.due, Qt::ISODate);
+        c.due = due.isValid() ? locale.toString(due, QStringLiteral("d MMM")) : QString();
+        c.dueSort = i.due;
+        c.checksDone = i.done();
+        c.checksTotal = int(i.checks.size());
+        cards.append(c);
+    }
+
+    ListView* view = page_->listView();
+    view->setItems(viewColumns, cards);
+    view->setOpenItem(open_);
+    refreshPictures();
+    if (items_.isEmpty() && view->mode() != ListView::Mode::Board) view->showMessage(text("label.listEmpty"));
+}
+
+void ListController::refreshPictures() {
+    if (!page_ || !listOpen()) return;
+
+    QSet<QString> wanted;
+    for (const Item& item : std::as_const(items_))
+        if (item.info.assignee != 0) wanted.insert(nameOf(item.info.assignee));
+    if (wanted.isEmpty()) {
+        page_->listView()->setPictures({});
+        return;
+    }
+
+    // One pass over the member list for all of them.
+    QHash<QString, QString> pictures;
+    UsersTreeModel* users = uiController_->getUsersTreeModel();
+    for (int group = 0; users && group < users->rowCount() && pictures.size() < wanted.size(); ++group) {
+        const QStandardItem* category = users->item(group);
+        for (int row = 0; category && row < category->rowCount(); ++row) {
+            const QStandardItem* user = category->child(row);
+            const QString name = user->data(UsersTreeModel::UsernameRole).toString();
+            if (!wanted.contains(name) || pictures.contains(name)) continue;
+
+            const QString picture = user->data(UsersTreeModel::AvatarBase64Role).toString();
+            if (!picture.isEmpty()) pictures.insert(name, picture);
+        }
+    }
+
+    for (const QString& name : std::as_const(wanted)) {
+        if (pictures.contains(name)) continue;
+
+        const QString picture = uiController_->getMessageModel()->avatarForName(name);
+        if (!picture.isEmpty()) pictures.insert(name, picture);
+    }
+
+    page_->listView()->setPictures(pictures);
+}
+
+void ListController::refreshPanel() {
+    if (!page_ || !listOpen()) return;
+
+    const quint64 channel = session_->currentChannelId();
+
+    // An item open: it, beside the board.
+    const auto it = items_.constFind(open_);
+    if (it != items_.constEnd()) {
+        const lists::ItemInfo& info = it->info;
+        ListItemPanel::Data d;
+        d.title = it->title;
+        d.loading = !openLoaded_;
+        d.body = openText_.body;
+        d.checklist = openText_.checklist;
+        d.checks = info.checks;
+        for (const auto& c : columns()) d.columns.append({ c.id, c.name });
+        d.column = info.column;
+        for (const auto& l : settings_.labels) d.labels.append({ l.id, l.name });
+        d.label = info.label;
+        d.members = members();
+        d.assignee = info.assignee;
+        d.assigneeName = nameOf(info.assignee);
+        d.due = info.due;
+        d.votes = info.votes;
+        d.voted = info.voted;
+        d.comments = info.comments;
+        d.mayChange = mayChange(info);
+        d.mayVote = session_->canIn(channel, model::SendMessages);
+        d.mayComment = d.mayVote;
+
+        // What happened to it, in words, newest first.
+        const auto cols = columns();
+        auto columnName = [&cols](const QString& id) {
+            for (const auto& c : cols) if (c.id == id) return c.name;
+            return id;
+        };
+
+        for (const lists::Activity& a : std::as_const(openActivity_)) {
+            const QString who = nameOf(a.by);
+            const QString when = agoText(a.atMs);
+            QString line;
+            if (a.kind == QLatin1String("created"))        line = text("label.listActCreated").arg(who);
+            else if (a.kind == QLatin1String("moved"))     line = text("label.listActMoved").arg(who, columnName(a.to));
+            else if (a.kind == QLatin1String("assigned"))  line = a.to == QLatin1String("0") ? text("label.listActUnassigned").arg(who)
+                                                                 : text("label.listActAssigned").arg(who, nameOf(a.to.toULongLong()));
+            else if (a.kind == QLatin1String("due"))       line = a.to.isEmpty() ? text("label.listActDueCleared").arg(who)
+                                                                 : text("label.listActDue").arg(who, a.to);
+            else if (a.kind == QLatin1String("label"))     line = text("label.listActLabel").arg(who);
+            else if (a.kind == QLatin1String("checked"))   line = text("label.listActChecked").arg(who);
+            else if (a.kind == QLatin1String("unchecked")) line = text("label.listActUnchecked").arg(who);
+            else                                           line = text("label.listActEdited").arg(who);
+            d.activity << (when.isEmpty() ? line : line + QStringLiteral(" · ") + when);
+        }
+
+        panel_->setData(d);
+        page_->setSidePanel(panel_);
+        return;
+    }
+
+    // Nothing open: the list's columns and labels, and who sets them.
+    summary_->clear();
+    QVBoxLayout* columnsSection = summary_->addSection(text("label.listColumnsHeading"));
+    QStringList names;
+    for (const auto& c : columns()) {
+        int count = 0;
+        for (const Item& item : std::as_const(items_)) count += item.info.column == c.id ? 1 : 0;
+        names << QStringLiteral("%1 · %2").arg(c.name).arg(count);
+    }
+    columnsSection->addWidget(plainLabel(names.join(QLatin1Char('\n')), "sidePanelText", summary_));
+
+    QVBoxLayout* labelsSection = summary_->addSection(text("label.listLabelsHeading"));
+    QStringList labelNames;
+    for (const auto& l : settings_.labels) labelNames << l.name;
+    labelsSection->addWidget(plainLabel(labelNames.isEmpty() ? text("label.listNoLabels") : labelNames.join(QStringLiteral(" · ")),
+                                        labelNames.isEmpty() ? "sidePanelMuted" : "sidePanelText", summary_));
+    if (session_->canIn(channel, model::ManageChannels)) {
+        auto* edit = new QPushButton(text("button.listEditSettings"), summary_);
+        edit->setObjectName(QStringLiteral("sidePanelLink"));
+        edit->setCursor(Qt::PointingHandCursor);
+        connect(edit, &QPushButton::clicked, this, &ListController::editSettings);
+        labelsSection->addWidget(edit, 0, Qt::AlignLeft);
+    }
+    labelsSection->addWidget(plainLabel(text("label.listPickHint"), "sidePanelMuted", summary_));
+    page_->setSidePanel(summary_);
+}
+
+// --- Acting ----------------------------------------------------------------------
+
+void ListController::openItem(const QString& itemId) {
+    if (!page_ || !listOpen()) return;
+
+    if (itemId != open_) {
+        open_ = itemId;
+        openText_ = lists::ItemText{};
+        openActivity_.clear();
+        openLoaded_ = false;
+    }
+    page_->listView()->setOpenItem(open_);
+    refreshPanel();
+    if (!open_.isEmpty()) send(MAGIC_LIST_ITEM, QJsonObject{ {"itemId", open_} });
+}
+
+void ListController::newItem(const QString& columnId) {
+    if (!page_ || !listOpen() || !session_->canIn(session_->currentChannelId(), model::CreateListItems)) return;
+
+    ListItemDialog::Choices choices;
+    for (const auto& c : columns()) choices.columns.append({ c.id, c.name });
+    for (const auto& l : settings_.labels) choices.labels.append({ l.id, l.name });
+    choices.members = members();
+    ListItemDialog::Values start;
+    start.column = columnId.isEmpty() ? columnIds_.value(0) : columnId;
+
+    auto* dialog = new ListItemDialog(choices, start, false);
+    const QString channel = channel_;
+    connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
+        if (channel != channel_) return;
+        const ListItemDialog::Values v = dialog->values();
+
+        lists::ItemText words;
+        words.body = v.body;
+        words.checklist = v.checklist;
+        QJsonArray checks;
+        for (bool c : v.checks) checks.append(c);
+
+        QJsonObject request{ {"channelId", channel}, {"column", v.column}, {"title", seal(v.title)},
+                             {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
+                             {"checks", checks} };
+        if (!v.label.isEmpty()) request["label"] = v.label;
+        if (v.assignee != 0) {
+            request["assignee"] = QString::number(v.assignee);
+            if (v.assignee == static_cast<quint64>(session_->user().userId())) selfAssigned_ << QString();
+        }
+        if (!v.due.isEmpty()) request["due"] = v.due;
+        send(MAGIC_LIST_CREATE, request);
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void ListController::editItem() {
+    const auto it = items_.constFind(open_);
+    if (!page_ || it == items_.constEnd() || !mayChange(it->info) || !openLoaded_) return;
+
+    ListItemDialog::Choices choices;
+    for (const auto& c : columns()) choices.columns.append({ c.id, c.name });
+    for (const auto& l : settings_.labels) choices.labels.append({ l.id, l.name });
+    choices.members = members();
+    ListItemDialog::Values start;
+    start.title = it->title;
+    start.body = openText_.body;
+    start.checklist = openText_.checklist;
+    start.checks = it->info.checks;
+    start.column = it->info.column;
+    start.label = it->info.label;
+    start.assignee = it->info.assignee;
+    start.due = it->info.due;
+
+    auto* dialog = new ListItemDialog(choices, start, true);
+    const QString id = open_;
+    connect(dialog, &QDialog::accepted, this, [this, dialog, id, start] {
+        if (!items_.contains(id)) return;
+        const ListItemDialog::Values v = dialog->values();
+
+        lists::ItemText words;
+        words.body = v.body;
+        words.checklist = v.checklist;
+        QJsonArray checks;
+        for (bool c : v.checks) checks.append(c);
+
+        // Everything it says, and only the fields that changed.
+        QJsonObject request{ {"itemId", id}, {"title", seal(v.title)}, {"threadName", v.title.left(model::kThreadNameMax)},
+                             {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
+                             {"checks", checks} };
+        if (v.label != start.label) request["label"] = v.label;
+        if (v.assignee != start.assignee) {
+            request["assignee"] = QString::number(v.assignee);
+            if (v.assignee == static_cast<quint64>(session_->user().userId())) selfAssigned_ << id;
+        }
+        if (v.due != start.due) request["due"] = v.due;
+        send(MAGIC_LIST_EDIT, request);
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void ListController::editSettings() {
+    if (!page_ || !listOpen() || !session_->canIn(session_->currentChannelId(), model::ManageChannels)) return;
+
+    // What it has: its own, or the four it started with, named in this language.
+    lists::SettingsText current = settings_;
+    current.columns = columns();
+
+    auto* dialog = new ListSettingsDialog(current);
+    const QString channel = channel_;
+    connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
+        if (channel != channel_) return;
+        const lists::SettingsText next = dialog->settings();
+        if (next.columns.isEmpty()) return;
+
+        QStringList columnIds, labelIds;
+        for (const auto& c : next.columns) columnIds << c.id;
+        for (const auto& l : next.labels) labelIds << l.id;
+        const QString sealed = seal(QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact)));
+        if (sealed.size() > lists::kMaxSealedSettingsChars) {
+            prompts_->warn(text("messageBox.listFailed.title"), text("label.listSettingsTooLong"));
+            return;
+        }
+        send(MAGIC_LIST_SETTINGS_SAVE, QJsonObject{ {"channelId", channel}, {"content", sealed},
+                                                     {"columnIds", QJsonArray::fromStringList(columnIds)},
+                                                     {"labelIds", QJsonArray::fromStringList(labelIds)} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void ListController::openComments() {
+    const auto it = items_.constFind(open_);
+    if (it == items_.constEnd()) return;
+
+    // One it has opens; the first is made, named for it.
+    if (it->info.threadId != 0) {
+        threadController_->open(QString::number(it->info.threadId));
+        return;
+    }
+    const QString name = (it->title.isEmpty() ? text("label.listUntitled") : it->title).left(model::kThreadNameMax);
+    send(MAGIC_LIST_THREAD, QJsonObject{ {"itemId", open_}, {"name", name} });
+}
+
+// --- Helpers ---------------------------------------------------------------------
+
+bool ListController::mayChange(const lists::ItemInfo& item) const {
+    const quint64 channel = session_->currentChannelId();
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    if (session_->canIn(channel, model::ManageListItems)) return true;
+
+    const bool own = item.createdBy == me || item.assignee == me;
+    return own && (session_->canIn(channel, model::CreateListItems) || session_->canIn(channel, model::SendMessages));
+}
+
+QString ListController::seal(const QString& plain) const {
+    if (!messageController_->hasChannelKey(channel_)) return {};
+    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel_)).msgEncrypt(plain.toStdString()));
+}
+
+QString ListController::unseal(const QString& sealed) const {
+    if (sealed.isEmpty() || !messageController_->hasChannelKey(channel_)) return {};
+    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel_)).msgDecrypt(sealed.toStdString()));
+}
+
+QString ListController::nameOf(quint64 userId) const {
+    if (userId == 0) return {};
+    const QString name = uiController_->getMessageModel()->nameForUserId(userId);
+    return name.isEmpty() ? text("label.listSomeone") : name;
+}
+
+void ListController::send(quint32 magic, const QJsonObject& request) {
+    if (!socketManager_->isConnected()) return;
+    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+}
+
+}

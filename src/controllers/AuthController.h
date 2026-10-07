@@ -11,6 +11,7 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QMainWindow>
 
@@ -147,8 +148,13 @@ private slots:
     void confirmRememberedLogin();
 
 private:
-    /** @brief The wait from confirming a registration or a login until it is through; made on first use. */
-    BusyOverlay* waiting_ = nullptr;
+    /**
+     * @brief The wait from confirming a registration or a login until it is through; made on first use.
+     *
+     * Held weakly: it is the login page's child, and goes with it when the
+     * window closes, before the connection's last word reaches stopWaiting().
+     */
+    QPointer<BusyOverlay> waiting_;
 
     /** @brief Shows that wait, saying @p label, once the connection has been asked for. */
     void startWaiting(const QString& label);

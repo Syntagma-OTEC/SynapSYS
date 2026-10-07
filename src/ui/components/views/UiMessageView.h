@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "src/model/ChannelType.h"
+
 #include <QListView>
 
 class NewMessagesBar;
@@ -30,6 +32,12 @@ class UiMessageView : public QListView {
     Q_OBJECT
 public:
     /**
+     * @brief Reads from the top, as a page does, rather than holding a short list against the bottom
+     *        as a conversation does: a forum post with its replies.
+     */
+    void setTopAligned(bool top);
+
+    /**
      * @brief Builds the view, scrolling by the pixel and held to the bottom.
      * @param parent Parent widget.
      */
@@ -42,8 +50,10 @@ public:
      * a message that has older ones above it still to come.
      *
      * @param channelName Its name; empty for a conversation or no channel, which have none.
+     * @param type Its kind, whose glyph the welcome shows.
      */
-    void setChannelName(const QString& channelName);
+    void setChannelName(const QString& channelName,
+                        synapsys::model::ChannelType type = synapsys::model::ChannelType::Text);
 
     /** @brief The channel's oldest message is in the list, or it has none: the welcome shows. */
     void historyStartReached();
@@ -123,8 +133,15 @@ private:
     /** @brief Set while the margin above a short list changes, which lays the list out again. */
     bool adjustingMargin_ = false;
 
+    /** @brief Set while the list lays itself out; a resize that comes of it waits until that is over. */
+    bool layingOut_ = false;
+
+    /** @brief See setTopAligned(). */
+    bool topAligned_ = false;
+
     /** @brief See setChannelName(). */
     QString channelName_;
+    synapsys::model::ChannelType channelType_ = synapsys::model::ChannelType::Text;
 
     /** @brief See historyStartReached(). */
     bool startReached_ = false;
@@ -143,6 +160,12 @@ private:
 
     /** @brief Space under the newest message, and under the bar while there is one. */
     int bottomGap() const;
+
+    /**
+     * @return Room on the right for the scroll bar while it is hidden, so the messages are
+     * as wide with it as without it.
+     */
+    int scrollGutter() const;
 
     /** @brief Puts the bar back to the present along the bottom of the list. */
     void placePresentBar();

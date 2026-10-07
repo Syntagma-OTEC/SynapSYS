@@ -1,11 +1,12 @@
 #include "UiController.h"
+#include "src/model/Card.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/RevealInFolder.h"
-#include "src/ui/components/dialogs/VideoPlayerDialog.h"
+#include "src/controllers/InlineVideo.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/network/GifFavorites.h"
 #include "src/utils/AvatarCache.h"
@@ -32,6 +33,7 @@
 #include "src/ui/pages/server/RolesSection.h"
 #include <QCheckBox>
 #include <QClipboard>
+#include <QCursor>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QDesktopServices>
@@ -50,6 +52,25 @@
 #include "src/theme/WallpaperSurface.h"
 
 using synapsys::controller::UiController;
+
+namespace {
+    /**
+     * @brief Points the list's hover at the message under @p pos: none over the
+     * welcome or a day's line, which share the row of the message under them.
+     */
+    void hoverAt(QListView* view, const QPoint& pos) {
+        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+        QModelIndex under = view->indexAt(pos);
+        if (under.isValid() && !delegate->isOnMessage(view->visualRect(under), under, pos)) under = QModelIndex();
+
+        const QModelIndex previous = delegate->hoveredIndex();
+        if (under == previous) return;
+
+        delegate->setHoveredIndex(under);
+        if (previous.isValid()) view->viewport()->update(view->visualRect(previous));
+        if (under.isValid()) view->viewport()->update(view->visualRect(under));
+    }
+}
 using synapsys::theme::ThemeInfo;
 using synapsys::i18n::LanguageInfo;
 
@@ -64,57 +85,68 @@ UiController::~UiController() {
     delete messageModel;
 }
 
-void UiController::setupUiComponents() {
-    auto msgDelegate = new UiMessageDelegate(this);
+void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
+                                   std::function<quint64()> channel, bool main) {
+    lists_.append({ view, model, composer, std::move(channel), main, {} });
+    auto msgDelegate = new UiMessageDelegate(view);
 
-    messageModel = new UiMessageModel(this);
-    ui->listMessages->setModel(messageModel);
-    ui->listMessages->setItemDelegate(msgDelegate);
+    view->setModel(model);
+    view->setItemDelegate(msgDelegate);
+
     // AvatarCache decodes off the paint thread and finishes later, so a changed
     // avatar needs this to repaint rather than waiting for an unrelated event.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady,
-        ui->listMessages, [this](const QString&) {
-            ui->listMessages->viewport()->update();
+        view, [view](const QString&) {
+            view->viewport()->update();
     });
+
     // An animated avatar moves while it is on screen.
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced,
-            ui->listMessages->viewport(), qOverload<>(&QWidget::update));
-    ui->listMessages->setMouseTracking(true);
-    ui->listMessages->viewport()->setMouseTracking(true);
-    ui->listMessages->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    ui->listMessages->setSelectionMode(QAbstractItemView::NoSelection);
-    ui->listMessages->viewport()->installEventFilter(this);
-    ui->listMessages->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(ui->listMessages, &QListView::customContextMenuRequested,
-            this, &UiController::onMessageContextMenu);
+            view->viewport(), qOverload<>(&QWidget::update));
 
-    connect(ui->listMessages, &QListView::entered,
-    this, [this](const QModelIndex& index) {
-        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
-        const QModelIndex previous = delegate->hoveredIndex();
-        delegate->setHoveredIndex(index);
+    view->setMouseTracking(true);
+    view->viewport()->setMouseTracking(true);
+    view->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    view->setSelectionMode(QAbstractItemView::NoSelection);
+    view->viewport()->installEventFilter(this);
+    view->setContextMenuPolicy(Qt::CustomContextMenu);
 
-        if (previous.isValid())
-            ui->listMessages->viewport()->update(ui->listMessages->visualRect(previous));
-        if (index.isValid())
-            ui->listMessages->viewport()->update(ui->listMessages->visualRect(index));
+    connect(view, &QListView::customContextMenuRequested,
+            this, [this, view](const QPoint& pos) { onMessageContextMenu(view, pos); });
+
+    // Where the pointer is, not just which row: the row's welcome and day line are not the message.
+    connect(view, &QListView::entered, view, [view](const QModelIndex&) {
+        hoverAt(view, view->viewport()->mapFromGlobal(QCursor::pos()));
     });
 
-    connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
+    // Choosing messages to delete or move together is the channel's list's alone.
+    if (main) connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
+
+    // The hover bar's thread button: the message's thread, or one started from it, as its menu has them.
+    connect(msgDelegate, &UiMessageDelegate::threadRequested, this, [this](const QModelIndex& index) {
+        const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
+        if (!thread.isEmpty()) emit threadOpenRequested(thread);
+        else emit threadCreateRequested(index);
+    });
+
+    // The channel's composer opens the emoji picker from setupUiComponents(); any other from here.
+    if (!main && composer) connect(composer, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
     connect(msgDelegate, &UiMessageDelegate::linkActivated, this, &UiController::openMessageLink);
     connect(msgDelegate, &UiMessageDelegate::gifStarToggled, this, [this](const QModelIndex& index, int image) {
         const auto images = index.data(UiMessageModel::AttachmentsRole)
                                 .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
         if (image >= 0 && image < images.size()) toggleGifFavorite(images[image]);
     });
+
     // Stars drawn on GIFs in messages follow the favourites, wherever they change.
     connect(&synapsys::network::GifFavorites::instance(), &synapsys::network::GifFavorites::changed,
-            ui->listMessages, [this] { ui->listMessages->viewport()->update(); });
+            view, [view] { view->viewport()->update(); });
 
     connect(msgDelegate, &UiMessageDelegate::imageActivated, this, [this](const QModelIndex& index, int image) {
         const auto images = index.data(UiMessageModel::AttachmentsRole)
                                 .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
         if (image < 0 || image >= images.size()) return;
+
         // Over the whole window, the viewer showing its own title.
         synapsys::ui::OverlayOptions options;
         options.fill = true;
@@ -124,35 +156,52 @@ void UiController::setupUiComponents() {
 
     // Images arrive and animations advance off the paint path; one repaint
     // per frame at most, however many of them changed in it.
-    auto* imageRepaint = new QTimer(this);
+    auto* imageRepaint = new QTimer(view);
     imageRepaint->setSingleShot(true);
     imageRepaint->setInterval(33);
-    connect(imageRepaint, &QTimer::timeout, ui->listMessages, [this] { ui->listMessages->viewport()->update(); });
+    connect(imageRepaint, &QTimer::timeout, view, [view] { view->viewport()->update(); });
     connect(&synapsys::utils::AttachmentImages::instance(), &synapsys::utils::AttachmentImages::changed,
             imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
     connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::changed,
             imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
+
     // The server's emoji and stickers too; a new list can change how tall a message is.
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::framesAdvanced,
             imageRepaint, [imageRepaint] { if (!imageRepaint->isActive()) imageRepaint->start(); });
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::changed,
-            ui->listMessages, [this] { ui->listMessages->doItemsLayout(); ui->listMessages->viewport()->update(); });
+            view, [view] { view->doItemsLayout(); view->viewport()->update(); });
 
     // A file's card: saved where the user says, shown in its folder once it
-    // is there, never opened; a video plays in its own window.
+    // is there, never opened; a video plays in its card.
     connect(msgDelegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
         emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(),
                                  !index.data(UiMessageModel::PinnedRole).toBool());
     });
     connect(msgDelegate, &UiMessageDelegate::fileSaveRequested, this, &UiController::saveFileAttachment);
-    connect(msgDelegate, &UiMessageDelegate::fileShowRequested, this, [this](const QModelIndex& index, int i) {
+    connect(msgDelegate, &UiMessageDelegate::fileShowRequested, this, [msgDelegate](const QModelIndex& index, int i) {
         const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
         if (i < 0 || i >= files.size()) return;
-        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
-        const QString path = synapsys::utils::AttachmentFiles::instance().statusFor(files[i], delegate->isDmContext()).savedPath;
+
+        const QString path = synapsys::utils::AttachmentFiles::instance().statusFor(files[i], msgDelegate->isDmContext()).savedPath;
         if (!path.isEmpty()) synapsys::utils::revealInFolder(path);
     });
     connect(msgDelegate, &UiMessageDelegate::videoPlayRequested, this, &UiController::playVideoAttachment);
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, view, [view] {
+        view->viewport()->update();
+    });
+}
+
+const UiController::MessageList* UiController::listFor(const QObject* viewOrModel) const {
+    for (const MessageList& list : lists_)
+        if (list.view == viewOrModel || list.model == viewOrModel) return &list;
+    return nullptr;
+}
+
+void UiController::setupUiComponents() {
+    messageModel = new UiMessageModel(this);
+    bindMessageList(ui->listMessages, messageModel, ui->inputMessage,
+                    [this] { return session_ ? session_->currentChannelId() : quint64(0); }, true);
+
     connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::saveFailed, this, [this](const QString&) {
         synapsys::ui::showNotice(mainWindow, QMessageBox::Warning,
                                  QCoreApplication::translate("UiController", "messageBox.saveFileFailed.title"),
@@ -193,14 +242,12 @@ void UiController::setupUiComponents() {
     // An optional wallpaper behind the chat, and hand-painted colours that
     // follow the theme (and the panels' opacity) whenever either changes.
     new synapsys::theme::WallpaperSurface(chatPage_, this);
-    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
-        ui->listMessages->viewport()->update();
-    });
 
     stackedWidget->addWidget(loginPage_);
     stackedWidget->addWidget(chatPage_);
 
     stackedWidget->setCurrentWidget(loginPage_);
+
     // After the two pages it switches between, so it is gone before any page it opens.
     pages_ = new synapsys::ui::PageStack(stackedWidget);
 
@@ -218,7 +265,9 @@ void UiController::setupUiComponents() {
     } else {
         connect(loginUi_->chkAutoLogin, &QCheckBox::clicked, this, [this](bool checked) {
             if (!checked || synapsys::utils::CredentialStore::available()) return;
+
             loginUi_->chkAutoLogin->setChecked(false);
+
             // Not the login's: there is none yet.
             synapsys::ui::OverlayOptions options;
             options.scope = synapsys::ui::Scope::App;
@@ -227,6 +276,7 @@ void UiController::setupUiComponents() {
                 QCoreApplication::translate("UiController", "messageBox.autoLoginUnavailable.body"), options);
         });
     }
+
     auto* edit = qobject_cast<DynQTextEdit*>(ui->inputMessage);
     Q_ASSERT(edit);
 
@@ -241,9 +291,11 @@ void UiController::setupUiComponents() {
 
 void UiController::setSession(session::ClientSession* session) {
     session_ = session;
+
     connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::userChanged, selfPanel_, &SelfPanel::setUser);
+
     // What the account shows of itself, at the foot of the column, and the way to change it.
     connect(session_, &session::ClientSession::presenceChanged, this, [this] {
         selfPanel_->setPresence(session_->shownPresence());
@@ -253,14 +305,17 @@ void UiController::setSession(session::ClientSession* session) {
         PresenceMenu::popUp(selfPanel_, at, session_->presenceChoice(),
                             [this](model::Presence p) { emit presenceChosen(p); });
     });
+
     // The open channel is marked in the list; a conversation, or none, marks nothing.
     connect(session_, &session::ClientSession::currentChannelChanged,
             ui->channelTree, &ChannelTreeView::setActiveChannelId);
     connect(session_, &session::ClientSession::cleared, this, [this] { ui->channelTree->setActiveChannelId(0); });
+
     // Opening a conversation from anywhere, a member's card included, brings its list up.
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this](const QString& peer) {
         if (!peer.isEmpty()) sidebarSwitch_->setPage(SidebarSwitch::Page::Messages);
     });
+
     // And a channel, from a link or the quick switcher, brings up the channels.
     connect(session_, &session::ClientSession::currentChannelChanged, this, [this](quint64 channelId) {
         if (channelId != 0) sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
@@ -274,11 +329,13 @@ MemberCard* UiController::memberCard() {
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
         connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
     }
+
     return memberCard_;
 }
 
 void UiController::showOwnCard(const QRect& anchor) {
     if (!session_ || !session_->isAuthenticated()) return;
+
     const User& me = session_->user();
     MemberCard::Info info;
     info.userId       = static_cast<quint64>(me.userId());
@@ -290,11 +347,13 @@ void UiController::showOwnCard(const QRect& anchor) {
     info.roles        = me.roles();
     info.createdAt    = me.createdAt();
     info.mark         = PresenceMenu::markFor(session_->shownPresence());
+
     memberCard()->showFor(info, anchor, MemberCard::Placement::Above);
 }
 
 void UiController::updateAdminAccess() {
     using namespace model;
+
     // The same permissions the server settings page lists its sections by.
     const bool in = session_ && session_->isAuthenticated();
     const bool any = in && (session_->can(ManageChannels) || session_->can(ManagePermissions)
@@ -320,11 +379,13 @@ void UiController::followServerIdentity(EmojiPicker* picker) {
 
 void UiController::openServerSettings() {
     if (pages_->raise(ServerSettingsPage::pageKey())) return;
+
     auto* page = new ServerSettingsPage(serverHeader_->name(), channelModel, adminUserModel, session_);
     if (!page->hasVisibleSection()) {
         delete page;
         return;
     }
+
     connect(page, &ServerSettingsPage::requestChannelUpdate, this, &UiController::requestChannelUpdate);
     connect(page, &ServerSettingsPage::requestRoleManage, this, &UiController::requestRoleManage);
     connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
@@ -335,6 +396,7 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestExpressionAdd, this, &UiController::requestExpressionAdd);
     connect(page, &ServerSettingsPage::requestExpressionRename, this, &UiController::requestExpressionRename);
     connect(page, &ServerSettingsPage::requestExpressionDelete, this, &UiController::requestExpressionDelete);
+
     page->expressions()->setUploaderNames([this](quint64 id) { return messageModel->nameForUserId(id); });
     serverSettings_ = page;
     pages_->open(page);
@@ -396,6 +458,7 @@ void UiController::onImagesStored() {
 
 void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {
     if (!session_) return;
+
     MemberCard::Info info;
     info.userId       = index.data(UsersTreeModel::UserIdRole).toULongLong();
     info.username     = index.data(UsersTreeModel::UsernameRole).toString();
@@ -408,6 +471,7 @@ void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRec
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     info.mark   = UsersTreeModel::markFor(status);
     info.banned = status == UsersTreeModel::UserStatus::Banned;
+
     memberCard()->showFor(info, rowRect);
 }
 
@@ -473,49 +537,84 @@ void UiController::handleEmojiButton(QWidget* anchor) {
 void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif) {
     const QByteArray file = synapsys::utils::AttachmentImages::instance().fileFor(gif);
     if (file.isEmpty()) return;
+
     auto& favorites = synapsys::network::GifFavorites::instance();
     const QString hash = synapsys::network::GifFavorites::hashOf(file);
     if (favorites.contains(hash)) favorites.remove(hash);
     else favorites.add(file, gif.name, QSize(gif.width, gif.height));
 }
 
-void UiController::onMessageContextMenu(const QPoint& pos) {
-    QModelIndex index = ui->listMessages->indexAt(pos);
+void UiController::setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend) {
+    for (MessageList& list : lists_)
+        if (list.view == view) list.extendMenu = std::move(extend);
+}
+
+void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) {
+    const MessageList* list = listFor(view);
+    if (!list) return;
+
+    QModelIndex index = view->indexAt(pos);
+    // Where the list's permissions come from: the open channel, or a thread's channel.
+    const quint64 channel = list->channel ? list->channel() : 0;
 
     QMenu menu;
 
     if (index.isValid()) {
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
-        // Other people's messages go only where the server lets this account manage them.
-        bool manages  = session_ && session_->canIn(session_->currentChannelId(), model::ManageMessages);
+        // Other people's messages go only where the server lets this account manage them;
+        // a post, where it may manage its kind of content.
+        const bool isItem = index.data(UiMessageModel::PostTitleRole).isValid();
+        const quint64 moderates = isItem && session_ ? model::managePermission(session_->channelType(channel)) : 0;
+        bool manages  = session_ && (moderates != 0 ? session_->canIn(channel, static_cast<model::Permission>(moderates))
+                                                    : session_->canIn(channel, model::ManageMessages));
         bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
         bool divider  = index.data(UiMessageModel::DividerRole).toBool();
         // A conversation's own events are this device's, and not anyone's to delete.
         const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
-        const bool inDm = session_ && !session_->currentDmPeerId().isEmpty();
+        const bool inDm = list->main && session_ && !session_->currentDmPeerId().isEmpty();
 
-        if (!deleted && !divider && ui->inputMessage->isEnabled())
+        if (!deleted && !divider && list->composer && list->composer->isEnabled() && list->composer->isVisible())
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.replyMessage.text"),
                 [=]{ emit replyMessageRequested(index); }
             );
 
         if (!deleted && !divider) {
-            const QPoint at = ui->listMessages->viewport()->mapToGlobal(pos);
+            const QPoint at = view->viewport()->mapToGlobal(pos);
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.addReaction.text"),
                 [=]{ emit reactionPickerRequested(index, QRect(at, QSize(1, 1))); }
             );
         }
 
-        if (!deleted && !divider && isOwn)
+        // A card's words stay as they were answered on; it can be closed, and a form's answers read.
+        const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
+        const bool post = index.data(UiMessageModel::PostTitleRole).isValid();
+        if (!deleted && !divider && isOwn && card.isEmpty() && !post)
             menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
                 [=]{ emit editMessageRequested(index); }
             );
 
-        // Both people in a conversation may pin; in a channel, those it allows.
-        const bool mayPin = inDm || (session_ && session_->canIn(session_->currentChannelId(), model::PinMessages));
+        // A post is changed in the dialog it was written in.
+        if (!deleted && isOwn && post)
+            menu.addAction(QCoreApplication::translate("UiController", "contextAction.editPost.text"),
+                           [=]{ emit postEditRequested(index); });
+
+        if (!card.isEmpty() && (isOwn || manages)) {
+            const bool poll = card["kind"].toString() == synapsys::model::cards::kPoll;
+            if (poll == false)
+                menu.addAction(QCoreApplication::translate("UiController", "contextAction.formAnswers.text"),
+                               [=]{ emit cardAnswersRequested(index); });
+            if (!synapsys::model::cards::isClosed(card["state"].toObject(), QDateTime::currentDateTimeUtc()))
+                menu.addAction(QCoreApplication::translate("UiController", poll ? "contextAction.closePoll.text"
+                                                                                 : "contextAction.closeForm.text"),
+                               [=]{ emit cardCloseRequested(index); });
+        }
+
+        // Both people in a conversation may pin; in a channel, those it allows. A
+        // thread's messages are not pinned: its channel's pins are the channel's.
+        const bool mayPin = list->main && (inDm || (session_ && session_->canIn(channel, model::PinMessages)));
         if (!deleted && !divider && mayPin) {
             const bool pinned = index.data(UiMessageModel::PinnedRole).toBool();
             menu.addAction(
@@ -531,9 +630,23 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 [=]{ emit deleteMessageRequested(index); }
             );
 
+        // A conversation branching off it, in a channel's own list: opened if
+        // there is one, started if there may be.
+        const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
+        const bool notice = !index.data(UiMessageModel::NoticeTargetRole).toString().isEmpty();
+        if (list->main && !inDm && !deleted && !divider && !notice && channel != 0) {
+            if (!thread.isEmpty())
+                menu.addAction(QCoreApplication::translate("UiController", "contextAction.openThread.text"),
+                               [=]{ emit threadOpenRequested(thread); });
+            else if (session_ && session_->canIn(channel, model::SendMessages)
+                     && model::holdsMessages(session_->channelType(channel)))
+                menu.addAction(QCoreApplication::translate("UiController", "contextAction.createThread.text"),
+                               [=]{ emit threadCreateRequested(index); });
+        }
+
         // Right-clicked on one of its images: that image's own actions first.
-        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
-        const int image = delegate->imageAt(ui->listMessages->visualRect(index), index, pos);
+        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+        const int image = delegate->imageAt(view->visualRect(index), index, pos);
         if (image >= 0) {
             const auto images = index.data(UiMessageModel::AttachmentsRole)
                                     .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
@@ -543,8 +656,10 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
                 [this, attachment] { ImageViewerDialog::saveAs(attachment, mainWindow); });
             QAction* copy = menu.addAction(QCoreApplication::translate("UiController", "contextAction.copyImage.text"),
                 [attachment] { ImageViewerDialog::copy(attachment); });
+
             save->setEnabled(here);
             copy->setEnabled(here);
+
             // A GIF someone sent can be kept, the same as one found in the picker.
             if (attachment.type == QLatin1String("gif")) {
                 auto& favorites = synapsys::network::GifFavorites::instance();
@@ -560,6 +675,8 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
             menu.addSeparator();
         }
 
+        if (list->extendMenu && !deleted && !divider) list->extendMenu(menu, index);
+
         if (manages) {
             menu.addSeparator();
             QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
@@ -570,7 +687,7 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
         }
     }
 
-    const bool manages = session_ && session_->canIn(session_->currentChannelId(), model::ManageMessages);
+    const bool manages = session_ && session_->canIn(channel, model::ManageMessages);
     if (manages) {
         menu.addSeparator();
         menu.addAction(bulkModeActive_
@@ -595,13 +712,17 @@ void UiController::onMessageContextMenu(const QPoint& pos) {
     }
 
     if (!menu.isEmpty())
-        menu.exec(ui->listMessages->viewport()->mapToGlobal(pos));
+        menu.exec(view->viewport()->mapToGlobal(pos));
 }
 
 void UiController::saveFileAttachment(const QModelIndex& index, int fileIndex) {
     const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
     if (fileIndex < 0 || fileIndex >= files.size()) return;
-    auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+
+    const MessageList* list = listFor(index.model());
+    if (!list) return;
+
+    auto* delegate = static_cast<UiMessageDelegate*>(list->view->itemDelegate());
     SaveAttachment::ask(mainWindow, files[fileIndex], delegate->isDmContext());
 }
 
@@ -609,16 +730,27 @@ void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) 
     const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
     const auto posters = index.data(UiMessageModel::PostersRole).value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
     if (fileIndex < 0 || fileIndex >= files.size()) return;
-    auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
-    auto* player = new VideoPlayerDialog(files[fileIndex],
-                                         fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
-                                         delegate->isDmContext(), mainWindow);
-    player->show();
+
+    const MessageList* list = listFor(index.model());
+    if (!list) return;
+
+    auto* delegate = static_cast<UiMessageDelegate*>(list->view->itemDelegate());
+
+    // Right where it is, in its card; one at a time.
+    if (!inlineVideo_) inlineVideo_ = new InlineVideo(mainWindow, this);
+    inlineVideo_->play(list->view, index, fileIndex, files[fileIndex],
+                       fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
+                       delegate->isDmContext());
 }
 
 void UiController::setBulkSelectModeActive(bool active) {
     bulkModeActive_ = active;
+
+    // Choosing messages is no time for a video in a card.
+    if (active && inlineVideo_) inlineVideo_->stop();
+
     bulkSelectedIds_.clear();
+
     auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
     delegate->setBulkModeActive(active);
     delegate->setCheckedIds(&bulkSelectedIds_);
@@ -638,6 +770,7 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
                 return;
             }
         }
+
         synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
             QCoreApplication::translate("UiController", "messageBox.channelGone.title"),
             QCoreApplication::translate("UiController", "messageBox.channelGone.body"));
@@ -669,7 +802,9 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
             if ((name == QLatin1String("subject") || name == QLatin1String("body")) && !kept.hasQueryItem(name))
                 kept.addQueryItem(name, value);
         }
+
         mail.setQuery(kept.isEmpty() ? QString() : kept.toString(QUrl::FullyEncoded), QUrl::StrictMode);
+
         synapsys::ui::askToConfirm(mainWindow,
             QCoreApplication::translate("UiController", "messageBox.openLink.title"),
             QCoreApplication::translate("UiController", "messageBox.openMailLink.body").arg(mail.toDisplayString()),
@@ -692,22 +827,29 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
 }
 
 bool UiController::eventFilter(QObject* obj, QEvent* event) {
-    if (obj == ui->listMessages->viewport()) {
-        auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+    UiMessageView* view = nullptr;
+    for (const MessageList& list : std::as_const(lists_))
+        if (list.view && obj == list.view->viewport()) view = list.view;
+
+    if (view) {
+        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
 
         // The hover actions light up individually, which needs the pointer's
         // position and not just which row it is over.
         if (event->type() == QEvent::MouseMove) {
-            const QModelIndex hovered = delegate->hoveredIndex();
             const QPoint pos = static_cast<QMouseEvent*>(event)->pos();
             delegate->setHoveredPos(pos);
 
-            const QModelIndex under = ui->listMessages->indexAt(pos);
+            // Within a row too: from its welcome down onto its message, and back.
+            hoverAt(view, pos);
+            const QModelIndex hovered = delegate->hoveredIndex();
+
+            const QModelIndex under = view->indexAt(pos);
             const bool clickable = under.isValid()
-                && delegate->isClickableAt(ui->listMessages->visualRect(under), under, pos);
-            ui->listMessages->viewport()->setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
+                && delegate->isClickableAt(view->visualRect(under), under, pos);
+            view->viewport()->setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
             if (hovered.isValid())
-                ui->listMessages->viewport()->update(ui->listMessages->visualRect(hovered));
+                view->viewport()->update(view->visualRect(hovered));
         }
 
         if (event->type() == QEvent::Leave) {
@@ -721,7 +863,7 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
             // Repaint just the row that lost hover: a full viewport update would repaint
             // every visible row for a change to one.
             if (prev.isValid())
-                ui->listMessages->viewport()->update(ui->listMessages->visualRect(prev));
+                view->viewport()->update(view->visualRect(prev));
         }
     }
     return QObject::eventFilter(obj, event);
@@ -730,6 +872,7 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
 void UiController::onBulkCheckToggled(const QModelIndex& index) {
     QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
     if (msgId.isEmpty()) return;
+
     if (bulkSelectedIds_.contains(msgId)) bulkSelectedIds_.remove(msgId);
     else bulkSelectedIds_.insert(msgId);
     ui->listMessages->viewport()->update(ui->listMessages->visualRect(index));
@@ -741,13 +884,16 @@ void UiController::askForTargetChannel(std::function<void(const QString&)> onCho
     QStringList names;
     QStringList ids;
     QSet<QString> taken;
+
     for (int cat = 0; cat < channelModel->rowCount(); ++cat) {
         QStandardItem* category = channelModel->item(cat);
         for (int row = 0; row < category->rowCount(); ++row) {
             QStandardItem* chItem = category->child(row);
             QString idStr = chItem->data(PersistentIdRole).toString();
             if (idStr.isEmpty() || idStr.startsWith("temp-")) continue;
+
             const QString label = category->text() + " / " + chItem->text();
+
             // The same words twice would leave the user guessing which is which.
             QString shown = label;
             for (int n = 2; taken.contains(shown); ++n) shown = label + QStringLiteral(" (%1)").arg(n);

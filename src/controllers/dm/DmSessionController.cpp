@@ -62,6 +62,7 @@ void DmSessionController::restoreConversations() {
             qWarning() << "DM: not restoring the conversation with" << peer << "-" << e.what();
             continue;
         }
+
         emit conversationUpsertRequested(peer, usernameForUserId(peer), DmConversationsModel::SessionState::Active, ephemeral);
         refreshVerifiedBadge(peer);
     }
@@ -121,10 +122,11 @@ void DmSessionController::showSafetyNumber(const QString& userId) {
         network::DmPeerIdentityStore::setVerified(accountId, userId, session_->dmMasterKey(), dialog->verified());
         emit conversationVerifiedChanged(userId, dialog->verified());
     });
+
     ui::Overlay::open(dialog, ui_->dmConversationsView);
 }
 
-    void DmSessionController::refreshVerifiedBadge(const QString& userId) {
+void DmSessionController::refreshVerifiedBadge(const QString& userId) {
     const QString accountId = session_->dmAccountId();
     const QByteArray masterKey = session_->dmMasterKey();
     if (accountId.isEmpty() || masterKey.isEmpty()) return;
@@ -143,6 +145,7 @@ QString DmSessionController::usernameForUserId(const QString& userId) const {
                 return userItem->data(UsersTreeModel::UsernameRole).toString();
         }
     }
+
     return userId;
 }
 
@@ -176,7 +179,7 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
     socketManager_->requestPrekeyBundle(targetUserId);
 }
 
-    bool DmSessionController::trustPeerIdentity(const QString& userId,
+bool DmSessionController::trustPeerIdentity(const QString& userId,
                                             const QByteArray& dhPublicKey,
                                             const QByteArray& signPublicKey)
 {
@@ -211,6 +214,7 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
             if (!goOn) return false;
             if (session_->dmAccountId() != accountId || session_->dmMasterKey() != masterKey) return false;
         }
+
         network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey, name);
         qInfo() << "Pinned DM identity for" << userId
                 << "- safety number"
@@ -235,6 +239,7 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
         qWarning() << "DM identity change rejected for" << userId << "- no key agreed.";
         return false;
     }
+
     // The question waited for the user, and everything went on meanwhile:
     // the login may have ended, or another account opened its vault.
     if (session_->dmAccountId() != accountId || session_->dmMasterKey() != masterKey) {
@@ -303,6 +308,7 @@ void DmSessionController::onPrekeyBundleReceived(
 
 void DmSessionController::onPrekeyBundleFailed(const QString& userId, const QString& error) {
     if (!session_->hasPendingOutgoingDmMode(userId)) return;
+
     session_->clearPendingOutgoingDmMode(userId);
     qWarning() << "Prekey bundle fetch failed for" << userId << ":" << error;
     emit conversationRemoved(userId);
@@ -325,6 +331,7 @@ void DmSessionController::onDmRequestReceived(
         socketManager_->sendDmRequestReject(fromUserId);
         return;
     }
+
     pendingIncomingDmRequests_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral };
     const QString accountId = session_->dmAccountId();
 
@@ -401,6 +408,7 @@ void DmSessionController::onDmIdentityReceived(
             pendingIncomingDmRequests_.remove(userId);
         return;
     }
+
     // Gone, or replaced by a newer one, while the question was up.
     if (!pendingIncomingDmRequests_.contains(userId)
         || pendingIncomingDmRequests_.value(userId).ephemeralPublicKey != requestKey) {
@@ -506,6 +514,7 @@ void DmSessionController::onDmSessionEndNoticed(const QString& fromUserId) {
 
 void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
     if (!DmSessionStore::exists(session_->dmAccountId(), fromUserId)) return;
+
     DmSessionStore::remove(session_->dmAccountId(), fromUserId);
     emit conversationRemoved(fromUserId);
 

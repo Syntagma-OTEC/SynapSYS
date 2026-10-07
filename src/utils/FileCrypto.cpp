@@ -65,9 +65,11 @@ qint64 FileCrypto::sealedSize(qint64 plainSize) {
 qint64 FileCrypto::plainSize(qint64 sealedSize) {
     const qint64 body = sealedSize - kPrefixBytes;
     if (body < kTagBytes) return -1;
+
     const qint64 full = body / kSealedSegment;
     const qint64 rest = body % kSealedSegment;
     if (rest == 0) return full * kSegmentBytes;
+
     // A short last segment still carries its tag; an empty one only ever
     // stands for an empty file, so anything else is not a blob seal() made.
     if (rest < kTagBytes || (rest == kTagBytes && full > 0)) return -1;
@@ -77,10 +79,12 @@ qint64 FileCrypto::plainSize(qint64 sealedSize) {
 bool FileCrypto::openSegment(const QByteArray& sealed, const QByteArray& prefix, quint64 index, bool last,
                              const QByteArray& key, QByteArray& plain) {
     if (sealed.size() < kTagBytes || prefix.size() != kPrefixBytes || key.size() != kKeyBytes) return false;
+
     unsigned char nonce[crypto_aead_xchacha20poly1305_ietf_NPUBBYTES];
     unsigned char ad[17];
     nonceFor(prefix, index, nonce);
     adFor(last, ad);
+
     plain.resize(sealed.size() - kTagBytes);
     unsigned long long length = 0;
     const int rc = crypto_aead_xchacha20poly1305_ietf_decrypt(
@@ -92,6 +96,7 @@ bool FileCrypto::openSegment(const QByteArray& sealed, const QByteArray& prefix,
         plain.clear();
         return false;
     }
+
     plain.resize(static_cast<qsizetype>(length));
     return true;
 }
@@ -113,8 +118,10 @@ bool FileCrypto::seal(QIODevice& in, qint64 plainSize, QIODevice& out, const QBy
     for (qint64 i = 0; i < count; ++i) {
         const qint64 n = std::min<qint64>(kSegmentBytes, plainSize - done);
         if (n > 0 && !readExactly(in, plain.data(), n)) return false;
+
         nonceFor(prefix, static_cast<quint64>(i), nonce);
         adFor(i == count - 1, ad);
+
         unsigned long long length = 0;
         crypto_aead_xchacha20poly1305_ietf_encrypt(
             reinterpret_cast<unsigned char*>(sealed.data()), &length,
@@ -124,6 +131,7 @@ bool FileCrypto::seal(QIODevice& in, qint64 plainSize, QIODevice& out, const QBy
         done += n;
         if (progress && !progress(done, plainSize)) return false;
     }
+
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
     return true;
 }
@@ -139,6 +147,7 @@ bool FileCrypto::open(QIODevice& in, QIODevice& out, const QByteArray& key, cons
     QByteArray sealed;
     QByteArray plain;
     qint64 done = 0;
+
     for (qint64 i = 0; i < count; ++i) {
         const qint64 n = std::min<qint64>(kSegmentBytes, total - done);
         sealed.resize(n + kTagBytes);
@@ -159,19 +168,23 @@ SealedFileReader::SealedFileReader(const QString& path, const QByteArray& key, Q
 bool SealedFileReader::open(OpenMode mode) {
     if ((mode & ~QIODevice::Unbuffered) != QIODevice::ReadOnly) return false;
     if (!file_.open(QIODevice::ReadOnly)) return false;
+
     plainSize_ = FileCrypto::plainSize(file_.size());
     prefix_ = file_.read(FileCrypto::kPrefixBytes);
     if (plainSize_ < 0 || prefix_.size() != FileCrypto::kPrefixBytes) {
         file_.close();
         return false;
     }
+
     segments_ = FileCrypto::segmentCount(plainSize_);
     loaded_ = -1;
+
     // The last segment first: if it opens, the blob is whole and under this key.
     if (!load(segments_ - 1)) {
         file_.close();
         return false;
     }
+
     return QIODevice::open(mode | QIODevice::Unbuffered);
 }
 
@@ -190,16 +203,20 @@ bool SealedFileReader::seek(qint64 pos) {
 
 bool SealedFileReader::load(qint64 index) {
     if (index == loaded_) return true;
+
     const qint64 offset = FileCrypto::kPrefixBytes
                         + index * (FileCrypto::kSegmentBytes + FileCrypto::kTagBytes);
     const qint64 n = std::min<qint64>(FileCrypto::kSegmentBytes, plainSize_ - index * FileCrypto::kSegmentBytes);
+
     if (!file_.seek(offset)) return false;
     const QByteArray sealed = file_.read(n + FileCrypto::kTagBytes);
     if (sealed.size() != n + FileCrypto::kTagBytes) return false;
+
     if (!FileCrypto::openSegment(sealed, prefix_, static_cast<quint64>(index), index == segments_ - 1, key_, plain_)) {
         loaded_ = -1;
         return false;
     }
+
     loaded_ = index;
     return true;
 }
@@ -207,12 +224,14 @@ bool SealedFileReader::load(qint64 index) {
 qint64 SealedFileReader::readData(char* data, qint64 maxSize) {
     qint64 at = pos();
     qint64 copied = 0;
+
     while (copied < maxSize && at < plainSize_) {
         const qint64 index = at / FileCrypto::kSegmentBytes;
         if (!load(index)) {
             setErrorString(QStringLiteral("a segment of the sealed file does not open"));
             return copied > 0 ? copied : -1;
         }
+
         const qint64 within = at - index * FileCrypto::kSegmentBytes;
         const qint64 n = std::min<qint64>(maxSize - copied, plain_.size() - within);
         std::memcpy(data + copied, plain_.constData() + within, static_cast<size_t>(n));

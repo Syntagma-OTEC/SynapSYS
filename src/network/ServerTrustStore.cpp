@@ -48,6 +48,7 @@ namespace synapsys::network {
     void ServerTrustStore::load() {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly)) return;
+
         QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
         for (auto it = obj.begin(); it != obj.end(); ++it)
             entries[it.key()] = QByteArray::fromBase64(it.value().toString().toLatin1());
@@ -57,6 +58,7 @@ namespace synapsys::network {
         QJsonObject obj;
         for (auto it = entries.constBegin(); it != entries.constEnd(); ++it)
             obj[it.key()] = QString::fromLatin1(it.value().toBase64());
+
         // Whole or not at all: a write cut short (a crash, a full disk) must
         // not leave every pin unreadable, which would turn the next connect to
         // each server into a first one, trusted on the user's word again.
@@ -64,6 +66,7 @@ namespace synapsys::network {
         if (!f.open(QIODevice::WriteOnly)) return;
         f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
         if (!f.commit()) return;
+
         // Anyone who can rewrite this file can re-pin a server to their own
         // key, so it is nobody else's to write.
         synapsys::utils::makePrivateFile(path);

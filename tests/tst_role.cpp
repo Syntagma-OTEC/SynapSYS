@@ -42,6 +42,7 @@ private slots:
     void everyoneAloneGivesTheDefaults() {
         const quint64 p = serverPermissions(roster(), {}, false);
         QCOMPARE(p, kEveryoneDefault);
+
         QVERIFY(hasPermission(p, ViewChannel));
         QVERIFY(!hasPermission(p, KickMembers));
         QVERIFY(!hasPermission(p, Administrator));
@@ -78,9 +79,11 @@ private slots:
             { kEveryoneRoleId, 0, ViewChannel },
             { 12, ViewChannel, 0 },
         };
+
         QVERIFY(!hasPermission(channelPermissions(roster(), {}, false, {}, channel), ViewChannel));
         QVERIFY(!hasPermission(channelPermissions(roster(), {11}, false, {}, channel), ViewChannel));
         QVERIFY(hasPermission(channelPermissions(roster(), {12}, false, {}, channel), ViewChannel));
+
         // Still able to send, since only viewing was touched.
         QVERIFY(hasPermission(channelPermissions(roster(), {12}, false, {}, channel), SendMessages));
     }
@@ -91,7 +94,9 @@ private slots:
             { 11, SendMessages, 0 },
             { 12, 0, SendMessages },
         };
+
         QVERIFY(hasPermission(channelPermissions(roster(), {11}, false, {}, channel), SendMessages));
+
         // Both roles: the deny among role overwrites is applied before the allow, so allow wins.
         QVERIFY(hasPermission(channelPermissions(roster(), {11, 12}, false, {}, channel), SendMessages));
         QVERIFY(!hasPermission(channelPermissions(roster(), {12}, false, {}, channel), SendMessages));
@@ -101,6 +106,7 @@ private slots:
     void theChannelOverwriteAppliesOverTheCategorys() {
         const QVector<Overwrite> category = { { kEveryoneRoleId, 0, ViewChannel } };
         const QVector<Overwrite> channel  = { { kEveryoneRoleId, ViewChannel, 0 } };
+
         QVERIFY(!hasPermission(channelPermissions(roster(), {}, false, category, {}), ViewChannel));
         QVERIFY(hasPermission(channelPermissions(roster(), {}, false, category, channel), ViewChannel));
     }
@@ -108,6 +114,7 @@ private slots:
     void overwritesNeverTouchServerPermissions() {
         const QVector<Overwrite> channel = { { kEveryoneRoleId, kAllPermissions, 0 } };
         const quint64 p = channelPermissions(roster(), {}, false, {}, channel);
+
         QVERIFY(!hasPermission(p, KickMembers));
         QVERIFY(!hasPermission(p, Administrator));
         QVERIFY(hasPermission(p, ManageMessages));
@@ -133,6 +140,7 @@ private slots:
         const auto rs = roster();
         const RoleDef& admin = rs[2];
         const RoleDef& crew  = rs[4];
+
         QVERIFY(canManageRole(20, false, crew));
         QVERIFY(!canManageRole(10, false, crew));     // same position is not above
         QVERIFY(!canManageRole(20, false, admin));
@@ -163,9 +171,11 @@ private slots:
         QCOMPARE(permissionFor(UserAction::AddRole), quint64(ManageRoles));
         QCOMPARE(permissionFor(UserAction::RemoveRole), quint64(ManageRoles));
         QCOMPARE(permissionFor(UserAction::Unknown), quint64(0));
+
         QVERIFY(actionNeedsRank(UserAction::Kick));
         QVERIFY(actionNeedsRank(UserAction::Delete));
         QVERIFY(!actionNeedsRank(UserAction::AddRole));
+
         QVERIFY(isSelfLockoutAction(UserAction::Ban));
         QVERIFY(!isSelfLockoutAction(UserAction::Unban));
         QVERIFY(!isSelfLockoutAction(UserAction::AddRole));
@@ -175,6 +185,7 @@ private slots:
         for (UserAction a : { UserAction::Kick, UserAction::Ban, UserAction::Unban, UserAction::Delete,
                               UserAction::AddRole, UserAction::RemoveRole })
             QCOMPARE(int(userActionFromString(userActionToString(a))), int(a));
+
         for (const char* s : { "", "promote", "demote", "KICK", "root" })
             QCOMPARE(int(userActionFromString(QString::fromLatin1(s))), int(UserAction::Unknown));
     }
@@ -184,6 +195,7 @@ private slots:
             QCOMPARE(permissionFromKey(permissionKey(p)), quint64(p));
             QVERIFY(kAllPermissions & p);
         }
+
         QCOMPARE(permissionFromKey(QStringLiteral("nope")), quint64(0));
         QCOMPARE((kChannelPermissions & ~kAllPermissions), quint64(0));
         QCOMPARE((kNeverOnEveryone & kChannelPermissions), quint64(0));
@@ -193,6 +205,7 @@ private slots:
         RoleDef r = make(77, "Test", 5, KickMembers | ViewChannel);
         r.color = 0x123456;
         r.hoist = true;
+
         const RoleDef back = RoleDef::fromJson(r.toJson());
         QCOMPARE(back.id, r.id);
         QCOMPARE(back.name, r.name);
@@ -208,6 +221,7 @@ private slots:
 
         Overwrite w{ 12, ViewChannel | KickMembers, SendMessages };
         const Overwrite wb = Overwrite::fromJson(w.toJson());
+
         QCOMPARE(wb.roleId, quint64(12));
         QCOMPARE(wb.allow, quint64(ViewChannel));   // a server bit does not survive
         QCOMPARE(wb.deny, quint64(SendMessages));

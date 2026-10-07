@@ -35,6 +35,16 @@
 #include "src/controllers/PinController.h"
 #include "src/controllers/SearchController.h"
 #include "src/controllers/ReactionController.h"
+#include "src/controllers/ThreadController.h"
+#include "src/controllers/CardController.h"
+#include "src/controllers/AnnouncementController.h"
+#include "src/controllers/DocsController.h"
+#include "src/controllers/ForumController.h"
+#include "src/controllers/ListController.h"
+#include "src/controllers/CalendarController.h"
+#include "src/controllers/MediaController.h"
+#include "src/controllers/SchedulingController.h"
+#include "src/controllers/RulesController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -204,6 +214,23 @@ private:
 
     /** @brief Owns the composer and routes what it produces. */
     ComposerController*   composerController_   = nullptr;
+
+    /** @brief Threads: the open one, the tree's, the list; and the composer writing in the open one. */
+    ThreadController*     threadController_     = nullptr;
+    ComposerController*   threadComposer_       = nullptr;
+
+    /** @brief Polls and forms, in the channel's list and the open thread's. */
+    CardController*       cardController_       = nullptr;
+
+    /** @brief Announcements channels and the rules. */
+    AnnouncementController* announcementController_ = nullptr;
+    ForumController*        forumController_        = nullptr;
+    DocsController*         docsController_         = nullptr;
+    ListController*         listController_         = nullptr;
+    MediaController*        mediaController_        = nullptr;
+    CalendarController*     calendarController_     = nullptr;
+    SchedulingController*   schedulingController_   = nullptr;
+    RulesController*        rulesController_        = nullptr;
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */
     network::AttachmentTransfer* attachmentTransfer_ = nullptr;

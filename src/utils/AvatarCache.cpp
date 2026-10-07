@@ -30,12 +30,12 @@ namespace {
     constexpr qint64 kAnimationIdleMs = 1500;
 }
 
-QPixmap AvatarCache::get(const QString& key, const QString& base64Source, int size) {
+QPixmap AvatarCache::get(const QString& key, const QString& base64Source, int size, bool still) {
     const QString cacheKey = key + QLatin1Char('|') + QString::number(size);
 
     if (Entry* cached = m_cache.object(cacheKey)) {
         if (sameSource(cached->source, base64Source)) {
-            if (cached->animated) {
+            if (cached->animated && !still) {
                 const QPixmap frame = animatedFrame(key, base64Source, size);
                 if (!frame.isNull()) return frame;
             }
@@ -52,10 +52,12 @@ QPixmap AvatarCache::get(const QString& key, const QString& base64Source, int si
 AvatarCache::AvatarCache() {
     m_cache.setMaxCost(16 * 1024 * 1024);
     m_clock.start();
+
     m_frameTimer = new QTimer(this);
     m_frameTimer->setSingleShot(true);
     m_frameTimer->setInterval(40);
     connect(m_frameTimer, &QTimer::timeout, this, &AvatarCache::framesAdvanced);
+
     m_sweepTimer = new QTimer(this);
     m_sweepTimer->setInterval(1000);
     connect(m_sweepTimer, &QTimer::timeout, this, &AvatarCache::sweepAnimations);
@@ -68,15 +70,24 @@ QPixmap AvatarCache::animatedFrame(const QString& key, const QString& base64Sour
         delete playing;
         playing = nullptr;
     }
+
     if (!playing) {
         // Room for one more, by stopping the one drawn longest ago.
         if (m_animations.size() > kMaxAnimations) {
             QString oldest;
             qint64 oldestMs = std::numeric_limits<qint64>::max();
             for (auto it = m_animations.cbegin(); it != m_animations.cend(); ++it)
-                if (it.value() && it.key() != key && it.value()->lastShownMs < oldestMs) { oldest = it.key(); oldestMs = it.value()->lastShownMs; }
-            if (Animation* gone = m_animations.take(oldest)) { delete gone->movie; delete gone; }
+                if (it.value() && it.key() != key && it.value()->lastShownMs < oldestMs) {
+                    oldest = it.key();
+                    oldestMs = it.value()->lastShownMs;
+                }
+
+            if (Animation* gone = m_animations.take(oldest)) {
+                delete gone->movie;
+                delete gone;
+            }
         }
+
         // Checked already, off the GUI thread, by the decode that set Entry::animated.
         playing = new Animation;
         playing->source = base64Source;
@@ -110,6 +121,7 @@ void AvatarCache::sweepAnimations() {
             ++it;
         }
     }
+
     if (m_animations.isEmpty()) m_sweepTimer->stop();
 }
 
@@ -119,6 +131,7 @@ void AvatarCache::requestDecode(const QString& cacheKey, const QString& key,
         m_cache.insert(cacheKey, new Entry{base64Source, QPixmap(), false}, 1);
         return;
     }
+
     if (m_pending.contains(cacheKey)) return; // already decoding this exact key+source+size
     m_pending.insert(cacheKey);
 

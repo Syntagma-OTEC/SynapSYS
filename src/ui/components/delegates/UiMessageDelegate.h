@@ -6,6 +6,11 @@
 
 #pragma once
 
+#include "src/model/ChannelType.h"
+
+#include <functional>
+#include <QDateTime>
+
 #include <QStyledItemDelegate>
 #include <QPersistentModelIndex>
 #include <QTextLayout>
@@ -62,6 +67,12 @@ public:
     void setCanManageMessages(bool can) { canManageMessages_ = can; }
 
     /**
+     * @brief Records whether the logged-in account may manage the channel's own kind of content: its posts.
+     * @param can true if other people's posts here are this account's to delete.
+     */
+    void setCanManageItems(bool can) { canManageItems_ = can; }
+
+    /**
      * @brief Records whether the logged-in account may pin messages in the channel shown.
      *
      * Ignored in a DM, where both people may always pin.
@@ -69,6 +80,27 @@ public:
      * @param can true if the channel allows this account to pin.
      */
     void setCanPinMessages(bool can) { canPinMessages_ = can; }
+
+    /**
+     * @brief Records whether threads start from messages in the list shown: a text channel's, to one who may write.
+     *
+     * A message that has a thread offers it either way.
+     *
+     * @param can true if the hover bar offers to start one.
+     */
+    void setCanStartThreads(bool can) { canStartThreads_ = can; }
+
+    /**
+     * @brief Draws a forum post's thread: its opening post under its tags and title,
+     *        with how many replies under it, and the reply that solved it marked.
+     */
+    void setForumThread(bool forum) { forumMode_ = forum; }
+
+    /** @brief The reply that solved the forum post shown; empty while it is open. */
+    void setForumSolution(const QString& messageId) { forumSolutionId_ = messageId; }
+
+    /** @brief Where a forum's tags get their names, by id. */
+    void setForumTagNames(std::function<QString(const QString&)> names) { forumTagName_ = std::move(names); }
 
     /**
      * @brief Records which row the cursor is over.
@@ -83,17 +115,45 @@ public:
     void setHoveredPos(const QPoint& pos) { hoveredPos_ = pos; }
 
     /**
+     * @return Whether @p pos is on the message itself, and not on the welcome or
+     * the day's line drawn above it in the same row.
+     * @param itemRect The row, in viewport coordinates.
+     * @param index The row's message.
+     * @param pos The pointer, in viewport coordinates.
+     */
+    bool isOnMessage(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+        return itemRect.contains(pos) && pos.y() >= itemRect.top() + bandsAboveHeight(index);
+    }
+
+    /**
      * @brief Tells the delegate whether it is drawing a DM or a channel.
      * @param isDm true when the view is showing a direct message conversation.
      */
     void setDmContext(bool isDm) { isDmContext_ = isDm; }
 
+    /** @brief What the chip under a message that started a thread says of it. */
+    struct ThreadInfo {
+        QString   name;          ///< The thread's name; empty while it is not known.
+        int       messages = 0;  ///< How many messages it holds.
+        QDateTime lastActivity;  ///< Its newest message.
+    };
+
+    /**
+     * @brief Where the chip under a thread's first message learns what to say.
+     * @param provider Given the thread's id; one it does not know comes back with no name.
+     */
+    void setThreadInfoProvider(std::function<ThreadInfo(const QString& threadId)> provider) {
+        threadInfo_ = std::move(provider);
+    }
+
     /**
      * @brief The welcome over the first message, once the channel's history starts there.
      * @param channelName The channel's name; empty for none, as while older messages are still to come.
      * @param line Which of the welcome's lines it shows, from 0 to kWelcomeLines - 1.
+     * @param type The channel's kind, whose glyph is in its badge.
      */
-    void setWelcome(const QString& channelName, int line);
+    void setWelcome(const QString& channelName, int line,
+                    synapsys::model::ChannelType type = synapsys::model::ChannelType::Text);
 
     /** @brief How many lines the welcome picks from. */
     static constexpr int kWelcomeLines = 10;
@@ -117,16 +177,43 @@ public:
     bool isDmContext() const { return isDmContext_; }
 
     /**
-     * @brief Shows or hides the multi-select checkboxes.
-     * @param active true to draw them.
+     * @brief Starts or ends choosing messages: a click picks a row, and picked rows are lit.
+     * @param active true while choosing.
      */
     void setBulkModeActive(bool active) { bulkModeActive_ = active; }
 
     /**
-     * @brief Points the delegate at the set of ticked messages.
+     * @brief Points the delegate at the set of picked messages.
      * @param checkedIds The set, owned by the caller and outliving this delegate.
      */
     void setCheckedIds(const QSet<QString>* checkedIds) { checkedIds_ = checkedIds; }
+
+    /**
+     * @brief Makes room in a video's card for it playing there, or for none.
+     * @param messageId The message; empty for none.
+     * @param fileIndex Which of its files.
+     */
+    void setInlineVideo(const QString& messageId, int fileIndex) { inlineMessage_ = messageId; inlineFile_ = fileIndex; }
+
+    /**
+     * @brief Where the video playing in a message's card goes, on screen.
+     * @param itemRect The row.
+     * @param index The message.
+     * @return Its picture and its controls; null if none plays there, or the row is not laid out.
+     */
+    QRect inlineVideoRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Draws one reaction's emoji, written or the server's, into @p box. */
+    static void paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio);
+
+    /**
+     * @brief An SVG recoloured to @p colour, cached per size and colour.
+     * @param path Resource path of the SVG.
+     * @param size Edge length in logical pixels.
+     * @param colour Colour to paint it in.
+     * @return The recoloured pixmap.
+     */
+    static QPixmap tintedIcon(const QString& path, int size, const QColor& colour);
 
     /**
      * @brief Briefly highlights one message, after a jump to it.
@@ -178,6 +265,12 @@ public:
     void replyRequested(const QModelIndex& index);
 
     /**
+     * @brief The thread button was clicked: the message's thread to open, or one to start from it.
+     * @param index The message.
+     */
+    void threadRequested(const QModelIndex& index);
+
+    /**
      * @brief The pin button was clicked.
      * @param index The message to pin, or to unpin if PinnedRole says it is pinned.
      */
@@ -194,6 +287,28 @@ public:
      * @param messageId The message it says was pinned.
      */
     void noticeClicked(const QString& messageId);
+
+    /**
+     * @brief The chip of the thread a message started was clicked.
+     * @param threadId The thread.
+     */
+    void threadChipClicked(const QString& threadId);
+
+    /**
+     * @brief A poll's option was clicked: picked, or taken back.
+     * @param index The poll's message.
+     * @param option The option, by its place.
+     */
+    void pollOptionClicked(const QModelIndex& index, int option);
+
+    /** @brief A form's "Fill in" was clicked. */
+    void formFillClicked(const QModelIndex& index);
+
+    /** @brief A form's "Answers" was clicked, by its author or a moderator. */
+    void formAnswersClicked(const QModelIndex& index);
+
+    /** @brief A post's "Comment" was clicked, and it has no comments yet: its thread is to be started. */
+    void postCommentClicked(const QModelIndex& index);
 
     /**
      * @brief A reaction under a message was clicked: the account's own is added or taken back.
@@ -259,8 +374,8 @@ public:
     void videoPlayRequested(const QModelIndex& index, int fileIndex);
 
     /**
-     * @brief A multi-select checkbox was clicked.
-     * @param index The message whose checkbox changed.
+     * @brief A row was clicked while choosing messages.
+     * @param index The message picked, or let go.
      */
     void checkToggled(const QModelIndex& index);
 
@@ -277,7 +392,7 @@ protected:
                    const QStyleOptionViewItem& option, const QModelIndex& index) override;
 
     /**
-     * @brief Handles clicks on the hover buttons and the checkbox.
+     * @brief Handles clicks on the hover buttons, and on rows while choosing messages.
      * @param event The event being delivered.
      * @param model The model behind the view.
      * @param option Style options for the row.
@@ -294,9 +409,11 @@ private:
 
     /** @brief Role of the logged-in account, lowercase. */
     bool        canManageMessages_ = false;
+    bool        canManageItems_ = false;
 
     /** @brief Whether the channel shown allows this account to pin. */
     bool        canPinMessages_ = false;
+    bool        canStartThreads_ = false;
 
     /** @brief The row the cursor is over. */
     QModelIndex hoveredIndex_;
@@ -310,9 +427,10 @@ private:
      * Shared by sizeHint() and paint() so the two cannot disagree.
      *
      * @param rect The row's rectangle.
+     * @param index The row's message: a post's text runs across its card.
      * @return The usable width in pixels.
      */
-    int availableContentWidth(const QRect& rect) const;
+    int availableContentWidth(const QRect& rect, const QModelIndex& index) const;
 
     /**
      * @brief The font one row's content is drawn in.
@@ -333,6 +451,7 @@ private:
     struct CachedLayout {
         QString signature;              ///< Everything the document was built from.
         QSize size;                     ///< Its measured size.
+        int cardHeight = 0;             ///< A poll's or a form's card, as tall as it is at this width; 0 for none.
         MessageDocument::Built built;   ///< The laid-out document.
         MessageDocument::Style style;   ///< What it was built and is painted with.
     };
@@ -399,6 +518,7 @@ private:
     /** @brief See setWelcome(). */
     QString welcomeChannel_;
     int welcomeLine_ = 0;
+    synapsys::model::ChannelType welcomeType_ = synapsys::model::ChannelType::Text;
 
     /**
      * @brief Whether a message is shown under the one above it, without its name and picture.
@@ -482,6 +602,7 @@ private:
         QRect card;    ///< The whole card.
         QRect poster;  ///< A video's picture, which plays it; null for a file.
         QRect action;  ///< The Save As or Show in Folder button.
+        QRect player;  ///< A video playing here: its picture and its controls; null otherwise.
     };
 
     /**
@@ -646,6 +767,12 @@ private:
      */
     QRect reactButtonRect(const QRect& itemRect, const QModelIndex& index) const;
 
+    /** @return Where the thread button is in a row; null when it offers none. */
+    QRect threadButtonRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @return Whether the hover bar offers a message's thread: to open, or to start. */
+    bool canThread(const QModelIndex& index) const;
+
     /** @brief One reaction under a message, or the chip that adds one. */
     struct ReactionChip {
         QRect   rect;           ///< Where it is drawn.
@@ -665,6 +792,13 @@ private:
     /** @brief The chips as reactionChips() lays them out, in a row on screen. */
     QVector<ReactionChip> reactionChipsOnScreen(const QRect& itemRect, const QModelIndex& index) const;
 
+    /**
+     * @brief Lays out a message's reactions from @p left to @p right, starting at @p top.
+     * @param bottom Receives where the last row ends; @p top for none.
+     */
+    QVector<ReactionChip> placeReactionChips(const QModelIndex& index, const QFont& font, int left, int top, int right,
+                                             int* bottom) const;
+
     /** @brief Where the last of a message's content ends: text, pictures, files and preview. */
     int contentBottom(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
 
@@ -672,11 +806,133 @@ private:
     void paintReactions(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
                         const CachedLayout* layout) const;
 
+    /**
+     * @brief Where the chip of the thread a message started sits, under its reactions.
+     * @param option The row, below its bands.
+     * @return The chip's rectangle, null for a message that started none.
+     */
+    QRect threadChipRect(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /** @brief The chip as threadChipRect() places it, in a row on screen. */
+    QRect threadChipOnScreen(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Paints the chip of the thread a message started. */
+    void paintThreadChip(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                         const CachedLayout* layout) const;
+
+    /** @brief See setThreadInfoProvider(). */
+    std::function<ThreadInfo(const QString&)> threadInfo_;
+
+    /** @return Whether a row is an announcement post. */
+    static bool isPost(const QModelIndex& index);
+
+    /** @return Whether a row is a post drawn as its card: one that is not deleted, nor a forum thread's opening post. */
+    bool isPostCard(const QModelIndex& index) const;
+
+    /** @return Whether a row is the opening post of the forum thread shown. */
+    bool isForumOpening(const QModelIndex& index) const;
+
+    /** @return Whether a row is the reply that solved the forum post shown. */
+    bool isForumSolution(const QModelIndex& index) const;
+
+    /** @return How tall a forum post's tags and title are, over it, at @p width across. */
+    int forumHeadHeight(const QModelIndex& index, const QFont& font, int width) const;
+
+    /** @brief Paints a forum post's tags, whether it is solved, and its title. */
+    void paintForumHead(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;
+
+    /** @return The bands under a row's message: how many replies, under a forum thread's opening post. */
+    int bandsBelowHeight(const QModelIndex& index) const;
+
+    /** @brief Paints the line under a forum thread's opening post that says how many replies it has. */
+    void paintRepliesBand(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;
+
+    /** @brief See setForumThread(), setForumSolution(), setForumTagNames(). */
+    bool forumMode_ = false;
+    QString forumSolutionId_;
+    std::function<QString(const QString&)> forumTagName_;
+
+    /** @brief The width the rows were last laid out at, for what wraps in the bands over a message. */
+    mutable int lastRowWidth_ = 0;
+
+    /** @return A post's card in its row, below its bands: inset from the list's sides, a gap above and below. */
+    QRect postCard(const QRect& row) const;
+
+    /** @brief Where everything on a post's card is, in the row. */
+    struct PostGeometry {
+        QRect card;              ///< The card itself.
+        QRect avatar;            ///< Its author's picture.
+        QPoint name;             ///< The start of the author's name, on its baseline.
+        QPoint date;             ///< The start of when it was posted, on its baseline.
+        QRect title;             ///< Its title; null for none.
+        QRect cover;             ///< Its cover; null for none.
+        QPoint body;             ///< Where its body starts.
+        int bodyHeight = 0;      ///< How much of its body shows, up to its fold.
+        QRect footer;            ///< Its reactions and links.
+        QRect comments;          ///< "N comments", or "Comment".
+        QRect readAll;           ///< "Read all"; null when it is not folded.
+        int reactionsRight = 0;  ///< How far its reactions may run before the links.
+        int bottom = 0;          ///< Where its row ends.
+    };
+
+    /**
+     * @brief Lays out a post's card in @p row.
+     * @param layout Its body's layout; without one, only where the body starts is known.
+     */
+    PostGeometry postGeometry(const QRect& row, const QModelIndex& index, const QFont& font, const CachedLayout* layout) const;
+
+    /** @return How wide a post's words run in its card: all of it, or what a cover beside them leaves. */
+    int postTextWidth(const QRect& row, const QModelIndex& index) const;
+
+    /** @return What a post's comments link says: "Comment", or how many there are. */
+    QString postCommentsText(const QModelIndex& index) const;
+
+    /** @brief Paints a post as its card: author, title, cover, body, reactions, links. */
+    void paintPost(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief Paints the tint of a row while choosing messages: brighter once it is picked. */
+    void paintBulkMark(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief Paints the hover bar on the row or card being pointed at. */
+    void paintActionBar(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @return Whether a post's body is shown cut short, with "Read all" at its card's foot. */
+    bool isFolded(const QModelIndex& index, const CachedLayout* layout) const;
+
+    /** @return Where a folded post's "Read all" is, in a row on screen; null when it is not folded. */
+    QRect readAllOnScreen(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Posts opened past their fold, by id. */
+    QSet<QString> unfolded_;
+
+    /** @brief Where everything on a poll's or a form's card is, from its top left corner. */
+    struct CardGeometry {
+        int height = 0;
+        int width = 0;
+        QStringList title;             ///< The question, or the form's title, in lines.
+        QStringList description;       ///< A form's description, in lines.
+        int titleTop = 0, descriptionTop = 0;
+        QVector<QRect> options;        ///< A poll's options.
+        QRect footer;                  ///< The line of counts and times.
+        QRect fill;                    ///< A form's "Fill in".
+        QRect answers;                 ///< A form's "Answers", for those who may read them; null otherwise.
+    };
+
+    /** @return The card of a message laid out at @p width; height 0 for a message that is not one. */
+    CardGeometry cardGeometry(const QModelIndex& index, const QFont& font, int width) const;
+
+    /** @return Whether the account may read a form's answers: its author, or a moderator here. */
+    bool mayReadAnswers(const QModelIndex& index) const;
+
+    /** @brief Paints a poll's or a form's card where the text would be. */
+    void paintCard(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @brief What on a card is at @p pos, in a row on screen. */
+    struct CardHit { enum Kind { None, Option, Fill, Answers } kind = None; int option = -1; };
+    CardHit cardHitAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
+
     /** @brief Paints a sticker message: the sticker, or where it was. */
     void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
-
-    /** @brief Draws one reaction's emoji, written or the server's, into @p box. */
-    static void paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio);
 
     /**
      * @brief Where a reply's preview of its parent sits.
@@ -733,6 +989,9 @@ private:
      */
     QRect actionBarRect(const QRect& itemRect, const QModelIndex& index) const;
 
+    /** @return What the hover bar is placed against: a post's card's top corner, any other row's. */
+    QRect barAnchor(const QRect& itemRect, const QModelIndex& index) const;
+
     /**
      * @brief One action button's slot, counted from the right-hand end.
      * @param itemRect The row's rectangle.
@@ -740,15 +999,6 @@ private:
      * @return That slot's rectangle.
      */
     QRect actionSlotRect(const QRect& itemRect, int slotFromRight) const;
-
-    /**
-     * @brief An SVG recoloured to @p colour, cached per size and colour.
-     * @param path Resource path of the SVG.
-     * @param size Edge length in logical pixels.
-     * @param colour Colour to paint it in.
-     * @return The recoloured pixmap.
-     */
-    static QPixmap tintedIcon(const QString& path, int size, const QColor& colour);
 
     /**
      * @brief Whether the logged-in account may edit a message.
@@ -767,22 +1017,16 @@ private:
     /** @brief True when the view is showing a direct message conversation. */
     bool isDmContext_ = false;
 
-    /** @brief True while the multi-select checkboxes are drawn. */
+    /** @brief True while messages are being chosen. */
     bool bulkModeActive_ = false;
+
+    /** @brief The video playing in a message's card, if one is. */
+    QString inlineMessage_;
+    int inlineFile_ = -1;
 
     /** @brief The ticked messages, owned by UiController. */
     const QSet<QString>* checkedIds_ = nullptr;
 
-    /**
-     * @brief How far rows shift right to make room for the checkboxes.
-     * @return The offset in pixels, zero when multi-select is off.
-     */
-    int leftOffset() const { return bulkModeActive_ ? 34 : 0; }
-
-    /**
-     * @brief Where the multi-select checkbox sits in a row.
-     * @param itemRect The row's rectangle.
-     * @return The checkbox's rectangle.
-     */
-    QRect checkboxRect(const QRect& itemRect) const;
+    /** @brief How far in from the list's edge a message, and the welcome over them, starts. */
+    static constexpr int kMessageInset = 12;
 };

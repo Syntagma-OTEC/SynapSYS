@@ -1,9 +1,14 @@
 #include "EventController.h"
 #include "ui_chatPage.h"
+#include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/LoginPage.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/Sidebar/ServerHeader.h"
+#include "src/model/ChannelType.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
+#include "src/model/ChannelType.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QSettings>
 #include <QSignalBlocker>
@@ -45,12 +50,14 @@ EventController::EventController(
 void EventController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful,
             this, &EventController::onLoginSuccessful);
+
     // Remembered on this device, for the next login to open again. Only a
     // channel: leaving one for a conversation keeps it as the last one.
     connect(session_, &session::ClientSession::currentChannelChanged, this, [this](quint64 channelId) {
         const QString key = lastChannelKey();
         if (channelId != 0 && !key.isEmpty()) QSettings().setValue(key, QString::number(channelId));
     });
+
     connect(messageController, &MessageController::loginFailed,
             this, &EventController::onLoginFailed);
     connect(messageController, &MessageController::registerFailed,
@@ -69,6 +76,7 @@ void EventController::connectSignals() {
             this, &EventController::onUserListUpdated);
     connect(messageController, &MessageController::rolesReceived,
             this, &EventController::onRolesReceived);
+
     connect(messageController, &MessageController::roleManageResult,
             uiController, &UiController::onRoleManageResult);
     connect(messageController, &MessageController::inviteCreated,
@@ -79,9 +87,12 @@ void EventController::connectSignals() {
             uiController, &UiController::onAuditLogReceived);
     connect(messageController, &MessageController::imagesStored,
             uiController, &UiController::onImagesStored);
+
     uiController->setSession(session_);
+
     connect(messageController, &MessageController::avatarsNeeded,
             socketManager, &SocketManager::requestAvatars);
+
     connect(socketManager, &SocketManager::reconnecting,
             this, &EventController::onReconnecting);
     connect(socketManager, &SocketManager::reconnectAbandoned,
@@ -90,12 +101,17 @@ void EventController::connectSignals() {
             this, &EventController::onSystemMessageReceived);
     connect(messageController, &MessageController::serverBroadcastReceived,
             this, &EventController::onServerBroadcastReceived);
+    connect(messageController, &MessageController::motdReceived, this, [this](const QString& motd) {
+        uiController->chatPage()->serverHeader()->setMessage(motd);
+    });
+
     connect(messageController, &MessageController::channelMappingsReceived,
             this, &EventController::onChannelMappingsReceived);
     connect(messageController, &MessageController::channelBatchFailed,
             uiController, &UiController::onChannelBatchFailed);
     connect(messageController, &MessageController::channelsLoaded,
             this, &EventController::onChannelsLoaded);
+
     connect(messageController, &MessageController::recoverySuccessful,
             this, &EventController::onRecoverySuccessful);
     connect(messageController, &MessageController::recoveryFailed,
@@ -108,6 +124,7 @@ void EventController::connectSignals() {
             this, &EventController::onRegisterSuccessful);
     connect(socketManager, &SocketManager::serverUnreachable,
             this, &EventController::onServerUnreachable);
+
     connect(messageController, &MessageController::messageEdited,
             this, &EventController::onMessageEdited);
     connect(messageController, &MessageController::messageDeleted,
@@ -218,6 +235,7 @@ void EventController::onUpdateSuccessful(const User& received) {
         qWarning() << "Ignoring a profile update for an account other than the one logged in";
         return;
     }
+
     // Said by the page that saved it, beside its button, or by the forced
     // password page closing: no dialog of its own.
     User user = received;
@@ -306,6 +324,7 @@ void EventController::onRolesReceived(const QJsonArray& roles) {
         const model::RoleDef r = model::RoleDef::fromJson(v.toObject());
         if (r.id != 0) parsed.append(r);
     }
+
     session_->setRoles(parsed);
     uiController->getUsersTreeModel()->setRoles(parsed);
     uiController->getAdminUserModel()->setRoles(parsed);
@@ -331,7 +350,8 @@ void EventController::onSystemMessageReceived(const QString& msg) {
 }
 
 void EventController::onServerBroadcastReceived(const QString& msg) {
-    ui->txtSrvBc->setText(msg);
+    // Where the message of the day is, in its place, as it always took it.
+    uiController->chatPage()->serverHeader()->setMessage(msg);
 }
 
 void EventController::onChannelMappingsReceived(const QHash<QString, uint64_t>& mappings) {
@@ -363,6 +383,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
             auto* chItem = new QStandardItem(chObj["name"].toString());
             chItem->setData(chObj["id"].toString(), PersistentIdRole);
+            chItem->setData(static_cast<int>(model::storedChannelType(chObj["type"].toString())), ChannelTypeRole);
             catItem->appendRow(chItem);
         }
 
@@ -373,12 +394,15 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
     QHash<QString, QString> channelNames;
     QHash<quint64, quint64> permissions;
+    QHash<quint64, model::ChannelType> types;
     QHash<QString, QVector<model::Overwrite>> overwrites;
+
     auto readOverwrites = [](const QJsonArray& arr) {
         QVector<model::Overwrite> out;
         for (const QJsonValue& v : arr) if (v.isObject()) out.append(model::Overwrite::fromJson(v.toObject()));
         return out;
     };
+
     for (const auto& catVal : channelsArray) {
         const QJsonObject cat = catVal.toObject();
         const quint64 catId = cat["id"].toString().toULongLong();
@@ -390,15 +414,23 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
             if (chId == 0) continue;
             // What this account may do there, decided by the server with the tree.
             permissions.insert(chId, ch["permissions"].toString().toULongLong());
+            types.insert(chId, model::storedChannelType(ch["type"].toString()));
             overwrites.insert(session::ClientSession::overwriteKey(chId, false), readOverwrites(ch["overwrites"].toArray()));
         }
     }
+
     uiController->getMessageModel()->setChannelNames(channelNames);
+    session_->setChannelTypes(types);
     session_->setChannelPermissions(permissions, overwrites);
 
     // A channel deleted while open is left unselected here; ChannelController
-    // notices once the tree is in and moves on to another.
-    if (open != 0) selectChannelById(open);
+    // notices once the tree is in and moves on to another. One still there
+    // may have been renamed.
+    if (open != 0 && selectChannelById(open)) {
+        const QModelIndex current = ui->channelTree->currentIndex();
+        uiController->chatPage()->channelBar()->setChannel(
+            static_cast<model::ChannelType>(current.data(ChannelTypeRole).toInt()), current.data().toString());
+    }
     holdSelection.unblock();
 
     // A reconnect re-sends the whole tree, so this is the first moment the
@@ -489,6 +521,7 @@ void EventController::onOlderMessagesReceived(
         if (!m.deleted()) {
             uint32_t key = messageController->getChannelKey(m.channelId());
             NCCrypt crypt(key);
+
             // A message that will not decode is shown as such. Letting the
             // exception out of a slot would end the process, on every client,
             // on every login, until someone deleted the message.
@@ -498,6 +531,7 @@ void EventController::onOlderMessagesReceived(
                 m.setContent(QCoreApplication::translate("MessageController", "label.undecodableMessage"));
             }
         }
+
         decrypted.append(m);
     }
 
@@ -510,15 +544,18 @@ void EventController::onMessageEdited(
     const QString& channelId)
 {
     Q_UNUSED(channelId)
+
     // Decrypt content before displaying
     uint32_t key = messageController->getChannelKey(channelId);
     NCCrypt crypt(key);
     QString plain;
+
     try {
         plain = QString::fromStdString(crypt.msgDecrypt(newContent.toStdString()));
     } catch (const std::exception&) {
         plain = QCoreApplication::translate("MessageController", "label.undecodableMessage");
     }
+
     uiController->getMessageModel()->editMessage(messageId, plain);
 }
 

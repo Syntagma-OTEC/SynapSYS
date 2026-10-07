@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "src/model/ChannelType.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
 #include <QWidget>
@@ -132,6 +133,7 @@ private:
         quint64 roleId = 0;     ///< For permission ops: the role
         quint64 allow = 0;      ///< For SetPermissions: bits allowed
         quint64 deny = 0;       ///< For SetPermissions: bits denied
+        synapsys::model::ChannelType channelType = synapsys::model::ChannelType::Text; ///< For CreateChannel: its kind
 
         /**
          * @brief Builds one operation.
@@ -229,11 +231,16 @@ private:
     void copyModelStructure(const QStandardItemModel *src, QStandardItemModel *dst);
 
     /**
-     * @brief Deep-clones a QStandardItem and all its children.
+     * @brief Clones a category and its channels.
+     *
+     * The threads the live tree shows under its channels are not part of
+     * its structure, and are left behind.
+     *
      * @param src Item to clone.
+     * @param depth How far down the tree @p src is: 0 for a category.
      * @return Pointer to the cloned item.
      */
-    QStandardItem* deepClone(const QStandardItem *src) const;
+    QStandardItem* deepClone(const QStandardItem *src, int depth = 0) const;
 
     /**
      * @brief Retrieves the persistent ID string from an item.
@@ -261,8 +268,10 @@ private:
      * @param tempId Temporary client-generated ID.
      * @param parentIdStr Parent category ID.
      * @param name Channel name.
+     * @param type Its kind.
      */
-    void addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name);
+    void addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name,
+                            synapsys::model::ChannelType type);
 
     /**
      * @brief Records an update (rename) operation.

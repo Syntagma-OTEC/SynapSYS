@@ -41,6 +41,7 @@ namespace {
             qWarning() << "Ignoring theme file over" << ThemeManager::kMaxThemeFileBytes << "bytes:" << path;
             return {};
         }
+
         // Read no more than the cap even if the size lied, as a pipe's would.
         const QByteArray text = file.read(ThemeManager::kMaxThemeFileBytes + 1);
         return text.size() > ThemeManager::kMaxThemeFileBytes ? QByteArray() : text;
@@ -77,6 +78,7 @@ void ThemeManager::registerBuiltInThemes() {
 void ThemeManager::scanUserThemes() {
     QDir dir(userThemesDirPath());
     const bool existed = dir.exists();
+
     // The owner's alone, and tightened if something else made it open.
     synapsys::utils::makePrivateDir(dir.absolutePath());
     if (!existed) return;
@@ -137,17 +139,21 @@ ThemeFile ThemeManager::parseThemeFile(const QByteArray& text) {
             section = line.mid(1, line.size() - 2).trimmed();
             continue;
         }
+
         const qsizetype eq = line.indexOf(QLatin1Char('='));
         if (eq <= 0) continue;
         const QString key = line.left(eq).trimmed();
         QString value = line.mid(eq + 1).trimmed();
         if (value.size() >= 2 && value.startsWith(QLatin1Char('"')) && value.endsWith(QLatin1Char('"')))
             value = value.mid(1, value.size() - 2);
+
         // What QSettings would decode into a type: never taken as text either.
         if (value.startsWith(QLatin1Char('@'))) continue;
+
         if (section == QLatin1String("Theme") && key == QLatin1String("Name")) out.name = value;
         else if (section == QLatin1String("Colors")) out.colors.insert(key, value);
     }
+
     return out;
 }
 
@@ -181,6 +187,7 @@ QString ThemeManager::renderTemplate(const QHash<QString, QString>& palette) con
     }
 
     QString qss = QString::fromUtf8(file.readAll());
+
     // The marks first: their tokens hold a role's name, which the palette would replace.
     const QString onAccent = palette.value(QStringLiteral("selected-text"), QStringLiteral("#ffffff"));
     const QString disabled = palette.value(QStringLiteral("text-disabled"), QStringLiteral("#808080"));
@@ -188,9 +195,11 @@ QString ThemeManager::renderTemplate(const QHash<QString, QString>& palette) con
     qss.replace(QStringLiteral("@check-mark-disabled@"), markPath(QStringLiteral("check"), disabled));
     qss.replace(QStringLiteral("@radio-mark@"), markPath(QStringLiteral("radio"), onAccent));
     qss.replace(QStringLiteral("@radio-mark-disabled@"), markPath(QStringLiteral("radio"), disabled));
+
     for (auto it = palette.cbegin(); it != palette.cend(); ++it) {
         qss.replace("@" + it.key() + "@", it.value());
     }
+
     return qss;
 }
 
@@ -216,6 +225,7 @@ QString ThemeManager::markPath(const QString& kind, const QString& colour) const
         ? QStringLiteral("<path d=\"M3.8 8.4 L6.7 11.2 L12.2 5\" fill=\"none\" stroke=\"%1\" stroke-opacity=\"%2\" "
                          "stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>")
         : QStringLiteral("<circle cx=\"8\" cy=\"8\" r=\"3.5\" fill=\"%1\" fill-opacity=\"%2\"/>");
+
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return QString();
     file.write(QStringLiteral("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\">%1</svg>\n")

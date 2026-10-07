@@ -54,14 +54,17 @@ namespace {
         QTextOption option;
         option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
         layout.setTextOption(option);
+
         const QFontMetrics fm(font);
         QStringList lines;
         qreal most = 0;
+
         layout.beginLayout();
         for (;;) {
             QTextLine line = layout.createLine();
             if (!line.isValid()) break;
             line.setLineWidth(width);
+
             QString piece = text.mid(line.textStart(), line.textLength());
             if (lines.size() == maxLines - 1 && line.textStart() + line.textLength() < text.size()) {
                 // The last line kept takes the rest of the text, cut to fit.
@@ -70,10 +73,12 @@ namespace {
                 most = std::max<qreal>(most, fm.horizontalAdvance(piece));
                 break;
             }
+
             piece = piece.trimmed();
             lines << piece;
             most = std::max<qreal>(most, fm.horizontalAdvance(piece));
         }
+
         layout.endLayout();
         if (widest) *widest = int(std::ceil(most));
         return lines.join(QLatin1Char('\n'));
@@ -90,6 +95,7 @@ namespace {
             // Named, so the theme can leave it unfilled: a plain widget gets
             // the page's square background, which showed at the rounded corners.
             setObjectName("memberCardRole");
+
             QFont f = font();
             f.setPixelSize(12);
             f.setWeight(QFont::Medium);
@@ -115,6 +121,7 @@ namespace {
         void paintEvent(QPaintEvent*) override {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing, true);
+
             const QColor text = palette().text().color();
             // Mixed from the card it sits on.
             const QColor base = synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel"));
@@ -150,9 +157,11 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     setObjectName("memberCard");
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             this, qOverload<>(&QWidget::update));
+
     // Someone else's animated avatar is played by AvatarCache.
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, [this] { if (isVisible()) update(); });
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { if (isVisible()) update(); });
+
     setFixedWidth(kWidth);
 
     // Placed by hand beside the avatar, over what is painted; layoutStatus()
@@ -163,6 +172,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     status_->setObjectName("memberCardStatus");
     status_->setTextFormat(Qt::PlainText);
     status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
     // Set here, not in the theme: the bubble is measured with it before it is shown.
     QFont statusFont = status_->font();
     statusFont.setPixelSize(13);
@@ -204,21 +214,26 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     message_ = new QPushButton(tr("button.sendDirectMessage"), this);
     message_->setProperty("class", "primary");
     message_->setCursor(Qt::PointingHandCursor);
+
     edit_ = new QPushButton(tr("button.editProfile"), this);
     edit_->setProperty("class", "primary");
     edit_->setCursor(Qt::PointingHandCursor);
+
     presence_ = new QPushButton(this);
     presence_->setObjectName("memberCardPresence");
     presence_->setCursor(Qt::PointingHandCursor);
+
     v->addSpacing(2);
     v->addWidget(message_);
     v->addWidget(presence_);
     v->addWidget(edit_);
+
     connect(presence_, &QPushButton::clicked, this, [this] {
         PresenceMenu::popUp(this, presence_->mapToGlobal(QPoint(0, presence_->height())), session_->presenceChoice(),
                             [this](synapsys::model::Presence p) { emit presenceChosen(p); });
     });
     connect(session_, &synapsys::session::ClientSession::presenceChanged, this, &MemberCardView::refreshOwnPresence);
+
     connect(message_, &QPushButton::clicked, this, [this] {
         emit sendMessageRequested(QString::number(info_.userId), info_.username);
     });
@@ -231,6 +246,7 @@ QColor MemberCardView::roleColour() const {
     const bool owner = info_.roles.contains(kOwnerRoleId);
     int bestPosition = -1;
     QColor best;
+
     for (const RoleDef& r : session_->roles()) {
         if (r.color == 0) continue;
         if (!(info_.roles.contains(r.id) || (owner && r.isOwner()))) continue;
@@ -253,6 +269,7 @@ void MemberCardView::rebuildPills() {
 
     for (const RoleDef& r : held)
         flow->addWidget(new RoleChip(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), pills_));
+
     pills_->setVisible(!held.isEmpty());
     flow->invalidate();
     adjustSize();
@@ -262,6 +279,7 @@ void MemberCardView::replaceMovie(PictureMovie*& movie, const QByteArray& gif) {
     delete movie;
     movie = nullptr;
     if (gif.isEmpty() || !PictureMovie::playable(gif)) return;
+
     movie = new PictureMovie(gif, this);
     connect(movie, &PictureMovie::frameChanged, this, qOverload<>(&QWidget::update));
     if (isVisible()) movie->start();
@@ -270,6 +288,7 @@ void MemberCardView::replaceMovie(PictureMovie*& movie, const QByteArray& gif) {
 void MemberCardView::refreshImages() {
     banner_ = bannerOverride_;
     QByteArray bannerBytes = bannerOverrideGif_;
+
     if (banner_.isNull() && !info_.bannerHash.isEmpty()) {
         const QString stored = synapsys::utils::AvatarStore::instance().get(info_.bannerHash);
         if (!stored.isEmpty()) {
@@ -280,6 +299,7 @@ void MemberCardView::refreshImages() {
             else bannerBytes.clear();
         }
     }
+
     replaceMovie(bannerMovie_, banner_.isNull() ? QByteArray() : bannerBytes);
     update();
 }
@@ -318,6 +338,7 @@ void MemberCardView::setInfo(const Info& info) {
 void MemberCardView::refreshOwnPresence() {
     const bool self = info_.userId != 0 && static_cast<qint64>(info_.userId) == session_->user().userId();
     if (!self) return;
+
     const synapsys::model::Presence shown = session_->shownPresence();
     info_.mark = PresenceMenu::markFor(shown);
     presence_->setIcon(PresenceMenu::icon(shown, 14, devicePixelRatioF()));
@@ -363,6 +384,7 @@ void MemberCardView::layoutStatus() {
     auto* v = static_cast<QVBoxLayout*>(layout());
     const int avatarBottom = kBannerHeight + kAvatar / 2;
     const QString text = info_.customStatus.trimmed();
+
     if (text.isEmpty()) {
         bubble_ = QRect();
         status_->hide();
@@ -381,6 +403,7 @@ void MemberCardView::layoutStatus() {
     // Just under the banner's edge, level with the avatar's upper half.
     bubble_ = QRect(kBubbleX, kBannerHeight + 6, textSize.width() + 2 * kBubblePadX, textSize.height() + 2 * kBubblePadY);
     status_->setText(wrapped);
+
     // A tooltip decides for itself whether it is rich text; escaped, it never is.
     status_->setToolTip(QStringLiteral("<p style=\"white-space:pre-wrap\">%1</p>").arg(text.toHtmlEscaped()));
     status_->setGeometry(bubble_.adjusted(kBubblePadX, kBubblePadY, -kBubblePadX, -kBubblePadY));
@@ -398,6 +421,7 @@ void MemberCardView::updateButtons() {
     // Nobody messages themselves, or someone who is banned; one's own card
     // offers the profile instead.
     const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
+
     message_->setVisible(actionsEnabled_ && !self && !info_.banned && info_.userId != 0);
     edit_->setVisible(actionsEnabled_ && self && info_.userId != 0);
     presence_->setVisible(actionsEnabled_ && self && info_.userId != 0);
@@ -406,6 +430,7 @@ void MemberCardView::updateButtons() {
 void MemberCardView::paintEvent(QPaintEvent* event) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
+
     // From the theme, not from a stylesheet background: that would be a
     // rectangle, and show square in the rounded corners.
     const auto& colors = synapsys::theme::ThemeColors::instance();
@@ -443,6 +468,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     p.setPen(Qt::NoPen);
     p.setBrush(cardColour);
     p.drawEllipse(avatarRect.adjusted(-kRing, -kRing, kRing, kRing));
+
     if (avatarOverride_.isNull()) {
         p.drawPixmap(avatarRect, MemberItemDelegate::avatarFor(info_.username, info_.avatarBase64, kAvatar, QColor(), cardColour));
     } else {
@@ -464,6 +490,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     const QRectF dot(avatarRect.left() + corner - kDot / 2.0, avatarRect.top() + corner - kDot / 2.0, kDot, kDot);
     p.setBrush(cardColour);
     p.drawEllipse(dot.adjusted(-4, -4, 4, 4));
+
     if (mark == PresenceAvatar::Mark::None) {
         p.setBrush(PresenceAvatar::offline());
         p.drawEllipse(dot);

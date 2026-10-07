@@ -78,6 +78,12 @@ public:
      */
     QString formatTime(const QTime& time) const;
 
+    /** @return How the chosen style writes a date, as a QDateTimeEdit display format. */
+    QString datePattern() const;
+
+    /** @return How the chosen style writes a time, as a QDateTimeEdit display format. */
+    QString timePattern() const;
+
     /**
      * @brief What a message's header shows.
      * @param when When it was sent, in local time.

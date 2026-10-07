@@ -79,10 +79,13 @@ protected:
     bool lessThan(const QModelIndex& a, const QModelIndex& b) const override {
         const bool bannedA = a.data(AdminUserModel::BannedRole).toBool(), bannedB = b.data(AdminUserModel::BannedRole).toBool();
         if (bannedA != bannedB) return bannedB;
+
         const int rankA = a.data(AdminUserModel::RankRole).toInt(), rankB = b.data(AdminUserModel::RankRole).toInt();
         if (rankA != rankB) return rankA > rankB;
+
         const bool onA = a.data(AdminUserModel::OnlineRole).toBool(), onB = b.data(AdminUserModel::OnlineRole).toBool();
         if (onA != onB) return onA;
+
         return QString::localeAwareCompare(a.data().toString(), b.data().toString()) < 0;
     }
 
@@ -138,6 +141,7 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
     });
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, list_->viewport(), qOverload<>(&QWidget::update));
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, &MembersSection::refreshDetail);
+
     // A role taken away, or a role changed under us, changes what is offered.
     connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &MembersSection::refreshDetail);
     connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &MembersSection::refreshDetail);
@@ -161,6 +165,7 @@ QWidget* MembersSection::buildListPane() {
     chipRow->setSpacing(6);
     chips_ = new QButtonGroup(this);
     chips_->setExclusive(true);
+
     const QVector<MemberFilterProxy::Filter> filters = {
         MemberFilterProxy::Filter::All, MemberFilterProxy::Filter::Online,
         MemberFilterProxy::Filter::Staff, MemberFilterProxy::Filter::Banned };
@@ -172,6 +177,7 @@ QWidget* MembersSection::buildListPane() {
         chips_->addButton(chip, static_cast<int>(f));
         chipRow->addWidget(chip);
     }
+
     chipRow->addStretch(1);
     chips_->button(static_cast<int>(MemberFilterProxy::Filter::All))->setChecked(true);
     connect(chips_, &QButtonGroup::idClicked, this, [this](int id) {
@@ -203,6 +209,7 @@ QWidget* MembersSection::buildDetailPane() {
     frame->setObjectName("memberDetail");
     frame->setAttribute(Qt::WA_StyledBackground, true);
     auto* frameLayout = new QVBoxLayout(frame);
+
     detailPages_ = new QStackedWidget(frame);
     detailPages_->setObjectName("memberDetailPages");
     frameLayout->addWidget(detailPages_);
@@ -224,16 +231,20 @@ QWidget* MembersSection::buildDetailPane() {
     avatar_ = new QLabel(page);
     avatar_->setFixedSize(64, 64);
     header->addWidget(avatar_);
+
     auto* nameCol = new QVBoxLayout;
     nameCol->setSpacing(4);
+
     // Names, role names and account ids are other people's text: plain, never markup.
     name_ = synapsys::ui::plainLabel(new QLabel(page));
     QFont nameFont = name_->font();
     nameFont.setPointSizeF(nameFont.pointSizeF() * 1.35);
     nameFont.setBold(true);
     name_->setFont(nameFont);
+
     rolePill_ = synapsys::ui::plainLabel(new QLabel(page));
     rolePill_->setObjectName("memberRolePill");
+
     nameCol->addStretch(1);
     nameCol->addWidget(name_);
     nameCol->addWidget(rolePill_, 0, Qt::AlignLeft);
@@ -251,17 +262,21 @@ QWidget* MembersSection::buildDetailPane() {
     accountRow_->setObjectName("memberAccountRow");
     auto* acc = new QHBoxLayout(accountRow_);
     acc->setContentsMargins(0, 0, 0, 0);
+
     accountId_ = synapsys::ui::plainLabel(new QLabel(accountRow_));
     accountId_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     QFont mono(QStringLiteral("monospace"));
     mono.setStyleHint(QFont::Monospace);
     accountId_->setFont(mono);
+
     copyAccountId_ = new QToolButton(accountRow_);
     copyAccountId_->setText(tr("button.copy"));
     copyAccountId_->setToolTip(tr("tooltip.copyAccountId"));
+
     connect(copyAccountId_, &QToolButton::clicked, this, [this] {
         if (const AdminUserEntry* e = selectedEntry()) QApplication::clipboard()->setText(e->accountId);
     });
+
     acc->addWidget(accountId_);
     acc->addWidget(copyAccountId_);
     acc->addStretch(1);
@@ -274,16 +289,19 @@ QWidget* MembersSection::buildDetailPane() {
     auto* roleLayout = new QVBoxLayout(roleSection_);
     roleLayout->setContentsMargins(0, 10, 0, 0);
     roleLayout->addWidget(sectionLabel(tr("label.sectionRoles"), roleSection_));
+
     roleChips_ = new QWidget(roleSection_);
     roleChips_->setObjectName("memberRoleChips");
     auto* chipsLayout = new QHBoxLayout(roleChips_);
     chipsLayout->setContentsMargins(0, 0, 0, 0);
     chipsLayout->setSpacing(6);
     roleLayout->addWidget(roleChips_);
+
     auto* roleButtons = new QHBoxLayout;
     btnAddRole_ = actionButton(tr("dialog.manageUsers.addRole.button"), roleSection_);
     addRoleMenu_ = new QMenu(btnAddRole_);
     btnAddRole_->setMenu(addRoleMenu_);
+
     // A roster or role update that came while the menu was open rebuilds it
     // once it has closed; later, so the entry just chosen is still there to fire.
     connect(addRoleMenu_, &QMenu::aboutToHide, this, [this] {
@@ -292,6 +310,7 @@ QWidget* MembersSection::buildDetailPane() {
             if (addRoleMenuStale_ && !addRoleMenu_->isVisible()) refreshDetail();
         }, Qt::QueuedConnection);
     });
+
     roleButtons->addWidget(btnAddRole_);
     roleButtons->addStretch(1);
     roleLayout->addLayout(roleButtons);
@@ -302,10 +321,12 @@ QWidget* MembersSection::buildDetailPane() {
     auto* modLayout = new QVBoxLayout(modSection_);
     modLayout->setContentsMargins(0, 10, 0, 0);
     modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), modSection_));
+
     auto* modButtons = new QHBoxLayout;
     btnKick_  = actionButton(tr("dialog.manageUsers.kick.button"), modSection_);
     btnBan_   = actionButton(tr("dialog.manageUsers.ban.button"), modSection_);
     btnUnban_ = actionButton(tr("dialog.manageUsers.unban.button"), modSection_);
+
     modButtons->addWidget(btnKick_);
     modButtons->addWidget(btnBan_);
     modButtons->addWidget(btnUnban_);
@@ -319,6 +340,7 @@ QWidget* MembersSection::buildDetailPane() {
     auto* dangerLayout = new QVBoxLayout(dangerSection_);
     dangerLayout->setContentsMargins(0, 10, 0, 0);
     dangerLayout->addWidget(sectionLabel(tr("label.sectionDanger"), dangerSection_, true));
+
     auto* dangerButtons = new QHBoxLayout;
     btnDelete_ = actionButton(tr("dialog.manageUsers.deleteAccount.button"), dangerSection_, "destructive");
     dangerButtons->addWidget(btnDelete_);
@@ -335,6 +357,7 @@ QWidget* MembersSection::buildDetailPane() {
     connect(btnDelete_,  &QPushButton::clicked, this, [this] {
         const AdminUserEntry* e = selectedEntry();
         if (!e) return;
+
         // Named, so a wrong selection is caught before it is too late. Held
         // by id: the roster can change while the question is up.
         const qint64 target = e->userId;
@@ -364,6 +387,7 @@ void MembersSection::restoreSelection() {
         const QModelIndex i = proxy_->index(row, 0);
         if (i.data(AdminUserModel::UserIdRole).toLongLong() == selectedUserId_) { found = i; break; }
     }
+
     if (found.isValid()) list_->setCurrentIndex(found);
     else                 list_->clearSelection();
     restoringSelection_ = false;
@@ -397,6 +421,7 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
         }
         delete item;
     }
+
     // Never under the user's pointer: clearing an open menu deletes the entry
     // they are about to choose, and rebuilding it moves the rest under them.
     const bool menuOpen = addRoleMenu_->isVisible();
@@ -416,6 +441,7 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
         const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(r.color ? QColor::fromRgb(r.color) : QColor(), pal);
         const bool removable = mayManage && session_->canManage(r);
         const QString label = synapsys::ui::literalMnemonic(r.name);
+
         auto* chip = new QPushButton(removable ? label + QStringLiteral("  \u2715") : label, roleChips_);
         chip->setFlat(true);
         chip->setCursor(removable ? Qt::PointingHandCursor : Qt::ArrowCursor);
@@ -426,10 +452,12 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
                                            "QPushButton:disabled { color: %5; }")
             .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
             .arg(pill.text.name()));
+
         const QString roleId = QString::number(r.id);
         connect(chip, &QPushButton::clicked, this, [this, roleId] { act(QStringLiteral("remove_role"), roleId); });
         chips->addWidget(chip);
     }
+
     if (held.isEmpty()) {
         auto* none = new QLabel(tr("label.noRoles"), roleChips_);
         none->setObjectName("memberNote");
@@ -442,11 +470,13 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
         for (const RoleDef& r : session_->roles()) {
             if (r.isEveryone() || r.isOwner() || e.roles.contains(r.id)) continue;
             if (!session_->canManage(r)) continue;
+
             QAction* add = addRoleMenu_->addAction(synapsys::ui::literalMnemonic(r.name));
             const QString roleId = QString::number(r.id);
             connect(add, &QAction::triggered, this, [this, roleId] { act(QStringLiteral("add_role"), roleId); });
         }
     }
+
     btnAddRole_->setEnabled(mayManage && !addRoleMenu_->isEmpty());
     btnAddRole_->setToolTip(mayManage ? (addRoleMenu_->isEmpty() ? tr("reason.noRolesToGive") : QString()) : tr("reason.noPermission"));
 }
@@ -494,6 +524,7 @@ void MembersSection::refreshDetail() {
     btnKick_->setVisible(mayKick);
     btnBan_->setVisible(mayBan && !e->banned);
     btnUnban_->setVisible(mayBan && e->banned);
+
     offer(btnKick_, inReach && !e->banned, e->banned ? tr("reason.alreadyBanned") : why);
     offer(btnBan_, inReach, why);
     offer(btnUnban_, !outranked, tr("reason.outranked"));

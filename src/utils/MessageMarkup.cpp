@@ -103,6 +103,7 @@ namespace {
                                        QRegularExpression::AnchorAtOffsetMatchOption);
                 video = true;
             }
+
             if (!m.hasMatch()) return pos;
             visit(m, video);
             pos = static_cast<int>(m.capturedEnd(0));
@@ -178,6 +179,7 @@ QString body(const QString& text) {
 
 QString withLinkPreview(const LinkPreview& preview, const QString& body) {
     if (!preview.isValid() || preview.url.size() > kPreviewUrlMax || !isHttpsLink(preview.url)) return body;
+
     static const QRegularExpression imageId(QStringLiteral("\\A[0-9a-f]{32}\\z"));
     return QStringLiteral("<link:%1:%2:%3:%4:%5>")
                .arg(QString::fromLatin1(QUrl::toPercentEncoding(preview.url)),
@@ -193,9 +195,11 @@ LinkPreview linkPreview(const QString& text) {
     const QRegularExpressionMatch m = linkToken().match(text, pos, QRegularExpression::NormalMatch,
                                                         QRegularExpression::AnchorAtOffsetMatchOption);
     if (!m.hasMatch()) return {};
+
     LinkPreview p;
     p.url = QUrl::fromPercentEncoding(m.captured(1).toLatin1());
     if (p.url.size() > kPreviewUrlMax || !isHttpsLink(p.url)) return {};
+
     p.site = decodeField(m.captured(2), kPreviewSiteMax);
     p.title = decodeField(m.captured(3), kPreviewTitleMax);
     p.description = decodeField(m.captured(4), kPreviewDescriptionMax);
@@ -215,9 +219,12 @@ QString firstPreviewableLink(const QString& body) {
     auto it = link.globalMatch(plain);
     while (it.hasNext()) {
         QString candidate = it.next().captured(0);
+
         // A sentence's punctuation is not the link's, nor an unbalanced bracket.
         while (!candidate.isEmpty() && QStringLiteral(".,;:!?*_~").contains(candidate.back())) candidate.chop(1);
-        if (candidate.endsWith(QLatin1Char(')')) && candidate.count(QLatin1Char('(')) < candidate.count(QLatin1Char(')'))) candidate.chop(1);
+        if (candidate.endsWith(QLatin1Char(')')) && candidate.count(QLatin1Char('(')) < candidate.count(QLatin1Char(')')))
+            candidate.chop(1);
+
         if (candidate.size() <= kPreviewUrlMax && isHttpsLink(candidate)) return candidate;
     }
     return QString();
@@ -230,6 +237,7 @@ QString safeFileName(const QString& name, int max) {
     QString out = name;
     out.replace(QLatin1Char('\\'), QLatin1Char('/'));
     out = out.section(QLatin1Char('/'), -1);
+
     // Controls (C0 and C1, and the line and paragraph separators), what no
     // file system or shell takes in a name, and every invisible format
     // character (Unicode Cf: the bidi marks and overrides, U+061C, the zero
@@ -246,18 +254,22 @@ QString safeFileName(const QString& name, int max) {
         }
         if (pair) ++i;
     }
+
     out = visible;
     out.remove(QRegularExpression(QStringLiteral("[<>:\"|?*]")));
     while (out.startsWith(QLatin1Char('.')) || out.startsWith(QLatin1Char('-')) || out.startsWith(QLatin1Char('~')))
         out.remove(0, 1);
     out = out.trimmed();
+
     // Windows drops trailing dots and spaces, which would leave "con" or ".exe" behind.
     while (out.endsWith(QLatin1Char('.')) || out.endsWith(QLatin1Char(' '))) out.chop(1);
+
     // The device names Windows reserves whatever the extension.
     static const QRegularExpression reserved(QStringLiteral("\\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\\..*)?\\z"),
                                              QRegularExpression::CaseInsensitiveOption);
     if (reserved.match(out).hasMatch()) out.prepend(QLatin1Char('_'));
     if (out.size() <= max) return out;
+
     // Cut from the middle of the name, not off its end: "report.pdf" stays a PDF.
     // Cut by whole characters: half a surrogate pair is not a character any
     // file system has to take.
@@ -308,6 +320,7 @@ QVector<FileAttachment> files(const QString& text) {
         FileAttachment f;
         f.id  = m.captured(1);
         f.key = keyFrom(m.captured(2));
+
         if (video) {
             f.kind       = FileAttachment::Kind::Video;
             f.width      = m.captured(3).toInt();
@@ -349,6 +362,7 @@ QString withFiles(const QVector<FileAttachment>& files, const QString& body) {
 
 QString withReply(const QString& ref, const QString& body, quint64 pingUserId) {
     if (ref.isEmpty()) return body;
+
     QString header = QStringLiteral("<reply:") + ref;
     if (pingUserId != 0) header += QLatin1Char('@') + QString::number(pingUserId);
     return header + QLatin1Char('>') + body;
@@ -363,6 +377,7 @@ QString encodeMentions(const QString& text, const IdForName& idForName, bool all
     QString out;
     int last = 0;
     auto it = typedMention().globalMatch(text);
+
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
         const QString word = m.captured(1);
@@ -394,6 +409,7 @@ Rendered render(const QString& body, const NameForId& nameForId, const NameForId
     Rendered r;
     int last = 0;
     auto it = anyToken().globalMatch(body);
+
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
         QString shown;
@@ -401,6 +417,7 @@ Rendered render(const QString& body, const NameForId& nameForId, const NameForId
         if (m.capturedLength(3) > 0) {
             // A role, shown only when it can be named; otherwise as it is.
             if (!nameForRole) continue;
+
             Mention mention;
             mention.kind = Mention::Kind::Role;
             mention.userId = m.captured(3).toULongLong();
@@ -417,6 +434,7 @@ Rendered render(const QString& body, const NameForId& nameForId, const NameForId
         if (m.capturedLength(2) > 0) {
             // A channel, shown only when it can be named; otherwise as it is.
             if (!nameForChannel) continue;
+
             shown = QLatin1Char('#') + nameForChannel(m.captured(2).toULongLong());
             r.text += body.mid(last, m.capturedStart(0) - last);
             r.text += shown;
@@ -459,11 +477,13 @@ QString encodeChannelMentions(const QString& text, const QVector<QPair<QString, 
         if (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('&')
                         || text[pos - 1] == QLatin1Char('<') || text[pos - 1] == QLatin1Char('#')))
             continue;
+
         for (const auto& [name, id] : byLength) {
             if (name.isEmpty() || id == 0) continue;
             if (text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
             const int end = pos + 1 + static_cast<int>(name.size());
             if (end < text.size() && isNameChar(text[end])) continue;
+
             out += text.mid(last, pos - last);
             out += QStringLiteral("<#") + QString::number(id) + QLatin1Char('>');
             last = end;
@@ -486,6 +506,7 @@ QString encodeRoleMentions(const QString& text, const QVector<QPair<QString, qui
         // Not in the middle of a word or an address, and not a token's own '@' ("<@1>").
         if (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('<') || text[pos - 1] == QLatin1Char('@')))
             continue;
+
         for (const auto& [name, id] : byLength) {
             if (name.isEmpty() || id == 0) continue;
             if (text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
@@ -494,6 +515,7 @@ QString encodeRoleMentions(const QString& text, const QVector<QPair<QString, qui
             const bool continues = end < text.size() && isNameChar(text[end])
                 && !(text[end] == QLatin1Char('.') && (end + 1 >= text.size() || !isNameChar(text[end + 1])));
             if (continues) continue;
+
             out += text.mid(last, pos - last);
             out += QStringLiteral("<@&") + QString::number(id) + QLatin1Char('>');
             last = end;
@@ -602,6 +624,7 @@ int taskCount(const QString& text) {
 
 QString toggleTask(const QString& text, int taskIndex) {
     if (taskIndex < 0) return text;
+
     const QString typed = body(text);
     const QString header = text.left(text.size() - typed.size());
     int seen = 0;
@@ -611,6 +634,7 @@ QString toggleTask(const QString& text, int taskIndex) {
         const QRegularExpressionMatch m = taskLine().match(line);
         if (!m.hasMatch()) return;
         if (seen++ != taskIndex) return;
+
         const bool ticked = m.captured(2) != QLatin1String(" ");
         line.replace(m.capturedStart(2), 1, ticked ? QStringLiteral(" ") : QStringLiteral("x"));
         changed = true;

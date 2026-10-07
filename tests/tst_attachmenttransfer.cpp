@@ -56,6 +56,7 @@ private slots:
         AttachmentTransfer t(nullptr);
         QSignalSpy finished(&t, &AttachmentTransfer::uploadFinished);
         QSignalSpy progress(&t, &AttachmentTransfer::uploadProgress);
+
         const QByteArray blob = blobOf(4 * kChunk + 10);
         const QString ref = t.upload(blob, QStringLiteral("42"));
 
@@ -68,12 +69,14 @@ private slots:
         const QString id(32, QLatin1Char('a'));
         t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", id},
                                                     {"chunkSize", kChunk}, {"chunkCount", 5} });
+
         QByteArray received;
         for (int round = 0; round < 10 && finished.isEmpty(); ++round) {
             const auto chunks = take(MAGIC_ATTACH_CHUNK);
             // Never more than two unanswered.
             QVERIFY(chunks.size() <= 2);
             QVERIFY(!chunks.isEmpty());
+
             for (const Sent& c : chunks) {
                 QCOMPARE(c.body["index"].toInt() * kChunk, received.size());
                 received += QByteArray::fromBase64(c.body["data"].toString().toLatin1());
@@ -83,6 +86,7 @@ private slots:
                 t.handleFrame(MAGIC_ATTACH_CHUNK_RESPONSE, ack);
             }
         }
+
         QCOMPARE(received, blob);
         QCOMPARE(finished.size(), 1);
         QCOMPARE(finished[0][0].toString(), ref);
@@ -93,9 +97,11 @@ private slots:
     void aRefusedUploadSaysWhy() {
         AttachmentTransfer t(nullptr);
         QSignalSpy failed(&t, &AttachmentTransfer::uploadFailed);
+
         const QString ref = t.upload(blobOf(10));
         const auto begin = take(MAGIC_ATTACH_BEGIN);
         QCOMPARE(begin[0].body["scope"].toString(), QStringLiteral("channel"));
+
         t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"error", "TOO_MANY_UPLOADS"} });
         QCOMPARE(failed.size(), 1);
         QCOMPARE(failed[0][0].toString(), ref);
@@ -105,8 +111,10 @@ private slots:
     void onlyTwoUploadsAtOnceTheRestWait() {
         AttachmentTransfer t(nullptr);
         for (int i = 0; i < 4; ++i) t.upload(blobOf(10));
+
         auto begins = take(MAGIC_ATTACH_BEGIN);
         QCOMPARE(begins.size(), 2);
+
         t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begins[0].body["ref"]}, {"error", "SERVER_BUSY"} });
         QCOMPARE(take(MAGIC_ATTACH_BEGIN).size(), 1);
     }
@@ -117,9 +125,11 @@ private slots:
         const QString ref = t.upload(blobOf(10));
         const auto begin = take(MAGIC_ATTACH_BEGIN);
         t.cancelUpload(ref);
+
         const QString id(32, QLatin1Char('b'));
         t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", id},
                                                     {"chunkSize", kChunk}, {"chunkCount", 1} });
+
         const auto released = take(MAGIC_ATTACH_RELEASE);
         QCOMPARE(released.size(), 1);
         QCOMPARE(released[0].body["attachmentId"].toString(), id);
@@ -138,13 +148,16 @@ private slots:
         auto asks = take(MAGIC_ATTACH_FETCH);
         QCOMPARE(asks.size(), 1);
         QCOMPARE(asks[0].body["index"].toInt(), 0);
+
         auto answer = [&](int i) {
             t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", i}, {"chunkCount", 4},
                 {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
         };
+
         answer(0);
         asks = take(MAGIC_ATTACH_FETCH);
         QCOMPARE(asks.size(), 3);   // the window, all at once
+
         answer(3);
         answer(1);
         QVERIFY(finished.isEmpty());
@@ -157,10 +170,12 @@ private slots:
         // Ids name files on this disk from the moment they arrive.
         AttachmentTransfer t(nullptr);
         QSignalSpy failed(&t, &AttachmentTransfer::uploadFailed);
+
         const QByteArray blob = blobOf(kChunk);
         const QString ref = t.upload(blob, QStringLiteral("42"));
         auto begin = take(MAGIC_ATTACH_BEGIN);
         QCOMPARE(begin.size(), 1);
+
         t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", "../../evil"},
                                                     {"chunkSize", kChunk}, {"chunkCount", 1} });
         QCOMPARE(failed.size(), 1);
@@ -175,9 +190,11 @@ private slots:
     void aChunkInMemoryIsNoBiggerThanAChunk() {
         AttachmentTransfer t(nullptr);
         QSignalSpy failed(&t, &AttachmentTransfer::fetchFailed);
+
         const QString id(32, QLatin1Char('d'));
         t.fetch(id);
         take(MAGIC_ATTACH_FETCH);
+
         // Two chunks promised, the first one already bigger than a chunk.
         t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", 0}, {"chunkCount", 2},
             {"size", kChunk + 5}, {"data", QString::fromLatin1(blobOf(kChunk + 1).toBase64())} });
@@ -187,11 +204,13 @@ private slots:
     void aFileUploadIsReadFromDiskAChunkAtATime() {
         AttachmentTransfer t(nullptr);
         QSignalSpy finished(&t, &AttachmentTransfer::uploadFinished);
+
         const QByteArray blob = blobOf(3 * kChunk + 77);
         QTemporaryFile file;
         QVERIFY(file.open());
         file.write(blob);
         file.flush();
+
         QVERIFY(t.uploadFile(QStringLiteral("/nonexistent/for/sure")).isEmpty());
         const QString ref = t.uploadFile(file.fileName());
         QVERIFY(!ref.isEmpty());
@@ -201,6 +220,7 @@ private slots:
         const QString id(32, QLatin1Char('f'));
         t.handleFrame(MAGIC_ATTACH_BEGIN_RESPONSE, { {"ref", begin[0].body["ref"]}, {"attachmentId", id},
                                                     {"chunkSize", kChunk}, {"chunkCount", 4} });
+
         QByteArray received;
         for (int round = 0; round < 10 && finished.isEmpty(); ++round) {
             for (const Sent& c : take(MAGIC_ATTACH_CHUNK)) {
@@ -210,6 +230,7 @@ private slots:
                 t.handleFrame(MAGIC_ATTACH_CHUNK_RESPONSE, ack);
             }
         }
+
         QCOMPARE(received, blob);
         QCOMPARE(finished.size(), 1);
         QCOMPARE(finished[0][0].toString(), ref);
@@ -219,6 +240,7 @@ private slots:
         AttachmentTransfer t(nullptr);
         QSignalSpy saved(&t, &AttachmentTransfer::fetchSaved);
         QSignalSpy progress(&t, &AttachmentTransfer::fetchProgress);
+
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("sub/blob"));
         const QByteArray blob = blobOf(3 * kChunk + 5);
@@ -230,17 +252,20 @@ private slots:
             t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", i}, {"chunkCount", 4},
                 {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
         };
+
         take(MAGIC_ATTACH_FETCH);
         answer(0);
         take(MAGIC_ATTACH_FETCH);
         answer(2);
         answer(3);
         QVERIFY(saved.isEmpty());
+
         answer(1);
         QCOMPARE(saved.size(), 1);
         QCOMPARE(saved[0][1].toString(), path);
         QVERIFY(!t.isFetching(id));
         QCOMPARE(progress.last()[1].toLongLong(), qint64(blob.size()));
+
         QFile f(path);
         QVERIFY(f.open(QIODevice::ReadOnly));
         QCOMPARE(f.readAll(), blob);
@@ -252,14 +277,17 @@ private slots:
         // relies on it being whole (the release of a DM's server copy) follows.
         AttachmentTransfer t(nullptr);
         QSignalSpy saved(&t, &AttachmentTransfer::fetchSaved);
+
         QTemporaryDir dir;
         const QByteArray blob = blobOf(3 * kChunk + 5);
         const QString id(32, QLatin1Char('d'));
         t.fetchToFile(id, dir.filePath(QStringLiteral("blob")), blob.size());
+
         auto answer = [&](int i) {
             t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", id}, {"index", i}, {"chunkCount", 4},
                 {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
         };
+
         take(MAGIC_ATTACH_FETCH);
         answer(0);
         answer(2);
@@ -274,10 +302,12 @@ private slots:
         QSignalSpy finished(&t, &AttachmentTransfer::fetchFinished);
         const QString other(32, QLatin1Char('f'));
         t.fetch(other);
+
         auto inMemory = [&](int i) {
             t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", other}, {"index", i}, {"chunkCount", 4},
                 {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(qsizetype(i) * kChunk, kChunk).toBase64())} });
         };
+
         inMemory(0);
         inMemory(3);
         inMemory(3);
@@ -299,6 +329,7 @@ private slots:
         t.fetchToFile(big, dir.filePath(QStringLiteral("big")), blob.size() - 1);
         t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", big}, {"index", 0}, {"chunkCount", 3},
             {"size", blob.size()}, {"data", QString::fromLatin1(blob.left(kChunk).toBase64())} });
+
         QCOMPARE(failed.size(), 1);
         QCOMPARE(failed[0][1].toString(), QStringLiteral("SERVER_ERROR"));
         QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("big"))));
@@ -308,6 +339,7 @@ private slots:
         t.fetchToFile(odd, dir.filePath(QStringLiteral("odd")), blob.size());
         t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", odd}, {"index", 0}, {"chunkCount", 3},
             {"size", blob.size()}, {"data", QString::fromLatin1(blob.left(kChunk).toBase64())} });
+
         QCOMPARE(failed.size(), 1);
         t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", odd}, {"index", 1}, {"chunkCount", 3},
             {"size", blob.size()}, {"data", QString::fromLatin1(blob.mid(kChunk, 100).toBase64())} });
@@ -319,6 +351,7 @@ private slots:
         t.fetchToFile(cut, dir.filePath(QStringLiteral("cut")), blob.size());
         t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", cut}, {"index", 0}, {"chunkCount", 3},
             {"size", blob.size()}, {"data", QString::fromLatin1(blob.left(kChunk).toBase64())} });
+
         QVERIFY(QFile::exists(dir.filePath(QStringLiteral("cut"))));
         t.reset();
         QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("cut"))));
@@ -328,12 +361,15 @@ private slots:
     void theNewestDownloadGoesFirst() {
         AttachmentTransfer t(nullptr);
         for (int i = 0; i < 5; ++i) t.fetch(QString(31, QLatin1Char('d')) + QString::number(i));
+
         auto asks = take(MAGIC_ATTACH_FETCH);
         QCOMPARE(asks.size(), 3);
+
         // Three at once; the two waiting are the oldest, the newest went at once.
         QStringList ids;
         for (const Sent& a : asks) ids << a.body["attachmentId"].toString();
         QVERIFY(ids.contains(QString(31, QLatin1Char('d')) + QStringLiteral("0")));
+
         t.handleFrame(MAGIC_ATTACH_FETCH_RESPONSE, { {"attachmentId", ids[0]}, {"error", "NOT_FOUND"} });
         asks = take(MAGIC_ATTACH_FETCH);
         QCOMPARE(asks.size(), 1);
@@ -344,9 +380,11 @@ private slots:
         AttachmentTransfer t(nullptr);
         QSignalSpy upFailed(&t, &AttachmentTransfer::uploadFailed);
         QSignalSpy fetchFailed(&t, &AttachmentTransfer::fetchFailed);
+
         t.upload(blobOf(10));
         t.fetch(QString(32, QLatin1Char('e')));
         t.reset();
+
         QCOMPARE(upFailed.size(), 1);
         QCOMPARE(upFailed[0][1].toString(), QStringLiteral("DISCONNECTED"));
         QCOMPARE(fetchFailed.size(), 1);

@@ -56,9 +56,11 @@ private:
         QSignalSpy failed(messages_, &MessageController::loginFailed);
         socket_->connectAndAuthenticate(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
                                         PostHandshakeAction::Login, name, password);
+
         QElapsedTimer clock;
         clock.start();
         while (ok.isEmpty() && failed.isEmpty() && clock.elapsed() < 15000) QTest::qWait(50);
+
         if (why && !failed.isEmpty()) *why = failed.first().at(0).toString();
         return !ok.isEmpty();
     }
@@ -77,9 +79,11 @@ private:
         QSignalSpy failed(messages_, &MessageController::recoveryFailed);
         socket_->sendBackupCodeRecovery(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
                                 accountId_, code, newPassword);
+
         QElapsedTimer clock;
         clock.start();
         while (ok.isEmpty() && failed.isEmpty() && clock.elapsed() < 15000) QTest::qWait(50);
+
         return !ok.isEmpty();
     }
 
@@ -101,6 +105,7 @@ private slots:
         view_ = new QListView;
         messages_ = new MessageController(model_, view_, this);
         socket_ = new SocketManager(messages_, this);
+
         // The trust question, answered yes, after it was asked: as the prompt would.
         connect(socket_, &SocketManager::newServerIdentityDiscovered, this,
                 [this](const QString& id, const QString&, const QString&) {
@@ -114,6 +119,7 @@ private slots:
         delete view_;
         server_.stop();
         QSettings().clear();
+
         // Test mode keeps this under ~/.qttest; only ever that folder goes.
         const QString data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         if (QStandardPaths::isTestModeEnabled() && data.contains(QLatin1String(".qttest"))
@@ -126,6 +132,7 @@ private slots:
 
         name_ = QStringLiteral("flow%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000000);
         password_ = QStringLiteral(" a password with spaces round it ");
+
         QSignalSpy done(socket_, &SocketManager::registrationComplete);
         QSignalSpy failed(messages_, &MessageController::registerFailed);
         socket_->connectAndAuthenticate(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
@@ -137,6 +144,7 @@ private slots:
         const auto ids = server_.query(QStringLiteral("SELECT user_id FROM users WHERE account_id = '%1'").arg(accountId_));
         QCOMPARE(ids.size(), 1);
         userId_ = ids.first().at(0).toString();
+
         codes_ = done.first().at(2).toStringList();
         phrase_ = done.first().at(3).toStringList();
         QCOMPARE(codes_.size(), synapsys::auth::kBackupCodeCount);
@@ -152,6 +160,7 @@ private slots:
             QVERIFY(!stored.contains(synapsys::auth::normalizedBackupCode(code)));
             QVERIFY(!stored.contains(synapsys::auth::backupCodeVerifier(code)));
         }
+
         QVERIFY(synapsys::auth::isLoginSalt(storedSalt()));
     }
 
@@ -161,6 +170,7 @@ private slots:
 
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
+
         const QString expected = synapsys::auth::loginCredential(password_, storedSalt(), socket_->currentServerIdentityKey());
         QCOMPARE(socket_->sessionCredential(), expected);
         // The session can derive it again for the checks it makes on the password.
@@ -173,6 +183,7 @@ private slots:
 
     void aRememberedCredentialLogsInWithoutThePassword() {
         REQUIRE_SERVER();
+
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
         const QString credential = socket_->sessionCredential();
@@ -186,12 +197,14 @@ private slots:
 
     void freshCodesReplaceTheOldOnes() {
         REQUIRE_SERVER();
+
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
 
         QSignalSpy issued(socket_, &SocketManager::backupCodesIssued);
         socket_->sendBackupCodeRegenerate(socket_->credentialFor(password_));
         QTRY_VERIFY_WITH_TIMEOUT(!issued.isEmpty(), 15000);
+
         const QStringList fresh = issued.first().at(0).toStringList();
         QCOMPARE(fresh.size(), synapsys::auth::kBackupCodeCount);
         for (const QString& code : fresh) QVERIFY(!codes_.contains(code));

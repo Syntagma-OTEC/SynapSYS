@@ -58,6 +58,7 @@ namespace {
      */
     bool verifyWhole(const QString& path, const MessageMarkup::FileAttachment& f) {
         if (!verify(path, f)) return false;
+
         QFile in(path);
         Discard sink;
         if (!in.open(QIODevice::ReadOnly) || !sink.open(QIODevice::WriteOnly)) return false;
@@ -82,6 +83,7 @@ void AttachmentFiles::setTransfer(network::AttachmentTransfer* transfer) {
     if (transfer_) disconnect(transfer_, nullptr, this, nullptr);
     transfer_ = transfer;
     if (!transfer_) return;
+
     connect(transfer_, &network::AttachmentTransfer::fetchSaved, this, &AttachmentFiles::onSaved);
     connect(transfer_, &network::AttachmentTransfer::fetchFailed, this, &AttachmentFiles::onFailed);
     connect(transfer_, &network::AttachmentTransfer::fetchProgress, this, &AttachmentFiles::onProgress);
@@ -128,15 +130,18 @@ bool AttachmentFiles::foreignKey(const File& f) const {
 
 AttachmentFiles::Status AttachmentFiles::statusFor(const File& f, bool dm) {
     if (dm) dmIds_.insert(f.id);
+
     // Another key already opened this id: this token is not that file.
     if (foreignKey(f)) {
         Status s;
         s.state = State::Failed;
         return s;
     }
+
     const QString slot = slotOf(f);
     auto it = status_.find(slot);
     if (it != status_.end()) return *it;
+
     Status s;
     if (failed_.contains(slot)) {
         s.state = State::Failed;
@@ -151,6 +156,7 @@ AttachmentFiles::Status AttachmentFiles::statusFor(const File& f, bool dm) {
             failed_.insert(slot, true);
         }
     }
+
     // Remembered, so drawing the card again does not ask the disk again.
     status_.insert(slot, s);
     return s;
@@ -159,9 +165,11 @@ AttachmentFiles::Status AttachmentFiles::statusFor(const File& f, bool dm) {
 void AttachmentFiles::fetch(const File& f, bool dm) {
     const Status s = statusFor(f, dm);
     if (s.state == State::Ready || s.state == State::Loading || foreignKey(f)) return;
+
     const QString slot = slotOf(f);
     Status& st = status_[slot];
     const QString path = pathFor(f.id, dm);
+
     // One download per id, whichever tokens wait for it; a few keys at most.
     const bool underway = waiting_.contains(f.id);
     if (!transfer_ || path.isEmpty() || waiting_.count(f.id) >= kMaxWaitingPerId) {
@@ -171,11 +179,13 @@ void AttachmentFiles::fetch(const File& f, bool dm) {
         emit changed(f.id);
         return;
     }
+
     failed_.remove(slot);
     st.state = State::Loading;
     st.received = 0;
     st.total = maxBlobBytes(f.bytes);
     waiting_.insert(f.id, f);
+
     if (!underway) transfer_->fetchToFile(f.id, path + QStringLiteral(".part"), maxBlobBytes(f.bytes));
     emit changed(f.id);
 }
@@ -190,17 +200,20 @@ void AttachmentFiles::collect(const File& f, bool persist) {
 void AttachmentFiles::addOwn(const File& f, const QString& sealedPath, bool dm, bool persist) {
     if (dm) dmIds_.insert(f.id);
     if (dm && !persist) ephemeralIds_.insert(f.id);
+
     const QString path = pathFor(f.id, dm);
     if (path.isEmpty()) {
         QFile::remove(sealedPath);
         return;
     }
+
     makePrivateDir(QFileInfo(path).absolutePath());
     QFile::remove(path);
     if (!QFile::rename(sealedPath, path)) {
         QFile::remove(sealedPath);
         return;
     }
+
     makePrivateFile(path);
     verifiedKey_.insert(f.id, f.key);
     Status& s = status_[slotOf(f)];
@@ -217,6 +230,7 @@ void AttachmentFiles::onProgress(const QString& id, qint64 received, qint64 tota
         it->total = total;
         any = true;
     }
+
     if (any) emit changed(id);
 }
 
@@ -225,15 +239,18 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
     // one key opens what came.
     const QList<File> waiting = waiting_.values(id);
     waiting_.remove(id);
+
     QList<File> candidates;
     for (const File& f : waiting) {
         auto it = status_.find(slotOf(f));
         if (it != status_.end() && it->state == State::Loading && !foreignKey(f)) candidates << f;
     }
+
     if (candidates.isEmpty()) {
         QFile::remove(partPath);
         return;
     }
+
     const bool dm = dmIds_.contains(id);
     QString finalPath = partPath;
     finalPath.chop(5);   // ".part"
@@ -243,6 +260,7 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
         const int opened = watcher->result();
         watcher->deleteLater();
         const QString id = candidates.first().id;
+
         // The server's copy of a DM file goes once this client has it whole.
         // Not because a token's key failed: the server's may be the only copy.
         if (opened >= 0 && dm && transfer_) transfer_->release(id);
@@ -250,10 +268,12 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
             verifiedKey_.insert(id, candidates[opened].key);
             synapsys::utils::makePrivateFile(finalPath);
         }
+
         for (int i = 0; i < candidates.size(); ++i) {
             const File& f = candidates[i];
             const QString slot = slotOf(f);
             Status& s = status_[slot];
+
             if (i == opened) {
                 s.state = State::Ready;
                 if (!dm && ++writesSincePrune_ >= 10) pruneCache();
@@ -267,6 +287,7 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
                 if (pendingSaves_.remove(slot)) emit saveFailed(f.id);
             }
         }
+
         emit changed(id);
     });
     watcher->setFuture(QtConcurrent::run([partPath, finalPath, candidates]() {
@@ -277,6 +298,7 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
             QFile::remove(finalPath);
             return QFile::rename(partPath, finalPath) ? i : -1;
         }
+
         QFile::remove(partPath);
         return -1;
     }));
@@ -285,6 +307,7 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
 void AttachmentFiles::onFailed(const QString& id, const QString& error) {
     const QList<File> waiting = waiting_.values(id);
     waiting_.remove(id);
+
     bool any = false;
     for (const File& f : waiting) {
         const QString slot = slotOf(f);
@@ -295,6 +318,7 @@ void AttachmentFiles::onFailed(const QString& id, const QString& error) {
         if (pendingSaves_.remove(slot)) emit saveFailed(id);
         any = true;
     }
+
     if (any) emit changed(id);
 }
 
@@ -304,11 +328,13 @@ void AttachmentFiles::saveAs(const File& f, bool dm, const QString& path) {
         decryptTo(f, existing(f.id, dm), path);
         return;
     }
+
     const QString slot = slotOf(f);
     if (foreignKey(f)) {
         emit saveFailed(f.id);
         return;
     }
+
     pendingSaves_.insert(slot, path);
     if (s.state == State::Failed) {
         // Asked for again: one that failed for want of a connection gets another go.
@@ -320,6 +346,7 @@ void AttachmentFiles::saveAs(const File& f, bool dm, const QString& path) {
         failed_.remove(slot);
         status_[slot].state = State::Remote;
     }
+
     fetch(f, dm);
 }
 
@@ -328,6 +355,7 @@ void AttachmentFiles::decryptTo(const File& f, const QString& sealed, const QStr
         emit saveFailed(f.id);
         return;
     }
+
     const QString slot = slotOf(f);
     status_[slot].saving = true;
     emit changed(f.id);
@@ -336,6 +364,7 @@ void AttachmentFiles::decryptTo(const File& f, const QString& sealed, const QStr
     connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, f, slot, path]() {
         const bool ok = watcher->result();
         watcher->deleteLater();
+
         Status& s = status_[slot];
         s.saving = false;
         if (ok) {
@@ -349,6 +378,7 @@ void AttachmentFiles::decryptTo(const File& f, const QString& sealed, const QStr
     watcher->setFuture(QtConcurrent::run([sealed, path, key = f.key]() {
         QFile in(sealed);
         if (!in.open(QIODevice::ReadOnly)) return false;
+
         // All or nothing: a file that does not open to the end is never left
         // behind half-written under the name the user chose.
         QSaveFile out(path);
@@ -365,6 +395,7 @@ QIODevice* AttachmentFiles::openReader(const File& f, bool dm, QObject* parent) 
     if (foreignKey(f)) return nullptr;
     const QString path = existing(f.id, dm);
     if (path.isEmpty()) return nullptr;
+
     auto* reader = new crypto::SealedFileReader(path, f.key, parent);
     if (!reader->open(QIODevice::ReadOnly)) {
         delete reader;
@@ -378,9 +409,11 @@ void AttachmentFiles::forget(const QVector<File>& files, bool release) {
         // Only the copies of the file this message's key opens: a message
         // naming someone else's id cannot take that file away.
         if (foreignKey(f)) continue;
+
         if (release && transfer_) transfer_->release(f.id);
         for (const QString& p : { pathFor(f.id, true), ephemeralDir() + QLatin1Char('/') + f.id })
             if (!p.isEmpty()) QFile::remove(p);
+
         const QString slot = slotOf(f);
         status_.remove(slot);
         failed_.remove(slot);
@@ -425,6 +458,7 @@ void AttachmentFiles::pruneCache() {
         QFileInfoList files = QDir(dir).entryInfoList(QDir::Files, QDir::Time | QDir::Reversed);
         qint64 total = 0;
         for (const QFileInfo& f : files) total += f.size();
+
         for (const QFileInfo& f : files) {
             if (total <= kCacheBytes) break;
             if (f.lastModified().toUTC() > cutoff) continue;

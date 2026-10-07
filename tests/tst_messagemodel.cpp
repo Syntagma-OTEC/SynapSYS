@@ -46,14 +46,17 @@ private slots:
         poster.type = QStringLiteral("png");
         poster.width = 640;
         poster.height = 360;
+
         MM::Attachment photo = poster;
         photo.id = QString(32, QLatin1Char('f'));
+
         MM::FileAttachment video;
         video.kind = MM::FileAttachment::Kind::Video;
         video.id = QString(32, QLatin1Char('b'));
         video.key = QByteArray(32, '\x02');
         video.bytes = 1000;
         video.posterId = poster.id;
+
         MM::FileAttachment file = video;
         file.kind = MM::FileAttachment::Kind::File;
         file.id = QString(32, QLatin1Char('c'));
@@ -61,12 +64,15 @@ private slots:
 
         Message m = message("1", 10, "a");
         m.setContent(MM::withAttachments({ photo, poster }, MM::withFiles({ video, file }, QStringLiteral("look"))));
+
         UiMessageModel model;
         model.setMessages({ m });
+
         const QModelIndex row = model.index(0);
         const auto images = row.data(UiMessageModel::AttachmentsRole).value<QVector<MM::Attachment>>();
         const auto files = row.data(UiMessageModel::FilesRole).value<QVector<MM::FileAttachment>>();
         const auto posters = row.data(UiMessageModel::PostersRole).value<QVector<MM::Attachment>>();
+
         QCOMPARE(images, (QVector<MM::Attachment>{ photo }));
         QCOMPARE(files, (QVector<MM::FileAttachment>{ video, file }));
         QCOMPARE(posters.size(), 2);
@@ -78,8 +84,10 @@ private slots:
         UiMessageModel model;
         model.setMessages({ message("1", 10, "a"), message("2", 10, "a", true), message("3", 10, "a") });
         QCOMPARE(model.rowCount(), 2);
+
         model.prependMessages({ message("0", 10, "a", true) });
         QCOMPARE(model.rowCount(), 2);
+
         model.addMessage(message("4", 10, "a", true));
         QCOMPARE(model.rowCount(), 2);
     }
@@ -87,6 +95,7 @@ private slots:
     void deletingTakesTheRowAwayAndRepliesSayItWasDeleted() {
         UiMessageModel model;
         model.setRepliesResolveLocally(false);
+
         Message reply = message("2", 10, "a");
         reply.setContent(QStringLiteral("<reply:1>thanks"));
         model.setMessages({ message("1", 10, "a"), reply });
@@ -107,8 +116,10 @@ private slots:
             timed.setUserId(m.userId());
             return timed;
         };
+
         Message reply = at(message("5", 10, "alice"), noon.addSecs(9 * 60));
         reply.setContent(QStringLiteral("<reply:1>thanks"));
+
         UiMessageModel model;
         model.setMessages({
             at(message("1", 10, "alice"), noon),
@@ -119,6 +130,7 @@ private slots:
             at(message("6", 10, "alice"), noon.addSecs(10 * 60)),
             at(message("7", 10, "alice"), noon.addDays(1)),                // the next day
         });
+
         auto continues = [&](int row) { return model.data(model.index(row), UiMessageModel::ContinuationRole).toBool(); };
         QVERIFY(!continues(0));
         QVERIFY(continues(1));
@@ -127,11 +139,13 @@ private slots:
         QVERIFY(!continues(4));
         QVERIFY(continues(5));
         QVERIFY(!continues(6));
+
         QVERIFY(!model.data(model.index(1), UiMessageModel::ShortTimeRole).toString().isEmpty());
 
         // The one in between taken away, the next one starts again with its name.
         QSignalSpy changed(&model, &UiMessageModel::dataChanged);
         model.deleteMessage("4");
+
         bool told = false;
         for (const auto& args : changed)
             told = told || args.at(2).value<QList<int>>().contains(UiMessageModel::ContinuationRole);

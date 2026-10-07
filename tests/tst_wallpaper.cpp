@@ -31,6 +31,7 @@ private slots:
         QImage flat(64, 48, QImage::Format_ARGB32_Premultiplied);
         flat.fill(QColor(40, 120, 200));
         Wallpaper::boxBlur(flat, 6);
+
         QCOMPARE(flat.pixelColor(0, 0), QColor(40, 120, 200));
         QCOMPARE(flat.pixelColor(63, 47), QColor(40, 120, 200));
         QCOMPARE(flat.pixelColor(31, 23), QColor(40, 120, 200));
@@ -39,6 +40,7 @@ private slots:
         dot.fill(Qt::black);
         dot.setPixelColor(20, 20, Qt::white);
         Wallpaper::boxBlur(dot, 3);
+
         // Spread into its neighbours, dimmer in the middle, fading with distance.
         QVERIFY(dot.pixelColor(20, 20).red() < 255);
         QVERIFY(dot.pixelColor(22, 20).red() > 0);
@@ -62,10 +64,12 @@ private slots:
         QVERIFY(wp.setImage(path));
         QVERIFY(wp.enabled());
         QCOMPARE(changed.count(), 1);
+
         // Covers what it is asked to, at the device ratio, from a copy kept at most kStoredEdge wide.
         const QPixmap cover = wp.coverFor(QSize(300, 200), 2.0);
         QCOMPARE(cover.size(), QSize(600, 400));
         QCOMPARE(cover.devicePixelRatio(), 2.0);
+
         // The panels turn see-through with it, and back without it.
         QCOMPARE(ThemeColors::instance().surfaceOpacity(), wp.opacity() / 100.0);
 
@@ -86,6 +90,7 @@ private slots:
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.write("definitely not an image");
         f.close();
+
         QVERIFY(!Wallpaper::instance().setImage(junk));
         QVERIFY(!Wallpaper::instance().setImage(dir.filePath(QStringLiteral("missing.jpg"))));
         QVERIFY(!Wallpaper::instance().enabled());
@@ -93,14 +98,17 @@ private slots:
 
     void opacityAndBlurStayInTheirRanges() {
         auto& wp = Wallpaper::instance();
+
         wp.setOpacity(5);
         QCOMPARE(wp.opacity(), Wallpaper::kMinOpacity);
         wp.setOpacity(500);
         QCOMPARE(wp.opacity(), 100);
+
         wp.setBlur(-3);
         QCOMPARE(wp.blur(), 0);
         wp.setBlur(1000);
         QCOMPARE(wp.blur(), Wallpaper::kMaxBlur);
+
         wp.setOpacity(Wallpaper::kDefaultOpacity);
         wp.setBlur(0);
     }
@@ -108,10 +116,12 @@ private slots:
     void themeColoursReadLikeTheStylesheetAndFollowTheOpacity() {
         auto& colors = ThemeColors::instance();
         colors.setPalette({ { "hover-surface", "#242830" }, { "accent", "#80ff0000" } });
+
         QCOMPARE(colors.color("hover-surface"), QColor(0x24, 0x28, 0x30));
         // Eight digits are #AARRGGBB, the way the stylesheet reads them.
         QCOMPARE(colors.color("accent").alpha(), 0x80);
         QCOMPARE(colors.color("accent").red(), 0xff);
+
         // A role the palette lacks falls back to the dark default rather than nothing.
         QCOMPARE(colors.color("border"), QColor(0x2a, 0x2e, 0x36));
 

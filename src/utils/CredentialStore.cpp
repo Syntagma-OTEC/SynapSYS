@@ -92,6 +92,7 @@ bool CredentialStore::store(const QString& key, const QByteArray& secret, const 
     DATA_BLOB out{};
     if (!CryptProtectData(&in, L"SynapSYS", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
         return false;
+
     const QByteArray blob(reinterpret_cast<const char*>(out.pbData), static_cast<int>(out.cbData));
     LocalFree(out.pbData);
 
@@ -111,6 +112,7 @@ bool CredentialStore::load(const QString& key, QByteArray& out) {
     DATA_BLOB plain{};
     if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &plain))
         return false;
+
     out = QByteArray(reinterpret_cast<const char*>(plain.pbData), static_cast<int>(plain.cbData));
     SecureZeroMemory(plain.pbData, plain.cbData);
     LocalFree(plain.pbData);
@@ -217,6 +219,7 @@ namespace {
 
         QList<QDBusObjectPath> unlocked = qdbus_cast<QList<QDBusObjectPath>>(reply.arguments().at(0));
         QList<QDBusObjectPath> locked   = qdbus_cast<QList<QDBusObjectPath>>(reply.arguments().at(1));
+
         if (!locked.isEmpty()) {
             QDBusMessage unlock = service.call(QStringLiteral("Unlock"), QVariant::fromValue(locked));
             if (unlock.type() == QDBusMessage::ReplyMessage && unlock.arguments().size() >= 2
@@ -283,6 +286,7 @@ bool CredentialStore::load(const QString& key, QByteArray& out) {
     closeSession(session);
 
     if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) return false;
+
     const Secret secret = qdbus_cast<Secret>(reply.arguments().at(0));
     out = secret.value;
     return !out.isEmpty();

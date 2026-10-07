@@ -13,6 +13,7 @@ void DmConversationsModel::upsertConversation(const QString& peerUserId, const Q
     for (int i = 0; i < rowCount(); ++i) {
         if (item(i)->data(PeerUserIdRole).toString() == peerUserId) return;
     }
+
     auto* row = new QStandardItem(peerUsername);
     row->setEditable(false);
     row->setData(peerUserId, PeerUserIdRole);
@@ -22,6 +23,7 @@ void DmConversationsModel::upsertConversation(const QString& peerUserId, const Q
     row->setData(static_cast<int>(state), SessionStateRole);
     row->setData(ephemeral, EphemeralRole);
     row->setData(false, VerifiedRole);
+
     // Offline until the roster says otherwise.
     row->setData(static_cast<int>(UsersTreeModel::UserStatus::Offline), PeerPresenceRole);
     appendRow(row);
@@ -31,6 +33,7 @@ void DmConversationsModel::setEphemeral(const QString& peerUserId, bool ephemera
     for (int i = 0; i < rowCount(); ++i) {
         auto* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         row->setData(ephemeral, EphemeralRole);
         break;
     }
@@ -40,6 +43,7 @@ void DmConversationsModel::setSessionState(const QString& peerUserId, SessionSta
     for (int i = 0; i < rowCount(); ++i) {
         auto* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         row->setData(static_cast<int>(state), SessionStateRole);
         break;
     }
@@ -49,6 +53,7 @@ void DmConversationsModel::setLastMessagePreview(const QString &peerUserId, cons
     for (int i = 0; i < rowCount(); ++i) {
         auto* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         row->setData(preview, LastMessagePreviewRole);
         row->setData(markUnread ? row->data(UnreadCountRole).toInt() + 1 : 0, UnreadCountRole);
         break;
@@ -59,6 +64,7 @@ void DmConversationsModel::clearUnread(const QString &peerUserId) {
     for (int i = 0; i < rowCount(); ++i) {
         auto* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         row->setData(0, UnreadCountRole);
         break;
     }
@@ -79,6 +85,7 @@ int DmConversationsModel::unreadCount(const QString& peerUserId) const {
 void DmConversationsModel::setUnreadCount(const QString& peerUserId, int count) {
     for (int i = 0; i < rowCount(); ++i) {
         if (item(i)->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         item(i)->setData(std::max(0, count), UnreadCountRole);
         return;
     }
@@ -88,6 +95,7 @@ void DmConversationsModel::setPeerName(const QString& peerUserId, const QString&
     for (int i = 0; i < rowCount(); ++i) {
         QStandardItem* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         if (row->text() != name) {
             row->setText(name);
             row->setData(name, PeerUsernameRole);
@@ -101,6 +109,7 @@ void DmConversationsModel::setPeerProfile(const QString& peerUserId, const QStri
     for (int i = 0; i < rowCount(); ++i) {
         QStandardItem* row = item(i);
         if (row->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         // Only what changed, so a roster that changed nothing repaints nothing.
         if (row->data(PeerAvatarRole).toString() != avatarBase64) row->setData(avatarBase64, PeerAvatarRole);
         if (row->data(PeerPresenceRole).toInt() != presence) row->setData(presence, PeerPresenceRole);
@@ -124,6 +133,7 @@ QStringList DmConversationsModel::peers() const {
 void DmConversationsModel::removeConversation(const QString& peerUserId) {
     for (int i = 0; i < rowCount(); ++i) {
         if (item(i)->data(PeerUserIdRole).toString() != peerUserId) continue;
+
         removeRow(i);
         break;
     }
@@ -139,6 +149,7 @@ namespace {
             pix.fill(Qt::transparent);
             QPainter p(&pix);
             p.setRenderHint(QPainter::Antialiasing);
+
             p.setPen(QPen(QColor(92, 168, 108), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.drawLine(3, 7, 6, 10);
             p.drawLine(6, 10, 11, 4);

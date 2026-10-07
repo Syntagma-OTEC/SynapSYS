@@ -18,12 +18,14 @@ private slots:
             QCOMPARE(presenceFromName(presenceName(p)), std::optional<Presence>(p));
             QCOMPARE(presenceFromStored(static_cast<int>(p)), p);
         }
+
         QCOMPARE(presenceName(Presence::DoNotDisturb), QStringLiteral("dnd"));
     }
 
     void anythingElseIsNoPresence() {
         for (const QString& name : { QString(), QStringLiteral("busy"), QStringLiteral("Online"), QStringLiteral(" idle") })
             QVERIFY(!presenceFromName(name).has_value());
+
         QCOMPARE(presenceFromStored(-1), Presence::Online);
         QCOMPARE(presenceFromStored(4), Presence::Online);
         QCOMPARE(presenceFromStored(255), Presence::Online);
@@ -33,6 +35,7 @@ private slots:
         QCOMPARE(shownPresence(Presence::Online, false), std::optional<Presence>(Presence::Online));
         QCOMPARE(shownPresence(Presence::Online, true), std::optional<Presence>(Presence::Idle));
         QCOMPARE(shownPresence(Presence::Idle, false), std::optional<Presence>(Presence::Idle));
+
         // Chosen by hand, it does not give way to being away.
         QCOMPARE(shownPresence(Presence::DoNotDisturb, true), std::optional<Presence>(Presence::DoNotDisturb));
         QVERIFY(!shownPresence(Presence::Invisible, false).has_value());

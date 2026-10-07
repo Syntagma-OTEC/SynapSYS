@@ -31,6 +31,7 @@ DateTimeFormat::DateTimeFormat() {
     for (auto s : { DateStyle::DayMonthYearDots, DateStyle::DayMonthYearSlashes,
                     DateStyle::MonthDayYearSlashes, DateStyle::YearMonthDay })
         if (dateKey(s) == date) dateStyle_ = s;
+
     timeStyle_ = settings.value(kTimeKey).toString() == QLatin1String("12h") ? TimeStyle::TwelveHour
                                                                            : TimeStyle::TwentyFourHour;
 
@@ -51,6 +52,7 @@ void DateTimeFormat::armMidnight() {
 
 void DateTimeFormat::setDateStyle(DateStyle style) {
     if (style == dateStyle_) return;
+
     dateStyle_ = style;
     QSettings().setValue(kDateKey, dateKey(style));
     emit changed();
@@ -58,6 +60,7 @@ void DateTimeFormat::setDateStyle(DateStyle style) {
 
 void DateTimeFormat::setTimeStyle(TimeStyle style) {
     if (style == timeStyle_) return;
+
     timeStyle_ = style;
     QSettings().setValue(kTimeKey, style == TimeStyle::TwelveHour ? QStringLiteral("12h") : QStringLiteral("24h"));
     emit changed();
@@ -75,9 +78,18 @@ QString DateTimeFormat::formatTime(const QTime& time) const {
     return time.toString(QStringLiteral("HH:mm"));
 }
 
+QString DateTimeFormat::datePattern() const {
+    return dateKey(dateStyle_);
+}
+
+QString DateTimeFormat::timePattern() const {
+    return timeStyle_ == TimeStyle::TwelveHour ? QStringLiteral("h:mm AP") : QStringLiteral("HH:mm");
+}
+
 QString DateTimeFormat::messageTimestamp(const QDateTime& when) const {
     const QDate today = QDate::currentDate();
     const QDate day = when.date();
+
     if (day == today) return formatTime(when.time());
     if (day == today.addDays(-1))
         return QCoreApplication::translate("DateTimeFormat", "label.yesterdayAt").arg(formatTime(when.time()));

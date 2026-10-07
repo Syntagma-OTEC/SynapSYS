@@ -41,6 +41,7 @@ private slots:
     }
     void definitionsAndGlobalStateAreRefused() {
         QFETCH(QString, tex);
+
         QVERIFY(!MathFormula::acceptable(tex));
         QVERIFY(!draw(tex));
     }
@@ -55,20 +56,24 @@ private slots:
     }
     void unboundedSpansAndCountsAreRefused() {
         QFETCH(QString, tex);
+
         // Refused before MicroTeX sees it, so the message shows the formula as
         // the code it was written as, and nothing is laid out or allocated.
         QVERIFY(!MathFormula::acceptable(tex));
         QVERIFY(!draw(tex));
         QVERIFY(!draw(tex, true));
+
         // Only these commands: their neighbours still render.
         QVERIFY(MathFormula::acceptable(QStringLiteral("\\begin{array}{c} x \\end{array}")));
     }
 
     void sizeAndNestingAreBounded() {
         QVERIFY(!MathFormula::acceptable(QString(MathFormula::kMaxLength + 1, QLatin1Char('x'))));
+
         const int deep = MathFormula::kMaxDepth + 1;
         QVERIFY(!MathFormula::acceptable(QString(deep, QLatin1Char('{')) + QString(deep, QLatin1Char('}'))));
         QVERIFY(MathFormula::acceptable(QString(deep - 1, QLatin1Char('{')) + QStringLiteral("x") + QString(deep - 1, QLatin1Char('}'))));
+
         QVERIFY(!MathFormula::acceptable(QStringLiteral("\\frac{1}{")));    // unbalanced
         QVERIFY(!MathFormula::acceptable(QStringLiteral("x}")));
         QVERIFY(!MathFormula::acceptable(QStringLiteral("   ")));
@@ -77,6 +82,7 @@ private slots:
     void aFormulaIsLaidOutWithADepth() {
         const MathFormula::Handle f = draw(QStringLiteral("\\frac{a}{b}"));
         QVERIFY(f);
+
         const QSizeF size = MathFormula::size(f);
         QVERIFY(size.width() > 0 && size.height() > 0);
         QVERIFY(MathFormula::descent(f) > 0);               // a fraction reaches below the baseline
@@ -93,6 +99,7 @@ private slots:
 
     void itExportsAsInlineSvg() {
         const QByteArray svg = MathFormula::toSvg(draw(QStringLiteral("x^2")));
+
         QVERIFY(svg.startsWith("<svg"));
         QVERIFY(!svg.contains("mm\""));
         QVERIFY(!svg.contains("<title>"));

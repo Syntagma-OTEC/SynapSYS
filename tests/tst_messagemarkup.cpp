@@ -34,6 +34,7 @@ private slots:
         QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("123"));
         QCOMPARE(MessageMarkup::replyPing(text), quint64(11));
         QCOMPARE(MessageMarkup::body(text), QStringLiteral("sure"));
+
         QVERIFY(MessageMarkup::mentions(text, 11));
         QVERIFY(!MessageMarkup::mentions(text, 22));
 
@@ -69,6 +70,7 @@ private slots:
         const auto r = MessageMarkup::render(QStringLiteral("hi <@11>, see <@99>"), nameFor);
         QCOMPARE(r.text, QStringLiteral("hi @alice, see @unknown"));
         QCOMPARE(r.mentions.size(), 2);
+
         QCOMPARE(r.mentions[0].start, 3);
         QCOMPARE(r.mentions[0].length, 6);
         QCOMPARE(r.mentions[0].userId, quint64(11));
@@ -85,9 +87,11 @@ private slots:
         const auto r = MessageMarkup::render(QStringLiteral("<@everyone> <@here>"), nameFor);
         QCOMPARE(r.text, QStringLiteral("@everyone @here"));
         QCOMPARE(r.mentions.size(), 2);
+
         QVERIFY(r.mentions[0].kind == MessageMarkup::Mention::Kind::Everyone);
         QVERIFY(r.mentions[1].kind == MessageMarkup::Mention::Kind::Here);
         QCOMPARE(r.mentions[1].start, 10);
+
         QVERIFY(MessageMarkup::mentionsEveryone(QStringLiteral("hi <@everyone>")));
         QVERIFY(MessageMarkup::mentionsHere(QStringLiteral("hi <@here>")));
         QVERIFY(!MessageMarkup::mentionsHere(QStringLiteral("hi @here")));
@@ -148,6 +152,7 @@ private slots:
         const auto r = MessageMarkup::render(QStringLiteral("<@11> see <#7>"), nameFor, nameForChannel);
         QCOMPARE(r.text, QStringLiteral("@alice see #General Chat"));
         QCOMPARE(r.mentions.size(), 1);
+
         // Without a way to name channels, the token stays.
         QCOMPARE(MessageMarkup::render(QStringLiteral("see <#7>"), nameFor).text, QStringLiteral("see <#7>"));
         QCOMPARE(MessageMarkup::decodeMentions(QStringLiteral("<#7>!"), nameFor, nameForChannel), QStringLiteral("#General Chat!"));
@@ -167,11 +172,13 @@ private slots:
     void roleTokensShowTheCurrentNameAndAreListedOnce() {
         auto nameForRole = [](quint64 id) { return id == 4 ? QStringLiteral("Moderator") : QStringLiteral("deleted role"); };
         const auto r = MessageMarkup::render(QStringLiteral("<@11> and <@&4>"), nameFor, {}, nameForRole);
+
         QCOMPARE(r.text, QStringLiteral("@alice and @Moderator"));
         QCOMPARE(r.mentions.size(), 2);
         QCOMPARE(int(r.mentions[1].kind), int(MessageMarkup::Mention::Kind::Role));
         QCOMPARE(r.mentions[1].userId, quint64(4));
         QCOMPARE(r.mentions[1].start, 11);
+
         // Without a way to name roles, the token stays; a role is never a user.
         QCOMPARE(MessageMarkup::render(QStringLiteral("hi <@&4>"), nameFor).text, QStringLiteral("hi <@&4>"));
         QVERIFY(!MessageMarkup::mentionedUsers(QStringLiteral("<@&4>")).contains(4));
@@ -186,8 +193,10 @@ private slots:
         p.title = QStringLiteral("A title > with: colons");
         p.description = QStringLiteral("Line one\nline two\x01");
         p.imageId = QStringLiteral("0123456789abcdef0123456789abcdef");
+
         const QString text = MessageMarkup::withReply(QStringLiteral("5"), MessageMarkup::withLinkPreview(p, QStringLiteral("see https://example.org")));
         const MessageMarkup::LinkPreview back = MessageMarkup::linkPreview(text);
+
         QCOMPARE(back.url, p.url);
         QCOMPARE(back.site, p.site);
         QCOMPARE(back.title, p.title);
@@ -203,15 +212,19 @@ private slots:
         MessageMarkup::LinkPreview p;
         p.url = QStringLiteral("http://example.org");
         p.title = QStringLiteral("t");
+
         QCOMPARE(MessageMarkup::withLinkPreview(p, QStringLiteral("x")), QStringLiteral("x"));
         p.url = QStringLiteral("javascript:alert(1)");
         QCOMPARE(MessageMarkup::withLinkPreview(p, QStringLiteral("x")), QStringLiteral("x"));
+
         p.url = QStringLiteral("https://example.org");
         p.title = QString(500, QLatin1Char('t'));
         p.imageId = QStringLiteral("not an id");
+
         const auto back = MessageMarkup::linkPreview(MessageMarkup::withLinkPreview(p, QStringLiteral("x")));
         QCOMPARE(back.title.size(), MessageMarkup::kPreviewTitleMax);
         QVERIFY(back.imageId.isEmpty());
+
         // A preview with nothing to say is no preview.
         p.title.clear();
         QVERIFY(!MessageMarkup::linkPreview(MessageMarkup::withLinkPreview(p, QStringLiteral("x"))).isValid());
@@ -226,6 +239,7 @@ private slots:
                  QStringLiteral("https://example.org/page"));
         QCOMPARE(MessageMarkup::firstPreviewableLink(QStringLiteral("<https://example.org/x>")), QStringLiteral("https://example.org/x"));
         QCOMPARE(MessageMarkup::firstPreviewableLink(QStringLiteral("[text](https://example.org/y)")), QStringLiteral("https://example.org/y"));
+
         QVERIFY(MessageMarkup::firstPreviewableLink(QStringLiteral("http://example.org")).isEmpty());
         QVERIFY(MessageMarkup::firstPreviewableLink(QStringLiteral("`https://example.org` and\n```\nhttps://example.net\n```")).isEmpty());
         QVERIFY(MessageMarkup::firstPreviewableLink(QStringLiteral("xhttps://example.org")).isEmpty());
@@ -246,6 +260,7 @@ private slots:
         const QString token = QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:4x4:10:%2>")
             .arg(QString::fromLatin1(QByteArray(32, 'k').toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)),
                  QString::fromLatin1(QUrl::toPercentEncoding(QStringLiteral("../evil.png"))));
+
         const auto images = MessageMarkup::attachments(token);
         QCOMPARE(images.size(), 1);
         QCOMPARE(images[0].name, QStringLiteral("evil.png"));
@@ -266,6 +281,7 @@ private slots:
         a.height = 1080;
         a.bytes = 345678;
         a.name = QStringLiteral("Bildschirmfoto 12-3 ä.png");
+
         MessageMarkup::Attachment b = a;
         b.id = QStringLiteral("fedcba9876543210fedcba9876543210");
         b.type = QStringLiteral("gif");
@@ -274,6 +290,7 @@ private slots:
         const QString text = MessageMarkup::withReply(QStringLiteral("77"),
             MessageMarkup::withAttachments({ a, b }, QStringLiteral("- [ ] look")), 11);
         QVERIFY(text.startsWith(QStringLiteral("<reply:77@11><img:")));
+
         QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("77"));
         QCOMPARE(MessageMarkup::body(text), QStringLiteral("- [ ] look"));
         QCOMPARE(MessageMarkup::attachments(text), (QVector<MessageMarkup::Attachment>{ a, b }));
@@ -316,6 +333,7 @@ private slots:
         QCOMPARE(MessageMarkup::files(text), (QVector<MessageMarkup::FileAttachment>{ video, file }));
         QCOMPARE(MessageMarkup::attachments(text), (QVector<MessageMarkup::Attachment>{ poster }));
         QVERIFY(MessageMarkup::linkPreview(text).isValid());
+
         QCOMPARE(MessageMarkup::body(text), QStringLiteral("- [ ] watch"));
         QCOMPARE(MessageMarkup::replyRef(text), QStringLiteral("9"));
         QCOMPARE(MessageMarkup::taskCount(text), 1);
@@ -332,11 +350,13 @@ private slots:
         f.key = QByteArray(32, '\x33');
         f.bytes = 10;
         f.name = QStringLiteral("../../.local/bin/") + QString(300, QLatin1Char('x')) + QStringLiteral(".tar.gz");
+
         const auto back = MessageMarkup::files(MessageMarkup::withFiles({ f }, QString()));
         QCOMPARE(back.size(), 1);
         QCOMPARE(back[0].name.size(), MessageMarkup::kFileNameMax);
         QVERIFY(back[0].name.endsWith(QStringLiteral("x.gz")));
         QVERIFY(!back[0].name.contains(QLatin1Char('/')));
+
         QCOMPARE(MessageMarkup::safeFileName(QString(100, QLatin1Char('n')) + QStringLiteral(".png")).size(), 64);
         QVERIFY(MessageMarkup::safeFileName(QString(100, QLatin1Char('n')) + QStringLiteral(".png")).endsWith(QStringLiteral(".png")));
     }
@@ -345,12 +365,15 @@ private slots:
         const QString key(43, QLatin1Char('A'));
         const QString file = QStringLiteral("<file:0123456789abcdef0123456789abcdef:%1:300:x.bin>").arg(key);
         const QString image = QStringLiteral("<img:fedcba9876543210fedcba9876543210:%1:png:10x20:300:x.png>").arg(key);
+
         QCOMPARE(MessageMarkup::files(image + file + QStringLiteral("hi")).size(), 1);
         QCOMPARE(MessageMarkup::body(image + file + QStringLiteral("hi")), QStringLiteral("hi"));
+
         // Before an image, or later in the text, it is just text.
         QCOMPARE(MessageMarkup::files(file + image).size(), 1);
         QCOMPARE(MessageMarkup::attachments(file + image).size(), 0);
         QCOMPARE(MessageMarkup::files(QStringLiteral("hi ") + file).size(), 0);
+
         QString shortKey = file;
         shortKey.replace(key, QString(42, QLatin1Char('A')));
         QCOMPARE(MessageMarkup::files(shortKey).size(), 0);
@@ -360,6 +383,7 @@ private slots:
     void onlyWellFormedLeadingImagesCount() {
         const QString key(43, QLatin1Char('A'));
         const QString good = QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:10x20:300:x.png>").arg(key);
+
         // Later in the text it is just text, as typed.
         QCOMPARE(MessageMarkup::attachments(QStringLiteral("hi ") + good).size(), 0);
         QCOMPARE(MessageMarkup::body(QStringLiteral("hi ") + good), QStringLiteral("hi ") + good);
@@ -383,6 +407,7 @@ private slots:
         auto image = [&](const QString& dims) {
             return QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:%2:300:x.png>").arg(key, dims);
         };
+
         QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("16384x16384"))).size(), 1);
         QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("16385x100"))).size(), 0);
         QCOMPARE(MessageMarkup::attachments(image(QStringLiteral("100x16385"))).size(), 0);
@@ -394,6 +419,7 @@ private slots:
             return QStringLiteral("<video:0123456789abcdef0123456789abcdef:%1:%2:1000:5000:0123456789abcdef0123456789abcdee:v.mp4>")
                 .arg(key, dims);
         };
+
         QCOMPARE(MessageMarkup::files(video(QStringLiteral("1920x1080"))).size(), 1);
         QCOMPARE(MessageMarkup::files(video(QStringLiteral("99999x1080"))).size(), 0);
     }
@@ -402,18 +428,22 @@ private slots:
         // Windows' forbidden characters, and the invisible ones that reorder
         // or hide a name: "gpj.exe" shown as "exe.jpg" is not a picture.
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a<b>c:d\"e|f?g*h.txt")), QStringLiteral("abcdefgh.txt"));
+
         // Every invisible format character goes, not only the ones once listed:
         // U+061C turns a name around as well as U+202E does.
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("photo") + QChar(0x061C) + QStringLiteral("gpj.exe")),
                  QStringLiteral("photogpj.exe"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a") + QChar(0x2067) + QChar(0x00AD) + QChar(0x180E)
                                              + QStringLiteral("b.txt")), QStringLiteral("ab.txt"));
+
         // C1 controls and the line separators too.
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a") + QChar(0x0085) + QChar(0x009B) + QChar(0x2028)
                                              + QChar(0x2029) + QStringLiteral("b.txt")), QStringLiteral("ab.txt"));
+
         // Cut by whole characters: no half of a surrogate pair at the end.
         QString emoji;
         for (int i = 0; i < 40; ++i) emoji += QString::fromUcs4(U"\U0001F600");
+
         for (int max : { 9, 10, 11, 63, 64 }) {
             const QString cut = MessageMarkup::safeFileName(emoji, max);
             QVERIFY(cut.size() <= max);
@@ -422,10 +452,13 @@ private slots:
             QVERIFY(withExt.size() <= max);
             QVERIFY(withExt.isValidUtf16());
         }
+
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("photo\u202Egpj.exe")), QStringLiteral("photogpj.exe"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("a\u200Bb\uFEFFc.png")), QStringLiteral("abc.png"));
+
         // Trailing dots and spaces are dropped by Windows; the name is what is left.
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("report.pdf. . ")), QStringLiteral("report.pdf"));
+
         // Device names are not files, whatever their extension.
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("CON")), QStringLiteral("_CON"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("lpt1.txt")), QStringLiteral("_lpt1.txt"));

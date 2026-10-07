@@ -70,10 +70,12 @@ namespace PresenceAvatar {
      */
     inline void drawMark(QPainter* p, const QRectF& dot, Mark mark, bool cut, const QColor& hole = QColor()) {
         if (mark == Mark::None) return;
+
         p->save();
         p->setPen(Qt::NoPen);
         p->setBrush(colorOf(mark));
         p->drawEllipse(dot);
+
         auto punch = [&](const QPainterPath& path) {
             if (cut) {
                 p->setCompositionMode(QPainter::CompositionMode_Clear);
@@ -84,6 +86,7 @@ namespace PresenceAvatar {
             p->drawPath(path);
             p->setCompositionMode(QPainter::CompositionMode_SourceOver);
         };
+
         const qreal d = dot.width();
         QPainterPath path;
         switch (mark) {
@@ -105,6 +108,7 @@ namespace PresenceAvatar {
             default:
                 break;
         }
+
         p->restore();
     }
 
@@ -129,10 +133,12 @@ namespace PresenceAvatar {
         QPixmap face(QSize(size, size) * dpr);
         face.setDevicePixelRatio(dpr);
         face.fill(Qt::transparent);
+
         {
             QPainter p(&face);
             p.setRenderHint(QPainter::Antialiasing);
             p.setRenderHint(QPainter::SmoothPixmapTransform);
+
             QPainterPath clip;
             clip.addEllipse(QRectF(0, 0, size, size));
             p.setClipPath(clip);
@@ -149,6 +155,7 @@ namespace PresenceAvatar {
                 drawMark(&p, dotRect, mark, true);
             }
         }
+
         painter->drawPixmap(rect, face);
     }
 

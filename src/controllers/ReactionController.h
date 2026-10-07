@@ -17,6 +17,8 @@
 #include <QPersistentModelIndex>
 #include <QRect>
 
+#include <functional>
+
 class EmojiPicker;
 class QWidget;
 
@@ -51,6 +53,22 @@ namespace synapsys::controller {
         /** @brief Opens the picker by @p anchor, to react to @p index with what is chosen. */
         void openPicker(const QModelIndex& index, const QRect& anchor);
 
+    public:
+        /**
+         * @brief Opens the picker by @p anchor, for something other than the message list.
+         * @param anchor Where it was asked from, on the screen.
+         * @param chosen Given the reaction's key, once one is chosen.
+         */
+        void pick(const QRect& anchor, std::function<void(const QString&)> chosen);
+
+        /**
+         * @brief Adds or takes back the account's own reaction to a channel's message.
+         * @param messageId The message.
+         * @param key The reaction.
+         * @param on Whether it is added.
+         */
+        void sendToChannel(const QString& messageId, const QString& key, bool on);
+
     private:
         /** @brief Sends one change, to the server or to the other side of the conversation. */
         void send(const QString& messageId, const QString& key, bool on);
@@ -64,8 +82,8 @@ namespace synapsys::controller {
         ui::IUserPrompts*       prompts_;
 
         EmojiPicker* picker_ = nullptr;
-        /** @brief The message the picker was opened for. */
-        QPersistentModelIndex pickingFor_;
+        /** @brief What a choice in the picker goes to. */
+        std::function<void(const QString&)> chosen_;
     };
 
 }

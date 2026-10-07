@@ -1,0 +1,158 @@
+#include "ThreadPanel.h"
+
+#include "src/theme/ThemeColors.h"
+#include "src/theme/WallpaperSurface.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/components/elements/Sidebar/PanelButton.h"
+#include "src/ui/components/elements/Sidebar/ServerHeader.h"
+#include "src/ui/components/views/UiMessageView.h"
+
+#include <QCoreApplication>
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QPainter>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace {
+    constexpr int kPad   = 12;
+    constexpr int kGlyph = 18;
+}
+
+/**
+ * @class ThreadPanelHeader
+ * @brief The thread's glyph and name, and under the name its channel and following, elided to fit.
+ */
+class ThreadPanelHeader : public QWidget {
+public:
+    explicit ThreadPanelHeader(QWidget* parent) : QWidget(parent) {
+        setObjectName(QStringLiteral("threadPanelHeader"));
+        setAttribute(Qt::WA_StyledBackground, true);
+        setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+        // As tall as the bars across the top.
+        setFixedHeight(ServerHeader::lineHeight());
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    }
+
+    void set(const QString& name, const QString& channelName, int followers) {
+        name_ = name;
+        channel_ = channelName;
+        followers_ = followers;
+        setToolTip(synapsys::ui::plainToolTip(name_));
+        update();
+    }
+
+    /** @brief The first of the buttons laid over its right end, where the text stops. */
+    QWidget* buttons = nullptr;
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        QWidget::paintEvent(event);
+        if (name_.isEmpty()) return;
+
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        QColor muted = palette().text().color();
+        muted.setAlpha(150);
+
+        const QRect glyph(kPad, (height() - kGlyph) / 2, kGlyph, kGlyph);
+        p.drawPixmap(glyph, ChannelItemDelegate::threadGlyph(kGlyph, muted, devicePixelRatioF()));
+
+        const int x = glyph.right() + 9;
+        const int width = std::max(0, (buttons ? buttons->x() : this->width()) - x - 6);
+
+        QFont nameFont = font();
+        nameFont.setWeight(QFont::DemiBold);
+        const QFontMetrics nfm(nameFont);
+
+        QFont small = font();
+        small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.5));
+        const QFontMetrics sfm(small);
+        const int top = (height() - nfm.height() - 1 - sfm.height()) / 2;
+
+        p.setFont(nameFont);
+        p.setPen(palette().text().color());
+        p.drawText(QRect(x, top, width, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                   nfm.elidedText(name_, Qt::ElideRight, width));
+
+        const QString under = QCoreApplication::translate("ThreadPanel", "label.threadIn").arg(channel_)
+            + QStringLiteral(" · ")
+            + QCoreApplication::translate("ThreadPanel", "label.threadFollowers").arg(followers_);
+        p.setFont(small);
+        p.setPen(colors.color(QStringLiteral("text-muted")));
+        p.drawText(QRect(x, top + nfm.height() + 1, width, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                   sfm.elidedText(under, Qt::ElideRight, width));
+    }
+
+private:
+    QString name_;
+    QString channel_;
+    int followers_ = 0;
+};
+
+ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
+    setObjectName(QStringLiteral("threadPanel"));
+
+    auto* column = new QVBoxLayout(this);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(6);
+
+    header_ = new ThreadPanelHeader(this);
+    auto* row = new QHBoxLayout(header_);
+    row->setContentsMargins(kPad, 0, 8, 0);
+    row->setSpacing(2);
+    row->addStretch(1);
+
+    menu_ = new PanelButton(QStringLiteral(":/icons/assets/more.svg"), QStringLiteral("text-bright"), header_);
+    menu_->setObjectName(QStringLiteral("threadPanelMenu"));
+    close_ = new PanelButton(QStringLiteral(":/icons/assets/close.svg"), QStringLiteral("text-bright"), header_);
+    close_->setObjectName(QStringLiteral("threadPanelClose"));
+
+    row->addWidget(menu_);
+    row->addWidget(close_);
+    header_->buttons = menu_;
+
+    connect(menu_, &QToolButton::clicked, this, &ThreadPanel::menuRequested);
+    connect(close_, &QToolButton::clicked, this, &ThreadPanel::closeRequested);
+    column->addWidget(header_);
+
+    view_ = new UiMessageView(this);
+    view_->setObjectName(QStringLiteral("threadMessages"));
+    // As wide as the column gives: the column, not the messages, says how wide.
+    view_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+    column->addWidget(view_, 1);
+
+    input_ = new DynQTextEdit(this);
+    input_->setObjectName(QStringLiteral("threadInput"));
+    input_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    input_->setMinimumHeight(32);
+    input_->setMaximumHeight(200);
+    column->addWidget(input_);
+
+    changeEvent(nullptr);
+}
+
+void ThreadPanel::setThread(const QString& name, const QString& channelName, int followers) {
+    header_->set(name, channelName, followers);
+}
+
+void ThreadPanel::setHeaderVisible(bool visible) {
+    header_->setVisible(visible);
+}
+
+void ThreadPanel::changeEvent(QEvent* event) {
+    if (!event || event->type() == QEvent::LanguageChange) {
+        menu_->setToolTip(QCoreApplication::translate("ThreadPanel", "tooltip.threadMenu"));
+        menu_->setAccessibleName(menu_->toolTip());
+        close_->setToolTip(QCoreApplication::translate("ThreadPanel", "tooltip.closeThread"));
+        close_->setAccessibleName(close_->toolTip());
+        header_->update();
+    }
+
+    if (event) QWidget::changeEvent(event);
+}

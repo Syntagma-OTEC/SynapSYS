@@ -17,6 +17,7 @@
 
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/utils/SearchQuery.h"
+#include "src/model/Thread.h"
 
 #include <QHash>
 #include <QJsonObject>
@@ -56,6 +57,14 @@ namespace synapsys::controller {
 
         /** @brief Shows the members list again. */
         void close();
+
+    signals:
+        /**
+         * @brief A result in a thread was chosen: the thread opens at it.
+         * @param thread The thread, as the server sent it with the results.
+         * @param messageId The message.
+         */
+        void threadMessageRequested(const synapsys::model::Thread& thread, const QString& messageId);
 
     private:
         /** @brief The query changed: suggestions while a filter is typed, a search a moment later otherwise. */
@@ -107,6 +116,9 @@ namespace synapsys::controller {
         utils::SearchQuery query_;
         /** @brief Whether the request on its way adds a page rather than starting over. */
         bool appending_ = false;
+
+        /** @brief The threads among the places of the results shown, by id. */
+        QHash<QString, synapsys::model::Thread> resultThreads_;
 
         /** @brief A conversation's message, split into words once. */
         struct Words {

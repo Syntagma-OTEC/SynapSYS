@@ -46,8 +46,11 @@ QT_END_NAMESPACE
 class ChatPage;
 class LoginPage;
 
+class DynQTextEdit;
 class EmojiPicker;
 class SelfPanel;
+class UiMessageModel;
+class UiMessageView;
 class ServerHeader;
 class ServerSettingsPage;
 class SidebarSwitch;
@@ -57,6 +60,9 @@ namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class Page; class PageStack; }
 
 namespace synapsys::controller {
+
+    class InlineVideo;
+
     /**
      * @class UiController
      * @brief Manages UI initialization, state transitions, and UI-related models.
@@ -168,6 +174,26 @@ namespace synapsys::controller {
         void followServerIdentity(EmojiPicker* picker);
 
         /**
+         * @brief Makes a list of messages behave as the channel's does: drawn, hovered, clicked and right-clicked the same way.
+         * @param view The list.
+         * @param model What it shows.
+         * @param composer Where its replies are written; whether it is enabled says whether one may reply.
+         * @param channel The channel whose permissions hold in it, as it is now.
+         * @param main Whether it is the channel's own list, which alone pins and selects several messages.
+         */
+        void bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
+                             std::function<quint64()> channel, bool main = false);
+
+        /**
+         * @brief Lets something else add to a bound list's message menu.
+         * @param extend Given the menu and the message it is for, before the actions for moderators.
+         */
+        void setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend);
+
+        /** @return The composer the emoji picker was last opened from, where what it picks goes. */
+        DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
+
+        /**
          * @brief The server applied a channel batch; the open settings page takes its new ids.
          * @param mappings Temporary ids to the ones the server gave them.
          */
@@ -253,13 +279,13 @@ namespace synapsys::controller {
 
         /**
          * @brief Turns the message view's multi-select mode on or off.
-         * @param active true to show the selection checkboxes.
+         * @param active true to start choosing messages.
          */
         void setBulkSelectModeActive(bool active);
 
         /**
          * @brief Whether multi-select mode is on.
-         * @return true while the selection checkboxes are shown.
+         * @return true while messages are being chosen.
          */
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
@@ -308,6 +334,21 @@ namespace synapsys::controller {
          * @param index The message to reply to.
          */
         void replyMessageRequested(const QModelIndex& index);
+
+        /** @brief A thread is to start from a channel's message. */
+        void threadCreateRequested(const QModelIndex& index);
+
+        /** @brief A thread is to be opened, by its id. */
+        void threadOpenRequested(const QString& threadId);
+
+        /** @brief "Close poll" or "Close form" was chosen on a card. */
+        void cardCloseRequested(const QModelIndex& index);
+
+        /** @brief "View answers" was chosen on a form. */
+        void cardAnswersRequested(const QModelIndex& index);
+
+        /** @brief "Edit post" was chosen on a post of this account's. */
+        void postEditRequested(const QModelIndex& index);
 
         /**
          * @brief The user asked to delete a message.
@@ -411,6 +452,13 @@ namespace synapsys::controller {
         /** @brief Builds the widgets, models and view configuration. */
         void setupUiComponents();
 
+        /**
+         * @brief Opens a message list's context menu.
+         * @param view The list.
+         * @param pos Where the menu was asked for, in view coordinates.
+         */
+        void onMessageContextMenu(UiMessageView* view, const QPoint& pos);
+
         /** @brief The chat page's Designer form, for its widgets. */
         Ui::ChatPage* ui;
 
@@ -490,10 +538,30 @@ namespace synapsys::controller {
         qint64 currentUserId_ = 0;
 
 
-        /** @brief True while the message view shows selection checkboxes. */
+        /** @brief True while messages are being chosen in the message view. */
         bool bulkModeActive_ = false;
 
-        /** @brief Messages ticked in multi-select mode. */
+        /** @brief A list of messages as bindMessageList() was given it. */
+        struct MessageList {
+            UiMessageView*           view = nullptr;
+            UiMessageModel*          model = nullptr;
+            DynQTextEdit*            composer = nullptr;
+            std::function<quint64()> channel;
+            bool                     main = false;
+            /** @brief What else its menu offers for a message, as a forum post's replies offer "Mark as solution". */
+            std::function<void(QMenu&, const QModelIndex&)> extendMenu;
+        };
+
+        /** @return The list whose view or model @p viewOrModel is; null for none. */
+        const MessageList* listFor(const QObject* viewOrModel) const;
+
+        /** @brief Every list of messages bound, the channel's first. */
+        QVector<MessageList> lists_;
+
+        /** @brief A video playing in its message's card, in whichever list. */
+        InlineVideo* inlineVideo_ = nullptr;
+
+        /** @brief Messages picked while choosing messages. */
         QSet<QString> bulkSelectedIds_;
 
         /**
@@ -507,12 +575,6 @@ namespace synapsys::controller {
          * @param anchor The widget the popup is positioned against.
          */
         void handleEmojiButton(QWidget* anchor);
-
-        /**
-         * @brief Opens the message view's context menu.
-         * @param pos Where the menu was asked for, in view coordinates.
-         */
-        void onMessageContextMenu(const QPoint& pos);
 
         /**
          * @brief Stars a GIF from a message, or unstars it if it already is.
@@ -546,7 +608,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Adds or removes one message from the multi-select set.
-         * @param index The message whose checkbox was clicked.
+         * @param index The message whose row was clicked.
          */
         void onBulkCheckToggled(const QModelIndex& index);
     };

@@ -56,6 +56,7 @@ private slots:
         auto& fav = GifFavorites::instance();
         fav.open(kAccount, key('k'));
         QSignalSpy changed(&fav, &GifFavorites::changed);
+
         QVERIFY(fav.add(gif("one"), "one.gif", QSize(10, 20)));
         QVERIFY(fav.add(gif("two"), "two.gif", QSize(30, 40)));
         QCOMPARE(fav.entries().size(), 2);
@@ -75,6 +76,7 @@ private slots:
         auto& fav = GifFavorites::instance();
         fav.open(kAccount, key('k'));
         QVERIFY(fav.add(gif("keep-me"), "keep.gif", QSize(5, 5)));
+
         fav.close();
         QVERIFY(fav.entries().isEmpty());
 
@@ -97,6 +99,7 @@ private slots:
         fav.open(kAccount, key('k'));
         QVERIFY(fav.add(gif("x"), "x.gif", QSize(1, 1)));
         fav.close();
+
         fav.open(kAccount, key('w'));
         QVERIFY(fav.entries().isEmpty());
         QVERIFY(fav.file(GifFavorites::hashOf(gif("x"))).isEmpty());
@@ -108,6 +111,7 @@ private slots:
         QVERIFY(fav.add(gif("klipy"), "k.gif", QSize(1, 1), "cat-dance"));
         QCOMPARE(fav.hashForSource("cat-dance"), GifFavorites::hashOf(gif("klipy")));
         QVERIFY(fav.hashForSource("other").isEmpty());
+
         fav.close();
         fav.open(kAccount, key('k'));
         QCOMPARE(fav.hashForSource("cat-dance"), GifFavorites::hashOf(gif("klipy")));
@@ -117,6 +121,7 @@ private slots:
         auto& fav = GifFavorites::instance();
         fav.open(kAccount, key('k'));
         QVERIFY(fav.add(gif("gone"), "gone.gif", QSize(1, 1)));
+
         const QString hash = GifFavorites::hashOf(gif("gone"));
         fav.remove(hash);
         QVERIFY(!fav.contains(hash));
@@ -128,6 +133,7 @@ private slots:
         fav.open(kAccount, key('k'));
         for (int i = 0; i <= GifFavorites::kMaxEntries; ++i)
             QVERIFY(fav.add(gif(QByteArray::number(i)), "g.gif", QSize(1, 1)));
+
         QCOMPARE(fav.entries().size(), GifFavorites::kMaxEntries);
         QVERIFY(!fav.contains(GifFavorites::hashOf(gif("0"))));
         QVERIFY(fav.contains(GifFavorites::hashOf(gif(QByteArray::number(GifFavorites::kMaxEntries)))));
@@ -138,6 +144,7 @@ private slots:
         fav.open(kAccount, key('k'));
         QVERIFY(fav.add(gif("p"), "p.gif", QSize(1, 1)));
         fav.close();
+
         QVERIFY(QDir(GifFavorites::dirFor(kAccount)).exists());
         LocalVault::purge(kAccount);
         QVERIFY(!QDir(GifFavorites::dirFor(kAccount)).exists());

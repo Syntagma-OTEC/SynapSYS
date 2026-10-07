@@ -49,6 +49,8 @@ synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandsha
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 synapsys_add_test(tst_searchquery     ${CMAKE_SOURCE_DIR}/src/utils/SearchQuery.cpp)
+synapsys_add_test(tst_docstext        ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 synapsys_add_test(tst_datetimeformat   ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
 # Rich text needs a GUI context; the test runs it on the offscreen platform.
 find_package(Qt6 REQUIRED COMPONENTS Gui)
@@ -159,11 +161,12 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/ChannelPermissionsDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/ChannelPermissionsDialog.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
         ${CMAKE_SOURCE_DIR}/src/session/ClientSession.cpp ${CMAKE_SOURCE_DIR}/src/session/ClientSession.h
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
-target_link_libraries(tst_channellayout PRIVATE Qt6::Widgets)
+target_link_libraries(tst_channellayout PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_channellayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
@@ -255,6 +258,7 @@ set_tests_properties(tst_themefile PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
+synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only
 # What may be a reaction, a server emoji's name and token, and a message's reactions.

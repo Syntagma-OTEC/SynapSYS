@@ -61,6 +61,7 @@ void AttachmentTray::paintEvent(QPaintEvent*) {
     const QColor text = palette().text().color();
     QColor faint = text;
     faint.setAlpha(18);
+
     QColor muted = text;
     muted.setAlpha(150);
 
@@ -71,12 +72,14 @@ void AttachmentTray::paintEvent(QPaintEvent*) {
     for (int i = 0; i < items_.size(); ++i) {
         const Item& item = items_[i];
         const QRect tile = tileRect(i);
+
         QPainterPath clip;
         clip.addRoundedRect(QRectF(tile), 6, 6);
 
         p.save();
         p.setClipPath(clip);
         p.fillRect(tile, faint);
+
         if (!item.thumb.isNull()) {
             const QSize fill = item.thumb.deviceIndependentSize().toSize()
                                    .scaled(tile.size(), Qt::KeepAspectRatioByExpanding);
@@ -84,18 +87,22 @@ void AttachmentTray::paintEvent(QPaintEvent*) {
             target.moveCenter(tile.center());
             p.drawPixmap(target, item.thumb);
         }
+
         // Dimmed until it can be sent, with the upload's progress along the bottom.
         if (item.state == State::Preparing || item.state == State::Uploading) {
             p.fillRect(tile, QColor(0, 0, 0, 90));
+
             const QRect track(tile.left() + 6, tile.bottom() - 9, tile.width() - 12, 4);
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(255, 255, 255, 70));
             p.drawRoundedRect(track, 2, 2);
+
             if (item.state == State::Uploading) {
                 p.setBrush(palette().highlight());
                 p.drawRoundedRect(QRect(track.left(), track.top(), int(track.width() * item.progress), track.height()), 2, 2);
             }
         }
+
         if (item.state == State::Failed) p.fillRect(tile, QColor(kDanger.red(), kDanger.green(), kDanger.blue(), 70));
         p.restore();
 
@@ -112,9 +119,11 @@ void AttachmentTray::paintEvent(QPaintEvent*) {
         if (tileAt(hover_) == i) {
             const QRect r = removeRect(i);
             const bool over = r.contains(hover_);
+
             p.setPen(Qt::NoPen);
             p.setBrush(over ? kDanger : palette().window().color());
             p.drawEllipse(r);
+
             p.setPen(QPen(over ? QColor(Qt::white) : text, 1.6, Qt::SolidLine, Qt::RoundCap));
             const QPointF c = QRectF(r).center();
             p.drawLine(c + QPointF(-3.5, -3.5), c + QPointF(3.5, 3.5));
@@ -124,6 +133,7 @@ void AttachmentTray::paintEvent(QPaintEvent*) {
 
     if (!status_.isEmpty()) {
         const int x = tileRect(static_cast<int>(items_.size())).left();
+
         p.setFont(small);
         p.setPen(muted);
         p.drawText(QRect(x, kTop, width() - x - kLeft, kTile), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap, status_);
@@ -145,6 +155,7 @@ void AttachmentTray::mousePressEvent(QMouseEvent* e) {
         e->accept();
         return;
     }
+
     QWidget::mousePressEvent(e);
 }
 
@@ -169,5 +180,6 @@ bool AttachmentTray::event(QEvent* e) {
         }
         return true;
     }
+
     return QWidget::event(e);
 }

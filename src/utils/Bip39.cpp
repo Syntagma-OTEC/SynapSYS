@@ -262,7 +262,7 @@ namespace synapsys::crypto {
                 crypto_pwhash_ALG_ARGON2ID13
             ) != 0) {
             throw std::runtime_error("Argon2id key derivation failed (out of memory?)");
-            }
+        }
 
         // Derive Ed25519 keypair from seed
         pubKeyOut.resize(crypto_sign_PUBLICKEYBYTES);
@@ -291,7 +291,7 @@ namespace synapsys::crypto {
                 reinterpret_cast<const unsigned char*>(privKey.constData())
             ) != 0) {
             throw std::runtime_error("Ed25519 signing failed");
-            }
+        }
 
         sig.resize(sigLen);
         return sig;
@@ -299,6 +299,7 @@ namespace synapsys::crypto {
 
     bool validateMnemonic(const QStringList& words) {
         if (words.size() != 10) return false;
+
         for (const QString& word : words) {
             std::string w = word.toLower().toStdString();
             bool found = false;

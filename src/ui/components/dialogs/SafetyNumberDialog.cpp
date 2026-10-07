@@ -82,6 +82,7 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName,
         this);
     auto* close = new QPushButton(
         QCoreApplication::translate("SafetyNumberDialog", "label.closeButton"), this);
+
     buttons->addWidget(toggle);
     buttons->addWidget(close);
     layout->addLayout(buttons);
@@ -90,6 +91,7 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName,
         verified_ = !alreadyVerified;
         accept();
     });
+
     // Rejected, so the caller leaves the stored state alone rather than
     // rewriting it with what it already was.
     connect(close, &QPushButton::clicked, this, &QDialog::reject);

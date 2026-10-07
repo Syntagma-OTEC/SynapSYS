@@ -9,6 +9,9 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/model/ChannelType.h"
 #include "src/utils/NCCrypt.h"
 #include "ui_chatPage.h"
 
@@ -17,6 +20,7 @@
 #include <QJsonObject>
 #include <QScrollBar>
 #include <QCoreApplication>
+#include <QPersistentModelIndex>
 #include <QStandardItem>
 #include <QTimer>
 
@@ -61,12 +65,14 @@ void ChannelController::connectSignals() {
     connect(ui_->listMessages, &UiMessageView::presentWanted, this, &ChannelController::jumpToPresent);
     connect(messageController_, &MessageController::aroundMessagesReceived, this, &ChannelController::onAroundMessages);
     connect(messageController_, &MessageController::newerMessagesReceived, this, &ChannelController::onNewerMessages);
+
     // Writing in the channel goes back to the present, where what was written shows.
     connect(messageController_, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
         if (messageController_->isDetached() && isOpenChannel(m.channelId())
             && m.userId() == static_cast<quint64>(session_->user().userId()))
             jumpToPresent();
     });
+
     // A conversation is never detached.
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this] {
         if (session_->currentDmPeerId().isEmpty()) return;
@@ -87,6 +93,8 @@ void ChannelController::connectSignals() {
 
     // A role change, or a new tree, changes what the open channel allows.
     connect(session_, &session::ClientSession::permissionsChanged,
+            this, &ChannelController::applyChannelPermissions);
+    connect(session_, &session::ClientSession::rulesChanged,
             this, &ChannelController::applyChannelPermissions);
 
     connect(uiController_, &UiController::bulkDeleteMessagesRequested,
@@ -121,14 +129,19 @@ void ChannelController::connectSignals() {
     // Queued, so the page is in the model by the time the jump looks for its target.
     connect(messageController_, &MessageController::olderMessagesReceived, this,
         [this](const QString& channelId, const QVector<synapsys::model::Message>&, bool hasMore) {
+            // A thread's pages are the thread's; this one's request is still out.
+            if (!isOpenChannel(channelId)) return;
+
             loadingOlder_ = false;
-            if (!hasMore && isOpenChannel(channelId)) ui_->listMessages->historyStartReached();
+            if (!hasMore) ui_->listMessages->historyStartReached();
             continuePendingJump(hasMore);
         }, Qt::QueuedConnection);
     connect(messageController_, &MessageController::channelHistoryReceived, this,
         [this](const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasMore) {
+            if (!isOpenChannel(channelId)) return;
+
             // Only once nothing older is left does the welcome go above the first message.
-            if (!hasMore && isOpenChannel(channelId)) ui_->listMessages->historyStartReached();
+            if (!hasMore) ui_->listMessages->historyStartReached();
             continuePendingJump(!messages.isEmpty());
         }, Qt::QueuedConnection);
 
@@ -139,6 +152,7 @@ void ChannelController::connectSignals() {
     // The first unread message is further back than what is loaded: paged in until it is there.
     connect(ui_->listMessages, &UiMessageView::newMessagesAboveWanted, this, [this] {
         if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+
         pendingJumpId_.clear();
         pendingJumpChannelId_ = QString::number(session_->currentChannelId());
         jumpingToNew_ = true;
@@ -150,6 +164,7 @@ void ChannelController::connectSignals() {
     // by an administrator, move to one that still exists.
     connect(messageController_, &MessageController::channelsLoaded, this, [this](const QJsonArray&) {
         if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+
         const QString open = QString::number(session_->currentChannelId());
         QStandardItemModel* channels = uiController_->getChannelModel();
         for (int cat = 0; cat < channels->rowCount(); ++cat) {
@@ -174,6 +189,20 @@ void ChannelController::onChannelSelected(
     // A category only folds: what is open stays open, a conversation too.
     if (current.isValid() && !current.parent().isValid()) return;
 
+    // A thread opens beside its channel: the channel becomes the row in use,
+    // opened if it is not, and the thread is opened once it is. After this
+    // change of row is over, not inside it.
+    if (isThreadRow(current)) {
+        const QString threadId = current.data(PersistentIdRole).toString();
+        const QPersistentModelIndex channel(current.parent());
+        QMetaObject::invokeMethod(this, [this, channel, threadId] {
+            if (!channel.isValid()) return;
+            ui_->channelTree->setCurrentIndex(channel);
+            emit threadRowActivated(threadId);
+        }, Qt::QueuedConnection);
+        return;
+    }
+
     session_->setCurrentDmPeerId(QString());
     ui_->dmConversationsView->clearSelection();
 
@@ -185,10 +214,16 @@ void ChannelController::onChannelSelected(
     }
 
     auto* item = uiController_->getChannelModel()->itemFromIndex(current);
-    if (!item) { resetToNoChannelState(); return; }
+    if (!item) {
+        resetToNoChannelState();
+        return;
+    }
 
     const QVariant idData = item->data(PersistentIdRole);
-    if (!idData.isValid()) { resetToNoChannelState(); return; }
+    if (!idData.isValid()) {
+        resetToNoChannelState();
+        return;
+    }
 
     QString idStr;
     if (idData.userType() == QMetaType::QString)
@@ -205,6 +240,9 @@ void ChannelController::onChannelSelected(
     if (newId == 0 || newId == session_->currentChannelId()) return;
 
     session_->setCurrentChannelId(newId);
+    const auto type = static_cast<model::ChannelType>(item->data(ChannelTypeRole).toInt());
+    uiController_->chatPage()->channelBar()->setChannel(type, item->text());
+
     requestedRefs_.clear();
     loadingOlder_ = false;
     if (pendingJumpChannelId_ != QString::number(newId)) {
@@ -212,13 +250,19 @@ void ChannelController::onChannelSelected(
         pendingJumpChannelId_.clear();
     }
     jumpingToNew_ = false;
+
     uiController_->getMessageModel()->setRepliesResolveLocally(false);
     emit typingResetRequested();
     applyChannelPermissions();
+
     messageController_->setCurrentChannelId(QString::number(session_->currentChannelId()));
     uiController_->getMessageModel()->clear();
-    ui_->listMessages->setChannelName(item->text());
+    ui_->listMessages->setChannelName(item->text(), type);
     emit composerResetRequested();
+
+    // A channel without messages shows its own page, and has no history to fetch.
+    uiController_->chatPage()->showChannelView(type);
+    if (!model::holdsMessages(type)) return;
     loadMessagesForChannel(newId);
 }
 
@@ -226,35 +270,61 @@ void ChannelController::applyChannelPermissions() {
     using namespace model;
     // DMs are not channels; their composer is the DM controller's.
     if (!session_->currentDmPeerId().isEmpty()) return;
+
     const quint64 channel = session_->currentChannelId();
     auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
     if (channel == 0) {
         delegate->setCanManageMessages(false);
+        delegate->setCanManageItems(false);
         delegate->setCanPinMessages(false);
+        delegate->setCanStartThreads(false);
         return;
     }
+
     const bool send = session_->canIn(channel, SendMessages);
     ui_->inputMessage->setEnabled(send);
-    ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
-        send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
+
+    // Held back by the rules: says so, and where they are.
+    if (!send && session_->mustAgreeToRules())
+        ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
+            .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
+    else
+        ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
+            send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
+
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
         edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
+
     delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));
+    const quint64 manageItems = managePermission(session_->channelType(channel));
+    delegate->setCanManageItems(manageItems != 0 && session_->canIn(channel, static_cast<Permission>(manageItems)));
     delegate->setCanPinMessages(session_->canIn(channel, PinMessages));
+
+    // A thread starts from a text channel's message, by one who may write there.
+    delegate->setCanStartThreads(send && session_->threadParent(channel) == 0
+                                 && session_->channelType(channel) == synapsys::model::ChannelType::Text);
+
     ui_->listMessages->viewport()->update();
 }
 
 void ChannelController::resetToNoChannelState() {
+    uiController_->chatPage()->channelBar()->clear();
+    uiController_->chatPage()->showMessages();
     emit composerResetRequested();
     emit typingResetRequested();
+
     session_->setCurrentChannelId(0);
     uiController_->getMessageModel()->clear();
     ui_->listMessages->setChannelName(QString());
     ui_->listMessages->viewport()->update();
     ui_->inputMessage->setEnabled(false);
+
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageMessages(false);
+    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageItems(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanPinMessages(false);
+    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanStartThreads(false);
+
     ui_->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInputNoChannel.text")
     );
@@ -265,6 +335,7 @@ void ChannelController::handleChannelsUpdate(const QByteArray& payload) {
         qDebug() << "[Channel] Empty payload — skipping send";
         return;
     }
+
     socketManager_->sendSecureRequest(MAGIC_CHANNEL_UPDATE, payload, LAYER_AEAD);
 }
 
@@ -273,6 +344,7 @@ void ChannelController::loadMessagesForChannel(uint64_t channelId) {
     messageController_->setDetached(false);
     ui_->listMessages->setDetached(false);
     loadingNewer_ = false;
+
     if (!socketManager_->isConnected()) return;
 
     QJsonObject req;
@@ -290,6 +362,7 @@ void ChannelController::requestMoreMessages() {
 
     QString oldest = uiController_->getMessageModel()->oldestMessageId();
     if (oldest.isEmpty()) return;
+
     loadingOlder_ = true;
 
     QJsonObject req;
@@ -313,6 +386,7 @@ void ChannelController::sendMessageEdit(
     const QString& newContent)
 {
     if (!socketManager_->isConnected()) return;
+
     if (!canEncryptFor(channelId)) {
         qWarning() << "Not editing a message in channel" << channelId << "- its key is not known";
         return;
@@ -352,11 +426,14 @@ void ChannelController::sendMessageDelete(
 
 void ChannelController::handleBulkDeleteMessages(const QStringList& messageIds) {
     if (messageIds.isEmpty() || session_->currentChannelId() == 0) return;
+
     QJsonObject obj;
     obj["channelId"] = QString::number(session_->currentChannelId());
+
     QJsonArray idsArray;
     for (const auto& id : messageIds) idsArray.append(id);
     obj["messageIds"] = idsArray;
+
     socketManager_->sendSecureRequest(MAGIC_MSG_BULK_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -378,6 +455,8 @@ void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, co
             QModelIndex idx = model->index(row);
             if (idx.data(UiMessageModel::MessageIdRole).toString() != id) continue;
             if (idx.data(UiMessageModel::DeletedRole).toBool()) break; // nothing to re-encrypt, skip
+            // A card stays where it was answered: its answers are sealed under that channel's key.
+            if (idx.data(UiMessageModel::CardRole).isValid()) break;
 
             QString plaintext = idx.data(UiMessageModel::ContentRole).toString();
             QString reEncrypted = QString::fromStdString(crypt.msgEncrypt(plaintext.toStdString()));
@@ -416,6 +495,7 @@ void ChannelController::requestMissingReplyParents() {
         batch.append(ref);
         if (batch.size() == 50) flush();
     }
+
     flush();
 }
 
@@ -439,7 +519,10 @@ void ChannelController::jumpToReplyParent(const QModelIndex& index) {
 
     UiMessageModel* model = uiController_->getMessageModel();
     const int row = model->rowForMessageId(ref);
-    if (row >= 0) { scrollToAndFlash(row); return; }
+    if (row >= 0) {
+        scrollToAndFlash(row);
+        return;
+    }
 
     // A DM's history is all loaded already; a channel's parent may be further
     // back, or somewhere else.
@@ -474,17 +557,35 @@ void ChannelController::jumpToReplyParent(const QModelIndex& index) {
 
 void ChannelController::jumpToMessage(const QString& messageId) {
     if (messageId.isEmpty()) return;
+
+    // A forum's messages are its posts, read where its list is: the post opens.
+    const quint64 open = session_->currentChannelId();
+    if (session_->currentDmPeerId().isEmpty() && open != 0 && session_->threadParent(open) == 0
+        && session_->channelType(open) == model::ChannelType::Forum) {
+        emit forumPostRequested(messageId);
+        return;
+    }
+
     const int row = uiController_->getMessageModel()->rowForMessageId(messageId);
-    if (row >= 0) { scrollToAndFlash(row); return; }
+    if (row >= 0) {
+        scrollToAndFlash(row);
+        return;
+    }
+
     // A conversation's history is all here already; a channel's comes in around it.
     if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return;
+
     jumpingToNew_ = false;
     requestAround(messageId);
 }
 
 void ChannelController::openMessage(const QString& channelId, const QString& messageId) {
     if (channelId.isEmpty() || messageId.isEmpty()) return;
-    if (isOpenChannel(channelId)) { jumpToMessage(messageId); return; }
+    if (isOpenChannel(channelId)) {
+        jumpToMessage(messageId);
+        return;
+    }
+
     QStandardItemModel* channels = uiController_->getChannelModel();
     for (int cat = 0; cat < channels->rowCount(); ++cat) {
         QStandardItem* category = channels->item(cat);
@@ -503,12 +604,15 @@ void ChannelController::openMessage(const QString& channelId, const QString& mes
 
 void ChannelController::requestAround(const QString& messageId) {
     if (!socketManager_->isConnected() || session_->currentChannelId() == 0) return;
+
     pendingJumpId_ = messageId;
     pendingJumpChannelId_ = QString::number(session_->currentChannelId());
+
     QJsonObject req;
     req["channelId"] = pendingJumpChannelId_;
     req["around"]    = messageId;
     req["limit"]     = 50;
+
     socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
@@ -516,11 +620,14 @@ void ChannelController::requestNewerMessages() {
     if (!messageController_->isDetached() || loadingNewer_ || !socketManager_->isConnected()) return;
     const QString newest = uiController_->getMessageModel()->newestMessageId();
     if (newest.isEmpty() || session_->currentChannelId() == 0) return;
+
     loadingNewer_ = true;
+
     QJsonObject req;
     req["channelId"] = QString::number(session_->currentChannelId());
     req["after"]     = newest;
     req["limit"]     = 50;
+
     socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
@@ -537,6 +644,7 @@ QList<synapsys::model::Message> ChannelController::forDisplay(const QVector<syna
 void ChannelController::onAroundMessages(const QString& channelId, const QString& aroundId,
                                          const QVector<synapsys::model::Message>& messages, bool hasOlder, bool hasNewer) {
     if (!isOpenChannel(channelId) || aroundId != pendingJumpId_) return;
+
     pendingJumpId_.clear();
     pendingJumpChannelId_.clear();
     loadingOlder_ = false;
@@ -561,6 +669,7 @@ void ChannelController::onAroundMessages(const QString& channelId, const QString
 void ChannelController::onNewerMessages(const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasNewer) {
     loadingNewer_ = false;
     if (!isOpenChannel(channelId) || !messageController_->isDetached()) return;
+
     uiController_->getMessageModel()->appendMessages(forDisplay(messages));
     if (!hasNewer) attachToPresent();
 }
@@ -575,6 +684,7 @@ void ChannelController::attachToPresent() {
 
 void ChannelController::jumpToPresent() {
     if (session_->currentChannelId() == 0) return;
+
     pendingJumpId_.clear();
     pendingJumpChannelId_.clear();
     loadingOlder_ = false;
@@ -590,16 +700,19 @@ void ChannelController::continuePendingJump(bool hasMore) {
             jumpingToNew_ = false;
             return;
         }
+
         if (model->newMessagesRow() >= 0) {
             jumpingToNew_ = false;
             pendingJumpChannelId_.clear();
             ui_->listMessages->jumpToNewMessages();
             return;
         }
+
         if (hasMore && --jumpPagesLeft_ > 0) requestMoreMessages();
         else jumpingToNew_ = false;
         return;
     }
+
     if (pendingJumpId_.isEmpty()) return;
     if (pendingJumpChannelId_ != QString::number(session_->currentChannelId())) return;
 
@@ -616,6 +729,7 @@ void ChannelController::continuePendingJump(bool hasMore) {
         requestAround(pendingJumpId_);
         return;
     }
+
     pendingJumpId_.clear();
     pendingJumpChannelId_.clear();
 }
@@ -650,6 +764,7 @@ void ChannelController::switchToFirstAvailableChannel() {
             return;
         }
     }
+
     // No channels at all: nothing to switch to, so nothing stays open.
     resetToNoChannelState();
 }

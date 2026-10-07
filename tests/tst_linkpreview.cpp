@@ -25,8 +25,10 @@ private slots:
             <meta property="og:site_name" content="The Chippy">
             <meta property="og:image" content="/img/fish.png">
             </head><body><script>alert(1)</script></body></html>)x";
+
         QUrl image;
         const auto p = LinkPreviewFetcher::parse(html, QUrl(QStringLiteral("https://www.chippy.example/menu")), &image);
+
         QCOMPARE(p.title, QString::fromUtf8("Fish & Chips — \"best\""));
         // Tags in the text stay text; nothing is ever rendered.
         QCOMPARE(p.description, QStringLiteral("A <b>bold</b> claim"));
@@ -38,6 +40,7 @@ private slots:
         const QByteArray html = "<head><TITLE>\n  Just a title \n</TITLE><meta name=description content=plain></head>";
         QUrl image;
         const auto p = LinkPreviewFetcher::parse(html, QUrl(QStringLiteral("https://www.example.org/x")), &image);
+
         QCOMPARE(p.title, QStringLiteral("Just a title"));
         QCOMPARE(p.description, QStringLiteral("plain"));
         QCOMPARE(p.site, QStringLiteral("example.org"));
@@ -46,12 +49,15 @@ private slots:
 
     void anImageMustBeHttpsOnAPublicHost() {
         QUrl image;
+
         LinkPreviewFetcher::parse(R"(<meta property="og:image" content="http://cdn.example.org/a.png">)",
                                   QUrl(QStringLiteral("https://example.org")), &image);
         QVERIFY(image.isEmpty());
+
         LinkPreviewFetcher::parse(R"(<meta property="og:image" content="https://192.168.1.1/a.png">)",
                                   QUrl(QStringLiteral("https://example.org")), &image);
         QVERIFY(image.isEmpty());
+
         LinkPreviewFetcher::parse(R"x(<meta property="og:image" content="javascript:alert(1)">)x",
                                   QUrl(QStringLiteral("https://example.org")), &image);
         QVERIFY(image.isEmpty());
@@ -61,6 +67,7 @@ private slots:
         const QByteArray html = "<meta property=\"og:title\" content=\"a&#0;b&#x1;c&#xD800;d\"><meta property=\"og:description\" content=\""
                                 + QByteArray(5000, 'x') + "\">";
         const auto p = LinkPreviewFetcher::parse(html, QUrl(QStringLiteral("https://example.org")), nullptr);
+
         QCOMPARE(p.title, QStringLiteral("abcd"));
         QCOMPARE(p.description.size(), synapsys::utils::MessageMarkup::kPreviewDescriptionMax);
     }
@@ -70,6 +77,7 @@ private slots:
                                   "100.64.0.1", "0.0.0.0", "[::1]", "fe80::1", "fd00::1", "router", "nas.local",
                                   "printer.lan", "box.home.arpa", "intra.corp" })
             QVERIFY2(!LinkPreviewFetcher::isPublicHost(QString::fromLatin1(host)), host);
+
         for (const char* host : { "example.org", "www.youtube.com", "8.8.8.8", "2606:4700::1111", "sub.domain.co.uk" })
             QVERIFY2(LinkPreviewFetcher::isPublicHost(QString::fromLatin1(host)), host);
     }

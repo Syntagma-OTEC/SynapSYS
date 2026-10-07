@@ -36,6 +36,7 @@ int App::run() {
         icon.addFile(QStringLiteral(":/appicon/%1.png").arg(QLatin1String(size)));
     icon.addFile(QStringLiteral(":/style/assets/icon.png"));
     setWindowIcon(icon);
+
     initializeUiFont(":/style/assets/fonts/IBMPlexSansCondensed-Regular.ttf");
 
     translationManager_.initialize();

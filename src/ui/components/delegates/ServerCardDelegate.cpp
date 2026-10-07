@@ -97,6 +97,7 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
         ? option.palette.highlightedText().color()
         : option.palette.text().color()
     );
+
     QFont font = option.font;
     font.setBold(true);
     painter->setFont(font);

@@ -35,6 +35,7 @@ private slots:
         QVERIFY(!store.setLastRead(QStringLiteral("7"), QStringLiteral("400")));
         QVERIFY(!store.setLastRead(QStringLiteral("7"), QStringLiteral("500")));
         QCOMPARE(store.lastRead(QStringLiteral("7")), QStringLiteral("500"));
+
         QVERIFY(store.setLastRead(QStringLiteral("7"), QStringLiteral("501")));
         QCOMPARE(store.lastRead(QStringLiteral("7")), QStringLiteral("501"));
     }
@@ -45,6 +46,7 @@ private slots:
         QVERIFY(!store.setLastRead(QStringLiteral("7"), QStringLiteral("abc")));
         QVERIFY(!store.setLastRead(QStringLiteral("7"), QStringLiteral("0")));
         QVERIFY(!store.setLastRead(QString(), QStringLiteral("5")));
+
         QVERIFY(store.lastRead(QStringLiteral("7")).isEmpty());
     }
 
@@ -55,6 +57,7 @@ private slots:
             store.setLastRead(QStringLiteral("8"), QStringLiteral("12"));
             store.save();
         }
+
         ReadStateStore again(kAccount);
         QCOMPARE(again.lastRead(QStringLiteral("7")), QStringLiteral("900"));
         QCOMPARE(again.lastRead(QStringLiteral("8")), QStringLiteral("12"));
@@ -68,6 +71,7 @@ private slots:
         ReadStateStore store(kAccount);
         store.setLastRead(QStringLiteral("7"), QStringLiteral("900"));
         store.save();
+
         ReadStateStore other(QStringLiteral("FEDCBA9876543210FEDCBA9876543210"));
         QVERIFY(other.lastRead(QStringLiteral("7")).isEmpty());
     }

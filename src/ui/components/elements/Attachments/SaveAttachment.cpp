@@ -15,6 +15,7 @@ void ask(QWidget* parent, const synapsys::utils::MessageMarkup::FileAttachment& 
     QSettings settings;
     const QString dir = settings.value(QStringLiteral("files/saveDir"),
         QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).toString();
+
     // Somebody else chose this name; only a plain file name is put in front of the user.
     QString name = MessageMarkup::safeFileName(file.name, MessageMarkup::kFileNameMax);
     if (name.isEmpty()) name = QCoreApplication::translate("SaveAttachment", "label.defaultFileName");
@@ -22,6 +23,7 @@ void ask(QWidget* parent, const synapsys::utils::MessageMarkup::FileAttachment& 
     const QString path = QFileDialog::getSaveFileName(parent,
         QCoreApplication::translate("SaveAttachment", "dialog.saveFile.title"), dir + QLatin1Char('/') + name);
     if (path.isEmpty()) return;
+
     settings.setValue(QStringLiteral("files/saveDir"), QFileInfo(path).absolutePath());
     synapsys::utils::AttachmentFiles::instance().saveAs(file, dm, path);
 }

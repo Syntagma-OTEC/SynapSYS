@@ -86,6 +86,7 @@ QList<model::Message> ClientSession::ephemeralMessages(const QString& peerUserId
 
 void ClientSession::appendEphemeralMessage(const QString& peerUserId, const model::Message& message) {
     ephemeralMessageCache_[peerUserId].push_back(message);
+
     // Placed among the saved history by when it came, not by the sender's clock.
     model::Message& held = ephemeralMessageCache_[peerUserId].last();
     if (held.arrivedAtMs() == 0) held.setArrivedAtMs(QDateTime::currentMSecsSinceEpoch());
@@ -158,6 +159,9 @@ void ClientSession::clear() {
 
     roles_.clear();
     channelPermissions_.clear();
+    channelTypes_.clear();
+    threadParents_.clear();
+    rules_ = RulesState{};
     overwrites_.clear();
 
     emit cleared();

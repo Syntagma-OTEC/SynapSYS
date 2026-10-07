@@ -149,11 +149,20 @@ public:
 public slots:
 
 signals:
+    /** @brief A message of the open forum was asked for: its post, to open. */
+    void forumPostRequested(const QString& postId);
+
     /** @brief Ask the composer to cancel any in-progress message edit. */
     void composerResetRequested();
 
     /** @brief Ask TypingController to clear remote typing indicators. */
     void typingResetRequested();
+
+    /**
+     * @brief A thread's row was clicked: its channel is open now, and the thread is to open beside it.
+     * @param threadId The thread.
+     */
+    void threadRowActivated(const QString& threadId);
 
 private:
     /** @brief Qt Designer UI pointer for direct widget access. */

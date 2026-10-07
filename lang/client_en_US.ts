@@ -169,6 +169,14 @@ New Identity: %3</translation>
             <source>messageBox.vaultOfAnotherServer.body</source>
             <translation>This device keeps the direct messages of an account with this id for another server, so they were not opened here. If you did not expect this, this server may be passing itself off as that account. Direct messages stay off for this login.</translation>
         </message>
+        <message>
+            <source>placeholder.threadInput.text</source>
+            <translation>Reply in the thread...</translation>
+        </message>
+        <message>
+            <source>placeholder.rulesFirst.text</source>
+            <translation>Agree to the rules in #%1 before you write</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -220,10 +228,6 @@ New Identity: %3</translation>
             <translation>Category name:</translation>
         </message>
         <message>
-            <source>label.channelNameLabel</source>
-            <translation>Channel name:</translation>
-        </message>
-        <message>
             <source>label.confirmTitle</source>
             <translation>Confirm</translation>
         </message>
@@ -242,10 +246,6 @@ New Identity: %3</translation>
         <message>
             <source>label.newCategoryTitle</source>
             <translation>New Category</translation>
-        </message>
-        <message>
-            <source>label.newChannelTitle</source>
-            <translation>New Channel</translation>
         </message>
         <message>
             <source>label.newNameLabel</source>
@@ -282,6 +282,10 @@ New Identity: %3</translation>
         <message>
             <source>messageBox.channelSaveFailed.body</source>
             <translation>The server did not take every change. The list now shows the channels as the server has them; make any change that is missing again.</translation>
+        </message>
+        <message>
+            <source>label.rulesChannelExists</source>
+            <translation>This server already has a rules channel.</translation>
         </message>
     </context>
     <context>
@@ -1497,8 +1501,140 @@ You will be shown the new codes once. Continue?</translation>
             <translation>This account is logged in on too many devices. Log out on one of them and try again.</translation>
         </message>
         <message>
-            <source>messageBox.pinLimit.error</source>
-            <translation>There are already %1 pinned messages here. Unpin one first.</translation>
+            <source>messageBox.threadExists.error</source>
+            <translation>A thread was already started from this message.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadLimit.error</source>
+            <translation>This channel has as many threads as it can hold. Delete one before starting another.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadNotFound.error</source>
+            <translation>That thread no longer exists.</translation>
+        </message>
+        <message>
+            <source>messageBox.messageNotFound.error</source>
+            <translation>That message no longer exists.</translation>
+        </message>
+        <message>
+            <source>messageBox.cardClosed.error</source>
+            <translation>This poll or form is closed.</translation>
+        </message>
+        <message>
+            <source>messageBox.answerRequired.error</source>
+            <translation>Answer every required question.</translation>
+        </message>
+        <message>
+            <source>messageBox.answerTooLong.error</source>
+            <translation>An answer is too long.</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesNotAgreed.error</source>
+            <translation>Agree to the server&apos;s rules first.</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesChanged.error</source>
+            <translation>The rules changed meanwhile. Read them again and agree.</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesExists.error</source>
+            <translation>This server already has a rules channel.</translation>
+        </message>
+        <message>
+            <source>messageBox.noRules.error</source>
+            <translation>This server has no rules.</translation>
+        </message>
+        <message>
+            <source>messageBox.tagsRequired.error</source>
+            <translation>Pick at least one tag.</translation>
+        </message>
+        <message>
+            <source>messageBox.tagUnknown.error</source>
+            <translation>This forum no longer has one of those tags.</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotFound.error</source>
+            <translation>That post is gone.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageNotFound.error</source>
+            <translation>That page is gone.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageParentNotFound.error</source>
+            <translation>The page it was to go in is gone, or is inside it.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageTooDeep.error</source>
+            <translation>Pages nest at most four deep.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageLimit.error</source>
+            <translation>This channel has as many pages as it can hold.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageNotLocked.error</source>
+            <translation>The page is not open for you to edit any more.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageLocked.error</source>
+            <translation>Someone else is editing this page.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageVersionChanged.error</source>
+            <translation>The page changed since you opened it. Open it again and redo your change.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageVersionNotFound.error</source>
+            <translation>That version is no longer kept.</translation>
+        </message>
+        <message>
+            <source>messageBox.pageHoldLimit.error</source>
+            <translation>You are already editing other pages. Save or leave one first.</translation>
+        </message>
+        <message>
+            <source>messageBox.itemNotFound.error</source>
+            <translation>That item is gone.</translation>
+        </message>
+        <message>
+            <source>messageBox.columnNotFound.error</source>
+            <translation>The list no longer has that column.</translation>
+        </message>
+        <message>
+            <source>messageBox.labelNotFound.error</source>
+            <translation>The list no longer has that label.</translation>
+        </message>
+        <message>
+            <source>messageBox.assigneeInvalid.error</source>
+            <translation>They can&apos;t see this list, so it can&apos;t be theirs.</translation>
+        </message>
+        <message>
+            <source>messageBox.itemLimit.error</source>
+            <translation>This list has as many items as it can hold.</translation>
+        </message>
+        <message>
+            <source>messageBox.eventNotFound.error</source>
+            <translation>That event is no longer there.</translation>
+        </message>
+        <message>
+            <source>messageBox.eventLimit.error</source>
+            <translation>This calendar holds as many events as it can. Cancel some first.</translation>
+        </message>
+        <message>
+            <source>messageBox.placeNotFound.error</source>
+            <translation>That channel is no longer there.</translation>
+        </message>
+        <message>
+            <source>messageBox.pollNotFound.error</source>
+            <translation>That poll is no longer there.</translation>
+        </message>
+        <message>
+            <source>messageBox.pollClosed.error</source>
+            <translation>That poll is closed.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooSoon.error</source>
+            <translation>Not yet: that can be done again later.</translation>
         </message>
     </context>
     <context>
@@ -2014,6 +2150,30 @@ Open it in your mail app?</translation>
             <source>contextAction.addReaction.text</source>
             <translation>Add Reaction</translation>
         </message>
+        <message>
+            <source>contextAction.createThread.text</source>
+            <translation>Create thread</translation>
+        </message>
+        <message>
+            <source>contextAction.openThread.text</source>
+            <translation>Open thread</translation>
+        </message>
+        <message>
+            <source>contextAction.formAnswers.text</source>
+            <translation>View answers</translation>
+        </message>
+        <message>
+            <source>contextAction.closePoll.text</source>
+            <translation>Close poll</translation>
+        </message>
+        <message>
+            <source>contextAction.closeForm.text</source>
+            <translation>Close form</translation>
+        </message>
+        <message>
+            <source>contextAction.editPost.text</source>
+            <translation>Edit post</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2172,6 +2332,142 @@ Open it in your mail app?</translation>
         <message>
             <source>label.stickerGone</source>
             <translation>The sticker “%1” is no longer on this server.</translation>
+        </message>
+        <message>
+            <source>label.threadChipMessages</source>
+            <translation>%1 messages</translation>
+        </message>
+        <message>
+            <source>label.threadChipUnknown</source>
+            <translation>Thread</translation>
+        </message>
+        <message>
+            <source>label.inMinutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>label.inHours</source>
+            <translation>%1 h</translation>
+        </message>
+        <message>
+            <source>label.inDays</source>
+            <translation>%1 days</translation>
+        </message>
+        <message>
+            <source>label.pollUntitled</source>
+            <translation>Poll</translation>
+        </message>
+        <message>
+            <source>label.formUntitled</source>
+            <translation>Form</translation>
+        </message>
+        <message>
+            <source>button.changeAnswers</source>
+            <translation>Change answers</translation>
+        </message>
+        <message>
+            <source>button.fillIn</source>
+            <translation>Fill in</translation>
+        </message>
+        <message>
+            <source>button.formAnswers</source>
+            <translation>Answers (%1)</translation>
+        </message>
+        <message>
+            <source>label.pollShare</source>
+            <translation>%1 · %2%</translation>
+        </message>
+        <message>
+            <source>label.pollOptionNumber</source>
+            <translation>Option %1</translation>
+        </message>
+        <message>
+            <source>label.pollVoters</source>
+            <translation>%1 voted</translation>
+        </message>
+        <message>
+            <source>label.pollYouVoted</source>
+            <translation>You voted %1</translation>
+        </message>
+        <message>
+            <source>label.pollVisible</source>
+            <translation>Votes are visible</translation>
+        </message>
+        <message>
+            <source>label.pollAnonymous</source>
+            <translation>Anonymous</translation>
+        </message>
+        <message>
+            <source>label.formQuestions</source>
+            <translation>Questions: %1</translation>
+        </message>
+        <message>
+            <source>label.formResponses</source>
+            <translation>Responses: %1</translation>
+        </message>
+        <message>
+            <source>label.formAnswered</source>
+            <translation>You answered</translation>
+        </message>
+        <message>
+            <source>label.pollClosed</source>
+            <translation>Poll closed</translation>
+        </message>
+        <message>
+            <source>label.formClosed</source>
+            <translation>Form closed</translation>
+        </message>
+        <message>
+            <source>label.closesIn</source>
+            <translation>Closes in %1</translation>
+        </message>
+        <message>
+            <source>tooltip.votedMany</source>
+            <translation>%1 and %2 more</translation>
+        </message>
+        <message>
+            <source>button.readAll</source>
+            <translation>Read all</translation>
+        </message>
+        <message>
+            <source>label.postComment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>label.postComments</source>
+            <translation>%1 comments</translation>
+        </message>
+        <message>
+            <source>label.postOneComment</source>
+            <translation>1 comment</translation>
+        </message>
+        <message>
+            <source>label.forumSolved</source>
+            <translation>SOLVED</translation>
+        </message>
+        <message>
+            <source>label.forumNoReplies</source>
+            <translation>No replies yet</translation>
+        </message>
+        <message>
+            <source>label.forumOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.forumReplies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.markedSolution</source>
+            <translation>MARKED AS THE SOLUTION</translation>
+        </message>
+        <message>
+            <source>tooltip.startThread</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>tooltip.openThread</source>
+            <translation>Open thread</translation>
         </message>
     </context>
     <context>
@@ -2725,6 +3021,114 @@ Open it in your mail app?</translation>
             <source>tooltip.permissionManageExpressions</source>
             <translation>Add, rename and remove the server&apos;s emoji and stickers. Everyone may use them.</translation>
         </message>
+        <message>
+            <source>label.permissionCreatePosts</source>
+            <translation>Create posts</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreatePosts</source>
+            <translation>Start posts, events, list items and pages in the channels that hold them. Replies, votes and RSVPs only need “Send messages”.</translation>
+        </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>Content permissions</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateAnnouncements</source>
+            <translation>Create announcements</translation>
+        </message>
+        <message>
+            <source>label.permissionManageAnnouncements</source>
+            <translation>Manage announcements</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateForumPosts</source>
+            <translation>Create forum posts</translation>
+        </message>
+        <message>
+            <source>label.permissionManageForumPosts</source>
+            <translation>Manage forum posts</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateListItems</source>
+            <translation>Create list items</translation>
+        </message>
+        <message>
+            <source>label.permissionManageListItems</source>
+            <translation>Manage list items</translation>
+        </message>
+        <message>
+            <source>label.permissionCreatePages</source>
+            <translation>Create pages</translation>
+        </message>
+        <message>
+            <source>label.permissionManagePages</source>
+            <translation>Manage pages</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateMedia</source>
+            <translation>Add media</translation>
+        </message>
+        <message>
+            <source>label.permissionManageMedia</source>
+            <translation>Manage media</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateEvents</source>
+            <translation>Create events</translation>
+        </message>
+        <message>
+            <source>label.permissionManageEvents</source>
+            <translation>Manage events</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateAnnouncements</source>
+            <translation>Post in announcements channels.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageAnnouncements</source>
+            <translation>Delete other people&apos;s announcements.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateForumPosts</source>
+            <translation>Start posts in forums.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageForumPosts</source>
+            <translation>Mark solutions, change tags and delete other people&apos;s forum posts.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateListItems</source>
+            <translation>Add items to lists.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageListItems</source>
+            <translation>Change, move and delete other people&apos;s list items.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreatePages</source>
+            <translation>Write and change pages in docs channels.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePages</source>
+            <translation>Delete other people&apos;s pages.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateMedia</source>
+            <translation>Upload pictures and videos, and add links, in media channels.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageMedia</source>
+            <translation>Delete other people&apos;s media.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateEvents</source>
+            <translation>Add events to calendars and start availability polls.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageEvents</source>
+            <translation>Change and cancel other people&apos;s events and polls.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -2775,6 +3179,14 @@ Open it in your mail app?</translation>
         <message>
             <source>label.permissionPinMessages</source>
             <translation>Pin Messages</translation>
+        </message>
+        <message>
+            <source>label.permissionCreatePosts</source>
+            <translation>Create posts</translation>
+        </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>Content</translation>
         </message>
     </context>
     <context>
@@ -2889,6 +3301,34 @@ Open it in your mail app?</translation>
             <source>label.notificationRole</source>
             <translation>Mentioned @%1</translation>
         </message>
+        <message>
+            <source>label.notificationNewPost</source>
+            <translation>New post in #%1</translation>
+        </message>
+        <message>
+            <source>label.notificationPostBody</source>
+            <translation>A new post</translation>
+        </message>
+        <message>
+            <source>label.notificationForumReply</source>
+            <translation>%1 replied in “%2”</translation>
+        </message>
+        <message>
+            <source>label.notificationForumReplyBody</source>
+            <translation>A new reply</translation>
+        </message>
+        <message>
+            <source>label.notificationAssigned</source>
+            <translation>Assigned to you</translation>
+        </message>
+        <message>
+            <source>label.notificationEventStarting</source>
+            <translation>Coming up: %1</translation>
+        </message>
+        <message>
+            <source>label.notificationPollReminder</source>
+            <translation>%1 asks when you&apos;re free</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -2902,6 +3342,22 @@ Open it in your mail app?</translation>
         <message>
             <source>label.fetchingLinkPreview</source>
             <translation>Fetching preview…</translation>
+        </message>
+        <message>
+            <source>menu.uploadFile</source>
+            <translation>Upload a file</translation>
+        </message>
+        <message>
+            <source>menu.startThread</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>menu.createPoll</source>
+            <translation>Create poll</translation>
+        </message>
+        <message>
+            <source>menu.createForm</source>
+            <translation>Create form</translation>
         </message>
     </context>
     <context>
@@ -3557,6 +4013,122 @@ Open it in your mail app?</translation>
             <source>audit.detail.settingMaxStickers</source>
             <translation>Stickers</translation>
         </message>
+        <message>
+            <source>audit.detail.channelType</source>
+            <translation>Type: %1</translation>
+        </message>
+        <message>
+            <source>audit.type.voice</source>
+            <translation>Voice</translation>
+        </message>
+        <message>
+            <source>audit.type.streaming</source>
+            <translation>Streaming</translation>
+        </message>
+        <message>
+            <source>audit.thread.rename</source>
+            <translation>%1 renamed a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.delete</source>
+            <translation>%1 deleted a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.thread</source>
+            <translation>Thread: %1</translation>
+        </message>
+        <message>
+            <source>audit.message.card_close</source>
+            <translation>%1 closed a poll or form in %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.rules</source>
+            <translation>%1 changed the rules in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.rulesVersion</source>
+            <translation>Version %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.rulesAskedAgain</source>
+            <translation>Everyone was asked to agree again</translation>
+        </message>
+        <message>
+            <source>audit.type.announcements</source>
+            <translation>Announcements</translation>
+        </message>
+        <message>
+            <source>audit.type.rules</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>audit.channel.forum</source>
+            <translation>%1 changed the guidelines and tags of %2</translation>
+        </message>
+        <message>
+            <source>audit.type.forum</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumTags</source>
+            <translation>Tags: %1</translation>
+        </message>
+        <message>
+            <source>audit.message.page_delete</source>
+            <translation>%1 deleted a page in %2</translation>
+        </message>
+        <message>
+            <source>audit.type.docs</source>
+            <translation>Docs</translation>
+        </message>
+        <message>
+            <source>audit.detail.pagesWithIt</source>
+            <translation>With the %1 pages inside it</translation>
+        </message>
+        <message>
+            <source>audit.channel.list</source>
+            <translation>%1 changed the columns and labels of %2</translation>
+        </message>
+        <message>
+            <source>audit.message.item_delete</source>
+            <translation>%1 deleted an item in %2</translation>
+        </message>
+        <message>
+            <source>audit.type.list</source>
+            <translation>List</translation>
+        </message>
+        <message>
+            <source>audit.detail.listShape</source>
+            <translation>%1 columns, %2 labels</translation>
+        </message>
+        <message>
+            <source>audit.type.media</source>
+            <translation>Media</translation>
+        </message>
+        <message>
+            <source>audit.type.calendar</source>
+            <translation>Calendar</translation>
+        </message>
+        <message>
+            <source>audit.event.edit</source>
+            <translation>%1 changed an event in %2</translation>
+        </message>
+        <message>
+            <source>audit.event.delete</source>
+            <translation>%1 cancelled an event in %2</translation>
+        </message>
+        <message>
+            <source>audit.type.scheduling</source>
+            <translation>Scheduling</translation>
+        </message>
+        <message>
+            <source>audit.event.poll_close</source>
+            <translation>%1 closed a poll in %2</translation>
+        </message>
+        <message>
+            <source>audit.event.poll_replace</source>
+            <translation>%1 replaced an open poll in %2</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -3731,16 +4303,32 @@ Open it in your mail app?</translation>
             <translation>Loading…</translation>
         </message>
         <message>
-            <source>label.pinsCount</source>
-            <translation>%1 of %2</translation>
-        </message>
-        <message>
             <source>label.noPinsTitle</source>
             <translation>Nothing pinned yet</translation>
         </message>
         <message>
             <source>label.noPinsHint</source>
             <translation>Point at a message and click its pin, or right-click it.</translation>
+        </message>
+        <message>
+            <source>placeholder.searchPins</source>
+            <translation>Search pinned messages</translation>
+        </message>
+        <message>
+            <source>label.pinsTotal</source>
+            <translation>%1 pinned</translation>
+        </message>
+        <message>
+            <source>label.pinsFound</source>
+            <translation>%1 found</translation>
+        </message>
+        <message>
+            <source>label.pinsNoMatchTitle</source>
+            <translation>Nothing pinned matches</translation>
+        </message>
+        <message>
+            <source>label.pinsNoMatchHint</source>
+            <translation>Try other words.</translation>
         </message>
     </context>
     <context>
@@ -3753,20 +4341,16 @@ Open it in your mail app?</translation>
             <source>tooltip.search</source>
             <translation>Search</translation>
         </message>
+        <message>
+            <source>tooltip.threads</source>
+            <translation>Threads</translation>
+        </message>
     </context>
     <context>
         <name>LimitsSection</name>
         <message>
             <source>label.limitsIntro</source>
             <translation>Limits this server keeps. A change takes effect at once and stays after a restart; the default is what the server&apos;s .env says.</translation>
-        </message>
-        <message>
-            <source>label.limitMaxPins</source>
-            <translation>Pinned messages per channel</translation>
-        </message>
-        <message>
-            <source>label.limitMaxPinsHelp</source>
-            <translation>How many messages each channel can have pinned at once. Direct conversations follow the same limit.</translation>
         </message>
         <message>
             <source>label.limitDefault</source>
@@ -3920,6 +4504,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.searchFailed</source>
             <translation>The search did not go through. Try again.</translation>
+        </message>
+        <message>
+            <source>label.searchInThread</source>
+            <translation>%1 › %2</translation>
         </message>
     </context>
     <context>
@@ -4078,6 +4666,2664 @@ Open it in your mail app?</translation>
         <message>
             <source>errorMsg.expressionFailed</source>
             <translation>That did not work. Try again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelPlaceholder</name>
+        <message>
+            <source>label.voiceComingLater</source>
+            <translation>Voice is coming in a later version</translation>
+        </message>
+        <message>
+            <source>label.streamingComingLater</source>
+            <translation>Streaming is coming in a later version</translation>
+        </message>
+        <message>
+            <source>label.placeholderChannelKept</source>
+            <translation>This channel is ready for it: its name, its place in the list and who may use it are kept, so nothing has to be set up again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CreateChannelDialog</name>
+        <message>
+            <source>dialog.createChannel.title</source>
+            <translation>Create channel</translation>
+        </message>
+        <message>
+            <source>label.inCategory</source>
+            <translation>In %1</translation>
+        </message>
+        <message>
+            <source>label.channelType</source>
+            <translation>Channel type</translation>
+        </message>
+        <message>
+            <source>label.channelName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.channelName</source>
+            <translation>new-channel</translation>
+        </message>
+        <message>
+            <source>button.createChannel</source>
+            <translation>Create channel</translation>
+        </message>
+        <message>
+            <source>label.typeText</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>label.typeTextDescription</source>
+            <translation>Messages, pictures and files</translation>
+        </message>
+        <message>
+            <source>label.typeVoice</source>
+            <translation>Voice</translation>
+        </message>
+        <message>
+            <source>label.typeVoiceDescription</source>
+            <translation>A placeholder until voice arrives</translation>
+        </message>
+        <message>
+            <source>label.typeStreaming</source>
+            <translation>Streaming</translation>
+        </message>
+        <message>
+            <source>label.typeStreamingDescription</source>
+            <translation>A placeholder until streaming arrives</translation>
+        </message>
+        <message>
+            <source>label.typeAnnouncements</source>
+            <translation>Announcements</translation>
+        </message>
+        <message>
+            <source>label.typeAnnouncementsDescription</source>
+            <translation>Posts from chosen roles, with comments</translation>
+        </message>
+        <message>
+            <source>label.typeRules</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>label.typeRulesDescription</source>
+            <translation>The rules members agree to</translation>
+        </message>
+        <message>
+            <source>label.typeForum</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>label.typeForumDescription</source>
+            <translation>Questions with replies, tags and solutions</translation>
+        </message>
+        <message>
+            <source>label.typeDocs</source>
+            <translation>Docs</translation>
+        </message>
+        <message>
+            <source>label.typeDocsDescription</source>
+            <translation>Pages in a tree, with history</translation>
+        </message>
+        <message>
+            <source>label.typeList</source>
+            <translation>List</translation>
+        </message>
+        <message>
+            <source>label.typeListDescription</source>
+            <translation>Boards and checklists for tracking work</translation>
+        </message>
+        <message>
+            <source>label.typeMedia</source>
+            <translation>Media</translation>
+        </message>
+        <message>
+            <source>label.typeMediaDescription</source>
+            <translation>Pictures, videos and links in a gallery</translation>
+        </message>
+        <message>
+            <source>label.typeCalendar</source>
+            <translation>Calendar</translation>
+        </message>
+        <message>
+            <source>label.typeCalendarDescription</source>
+            <translation>Events, who&apos;s going, and reminders</translation>
+        </message>
+        <message>
+            <source>label.typeScheduling</source>
+            <translation>Scheduling</translation>
+        </message>
+        <message>
+            <source>label.typeSchedulingDescription</source>
+            <translation>Find a time that suits everyone</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadPanel</name>
+        <message>
+            <source>label.threadIn</source>
+            <translation>Thread in #%1</translation>
+        </message>
+        <message>
+            <source>label.threadFollowers</source>
+            <translation>%1 following</translation>
+        </message>
+        <message>
+            <source>tooltip.threadMenu</source>
+            <translation>Thread options</translation>
+        </message>
+        <message>
+            <source>tooltip.closeThread</source>
+            <translation>Close thread</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadListPopup</name>
+        <message>
+            <source>label.threads</source>
+            <translation>Threads</translation>
+        </message>
+        <message>
+            <source>button.newThread</source>
+            <translation>New thread</translation>
+        </message>
+        <message>
+            <source>label.threadFollowing</source>
+            <translation>Following</translation>
+        </message>
+        <message>
+            <source>label.threadSummary</source>
+            <translation>%1 messages · %2</translation>
+        </message>
+        <message>
+            <source>label.threadsLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.noThreadsTitle</source>
+            <translation>No threads here yet</translation>
+        </message>
+        <message>
+            <source>label.noThreadsHint</source>
+            <translation>Start one with New thread, or from a message: right-click it.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadController</name>
+        <message>
+            <source>messageBox.threadFailed.title</source>
+            <translation>Thread</translation>
+        </message>
+        <message>
+            <source>label.startThreadTitle</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>label.threadNameLabel</source>
+            <translation>Thread name</translation>
+        </message>
+        <message>
+            <source>label.renameThreadTitle</source>
+            <translation>Rename thread</translation>
+        </message>
+        <message>
+            <source>label.deleteThreadTitle</source>
+            <translation>Delete thread</translation>
+        </message>
+        <message>
+            <source>label.deleteThreadBody</source>
+            <translation>Delete the thread “%1” and everything said in it? This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>menu.followThread</source>
+            <translation>Follow</translation>
+        </message>
+        <message>
+            <source>menu.unfollowThread</source>
+            <translation>Unfollow</translation>
+        </message>
+        <message>
+            <source>menu.renameThread</source>
+            <translation>Rename…</translation>
+        </message>
+        <message>
+            <source>menu.deleteThread</source>
+            <translation>Delete thread</translation>
+        </message>
+        <message>
+            <source>label.commentsName</source>
+            <translation>Comments</translation>
+        </message>
+        <message>
+            <source>placeholder.replyToPost</source>
+            <translation>Reply to this post</translation>
+        </message>
+    </context>
+    <context>
+        <name>CardText</name>
+        <message>
+            <source>label.pollSummary</source>
+            <translation>Poll: %1</translation>
+        </message>
+        <message>
+            <source>label.formSummary</source>
+            <translation>Form: %1</translation>
+        </message>
+        <message>
+            <source>label.postSummary</source>
+            <translation>Post: %1</translation>
+        </message>
+        <message>
+            <source>label.forumSummary</source>
+            <translation>Forum post: %1</translation>
+        </message>
+        <message>
+            <source>label.pictureSummary</source>
+            <translation>Picture: %1</translation>
+        </message>
+        <message>
+            <source>label.videoSummary</source>
+            <translation>Video: %1</translation>
+        </message>
+        <message>
+            <source>label.linkSummary</source>
+            <translation>Link: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>CardController</name>
+        <message>
+            <source>messageBox.cardFailed.title</source>
+            <translation>Poll or form</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotAnswer.body</source>
+            <translation>You can&apos;t answer in this channel.</translation>
+        </message>
+        <message>
+            <source>label.unreadableAnswer</source>
+            <translation>(can&apos;t be read)</translation>
+        </message>
+        <message>
+            <source>label.closePollTitle</source>
+            <translation>Close poll</translation>
+        </message>
+        <message>
+            <source>label.closePollBody</source>
+            <translation>Close this poll? Nobody can vote or change a vote after that.</translation>
+        </message>
+        <message>
+            <source>label.closeFormTitle</source>
+            <translation>Close form</translation>
+        </message>
+        <message>
+            <source>label.closeFormBody</source>
+            <translation>Close this form? Nobody can answer or change answers after that.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CardDialogs</name>
+        <message>
+            <source>tooltip.remove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>type.short</source>
+            <translation>Short answer</translation>
+        </message>
+        <message>
+            <source>type.paragraph</source>
+            <translation>Paragraph</translation>
+        </message>
+        <message>
+            <source>type.one</source>
+            <translation>One choice</translation>
+        </message>
+        <message>
+            <source>type.several</source>
+            <translation>Several choices</translation>
+        </message>
+        <message>
+            <source>type.number</source>
+            <translation>Number</translation>
+        </message>
+        <message>
+            <source>type.date</source>
+            <translation>Date</translation>
+        </message>
+        <message>
+            <source>type.scale</source>
+            <translation>Scale 1–5</translation>
+        </message>
+        <message>
+            <source>closes.never</source>
+            <translation>Never</translation>
+        </message>
+        <message>
+            <source>closes.hour</source>
+            <translation>In 1 hour</translation>
+        </message>
+        <message>
+            <source>closes.day</source>
+            <translation>In 1 day</translation>
+        </message>
+        <message>
+            <source>closes.threeDays</source>
+            <translation>In 3 days</translation>
+        </message>
+        <message>
+            <source>closes.week</source>
+            <translation>In 1 week</translation>
+        </message>
+        <message>
+            <source>dialog.poll.title</source>
+            <translation>Create poll</translation>
+        </message>
+        <message>
+            <source>label.pollQuestion</source>
+            <translation>Question</translation>
+        </message>
+        <message>
+            <source>placeholder.pollQuestion</source>
+            <translation>What do you want to ask?</translation>
+        </message>
+        <message>
+            <source>label.pollOptions</source>
+            <translation>Options</translation>
+        </message>
+        <message>
+            <source>button.addOption</source>
+            <translation>+ Add option</translation>
+        </message>
+        <message>
+            <source>placeholder.pollOption</source>
+            <translation>Option %1</translation>
+        </message>
+        <message>
+            <source>label.pollMultiple</source>
+            <translation>Allow several choices</translation>
+        </message>
+        <message>
+            <source>label.pollShowVoters</source>
+            <translation>Show who voted</translation>
+        </message>
+        <message>
+            <source>label.closes</source>
+            <translation>Closes</translation>
+        </message>
+        <message>
+            <source>button.postPoll</source>
+            <translation>Post poll</translation>
+        </message>
+        <message>
+            <source>dialog.form.title</source>
+            <translation>Create form</translation>
+        </message>
+        <message>
+            <source>label.formTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.formTitle</source>
+            <translation>What is this form for?</translation>
+        </message>
+        <message>
+            <source>label.formDescription</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <source>placeholder.formDescription</source>
+            <translation>Optional: say more about it</translation>
+        </message>
+        <message>
+            <source>label.formQuestions</source>
+            <translation>Questions</translation>
+        </message>
+        <message>
+            <source>button.addQuestion</source>
+            <translation>+ Add question</translation>
+        </message>
+        <message>
+            <source>label.formTooLong</source>
+            <translation>This form is too long to send. Shorten some questions or choices.</translation>
+        </message>
+        <message>
+            <source>button.postForm</source>
+            <translation>Post form</translation>
+        </message>
+        <message>
+            <source>placeholder.formQuestion</source>
+            <translation>Question</translation>
+        </message>
+        <message>
+            <source>button.addChoice</source>
+            <translation>+ Add choice</translation>
+        </message>
+        <message>
+            <source>placeholder.formChoice</source>
+            <translation>Choice %1</translation>
+        </message>
+        <message>
+            <source>label.required</source>
+            <translation>Required</translation>
+        </message>
+        <message>
+            <source>dialog.fill.title</source>
+            <translation>Fill in</translation>
+        </message>
+        <message>
+            <source>label.questionNumber</source>
+            <translation>Question %1</translation>
+        </message>
+        <message>
+            <source>label.choiceNumber</source>
+            <translation>Choice %1</translation>
+        </message>
+        <message>
+            <source>button.clearChoice</source>
+            <translation>Clear choice</translation>
+        </message>
+        <message>
+            <source>label.noDate</source>
+            <translation>No date</translation>
+        </message>
+        <message>
+            <source>button.sendAnswers</source>
+            <translation>Send</translation>
+        </message>
+        <message>
+            <source>button.updateAnswers</source>
+            <translation>Update answers</translation>
+        </message>
+        <message>
+            <source>label.answerRequired</source>
+            <translation>Please answer the required questions: %1</translation>
+        </message>
+        <message>
+            <source>dialog.answers.title</source>
+            <translation>Answers: %1</translation>
+        </message>
+        <message>
+            <source>label.answersMember</source>
+            <translation>Member</translation>
+        </message>
+        <message>
+            <source>label.answersAt</source>
+            <translation>Answered</translation>
+        </message>
+        <message>
+            <source>button.exportCsv</source>
+            <translation>Export CSV</translation>
+        </message>
+        <message>
+            <source>label.answersCount</source>
+            <translation>Responses: %1</translation>
+        </message>
+        <message>
+            <source>label.scaleValue</source>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>dialog.exportCsv.title</source>
+            <translation>Export answers</translation>
+        </message>
+        <message>
+            <source>dialog.exportCsv.filter</source>
+            <translation>CSV files</translation>
+        </message>
+        <message>
+            <source>label.noResponses</source>
+            <translation>Nobody has answered yet.</translation>
+        </message>
+        <message>
+            <source>label.noAnswer</source>
+            <translation>No answer</translation>
+        </message>
+        <message>
+            <source>dialog.eventQuestions.title</source>
+            <translation>Questions for those coming</translation>
+        </message>
+        <message>
+            <source>button.eventQuestionsDone</source>
+            <translation>Done</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesView</name>
+        <message>
+            <source>label.rulesLoading</source>
+            <translation>Loading the rules…</translation>
+        </message>
+        <message>
+            <source>label.noRulesTitle</source>
+            <translation>No rules yet</translation>
+        </message>
+        <message>
+            <source>label.noRulesHintEditor</source>
+            <translation>Write them with “Edit rules” above.</translation>
+        </message>
+        <message>
+            <source>label.noRulesHint</source>
+            <translation>Nobody has written the rules yet.</translation>
+        </message>
+        <message>
+            <source>label.rulesUntitled</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>label.rulesVersion</source>
+            <translation>Version %1 · changed by %2 · %3</translation>
+        </message>
+        <message>
+            <source>button.agreeToRules</source>
+            <translation>I agree</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreeNeeded</source>
+            <translation>Agree to these rules to write in this server.</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreed</source>
+            <translation>You agreed to version %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesEditorDialog</name>
+        <message>
+            <source>dialog.rules.title</source>
+            <translation>Edit rules</translation>
+        </message>
+        <message>
+            <source>label.rulesTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.rulesTitle</source>
+            <translation>Server rules</translation>
+        </message>
+        <message>
+            <source>label.rulesIntro</source>
+            <translation>Introduction</translation>
+        </message>
+        <message>
+            <source>placeholder.rulesIntro</source>
+            <translation>A few words before the rules (optional)</translation>
+        </message>
+        <message>
+            <source>label.rulesList</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>button.addRule</source>
+            <translation>Add rule</translation>
+        </message>
+        <message>
+            <source>label.askAgain</source>
+            <translation>Ask everyone to agree again</translation>
+        </message>
+        <message>
+            <source>button.saveRules</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>placeholder.ruleTitle</source>
+            <translation>Rule</translation>
+        </message>
+        <message>
+            <source>placeholder.ruleText</source>
+            <translation>What it means (optional)</translation>
+        </message>
+        <message>
+            <source>tooltip.moveUp</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>tooltip.moveDown</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>tooltip.removeRule</source>
+            <translation>Remove rule</translation>
+        </message>
+    </context>
+    <context>
+        <name>RulesController</name>
+        <message>
+            <source>button.editRules</source>
+            <translation>Edit rules</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesFailed.title</source>
+            <translation>Rules</translation>
+        </message>
+        <message>
+            <source>messageBox.rulesTooLong.body</source>
+            <translation>The rules are too long. Shorten them and try again.</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreedHeading</source>
+            <translation>Agreed</translation>
+        </message>
+        <message>
+            <source>label.rulesAgreedCount</source>
+            <translation>%1 of %2 members agreed to this version</translation>
+        </message>
+        <message>
+            <source>label.rulesNoAgreement</source>
+            <translation>Nobody has been asked to agree yet.</translation>
+        </message>
+        <message>
+            <source>label.rulesHistoryHeading</source>
+            <translation>Changes</translation>
+        </message>
+        <message>
+            <source>label.rulesChange</source>
+            <translation>Version %1 · %2 · %3</translation>
+        </message>
+        <message>
+            <source>label.rulesAskedAgain</source>
+            <translation>Everyone asked to agree again</translation>
+        </message>
+        <message>
+            <source>label.rulesMinorChange</source>
+            <translation>Small change, no new agreement</translation>
+        </message>
+    </context>
+    <context>
+        <name>AnnouncementController</name>
+        <message>
+            <source>button.newPost</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>messageBox.postFailed.title</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>label.whoCanPost</source>
+            <translation>Who can post</translation>
+        </message>
+        <message>
+            <source>label.everyoneCanPost</source>
+            <translation>Everyone</translation>
+        </message>
+        <message>
+            <source>label.nobodyCanPost</source>
+            <translation>Only the owner and administrators</translation>
+        </message>
+        <message>
+            <source>label.postNotifications</source>
+            <translation>Notifications</translation>
+        </message>
+        <message>
+            <source>label.notifyAll</source>
+            <translation>Every post</translation>
+        </message>
+        <message>
+            <source>label.notifyMentions</source>
+            <translation>Only mentions</translation>
+        </message>
+        <message>
+            <source>label.notifyOff</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.postArchive</source>
+            <translation>Archive</translation>
+        </message>
+        <message>
+            <source>label.noPostsYet</source>
+            <translation>No posts yet</translation>
+        </message>
+        <message>
+            <source>label.archiveMonth</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.notifyHint</source>
+            <translation>Only for you, on this device.</translation>
+        </message>
+        <message>
+            <source>label.othersReadAndComment</source>
+            <translation>Everyone else reads, reacts and comments.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PostDialog</name>
+        <message>
+            <source>dialog.newPost.title</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>dialog.editPost.title</source>
+            <translation>Edit post</translation>
+        </message>
+        <message>
+            <source>label.postTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.postTitle</source>
+            <translation>What it is about</translation>
+        </message>
+        <message>
+            <source>label.postBody</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>placeholder.postBody</source>
+            <translation>Write the post. Markdown and mentions work as in messages.</translation>
+        </message>
+        <message>
+            <source>label.postCover</source>
+            <translation>Cover picture</translation>
+        </message>
+        <message>
+            <source>button.pickCover</source>
+            <translation>Choose picture…</translation>
+        </message>
+        <message>
+            <source>button.dropCover</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>dialog.pickCover.title</source>
+            <translation>Choose a cover picture</translation>
+        </message>
+        <message>
+            <source>button.savePost</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.publishPost</source>
+            <translation>Publish</translation>
+        </message>
+        <message>
+            <source>label.coverKept</source>
+            <translation>The post keeps its cover picture.</translation>
+        </message>
+        <message>
+            <source>label.noCover</source>
+            <translation>No cover picture</translation>
+        </message>
+        <message>
+            <source>label.postLayout</source>
+            <translation>Layout</translation>
+        </message>
+        <message>
+            <source>button.layoutBanner</source>
+            <translation>Image on top</translation>
+        </message>
+        <message>
+            <source>button.layoutRight</source>
+            <translation>Image right</translation>
+        </message>
+        <message>
+            <source>button.layoutLeft</source>
+            <translation>Image left</translation>
+        </message>
+        <message>
+            <source>button.layoutLast</source>
+            <translation>Image last</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForumView</name>
+        <message>
+            <source>placeholder.searchPosts</source>
+            <translation>Search posts</translation>
+        </message>
+        <message>
+            <source>button.allTags</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>button.sortBy</source>
+            <translation>Sort: %1</translation>
+        </message>
+        <message>
+            <source>menu.sortActivity</source>
+            <translation>latest activity</translation>
+        </message>
+        <message>
+            <source>menu.sortNewest</source>
+            <translation>newest</translation>
+        </message>
+        <message>
+            <source>menu.sortUnanswered</source>
+            <translation>unanswered</translation>
+        </message>
+        <message>
+            <source>label.solved</source>
+            <translation>SOLVED</translation>
+        </message>
+        <message>
+            <source>label.noReplies</source>
+            <translation>No replies</translation>
+        </message>
+        <message>
+            <source>label.oneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.replies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.pinned</source>
+            <translation>pinned</translation>
+        </message>
+        <message>
+            <source>label.justNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.minutesAgo</source>
+            <translation>%1 min ago</translation>
+        </message>
+        <message>
+            <source>label.hoursAgo</source>
+            <translation>%1 h ago</translation>
+        </message>
+        <message>
+            <source>label.yesterday</source>
+            <translation>yesterday</translation>
+        </message>
+        <message>
+            <source>label.daysAgo</source>
+            <translation>%1 days ago</translation>
+        </message>
+        <message>
+            <source>label.noPostsYet</source>
+            <translation>No posts yet. Start one with “New post”.</translation>
+        </message>
+        <message>
+            <source>label.nothingMatches</source>
+            <translation>No posts match.</translation>
+        </message>
+        <message>
+            <source>label.loadingPosts</source>
+            <translation>Loading posts…</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForumDialogs</name>
+        <message>
+            <source>dialog.newForumPost.title</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>dialog.editForumPost.title</source>
+            <translation>Edit post</translation>
+        </message>
+        <message>
+            <source>label.forumPostTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.forumPostTitle</source>
+            <translation>What is it about?</translation>
+        </message>
+        <message>
+            <source>label.forumPostTags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.forumPostTagsNote</source>
+            <translation>Pick at least one, at most %1.</translation>
+        </message>
+        <message>
+            <source>label.forumPostBody</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>placeholder.forumPostBody</source>
+            <translation>Describe it. Markdown and mentions work as in messages.</translation>
+        </message>
+        <message>
+            <source>label.forumPostFiles</source>
+            <translation>Pictures and files</translation>
+        </message>
+        <message>
+            <source>label.forumPostFilesKept</source>
+            <translation>The post keeps the pictures and files it has.</translation>
+        </message>
+        <message>
+            <source>button.attachFiles</source>
+            <translation>Attach files…</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.title</source>
+            <translation>Attach files</translation>
+        </message>
+        <message>
+            <source>label.noFilesAttached</source>
+            <translation>Nothing attached</translation>
+        </message>
+        <message>
+            <source>button.removeFile</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.publishForumPost</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>button.saveForumPost</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.forumSettings.title</source>
+            <translation>Guidelines and tags</translation>
+        </message>
+        <message>
+            <source>label.forumGuidelines</source>
+            <translation>Guidelines</translation>
+        </message>
+        <message>
+            <source>placeholder.forumGuidelines</source>
+            <translation>How to post here, shown beside the list</translation>
+        </message>
+        <message>
+            <source>label.forumTags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.forumTagsNote</source>
+            <translation>Every post needs at least one of them. A tag removed comes off every post.</translation>
+        </message>
+        <message>
+            <source>placeholder.tagName</source>
+            <translation>Tag name</translation>
+        </message>
+        <message>
+            <source>button.addTag</source>
+            <translation>Add tag</translation>
+        </message>
+        <message>
+            <source>button.removeTag</source>
+            <translation>Remove tag</translation>
+        </message>
+        <message>
+            <source>button.saveForumSettings</source>
+            <translation>Save</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForumController</name>
+        <message>
+            <source>button.newForumPost</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>messageBox.forumFailed.title</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>messageBox.forumSettingsTooLong.body</source>
+            <translation>The guidelines and tags are too long. Shorten them and try again.</translation>
+        </message>
+        <message>
+            <source>label.guidelines</source>
+            <translation>Guidelines</translation>
+        </message>
+        <message>
+            <source>label.noGuidelines</source>
+            <translation>No guidelines yet.</translation>
+        </message>
+        <message>
+            <source>label.tags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.noTags</source>
+            <translation>No tags. Posts need none.</translation>
+        </message>
+        <message>
+            <source>label.tagsHint</source>
+            <translation>Set by moderators; a post needs at least one.</translation>
+        </message>
+        <message>
+            <source>button.editForumSettings</source>
+            <translation>Edit guidelines and tags</translation>
+        </message>
+        <message>
+            <source>label.thisForum</source>
+            <translation>This forum</translation>
+        </message>
+        <message>
+            <source>label.forumCounts</source>
+            <translation>%1 posts · %2 solved</translation>
+        </message>
+        <message>
+            <source>label.forumStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.solvedBy</source>
+            <translation>Solved by %1</translation>
+        </message>
+        <message>
+            <source>button.reopen</source>
+            <translation>Reopen</translation>
+        </message>
+        <message>
+            <source>label.forumOpen</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>label.markSolutionHint</source>
+            <translation>Mark the reply that solved it from its menu.</translation>
+        </message>
+        <message>
+            <source>label.followingCount</source>
+            <translation>Following · %1</translation>
+        </message>
+        <message>
+            <source>button.follow</source>
+            <translation>Follow</translation>
+        </message>
+        <message>
+            <source>button.following</source>
+            <translation>Following</translation>
+        </message>
+        <message>
+            <source>label.followersHint</source>
+            <translation>Followers are told about new replies.</translation>
+        </message>
+        <message>
+            <source>label.inThisPost</source>
+            <translation>In this post</translation>
+        </message>
+        <message>
+            <source>menu.openPost</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>menu.pinPost</source>
+            <translation>Pin to the top</translation>
+        </message>
+        <message>
+            <source>menu.unpinPost</source>
+            <translation>Unpin</translation>
+        </message>
+        <message>
+            <source>menu.deletePost</source>
+            <translation>Delete post</translation>
+        </message>
+        <message>
+            <source>label.deletePostTitle</source>
+            <translation>Delete post</translation>
+        </message>
+        <message>
+            <source>label.deletePostBody</source>
+            <translation>Delete “%1” and all of its replies? This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>menu.markSolution</source>
+            <translation>Mark as the solution</translation>
+        </message>
+        <message>
+            <source>menu.unmarkSolution</source>
+            <translation>No longer the solution</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsPageView</name>
+        <message>
+            <source>action.copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>action.selectAll</source>
+            <translation>Select all</translation>
+        </message>
+        <message>
+            <source>label.docsMediaMissing</source>
+            <translation>This file is no longer on the page.</translation>
+        </message>
+        <message>
+            <source>label.docsMediaFailed</source>
+            <translation>Couldn&apos;t load this picture.</translation>
+        </message>
+        <message>
+            <source>label.docsMediaLoading</source>
+            <translation>Loading…</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsEditor</name>
+        <message>
+            <source>placeholder.docsTitle</source>
+            <translation>Page title</translation>
+        </message>
+        <message>
+            <source>label.docsInside</source>
+            <translation>Inside:</translation>
+        </message>
+        <message>
+            <source>label.docsTopLevel</source>
+            <translation>Top level</translation>
+        </message>
+        <message>
+            <source>tooltip.docsBold</source>
+            <translation>Bold</translation>
+        </message>
+        <message>
+            <source>tooltip.docsItalic</source>
+            <translation>Italic</translation>
+        </message>
+        <message>
+            <source>tooltip.docsHeading</source>
+            <translation>Heading</translation>
+        </message>
+        <message>
+            <source>tooltip.docsCode</source>
+            <translation>Code: inline, or a block over several lines</translation>
+        </message>
+        <message>
+            <source>button.docsLink</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>tooltip.docsLink</source>
+            <translation>Link to a website</translation>
+        </message>
+        <message>
+            <source>button.docsList</source>
+            <translation>List</translation>
+        </message>
+        <message>
+            <source>tooltip.docsList</source>
+            <translation>Bulleted list</translation>
+        </message>
+        <message>
+            <source>button.docsPageLink</source>
+            <translation>Page</translation>
+        </message>
+        <message>
+            <source>tooltip.docsPageLink</source>
+            <translation>Link to another page of this channel</translation>
+        </message>
+        <message>
+            <source>button.docsAttach</source>
+            <translation>Attach</translation>
+        </message>
+        <message>
+            <source>tooltip.docsAttach</source>
+            <translation>Put pictures, videos or files where the cursor is</translation>
+        </message>
+        <message>
+            <source>button.docsWrite</source>
+            <translation>Write</translation>
+        </message>
+        <message>
+            <source>button.docsPreview</source>
+            <translation>Preview</translation>
+        </message>
+        <message>
+            <source>placeholder.docsBody</source>
+            <translation>Write the page in Markdown. Pictures, videos and files go where the cursor is.</translation>
+        </message>
+        <message>
+            <source>placeholder.docsLinkWords</source>
+            <translation>link text</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsView</name>
+        <message>
+            <source>button.docsNewPage</source>
+            <translation>+ New page</translation>
+        </message>
+        <message>
+            <source>tooltip.docsBeingEdited</source>
+            <translation>%1 — %2 is editing it</translation>
+        </message>
+        <message>
+            <source>label.docsNoPages</source>
+            <translation>No pages yet</translation>
+        </message>
+        <message>
+            <source>label.docsPickPage</source>
+            <translation>Pick a page</translation>
+        </message>
+        <message>
+            <source>label.docsNoPagesWriter</source>
+            <translation>Start the first one with “+ New page”.</translation>
+        </message>
+        <message>
+            <source>label.docsNoPagesReader</source>
+            <translation>Pages appear here once someone writes one.</translation>
+        </message>
+        <message>
+            <source>label.docsLoading</source>
+            <translation>Loading…</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsHistoryDialog</name>
+        <message>
+            <source>dialog.docsHistory.title</source>
+            <translation>History of “%1”</translation>
+        </message>
+        <message>
+            <source>button.docsOlderVersions</source>
+            <translation>Older versions</translation>
+        </message>
+        <message>
+            <source>button.docsAsPage</source>
+            <translation>Page</translation>
+        </message>
+        <message>
+            <source>button.docsAsChanges</source>
+            <translation>Changes</translation>
+        </message>
+        <message>
+            <source>button.docsRestore</source>
+            <translation>Restore this version</translation>
+        </message>
+        <message>
+            <source>label.docsLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.docsNothingBefore</source>
+            <translation>This is the oldest version kept: there is nothing before it to compare with.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsController</name>
+        <message>
+            <source>button.docsHistory</source>
+            <translation>History</translation>
+        </message>
+        <message>
+            <source>button.docsEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>button.docsCancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.docsSave</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.docsAllVersions</source>
+            <translation>All %1 versions</translation>
+        </message>
+        <message>
+            <source>label.docsOnThisPage</source>
+            <translation>ON THIS PAGE</translation>
+        </message>
+        <message>
+            <source>label.docsVersions</source>
+            <translation>VERSIONS</translation>
+        </message>
+        <message>
+            <source>label.docsWhoCanEdit</source>
+            <translation>WHO CAN EDIT</translation>
+        </message>
+        <message>
+            <source>label.docsEveryoneEdits</source>
+            <translation>Everyone</translation>
+        </message>
+        <message>
+            <source>label.docsNobodyEdits</source>
+            <translation>Nobody yet: allow roles “Create posts” here.</translation>
+        </message>
+        <message>
+            <source>label.docsOneEditor</source>
+            <translation>One person edits a page at a time.</translation>
+        </message>
+        <message>
+            <source>label.docsLastEdited</source>
+            <translation>Last edited by %1 · %2 · version %3</translation>
+        </message>
+        <message>
+            <source>label.docsVersionMeta</source>
+            <translation>Version %3 · by %1 · %2</translation>
+        </message>
+        <message>
+            <source>label.docsLockedBy</source>
+            <translation>%1 is editing it</translation>
+        </message>
+        <message>
+            <source>label.docsRestoredFrom</source>
+            <translation>restored %1</translation>
+        </message>
+        <message>
+            <source>label.docsJustNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.docsMinutesAgo</source>
+            <translation>%1 min ago</translation>
+        </message>
+        <message>
+            <source>label.docsHoursAgo</source>
+            <translation>%1 h ago</translation>
+        </message>
+        <message>
+            <source>label.docsYesterday</source>
+            <translation>yesterday</translation>
+        </message>
+        <message>
+            <source>label.docsDaysAgo</source>
+            <translation>%1 days ago</translation>
+        </message>
+        <message>
+            <source>label.docsWeeksAgo</source>
+            <translation>%1 weeks ago</translation>
+        </message>
+        <message>
+            <source>label.docsSomeone</source>
+            <translation>someone</translation>
+        </message>
+        <message>
+            <source>label.docsUntitled</source>
+            <translation>Untitled</translation>
+        </message>
+        <message>
+            <source>label.docsNewPage</source>
+            <translation>New page</translation>
+        </message>
+        <message>
+            <source>label.docsNoPages</source>
+            <translation>No pages yet</translation>
+        </message>
+        <message>
+            <source>label.docsTakingHold</source>
+            <translation>Opening the page for you to edit…</translation>
+        </message>
+        <message>
+            <source>label.docsHoldLost</source>
+            <translation>This page can no longer be saved from here: %1. Copy what you wrote before you leave.</translation>
+        </message>
+        <message>
+            <source>label.docsDraftPageDeleted</source>
+            <translation>Someone deleted this page. Copy what you wrote before you leave.</translation>
+        </message>
+        <message>
+            <source>label.docsUploading</source>
+            <translation>Uploading…</translation>
+        </message>
+        <message>
+            <source>label.docsWaitForFiles</source>
+            <translation>Wait until the files are up, then save.</translation>
+        </message>
+        <message>
+            <source>label.docsTitleNeeded</source>
+            <translation>Give the page a title.</translation>
+        </message>
+        <message>
+            <source>label.docsTooLong</source>
+            <translation>The page is too long. A page holds up to %1 characters.</translation>
+        </message>
+        <message>
+            <source>label.docsTooManyFiles</source>
+            <translation>A page holds up to %1 pictures, videos and files.</translation>
+        </message>
+        <message>
+            <source>label.docsTooManyNewFiles</source>
+            <translation>Save at most %1 new files at a time.</translation>
+        </message>
+        <message>
+            <source>label.docsLeaveTitle</source>
+            <translation>Leave without saving?</translation>
+        </message>
+        <message>
+            <source>label.docsLeaveBody</source>
+            <translation>What you changed on this page will be lost.</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteTitle</source>
+            <translation>Delete page</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteBody</source>
+            <translation>Delete “%1”? Its history and files go with it.</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteWithPages</source>
+            <translation>Delete “%1” and the %2 pages inside it? Their history and files go with them.</translation>
+        </message>
+        <message>
+            <source>label.docsRestoreTitle</source>
+            <translation>Restore version</translation>
+        </message>
+        <message>
+            <source>label.docsRestoreBody</source>
+            <translation>Bring back version %1? It becomes version %2; the versions after it stay in the history.</translation>
+        </message>
+        <message>
+            <source>label.docsRestoreWhileEditing</source>
+            <translation>Finish or cancel your edit of this page first.</translation>
+        </message>
+        <message>
+            <source>menu.docsOpen</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>menu.docsNewInside</source>
+            <translation>New page inside</translation>
+        </message>
+        <message>
+            <source>menu.docsDelete</source>
+            <translation>Delete page</translation>
+        </message>
+        <message>
+            <source>messageBox.docsFailed.title</source>
+            <translation>Docs</translation>
+        </message>
+        <message>
+            <source>messageBox.docsSaveFailed.title</source>
+            <translation>Couldn&apos;t save the page</translation>
+        </message>
+        <message>
+            <source>messageBox.docsEditRefused.title</source>
+            <translation>Can&apos;t edit this page now</translation>
+        </message>
+        <message>
+            <source>messageBox.docsPageGone.title</source>
+            <translation>Page not found</translation>
+        </message>
+        <message>
+            <source>messageBox.docsPageGone.body</source>
+            <translation>That page was deleted, or is in another channel.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListView</name>
+        <message>
+            <source>button.listAdd</source>
+            <translation>+ Add</translation>
+        </message>
+        <message>
+            <source>label.listTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>label.listStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.listLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>label.listAssignee</source>
+            <translation>Assignee</translation>
+        </message>
+        <message>
+            <source>label.listDue</source>
+            <translation>Due</translation>
+        </message>
+        <message>
+            <source>label.listVotes</source>
+            <translation>Votes</translation>
+        </message>
+        <message>
+            <source>label.listChecklist</source>
+            <translation>Checklist</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListItemPanel</name>
+        <message>
+            <source>label.listStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.listAssignee</source>
+            <translation>Assignee</translation>
+        </message>
+        <message>
+            <source>label.listDue</source>
+            <translation>Due</translation>
+        </message>
+        <message>
+            <source>label.listLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>label.listVotes</source>
+            <translation>Votes</translation>
+        </message>
+        <message>
+            <source>label.listNobody</source>
+            <translation>Nobody</translation>
+        </message>
+        <message>
+            <source>label.listNoLabel</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>label.listNoDue</source>
+            <translation>No due date</translation>
+        </message>
+        <message>
+            <source>action.listNoDue</source>
+            <translation>No due date</translation>
+        </message>
+        <message>
+            <source>label.listVotesCount</source>
+            <translation>%1</translation>
+        </message>
+        <message>
+            <source>label.listVotesYou</source>
+            <translation>%1 · you voted</translation>
+        </message>
+        <message>
+            <source>label.listLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.listChecklistCount</source>
+            <translation>CHECKLIST · %1 OF %2</translation>
+        </message>
+        <message>
+            <source>label.listActivity</source>
+            <translation>ACTIVITY</translation>
+        </message>
+        <message>
+            <source>button.listComment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>button.listComments</source>
+            <translation>%1 comments</translation>
+        </message>
+        <message>
+            <source>button.listEditItem</source>
+            <translation>Edit item</translation>
+        </message>
+        <message>
+            <source>button.listDeleteItem</source>
+            <translation>Delete item</translation>
+        </message>
+        <message>
+            <source>tooltip.listCloseItem</source>
+            <translation>Close the item</translation>
+        </message>
+        <message>
+            <source>button.listCommentOne</source>
+            <translation>1 comment</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListDialogs</name>
+        <message>
+            <source>dialog.newListItem.title</source>
+            <translation>New item</translation>
+        </message>
+        <message>
+            <source>dialog.editListItem.title</source>
+            <translation>Edit item</translation>
+        </message>
+        <message>
+            <source>label.listItemTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.listItemTitle</source>
+            <translation>What is it?</translation>
+        </message>
+        <message>
+            <source>label.listItemBody</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <source>placeholder.listItemBody</source>
+            <translation>More about it, if there is more to say</translation>
+        </message>
+        <message>
+            <source>label.listStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.listLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>label.listNoLabel</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>label.listAssignee</source>
+            <translation>Assignee</translation>
+        </message>
+        <message>
+            <source>label.listNobody</source>
+            <translation>Nobody</translation>
+        </message>
+        <message>
+            <source>label.listDue</source>
+            <translation>Due</translation>
+        </message>
+        <message>
+            <source>label.listHasDue</source>
+            <translation>Due on</translation>
+        </message>
+        <message>
+            <source>label.listItemChecklist</source>
+            <translation>Checklist</translation>
+        </message>
+        <message>
+            <source>placeholder.listEntry</source>
+            <translation>Something to do</translation>
+        </message>
+        <message>
+            <source>button.listAddEntry</source>
+            <translation>Add an entry</translation>
+        </message>
+        <message>
+            <source>button.listRemoveEntry</source>
+            <translation>Remove the entry</translation>
+        </message>
+        <message>
+            <source>button.listAddItem</source>
+            <translation>Add item</translation>
+        </message>
+        <message>
+            <source>button.listSaveItem</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.listSettings.title</source>
+            <translation>Columns and labels</translation>
+        </message>
+        <message>
+            <source>label.listColumns</source>
+            <translation>Columns</translation>
+        </message>
+        <message>
+            <source>label.listColumnsNote</source>
+            <translation>In order across the board. Items in a column you remove go to the first.</translation>
+        </message>
+        <message>
+            <source>label.listLabels</source>
+            <translation>Labels</translation>
+        </message>
+        <message>
+            <source>label.listLabelsNote</source>
+            <translation>An item has one at most. A label you remove comes off every item.</translation>
+        </message>
+        <message>
+            <source>placeholder.listColumnName</source>
+            <translation>Column name</translation>
+        </message>
+        <message>
+            <source>placeholder.listLabelName</source>
+            <translation>Label name</translation>
+        </message>
+        <message>
+            <source>button.listAddColumn</source>
+            <translation>Add column</translation>
+        </message>
+        <message>
+            <source>button.listAddLabel</source>
+            <translation>Add label</translation>
+        </message>
+        <message>
+            <source>button.listMoveUp</source>
+            <translation>Move left</translation>
+        </message>
+        <message>
+            <source>button.listMoveDown</source>
+            <translation>Move right</translation>
+        </message>
+        <message>
+            <source>button.listRemove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.listSaveSettings</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>label.colourGrey</source>
+            <translation>Grey</translation>
+        </message>
+        <message>
+            <source>label.colourBlue</source>
+            <translation>Blue</translation>
+        </message>
+        <message>
+            <source>label.colourAmber</source>
+            <translation>Amber</translation>
+        </message>
+        <message>
+            <source>label.colourGreen</source>
+            <translation>Green</translation>
+        </message>
+        <message>
+            <source>label.colourRed</source>
+            <translation>Red</translation>
+        </message>
+        <message>
+            <source>label.colourViolet</source>
+            <translation>Violet</translation>
+        </message>
+        <message>
+            <source>label.colourTeal</source>
+            <translation>Teal</translation>
+        </message>
+        <message>
+            <source>label.colourOrange</source>
+            <translation>Orange</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListController</name>
+        <message>
+            <source>button.listNewItem</source>
+            <translation>New item</translation>
+        </message>
+        <message>
+            <source>tab.listBoard</source>
+            <translation>Board</translation>
+        </message>
+        <message>
+            <source>tab.listTable</source>
+            <translation>Table</translation>
+        </message>
+        <message>
+            <source>tab.listChecklist</source>
+            <translation>Checklist</translation>
+        </message>
+        <message>
+            <source>label.listColumnIdeas</source>
+            <translation>Ideas</translation>
+        </message>
+        <message>
+            <source>label.listColumnPlanned</source>
+            <translation>Planned</translation>
+        </message>
+        <message>
+            <source>label.listColumnProgress</source>
+            <translation>In progress</translation>
+        </message>
+        <message>
+            <source>label.listColumnDone</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>label.listColumnsHeading</source>
+            <translation>COLUMNS</translation>
+        </message>
+        <message>
+            <source>label.listLabelsHeading</source>
+            <translation>LABELS</translation>
+        </message>
+        <message>
+            <source>label.listNoLabels</source>
+            <translation>No labels yet.</translation>
+        </message>
+        <message>
+            <source>button.listEditSettings</source>
+            <translation>Edit columns and labels</translation>
+        </message>
+        <message>
+            <source>label.listPickHint</source>
+            <translation>Pick an item to see it here.</translation>
+        </message>
+        <message>
+            <source>label.listLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.listEmpty</source>
+            <translation>Nothing here yet.</translation>
+        </message>
+        <message>
+            <source>label.listUntitled</source>
+            <translation>Untitled</translation>
+        </message>
+        <message>
+            <source>label.listSomeone</source>
+            <translation>someone</translation>
+        </message>
+        <message>
+            <source>label.listJustNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.listMinutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>label.listHours</source>
+            <translation>%1 h</translation>
+        </message>
+        <message>
+            <source>label.listDays</source>
+            <translation>%1 d</translation>
+        </message>
+        <message>
+            <source>label.listActCreated</source>
+            <translation>%1 added it</translation>
+        </message>
+        <message>
+            <source>label.listActMoved</source>
+            <translation>%1 moved it to %2</translation>
+        </message>
+        <message>
+            <source>label.listActAssigned</source>
+            <translation>%1 gave it to %2</translation>
+        </message>
+        <message>
+            <source>label.listActUnassigned</source>
+            <translation>%1 took it off everyone</translation>
+        </message>
+        <message>
+            <source>label.listActDue</source>
+            <translation>%1 set it due %2</translation>
+        </message>
+        <message>
+            <source>label.listActDueCleared</source>
+            <translation>%1 took its due date off</translation>
+        </message>
+        <message>
+            <source>label.listActLabel</source>
+            <translation>%1 changed its label</translation>
+        </message>
+        <message>
+            <source>label.listActChecked</source>
+            <translation>%1 ticked off an entry</translation>
+        </message>
+        <message>
+            <source>label.listActUnchecked</source>
+            <translation>%1 ticked an entry back on</translation>
+        </message>
+        <message>
+            <source>label.listActEdited</source>
+            <translation>%1 edited it</translation>
+        </message>
+        <message>
+            <source>label.listDeleteTitle</source>
+            <translation>Delete item</translation>
+        </message>
+        <message>
+            <source>label.listDeleteBody</source>
+            <translation>Delete “%1”? Its comments go with it.</translation>
+        </message>
+        <message>
+            <source>label.listSettingsTooLong</source>
+            <translation>The columns and labels are too long. Shorten some names.</translation>
+        </message>
+        <message>
+            <source>messageBox.listFailed.title</source>
+            <translation>List</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaView</name>
+        <message>
+            <source>tab.mediaAll</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>tab.mediaPictures</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>tab.mediaVideos</source>
+            <translation>Videos</translation>
+        </message>
+        <message>
+            <source>tab.mediaLinks</source>
+            <translation>Links</translation>
+        </message>
+        <message>
+            <source>button.mediaGallery</source>
+            <translation>Gallery</translation>
+        </message>
+        <message>
+            <source>button.mediaPopOut</source>
+            <translation>Pop out</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaMenu</source>
+            <translation>More</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPlay</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>label.mediaPoppedOut</source>
+            <translation>Playing in its own window.</translation>
+        </message>
+        <message>
+            <source>button.mediaBringBack</source>
+            <translation>Bring it back</translation>
+        </message>
+        <message>
+            <source>button.mediaOpenLink</source>
+            <translation>Open in browser</translation>
+        </message>
+        <message>
+            <source>button.mediaComments</source>
+            <translation>%1 comments</translation>
+        </message>
+        <message>
+            <source>button.mediaComment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>button.mediaCommentOne</source>
+            <translation>1 comment</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaDialogs</name>
+        <message>
+            <source>dialog.mediaUpload.title</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>label.mediaUploadTitles</source>
+            <translation>Titles</translation>
+        </message>
+        <message>
+            <source>placeholder.mediaTitle</source>
+            <translation>A title</translation>
+        </message>
+        <message>
+            <source>button.mediaRemoveFile</source>
+            <translation>Leave out</translation>
+        </message>
+        <message>
+            <source>button.mediaUpload</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>button.mediaUploadCount</source>
+            <translation>Upload %1</translation>
+        </message>
+        <message>
+            <source>dialog.mediaLink.title</source>
+            <translation>Add link</translation>
+        </message>
+        <message>
+            <source>label.mediaLink</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>label.mediaLinkTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.mediaLinkTitle</source>
+            <translation>The page&apos;s own title</translation>
+        </message>
+        <message>
+            <source>label.mediaLinkHint</source>
+            <translation>Its preview is fetched once, by you, now. Those who see it never contact the site until they open it.</translation>
+        </message>
+        <message>
+            <source>button.mediaAddLink</source>
+            <translation>Add link</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaController</name>
+        <message>
+            <source>button.mediaUpload</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>button.mediaAddLink</source>
+            <translation>Add link</translation>
+        </message>
+        <message>
+            <source>label.mediaLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.mediaEmpty</source>
+            <translation>Nothing here yet. Upload pictures and videos, or add links.</translation>
+        </message>
+        <message>
+            <source>label.mediaEmptyFilter</source>
+            <translation>Nothing of this kind yet.</translation>
+        </message>
+        <message>
+            <source>label.mediaUntitled</source>
+            <translation>Untitled</translation>
+        </message>
+        <message>
+            <source>label.mediaUploadedBy</source>
+            <translation>uploaded by %1</translation>
+        </message>
+        <message>
+            <source>label.mediaAddedBy</source>
+            <translation>added by %1</translation>
+        </message>
+        <message>
+            <source>action.mediaRename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>dialog.mediaRename.title</source>
+            <translation>Rename item</translation>
+        </message>
+        <message>
+            <source>label.mediaTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>action.mediaDelete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>dialog.mediaDelete.title</source>
+            <translation>Delete this item?</translation>
+        </message>
+        <message>
+            <source>label.mediaDeleteBody</source>
+            <translation>It goes from the gallery for everyone, with its comments.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFailed.title</source>
+            <translation>Could not add to the gallery</translation>
+        </message>
+        <message>
+            <source>dialog.mediaPick.title</source>
+            <translation>Upload pictures and videos</translation>
+        </message>
+        <message>
+            <source>dialog.mediaPick.filter</source>
+            <translation>Pictures and videos</translation>
+        </message>
+        <message>
+            <source>label.mediaNotMedia</source>
+            <translation>%1 is not a picture or a video the gallery can show.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaBusy.title</source>
+            <translation>One moment</translation>
+        </message>
+        <message>
+            <source>label.mediaLinkBusy</source>
+            <translation>A link is still being added.</translation>
+        </message>
+        <message>
+            <source>label.mediaUploading</source>
+            <translation>Uploading %1 of %2…</translation>
+        </message>
+        <message>
+            <source>label.mediaAddingLink</source>
+            <translation>Adding the link…</translation>
+        </message>
+    </context>
+    <context>
+        <name>InlineVideo</name>
+        <message>
+            <source>tooltip.videoPopOut</source>
+            <translation>Pop out</translation>
+        </message>
+        <message>
+            <source>tooltip.videoClose</source>
+            <translation>Stop and close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelBar</name>
+        <message>
+            <source>tooltip.navigatePrevious</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>tooltip.navigateNext</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>button.navigateToday</source>
+            <translation>Today</translation>
+        </message>
+    </context>
+    <context>
+        <name>CalendarView</name>
+        <message>
+            <source>label.calendarMore</source>
+            <translation>+%1 more</translation>
+        </message>
+        <message>
+            <source>label.calendarAllDay</source>
+            <translation>All day</translation>
+        </message>
+        <message>
+            <source>label.calendarGoingCount</source>
+            <translation>%1 going</translation>
+        </message>
+        <message>
+            <source>label.calendarNothingComing</source>
+            <translation>Nothing coming up.</translation>
+        </message>
+    </context>
+    <context>
+        <name>EventPanel</name>
+        <message>
+            <source>tooltip.eventClose</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>label.eventYourAnswers</source>
+            <translation>YOUR ANSWERS</translation>
+        </message>
+        <message>
+            <source>button.eventChangeAnswers</source>
+            <translation>Change answers</translation>
+        </message>
+        <message>
+            <source>label.eventGoingHeading</source>
+            <translation>GOING</translation>
+        </message>
+        <message>
+            <source>button.eventExport</source>
+            <translation>Export to my calendar</translation>
+        </message>
+        <message>
+            <source>button.eventReadAnswers</source>
+            <translation>Read answers</translation>
+        </message>
+        <message>
+            <source>button.eventEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>button.eventDelete</source>
+            <translation>Cancel event</translation>
+        </message>
+        <message>
+            <source>label.eventLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>button.eventGoing</source>
+            <translation>Going · %1</translation>
+        </message>
+        <message>
+            <source>button.eventMaybe</source>
+            <translation>Maybe · %1</translation>
+        </message>
+        <message>
+            <source>button.eventCant</source>
+            <translation>Can&apos;t · %1</translation>
+        </message>
+        <message>
+            <source>label.eventNoAnswer</source>
+            <translation>No answer</translation>
+        </message>
+    </context>
+    <context>
+        <name>EventDialog</name>
+        <message>
+            <source>dialog.editEvent.title</source>
+            <translation>Edit event</translation>
+        </message>
+        <message>
+            <source>dialog.newEvent.title</source>
+            <translation>New event</translation>
+        </message>
+        <message>
+            <source>label.eventTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.eventTitle</source>
+            <translation>What&apos;s happening?</translation>
+        </message>
+        <message>
+            <source>label.eventAllDay</source>
+            <translation>All day</translation>
+        </message>
+        <message>
+            <source>label.eventStarts</source>
+            <translation>Starts</translation>
+        </message>
+        <message>
+            <source>label.eventEnds</source>
+            <translation>Ends</translation>
+        </message>
+        <message>
+            <source>label.repeatNone</source>
+            <translation>Doesn&apos;t repeat</translation>
+        </message>
+        <message>
+            <source>label.repeatDaily</source>
+            <translation>Every day</translation>
+        </message>
+        <message>
+            <source>label.repeatWeekly</source>
+            <translation>Every week</translation>
+        </message>
+        <message>
+            <source>label.repeatBiweekly</source>
+            <translation>Every two weeks</translation>
+        </message>
+        <message>
+            <source>label.repeatMonthly</source>
+            <translation>Every month</translation>
+        </message>
+        <message>
+            <source>label.eventUntil</source>
+            <translation>Until</translation>
+        </message>
+        <message>
+            <source>label.eventRepeats</source>
+            <translation>Repeats</translation>
+        </message>
+        <message>
+            <source>label.eventColour</source>
+            <translation>Colour</translation>
+        </message>
+        <message>
+            <source>label.eventNoChannel</source>
+            <translation>No channel</translation>
+        </message>
+        <message>
+            <source>placeholder.eventPlace</source>
+            <translation>Or somewhere else, in words</translation>
+        </message>
+        <message>
+            <source>label.eventPlace</source>
+            <translation>Where</translation>
+        </message>
+        <message>
+            <source>label.eventDescription</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <source>placeholder.eventDescription</source>
+            <translation>What it&apos;s about, what to bring…</translation>
+        </message>
+        <message>
+            <source>label.eventQuestions</source>
+            <translation>Questions for those coming</translation>
+        </message>
+        <message>
+            <source>button.eventRemoveQuestions</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.eventSave</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.eventCreate</source>
+            <translation>Create event</translation>
+        </message>
+        <message>
+            <source>label.eventNoQuestions</source>
+            <translation>None: answering is just going, maybe or can&apos;t.</translation>
+        </message>
+        <message>
+            <source>label.eventQuestionCount</source>
+            <translation>%1 question(s), asked when someone says they&apos;re going</translation>
+        </message>
+        <message>
+            <source>button.eventAddQuestions</source>
+            <translation>Add questions</translation>
+        </message>
+        <message>
+            <source>button.eventChangeQuestions</source>
+            <translation>Change questions</translation>
+        </message>
+        <message>
+            <source>label.eventEndsFirst</source>
+            <translation>It ends before it starts.</translation>
+        </message>
+        <message>
+            <source>label.eventTooLong</source>
+            <translation>An event lasts two weeks at most.</translation>
+        </message>
+        <message>
+            <source>label.eventUntilFirst</source>
+            <translation>It stops repeating before it starts.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CalendarController</name>
+        <message>
+            <source>tab.calendarMonth</source>
+            <translation>Month</translation>
+        </message>
+        <message>
+            <source>tab.calendarWeek</source>
+            <translation>Week</translation>
+        </message>
+        <message>
+            <source>tab.calendarAgenda</source>
+            <translation>Agenda</translation>
+        </message>
+        <message>
+            <source>button.calendarNewEvent</source>
+            <translation>New event</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarFailed.title</source>
+            <translation>Calendar</translation>
+        </message>
+        <message>
+            <source>label.calendarBy</source>
+            <translation>by %1</translation>
+        </message>
+        <message>
+            <source>label.calendarIn</source>
+            <translation>in %1</translation>
+        </message>
+        <message>
+            <source>label.calendarAt</source>
+            <translation>at %1</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsDaily</source>
+            <translation>repeats daily</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsWeekly</source>
+            <translation>repeats weekly</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsBiweekly</source>
+            <translation>repeats every two weeks</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsMonthly</source>
+            <translation>repeats monthly</translation>
+        </message>
+        <message>
+            <source>label.calendarSaidGoing</source>
+            <translation>Going</translation>
+        </message>
+        <message>
+            <source>label.calendarSaidMaybe</source>
+            <translation>Maybe</translation>
+        </message>
+        <message>
+            <source>label.calendarSaidCant</source>
+            <translation>Can&apos;t</translation>
+        </message>
+        <message>
+            <source>dialog.calendarDelete.title</source>
+            <translation>Cancel event</translation>
+        </message>
+        <message>
+            <source>label.calendarDeleteBody</source>
+            <translation>Cancel “%1”? It is removed for everyone, with everyone&apos;s answers.</translation>
+        </message>
+        <message>
+            <source>label.calendarDeleteSeries</source>
+            <translation>Cancel “%1”? Every time it repeats is removed for everyone, with everyone&apos;s answers.</translation>
+        </message>
+        <message>
+            <source>dialog.calendarExport.title</source>
+            <translation>Export event</translation>
+        </message>
+        <message>
+            <source>dialog.calendarExport.filter</source>
+            <translation>Calendar files</translation>
+        </message>
+        <message>
+            <source>label.calendarExportFailed</source>
+            <translation>The file could not be saved: %1</translation>
+        </message>
+        <message>
+            <source>action.calendarNoReminder</source>
+            <translation>No reminder</translation>
+        </message>
+        <message>
+            <source>label.calendarNoReminder</source>
+            <translation>No reminder</translation>
+        </message>
+        <message>
+            <source>label.calendarReminder15</source>
+            <translation>Reminder 15 minutes before</translation>
+        </message>
+        <message>
+            <source>label.calendarReminder60</source>
+            <translation>Reminder 1 hour before</translation>
+        </message>
+        <message>
+            <source>label.calendarReminder1440</source>
+            <translation>Reminder 1 day before</translation>
+        </message>
+        <message>
+            <source>label.calendarSomeone</source>
+            <translation>Someone</translation>
+        </message>
+        <message>
+            <source>label.calendarUnreadable</source>
+            <translation>(unreadable)</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingView</name>
+        <message>
+            <source>label.availabilityFree</source>
+            <translation>Free:</translation>
+        </message>
+        <message>
+            <source>label.availabilitySome</source>
+            <translation>some</translation>
+        </message>
+        <message>
+            <source>label.availabilityAll</source>
+            <translation>all %1</translation>
+        </message>
+        <message>
+            <source>label.availabilityPaint</source>
+            <translation>Click or drag over the times you&apos;re free.</translation>
+        </message>
+        <message>
+            <source>label.availabilityReadOnly</source>
+            <translation>Your times, as you gave them.</translation>
+        </message>
+        <message>
+            <source>label.availabilityZone</source>
+            <translation>Times in your zone (%1)</translation>
+        </message>
+        <message>
+            <source>tooltip.availabilityFree</source>
+            <translation>%1 free</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingPanel</name>
+        <message>
+            <source>label.schedulingBestHeading</source>
+            <translation>BEST TIMES</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoBest</source>
+            <translation>Nobody has said when they&apos;re free yet.</translation>
+        </message>
+        <message>
+            <source>label.schedulingAnswered</source>
+            <translation>ANSWERED · %1 OF %2</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastHeading</source>
+            <translation>EARLIER POLLS</translation>
+        </message>
+        <message>
+            <source>button.schedulingRemind</source>
+            <translation>Remind them</translation>
+        </message>
+        <message>
+            <source>button.schedulingClose</source>
+            <translation>Close poll</translation>
+        </message>
+    </context>
+    <context>
+        <name>AvailabilityPollDialog</name>
+        <message>
+            <source>dialog.newPoll.title</source>
+            <translation>New poll</translation>
+        </message>
+        <message>
+            <source>label.pollTitle</source>
+            <translation>Question</translation>
+        </message>
+        <message>
+            <source>placeholder.pollTitle</source>
+            <translation>When are you free next week?</translation>
+        </message>
+        <message>
+            <source>label.pollDays</source>
+            <translation>Days</translation>
+        </message>
+        <message>
+            <source>label.pollDaysSuffix</source>
+            <translation> days</translation>
+        </message>
+        <message>
+            <source>label.pollBetween</source>
+            <translation>Between</translation>
+        </message>
+        <message>
+            <source>label.pollAnd</source>
+            <translation>and</translation>
+        </message>
+        <message>
+            <source>label.pollCloses</source>
+            <translation>Closes</translation>
+        </message>
+        <message>
+            <source>label.pollClosesAfterLastDay</source>
+            <translation>After its last day</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInADay</source>
+            <translation>In a day</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInThreeDays</source>
+            <translation>In 3 days</translation>
+        </message>
+        <message>
+            <source>label.pollClosesInAWeek</source>
+            <translation>In a week</translation>
+        </message>
+        <message>
+            <source>label.pollClosesByHand</source>
+            <translation>When I close it</translation>
+        </message>
+        <message>
+            <source>label.pollZone</source>
+            <translation>Asked in your time zone (%1); everyone sees the times in theirs.</translation>
+        </message>
+        <message>
+            <source>label.pollReplaces</source>
+            <translation>This replaces the open poll. Its answers go; its best times are kept under earlier polls.</translation>
+        </message>
+        <message>
+            <source>label.pollEndsFirst</source>
+            <translation>The end has to come after the start.</translation>
+        </message>
+        <message>
+            <source>button.pollStart</source>
+            <translation>Start poll</translation>
+        </message>
+    </context>
+    <context>
+        <name>SchedulingController</name>
+        <message>
+            <source>button.schedulingNewPoll</source>
+            <translation>New poll</translation>
+        </message>
+        <message>
+            <source>tab.schedulingMine</source>
+            <translation>My times</translation>
+        </message>
+        <message>
+            <source>tab.schedulingEveryone</source>
+            <translation>Everyone</translation>
+        </message>
+        <message>
+            <source>label.schedulingLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoPoll</source>
+            <translation>No poll here yet.</translation>
+        </message>
+        <message>
+            <source>label.schedulingNoPollCreate</source>
+            <translation>No poll here yet. Start one with New poll.</translation>
+        </message>
+        <message>
+            <source>label.schedulingAskedBy</source>
+            <translation>asked by %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingCloses</source>
+            <translation>closes %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingClosed</source>
+            <translation>closed</translation>
+        </message>
+        <message>
+            <source>label.schedulingFreeOf</source>
+            <translation>%1 of %2 free</translation>
+        </message>
+        <message>
+            <source>label.schedulingMissing</source>
+            <translation>missing %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingNamesMore</source>
+            <translation>%1 and %2 more</translation>
+        </message>
+        <message>
+            <source>label.schedulingNotYet</source>
+            <translation>Not yet: %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingReminded</source>
+            <translation>Last reminded %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingRemindedUntil</source>
+            <translation>Reminded %1 · again from %2</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastBest</source>
+            <translation>best: %1</translation>
+        </message>
+        <message>
+            <source>label.schedulingPastNone</source>
+            <translation>no time found</translation>
+        </message>
+        <message>
+            <source>button.schedulingCreateEvent</source>
+            <translation>Create event in #%1</translation>
+        </message>
+        <message>
+            <source>dialog.schedulingClose.title</source>
+            <translation>Close poll</translation>
+        </message>
+        <message>
+            <source>label.schedulingCloseBody</source>
+            <translation>Close this poll? Nobody can change their times after that; what they said stays.</translation>
+        </message>
+        <message>
+            <source>messageBox.schedulingFailed.title</source>
+            <translation>Scheduling</translation>
+        </message>
+        <message>
+            <source>label.schedulingSomeone</source>
+            <translation>Someone</translation>
+        </message>
+        <message>
+            <source>label.schedulingUnreadable</source>
+            <translation>(unreadable)</translation>
         </message>
     </context>
 </TS>

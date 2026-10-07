@@ -1,0 +1,210 @@
+/**
+ * @file DocsController.h
+ * @brief Docs channels: their pages, reading and writing them, one writer at a time, and their history.
+ * @author SashexSRB
+ *
+ * A docs channel shows its pages as a tree beside the page open
+ * (DocsView). Its titles and words are sealed under the channel's key, and
+ * opened here. Writing a page takes holding it: the server lets one
+ * connection hold a page at a time, for as long as its editor renews the
+ * hold. An edit in progress outlives going to another channel and back; a
+ * draft is only lost with the connection, or when its writer leaves it.
+ *
+ * The bar over the middle says where in the channel the reader is and offers
+ * History and Edit; the panel beside says what is on the page, its newest
+ * versions and who may edit.
+ */
+
+#pragma once
+
+#include "src/model/Docs.h"
+
+#include <QHash>
+#include <QJsonObject>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+#include <functional>
+
+class ChatPage;
+class DocsHistoryDialog;
+class QTimer;
+class SidePanel;
+
+namespace synapsys::session { class ClientSession; }
+namespace synapsys::network { class SocketManager; class AttachmentTransfer; }
+namespace synapsys::ui { class IUserPrompts; }
+
+namespace synapsys::controller {
+
+    class ComposerAttachments;
+    class MessageController;
+    class UiController;
+
+    /**
+     * @class DocsController
+     * @brief Drives a docs channel's tree, its pages, writing them and their history.
+     */
+    class DocsController : public QObject {
+        Q_OBJECT
+    public:
+        DocsController(ChatPage* page, UiController* uiController, MessageController* messageController,
+                       network::SocketManager* socketManager, session::ClientSession* session,
+                       network::AttachmentTransfer* transfer, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+
+        /** @brief Connects everything. Call once. */
+        void connectSignals();
+
+    public slots:
+        /** @brief The largest file the server takes, as it said at login. */
+        void setMaxFileBytes(qint64 bytes);
+
+    private:
+        /** @brief A page as this client knows it: what the server says, and its title opened. */
+        struct Page {
+            model::docs::PageInfo info;
+            QString title;
+        };
+
+        /** @brief A page being written: a new one, or one this connection holds. */
+        struct Draft {
+            QString channelId;
+            QString pageId;          ///< Empty for a new page.
+            int baseVersion = 0;     ///< The version it started from.
+            bool held = false;       ///< Whether the server said this connection holds it.
+            bool saving = false;
+        };
+
+        /** @return Whether a docs channel is what is open. */
+        bool docsOpen() const;
+
+        /** @brief What is open changed: the tree, the bar's buttons and the panel come or go. */
+        void placeChanged();
+
+        /** @brief One frame of MAGIC_DOCS_*. */
+        void handleFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief The channel's pages, as the server sent them. */
+        void showList(const QJsonObject& answer);
+
+        /** @brief A change somebody made, as the server told everyone who sees the channel. */
+        void applyUpdate(const QJsonObject& update);
+
+        /** @brief The page asked for, as the server sent it. */
+        void showPage(const QJsonObject& answer);
+
+        /** @brief Opens a page of the open channel; asks first if that leaves an edit unsaved. */
+        void openPage(const QString& pageId);
+
+        /** @brief Draws the tree again from what is known. */
+        void refreshTree();
+
+        /** @brief The bar: where the reader is, and what it offers. */
+        void refreshBar();
+
+        /** @brief The panel beside: the page's outline and versions, and who may edit. */
+        void fillPanel();
+
+        /** @brief "Last edited by … · when · version N", and who is editing it now. */
+        QString metaLine(const model::docs::PageInfo& info) const;
+
+        /** @brief Asks to hold the page open, to edit it. */
+        void startEdit();
+
+        /** @brief Starts writing a new page under @p parentId ("0" for the top). */
+        void newPage(const QString& parentId);
+
+        /** @brief Seals the draft and sends it, once its files are up. */
+        void save();
+
+        /** @brief Leaves the draft, asking first if it changed, then does @p next; nothing if the writer stays. */
+        void leaveEditThen(const std::function<void()>& next);
+
+        /** @brief The editor gone: the hold let go, files nobody will name dropped, the page shown. */
+        void endEdit();
+
+        /** @brief Picks files for the draft and uploads them. */
+        void attachFiles();
+
+        /** @brief A menu of the channel's pages, to link one from the draft. */
+        void offerPageLinks(const QPoint& globalPos);
+
+        /** @brief A page's menu in the tree: new page inside it, delete it. */
+        void showPageMenu(const QString& pageId, const QPoint& globalPos);
+
+        /** @brief Opens the history of the page open, at @p version if given. */
+        void openHistory(int version = 0);
+
+        /** @brief A link clicked on a page: another page of the channel, or the usual way out. */
+        void followLink(const QString& href, const QString& text);
+
+        /** @return A page's title and the titles over it, from the top. */
+        QStringList pathOf(const QString& pageId) const;
+
+        /** @return How deep a page is: 1 at the top. */
+        int depthOf(const QString& pageId) const;
+
+        /** @return A page and every page inside it. */
+        QStringList subtreeOf(const QString& pageId) const;
+
+        /** @return Every page as somewhere a new page may go: id and title, indented by depth. */
+        QVector<QPair<QString, QString>> placesForNewPage() const;
+
+        /** @return Whether this account writes in the open channel. */
+        bool canWrite() const;
+
+        /** @return @p plain sealed under @p channelId's key; empty without one. */
+        QString seal(const QString& plain, const QString& channelId) const;
+
+        /** @return @p sealed opened under @p channelId's key; empty without one. */
+        QString unseal(const QString& sealed, const QString& channelId) const;
+
+        /** @return Who an id names, for showing. */
+        QString nameOf(quint64 userId) const;
+
+        /** @brief A request, sent if connected. */
+        void send(quint32 magic, const QJsonObject& request);
+
+        /** @brief Held weakly: the window may go before the session's and the server's last signals reach this. */
+        QPointer<ChatPage>      page_;
+        UiController*           uiController_;
+        MessageController*      messageController_;
+        network::SocketManager* socketManager_;
+        session::ClientSession* session_;
+        network::AttachmentTransfer* transfer_;
+        ui::IUserPrompts*       prompts_;
+
+        SidePanel* panel_ = nullptr;
+        QTimer*    renew_ = nullptr;
+        ComposerAttachments* files_ = nullptr;
+
+        /** @brief The channel shown, its pages by id, and the roles that write there. */
+        QString channel_;
+        QHash<QString, Page> pages_;
+        QStringList editors_;
+        bool listKnown_ = false;
+
+        /** @brief The page open, as it reads now; and the one the page view last showed. */
+        QString open_;
+        QString shown_;
+        QString openBody_;
+        QStringList openMedia_;
+        QVector<model::docs::VersionInfo> versions_;
+        qint64 versionCount_ = 0;
+        /** @brief A page to open once the list has it: one just made, or one a link names. */
+        QString wanted_;
+
+        /** @brief The page being written, if any. */
+        Draft draft_;
+        bool editing_ = false;
+        bool uploading_ = false;
+
+        QPointer<DocsHistoryDialog> history_;
+        QString historyPage_;
+        int historyOffset_ = 0;
+    };
+
+}

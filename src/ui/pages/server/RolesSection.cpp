@@ -12,6 +12,7 @@
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QScrollArea>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -55,6 +56,7 @@ QWidget* RolesSection::buildListPane() {
     list_->setObjectName("rolesList");
     list_->setSelectionMode(QAbstractItemView::SingleSelection);
     layout->addWidget(list_, 1);
+
     connect(list_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current, QListWidgetItem*) {
         if (dirty_ && current && current->data(kRoleIdRole).toULongLong() != selectedId_) {
             // Leaving edits behind is a choice, not an accident: the selection
@@ -63,16 +65,24 @@ QWidget* RolesSection::buildListPane() {
             {
                 QSignalBlocker hold(list_);
                 for (int i = 0; i < list_->count(); ++i)
-                    if (list_->item(i)->data(kRoleIdRole).toULongLong() == selectedId_) { list_->setCurrentRow(i); break; }
+                    if (list_->item(i)->data(kRoleIdRole).toULongLong() == selectedId_) {
+                        list_->setCurrentRow(i);
+                        break;
+                    }
             }
+
             synapsys::ui::askToConfirm(this, tr("messageBox.discardChanges.title"), tr("messageBox.discardChanges.body"),
                                        [this, wanted] {
                 dirty_ = false;
                 for (int i = 0; i < list_->count(); ++i)
-                    if (list_->item(i)->data(kRoleIdRole).toULongLong() == wanted) { list_->setCurrentRow(i); break; }
+                    if (list_->item(i)->data(kRoleIdRole).toULongLong() == wanted) {
+                        list_->setCurrentRow(i);
+                        break;
+                    }
             });
             return;
         }
+
         selectedId_ = current ? current->data(kRoleIdRole).toULongLong() : 0;
         showSelected();
     });
@@ -84,10 +94,12 @@ QWidget* RolesSection::buildListPane() {
     btnDown_ = new QToolButton(pane);
     btnDown_->setText(QStringLiteral("▼"));
     btnDown_->setToolTip(tr("tooltip.moveRoleDown"));
+
     order->addWidget(btnUp_);
     order->addWidget(btnDown_);
     order->addStretch(1);
     layout->addLayout(order);
+
     connect(btnUp_, &QToolButton::clicked, this, [this] { move(true); });
     connect(btnDown_, &QToolButton::clicked, this, [this] { move(false); });
 
@@ -96,9 +108,11 @@ QWidget* RolesSection::buildListPane() {
     btnCreate_->setProperty("class", "secondary");
     btnDelete_ = new QPushButton(tr("dialog.roles.delete.button"), pane);
     btnDelete_->setProperty("class", "destructive");
+
     buttons->addWidget(btnCreate_);
     buttons->addWidget(btnDelete_);
     layout->addLayout(buttons);
+
     connect(btnCreate_, &QPushButton::clicked, this, &RolesSection::create);
     connect(btnDelete_, &QPushButton::clicked, this, &RolesSection::removeSelected);
 
@@ -109,6 +123,7 @@ QWidget* RolesSection::buildEditorPane() {
     auto* frame = new QWidget(this);
     frame->setObjectName("roleEditor");
     frame->setAttribute(Qt::WA_StyledBackground, true);
+
     auto* v = new QVBoxLayout(frame);
     v->setContentsMargins(8, 8, 8, 8);
     v->setSpacing(8);
@@ -118,7 +133,16 @@ QWidget* RolesSection::buildEditorPane() {
     readOnly_->setWordWrap(true);
     v->addWidget(readOnly_);
 
-    editor_ = new QWidget(frame);
+    // Scrolled when the window is short, so its permissions keep their size instead of being squeezed.
+    editorScroll_ = new QScrollArea(frame);
+    editorScroll_->setObjectName(QStringLiteral("sidePanelScroll"));
+    editorScroll_->setWidgetResizable(true);
+    editorScroll_->setFrameShape(QFrame::NoFrame);
+    editorScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+    editor_ = new QWidget(editorScroll_);
+    editor_->setObjectName(QStringLiteral("sidePanelInner"));
+
     auto* ev = new QVBoxLayout(editor_);
     ev->setContentsMargins(0, 0, 0, 0);
 
@@ -126,28 +150,38 @@ QWidget* RolesSection::buildEditorPane() {
     name_ = new QLineEdit(editor_);
     name_->setMaxLength(kRoleNameMaxLength);
     form->addRow(tr("label.roleName"), name_);
+
     colorButton_ = new QPushButton(editor_);
     // Width fixed for the swatch, height from the font, so the hex code fits.
     colorButton_->setFixedWidth(96);
     colorButton_->setCursor(Qt::PointingHandCursor);
     form->addRow(tr("label.roleColor"), colorButton_);
+
     hoist_ = new QCheckBox(tr("label.roleHoist"), editor_);
     mentionable_ = new QCheckBox(tr("label.roleMentionable"), editor_);
     form->addRow(QString(), hoist_);
     form->addRow(QString(), mentionable_);
     ev->addLayout(form);
 
-    auto markDirty = [this] { if (!filling_) { dirty_ = true; updateControls(); } };
+    auto markDirty = [this] {
+        if (!filling_) {
+            dirty_ = true;
+            updateControls();
+        }
+    };
+
     connect(name_, &QLineEdit::textEdited, this, markDirty);
     connect(hoist_, &QCheckBox::toggled, this, markDirty);
     connect(mentionable_, &QCheckBox::toggled, this, markDirty);
     connect(colorButton_, &QPushButton::clicked, this, [this, markDirty] {
         auto* picker = new QColorDialog(color_ ? QColor::fromRgb(color_) : Qt::white);
         picker->setWindowTitle(tr("dialog.roleColor.title"));
+
         // Picked for the role it was opened on; another one selected since keeps its own.
         const quint64 role = selectedId_;
         connect(picker, &QColorDialog::colorSelected, this, [this, markDirty, role](const QColor& picked) {
             if (!picked.isValid() || role != selectedId_) return;
+
             color_ = static_cast<quint32>(picked.rgb()) & 0xFFFFFF;
             paintColorButton();
             markDirty();
@@ -159,17 +193,33 @@ QWidget* RolesSection::buildEditorPane() {
     auto* serverGrid = new QGridLayout(serverBox);
     auto* channelBox = new QGroupBox(tr("label.channelPermissions"), editor_);
     auto* channelGrid = new QGridLayout(channelBox);
-    int serverRow = 0, channelRow = 0;
+
+    // What a channel holds besides messages: Create beside Manage, a kind to a row.
+    auto* contentBox = new QGroupBox(tr("label.contentPermissions"), editor_);
+    auto* contentGrid = new QGridLayout(contentBox);
+    int serverRow = 0, channelRow = 0, contentRow = 0;
+
     for (Permission p : allPermissions()) {
         auto* box = new QCheckBox(synapsys::ui::permissionLabel(p), editor_);
         box->setToolTip(synapsys::ui::permissionHint(p));
         permissionBoxes_.insert(p, box);
         connect(box, &QCheckBox::toggled, this, markDirty);
-        if (kChannelPermissions & p) channelGrid->addWidget(box, channelRow / 2, channelRow % 2), ++channelRow;
-        else                          serverGrid->addWidget(box, serverRow / 2, serverRow % 2), ++serverRow;
+
+        if (kContentPermissions & p) {
+            contentGrid->addWidget(box, contentRow / 2, contentRow % 2);
+            ++contentRow;
+        } else if (kChannelPermissions & p) {
+            channelGrid->addWidget(box, channelRow / 2, channelRow % 2);
+            ++channelRow;
+        } else {
+            serverGrid->addWidget(box, serverRow / 2, serverRow % 2);
+            ++serverRow;
+        }
     }
+
     ev->addWidget(serverBox);
     ev->addWidget(channelBox);
+    ev->addWidget(contentBox);
     ev->addStretch(1);
 
     auto* actions = new QHBoxLayout;
@@ -178,13 +228,16 @@ QWidget* RolesSection::buildEditorPane() {
     btnRevert_->setProperty("class", "secondary");
     btnSave_ = new QPushButton(tr("dialog.roles.save.button"), editor_);
     btnSave_->setProperty("class", "primary");
+
     actions->addWidget(btnRevert_);
     actions->addWidget(btnSave_);
     ev->addLayout(actions);
+
     connect(btnRevert_, &QPushButton::clicked, this, &RolesSection::showSelected);
     connect(btnSave_, &QPushButton::clicked, this, &RolesSection::save);
 
-    v->addWidget(editor_, 1);
+    editorScroll_->setWidget(editor_);
+    v->addWidget(editorScroll_, 1);
     return frame;
 }
 
@@ -202,6 +255,7 @@ void RolesSection::reload() {
     // The theme pads list rows in QSS, which the default delegate does not
     // count in its size hint, so the height is set here or the rows overlap.
     const int rowHeight = list_->fontMetrics().height() + 14;
+
     for (const RoleDef& r : roles) {
         auto* item = new QListWidgetItem(r.name, list_);
         item->setData(kRoleIdRole, QString::number(r.id));
@@ -234,6 +288,7 @@ void RolesSection::paintColorButton() {
         colorButton_->setStyleSheet(QString());
         return;
     }
+
     const QColor c = QColor::fromRgb(color_);
     colorButton_->setText(c.name().toUpper());
     colorButton_->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: %2; border-radius: 6px; }")
@@ -244,7 +299,8 @@ void RolesSection::showSelected() {
     const auto role = selected();
     filling_ = true;
     dirty_ = false;
-    editor_->setVisible(role.has_value());
+
+    editorScroll_->setVisible(role.has_value());
     if (role) {
         name_->setText(role->name);
         color_ = role->color;
@@ -254,6 +310,7 @@ void RolesSection::showSelected() {
         for (auto it = permissionBoxes_.constBegin(); it != permissionBoxes_.constEnd(); ++it)
             it.value()->setChecked((role->permissions & it.key()) != 0);
     }
+
     filling_ = false;
     updateControls();
 }
@@ -296,7 +353,12 @@ void RolesSection::updateControls() {
     btnRevert_->setEnabled(editable && dirty_);
     btnCreate_->setEnabled(mayManage);
     btnDelete_->setEnabled(identity && !role->isOwner());
-    if (ownerOwn) { btnUp_->setEnabled(false); btnDown_->setEnabled(false); return; }
+
+    if (ownerOwn) {
+        btnUp_->setEnabled(false);
+        btnDown_->setEnabled(false);
+        return;
+    }
 
     // Reordering swaps with the neighbour, so both have to be within reach.
     const int row = list_->currentRow();
@@ -305,6 +367,7 @@ void RolesSection::updateControls() {
         const auto other = session_->role(list_->item(r)->data(kRoleIdRole).toULongLong());
         return other && !other->isEveryone() && session_->canManage(*other);
     };
+
     btnUp_->setEnabled(identity && manageableAt(row) && manageableAt(row - 1));
     btnDown_->setEnabled(identity && manageableAt(row) && manageableAt(row + 1));
 }
@@ -319,9 +382,11 @@ quint64 RolesSection::editedPermissions() const {
 void RolesSection::save() {
     const auto role = selected();
     if (!role) return;
+
     QJsonObject body;
     body["action"] = QStringLiteral("update");
     body["roleId"] = QString::number(role->id);
+
     if (role->isOwner()) {
         // Only what the server lets change on it.
         body["name"] = name_->text().trimmed();
@@ -329,6 +394,7 @@ void RolesSection::save() {
         emit requestRoleManage(body);
         return;
     }
+
     body["permissions"] = QString::number(editedPermissions());
     if (!role->isEveryone()) {
         body["name"] = name_->text().trimmed();
@@ -350,6 +416,7 @@ void RolesSection::create() {
 void RolesSection::removeSelected() {
     const auto role = selected();
     if (!role || role->isBuiltin()) return;
+
     const quint64 id = role->id;
     synapsys::ui::askToConfirm(this, tr("messageBox.roleDelete.title"), tr("messageBox.roleDelete.body").arg(role->name),
                                [this, id] {
@@ -364,10 +431,12 @@ void RolesSection::move(bool up) {
     const int row = list_->currentRow();
     const int other = up ? row - 1 : row + 1;
     if (row < 0 || other < 0 || other >= list_->count()) return;
+
     // The two swap slots; the server keeps every position the pair already holds.
     QJsonArray order;
     order.append(list_->item(up ? row : other)->data(kRoleIdRole).toString());
     order.append(list_->item(up ? other : row)->data(kRoleIdRole).toString());
+
     QJsonObject body;
     body["action"] = QStringLiteral("reorder");
     body["order"] = order;
@@ -379,6 +448,7 @@ void RolesSection::onManageResult(bool success, const QString& action, const QSt
         synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.roleChangeFailed.title"), error);
         return;
     }
+
     // The list itself follows the role broadcast; here only the selection moves.
     if (action == QLatin1String("create")) selectedId_ = roleId.toULongLong();
     dirty_ = false;

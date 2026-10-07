@@ -11,9 +11,11 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
 {
     setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
     setAttribute(Qt::WA_TranslucentBackground);
+
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(view_);
+
     connect(view_, &MemberCardView::sendMessageRequested, this, [this](const QString& userId, const QString& username) {
         emit sendMessageRequested(userId, username);
         hide();
@@ -34,11 +36,13 @@ void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placem
     QPoint pos = placement == Placement::LeftOf
         ? QPoint(anchor.left() - width() - 8, anchor.top() - MemberCardView::kBannerHeight / 2)
         : QPoint(anchor.left(), anchor.top() - height() - 8);
+
     if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
         const QRect avail = screen->availableGeometry();
         pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
         pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
     }
+
     move(pos);
     show();
     raise();

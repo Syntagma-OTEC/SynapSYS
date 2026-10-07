@@ -20,6 +20,7 @@
 #include <QPixmap>
 #include <functional>
 
+#include <QAbstractTextDocumentLayout>
 #include <QColor>
 #include <QFont>
 #include <QHash>
@@ -137,8 +138,10 @@ namespace MessageDocument {
      * @param topLeft Where its top-left corner goes.
      * @param style The colours it was built with.
      * @param revealed Indices of the spoilers to show.
+     * @param selections Text marked as selected, for a reader that selects; none in a message.
      */
-    void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const Style& style, const QSet<int>& revealed);
+    void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const Style& style, const QSet<int>& revealed,
+               const QVector<QAbstractTextDocumentLayout::Selection>& selections = {});
 
     /**
      * @struct Link

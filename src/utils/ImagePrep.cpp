@@ -141,7 +141,9 @@ QByteArray stripJpeg(const QByteArray& d) {
                 }
                 ++pos;
             }
+
             if (pos + 1 >= n) return {};
+
             out.append(d.mid(start, pos - start));
             inScan = false;
             continue;
@@ -159,6 +161,7 @@ QByteArray stripJpeg(const QByteArray& d) {
             out.append("\xFF\xD9", 2);
             return out;
         }
+
         if (marker == 0xD8) return {};
         if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
             out.append(d.mid(pos, 2));
@@ -169,6 +172,7 @@ QByteArray stripJpeg(const QByteArray& d) {
         if (pos + 4 > n) return {};
         const quint32 len = be16(d, pos + 2);
         if (len < 2 || pos + 2 + qsizetype(len) > n) return {};
+
         const QByteArray segment = d.mid(pos, 2 + len);
         if (keepJpegSegment(marker, segment)) out.append(segment);
         pos += 2 + len;
@@ -207,6 +211,7 @@ QByteArray stripWebp(const QByteArray& d) {
         if (fourcc != "EXIF" && fourcc != "XMP ") body.append(d.mid(pos, 8 + padded));
         pos += 8 + padded;
     }
+
     if (body.isEmpty()) return {};
 
     // The extended header announces which chunks follow; it must stop
@@ -238,43 +243,51 @@ QByteArray stripGif(const QByteArray& d) {
             out.append(char(0x3B));
             return out;
         }
+
         const quint8 block = at(d, pos);
         if (block == 0x3B) {
             out.append(char(0x3B));
             return out;
         }
+
         if (block == 0x2C) {
             if (pos + 10 > d.size()) return {};
             out.append(d.mid(pos, 10));
             const quint8 local = at(d, pos + 9);
             pos += 10;
+
             if (local & 0x80) {
                 const qsizetype table = 3 * (1 << ((local & 7) + 1));
                 if (pos + table > d.size()) return {};
                 out.append(d.mid(pos, table));
                 pos += table;
             }
+
             if (pos >= d.size()) return {};
             out.append(d[pos++]);   // LZW minimum code size
             if (!gifSubBlocks(d, pos, &out)) return {};
             sawImage = true;
             continue;
         }
+
         if (block == 0x21) {
             if (pos + 2 > d.size()) return {};
             const quint8 label = at(d, pos + 1);
             qsizetype p = pos + 2;
             bool keep = label != 0xFE;   // comments go
+
             if (label == 0xFF) {
                 // Only looping survives: XMP and the rest ride in application blocks.
                 const QByteArray app = (p < d.size() && at(d, p) >= 11) ? d.mid(p + 1, 11) : QByteArray();
                 keep = app == "NETSCAPE2.0" || app == "ANIMEXTS1.0";
             }
+
             if (keep) out.append(d.mid(pos, 2));
             if (!gifSubBlocks(d, p, keep ? &out : nullptr)) return {};
             pos = p;
             continue;
         }
+
         if (!sawImage) return {};
         out.append(char(0x3B));
         return out;
@@ -283,14 +296,21 @@ QByteArray stripGif(const QByteArray& d) {
 
 Prepared prepare(const QByteArray& source) {
     Prepared out;
-    if (source.size() > kMaxSourceBytes) { out.error = Error::TooLarge; return out; }
+    if (source.size() > kMaxSourceBytes) {
+        out.error = Error::TooLarge;
+        return out;
+    }
 
     out.type = sniff(source);
-    if (out.type.isEmpty()) { out.error = Error::Unsupported; return out; }
+    if (out.type.isEmpty()) {
+        out.error = Error::Unsupported;
+        return out;
+    }
 
     QImageIOHandler::Transformations turn = QImageIOHandler::TransformationNone;
     int frames = 1;
     QSize canvas;
+
     const bool readable = withReader(source, out.type, [&](QImageReader& r) {
         out.size = r.size();
         canvas = decodedSize(source, out.type, out.size);
@@ -299,13 +319,26 @@ Prepared prepare(const QByteArray& source) {
         turn = r.transformation();
         return r.canRead();
     });
-    if (!readable || !out.size.isValid()) { out.error = Error::Unreadable; return out; }
-    if (!withinLimits(out.size) || !withinLimits(canvas)) { out.error = Error::TooManyPixels; return out; }
+
+    if (!readable || !out.size.isValid()) {
+        out.error = Error::Unreadable;
+        return out;
+    }
+
+    if (!withinLimits(out.size) || !withinLimits(canvas)) {
+        out.error = Error::TooManyPixels;
+        return out;
+    }
+
     // Nothing is sent that every other client would refuse to show.
-    if (out.animated && !animationWithinLimits(canvas, frames)) { out.error = Error::TooManyPixels; return out; }
+    if (out.animated && !animationWithinLimits(canvas, frames)) {
+        out.error = Error::TooManyPixels;
+        return out;
+    }
 
     if (out.type == QLatin1String("jpeg")) {
         out.bytes = stripJpeg(source);
+
         if (turn != QImageIOHandler::TransformationNone) {
             // The rotation is in the EXIF about to be dropped, so it is applied
             // to the pixels instead; the one case a JPEG is re-encoded.
@@ -313,12 +346,18 @@ Prepared prepare(const QByteArray& source) {
                 r.setAutoTransform(true);
                 return r.read();
             });
-            if (img.isNull()) { out.error = Error::Unreadable; return out; }
+
+            if (img.isNull()) {
+                out.error = Error::Unreadable;
+                return out;
+            }
+
             out.bytes = stripJpeg(encode(withoutText(img), "jpeg", 92));
             out.size = img.size();
         }
     } else if (out.type == QLatin1String("png")) {
         out.bytes = stripPng(source);
+
         // Lossless WebP, pixel for pixel, when it is smaller. An animated PNG
         // stays one: Qt reads only its first frame.
         if (!out.bytes.isEmpty() && !pngHasChunk(out.bytes, "acTL")
@@ -338,8 +377,16 @@ Prepared prepare(const QByteArray& source) {
         out.bytes = stripGif(source);
     }
 
-    if (out.bytes.isEmpty()) { out.error = Error::Unreadable; return out; }
-    if (out.bytes.size() > kMaxBytes) { out.error = Error::TooLarge; out.bytes.clear(); return out; }
+    if (out.bytes.isEmpty()) {
+        out.error = Error::Unreadable;
+        return out;
+    }
+
+    if (out.bytes.size() > kMaxBytes) {
+        out.error = Error::TooLarge;
+        out.bytes.clear();
+        return out;
+    }
     return out;
 }
 
@@ -349,12 +396,14 @@ QImage decode(const QByteArray& bytes, const QString& type, const QSize& bound) 
         const QSize size = r.size();
         const QSize canvas = decodedSize(bytes, type, size);
         if (!withinLimits(size) || !withinLimits(canvas)) return {};
+
         // An animation is refused whole, its first frame too: it would be
         // played from the same file, frame after frame.
         if (r.supportsAnimation()) {
             const int frames = r.imageCount();
             if (frames > 1 && !animationWithinLimits(canvas, frames)) return {};
         }
+
         if (bound.isValid() && !bound.isEmpty() && (size.width() > bound.width() || size.height() > bound.height()))
             r.setScaledSize(size.scaled(bound, Qt::KeepAspectRatio).expandedTo(QSize(1, 1)));
         return r.read();

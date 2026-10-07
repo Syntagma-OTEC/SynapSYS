@@ -1,4 +1,6 @@
 #include "AppController.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/utils/ExpressionCatalog.h"
 
 #include "src/session/ClientSession.h"
@@ -77,9 +79,32 @@ AppController::AppController(
     gifService_ = new network::GifService(socketManager, this);
 
     // Last: needs ChannelController and DmMessageController to dispatch to.
-    composerController_ = new ComposerController(ui, uiController, socketManager, session_, prompts,
+    ComposerController::Target channelComposer;
+    channelComposer.input = ui->inputMessage;
+    channelComposer.view = ui->listMessages;
+    channelComposer.model = uiController->getMessageModel();
+    channelComposer.channel = [this] { return session_->currentChannelId(); };
+    channelComposer.main = true;
+    composerController_ = new ComposerController(channelComposer, uiController, socketManager, session_, prompts,
                                                    channelController_, dmMessageController_,
                                                    attachmentTransfer_, gifService_, this);
+
+    // The open thread, beside its channel, with a composer of its own.
+    threadController_ = new ThreadController(uiController->chatPage(), uiController, messageController, socketManager,
+                                             session_, channelController_, prompts, this);
+
+    ComposerController::Target threadComposer;
+    threadComposer.input = uiController->chatPage()->threadPanel()->input();
+    threadComposer.view = uiController->chatPage()->threadPanel()->view();
+    threadComposer.model = threadController_->model();
+    threadComposer.channel = [this] { return threadController_->openThreadId(); };
+    threadComposer.main = false;
+    threadComposer_ = new ComposerController(threadComposer, uiController, socketManager, session_, prompts,
+                                             channelController_, dmMessageController_,
+                                             attachmentTransfer_, gifService_, this);
+
+    threadController_->setComposer(threadComposer_);
+    composerController_->setThreadStarter([this] { threadController_->startNew(); });
 }
 
 // --- Wiring ---
@@ -108,6 +133,7 @@ void AppController::connectSignals() {
         if (user.mustChangePassword())
             QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
     });
+
     // Which server this is, at the top of the left column: its name and icon
     // as the server list keeps them, the icon again whenever the server sends one.
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User&) {
@@ -120,6 +146,7 @@ void AppController::connectSignals() {
         if (serverId == socketManager->connectedServerId() && serverListController_->serverManager().find(serverId, server))
             uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, iconBase64);
     });
+
     connect(socketManager, &SocketManager::recoveryProvisioned,
             this, &AppController::onRecoveryProvisioned);
     connect(messageController, &MessageController::recoveryProvisionFailed, this, [this](const QString& error) {
@@ -131,6 +158,7 @@ void AppController::connectSignals() {
         accountDeletionAsked_ = false;
         prompts_->warn(tr("messageBox.accountDeletionFailed.title"), error);
     });
+
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onBackupCodeRecoverySubmitted);
     connect(authController_, &AuthController::seedPhraseRecoverySubmitted,
@@ -149,25 +177,35 @@ void AppController::connectSignals() {
     // --- Attachments --------------------------------------------------------
     connect(messageController, &MessageController::attachmentFrameReceived,
             attachmentTransfer_, &network::AttachmentTransfer::handleFrame);
+
     // A dropped connection loses every transfer in flight; once it is back,
     // what failed for that reason goes again.
     connect(messageController, &MessageController::gifFrameReceived,
             gifService_, &network::GifService::handleFrame);
     connect(messageController, &MessageController::attachmentLimitReceived,
             composerController_, &ComposerController::setMaxFileBytes);
+    connect(messageController, &MessageController::attachmentLimitReceived,
+            threadComposer_, &ComposerController::setMaxFileBytes);
     connect(messageController, &MessageController::gifSearchAvailable,
             gifService_, &network::GifService::setAvailable);
+
     connect(socketManager, &SocketManager::reconnecting, attachmentTransfer_,
-            [this](int, int, int) { attachmentTransfer_->reset(); gifService_->reset(); });
+            [this](int, int, int) {
+                attachmentTransfer_->reset();
+                gifService_->reset();
+            });
     connect(socketManager, &SocketManager::reconnected, this, [this] {
         synapsys::utils::AttachmentImages::instance().retryTransient();
         synapsys::utils::AttachmentFiles::instance().retryTransient();
         composerController_->retryAttachments();
+        threadComposer_->retryAttachments();
     });
+
     // DM images and files live on disk per account, which is known once its identity is.
     connect(dmIdentityController_, &DmIdentityController::identityReady, this, [this] {
         synapsys::utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
         synapsys::utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
+
         // Favourite GIFs are sealed under the same key as DM history.
         network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
@@ -181,6 +219,7 @@ void AppController::connectSignals() {
             socketManager, &SocketManager::sendInviteCreate);
     connect(uiController, &UiController::requestAuditLog,
             socketManager, &SocketManager::sendAuditLogRequest);
+
     connect(uiController, &UiController::requestServerSettings, this, [this] {
         socketManager->sendSecureRequest(MAGIC_SETTINGS_REQUEST, QByteArrayLiteral("{}"));
     });
@@ -200,6 +239,7 @@ void AppController::connectSignals() {
         socketManager->sendSecureRequest(MAGIC_EXPRESSION_DELETE,
             QJsonDocument(QJsonObject{ {"id", QString::number(id)} }).toJson(QJsonDocument::Compact));
     });
+
     connect(messageController, &MessageController::expressionAnswered, uiController, &UiController::onExpressionAnswered);
     connect(messageController, &MessageController::serverSettingsReceived, uiController, &UiController::onServerSettings);
     connect(messageController, &MessageController::serverSettingRefused, uiController, &UiController::onServerSettingRefused);
@@ -230,6 +270,7 @@ void AppController::connectSignals() {
         if (why != QLatin1String("VAULT_OF_ANOTHER_SERVER")) return;
         prompts_->warn(tr("messageBox.vaultOfAnotherServer.title"), tr("messageBox.vaultOfAnotherServer.body"));
     });
+
     // What is said about a conversation's end is said inside it.
     connect(dmMessageController_, &DmMessageController::sessionEndedByPeer,
             dmSessionController_, &DmSessionController::onDmSessionEndedByPeer);
@@ -243,6 +284,7 @@ void AppController::connectSignals() {
             dmConversationController_, &DmConversationController::onHistoryModeChanged);
     connect(ui->dmConversationsView, &DmConversationsView::historyModeRequested,
             dmMessageController_, &DmMessageController::requestHistoryMode);
+
     // Saved, then said: the other person hears of it from the conversation itself.
     connect(dmConversationController_, &DmConversationController::conversationExported,
             dmMessageController_, &DmMessageController::sendExportNotice);
@@ -259,6 +301,7 @@ void AppController::connectSignals() {
     // --- Desktop notifications: a click brings the window back where it points
     connect(dmMessageController_, &DmMessageController::directMessageArrived,
             notificationController_, &NotificationController::onDirectMessageArrived);
+
     auto bringBack = [this] {
         if (mainWindow->isMinimized()) mainWindow->showNormal();
         mainWindow->raise();
@@ -277,6 +320,7 @@ void AppController::connectSignals() {
     auto* switcher = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), uiController->chatPage());
     switcher->setContext(Qt::WidgetWithChildrenShortcut);
     connect(switcher, &QShortcut::activated, this, &AppController::openQuickSwitcher);
+
     // And Ctrl+F looks for something said.
     auto* find = new QShortcut(QKeySequence::Find, uiController->chatPage());
     find->setContext(Qt::WidgetWithChildrenShortcut);
@@ -287,23 +331,89 @@ void AppController::connectSignals() {
 
     authController_->connectSignals();
     serverListController_->connectSignals();
+
     // The login card names the server it signs in to.
     connect(serverListController_, &ServerListController::serverSelected,
             uiController->loginPage(), &LoginPage::setServerName);
+
     channelController_->connectSignals();
     typingController_->connectSignals();
     channelUnreadController_->connectSignals();
     notificationController_->connectSignals();
     presenceController_->connectSignals();
+
     pinController_ = new PinController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                        channelController_, dmMessageController_, dmConversationController_, prompts_, this);
     pinController_->connectSignals();
+
     searchController_ = new SearchController(uiController->chatPage(), uiController, messageController, socketManager,
                                              session_, channelController_, this);
     searchController_->connectSignals();
+
     reactionController_ = new ReactionController(mainWindow, uiController, messageController, socketManager, session_,
                                                  dmMessageController_, prompts_, this);
     reactionController_->connectSignals();
+    threadController_->connectSignals();
+
+    cardController_ = new CardController(mainWindow, uiController, messageController, socketManager, session_, prompts_, this);
+    cardController_->addList(uiController->getMessageModel(), static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate()));
+    cardController_->addList(threadController_->model(),
+                             static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate()));
+    cardController_->connectSignals();
+
+    // Polls and forms from either composer, where it writes.
+    auto startCard = [this](const QString& kind, quint64 channelId) { cardController_->start(kind, channelId); };
+    composerController_->setCardStarter(startCard);
+    threadComposer_->setCardStarter(startCard);
+
+    announcementController_ = new AnnouncementController(uiController->chatPage(), uiController, messageController, socketManager,
+                                                         session_, channelController_, threadController_, composerController_,
+                                                         attachmentTransfer_, prompts_, this);
+    announcementController_->connectSignals();
+
+    forumController_ = new ForumController(uiController->chatPage(), uiController, messageController, socketManager,
+                                           session_, threadController_, composerController_, attachmentTransfer_, prompts_, this);
+    forumController_->connectSignals();
+    connect(channelController_, &ChannelController::forumPostRequested, forumController_, &ForumController::openPost);
+
+    // Replies to the forum posts this account follows are told of.
+    notificationController_->setFollowedForumThreads([this](quint64 threadId) {
+        const synapsys::model::Thread t = threadController_->knownThread(threadId);
+        return t.followers.contains(static_cast<quint64>(session_->user().userId())) ? t.name : QString();
+    });
+
+    docsController_ = new DocsController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                         attachmentTransfer_, prompts_, this);
+    docsController_->connectSignals();
+    connect(messageController, &MessageController::attachmentLimitReceived, docsController_, &DocsController::setMaxFileBytes);
+
+    listController_ = new ListController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                         threadController_, notificationController_, prompts_, this);
+    listController_->connectSignals();
+
+    mediaController_ = new MediaController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                           attachmentTransfer_, threadController_, reactionController_, prompts_, this);
+    mediaController_->connectSignals();
+    connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
+
+    calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                                 notificationController_, prompts_, this);
+    calendarController_->connectSignals();
+
+    schedulingController_ = new SchedulingController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                                     calendarController_, notificationController_, prompts_, this);
+    schedulingController_->connectSignals();
+
+    rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                           prompts_, this);
+    rulesController_->connectSignals();
+
+    connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
+
+    // Reactions in the thread go the same way as in its channel.
+    auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());
+    connect(threadDelegate, &UiMessageDelegate::reactionToggled, reactionController_, &ReactionController::toggle);
+    connect(threadDelegate, &UiMessageDelegate::reactionPickerRequested, reactionController_, &ReactionController::openPicker);
 
     // The server's emoji and stickers: the list from the server, the pictures
     // fetched by hash like avatars and kept the same way.
@@ -315,8 +425,11 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::expressionsReceived, &expressions, &synapsys::utils::ExpressionCatalog::setAll);
     connect(&expressions, &synapsys::utils::ExpressionCatalog::picturesNeeded, messageController, &MessageController::requestPictures);
     connect(messageController, &MessageController::imagesStored, &expressions, &synapsys::utils::ExpressionCatalog::picturesStored);
+
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
+
     composerController_->connectSignals();
+    threadComposer_->connectSignals();
 
     dmIdentityController_->connectSignals();
     dmSessionController_->connectSignals();
@@ -331,9 +444,12 @@ void AppController::connectSignals() {
 
 void AppController::disconnectFromServer() {
     composerController_->resetComposerMode();
+    threadComposer_->resetComposerMode();
+
     // A deletion asked for on this connection is not answered on the next.
     accountDeletionAsked_ = false;
     ownerWelcomeDue_ = false;
+
     typingController_->resetAll();
     channelUnreadController_->reset();
     uiController->getMessageModel()->setOwnUserId(0);
@@ -341,11 +457,13 @@ void AppController::disconnectFromServer() {
 
     dmIdentityController_->clearLocalPrekeys();
     dmSessionController_->clearPendingRequests();
+
     // Before the rows go: the counts are saved from them.
     dmConversationController_->resetUnreadState();
     dmConversationController_->model()->removeRows(0, dmConversationController_->model()->rowCount());
 
     socketManager->disconnectFromServer();
+
     // Before the files they read from are cleared: they belong to this login.
     VideoPlayerDialog::closeAll();
     attachmentTransfer_->reset();
@@ -373,12 +491,14 @@ void AppController::onChangeProfileTriggered() {
     // would show the profile as it was then.
     auto* page = new UserSettingsPage(session_->user(), *socketManager, session_,
                                       uiController->getThemeManager(), uiController->getTranslationManager());
+
     connect(page, &UserSettingsPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
     connect(page, &UserSettingsPage::backupCodeRegenerationRequested,
             socketManager, &SocketManager::sendBackupCodeRegenerate);
     connect(page, &UserSettingsPage::recoveryProvisionRequested,
             socketManager, &SocketManager::sendRecoveryProvision);
+
     // Remembered, so that an answer to a deletion this client never asked
     // for, which would wipe every local trace of the account, is ignored.
     connect(page, &UserSettingsPage::accountDeletionRequested, this,
@@ -386,12 +506,14 @@ void AppController::onChangeProfileTriggered() {
                 accountDeletionAsked_ = true;
                 socketManager->sendAccountDelete(currentHash, removeMessages, removeMetadata);
             });
+
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::disconnectFromServer);
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,
             page, [page](const QString&) { page->onUpdateFailed(); });
+
     pages->open(page);
 }
 
@@ -402,6 +524,7 @@ void AppController::onAccountDeleted() {
         qWarning() << "Ignoring an account deletion this client did not ask for";
         return;
     }
+
     accountDeletionAsked_ = false;
     const User account = session_->user();
     const QString serverId = socketManager->connectedServerId();
@@ -421,6 +544,7 @@ void AppController::onAccountDeleted() {
         synapsys::network::LocalVault::purge(accountId);
         QFile::remove(synapsys::network::ReadStateStore::pathFor(accountId));
     }
+
     authController_->forgetRememberedLoginFor(serverId, account.username());
 
     prompts_->info(tr("messageBox.accountDeleted.title"), tr("messageBox.accountDeleted.text"));
@@ -436,13 +560,16 @@ void AppController::showForcedPasswordChange(const User& user) {
     // just chosen, and shown once like after a registration.
     connect(page, &ForcePasswordPage::passwordSet,
             socketManager, &SocketManager::sendRecoveryProvision);
+
     // A bootstrapped owner has a server to set up; any other account a
     // console made to change its password has not.
     connect(page, &ForcePasswordPage::passwordSet, this, [this] { ownerWelcomeDue_ = session_->isOwner(); });
+
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,
             page, &ForcePasswordPage::onUpdateFailed);
+
     // Walking away from it is walking away from the session: the server will
     // refuse everything else anyway.
     connect(page, &ForcePasswordPage::abandoned,
@@ -465,12 +592,14 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
             if (owner != 0 && session_->user().userId() == owner) showOwnerWelcome();
         });
     }
+
     uiController->showRecoveryDetails(details);
 }
 
 void AppController::showOwnerWelcome() {
     ui::PageStack* pages = uiController->pages();
     if (pages->raise(OwnerWelcomePage::pageKey())) return;
+
     auto* page = new OwnerWelcomePage;
     connect(page, &OwnerWelcomePage::stepRequested, this, [this](OwnerWelcomePage::Step step) {
         switch (step) {
@@ -480,6 +609,7 @@ void AppController::showOwnerWelcome() {
             case OwnerWelcomePage::Step::Profile:  onChangeProfileTriggered(); break;
         }
     });
+
     pages->open(page);
 }
 
@@ -501,6 +631,7 @@ void AppController::openQuickSwitcher() {
             const QVariant idData = item->data(PersistentIdRole);
             const QString id = idData.userType() == QMetaType::QString ? idData.toString() : QString::number(idData.toULongLong());
             if (id.isEmpty() || id == QLatin1String("0") || id.startsWith(QLatin1String("temp-"))) continue;
+
             Target t;
             t.kind = Target::Kind::Channel;
             t.id = id;
@@ -532,6 +663,7 @@ void AppController::openQuickSwitcher() {
         if (t.kind == QuickSwitcher::Target::Kind::Channel) openChannel(t.id);
         else                                                switchToDmConversation(t.id);
     });
+
     synapsys::ui::OverlayOptions options;
     options.heading = false;
     synapsys::ui::Overlay::open(content, mainWindow, options);
@@ -546,9 +678,11 @@ void AppController::openChannel(const QString& channelId) {
             const QVariant idData = item->data(PersistentIdRole);
             const QString id = idData.userType() == QMetaType::QString ? idData.toString() : QString::number(idData.toULongLong());
             if (id != channelId) continue;
+
             const QModelIndex index = item->index();
             ui->channelTree->expand(index.parent());
             ui->channelTree->setCurrentIndex(index);
+
             // Still the current row from before a conversation was opened: no
             // change of row, so it is opened here.
             if (!session_->currentDmPeerId().isEmpty() || QString::number(session_->currentChannelId()) != channelId)

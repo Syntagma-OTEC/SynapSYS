@@ -25,6 +25,7 @@ namespace {
         void setCount(int count) {
             if (count_ == count) return;
             count_ = count;
+
             // The text moves over to make room for the pill, rather than running under it.
             const int room = count_ > 0 ? fontMetrics().horizontalAdvance(label()) + 22 : 0;
             setStyleSheet(room > 0 ? QStringLiteral("padding-right: %1px;").arg(room) : QString());
@@ -35,6 +36,7 @@ namespace {
         void paintEvent(QPaintEvent* event) override {
             QPushButton::paintEvent(event);
             if (count_ <= 0) return;
+
             QPainter p(this);
             UnreadBadge::paint(&p, rect().adjusted(0, 0, 2, 0), count_, font());
         }
@@ -48,8 +50,10 @@ namespace {
 SidebarSwitch::SidebarSwitch(QWidget* parent) : QWidget(parent) {
     setObjectName("sidebarSwitch");
     setAttribute(Qt::WA_StyledBackground, true);
+
     // One card like the panels above and below it, so a wallpaper shows through it the same way.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(3, 3, 3, 3);
     row->setSpacing(3);

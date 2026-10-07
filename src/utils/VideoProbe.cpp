@@ -25,8 +25,10 @@ VideoProbe::VideoProbe(const QString& path, QObject* parent) : QObject(parent) {
 
     connect(sink_, &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame& frame) {
         if (done_ || !frame.isValid()) return;
+
         result_.width = frame.size().width();
         result_.height = frame.size().height();
+
         // Every frame replaces the last, so a video only a frame long still has
         // one; a clip that ends sooner than the frame wanted ends the probe.
         const QImage image = frame.toImage();
@@ -50,12 +52,15 @@ VideoProbe::VideoProbe(const QString& path, QObject* parent) : QObject(parent) {
 
 void VideoProbe::finish(bool ok) {
     if (done_) return;
+
     done_ = true;
     timeout_->stop();
     player_->stop();
     result_.ok = ok;
+
     if (!result_.poster.isNull() && std::max(result_.poster.width(), result_.poster.height()) > kPosterEdge)
         result_.poster = result_.poster.scaled(kPosterEdge, kPosterEdge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+
     emit finished(result_);
     deleteLater();
 }

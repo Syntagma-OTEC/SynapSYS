@@ -22,6 +22,7 @@ private slots:
         QTest::addColumn<QByteArray>("head");
         QTest::addColumn<int>("container");
         QTest::addColumn<QString>("hint");
+
         QTest::newRow("mp4")  << QByteArray("\x00\x00\x00\x20" "ftypisom\x00\x00\x02\x00", 16)
                               << int(VideoSniff::Container::IsoBmff) << QStringLiteral("file:///video.mp4");
         QTest::newRow("mov")  << QByteArray("\x00\x00\x00\x14" "ftypqt  ", 12)
@@ -37,6 +38,7 @@ private slots:
         QFETCH(QByteArray, head);
         QFETCH(int, container);
         QFETCH(QString, hint);
+
         const VideoSniff::Container c = VideoSniff::container(head.left(VideoSniff::kHeadBytes));
         QCOMPARE(int(c), container);
         QCOMPARE(VideoSniff::formatHint(c), hint);
@@ -44,6 +46,7 @@ private slots:
 
     void playlistsAndEverythingElseAreRefused_data() {
         QTest::addColumn<QByteArray>("head");
+
         QTest::newRow("m3u")       << QByteArray("#EXTM3U\n#EXT-X-VERSION:3\nhttp://x/a.ts\n");
         QTest::newRow("ffconcat")  << QByteArray("ffconcat version 1.0\nfile '/etc/passwd'\n");
         QTest::newRow("hls in mp4 name") << QByteArray("#EXTM3U\n");
@@ -58,6 +61,7 @@ private slots:
     }
     void playlistsAndEverythingElseAreRefused() {
         QFETCH(QByteArray, head);
+
         const VideoSniff::Container c = VideoSniff::container(head.left(VideoSniff::kHeadBytes));
         QCOMPARE(int(c), int(VideoSniff::Container::Unknown));
         QVERIFY(VideoSniff::formatHint(c).isEmpty());

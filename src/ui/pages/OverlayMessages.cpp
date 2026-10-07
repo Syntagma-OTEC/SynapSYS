@@ -23,6 +23,7 @@ void synapsys::ui::askToConfirm(QWidget* over, const QString& title, const QStri
     auto* box = new QMessageBox(QMessageBox::Question, title, body, QMessageBox::Yes | QMessageBox::No);
     box->setDefaultButton(QMessageBox::No);
     box->setEscapeButton(QMessageBox::No);
+
     // A message box finishes with the button it was answered with.
     QObject::connect(box, &QDialog::finished, over, [onYes = std::move(onYes)](int answer) {
         if (answer == QMessageBox::Yes) onYes();
@@ -37,6 +38,7 @@ void synapsys::ui::askForText(QWidget* over, const QString& title, const QString
     dialog->setLabelText(label);
     plainLabels(dialog);
     dialog->setTextValue(initial);
+
     QObject::connect(dialog, &QInputDialog::textValueSelected, over, [onOk = std::move(onOk)](const QString& text) {
         onOk(text);
     });
@@ -51,6 +53,7 @@ void synapsys::ui::askForItem(QWidget* over, const QString& title, const QString
     plainLabels(dialog);
     dialog->setComboBoxItems(items);
     dialog->setComboBoxEditable(false);
+
     // By the place chosen, not by its text: two choices can read the same,
     // and the text would always find the first of them.
     QObject::connect(dialog, &QDialog::accepted, over, [dialog, count = items.size(), onChosen = std::move(onChosen)] {

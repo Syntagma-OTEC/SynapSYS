@@ -1,17 +1,11 @@
 /**
  * @file VideoPlayerDialog.h
- * @brief Plays a video from a message, once somebody asks it to.
+ * @brief A window playing a video: one from a message, or one popped out of a channel's viewer.
  * @author SashexSRB
  *
- * Nothing decodes a received video until its poster is clicked: then it is
- * fetched if it is not here yet, and played in this window, straight from the
- * sealed file through a SealedFileReader, so nothing decrypted touches the
- * disk. What decodes it is Qt Multimedia's FFmpeg backend, which is why it
- * waits to be asked.
- *
- * Full screen moves the picture into a window of its own, with no parent:
- * window managers make a dialog of the main window's nothing but a dialog,
- * and some will not let one fill the screen.
+ * What plays is a VideoPlayer (elements/Attachments/VideoPlayer.h); this is
+ * only the window around it. A player popped out of a viewer comes in here
+ * playing, and can go back the same way.
  */
 
 #pragma once
@@ -19,16 +13,9 @@
 #include "src/utils/MessageMarkup.h"
 
 #include <QDialog>
+#include <QPointer>
 
-class QAudioOutput;
-class QIODevice;
-class QLabel;
-class QMediaPlayer;
-class QProgressBar;
-class QPushButton;
-class QSlider;
-class QStackedWidget;
-class QVideoWidget;
+class VideoPlayer;
 
 /**
  * @class VideoPlayerDialog
@@ -47,11 +34,24 @@ public:
     VideoPlayerDialog(const synapsys::utils::MessageMarkup::FileAttachment& video,
                       const synapsys::utils::MessageMarkup::Attachment& poster, bool dm, QWidget* parent = nullptr);
 
-    /** @brief Stops playing before the reader goes. */
+    /**
+     * @brief Opens a window around a player that is already playing, taking it over.
+     * @param player The player; this window owns it from now on.
+     * @param title What the window is called.
+     * @param parent Parent widget.
+     */
+    VideoPlayerDialog(VideoPlayer* player, const QString& title, QWidget* parent = nullptr);
+
     ~VideoPlayerDialog() override;
 
     /**
-     * @brief Stops and closes every player still open.
+     * @brief Gives its player back, still playing, and closes.
+     * @return The player, with no parent; null if it has none any more.
+     */
+    VideoPlayer* takePlayer();
+
+    /**
+     * @brief Stops every player, and closes every window playing one.
      *
      * For the end of a login: what they play belongs to it, and the files
      * they read from are about to be cleared.
@@ -62,52 +62,9 @@ protected:
     /** @brief Space plays and pauses, the arrows seek, F toggles full screen. */
     void keyPressEvent(QKeyEvent* event) override;
 
-    /** @brief The same keys in full screen, and a double click on the picture toggling it. */
-    bool eventFilter(QObject* watched, QEvent* event) override;
-
 private:
-    /** @brief Starts playing once the file is here, or shows how far it has got. */
-    void refresh();
+    /** @brief Puts the player in the window, sized for its video. */
+    void adopt(VideoPlayer* player);
 
-    /** @brief Hands the sealed file to the player and starts it. */
-    void start();
-
-    /** @brief Shows why it cannot play; saving it stays possible. */
-    void fail(const QString& why);
-
-    /** @brief Re-reads the position line. */
-    void updateTime();
-
-    /** @brief Moves the picture into a full-screen window of its own, or back. */
-    void toggleFullScreen();
-
-    /**
-     * @brief Acts on a key, wherever it was pressed.
-     * @param key The key.
-     * @return Whether it meant something.
-     */
-    bool handleKey(int key);
-
-    synapsys::utils::MessageMarkup::FileAttachment video_;
-    synapsys::utils::MessageMarkup::Attachment poster_;
-    bool dm_;
-    bool started_ = false;
-
-    QMediaPlayer*   player_ = nullptr;
-    QAudioOutput*   audio_ = nullptr;
-    QIODevice*      reader_ = nullptr;
-    QStackedWidget* pages_ = nullptr;
-    QLabel*         waitPicture_ = nullptr;
-    QLabel*         waitText_ = nullptr;
-    QProgressBar*   waitBar_ = nullptr;
-    QVideoWidget*   screen_ = nullptr;
-    QPushButton*    play_ = nullptr;
-    QSlider*        position_ = nullptr;
-    QLabel*         time_ = nullptr;
-    QSlider*        volume_ = nullptr;
-    QPushButton*    save_ = nullptr;
-    QPushButton*    fullScreen_ = nullptr;
-
-    /** @brief The window the picture fills the screen in; null while it is in the dialog. */
-    QWidget*        fullWindow_ = nullptr;
+    QPointer<VideoPlayer> player_;
 };

@@ -1,0 +1,1168 @@
+#include "CalendarController.h"
+
+#include "src/controllers/MessageController.h"
+#include "src/controllers/NotificationController.h"
+#include "src/controllers/UiController.h"
+#include "src/model/Card.h"
+#include "src/model/ChannelType.h"
+#include "src/model/Lists.h"
+#include "src/model/Role.h"
+#include "src/network/LocalVault.h"
+#include "src/network/SecureProtocol.h"
+#include "src/network/SocketManager.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/components/elements/Calendar/EventDialog.h"
+#include "src/ui/components/elements/Calendar/EventPanel.h"
+#include "src/ui/components/elements/Cards/CardDialogs.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/DateTimeFormat.h"
+#include "src/utils/IcsExport.h"
+#include "src/utils/NCCrypt.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFileDialog>
+#include <QJsonDocument>
+#include <QLocale>
+#include <QMenu>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTimeZone>
+#include <QTimer>
+
+#include <algorithm>
+#include <optional>
+
+namespace synapsys::controller {
+
+namespace events = synapsys::model::events;
+namespace cards = synapsys::model::cards;
+namespace lists = synapsys::model::lists;
+
+namespace {
+    QString text(const char* key) { return QCoreApplication::translate("CalendarController", key); }
+
+    /** @brief Whose the bar's button is while a calendar is open. */
+    constexpr const char* kOwner = "calendar";
+
+    /** @brief How far ahead reminders are looked for, and how often. */
+    constexpr qint64 kReminderAheadMs = 2ll * 24 * 3600 * 1000;
+    constexpr int kReminderCheckMs = 15 * 60 * 1000;
+    constexpr int kReminderSoonMs = 3000;
+
+    /** @brief The most calendars looked at for reminders at once. */
+    constexpr int kMaxReminderCalendars = 20;
+
+    /** @brief The reminders offered, in minutes before. */
+    constexpr int kReminderChoices[] = { 15, 60, 1440 };
+
+    /** @brief The most people going drawn as circles. */
+    constexpr int kPeopleShown = 8;
+
+    constexpr qint64 kDayMs = 24ll * 3600 * 1000;
+
+    QString occurrenceKey(const QString& eventId, qint64 occurrence) {
+        return eventId + QLatin1Char('|') + QString::number(occurrence);
+    }
+
+    /** @return The zone an event is counted in here: its own, when this device knows it; this device's otherwise. */
+    QTimeZone zoneOf(const events::EventInfo& e) {
+        const QTimeZone zone(e.zone.toUtf8());
+        return zone.isValid() ? zone : QTimeZone::systemTimeZone();
+    }
+
+    /** @return The colour someone's initial sits on: one of the list colours, never grey, the same for them always. */
+    QColor personColour(quint64 userId) {
+        return QColor(lists::colourOf(1 + int(userId % (lists::kColours - 1))));
+    }
+
+    /** @return "17 – 23 October 2026", "28 September – 4 October 2026", "28 December 2026 – 3 January 2027". */
+    QString rangeText(const QDate& first, const QDate& last) {
+        const QLocale locale;
+        if (first == last) return locale.toString(first, QStringLiteral("d MMMM yyyy"));
+        if (first.year() != last.year())
+            return locale.toString(first, QStringLiteral("d MMMM yyyy")) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
+        if (first.month() != last.month())
+            return locale.toString(first, QStringLiteral("d MMMM")) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
+        return QString::number(first.day()) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
+    }
+}
+
+CalendarController::CalendarController(ChatPage* page, UiController* uiController, MessageController* messageController,
+                                       network::SocketManager* socketManager, session::ClientSession* session,
+                                       NotificationController* notifications, ui::IUserPrompts* prompts, QObject* parent)
+    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
+      socketManager_(socketManager), session_(session), notifications_(notifications), prompts_(prompts) {
+    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && notifications_ && prompts_);
+
+    panel_ = new EventPanel(page_);
+    page_->addSidePanel(panel_);
+    anchor_ = QDate::currentDate();
+
+    checkTimer_ = new QTimer(this);
+    checkTimer_->setInterval(kReminderCheckMs);
+    checkSoon_ = new QTimer(this);
+    checkSoon_->setSingleShot(true);
+    checkSoon_->setInterval(kReminderSoonMs);
+}
+
+bool CalendarController::calendarOpen() const {
+    const quint64 channel = session_->currentChannelId();
+    return page_ && session_->currentDmPeerId().isEmpty() && channel != 0 && session_->threadParent(channel) == 0
+        && session_->channelType(channel) == model::ChannelType::Calendar;
+}
+
+void CalendarController::connectSignals() {
+    CalendarView* view = page_->calendarView();
+    ChannelBar* bar = page_->channelBar();
+
+    // After the channel is open and its bar says so.
+    auto later = [this] { QMetaObject::invokeMethod(this, &CalendarController::placeChanged, Qt::QueuedConnection); };
+    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
+    connect(session_, &session::ClientSession::permissionsChanged, this, later);
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        channel_.clear();
+        asked_.clear();
+        events_.clear();
+        counts_.clear();
+        mine_.clear();
+        open_ = Open();
+        for (QTimer* t : std::as_const(timers_)) t->deleteLater();
+        timers_.clear();
+        told_.clear();
+        remindersAsked_.clear();
+        checkTimer_->stop();
+        checkSoon_->stop();
+        if (answersDialog_) answersDialog_->close();
+        if (page_ && page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+    });
+
+    // Reminders: soon after the server says what this account may do, and every so often after.
+    connect(session_, &session::ClientSession::permissionsChanged, this, [this] {
+        if (!checkTimer_->isActive()) {
+            checkTimer_->start();
+            QTimer::singleShot(0, this, &CalendarController::checkReminders);
+        }
+    });
+    connect(checkTimer_, &QTimer::timeout, this, &CalendarController::checkReminders);
+    connect(checkSoon_, &QTimer::timeout, this, &CalendarController::checkReminders);
+
+    // The bar: the views, stepping through them, and "New event".
+    connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
+        if (!calendarOpen()) return;
+
+        mode_ = static_cast<CalendarView::Mode>(std::clamp(index, 0, 2));
+        modes_.insert(channel_, index);
+        page_->calendarView()->setMode(mode_);
+        refreshBar();
+        requestSpan();
+    });
+    auto step = [this](int direction) {
+        if (!calendarOpen()) return;
+
+        if (direction == 0) anchor_ = QDate::currentDate();
+        else if (mode_ == CalendarView::Mode::Month) anchor_ = QDate(anchor_.year(), anchor_.month(), 1).addMonths(direction);
+        else if (mode_ == CalendarView::Mode::Week) anchor_ = anchor_.addDays(7 * direction);
+        else anchor_ = anchor_.addDays(direction * (CalendarView::span(mode_, anchor_).first.daysTo(CalendarView::span(mode_, anchor_).second) + 1));
+        refreshBar();
+        requestSpan();
+    };
+    connect(bar, &ChannelBar::navigatePrevious, this, [step] { step(-1); });
+    connect(bar, &ChannelBar::navigateNext, this, [step] { step(1); });
+    connect(bar, &ChannelBar::navigateToday, this, [step] { step(0); });
+    connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
+        if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+
+        // Today, if it is shown; the first day of what is shown otherwise.
+        const auto [first, last] = CalendarView::span(mode_, anchor_);
+        const QDate today = QDate::currentDate();
+        newEvent(today >= first && today <= last ? today : (mode_ == CalendarView::Mode::Month ? QDate(anchor_.year(), anchor_.month(), 1) : first));
+    });
+
+    // The view.
+    connect(view, &CalendarView::occurrenceActivated, this, &CalendarController::openOccurrence);
+    connect(view, &CalendarView::dayActivated, this, [this](const QDate& day) {
+        if (calendarOpen() && session_->canIn(channel_.toULongLong(), model::CreateEvents)) newEvent(day);
+    });
+    connect(view, &CalendarView::dayMoreRequested, this, [this, bar](const QDate& day) {
+        if (!calendarOpen()) return;
+
+        // That day's week, where all of it shows.
+        mode_ = CalendarView::Mode::Week;
+        modes_.insert(channel_, int(mode_));
+        anchor_ = day;
+        bar->setTabs({ text("tab.calendarMonth"), text("tab.calendarWeek"), text("tab.calendarAgenda") }, int(mode_));
+        page_->calendarView()->setMode(mode_);
+        refreshBar();
+        requestSpan();
+    });
+
+    // The open occurrence's panel.
+    connect(panel_, &EventPanel::closeRequested, this, [this] { openOccurrence(QString(), 0); });
+    connect(panel_, &EventPanel::rsvpRequested, this, [this](const QString& status) { answer(status, false); });
+    connect(panel_, &EventPanel::changeAnswersRequested, this, [this] { answer(open_.mine, true); });
+    connect(panel_, &EventPanel::reminderRequested, this, &CalendarController::pickReminder);
+    connect(panel_, &EventPanel::exportRequested, this, &CalendarController::exportOpen);
+    connect(panel_, &EventPanel::answersRequested, this, &CalendarController::readAnswers);
+    connect(panel_, &EventPanel::editRequested, this, &CalendarController::editOpen);
+    connect(panel_, &EventPanel::deleteRequested, this, &CalendarController::deleteOpen);
+
+    // A picture fetched for someone going: the panel drawn again.
+    if (UsersTreeModel* users = uiController_->getUsersTreeModel()) {
+        connect(users, &QStandardItemModel::dataChanged, this, [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+            if (!open_.eventId.isEmpty() && (roles.isEmpty() || roles.contains(UsersTreeModel::AvatarBase64Role))) refreshPanel();
+        });
+    }
+
+    connect(messageController_, &MessageController::eventFrame, this, &CalendarController::handleFrame);
+    connect(socketManager_, &network::SocketManager::reconnected, this, [this] {
+        if (calendarOpen()) requestSpan();
+        if (calendarOpen() && !open_.eventId.isEmpty())
+            send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", open_.eventId}, {"occurrence", open_.occurrence} });
+        checkReminders();
+    });
+}
+
+// --- Where the reader is ---------------------------------------------------------
+
+void CalendarController::placeChanged() {
+    if (!page_) return;
+    ChannelBar* bar = page_->channelBar();
+    QPushButton* action = bar->actionButton();
+
+    if (!calendarOpen()) {
+        if (action->property("owner").toString() == QLatin1String(kOwner)) {
+            action->hide();
+            action->setProperty("owner", QVariant());
+        }
+        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        channel_.clear();
+        asked_.clear();
+        open_ = Open();
+        return;
+    }
+
+    const quint64 channel = session_->currentChannelId();
+    action->setProperty("owner", QString::fromLatin1(kOwner));
+    action->setText(text("button.calendarNewEvent"));
+    action->setVisible(session_->canIn(channel, model::CreateEvents));
+
+    const QString id = QString::number(channel);
+    mode_ = static_cast<CalendarView::Mode>(std::clamp(modes_.value(id, 0), 0, 2));
+    bar->setTabs({ text("tab.calendarMonth"), text("tab.calendarWeek"), text("tab.calendarAgenda") }, int(mode_));
+    page_->calendarView()->setMode(mode_);
+
+    if (id == channel_) {
+        // Only what may be done here changed.
+        refreshBar();
+        refreshView();
+        refreshPanel();
+        return;
+    }
+
+    // Another calendar: from today, nothing open.
+    channel_ = id;
+    anchor_ = QDate::currentDate();
+    events_.clear();
+    counts_.clear();
+    mine_.clear();
+    openOccurrence(QString(), 0);
+    page_->calendarView()->setOccurrences({}, anchor_);
+    refreshBar();
+    requestSpan();
+}
+
+void CalendarController::refreshBar() {
+    if (!page_ || !calendarOpen()) return;
+    page_->channelBar()->setNavigator(spanText());
+}
+
+QString CalendarController::spanText() const {
+    const auto [first, last] = CalendarView::span(mode_, anchor_);
+    if (mode_ == CalendarView::Mode::Month) {
+        const QLocale locale;
+        return locale.standaloneMonthName(anchor_.month()) + QLatin1Char(' ') + QString::number(anchor_.year());
+    }
+    return rangeText(first, last);
+}
+
+QPair<qint64, qint64> CalendarController::spanMs() const {
+    // A day more each side: a day-long event made where the day starts sooner or later still shows on its day.
+    const auto [first, last] = CalendarView::span(mode_, anchor_);
+    const qint64 from = QDateTime(first.addDays(-1), QTime(0, 0)).toMSecsSinceEpoch();
+    const qint64 to = QDateTime(last.addDays(2), QTime(0, 0)).toMSecsSinceEpoch();
+    return { std::max<qint64>(0, from), to };
+}
+
+void CalendarController::requestSpan() {
+    if (channel_.isEmpty() || !socketManager_->isConnected()) return;
+
+    const auto [from, to] = spanMs();
+    asked_ = channel_ + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to);
+    send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", channel_}, {"from", from}, {"to", to} });
+}
+
+// --- What the server says ------------------------------------------------------------
+
+void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
+    if (!page_) return;
+    const bool ok = obj["status"].toString() == QLatin1String("success");
+    const QString error = ok ? QString() : messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
+
+    switch (magic) {
+        case MAGIC_EVENT_LIST_RESPONSE: {
+            const QString answered = obj["channelId"].toString() + QLatin1Char('|') + QString::number(obj["from"].toInteger())
+                                   + QLatin1Char('|') + QString::number(obj["to"].toInteger());
+            if (ok && remindersAsked_.remove(answered)) scheduleReminders(obj);
+            if (ok && answered == asked_) showSpan(obj);
+            if (!ok && obj["channelId"].toString() == channel_ && calendarOpen()) page_->calendarView()->showMessage(error);
+            break;
+        }
+
+        case MAGIC_EVENT_GET_RESPONSE: {
+            const QJsonObject event = obj["event"].toObject();
+            if (!ok) {
+                if (obj["eventId"].toString() != open_.eventId) break;
+                // Gone, or no longer to be seen: the panel goes with it.
+                openOccurrence(QString(), 0);
+                prompts_->warn(text("messageBox.calendarFailed.title"), error);
+                break;
+            }
+
+            const events::EventInfo info = events::EventInfo::fromJson(event);
+            const QString id = QString::number(info.id);
+            if (id != open_.eventId || obj["occurrence"].toInteger() != open_.occurrence) break;
+            if (QString::number(info.channelId) != channel_) break;
+
+            Event& known = events_[id];
+            known.info = info;
+            known.title = unseal(info.title);
+            open_.loaded = true;
+            open_.content = obj["content"].toString();
+            open_.going.clear();
+            for (const QJsonValue& v : obj["going"].toArray()) open_.going.append(v.toString());
+
+            const QJsonObject counts = obj["counts"].toObject();
+            open_.counts[0] = counts["going"].toInt();
+            open_.counts[1] = counts["maybe"].toInt();
+            open_.counts[2] = counts["cant"].toInt();
+
+            const QJsonObject mine = obj["mine"].toObject();
+            open_.mine = mine["status"].toString();
+            open_.myAnswers = mine["answers"].toArray();
+            open_.mayReadAnswers = obj["mayReadAnswers"].toBool();
+
+            // What the views show of it follows what is known now.
+            const QString key = occurrenceKey(id, open_.occurrence);
+            counts_.insert(key, { open_.counts[0], open_.counts[1], open_.counts[2] });
+            if (open_.mine.isEmpty()) mine_.remove(key);
+            else mine_.insert(key, open_.mine);
+            refreshView();
+            refreshPanel();
+            break;
+        }
+
+        case MAGIC_EVENT_CREATE_RESPONSE:
+        case MAGIC_EVENT_EDIT_RESPONSE:
+        case MAGIC_EVENT_DELETE_RESPONSE:
+            if (!ok) prompts_->warn(text("messageBox.calendarFailed.title"), error);
+            break;
+
+        case MAGIC_EVENT_RSVP_RESPONSE:
+            if (!ok) {
+                prompts_->warn(text("messageBox.calendarFailed.title"), error);
+                break;
+            }
+            // This account's answers, as now kept.
+            if (obj["eventId"].toString() == open_.eventId && obj["occurrence"].toInteger() == open_.occurrence)
+                send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", open_.eventId}, {"occurrence", open_.occurrence} });
+            break;
+
+        case MAGIC_EVENT_ANSWERS_RESPONSE: {
+            if (!answersDialog_) break;
+            if (!ok) {
+                prompts_->warn(text("messageBox.calendarFailed.title"), error);
+                break;
+            }
+
+            if (obj["eventId"].toString() != open_.eventId || obj["occurrence"].toInteger() != open_.occurrence
+                || obj["offset"].toInt() != answersOffset_)
+                break;
+
+            UiMessageModel* names = uiController_->getMessageModel();
+            QVector<FormAnswersDialog::Response> rows;
+            const QJsonArray responses = obj["responses"].toArray();
+            for (const QJsonValue& v : responses) {
+                const QJsonObject r = v.toObject();
+                QJsonArray opened;
+                for (const QJsonValue& a : r["answers"].toArray()) {
+                    QJsonObject answer = a.toObject();
+                    if (answer.contains(QStringLiteral("text"))) answer[QStringLiteral("text")] = unseal(answer["text"].toString());
+                    opened.append(answer);
+                }
+
+                // Who, and what they said beside when.
+                const QString name = nameOf(r["userId"].toString().toULongLong());
+                const QDateTime at = QDateTime::fromMSecsSinceEpoch(r["at"].toInteger());
+                const QString status = r["status"].toString();
+                const char* key = status == QLatin1String("going") ? "label.calendarSaidGoing"
+                                : status == QLatin1String("maybe") ? "label.calendarSaidMaybe" : "label.calendarSaidCant";
+                rows.append({ name, names->avatarForName(name),
+                              text(key) + QStringLiteral(" · ") + DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
+            }
+
+            answersOffset_ += int(responses.size());
+            answersMore_ = answersOffset_ < obj["total"].toInt();
+            answersDialog_->addResponses(rows, obj["total"].toInt());
+            break;
+        }
+
+        case MAGIC_EVENT_UPDATE:
+            applyUpdate(obj);
+            break;
+        default:
+            break;
+    }
+}
+
+void CalendarController::showSpan(const QJsonObject& answer) {
+    if (!calendarOpen() || answer["channelId"].toString() != channel_) return;
+
+    // The open event stays known while its panel shows, wherever the view has moved.
+    const std::optional<Event> open = events_.contains(open_.eventId) ? std::optional<Event>(events_.value(open_.eventId)) : std::nullopt;
+    events_.clear();
+    counts_.clear();
+    mine_.clear();
+    if (open) events_.insert(open_.eventId, *open);
+
+    for (const QJsonValue& v : answer["events"].toArray()) {
+        const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
+        if (info.id == 0 || QString::number(info.channelId) != channel_ || info.endMs < info.startMs) continue;
+        events_.insert(QString::number(info.id), Event{ info, unseal(info.title) });
+    }
+
+    for (const QJsonValue& v : answer["rsvps"].toArray()) {
+        const QJsonObject c = v.toObject();
+        counts_.insert(occurrenceKey(c["eventId"].toString(), c["occurrence"].toInteger()),
+                       { c["going"].toInt(), c["maybe"].toInt(), c["cant"].toInt() });
+    }
+
+    for (const QJsonValue& v : answer["mine"].toArray()) {
+        const QJsonObject m = v.toObject();
+        mine_.insert(occurrenceKey(m["eventId"].toString(), m["occurrence"].toInteger()), m["status"].toString());
+    }
+
+    refreshView();
+}
+
+void CalendarController::applyUpdate(const QJsonObject& update) {
+    const QString channelId = update["channelId"].toString();
+    const QString change = update["change"].toString();
+    const bool here = calendarOpen() && channelId == channel_;
+
+    if (change == QLatin1String("event")) {
+        const events::EventInfo info = events::EventInfo::fromJson(update["event"].toObject());
+        const QString id = QString::number(info.id);
+        if (info.id == 0 || QString::number(info.channelId) != channelId) return;
+
+        // Its reminders follow its new times.
+        if (reminderFor(id) >= 0) {
+            dropTimers(channelId, id);
+            checkRemindersSoon();
+        }
+        if (!here) return;
+
+        events_.insert(id, Event{ info, unseal(info.title) });
+        refreshView();
+        if (id != open_.eventId) return;
+
+        // Open: its words may have changed too; an occurrence no longer there closes.
+        if (!events::isOccurrence(info, open_.occurrence)) {
+            openOccurrence(QString(), 0);
+            return;
+        }
+        send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", id}, {"occurrence", open_.occurrence} });
+        return;
+    }
+
+    if (change == QLatin1String("deleted")) {
+        const QString id = update["eventId"].toString();
+        dropTimers(channelId, id);
+        setReminder(channelId, id, -1);
+        if (!here) return;
+
+        events_.remove(id);
+        if (id == open_.eventId) openOccurrence(QString(), 0);
+        refreshView();
+        return;
+    }
+
+    if (change == QLatin1String("rsvp") && here) {
+        const QString id = update["eventId"].toString();
+        const qint64 occurrence = update["occurrence"].toInteger();
+        const QString key = occurrenceKey(id, occurrence);
+        const QString status = update["status"].toString();
+        const QString userId = update["userId"].toString();
+        counts_.insert(key, { update["going"].toInt(), update["maybe"].toInt(), update["cant"].toInt() });
+        if (userId == QString::number(session_->user().userId())) {
+            if (status.isEmpty()) mine_.remove(key);
+            else mine_.insert(key, status);
+        }
+
+        // The open one: its counts, and who is going, without asking again.
+        if (id == open_.eventId && occurrence == open_.occurrence) {
+            open_.counts[0] = update["going"].toInt();
+            open_.counts[1] = update["maybe"].toInt();
+            open_.counts[2] = update["cant"].toInt();
+            open_.going.removeAll(userId);
+            if (status == QLatin1String("going") && open_.going.size() < events::kMaxNamed) open_.going.append(userId);
+            if (userId == QString::number(session_->user().userId())) open_.mine = status;
+            refreshPanel();
+        }
+        refreshView();
+    }
+}
+
+// --- Drawing ----------------------------------------------------------------------
+
+CalendarView::Occurrence CalendarController::occurrenceOf(const Event& e, qint64 start) const {
+    CalendarView::Occurrence o;
+    o.eventId = QString::number(e.info.id);
+    o.start = start;
+    o.end = start + std::max<qint64>(0, e.info.endMs - e.info.startMs);
+    o.allDay = e.info.allDay;
+    o.title = e.title;
+    o.colour = QColor(lists::colourOf(e.info.colour));
+
+    // A day-long one on its days where it was made; anything else on the days it covers here.
+    const QTimeZone zone = e.info.allDay ? zoneOf(e.info) : QTimeZone::systemTimeZone();
+    o.firstDay = QDateTime::fromMSecsSinceEpoch(o.start, zone).date();
+    o.lastDay = o.end > o.start ? QDateTime::fromMSecsSinceEpoch(o.end - 1, zone).date() : o.firstDay;
+
+    const QString key = occurrenceKey(o.eventId, start);
+    o.going = counts_.value(key).value(0);
+    o.mine = mine_.value(key);
+    return o;
+}
+
+void CalendarController::refreshView() {
+    if (!page_ || !calendarOpen()) return;
+
+    const auto [from, to] = spanMs();
+    QVector<CalendarView::Occurrence> items;
+    for (const Event& e : std::as_const(events_))
+        for (qint64 start : events::occurrences(e.info, from, to))
+            items.append(occurrenceOf(e, start));
+
+    CalendarView* view = page_->calendarView();
+    view->setOccurrences(items, anchor_);
+    view->setSelected(open_.eventId, open_.occurrence);
+    view->showMessage(QString());
+}
+
+void CalendarController::openOccurrence(const QString& eventId, qint64 occurrence) {
+    if (!page_) return;
+
+    if (eventId.isEmpty() || !calendarOpen()) {
+        open_ = Open();
+        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        page_->calendarView()->setSelected(QString(), 0);
+        return;
+    }
+
+    // What the views know now; the rest once the server says.
+    if (eventId != open_.eventId || occurrence != open_.occurrence) {
+        open_ = Open();
+        open_.eventId = eventId;
+        open_.occurrence = occurrence;
+        const QVector<int> counts = counts_.value(occurrenceKey(eventId, occurrence));
+        for (int i = 0; i < 3; ++i) open_.counts[i] = counts.value(i);
+        open_.mine = mine_.value(occurrenceKey(eventId, occurrence));
+    }
+    page_->calendarView()->setSelected(eventId, occurrence);
+    refreshPanel();
+    page_->setSidePanel(panel_);
+    send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence} });
+}
+
+void CalendarController::refreshPanel() {
+    if (!page_ || !calendarOpen() || open_.eventId.isEmpty()) return;
+    const auto it = events_.constFind(open_.eventId);
+    if (it == events_.constEnd()) return;
+
+    const Event& e = *it;
+    const quint64 channel = channel_.toULongLong();
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const events::EventText words = open_.loaded ? events::EventText::fromJson(
+        QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object()) : events::EventText{};
+
+    EventPanel::Data d;
+    d.when = whenText(e.info, open_.occurrence).toUpper();
+    d.title = e.title;
+    d.loading = !open_.loaded;
+    d.description = words.description;
+
+    // By whom, where, and how often.
+    QStringList byline{ text("label.calendarBy").arg(nameOf(e.info.organizerId)) };
+    if (e.info.placeChannelId != 0) {
+        const QString place = uiController_->getMessageModel()->nameForChannelId(e.info.placeChannelId);
+        if (!place.isEmpty()) byline << text("label.calendarIn").arg(place);
+    }
+    if (!words.place.isEmpty()) byline << text("label.calendarAt").arg(words.place);
+    switch (e.info.repeat) {
+        case events::Repeat::Daily:    byline << text("label.calendarRepeatsDaily"); break;
+        case events::Repeat::Weekly:   byline << text("label.calendarRepeatsWeekly"); break;
+        case events::Repeat::Biweekly: byline << text("label.calendarRepeatsBiweekly"); break;
+        case events::Repeat::Monthly:  byline << text("label.calendarRepeatsMonthly"); break;
+        case events::Repeat::None:     break;
+    }
+    d.byline = byline.join(QStringLiteral(" · "));
+
+    d.going = open_.counts[0];
+    d.maybe = open_.counts[1];
+    d.cant = open_.counts[2];
+    d.mine = open_.mine;
+    d.mayAnswer = session_->canIn(channel, model::SendMessages) && open_.loaded;
+
+    // What it asks, as this account answered it.
+    bool specOk = false;
+    const cards::FormSpec spec = cards::FormSpec::fromJson(e.info.spec, &specOk);
+    d.asks = specOk && !spec.questions.isEmpty();
+    for (int q = 0; d.asks && q < spec.questions.size(); ++q) {
+        const QString label = q < words.questions.questions.size() ? words.questions.questions[q].label : QString();
+        QString said;
+        for (const QJsonValue& v : std::as_const(open_.myAnswers)) {
+            const QJsonObject a = v.toObject();
+            if (a["q"].toInt(-1) != q) continue;
+
+            if (a.contains(QStringLiteral("text"))) said = unseal(a["text"].toString());
+            else if (a.contains(QStringLiteral("picks"))) {
+                QStringList picked;
+                const QStringList choices = q < words.questions.questions.size() ? words.questions.questions[q].choices : QStringList();
+                for (const QJsonValue& p : a["picks"].toArray()) picked << choices.value(p.toInt(-1));
+                picked.removeAll(QString());
+                said = picked.join(QStringLiteral(", "));
+            } else if (a.contains(QStringLiteral("number"))) said = QLocale().toString(a["number"].toDouble());
+            else if (a.contains(QStringLiteral("date")))
+                said = QLocale().toString(QDate::fromString(a["date"].toString(), Qt::ISODate), QLocale::LongFormat);
+            else if (a.contains(QStringLiteral("scale"))) said = QString::number(a["scale"].toInt());
+        }
+        d.answers.append({ label, said });
+    }
+
+    // Who is going, the first few as circles.
+    UiMessageModel* names = uiController_->getMessageModel();
+    for (const QString& id : std::as_const(open_.going)) {
+        if (d.people.size() == kPeopleShown) break;
+        const quint64 userId = id.toULongLong();
+        const QString name = nameOf(userId);
+        d.people.append({ name, personColour(userId), names->avatarForName(name) });
+    }
+    d.moreGoing = std::max(0, open_.counts[0] - int(d.people.size()));
+
+    d.reminder = reminderText(reminderFor(open_.eventId));
+    d.mayChange = (e.info.organizerId == me && session_->canIn(channel, model::CreateEvents))
+               || session_->canIn(channel, model::ManageEvents);
+    d.mayReadAnswers = open_.mayReadAnswers;
+    panel_->setData(d);
+}
+
+QString CalendarController::whenText(const events::EventInfo& e, qint64 occurrence) const {
+    const QLocale locale;
+    const QString dayFormat = QStringLiteral("dddd d MMMM");
+    const qint64 end = occurrence + std::max<qint64>(0, e.endMs - e.startMs);
+
+    // A day-long one by its days where it was made.
+    if (e.allDay) {
+        const QTimeZone zone = zoneOf(e);
+        const QDate first = QDateTime::fromMSecsSinceEpoch(occurrence, zone).date();
+        const QDate last = end > occurrence ? QDateTime::fromMSecsSinceEpoch(end - 1, zone).date() : first;
+        const QString allDay = QCoreApplication::translate("CalendarView", "label.calendarAllDay");
+        if (first == last) return locale.toString(first, dayFormat) + QStringLiteral(" · ") + allDay;
+        return locale.toString(first, dayFormat) + QStringLiteral(" – ") + locale.toString(last, dayFormat);
+    }
+
+    // Anything else in this device's time.
+    const QDateTime from = QDateTime::fromMSecsSinceEpoch(occurrence);
+    const QDateTime to = QDateTime::fromMSecsSinceEpoch(end);
+    const QString fromTime = DateTimeFormat::instance().formatTime(from.time());
+    const QString toTime = DateTimeFormat::instance().formatTime(to.time());
+    if (from.date() == to.date() || (to.time() == QTime(0, 0) && from.date().addDays(1) == to.date()))
+        return locale.toString(from.date(), dayFormat) + QStringLiteral(" · ") + fromTime + QStringLiteral("–") + toTime;
+    return locale.toString(from.date(), dayFormat) + QLatin1Char(' ') + fromTime + QStringLiteral(" – ")
+         + locale.toString(to.date(), dayFormat) + QLatin1Char(' ') + toTime;
+}
+
+// --- Answering --------------------------------------------------------------------
+
+void CalendarController::answer(const QString& status, bool askAgain) {
+    if (!calendarOpen() || open_.eventId.isEmpty() || !open_.loaded) return;
+    const auto it = events_.constFind(open_.eventId);
+    if (it == events_.constEnd() || !session_->canIn(channel_.toULongLong(), model::SendMessages)) return;
+
+    const QString eventId = open_.eventId;
+    const qint64 occurrence = open_.occurrence;
+    QJsonObject request{ {"eventId", eventId}, {"occurrence", occurrence}, {"status", status} };
+
+    // Not going, or taking it back: nothing to ask.
+    const bool coming = status == QLatin1String("going") || status == QLatin1String("maybe");
+    bool specOk = false;
+    const cards::FormSpec spec = cards::FormSpec::fromJson(it->info.spec, &specOk);
+    if (!coming || !specOk || spec.questions.isEmpty()) {
+        send(MAGIC_EVENT_RSVP, request);
+        return;
+    }
+
+    // Going after maybe, or the other way: what was answered stands.
+    const bool answered = open_.mine == QLatin1String("going") || open_.mine == QLatin1String("maybe");
+    if (answered && !askAgain) {
+        request["answers"] = open_.myAnswers;
+        send(MAGIC_EVENT_RSVP, request);
+        return;
+    }
+
+    // What it asks, first: written answers opened to change, and sealed again to send.
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    cards::FormText form = words.questions;
+    form.title = it->title;
+    form.description.clear();
+    QJsonArray given;
+    for (const QJsonValue& v : std::as_const(open_.myAnswers)) {
+        QJsonObject a = v.toObject();
+        if (a.contains(QStringLiteral("text"))) a[QStringLiteral("text")] = unseal(a["text"].toString());
+        given.append(a);
+    }
+
+    auto* dialog = new FormFillDialog(form, spec, given);
+    const QString channelId = channel_;
+    connect(dialog, &QDialog::accepted, this, [this, dialog, request, channelId]() mutable {
+        QJsonArray answers;
+        for (const QJsonValue& v : dialog->answers()) {
+            QJsonObject a = v.toObject();
+            if (a.contains(QStringLiteral("text"))) {
+                const QString sealed = seal(a["text"].toString(), channelId);
+                if (sealed.isEmpty()) return;
+                a[QStringLiteral("text")] = sealed;
+            }
+            answers.append(a);
+        }
+        request["answers"] = answers;
+        send(MAGIC_EVENT_RSVP, request);
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void CalendarController::readAnswers() {
+    if (!calendarOpen() || open_.eventId.isEmpty() || !open_.loaded || !open_.mayReadAnswers) return;
+    const auto it = events_.constFind(open_.eventId);
+    if (it == events_.constEnd()) return;
+
+    bool specOk = false;
+    const cards::FormSpec spec = cards::FormSpec::fromJson(it->info.spec, &specOk);
+    if (!specOk || spec.questions.isEmpty()) return;
+
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    cards::FormText form = words.questions;
+    form.title = it->title;
+    form.description.clear();
+
+    if (answersDialog_) answersDialog_->close();
+    auto* dialog = new FormAnswersDialog(form, spec);
+    answersDialog_ = dialog;
+    answersOffset_ = 0;
+    answersMore_ = false;
+    const QString eventId = open_.eventId;
+    const qint64 occurrence = open_.occurrence;
+    connect(dialog, &FormAnswersDialog::moreWanted, this, [this, eventId, occurrence] {
+        if (!answersMore_ || eventId != open_.eventId || occurrence != open_.occurrence) return;
+        answersMore_ = false;   // until this page is here
+        send(MAGIC_EVENT_ANSWERS, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence}, {"offset", answersOffset_} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+    send(MAGIC_EVENT_ANSWERS, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence}, {"offset", 0} });
+}
+
+// --- Writing events ----------------------------------------------------------------
+
+namespace {
+    /** @brief Fills a request with an event as written: sealed words, times as instants, and the rest. */
+    bool fillRequest(QJsonObject& request, const EventDialog::Values& v, const QString& zoneId,
+                     const std::function<QString(const QString&)>& seal) {
+        events::EventText words;
+        words.description = v.description;
+        words.place = v.place;
+        words.questions = v.questions;
+        words.questions.title.clear();
+        words.questions.description.clear();
+
+        const QString title = seal(v.title);
+        const QString content = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
+        if (title.isEmpty() || content.isEmpty()) return false;
+        if (title.size() > events::kMaxSealedTitle || content.size() > events::kMaxSealedContent) return false;
+
+        // A day-long one from midnight to midnight where it is made; anything else as the instants written.
+        const QTimeZone zone(zoneId.toUtf8());
+        const qint64 start = v.allDay ? QDateTime(v.start.date(), QTime(0, 0), zone).toMSecsSinceEpoch() : v.start.toMSecsSinceEpoch();
+        const qint64 end = v.allDay ? QDateTime(v.end.date(), QTime(0, 0), zone).toMSecsSinceEpoch() : v.end.toMSecsSinceEpoch();
+
+        request["title"] = title;
+        request["content"] = content;
+        request["start"] = start;
+        request["end"] = end;
+        request["allDay"] = v.allDay;
+        request["repeat"] = events::repeatKey(v.repeat);
+        request["zone"] = zoneId;
+        request["colour"] = v.colour;
+        if (v.repeat != events::Repeat::None && v.until.isValid())
+            request["until"] = std::max(start, QDateTime(v.until.addDays(1), QTime(0, 0), zone).toMSecsSinceEpoch() - 1);
+        if (v.placeChannelId != 0) request["placeChannelId"] = QString::number(v.placeChannelId);
+        if (!v.spec.questions.isEmpty()) request["spec"] = v.spec.toJson();
+        return true;
+    }
+}
+
+void CalendarController::newEvent(const QDate& day) {
+    if (!calendarOpen() || !session_->canIn(channel_.toULongLong(), model::CreateEvents)) return;
+
+    // The next whole hour today; seven in the evening on another day; an hour long.
+    EventDialog::Values start;
+    const QDateTime now = QDateTime::currentDateTime();
+    if (day == now.date() && now.time().hour() < 23)
+        start.start = QDateTime(day, QTime(now.time().hour() + 1, 0));
+    else
+        start.start = QDateTime(day, QTime(19, 0));
+    start.end = start.start.addSecs(3600);
+    openNewEvent(channel_, start);
+}
+
+void CalendarController::newEventIn(quint64 channelId, const QString& title, const QDateTime& start, const QDateTime& end) {
+    if (!page_ || session_->channelType(channelId) != model::ChannelType::Calendar || session_->threadParent(channelId) != 0
+        || !session_->canIn(channelId, model::CreateEvents))
+        return;
+
+    EventDialog::Values values;
+    values.title = title.simplified().left(events::kMaxTitleChars);
+    values.start = start;
+    values.end = end;
+    openNewEvent(QString::number(channelId), values);
+}
+
+EventDialog::Choices CalendarController::placeChoices() const {
+    EventDialog::Choices choices;
+    UiMessageModel* names = uiController_->getMessageModel();
+    for (quint64 id : session_->channelIds()) {
+        if (session_->threadParent(id) != 0 || !session_->canIn(id, model::ViewChannel)) continue;
+        const QString name = names->nameForChannelId(id);
+        if (!name.isEmpty()) choices.places.append({ id, name });
+    }
+    return choices;
+}
+
+void CalendarController::openNewEvent(const QString& channelId, const EventDialog::Values& start) {
+    auto* dialog = new EventDialog(placeChoices(), start, false);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
+        QJsonObject request{ {"channelId", channelId} };
+        const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+        if (!fillRequest(request, dialog->values(), events::isZone(zone) ? zone : QStringLiteral("UTC"),
+                         [this, channelId](const QString& plain) { return seal(plain, channelId); })) {
+            prompts_->warn(text("messageBox.calendarFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
+            return;
+        }
+        send(MAGIC_EVENT_CREATE, request);
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void CalendarController::editOpen() {
+    if (!calendarOpen() || open_.eventId.isEmpty() || !open_.loaded) return;
+    const auto it = events_.constFind(open_.eventId);
+    if (it == events_.constEnd()) return;
+
+    // As it is, its times in this device's time; a day-long one on its days.
+    const events::EventInfo info = it->info;
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    const QTimeZone zone = zoneOf(info);
+
+    EventDialog::Values was;
+    was.title = it->title;
+    was.description = words.description;
+    was.place = words.place;
+    was.placeChannelId = info.placeChannelId;
+    was.allDay = info.allDay;
+    if (info.allDay) {
+        was.start = QDateTime(QDateTime::fromMSecsSinceEpoch(info.startMs, zone).date(), QTime(0, 0));
+        was.end = QDateTime(QDateTime::fromMSecsSinceEpoch(std::max(info.startMs, info.endMs - 1), zone).date().addDays(1), QTime(0, 0));
+    } else {
+        was.start = QDateTime::fromMSecsSinceEpoch(info.startMs);
+        was.end = QDateTime::fromMSecsSinceEpoch(info.endMs);
+    }
+    was.repeat = info.repeat;
+    if (info.untilMs > 0) was.until = QDateTime::fromMSecsSinceEpoch(info.untilMs, zone).date();
+    was.colour = info.colour;
+
+    bool specOk = false;
+    was.spec = cards::FormSpec::fromJson(info.spec, &specOk);
+    if (!specOk) was.spec = cards::FormSpec{};
+    was.questions = words.questions;
+
+    auto* dialog = new EventDialog(placeChoices(), was, true);
+    const QString eventId = open_.eventId;
+    const QString channelId = channel_;
+    const QString zoneId = events::isZone(info.zone) ? info.zone : QStringLiteral("UTC");
+    connect(dialog, &QDialog::accepted, this, [this, dialog, eventId, channelId, zoneId] {
+        QJsonObject request{ {"eventId", eventId} };
+        if (!fillRequest(request, dialog->values(), zoneId, [this, channelId](const QString& plain) { return seal(plain, channelId); })) {
+            prompts_->warn(text("messageBox.calendarFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
+            return;
+        }
+
+        send(MAGIC_EVENT_EDIT, request);
+    });
+
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void CalendarController::deleteOpen() {
+    if (!calendarOpen() || open_.eventId.isEmpty()) return;
+    const auto it = events_.constFind(open_.eventId);
+    if (it == events_.constEnd()) return;
+
+    const bool repeats = it->info.repeat != events::Repeat::None;
+    synapsys::ui::askToConfirm(page_->window(), text("dialog.calendarDelete.title"),
+                               text(repeats ? "label.calendarDeleteSeries" : "label.calendarDeleteBody").arg(it->title),
+                               [this, id = open_.eventId] { send(MAGIC_EVENT_DELETE, QJsonObject{ {"eventId", id} }); });
+}
+
+void CalendarController::exportOpen() {
+    if (!calendarOpen() || open_.eventId.isEmpty() || !open_.loaded) return;
+    const auto it = events_.constFind(open_.eventId);
+    if (it == events_.constEnd()) return;
+
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    utils::ics::Event file;
+    file.uid = QStringLiteral("event-%1@synapsys").arg(it->info.id);
+    file.title = it->title;
+    file.description = words.description;
+    file.location = words.place;
+    if (file.location.isEmpty() && it->info.placeChannelId != 0)
+        file.location = uiController_->getMessageModel()->nameForChannelId(it->info.placeChannelId);
+    file.startMs = it->info.startMs;
+    file.endMs = it->info.endMs;
+    file.allDay = it->info.allDay;
+    file.zone = zoneOf(it->info).id();
+    file.repeat = it->info.repeat;
+    file.untilMs = it->info.untilMs;
+
+    // Named after it, where documents go; nothing in its name a file system would mind.
+    QString name = it->title;
+    name.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]")), QStringLiteral("_"));
+    name = name.simplified().left(80);
+    if (name.isEmpty()) name = QStringLiteral("event");
+    const QString start = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(name + QStringLiteral(".ics"));
+    const QString path = QFileDialog::getSaveFileName(page_->window(), text("dialog.calendarExport.title"), start,
+                                                      text("dialog.calendarExport.filter") + QStringLiteral(" (*.ics)"));
+    if (path.isEmpty()) return;
+
+    QSaveFile out(path);
+    if (!out.open(QIODevice::WriteOnly) || out.write(utils::ics::write(file)) < 0 || !out.commit())
+        prompts_->warn(text("messageBox.calendarFailed.title"), text("label.calendarExportFailed").arg(out.errorString()));
+}
+
+// --- Reminders ---------------------------------------------------------------------
+
+QString CalendarController::remindersGroup() const {
+    const QString server = network::LocalVault::serverTag(socketManager_->currentServerIdentityKey());
+    const qint64 userId = session_->user().userId();
+    if (server.isEmpty() || userId == 0) return QString();
+    return QStringLiteral("calendar/reminders/%1/%2").arg(server, QString::number(userId));
+}
+
+int CalendarController::reminderFor(const QString& eventId) const {
+    const QString group = remindersGroup();
+    if (group.isEmpty() || eventId.isEmpty()) return -1;
+
+    // "channelId:minutes", as setReminder() writes it.
+    const QString value = QSettings().value(group + QLatin1Char('/') + eventId).toString();
+    const int minutes = value.section(QLatin1Char(':'), 1, 1).toInt();
+    for (int choice : kReminderChoices)
+        if (choice == minutes) return minutes;
+    return -1;
+}
+
+void CalendarController::setReminder(const QString& channelId, const QString& eventId, int minutes) {
+    const QString group = remindersGroup();
+    if (group.isEmpty() || eventId.isEmpty() || eventId.toULongLong() == 0) return;
+
+    QSettings settings;
+    const QString key = group + QLatin1Char('/') + eventId;
+    if (minutes < 0) settings.remove(key);
+    else settings.setValue(key, channelId + QLatin1Char(':') + QString::number(minutes));
+}
+
+QString CalendarController::reminderText(int minutes) {
+    switch (minutes) {
+        case 15:   return text("label.calendarReminder15");
+        case 60:   return text("label.calendarReminder60");
+        case 1440: return text("label.calendarReminder1440");
+        default:   return text("label.calendarNoReminder");
+    }
+}
+
+void CalendarController::pickReminder(const QPoint& at) {
+    if (!calendarOpen() || open_.eventId.isEmpty() || !page_) return;
+
+    const int now = reminderFor(open_.eventId);
+    QMenu menu(page_);
+    auto choice = [&](int minutes) {
+        QAction* a = menu.addAction(minutes < 0 ? text("action.calendarNoReminder") : reminderText(minutes));
+        a->setCheckable(true);
+        a->setChecked(minutes == now);
+        a->setData(minutes);
+    };
+    choice(-1);
+    for (int minutes : kReminderChoices) choice(minutes);
+
+    // For the event it was opened for: another may be open by the time it closes.
+    const QString channelId = channel_;
+    const QString eventId = open_.eventId;
+    QAction* picked = menu.exec(at);
+    if (!picked || eventId != open_.eventId || channelId != channel_) return;
+
+    setReminder(channelId, eventId, picked->data().toInt());
+    dropTimers(channelId, eventId);
+    refreshPanel();
+    checkRemindersSoon();
+}
+
+void CalendarController::dropTimers(const QString& channelId, const QString& eventId) {
+    const QString prefix = channelId + QLatin1Char('|') + (eventId.isEmpty() ? QString() : eventId + QLatin1Char('|'));
+    for (auto it = timers_.begin(); it != timers_.end();) {
+        if (!it.key().startsWith(prefix)) {
+            ++it;
+            continue;
+        }
+        it.value()->stop();
+        it.value()->deleteLater();
+        it = timers_.erase(it);
+    }
+}
+
+void CalendarController::checkReminders() {
+    const QString group = remindersGroup();
+    if (group.isEmpty() || !socketManager_->isConnected()) return;
+    checkSoon_->stop();
+
+    // Earlier asks unanswered by now are let go, and occurrences long past forgotten.
+    remindersAsked_.clear();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (auto it = told_.begin(); it != told_.end();) {
+        if (it->section(QLatin1Char('|'), 1, 1).toLongLong() < now - kDayMs) it = told_.erase(it);
+        else ++it;
+    }
+
+    // The calendars this account has reminders in, that are still calendars it sees.
+    QSettings settings;
+    settings.beginGroup(group);
+    QSet<QString> channels;
+    const QStringList keys = settings.childKeys();
+    for (const QString& eventId : keys) {
+        const QString channelId = settings.value(eventId).toString().section(QLatin1Char(':'), 0, 0);
+        const quint64 channel = channelId.toULongLong();
+        if (channel == 0 || session_->channelType(channel) != model::ChannelType::Calendar
+            || !session_->canIn(channel, model::ViewChannel))
+            continue;
+        channels.insert(QString::number(channel));
+        if (channels.size() == kMaxReminderCalendars) break;
+    }
+    settings.endGroup();
+
+    const qint64 from = now;
+    const qint64 to = from + kReminderAheadMs + kDayMs;
+    for (const QString& channelId : std::as_const(channels)) {
+        remindersAsked_.insert(channelId + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to));
+        send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", channelId}, {"from", from}, {"to", to} });
+    }
+}
+
+void CalendarController::checkRemindersSoon() {
+    checkSoon_->start();
+}
+
+void CalendarController::scheduleReminders(const QJsonObject& answer) {
+    const QString channelId = answer["channelId"].toString();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    dropTimers(channelId);
+
+    for (const QJsonValue& v : answer["events"].toArray()) {
+        const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
+        const QString eventId = QString::number(info.id);
+        if (info.id == 0 || QString::number(info.channelId) != channelId) continue;
+
+        const int minutes = reminderFor(eventId);
+        if (minutes < 0) continue;
+
+        for (qint64 occurrence : events::occurrences(info, now, now + kReminderAheadMs + kDayMs, 8)) {
+            const QString told = occurrenceKey(eventId, occurrence);
+            if (occurrence <= now || told_.contains(told)) continue;
+
+            // Due now (the client was not running when it was): told at once; otherwise when it is.
+            const qint64 at = occurrence - qint64(minutes) * 60000;
+            if (at - now > kReminderAheadMs) continue;
+            auto* timer = new QTimer(this);
+            timer->setSingleShot(true);
+            timer->setInterval(int(std::max<qint64>(0, at - now)));
+            const QString key = channelId + QLatin1Char('|') + told;
+            connect(timer, &QTimer::timeout, this, [this, key, told, channelId, info, occurrence] {
+                if (QTimer* t = timers_.take(key)) t->deleteLater();
+                if (told_.contains(told) || reminderFor(QString::number(info.id)) < 0) return;
+                told_.insert(told);
+                notifications_->onEventStarting(channelId, unseal(info.title, channelId), whenText(info, occurrence));
+            });
+            timers_.insert(key, timer);
+            timer->start();
+        }
+    }
+}
+
+// --- Helpers ------------------------------------------------------------------------
+
+QString CalendarController::seal(const QString& plain, const QString& channelId) const {
+    if (channelId.isEmpty() || !messageController_->hasChannelKey(channelId)) return {};
+    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+}
+
+QString CalendarController::unseal(const QString& sealed, const QString& channelId) const {
+    // Under the calendar shown, unless another is named.
+    const QString channel = channelId.isEmpty() ? channel_ : channelId;
+    if (sealed.isEmpty()) return {};
+    if (channel.isEmpty() || !messageController_->hasChannelKey(channel)) return text("label.calendarUnreadable");
+    try {
+        return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel)).msgDecrypt(sealed.toStdString()));
+    } catch (const std::exception&) {
+        return text("label.calendarUnreadable");
+    }
+}
+
+QString CalendarController::nameOf(quint64 userId) const {
+    if (userId == 0) return {};
+    const QString name = uiController_->getMessageModel()->nameForUserId(userId);
+    return name.isEmpty() ? text("label.calendarSomeone") : name;
+}
+
+void CalendarController::send(quint32 magic, const QJsonObject& request) {
+    if (!socketManager_->isConnected()) return;
+    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+}
+
+}

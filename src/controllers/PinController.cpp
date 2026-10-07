@@ -6,31 +6,37 @@
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/model/Role.h"
+#include "src/model/SearchText.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/ui/components/elements/Pins/PinsPanel.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/CardText.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTimer>
 #include <QToolButton>
 
 #include <algorithm>
+#include <limits>
 
 namespace synapsys::controller {
 
 namespace {
-    /** @brief As the server names the setting; its default until the server says. */
-    const QString kMaxPins = QStringLiteral("maxPinsPerChannel");
-    constexpr int kDefaultMaxPins = 50;
+    namespace search = synapsys::model::search;
+
     constexpr int kExcerptLength = 200;
+
+    /** @brief The pins' searches count from here, clear of the search panel's, which share the answer. */
+    constexpr int kFirstSearchRequest = 1 << 30;
 }
 
 PinController::PinController(ChatPage* page, UiController* uiController, MessageController* messageController,
@@ -43,6 +49,12 @@ PinController::PinController(ChatPage* page, UiController* uiController, Message
 {
     Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_
              && channelController_ && dmMessages_ && dmConversations_ && prompts_);
+
+    searchRequest_ = kFirstSearchRequest;
+
+    searchRetry_ = new QTimer(this);
+    searchRetry_->setSingleShot(true);
+    connect(searchRetry_, &QTimer::timeout, this, [this] { requestSearch(); });
 }
 
 void PinController::connectSignals() {
@@ -72,26 +84,34 @@ void PinController::connectSignals() {
     connect(messageController_, &MessageController::pinChanged, this,
             [this](const QString& channelId, const QString& messageId, bool pinned, quint64 by, const QDateTime& at) {
         if (channelId != openChannel()) return;
+
         uiController_->getMessageModel()->setPinned(messageId, pinned ? at.toLocalTime() : QDateTime(), by);
-        // An open list follows.
-        if (panel_ && panel_->isVisible()) openPanel();
+
+        // An open list follows, from its first page.
+        if (panel_ && panel_->isVisible()) requestFirstPage();
     });
 
     connect(messageController_, &MessageController::pinsReceived, this,
-            [this](const QString& channelId, const QList<Message>& messages) {
-        if (!panel_ || !panel_->isVisible() || channelId != openChannel()) return;
-        UiMessageModel* model = uiController_->getMessageModel();
-        QVector<PinsPanel::Entry> pins;
-        for (const Message& m : messages) {
-            const QString text = MessageDocument::plainExcerpt(m.content(),
-                [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
-                [model](quint64 id) { return model->nameForChannelId(id); },
-                [model](quint64 id) { return model->nameForRoleId(id); });
-            pins.append({ m.id(), model->nameForUserId(m.userId()), m.timestamp(), text });
+            [this](const QString& channelId, const QList<Message>& messages, bool more, int total, bool first) {
+        if (!panel_ || !panel_->isVisible() || channelId != listing_ || channelId != openChannel()) return;
+
+        // While words are typed, the list is what the search found.
+        if (!panel_->searchText().isEmpty()) return;
+        if (!first && !pageAsked_) return;
+
+        pageAsked_ = false;
+        if (!messages.isEmpty()) {
+            nextAt_ = messages.last().pinnedAt();
+            nextId_ = messages.last().id();
         }
-        panel_->setPins(pins, session_->limit(kMaxPins, kDefaultMaxPins),
-                        session_->canIn(session_->currentChannelId(), model::PinMessages));
+
+        // A cursor that cannot be sent back ends the paging rather than asking for the same page again.
+        const bool canContinue = more && nextAt_.isValid() && !nextId_.isEmpty();
+        if (first) panel_->setPins(entriesFor(messages), total, canContinue,
+                                   session_->canIn(session_->currentChannelId(), model::PinMessages));
+        else       panel_->appendPins(entriesFor(messages), canContinue);
     });
+    connect(messageController_, &MessageController::searchAnswered, this, &PinController::onSearchAnswer);
 
     connect(dmMessages_, &DmMessageController::pinsChanged, this, [this](const QString& peer) {
         if (panel_ && panel_->isVisible() && peer == session_->currentDmPeerId()) showConversationPins();
@@ -104,26 +124,18 @@ void PinController::connectSignals() {
 
 QString PinController::openChannel() const {
     if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() == 0) return {};
+    // Pins are messages; a channel of a kind without them has none.
+    if (!model::holdsMessages(session_->channelType(session_->currentChannelId()))) return {};
     return QString::number(session_->currentChannelId());
 }
 
 void PinController::setPinned(const QString& messageId, bool pin) {
     const QString peer = session_->currentDmPeerId();
     if (!peer.isEmpty()) {
-        // As many as a channel holds; the other side is held to it by its own client.
-        if (pin) {
-            int pinned = 0;
-            for (const Message& m : dmConversations_->timelineFor(peer)) pinned += m.pinned() ? 1 : 0;
-            const int max = session_->limit(kMaxPins, kDefaultMaxPins);
-            if (pinned >= max) {
-                prompts_->warn(QCoreApplication::translate("PinController", "messageBox.pinFailed.title"),
-                               QCoreApplication::translate("MessageController", "messageBox.pinLimit.error").arg(max));
-                return;
-            }
-        }
         dmMessages_->sendDmPin(peer, messageId, pin);
         return;
     }
+
     if (openChannel().isEmpty() || !socketManager_->isConnected()) return;
     socketManager_->sendSecureRequest(MAGIC_PIN_SET,
         QJsonDocument(QJsonObject{ {"messageId", messageId}, {"pinned", pin} }).toJson(QJsonDocument::Compact));
@@ -134,39 +146,160 @@ void PinController::openPanel() {
         panel_ = new PinsPanel(page_->window());
         connect(panel_, &PinsPanel::jumpRequested, channelController_, &ChannelController::jumpToMessage);
         connect(panel_, &PinsPanel::unpinRequested, this, [this](const QString& id) { setPinned(id, false); });
+        connect(panel_, &PinsPanel::moreWanted, this, &PinController::requestNextPage);
+        connect(panel_, &PinsPanel::searchChanged, this, [this] {
+            if (!session_->currentDmPeerId().isEmpty()) showConversationPins();
+            else requestFirstPage();
+        });
     }
+
+    const bool opening = !panel_->isVisible();
+    // Opened afresh, the list is all the pins again.
+    if (opening) panel_->clearSearch();
+
     if (!session_->currentDmPeerId().isEmpty()) {
+        listing_.clear();
         showConversationPins();
     } else if (!openChannel().isEmpty() && socketManager_->isConnected()) {
-        if (!panel_->isVisible()) panel_->setLoading();
-        socketManager_->sendSecureRequest(MAGIC_PIN_LIST,
-            QJsonDocument(QJsonObject{ {"channelId", openChannel()} }).toJson(QJsonDocument::Compact));
+        if (opening) panel_->setLoading();
+        requestFirstPage();
     } else {
         return;
     }
-    if (!panel_->isVisible()) {
+
+    if (opening) {
         // Under the whole card, flush with its right edge, as it was under the old wide button.
         QWidget* card = page_->controls();
         panel_->popUp(QRect(card->mapToGlobal(QPoint(0, 0)), card->size()));
     }
 }
 
-void PinController::showConversationPins() {
+void PinController::requestFirstPage() {
+    listing_ = openChannel();
+    pageAsked_ = false;
+    nextAt_ = QDateTime();
+    nextId_.clear();
+    searchRetry_->stop();
+
+    if (listing_.isEmpty() || !socketManager_->isConnected()) return;
+
+    if (!panel_->searchText().isEmpty()) {
+        panel_->setLoading();
+        requestSearch();
+        return;
+    }
+
+    // Answers to a search asked before are no longer wanted.
+    ++searchRequest_;
+    socketManager_->sendSecureRequest(MAGIC_PIN_LIST,
+        QJsonDocument(QJsonObject{ {"channelId", listing_} }).toJson(QJsonDocument::Compact));
+}
+
+void PinController::requestNextPage() {
+    if (!panel_ || listing_.isEmpty() || listing_ != openChannel() || !socketManager_->isConnected()) return;
+    if (!panel_->searchText().isEmpty()) {
+        if (!panel_->pins().isEmpty()) requestSearch(panel_->pins().last().messageId);
+        return;
+    }
+
+    if (pageAsked_ || !nextAt_.isValid() || nextId_.isEmpty()) return;
+    pageAsked_ = true;
+    socketManager_->sendSecureRequest(MAGIC_PIN_LIST, QJsonDocument(QJsonObject{
+        {"channelId", listing_},
+        {"beforeAt", nextAt_.toUTC().toString(Qt::ISODateWithMs)},
+        {"beforeId", nextId_},
+    }).toJson(QJsonDocument::Compact));
+}
+
+void PinController::requestSearch(const QString& olderThan) {
+    if (!panel_ || listing_.isEmpty() || !socketManager_->isConnected()) return;
+
+    const QString text = panel_->searchText().left(search::kMaxQueryChars);
+    if (text.isEmpty()) return;
+
+    // Wrapping around, never into the search panel's numbers.
+    searchRequest_ = searchRequest_ == std::numeric_limits<int>::max() ? kFirstSearchRequest : searchRequest_ + 1;
+    QJsonObject req{
+        {"requestId", searchRequest_},
+        {"text", text},
+        {"channelIds", QJsonArray{ listing_ }},
+        {"pinned", true},
+    };
+
+    if (!olderThan.isEmpty()) req["olderThan"] = olderThan;
+    searchAppends_ = !olderThan.isEmpty();
+    socketManager_->sendSecureRequest(MAGIC_SEARCH, QJsonDocument(req).toJson(QJsonDocument::Compact));
+}
+
+void PinController::onSearchAnswer(const QJsonObject& answer) {
+    // Only answers to this panel's latest search.
+    if (answer.value("requestId").toInt() != searchRequest_ || searchRequest_ < kFirstSearchRequest) return;
+    if (!panel_ || !panel_->isVisible() || listing_ != openChannel() || panel_->searchText().isEmpty()) return;
+
+    const QString error = answer.value("error").toString();
+    if (error == QLatin1String("INDEXING")) {
+        searchRetry_->start(1000);
+        return;
+    }
+    if (error == QLatin1String("RATE_LIMITED")) {
+        searchRetry_->start(std::clamp(answer.value("retryAfterSeconds").toInt(5), 1, 60) * 1000);
+        return;
+    }
+    if (!error.isEmpty()) {
+        panel_->setPins({}, 0, false, false);
+        return;
+    }
+
+    QList<Message> found;
+    for (const QJsonValue& v : answer.value("messages").toArray()) {
+        const Message m = messageController_->decryptForDisplay(Message::fromJsonObject(v.toObject()));
+        // Only what is pinned here, whatever came back.
+        if (m.channelId() == listing_ && m.pinned() && !m.deleted()) found.append(m);
+    }
+
+    const bool more = answer.value("more").toBool() && !found.isEmpty();
+    // A first page replaces the list; a later one, asked from its end, follows it.
+    if (searchAppends_) panel_->appendPins(entriesFor(found), more);
+    else panel_->setPins(entriesFor(found), static_cast<int>(answer.value("total").toDouble(found.size())), more,
+                         session_->canIn(session_->currentChannelId(), model::PinMessages));
+}
+
+QVector<PinsPanel::Entry> PinController::entriesFor(const QList<Message>& messages) const {
     UiMessageModel* model = uiController_->getMessageModel();
+    QVector<PinsPanel::Entry> pins;
+    pins.reserve(messages.size());
+    for (const Message& m : messages) {
+        const QString text = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
+            [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
+            [model](quint64 id) { return model->nameForChannelId(id); },
+            [model](quint64 id) { return model->nameForRoleId(id); });
+        const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
+        pins.append({ m.id(), author, m.timestamp(), text });
+    }
+    return pins;
+}
+
+void PinController::showConversationPins() {
     QList<Message> pinned;
     for (const Message& m : dmConversations_->timelineFor(session_->currentDmPeerId()))
         if (m.pinned() && !m.deleted() && !UiMessageModel::isDivider(m)) pinned.append(m);
     std::stable_sort(pinned.begin(), pinned.end(), [](const Message& a, const Message& b) { return a.pinnedAt() > b.pinnedAt(); });
 
-    QVector<PinsPanel::Entry> pins;
-    for (const Message& m : pinned) {
-        const QString text = MessageDocument::plainExcerpt(m.content(),
-            [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
-            [model](quint64 id) { return model->nameForChannelId(id); },
-            [model](quint64 id) { return model->nameForRoleId(id); });
-        pins.append({ m.id(), m.username(), m.timestamp(), text });
+    // All of them are here: the words are looked for here too.
+    QVector<PinsPanel::Entry> pins = entriesFor(pinned);
+    const QString words = panel_->searchText();
+    if (!words.isEmpty()) {
+        const QVector<search::Term> terms = search::terms(words);
+        pins.erase(std::remove_if(pins.begin(), pins.end(), [&terms](const PinsPanel::Entry& e) {
+            const QSet<QString> w = search::words(e.excerpt + QLatin1Char(' ') + e.author);
+            return !std::all_of(terms.cbegin(), terms.cend(), [&w](const search::Term& t) {
+                return t.exact ? w.contains(t.word)
+                               : std::any_of(w.cbegin(), w.cend(), [&t](const QString& word) { return word.startsWith(t.word); });
+            });
+        }), pins.end());
     }
-    panel_->setPins(pins, session_->limit(kMaxPins, kDefaultMaxPins), true);
+
+    panel_->setPins(pins, pins.size(), false, true);
 }
 
 }

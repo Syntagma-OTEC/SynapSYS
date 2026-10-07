@@ -29,11 +29,11 @@ namespace {
 
 EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     : QWidget(parent) {
-
     setObjectName("emojiPicker");
     // Without this a plain QWidget ignores the theme's background, border and
     // corners, and the picker showed as a bare square.
     setAttribute(Qt::WA_StyledBackground, true);
+
     // It shows as a popup window; translucent, so what is outside its rounded
     // corners is not painted. Asked for now, before the window is made.
     setAttribute(Qt::WA_TranslucentBackground, true);
@@ -48,6 +48,7 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     auto *modeLayout = new QHBoxLayout(modeRow);
     modeLayout->setContentsMargins(0, 0, 0, 0);
     modeLayout->setSpacing(4);
+
     auto *modes = new QButtonGroup(this);
     for (QPushButton **tab : { &stickersTab, &emojiTab }) {
         *tab = new QPushButton(modeRow);
@@ -58,12 +59,15 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
         modes->addButton(*tab);
         modeLayout->addWidget(*tab);
     }
+
     modeLayout->addStretch(1);
     stickersTab->setText(tr("tab.stickers"));
     emojiTab->setText(tr("tab.emoji"));
     emojiTab->setChecked(true);
+
     modeRow->setVisible(false);
     layout->addWidget(modeRow);
+
     connect(stickersTab, &QPushButton::clicked, this, [this] { setMode(Mode::Stickers); });
     connect(emojiTab, &QPushButton::clicked, this, [this] { setMode(Mode::Emoji); });
 
@@ -76,8 +80,10 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     auto *body = new QHBoxLayout;
     body->setContentsMargins(0, 0, 0, 0);
     body->setSpacing(4);
+
     rail = new EmojiRail(this);
     grid = new EmojiGrid(this);
+
     body->addWidget(rail);
     body->addWidget(grid, 1);
     layout->addLayout(body, 1);
@@ -85,15 +91,19 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     auto *previewRow = new QWidget(this);
     previewRow->setObjectName("emojiPreview");
     previewRow->setAttribute(Qt::WA_StyledBackground, true);
+
     auto *previewLayout = new QHBoxLayout(previewRow);
     previewLayout->setContentsMargins(10, 6, 10, 6);
     previewLayout->setSpacing(10);
+
     previewIcon = new QLabel(previewRow);
     previewIcon->setFixedSize(kPreview, kPreview);
     previewIcon->setAlignment(Qt::AlignCenter);
+
     previewName = new QLabel(previewRow);
     previewName->setObjectName("emojiPreviewName");
     previewName->setTextFormat(Qt::PlainText);
+
     previewLayout->addWidget(previewIcon);
     previewLayout->addWidget(previewName, 1);
     layout->addWidget(previewRow);
@@ -103,15 +113,18 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
         qWarning("EmojiPicker: failed to load emoji dataset from %s",
                  qPrintable(jsonResourcePath));
     }
+
     categories = model->orderedCategories();
     for (int row = 0; row < model->rowCount(); ++row)
         rowsOf[model->index(row, 0).data(EmojiModel::CategoryRole).toString()].append(row);
 
     connect(searchEdit, &QLineEdit::textChanged, this, &EmojiPicker::rebuild);
+
     // Enter takes the first of what was found.
     connect(searchEdit, &QLineEdit::returnPressed, this, [this] {
         if (const EmojiGrid::Item *first = grid->firstItem()) pick(*first);
     });
+
     connect(rail, &EmojiRail::chosen, grid, &EmojiGrid::scrollToSection);
     connect(grid, &EmojiGrid::currentSectionChanged, rail, &EmojiRail::setCurrent);
     connect(grid, &EmojiGrid::activated, this, &EmojiPicker::pick);
@@ -129,6 +142,7 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
 
 void EmojiPicker::setStickersShown(bool shown) {
     if (stickersShown_ == shown) return;
+
     stickersShown_ = shown;
     modeRow->setVisible(shown);
     if (!shown && mode == Mode::Stickers) setMode(Mode::Emoji);
@@ -136,6 +150,7 @@ void EmojiPicker::setStickersShown(bool shown) {
 
 void EmojiPicker::setServer(const QString &name, const QString &iconBase64) {
     if (name == serverName_ && iconBase64 == serverIconBase64_) return;
+
     serverName_ = name;
     serverIconBase64_ = iconBase64;
     rebuild();
@@ -144,7 +159,9 @@ void EmojiPicker::setServer(const QString &name, const QString &iconBase64) {
 void EmojiPicker::setMode(Mode next) {
     (next == Mode::Stickers ? stickersTab : emojiTab)->setChecked(true);
     if (mode == next) return;
+
     mode = next;
+
     searchEdit->blockSignals(true);
     searchEdit->clear();
     searchEdit->blockSignals(false);
@@ -165,8 +182,10 @@ void EmojiPicker::rebuild() {
     // The server's own first, under its name and icon.
     const bool stickers = mode == Mode::Stickers;
     EmojiGrid::Section mine{ serverTitle(), serverIcon(kHeadingIcon), {} };
+
     for (const auto &e : catalog.ofKind(stickers ? Kind::Sticker : Kind::Emoji))
         if (matches(e.name)) mine.items.append({ QString(), e.id, stickers, e.name });
+
     if (!mine.items.isEmpty()) {
         sections.append(mine);
         entries.append({ serverIcon(kRailIcon), QString(), mine.title });
@@ -179,12 +198,14 @@ void EmojiPicker::rebuild() {
     } else {
         for (const QString &category : categories) {
             EmojiGrid::Section section{ categoryTitle(category), QPixmap(), {} };
+
             for (int row : rowsOf.value(category)) {
                 const QModelIndex index = model->index(row, 0);
                 const QStringList names = index.data(EmojiModel::KeywordsRole).toStringList();
                 if (!query.isEmpty() && std::none_of(names.cbegin(), names.cend(), matches)) continue;
                 section.items.append({ index.data(EmojiModel::GlyphRole).toString(), 0, false, names.value(0) });
             }
+
             if (section.items.isEmpty()) continue;
             entries.append({ QPixmap(), categoryIcon(category), section.title });
             sections.append(std::move(section));
@@ -233,8 +254,10 @@ QPixmap EmojiPicker::glyphPixmap(const QString &glyph, int edge) const {
     QPixmap pixmap(QSize(edge, edge) * ratio);
     pixmap.setDevicePixelRatio(ratio);
     pixmap.fill(Qt::transparent);
+
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing, true);
+
     QFont font = EmojiFont::font(18);
     font.setPixelSize(qRound(edge * 0.8));
     painter.setFont(font);
@@ -280,6 +303,7 @@ QString EmojiPicker::categoryIcon(const QString &category) {
 void EmojiPicker::changeEvent(QEvent *event) {
     QWidget::changeEvent(event);
     if (event->type() == QEvent::StyleChange) fitSize();
+
     if (event->type() == QEvent::LanguageChange) {
         stickersTab->setText(tr("tab.stickers"));
         emojiTab->setText(tr("tab.emoji"));
@@ -303,6 +327,7 @@ void EmojiPicker::paintEvent(QPaintEvent *event) {
     // A translucent window skips the styled background, so it is drawn here.
     QStyleOption option;
     option.initFrom(this);
+
     QPainter painter(this);
     style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
     QWidget::paintEvent(event);

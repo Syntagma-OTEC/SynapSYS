@@ -28,9 +28,11 @@ private slots:
 
     void aDeletionNamesItsMessage() {
         const QString text = DmControl::encodeDelete(QStringLiteral("1700000000123"));
+
         QVERIFY(DmControl::isMarker(text));
         QCOMPARE(DmControl::parse(text), Kind::Delete);
         QCOMPARE(DmControl::deleteTarget(text), QStringLiteral("1700000000123"));
+
         QVERIFY(DmControl::deleteTarget(DmControl::encode(Kind::End)).isEmpty());
         QVERIFY(DmControl::deleteTarget(QStringLiteral("delete:1")).isEmpty());   // typed, not a marker
     }
@@ -38,6 +40,7 @@ private slots:
     void anEditCarriesItsTargetAndText() {
         const QString text = DmControl::encodeEdit(QStringLiteral("42"), QStringLiteral("now\nwith lines"));
         QCOMPARE(DmControl::parse(text), Kind::Edit);
+
         QString id, body;
         QVERIFY(DmControl::parseEdit(text, id, body));
         QCOMPARE(id, QStringLiteral("42"));
@@ -53,10 +56,12 @@ private slots:
         namespace C = synapsys::utils::DmControl;
         const QString pin = C::encodePin(QStringLiteral("abc123"), true);
         const QString unpin = C::encodePin(QStringLiteral("abc123"), false);
+
         QCOMPARE(C::parse(pin), C::Kind::Pin);
         QCOMPARE(C::parse(unpin), C::Kind::Unpin);
         QCOMPARE(C::pinTarget(pin), QStringLiteral("abc123"));
         QCOMPARE(C::pinTarget(unpin), QStringLiteral("abc123"));
+
         // Without an id, not a pin at all.
         QCOMPARE(C::parse(C::pinPrefix()), C::Kind::None);
         QVERIFY(C::pinTarget(QStringLiteral("pin:abc123")).isEmpty());
@@ -68,17 +73,21 @@ private slots:
         namespace C = synapsys::utils::DmControl;
         const QString on = C::encodeReaction(QStringLiteral("abc123"), QStringLiteral("👍🏽"), true);
         const QString off = C::encodeReaction(QStringLiteral("abc123"), QStringLiteral("c:42"), false);
+
         QCOMPARE(C::parse(on), C::Kind::React);
         QCOMPARE(C::parse(off), C::Kind::Unreact);
+
         QString id, key;
         bool added = false;
         QVERIFY(C::parseReaction(on, id, key, added));
         QCOMPARE(id, QStringLiteral("abc123"));
         QCOMPARE(key, QStringLiteral("👍🏽"));
         QVERIFY(added);
+
         QVERIFY(C::parseReaction(off, id, key, added));
         QCOMPARE(key, QStringLiteral("c:42"));
         QVERIFY(!added);
+
         // Without a message or without an emoji, not a reaction.
         QVERIFY(!C::parseReaction(C::reactPrefix() + QStringLiteral("\n👍"), id, key, added));
         QVERIFY(!C::parseReaction(C::reactPrefix() + QStringLiteral("abc\n"), id, key, added));
@@ -88,6 +97,7 @@ private slots:
     void typedTextCanNeverBeAMarker() {
         const QString sneaky = QString(DmControl::kLead) + QStringLiteral("delete:1");
         QVERIFY(DmControl::isMarker(sneaky));
+
         const QString typed = DmControl::stripTyped(sneaky);
         QVERIFY(!DmControl::isMarker(typed));
         QCOMPARE(DmControl::parse(typed), Kind::None);
@@ -114,10 +124,12 @@ private slots:
             QCOMPARE(opened->id, id);
             QCOMPARE(opened->body, QStringLiteral("hello"));
         }
+
         // A marker inside it stays a marker, and an empty body is a body.
         const QString marker = synapsys::utils::DmControl::encode(synapsys::utils::DmControl::Kind::SetOff);
         QCOMPARE(Env::open(Env::seal(false, id, marker))->body, marker);
         QCOMPARE(Env::open(Env::seal(true, id, QString()))->body, QString());
+
         // Text that looks like an envelope is only text inside one.
         const QString nested = Env::seal(true, Env::newId(), QStringLiteral("x"));
         QCOMPARE(Env::open(Env::seal(false, id, nested))->body, nested);
@@ -127,9 +139,11 @@ private slots:
         namespace Env = synapsys::utils::DmEnvelope;
         const QString id = Env::newId();
         const QString good = Env::seal(true, id, QStringLiteral("text"));
+
         QVERIFY(!Env::open(QStringLiteral("text")).has_value());                     // no envelope
         QVERIFY(!Env::open(QString()).has_value());
         QVERIFY(!Env::open(good.left(Env::kHeaderLength - 1)).has_value());           // cut short
+
         QString wrongVersion = good; wrongVersion[1] = u'1';
         QVERIFY(!Env::open(wrongVersion).has_value());
         QString wrongBit = good; wrongBit[2] = u'2';
@@ -138,6 +152,7 @@ private slots:
         QVERIFY(id == id.toUpper() || !Env::open(upperId).has_value());
         QString notHex = good; notHex[5] = u'g';
         QVERIFY(!Env::open(notHex).has_value());
+
         QVERIFY(!Env::isId(QStringLiteral("1727780400000")));                          // a timestamp
     }
 };

@@ -34,6 +34,7 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
                 if (const quint64 id = u.toString().toULongLong(); id != 0 && !reaction.users.contains(id)) reaction.users.append(id);
             if (!reaction.key.isEmpty() && !reaction.users.isEmpty()) reactions.append(reaction);
         }
+
         result.push_back({
             m["from"].toString(),
             m["to"].toString(),
@@ -48,6 +49,7 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
             reactions
         });
     }
+
     return result;
 }
 
@@ -78,8 +80,14 @@ bool DmHistoryStore::editMessage(const QString& ownAccountId, const QString& pee
     QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
     bool found = false;
     for (auto& m : existing) {
-        if (isMessage(m, authorUserId, id)) { m.plaintext = newPlaintext; m.edited = true; found = true; break; }
+        if (isMessage(m, authorUserId, id)) {
+            m.plaintext = newPlaintext;
+            m.edited = true;
+            found = true;
+            break;
+        }
     }
+
     if (!found) return false;
     save(ownAccountId, peerUserId, masterKey, existing);
     return true;
@@ -89,6 +97,7 @@ bool DmHistoryStore::setPinned(const QString& ownAccountId, const QString& peerU
                                const QString& id, qint64 pinnedAtMs, const QString& pinnedBy)
 {
     if (id.isEmpty()) return false;
+
     QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
     for (auto& m : existing) {
         if (!m.event.isEmpty() || m.id != id) continue;
@@ -98,6 +107,7 @@ bool DmHistoryStore::setPinned(const QString& ownAccountId, const QString& peerU
         save(ownAccountId, peerUserId, masterKey, existing);
         return true;
     }
+
     return false;
 }
 
@@ -106,6 +116,7 @@ bool DmHistoryStore::setReaction(const QString& ownAccountId, const QString& pee
 {
     if (found) *found = false;
     if (id.isEmpty() || key.isEmpty() || user == 0) return false;
+
     QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
     for (auto& m : existing) {
         if (!m.event.isEmpty() || m.id != id) continue;
@@ -120,6 +131,7 @@ bool DmHistoryStore::setReaction(const QString& ownAccountId, const QString& pee
         save(ownAccountId, peerUserId, masterKey, existing);
         return true;
     }
+
     return false;
 }
 
@@ -167,6 +179,7 @@ void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId
         }
         arr.push_back(o);
     }
+
     QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);
 
     const QJsonObject obj = LocalVault::seal(masterKey, plain);

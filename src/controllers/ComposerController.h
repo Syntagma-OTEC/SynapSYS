@@ -22,14 +22,15 @@
 #include <QHash>
 #include <QSet>
 
+#include <functional>
+
+class DynQTextEdit;
 class QTimer;
+class UiMessageModel;
+class UiMessageView;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; class AttachmentTransfer; class GifService; class LinkPreviewFetcher; }
-
-QT_BEGIN_NAMESPACE
-namespace Ui { class ChatPage; }
-QT_END_NAMESPACE
 
 namespace synapsys::controller {
 
@@ -46,8 +47,20 @@ class ComposerController : public QObject {
     Q_OBJECT
 public:
     /**
+     * @struct Target
+     * @brief What one composer writes in, and where it sends: the channel's, or a thread's.
+     */
+    struct Target {
+        DynQTextEdit*            input = nullptr; ///< The composer.
+        UiMessageView*           view = nullptr;  ///< The list it writes under.
+        UiMessageModel*          model = nullptr; ///< What that list shows.
+        std::function<quint64()> channel;         ///< Where it sends, as it is now; 0 for nowhere.
+        bool                     main = false;    ///< The channel's own: it also writes to conversations.
+    };
+
+    /**
      * @brief Builds the controller.
-     * @param ui Qt Designer UI pointer for direct widget access.
+     * @param target The composer, its list, and where it sends.
      * @param uiController Manages page switching and the UI models.
      * @param socketManager The connection to the server.
      * @param session The per-login session state.
@@ -59,7 +72,7 @@ public:
      * @param parent Qt parent object.
      */
     explicit ComposerController(
-        Ui::ChatPage*         ui,
+        const Target&         target,
         UiController*           uiController,
         network::SocketManager* socketManager,
         session::ClientSession* session,
@@ -82,6 +95,27 @@ public:
 
     /** @brief Connects the composer widget's and UiController's message signals. Call once. */
     void connectSignals();
+
+    /** @brief Where it sends changed: ends an edit or reply, and keeps what was written for when it comes back. */
+    void placeChanged();
+
+    /**
+     * @brief Makes the attach button a menu that can also start a thread in the open channel.
+     * @param start Starts one; asked only while a channel that holds threads is open.
+     */
+    void setThreadStarter(std::function<void()> start) { threadStarter_ = std::move(start); }
+
+    /**
+     * @brief Adds polls and forms to the attach button's menu.
+     * @param start Starts one of kind "poll" or "form" where this composer writes, by the channel's or thread's id.
+     */
+    void setCardStarter(std::function<void(const QString& kind, quint64 channelId)> start) { cardStarter_ = std::move(start); }
+
+    /**
+     * @brief Text as typed, made ready to send where this composer writes: mentions of
+     *        people, roles and channels, and the server's emoji, turned into their tokens.
+     */
+    QString encodeOutgoing(const QString& typed) const;
 
 public slots:
     /** @brief Sends, or commits an edit of, whatever is in the composer. */
@@ -129,8 +163,27 @@ public slots:
     void confirmAndDeleteMessage(const QModelIndex& index);
 
 private:
-    /** @brief Qt Designer UI pointer for direct widget access. */
-    Ui::ChatPage*         ui_;
+    /** @brief See Target. */
+    DynQTextEdit*            input_;
+    UiMessageView*           view_;
+    UiMessageModel*          model_;
+    std::function<quint64()> channel_;
+    bool                     main_;
+
+    /** @return Where it sends now; 0 for nowhere. */
+    quint64 channelId() const;
+
+    /** @brief See setThreadStarter(). */
+    std::function<void()> threadStarter_;
+
+    /** @brief See setCardStarter(). */
+    std::function<void(const QString&, quint64)> cardStarter_;
+
+    /** @brief The attach button's menu: a file, or a thread; or straight to the file picker where there is no thread to start. */
+    void attachClicked();
+
+    /** @return The conversation it writes to; empty for a channel, or for a composer that writes to none. */
+    QString dmPeer() const;
 
     /** @brief Manages page switching and the UI models. */
     UiController*           uiController_;

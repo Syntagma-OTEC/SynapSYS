@@ -25,6 +25,18 @@ QString synapsys::ui::permissionLabel(Permission p) {
         case MentionEveryone:   return QCoreApplication::translate("RolesSection", "label.permissionMentionEveryone");
         case ManageMessages:    return QCoreApplication::translate("RolesSection", "label.permissionManageMessages");
         case PinMessages:       return QCoreApplication::translate("RolesSection", "label.permissionPinMessages");
+        case CreateAnnouncements: return QCoreApplication::translate("RolesSection", "label.permissionCreateAnnouncements");
+        case ManageAnnouncements: return QCoreApplication::translate("RolesSection", "label.permissionManageAnnouncements");
+        case CreateForumPosts: return QCoreApplication::translate("RolesSection", "label.permissionCreateForumPosts");
+        case ManageForumPosts: return QCoreApplication::translate("RolesSection", "label.permissionManageForumPosts");
+        case CreateListItems: return QCoreApplication::translate("RolesSection", "label.permissionCreateListItems");
+        case ManageListItems: return QCoreApplication::translate("RolesSection", "label.permissionManageListItems");
+        case CreatePages: return QCoreApplication::translate("RolesSection", "label.permissionCreatePages");
+        case ManagePages: return QCoreApplication::translate("RolesSection", "label.permissionManagePages");
+        case CreateMedia: return QCoreApplication::translate("RolesSection", "label.permissionCreateMedia");
+        case ManageMedia: return QCoreApplication::translate("RolesSection", "label.permissionManageMedia");
+        case CreateEvents: return QCoreApplication::translate("RolesSection", "label.permissionCreateEvents");
+        case ManageEvents: return QCoreApplication::translate("RolesSection", "label.permissionManageEvents");
     }
     return QString();
 }
@@ -48,6 +60,18 @@ QString synapsys::ui::permissionHint(Permission p) {
         case MentionEveryone:   return QCoreApplication::translate("RolesSection", "tooltip.permissionMentionEveryone");
         case ManageMessages:    return QCoreApplication::translate("RolesSection", "tooltip.permissionManageMessages");
         case PinMessages:       return QCoreApplication::translate("RolesSection", "tooltip.permissionPinMessages");
+        case CreateAnnouncements: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateAnnouncements");
+        case ManageAnnouncements: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageAnnouncements");
+        case CreateForumPosts: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateForumPosts");
+        case ManageForumPosts: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageForumPosts");
+        case CreateListItems: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateListItems");
+        case ManageListItems: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageListItems");
+        case CreatePages: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreatePages");
+        case ManagePages: return QCoreApplication::translate("RolesSection", "tooltip.permissionManagePages");
+        case CreateMedia: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateMedia");
+        case ManageMedia: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageMedia");
+        case CreateEvents: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateEvents");
+        case ManageEvents: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageEvents");
     }
     return QString();
 }

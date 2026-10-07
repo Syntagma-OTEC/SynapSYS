@@ -28,6 +28,7 @@
 #include "src/model/Message.h"
 #include "src/model/Presence.h"
 #include "src/model/Role.h"
+#include "src/model/ChannelType.h"
 
 #include <optional>
 
@@ -249,7 +250,10 @@ public:
      * @param channelId The channel.
      * @return The permission set, or 0 for a channel the tree did not carry.
      */
-    quint64 channelPermissions(quint64 channelId) const { return channelPermissions_.value(channelId, 0); }
+    quint64 channelPermissions(quint64 channelId) const {
+        // A thread has none of its own: its channel's hold in it.
+        return channelPermissions_.value(channelId, channelPermissions_.value(threadParents_.value(channelId), 0));
+    }
 
     /**
      * @brief Whether the logged-in account holds a permission in a channel.
@@ -258,6 +262,53 @@ public:
      * @return true if held there.
      */
     bool canIn(quint64 channelId, model::Permission p) const { return model::hasPermission(channelPermissions(channelId), p); }
+
+    /** @return The kind a channel is, as the tree said; text for one it did not carry. */
+    model::ChannelType channelType(quint64 channelId) const {
+        return channelTypes_.value(channelId, channelTypes_.value(threadParents_.value(channelId), model::ChannelType::Text));
+    }
+
+    /** @brief Records the kind of each channel, as the tree said. */
+    void setChannelTypes(const QHash<quint64, model::ChannelType>& types) { channelTypes_ = types; }
+
+    /** @return The server's channels this account sees, threads aside, in no particular order. */
+    QList<quint64> channelIds() const { return channelTypes_.keys(); }
+
+    /** @brief Where the server's rules stand, and this account with them. */
+    struct RulesState {
+        quint64 channel = 0;   ///< The rules channel; 0 for none.
+        int     version = 0;   ///< The current version; 0 while nothing is saved.
+        int     required = 0;  ///< The version members must have agreed to; 0 for none.
+        int     agreed = 0;    ///< The version this account last agreed to.
+    };
+
+    /** @return Where the rules stand. */
+    const RulesState& rules() const { return rules_; }
+
+    /** @brief Records where the rules stand, and emits rulesChanged(). */
+    void setRules(const RulesState& state) { rules_ = state; emit rulesChanged(); }
+
+    /**
+     * @return Whether this account writes nowhere until it agrees to the rules, as the server holds it:
+     *         there is a version to agree to that it can read and has not agreed to, and it neither
+     *         owns the server nor manages its channels.
+     */
+    bool mustAgreeToRules() const {
+        return rules_.required > 0 && rules_.agreed < rules_.required && !isOwner() && !can(model::ManageChannels)
+            && model::hasPermission(channelPermissions(rules_.channel), model::ViewChannel);
+    }
+
+    /** @return The channel a thread belongs to; 0 for a channel, or for a thread not known. */
+    quint64 threadParent(quint64 threadId) const { return threadParents_.value(threadId, 0); }
+
+    /** @brief Records which channel a thread belongs to, for what may be done in it; a channel is never taken for a thread. */
+    void noteThread(quint64 threadId, quint64 channelId) {
+        if (threadId != 0 && channelId != 0 && threadId != channelId && !channelPermissions_.contains(threadId))
+            threadParents_.insert(threadId, channelId);
+    }
+
+    /** @brief Forgets a thread that is gone. */
+    void forgetThread(quint64 threadId) { threadParents_.remove(threadId); }
 
     /**
      * @brief Records what the tree said about each channel and emits permissionsChanged.
@@ -423,6 +474,9 @@ signals:
     /** @brief What the account may do, server-wide or per channel, may have changed. */
     void permissionsChanged();
 
+    /** @brief Where the rules stand changed; see rules(). */
+    void rulesChanged();
+
     /** @brief The server's limits changed: at login, or an administrator changed one. */
     void limitsChanged();
 
@@ -474,6 +528,13 @@ private:
 
     /** @brief The account's permissions per channel, from the tree. */
     QHash<quint64, quint64> channelPermissions_;
+    QHash<quint64, model::ChannelType> channelTypes_;
+
+    /** @brief The channel of each thread known; see noteThread(). */
+    QHash<quint64, quint64> threadParents_;
+
+    /** @brief See rules(). */
+    RulesState rules_;
 
     /** @brief Overwrites per channel and category, from the tree. */
     QHash<QString, QVector<model::Overwrite>> overwrites_;

@@ -1,0 +1,81 @@
+/**
+ * @file DocsText.h
+ * @brief Reading a docs page's words: where its pictures, videos and files go, and its links to other pages.
+ * @author SashexSRB
+ *
+ * A page's words are Markdown (model/Docs.h). A paragraph made of nothing but
+ * `![caption](media:key)` places, one or several, is a row of the page's
+ * files, side by side; everything else is Markdown as a message shows it. A
+ * fenced code block is never read for places: what is inside it is shown as
+ * written. A link to another page of the channel is `[words](page:id)`.
+ */
+
+#pragma once
+
+#include "src/utils/MessageMarkup.h"
+
+#include <QHash>
+#include <QSet>
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+namespace synapsys::utils::docs {
+
+    /** @brief One place in a row: which file, and the words under it. */
+    struct Place {
+        QString key;
+        QString caption;
+    };
+
+    /** @brief A stretch of a page: Markdown, or a row of files. */
+    struct Block {
+        enum class Kind { Markdown, Media };
+
+        Kind kind = Kind::Markdown;
+        QString markdown;         ///< For Markdown.
+        QVector<Place> places;    ///< For a row.
+    };
+
+    /** @return A page's words in the order they are shown. */
+    QVector<Block> blocks(const QString& body);
+
+    /** @brief One of a page's files, as its token says. */
+    struct Media {
+        enum class Kind { Picture, Video, File };
+
+        Kind kind = Kind::Picture;
+        MessageMarkup::Attachment picture;      ///< For a picture; a video's poster, when it has one.
+        MessageMarkup::FileAttachment file;     ///< For a video or a file.
+
+        /** @return The id of its blob. */
+        QString id() const { return kind == Kind::Picture ? picture.id : file.id; }
+    };
+
+    /** @return A page's files, in the order its tokens list them; a poster comes with its video, not on its own. */
+    QVector<Media> mediaOf(const QStringList& tokens);
+
+    /**
+     * @return The file @p key places: the first whose id starts with it. A key is at least
+     *         model::docs::kMediaKeyChars long, so two files sharing one is next to never.
+     */
+    const Media* find(const QVector<Media>& media, const QString& key);
+
+    /** @return The key to place a new file by: the shortest start of its id no file before it shares. */
+    QString keyFor(const QString& id, const QVector<Media>& before);
+
+    /** @return The place of the file with @p key, as written: `![caption](media:key)`. */
+    QString placeText(const QString& key, const QString& caption);
+
+    /** @return A link to a page, as written: `[title](page:id)`. */
+    QString pageLinkText(const QString& pageId, const QString& title);
+
+    /** @return The page a link goes to; empty for a link that is not to a page. */
+    QString pageOfLink(const QString& href);
+
+    /** @return The tokens of the files a page has, one each: images first, then files and videos. */
+    QStringList tokensOf(const QVector<MessageMarkup::Attachment>& pictures, const QVector<MessageMarkup::FileAttachment>& files);
+
+    /** @return The keys @p body places, each once. */
+    QSet<QString> placedKeys(const QString& body);
+}

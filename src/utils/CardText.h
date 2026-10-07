@@ -1,0 +1,79 @@
+/**
+ * @file CardText.h
+ * @brief What a poll or a form says, read from its message once decrypted.
+ * @author SashexSRB
+ *
+ * A card's content is its words as JSON (see model/Card.h). Wherever a
+ * message is shown as a line of text, an excerpt, a reply's preview, a pin,
+ * a search result or a notification, a card is shown as what it asks
+ * instead of as that JSON.
+ */
+
+#pragma once
+
+#include "src/model/Card.h"
+#include "src/model/Forum.h"
+#include "src/model/Media.h"
+#include "src/model/Post.h"
+#include "src/model/Message.h"
+
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+namespace synapsys::utils::cards {
+
+    /** @return A card's words, as its decrypted content holds them; empty for anything else, or for words that do not parse. */
+    inline QJsonObject wordsOf(const synapsys::model::Message& m) {
+        if (!synapsys::model::cards::isCardKind(m.kind()) || m.deleted()) return {};
+        // Bounded like any message: the content is at most a message's length.
+        const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
+        return doc.isObject() ? doc.object() : QJsonObject();
+    }
+
+    /** @return A post's words, as its decrypted content holds them; empty for anything else. */
+    inline synapsys::model::posts::PostText postOf(const synapsys::model::Message& m) {
+        // An announcement's and a forum post's words are the same shape.
+        if ((m.kind() != synapsys::model::posts::kPost && m.kind() != synapsys::model::forum::kForum) || m.deleted()) return {};
+        const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
+        return synapsys::model::posts::PostText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
+    }
+
+    /** @return A media item's title and the markup of what it shows, as its decrypted content holds them; empty for anything else. */
+    inline synapsys::model::media::MediaText mediaOf(const synapsys::model::Message& m) {
+        if (m.kind() != synapsys::model::media::kMedia || m.deleted()) return {};
+        const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
+        return synapsys::model::media::MediaText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
+    }
+
+    /** @return A message as one line: a card as what it asks, a post or an item by its title, anything else as its content. */
+    inline QString summary(const synapsys::model::Message& m) {
+        namespace c = synapsys::model::cards;
+
+        if (m.kind() == synapsys::model::posts::kPost)
+            return QCoreApplication::translate("CardText", "label.postSummary").arg(postOf(m).title);
+        if (m.kind() == synapsys::model::forum::kForum)
+            return QCoreApplication::translate("CardText", "label.forumSummary").arg(postOf(m).title);
+
+        if (m.kind() == synapsys::model::media::kMedia) {
+            const QString title = mediaOf(m).title;
+            if (m.target() == QLatin1String("video"))
+                return QCoreApplication::translate("CardText", "label.videoSummary").arg(title);
+            if (m.target() == QLatin1String("link"))
+                return QCoreApplication::translate("CardText", "label.linkSummary").arg(title);
+            return QCoreApplication::translate("CardText", "label.pictureSummary").arg(title);
+        }
+
+        if (m.kind() == c::kPoll) {
+            const c::PollText t = c::PollText::fromJson(wordsOf(m));
+            return QCoreApplication::translate("CardText", "label.pollSummary").arg(t.question);
+        }
+
+        if (m.kind() == c::kForm) {
+            const c::FormText t = c::FormText::fromJson(wordsOf(m));
+            return QCoreApplication::translate("CardText", "label.formSummary").arg(t.title);
+        }
+
+        return m.content();
+    }
+}

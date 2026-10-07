@@ -18,11 +18,13 @@ RegisterForm::RegisterForm(QWidget* parent) : QWidget(parent) {
     heading_ = new QLabel(this);
     heading_->setObjectName("loginHeading");
     heading_->setAlignment(Qt::AlignCenter);
+
     // Names the server, in its own words: shown as text, never as markup.
     subtitle_ = synapsys::ui::plainLabel(new QLabel(this));
     subtitle_->setObjectName("loginSubtitle");
     subtitle_->setAlignment(Qt::AlignCenter);
     subtitle_->setWordWrap(true);
+
     v->addWidget(heading_);
     v->addWidget(subtitle_);
     v->addSpacing(22);
@@ -31,9 +33,11 @@ RegisterForm::RegisterForm(QWidget* parent) : QWidget(parent) {
     password_ = new QLineEdit(this);
     password_->setEchoMode(QLineEdit::Password);
     invite_ = new QLineEdit(this);
+
     usernameLabel_ = fieldLabel(QString(), this);
     passwordLabel_ = fieldLabel(QString(), this);
     inviteLabel_ = fieldLabel(QString(), this);
+
     addField(v, usernameLabel_, username_);
     addField(v, passwordLabel_, password_);
     addField(v, inviteLabel_, invite_);
@@ -44,6 +48,7 @@ RegisterForm::RegisterForm(QWidget* parent) : QWidget(parent) {
     submit_->setDefault(true);
     v->addWidget(submit_);
     v->addSpacing(8);
+
     back_ = linkButton(QString(), this);
     v->addWidget(back_, 0, Qt::AlignHCenter);
 
@@ -51,6 +56,7 @@ RegisterForm::RegisterForm(QWidget* parent) : QWidget(parent) {
     for (QLineEdit* field : { username_, password_, invite_ })
         connect(field, &QLineEdit::returnPressed, this, &RegisterForm::submit);
     connect(back_, &QPushButton::clicked, this, &RegisterForm::cancelled);
+
     retranslate();
 }
 
@@ -75,6 +81,7 @@ void RegisterForm::submit() {
         synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.invalidInputTitle"), tr("label.invalidInputBody"), options);
         return;
     }
+
     emit submitted(username_->text(), password_->text(), invite_->text());
 }
 

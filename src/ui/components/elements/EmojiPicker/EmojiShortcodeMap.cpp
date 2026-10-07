@@ -64,6 +64,7 @@ QHash<QString, QString> EmojiShortcodeMap::load(const QString &jsonResourcePath)
     for (const QJsonValue &val : doc.array()) {
         if (!val.isObject())
             continue;
+
         const QJsonObject obj = val.toObject();
 
         const QString glyph = firstNonEmpty(obj, {"emoji", "char", "glyph"});

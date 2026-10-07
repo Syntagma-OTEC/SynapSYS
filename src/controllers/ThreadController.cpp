@@ -1,0 +1,890 @@
+#include "ThreadController.h"
+
+#include "src/controllers/ChannelController.h"
+#include "src/controllers/ComposerController.h"
+#include "src/controllers/MessageController.h"
+#include "src/controllers/UiController.h"
+#include "src/model/ChannelType.h"
+#include "src/model/Forum.h"
+#include "src/model/Role.h"
+#include "src/network/SecureProtocol.h"
+#include "src/network/SocketManager.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/ui/components/elements/Threads/ThreadListPopup.h"
+#include "src/ui/components/elements/Threads/ThreadPanel.h"
+#include "src/ui/components/models/ChannelTreeRoles.h"
+#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/views/ChannelTreeView.h"
+#include "src/ui/components/views/UiMessageView.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/prompts/IUserPrompts.h"
+#include "ui_chatPage.h"
+
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QMenu>
+#include <QScrollBar>
+#include <QSignalBlocker>
+#include <QStandardItemModel>
+#include <QTimer>
+#include <QToolButton>
+
+#include <algorithm>
+#include <utility>
+
+namespace synapsys::controller {
+
+using synapsys::model::Thread;
+
+namespace {
+    QString text(const char* key) { return QCoreApplication::translate("ThreadController", key); }
+
+    /** @brief How many pages back a jump looks for its message before giving up. */
+    constexpr int kJumpPages = 20;
+
+    /** @brief The most thread ids asked about in one request, as the server takes them. */
+    constexpr int kLookupBatch = synapsys::model::kThreadPageSize;
+
+    /** @return The thread a forum post's replies are in: as its message says, or its state. */
+    QString threadOfPost(const synapsys::model::Message& post) {
+        if (!post.threadId().isEmpty()) return post.threadId();
+        const quint64 id = synapsys::model::forum::PostState::fromJson(post.card()).threadId;
+        return id != 0 ? QString::number(id) : QString();
+    }
+
+    /** @return A thread's name as it may be sent: one line, trimmed, no longer than a name may be. */
+    QString cleanThreadName(QString name) {
+        name.replace(QLatin1Char('\n'), QLatin1Char(' ')).replace(QLatin1Char('\r'), QLatin1Char(' '));
+        return name.simplified().left(synapsys::model::kThreadNameMax);
+    }
+}
+
+ThreadController::ThreadController(ChatPage* page, UiController* uiController, MessageController* messageController,
+                                   network::SocketManager* socketManager, session::ClientSession* session,
+                                   ChannelController* channelController, ui::IUserPrompts* prompts, QObject* parent)
+    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
+      socketManager_(socketManager), session_(session), channelController_(channelController), prompts_(prompts)
+{
+    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && channelController_ && prompts_);
+
+    panel_ = page_->threadPanel();
+    model_ = new UiMessageModel(this);
+
+    // Names, pictures and roles are the channel list's: the same people.
+    model_->followContextOf(uiController_->getMessageModel());
+
+    // What may be done in it is what its channel allows.
+    uiController_->bindMessageList(panel_->view(), model_, panel_->input(), [this] { return openParentId(); }, false);
+    delegate_ = static_cast<UiMessageDelegate*>(panel_->view()->itemDelegate());
+
+    // A thread's messages are not pinned: its channel's pins are the channel's.
+    delegate_->setCanPinMessages(false);
+    panel_->input()->setEnabled(false);
+
+    flashTimer_ = new QTimer(this);
+    flashTimer_->setSingleShot(true);
+    connect(flashTimer_, &QTimer::timeout, this, [this] {
+        delegate_->setFlashedMessageId(QString());
+        panel_->view()->viewport()->update();
+    });
+
+    // Threads go quiet without anything said: now and then the tree is told.
+    quietTimer_ = new QTimer(this);
+    quietTimer_->setInterval(15 * 60 * 1000);
+    connect(quietTimer_, &QTimer::timeout, this, [this] {
+        for (const Thread& t : std::as_const(threads_)) syncTreeRow(t);
+    });
+    quietTimer_->start();
+}
+
+quint64 ThreadController::openParentId() const {
+    return open_ == 0 ? 0 : threads_.value(open_).channelId;
+}
+
+void ThreadController::connectSignals() {
+    Q_ASSERT(composer_);
+    Ui::ChatPage* ui = page_->form();
+
+    // --- What the server says ---------------------------------------------
+    // Queued: after the tree is rebuilt, and after ChannelController has
+    // moved off a channel that is gone.
+    connect(messageController_, &MessageController::channelsLoaded, this, &ThreadController::onTreeLoaded, Qt::QueuedConnection);
+    connect(messageController_, &MessageController::threadCreated, this, [this](const Thread& t) {
+        if (!remember(t)) return;
+
+        // Started here: opened, to write the first message.
+        open(QString::number(t.id));
+    });
+    connect(messageController_, &MessageController::threadChanged, this, [this](const Thread& t, const QString& op) {
+        if (!remember(t)) return;
+
+        if (op == QLatin1String("created") && t.starterMessageId != 0)
+            uiController_->getMessageModel()->setThreadOf(QString::number(t.starterMessageId), QString::number(t.id));
+        uiController_->getMessageModel()->refreshThreadChips();
+        if (t.id == open_) refreshHeader();
+        if (list_ && list_->isVisible() && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
+            showList();
+    });
+    connect(messageController_, &MessageController::threadDeleted, this, [this](const QString& threadId, const QString&) {
+        const quint64 id = threadId.toULongLong();
+        if (id == 0) return;
+
+        if (id == open_) close();
+        removeTreeRow(id);
+        threads_.remove(id);
+        session_->forgetThread(id);
+
+        // Its first message starts nothing any more.
+        UiMessageModel* channel = uiController_->getMessageModel();
+        for (const synapsys::model::Message& m : channel->messages())
+            if (m.threadId() == threadId) channel->setThreadOf(m.id(), QString());
+    });
+    connect(messageController_, &MessageController::threadsListed, this,
+            [this](const QString& channelId, int offset, const QVector<Thread>& threads, bool more) {
+        QVector<ThreadListPopup::Entry> entries;
+        const quint64 me = static_cast<quint64>(session_->user().userId());
+        for (const Thread& t : threads) {
+            if (QString::number(t.channelId) != channelId || !remember(t)) continue;
+            entries.append({ QString::number(t.id), t.name, t.messageCount, t.lastActivity, t.followers.contains(me) });
+        }
+
+        if (offset < 0) {
+            // Asked for by id: the chips can say what they are now, and one waiting opens.
+            uiController_->getMessageModel()->refreshThreadChips();
+            if (pendingOpen_ != 0 && threads_.contains(pendingOpen_)) {
+                const quint64 id = std::exchange(pendingOpen_, 0);
+                open(QString::number(id));
+            }
+            return;
+        }
+
+        if (!list_ || !list_->isVisible() || channelId != listChannel_) return;
+
+        if (offset == 0) {
+            list_->setThreads(entries, more, session_->canIn(channelId.toULongLong(), model::SendMessages)
+                                             && model::takesChat(session_->channelType(channelId.toULongLong())));
+        } else if (listPageAsked_) {
+            list_->appendThreads(entries, more);
+        }
+
+        listPageAsked_ = false;
+    });
+    connect(messageController_, &MessageController::threadRefused, this, [this](const QString& error) {
+        pendingOpen_ = 0;
+        prompts_->warn(text("messageBox.threadFailed.title"), error);
+    });
+
+    // --- The open thread's messages ---------------------------------------
+    connect(messageController_, &MessageController::channelHistoryReceived, this,
+            [this](const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasMore) {
+        if (open_ == 0 || channelId != QString::number(open_)) return;
+
+        QList<synapsys::model::Message> page = forDisplay(messages);
+
+        // What arrived live while the page was on its way stays, after it.
+        QSet<QString> inPage;
+        for (const auto& m : page) inPage.insert(m.id());
+        for (const auto& live : model_->messages()) if (!inPage.contains(live.id())) page.append(live);
+
+        model_->setMessages(page);
+        hasOlder_ = hasMore;
+        loadingOlder_ = false;
+        startReached_ = !hasMore;
+        showLead();
+
+        // A forum post is read from its question down; a conversation from its newest.
+        if (forum_) panel_->view()->scrollToTop();
+        else panel_->view()->scrollToBottom();
+        continueJump();
+    });
+    connect(messageController_, &MessageController::olderMessagesReceived, this,
+            [this](const QString& channelId, const QVector<synapsys::model::Message>& messages, bool hasMore) {
+        if (open_ == 0 || channelId != QString::number(open_)) return;
+
+        loadingOlder_ = false;
+        hasOlder_ = hasMore;
+        model_->prependMessages(forDisplay(messages));
+        startReached_ = !hasMore;
+        showLead();
+        continueJump();
+    });
+    connect(messageController_, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
+        if (open_ == 0 || m.channelId() != QString::number(open_)) return;
+        if (m.content().isEmpty() && !m.deleted() && m.kind().isEmpty()) return;
+
+        QScrollBar* bar = panel_->view()->verticalScrollBar();
+        const bool atEnd = bar->value() >= bar->maximum() - 4;
+        model_->addMessage(messageController_->decryptForDisplay(m));
+
+        // Written here, or read at its end: the newest stays in view.
+        if (atEnd || m.userId() == static_cast<quint64>(session_->user().userId())) panel_->view()->scrollToBottom();
+    });
+    connect(messageController_, &MessageController::messageEdited, this,
+            [this](const QString& messageId, const QString& content, const QString& channelId) {
+        // A forum post's own words, changed: at the top of its replies, and as known.
+        if (forumOpen() && messageId == lead_.id() && channelId == lead_.channelId()) {
+            lead_.setContent(content);
+            lead_.setEdited(true);
+            synapsys::model::Message sealed;
+            sealed.setChannelId(channelId);
+            sealed.setContent(content);
+            model_->editMessage(messageId, messageController_->decryptForDisplay(sealed).content());
+            return;
+        }
+
+        if (open_ == 0 || channelId != QString::number(open_)) return;
+
+        synapsys::model::Message sealed;
+        sealed.setChannelId(channelId);
+        sealed.setContent(content);
+        model_->editMessage(messageId, messageController_->decryptForDisplay(sealed).content());
+    });
+    connect(messageController_, &MessageController::messageDeleted, this,
+            [this](const QString& messageId, const QString& channelId, bool) {
+        // A forum post deleted takes its replies with it.
+        if (forumOpen() && messageId == lead_.id()) { close(); return; }
+        if (open_ != 0 && channelId == QString::number(open_)) model_->deleteMessage(messageId);
+    });
+    connect(messageController_, &MessageController::reactionChanged, this,
+            [this](const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on) {
+        const bool lead = forumOpen() && messageId == lead_.id() && channelId == lead_.channelId();
+        if (lead) lead_.setReaction(key, userId, on);
+        if (lead || (open_ != 0 && channelId == QString::number(open_))) model_->setReaction(messageId, key, userId, on);
+    });
+    connect(panel_->view()->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
+        if (value == panel_->view()->verticalScrollBar()->minimum()) requestHistory(true);
+    });
+
+    // --- Where a thread is opened and started from --------------------------
+    connect(channelController_, &ChannelController::threadRowActivated, this, &ThreadController::open);
+    connect(uiController_, &UiController::threadOpenRequested, this, &ThreadController::open);
+    connect(uiController_, &UiController::threadCreateRequested, this, &ThreadController::startFromMessage);
+
+    auto* channelDelegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+    connect(channelDelegate, &UiMessageDelegate::threadChipClicked, this, &ThreadController::open);
+    channelDelegate->setThreadInfoProvider([this](const QString& threadId) {
+        UiMessageDelegate::ThreadInfo info;
+        const auto it = threads_.constFind(threadId.toULongLong());
+        if (it == threads_.constEnd()) return info;
+        info.name = it->name;
+        info.messages = it->messageCount;
+        info.lastActivity = it->lastActivity;
+        return info;
+    });
+
+    // The chips of threads not known yet: asked about once the messages are in.
+    UiMessageModel* channelModel = uiController_->getMessageModel();
+    auto scheduleLookup = [this] {
+        if (lookupScheduled_) return;
+        lookupScheduled_ = true;
+        QMetaObject::invokeMethod(this, [this] { lookupScheduled_ = false; lookUpUnknownThreads(); }, Qt::QueuedConnection);
+    };
+    connect(channelModel, &QAbstractItemModel::modelReset, this, scheduleLookup);
+    connect(channelModel, &QAbstractItemModel::rowsInserted, this, scheduleLookup);
+
+    connect(page_->threadsButton(), &QToolButton::clicked, this, &ThreadController::showList);
+    connect(panel_, &ThreadPanel::closeRequested, this, &ThreadController::close);
+    connect(panel_, &ThreadPanel::menuRequested, this, &ThreadController::showMenu);
+
+    // A reply's preview leads to what it answers, when the thread has it loaded.
+    connect(delegate_, &UiMessageDelegate::replyPreviewClicked, this, [this](const QModelIndex& index) {
+        const int row = model_->rowForMessageId(index.data(UiMessageModel::ReplyRefRole).toString());
+        if (row < 0) return;
+        panel_->view()->scrollTo(model_->index(row), QAbstractItemView::PositionAtCenter);
+        delegate_->setFlashedMessageId(model_->index(row).data(UiMessageModel::MessageIdRole).toString());
+        panel_->view()->viewport()->update();
+        flashTimer_->start(1600);
+    });
+
+    // Replies to what is not loaded: their parents looked up, as the channel's are.
+    auto scheduleRefs = [this] {
+        if (refsScheduled_) return;
+        refsScheduled_ = true;
+        QMetaObject::invokeMethod(this, [this] { refsScheduled_ = false; lookUpReplyParents(); }, Qt::QueuedConnection);
+    };
+    connect(model_, &QAbstractItemModel::modelReset, this, scheduleRefs);
+    connect(model_, &QAbstractItemModel::rowsInserted, this, scheduleRefs);
+
+    connect(messageController_, &MessageController::messagesLookedUp, this,
+            [this](const QVector<synapsys::model::Message>& messages, const QStringList& missing) {
+        if (open_ == 0) return;
+
+        QList<synapsys::model::Message> plain;
+        plain.reserve(messages.size());
+        for (const auto& m : messages) plain.append(messageController_->decryptForDisplay(m));
+        model_->addReferencedMessages(plain);
+        model_->markReferencesMissing(missing);
+    });
+
+    // --- Leaving -----------------------------------------------------------
+    auto placeChanged = [this] {
+        const quint64 channel = session_->currentChannelId();
+        const bool inChannel = session_->currentDmPeerId().isEmpty() && channel != 0;
+
+        // A forum's posts and a media channel's items keep their threads with them, not in a list.
+        const model::ChannelType type = session_->channelType(channel);
+        page_->threadsButton()->setEnabled(inChannel && model::holdsMessages(type) && type != model::ChannelType::Forum
+                                           && type != model::ChannelType::Media);
+
+        if (list_) list_->hide();
+
+        // A thread stays open only beside its own channel.
+        if (open_ != 0 && (!inChannel || channel != openParentId())) close();
+    };
+    connect(session_, &session::ClientSession::currentChannelChanged, this, placeChanged);
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, placeChanged);
+    connect(session_, &session::ClientSession::cleared, this, [this, placeChanged] {
+        close();
+        threads_.clear();
+        askedById_.clear();
+        pendingOpen_ = 0;
+        placeChanged();
+    });
+    connect(session_, &session::ClientSession::permissionsChanged, this, [this, placeChanged] {
+        placeChanged();
+        applyPermissions();
+    });
+    connect(session_, &session::ClientSession::rulesChanged, this, &ThreadController::applyPermissions);
+    connect(session_, &session::ClientSession::userChanged, this, [this](const synapsys::model::User& user) {
+        delegate_->setCurrentUsername(user.username());
+        panel_->view()->viewport()->update();
+    });
+}
+
+// --- The threads known, and the tree ----------------------------------------
+
+bool ThreadController::remember(const Thread& thread) {
+    // Under a channel this account sees, never a channel itself, never a thread under a thread.
+    if (thread.id == 0 || thread.channelId == 0 || thread.id == thread.channelId) return false;
+    if (session_->channelPermissions(thread.channelId) == 0 && !channelItem(thread.channelId)) return false;
+    if (session_->threadParent(thread.channelId) != 0) return false;
+
+    const auto known = threads_.constFind(thread.id);
+    if (known != threads_.constEnd() && known->channelId != thread.channelId) return false;
+
+    threads_.insert(thread.id, thread);
+    session_->noteThread(thread.id, thread.channelId);
+    messageController_->noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
+    syncTreeRow(thread);
+    return true;
+}
+
+void ThreadController::onTreeLoaded(const QJsonArray& tree) {
+    // What the tree carries now; the open one is kept while its channel is.
+    const Thread open = threads_.value(open_);
+    threads_.clear();
+
+    for (const QJsonValue& cat : tree) {
+        for (const QJsonValue& ch : cat.toObject()["channels"].toArray()) {
+            const quint64 channelId = ch.toObject()["id"].toString().toULongLong();
+            for (const QJsonValue& v : ch.toObject()["threads"].toArray()) {
+                Thread t = Thread::fromJson(v.toObject());
+                // Each under the channel that carries it, whatever it says of itself.
+                if (t.channelId != channelId) continue;
+                remember(t);
+            }
+        }
+    }
+
+    if (open_ != 0 && !threads_.contains(open_)) {
+        if (open.id != 0 && remember(open)) syncTreeRow(open);
+        else close();
+    }
+
+    if (open_ != 0) {
+        page_->form()->channelTree->setActiveThreadId(open_);
+        refreshHeader();
+        applyPermissions();
+    }
+
+    uiController_->getMessageModel()->refreshThreadChips();
+}
+
+QStandardItem* ThreadController::channelItem(quint64 channelId) const {
+    if (channelId == 0) return nullptr;
+
+    const QString id = QString::number(channelId);
+    QStandardItemModel* channels = uiController_->getChannelModel();
+    for (int cat = 0; cat < channels->rowCount(); ++cat) {
+        QStandardItem* category = channels->item(cat);
+        for (int r = 0; r < category->rowCount(); ++r)
+            if (category->child(r)->data(PersistentIdRole).toString() == id) return category->child(r);
+    }
+
+    return nullptr;
+}
+
+bool ThreadController::selectChannel(quint64 channelId) {
+    QStandardItem* item = channelItem(channelId);
+    if (!item) return false;
+    page_->form()->channelTree->setCurrentIndex(item->index());
+    return true;
+}
+
+void ThreadController::syncTreeRow(const Thread& thread) {
+    QStandardItem* channel = channelItem(thread.channelId);
+    if (!channel) return;
+
+    const QString id = QString::number(thread.id);
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+
+    // A forum's posts, a list's items and a media channel's are found where they are: their threads
+    // are never in the tree, as the server leaves them out of it too.
+    const model::ChannelType type = session_->channelType(thread.channelId);
+    const bool apart = type == model::ChannelType::Forum || type == model::ChannelType::List || type == model::ChannelType::Media;
+    const bool shown = !apart && (thread.id == open_ || thread.shownTo(me, QDateTime::currentDateTimeUtc()));
+
+    int at = -1;
+    for (int r = 0; r < channel->rowCount(); ++r)
+        if (channel->child(r)->data(PersistentIdRole).toString() == id) { at = r; break; }
+
+    if (!shown) {
+        if (at >= 0) removeTreeRow(thread.id);
+        return;
+    }
+
+    if (at >= 0) {
+        QStandardItem* row = channel->child(at);
+        if (row->text() != thread.name) row->setText(thread.name);
+        return;
+    }
+
+    auto* row = new QStandardItem(thread.name);
+    row->setData(id, PersistentIdRole);
+    row->setToolTip(synapsys::ui::plainToolTip(thread.name));
+    row->setEditable(false);
+
+    // The most recently active first.
+    int before = channel->rowCount();
+    for (int r = 0; r < channel->rowCount(); ++r) {
+        const Thread other = threads_.value(channel->child(r)->data(PersistentIdRole).toString().toULongLong());
+        if (other.lastActivity < thread.lastActivity) { before = r; break; }
+    }
+
+    channel->insertRow(before, row);
+    page_->form()->channelTree->expand(channel->index());
+}
+
+void ThreadController::removeTreeRow(quint64 threadId) {
+    const Thread t = threads_.value(threadId);
+    QStandardItem* channel = channelItem(t.channelId);
+    if (!channel) return;
+
+    const QString id = QString::number(threadId);
+    for (int r = 0; r < channel->rowCount(); ++r) {
+        if (channel->child(r)->data(PersistentIdRole).toString() != id) continue;
+
+        // Never the row in use when it goes: the tree would move to a neighbour and open it.
+        ChannelTreeView* tree = page_->form()->channelTree;
+        if (tree->currentIndex() == channel->child(r)->index()) {
+            const QSignalBlocker hold(tree->selectionModel());
+            tree->setCurrentIndex(channel->index());
+        }
+
+        const QSignalBlocker hold(tree->selectionModel());
+        channel->removeRow(r);
+        return;
+    }
+}
+
+// --- Opening and closing ------------------------------------------------------
+
+void ThreadController::open(const QString& threadId) {
+    const quint64 id = threadId.toULongLong();
+    if (id == 0) return;
+
+    const auto it = threads_.constFind(id);
+    if (it == threads_.constEnd()) {
+        // Not known yet: asked about in the open channel, opened when the answer comes.
+        const quint64 channel = session_->currentChannelId();
+        if (channel == 0 || !session_->currentDmPeerId().isEmpty()) return;
+        pendingOpen_ = id;
+        askedById_.insert(id);
+        send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", QJsonArray{ threadId }} });
+        return;
+    }
+
+    const Thread thread = *it;
+    // Beside its channel: that one opens first, closing whatever thread was open.
+    if (!session_->currentDmPeerId().isEmpty() || session_->currentChannelId() != thread.channelId) {
+        if (!selectChannel(thread.channelId)) return;
+        if (session_->currentChannelId() != thread.channelId) return;
+    }
+
+    if (open_ == id) {
+        page_->showThread(true);
+        panel_->input()->setFocus();
+        return;
+    }
+
+    // A forum post's post, kept across the close of whatever was open before.
+    const synapsys::model::Message lead = lead_;
+    close();
+
+    open_ = id;
+    forum_ = session_->channelType(thread.channelId) == model::ChannelType::Forum;
+    lead_ = forum_ && threadOfPost(lead) == threadId ? lead : synapsys::model::Message();
+    startReached_ = false;
+    jumpTo_.clear();
+    requestedRefs_.clear();
+    syncTreeRow(thread);
+    model_->clear();
+    hasOlder_ = false;
+    loadingOlder_ = false;
+
+    page_->form()->channelTree->setActiveThreadId(forum_ ? 0 : id);
+    page_->setThreadInMiddle(forum_);
+    panel_->view()->setTopAligned(forum_);
+    delegate_->setForumThread(forum_);
+    const quint64 solution = forum_ ? synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId : 0;
+    delegate_->setForumSolution(solution != 0 ? QString::number(solution) : QString());
+
+    refreshHeader();
+    applyPermissions();
+    if (composer_) composer_->placeChanged();
+    page_->showThread(true);
+    requestHistory(false);
+    panel_->input()->setFocus();
+    emit openChanged();
+
+    // Opened from elsewhere, as from a search: its post is asked for.
+    if (forum_ && lead_.id().isEmpty() && thread.starterMessageId != 0) emit forumPostWanted(QString::number(thread.starterMessageId));
+}
+
+void ThreadController::openForumPost(const Thread& thread, const synapsys::model::Message& post) {
+    if (threadOfPost(post) != QString::number(thread.id)) return;
+
+    lead_ = post;
+    if (!remember(thread)) return;
+
+    if (open_ == thread.id) {
+        updateForumPost(post);
+        page_->showThread(true);
+        return;
+    }
+    open(QString::number(thread.id));
+}
+
+void ThreadController::updateForumPost(const synapsys::model::Message& post) {
+    if (!forumOpen() || threadOfPost(post) != QString::number(open_)) return;
+
+    const bool first = lead_.id().isEmpty();
+    lead_ = post;
+    const auto state = synapsys::model::forum::PostState::fromJson(post.card());
+    delegate_->setForumSolution(state.solutionId != 0 ? QString::number(state.solutionId) : QString());
+    if (first) showLead();
+    else model_->setForumState(post.id(), post.card());
+    panel_->view()->viewport()->update();
+}
+
+void ThreadController::showLead() {
+    if (!forumOpen() || lead_.id().isEmpty() || !startReached_) return;
+    if (model_->rowForMessageId(lead_.id()) >= 0) return;
+    model_->prependMessages({ messageController_->decryptForDisplay(lead_) });
+}
+
+void ThreadController::openAt(const Thread& thread, const QString& messageId) {
+    if (!remember(thread)) return;
+
+    open(QString::number(thread.id));
+    if (open_ != thread.id || messageId.isEmpty()) return;
+
+    jumpTo_ = messageId;
+    jumpPages_ = kJumpPages;
+    continueJump();
+}
+
+void ThreadController::close() {
+    if (open_ == 0) return;
+
+    const Thread was = threads_.value(open_);
+    open_ = 0;
+    forum_ = false;
+    lead_ = synapsys::model::Message();
+    startReached_ = false;
+    delegate_->setForumThread(false);
+    delegate_->setForumSolution(QString());
+    jumpTo_.clear();
+    model_->clear();
+    hasOlder_ = false;
+    loadingOlder_ = false;
+
+    panel_->input()->setEnabled(false);
+    page_->form()->channelTree->setActiveThreadId(0);
+    if (composer_) composer_->placeChanged();
+    page_->showThread(false);
+
+    // Open, it was shown whatever its age: now as the tree shows it to everyone.
+    if (was.id != 0) syncTreeRow(was);
+    emit openChanged();
+}
+
+void ThreadController::refreshHeader() {
+    const auto it = threads_.constFind(open_);
+    if (it == threads_.constEnd()) return;
+
+    panel_->setThread(it->name, uiController_->getMessageModel()->nameForChannelId(it->channelId),
+                      static_cast<int>(it->followers.size()));
+}
+
+void ThreadController::applyPermissions() {
+    const quint64 channel = openParentId();
+    if (open_ == 0 || channel == 0) {
+        panel_->input()->setEnabled(false);
+        delegate_->setCanManageMessages(false);
+        delegate_->setCanManageItems(false);
+        return;
+    }
+
+    const bool write = session_->canIn(channel, model::SendMessages);
+    panel_->input()->setEnabled(write);
+    if (!write && session_->mustAgreeToRules())
+        panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
+            .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
+    else
+        panel_->input()->setPlaceholderText(forum_ && write ? text("placeholder.replyToPost")
+            : QCoreApplication::translate("AppController", write ? "placeholder.threadInput.text" : "placeholder.messageInputReadOnly.text"));
+
+    panel_->input()->setAttachmentsEnabled(write && session_->canIn(channel, model::AttachFiles));
+    delegate_->setCanManageMessages(session_->canIn(channel, model::ManageMessages));
+
+    // A forum post at the top of its replies is the forum's content to manage.
+    const quint64 manageItems = model::managePermission(session_->channelType(channel));
+    delegate_->setCanManageItems(manageItems != 0 && session_->canIn(channel, static_cast<model::Permission>(manageItems)));
+    delegate_->setDmContext(false);
+    panel_->view()->viewport()->update();
+}
+
+// --- History --------------------------------------------------------------------
+
+void ThreadController::requestHistory(bool older) {
+    if (open_ == 0 || !socketManager_->isConnected()) return;
+
+    QJsonObject req{ {"channelId", QString::number(open_)} };
+    if (older) {
+        if (!hasOlder_ || loadingOlder_) return;
+        const QString oldest = model_->oldestMessageId();
+        if (oldest.isEmpty()) return;
+        loadingOlder_ = true;
+        req["before"] = oldest;
+        req["limit"] = 50;
+    }
+
+    socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
+}
+
+QList<synapsys::model::Message> ThreadController::forDisplay(const QVector<synapsys::model::Message>& messages) const {
+    QList<synapsys::model::Message> out;
+    out.reserve(messages.size());
+    for (const auto& m : messages) {
+        // Only the thread's own; a page says where it is from, each message too.
+        if (m.channelId() != QString::number(open_)) continue;
+        if (m.content().isEmpty() && !m.deleted() && m.kind().isEmpty()) continue;
+        out.append(messageController_->decryptForDisplay(m));
+    }
+
+    return out;
+}
+
+void ThreadController::continueJump() {
+    if (jumpTo_.isEmpty() || open_ == 0) return;
+
+    const int row = model_->rowForMessageId(jumpTo_);
+    if (row >= 0) {
+        jumpTo_.clear();
+        const QModelIndex at = model_->index(row);
+        QMetaObject::invokeMethod(this, [this, id = at.data(UiMessageModel::MessageIdRole).toString()] {
+            const int r = model_->rowForMessageId(id);
+            if (r < 0) return;
+            panel_->view()->scrollTo(model_->index(r), QAbstractItemView::PositionAtCenter);
+            delegate_->setFlashedMessageId(id);
+            panel_->view()->viewport()->update();
+            flashTimer_->start(1600);
+        }, Qt::QueuedConnection);
+        return;
+    }
+
+    // Not loaded yet: further back, a page at a time, for so long.
+    if (model_->rowCount() == 0) return;   // the first page is still on its way
+    if (!hasOlder_ || --jumpPages_ < 0) { jumpTo_.clear(); return; }
+    requestHistory(true);
+}
+
+// --- Starting, keeping and listing -------------------------------------------
+
+void ThreadController::startFromMessage(const QModelIndex& index) {
+    if (!index.isValid() || index.model() != uiController_->getMessageModel()) return;
+    const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+    if (messageId.isEmpty() || !index.data(UiMessageModel::ThreadIdRole).toString().isEmpty()) return;
+
+    // Its first words, as a name to start from.
+    UiMessageModel* model = uiController_->getMessageModel();
+    const QString excerpt = MessageDocument::plainExcerpt(index.data(UiMessageModel::ContentRole).toString(),
+        [model](quint64 id) { return model->nameForUserId(id); }, 60,
+        [model](quint64 id) { return model->nameForChannelId(id); },
+        [model](quint64 id) { return model->nameForRoleId(id); });
+    askAndStart(messageId, cleanThreadName(excerpt));
+}
+
+void ThreadController::commentOn(const QModelIndex& index) {
+    if (!index.isValid() || index.model() != uiController_->getMessageModel()) return;
+    commentOnMessage(index.data(UiMessageModel::MessageIdRole).toString(), index.data(UiMessageModel::ThreadIdRole).toString(),
+                     index.data(UiMessageModel::PostTitleRole).toString());
+}
+
+void ThreadController::commentOnMessage(const QString& messageId, const QString& threadId, const QString& title) {
+    if (!threadId.isEmpty()) { open(threadId); return; }
+
+    const quint64 channel = session_->currentChannelId();
+    if (messageId.isEmpty() || channel == 0 || !session_->canIn(channel, model::SendMessages)) return;
+
+    // Started, it opens by itself once the server says so.
+    const QString name = cleanThreadName(title);
+    send(MAGIC_THREAD_CREATE, QJsonObject{ {"channelId", QString::number(channel)},
+                                           {"name", name.isEmpty() ? text("label.commentsName") : name},
+                                           {"messageId", messageId} });
+}
+
+void ThreadController::startNew() {
+    askAndStart(QString(), QString());
+}
+
+void ThreadController::askAndStart(const QString& messageId, const QString& suggestion) {
+    const quint64 channel = session_->currentChannelId();
+    if (channel == 0 || !session_->currentDmPeerId().isEmpty() || !model::holdsMessages(session_->channelType(channel))
+        || session_->threadParent(channel) != 0 || !session_->canIn(channel, model::SendMessages))
+        return;
+
+    synapsys::ui::askForText(page_, text("label.startThreadTitle"), text("label.threadNameLabel"), suggestion,
+                             [this, channel, messageId](const QString& typed) {
+        const QString name = cleanThreadName(typed);
+
+        // Still where it was asked for.
+        if (name.isEmpty() || session_->currentChannelId() != channel) return;
+
+        QJsonObject req{ {"channelId", QString::number(channel)}, {"name", name} };
+        if (!messageId.isEmpty()) req["messageId"] = messageId;
+        send(MAGIC_THREAD_CREATE, req);
+    });
+}
+
+void ThreadController::showMenu() {
+    const auto it = threads_.constFind(open_);
+    if (it == threads_.constEnd()) return;
+
+    const Thread thread = *it;
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const bool following = thread.followers.contains(me);
+    const bool manage = session_->canIn(thread.channelId, model::ManageMessages);
+
+    QMenu menu(panel_);
+    menu.addAction(following ? text("menu.unfollowThread") : text("menu.followThread"), this, [this, id = thread.id, following] {
+        send(MAGIC_THREAD_FOLLOW, QJsonObject{ {"threadId", QString::number(id)}, {"on", !following} });
+    });
+
+    if (thread.createdBy == me || manage) {
+        menu.addAction(text("menu.renameThread"), this, [this, id = thread.id, name = thread.name] {
+            synapsys::ui::askForText(page_, text("label.renameThreadTitle"), text("label.threadNameLabel"), name,
+                                     [this, id](const QString& typed) {
+                const QString renamed = cleanThreadName(typed);
+                if (renamed.isEmpty() || !threads_.contains(id)) return;
+                send(MAGIC_THREAD_RENAME, QJsonObject{ {"threadId", QString::number(id)}, {"name", renamed} });
+            });
+        });
+    }
+
+    // A forum post's replies are deleted with the post, from the forum.
+    if (manage && session_->channelType(thread.channelId) != model::ChannelType::Forum) {
+        menu.addSeparator();
+        menu.addAction(text("menu.deleteThread"), this, [this, id = thread.id, name = thread.name] {
+            synapsys::ui::askToConfirm(page_, text("label.deleteThreadTitle"), text("label.deleteThreadBody").arg(name), [this, id] {
+                if (threads_.contains(id)) send(MAGIC_THREAD_DELETE, QJsonObject{ {"threadId", QString::number(id)} });
+            });
+        });
+    }
+
+    QWidget* anchor = panel_->menuButton();
+    menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
+}
+
+void ThreadController::showList() {
+    const quint64 channel = session_->currentChannelId();
+    if (channel == 0 || !session_->currentDmPeerId().isEmpty() || !model::holdsMessages(session_->channelType(channel))) return;
+
+    if (!list_) {
+        list_ = new ThreadListPopup(page_->window());
+        connect(list_, &ThreadListPopup::openRequested, this, &ThreadController::open);
+        connect(list_, &ThreadListPopup::startRequested, this, &ThreadController::startNew);
+        connect(list_, &ThreadListPopup::moreWanted, this, [this] {
+            if (!list_ || listPageAsked_ || listChannel_.isEmpty()) return;
+
+            listPageAsked_ = true;
+            send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
+        });
+    }
+
+    listChannel_ = QString::number(channel);
+    listPageAsked_ = false;
+
+    if (!list_->isVisible()) {
+        list_->setLoading();
+        QWidget* card = page_->controls();
+        list_->popUp(QRect(card->mapToGlobal(QPoint(0, 0)), card->size()));
+    }
+
+    send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
+}
+
+void ThreadController::lookUpUnknownThreads() {
+    const quint64 channel = session_->currentChannelId();
+    if (channel == 0 || !session_->currentDmPeerId().isEmpty()) return;
+
+    QJsonArray ids;
+    for (const synapsys::model::Message& m : uiController_->getMessageModel()->messages()) {
+        const quint64 id = m.threadId().toULongLong();
+        if (id == 0 || threads_.contains(id) || askedById_.contains(id)) continue;
+
+        askedById_.insert(id);
+        ids.append(QString::number(id));
+
+        if (ids.size() == kLookupBatch) {
+            send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
+            ids = QJsonArray();
+        }
+    }
+
+    if (!ids.isEmpty()) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
+}
+
+void ThreadController::lookUpReplyParents() {
+    if (open_ == 0 || !socketManager_->isConnected()) return;
+
+    QJsonArray batch;
+    auto flush = [&] {
+        if (batch.isEmpty()) return;
+        send(MAGIC_MSG_LOOKUP, QJsonObject{ {"ids", batch} });
+        batch = QJsonArray();
+    };
+
+    for (const QString& ref : model_->unresolvedReplyRefs()) {
+        if (requestedRefs_.contains(ref)) continue;
+
+        requestedRefs_.insert(ref);
+        batch.append(ref);
+        if (batch.size() == 50) flush();
+    }
+
+    flush();
+}
+
+void ThreadController::send(quint32 magic, const QJsonObject& request) {
+    if (!socketManager_->isConnected()) return;
+    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+}
+
+}

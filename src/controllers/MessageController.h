@@ -12,6 +12,7 @@
 
 #include "src/model/User.h"
 #include "src/model/Message.h"
+#include "src/model/Thread.h"
 #include "src/utils/DmRatchet.h"
 #include "src/network/SecureProtocol.h"
 #include <QObject>
@@ -95,7 +96,16 @@ namespace synapsys::controller {
          * @return Its key, or 0 if none was received.
          */
         uint32_t getChannelKey(const QString& channelId) const {
-            return channelKeys.value(channelId, 0);
+            // A thread's messages are sealed under its channel's key.
+            if (const auto it = channelKeys.constFind(channelId); it != channelKeys.constEnd()) return *it;
+            return channelKeys.value(threadParents_.value(channelId), 0);
+        }
+
+        /** @brief Records which channel a thread belongs to, for its messages to be sealed and opened with that channel's key. */
+        void noteThreadParent(const QString& threadId, const QString& channelId) {
+            // Only under a channel whose key is here, and never in a channel's place.
+            if (!threadId.isEmpty() && threadId != channelId && channelKeys.contains(channelId) && !channelKeys.contains(threadId))
+                threadParents_.insert(threadId, channelId);
         }
 
         /**
@@ -108,7 +118,7 @@ namespace synapsys::controller {
          * @return true if it arrived with the channel tree.
          */
         bool hasChannelKey(const QString& channelId) const {
-            return channelKeys.contains(channelId);
+            return channelKeys.contains(channelId) || channelKeys.contains(threadParents_.value(channelId));
         }
 
         /**
@@ -256,11 +266,45 @@ namespace synapsys::controller {
         void pinChanged(const QString& channelId, const QString& messageId, bool pinned, quint64 by, const QDateTime& at);
 
         /**
-         * @brief A channel's pinned messages arrived.
+         * @brief A page of a channel's pinned messages arrived.
          * @param channelId The channel.
          * @param messages The messages, decrypted, newest pin first.
+         * @param more Whether there are more after these.
+         * @param total How many are pinned, said with the first page; -1 with a later one.
+         * @param first Whether it is the first page.
          */
-        void pinsReceived(const QString& channelId, const QList<Message>& messages);
+        void pinsReceived(const QString& channelId, const QList<Message>& messages, bool more, int total, bool first);
+
+        /** @brief A thread was started, by this account. */
+        void threadCreated(const synapsys::model::Thread& thread);
+
+        /** @brief A page of a channel's threads arrived; @p offset is -1 for threads asked for by id. */
+        void threadsListed(const QString& channelId, int offset, const QVector<synapsys::model::Thread>& threads, bool more);
+
+        /** @brief A thread as it stands now: @p op is "created", "updated" or "renamed". */
+        void threadChanged(const synapsys::model::Thread& thread, const QString& op);
+
+        /** @brief A thread is gone, with everything said in it. */
+        void threadDeleted(const QString& threadId, const QString& channelId);
+
+        /** @brief A thread request was refused; @p error says why, translated. */
+        void threadRefused(const QString& error);
+
+        /** @brief The server answered a poll or form this account made; @p error says why not, translated. */
+        void cardCreateAnswered(bool ok, const QString& error);
+
+        /** @brief How a card stands now: with this account's own vote or answer after it gave one, without in a broadcast. */
+        void cardChanged(const QString& channelId, const QString& messageId, const QJsonObject& state);
+
+        /** @brief A vote, an answer, a close or a read was refused; @p error says why, translated. */
+        void cardRefused(const QString& messageId, const QString& error);
+
+        /** @brief What this account answered on a form; null when it has not. */
+        void cardMineReceived(const QString& messageId, const QJsonValue& answers);
+
+        /** @brief A page of a form's responses, for its author or a moderator. */
+        void cardAnswersReceived(const QString& messageId, const QString& channelId, int offset,
+                                 const QJsonArray& responses, bool more, int total);
 
         /**
          * @brief The server's settings arrived, for an administrator to change.
@@ -285,6 +329,79 @@ namespace synapsys::controller {
          * @param expressions As the protocol carries them; see expressions::Expression.
          */
         void expressionsReceived(const QJsonArray& expressions);
+
+        /** @brief The server's message of the day, with the login; empty for none. */
+        void motdReceived(const QString& motd);
+
+        /**
+         * @brief Where the rules stand: with the login {channelId, version, requiredVersion, agreedVersion, mustAgree},
+         *        or as they changed {channelId, version, requiredVersion}.
+         */
+        void rulesStateReceived(const QJsonObject& state);
+
+        /** @brief The rules, as MAGIC_RULES_GET_RESPONSE has them. */
+        void rulesReceived(const QJsonObject& rules);
+
+        /** @brief There are no rules this account can read. */
+        void rulesMissing();
+
+        /** @brief A save of the rules was answered; @p error says why not, translated. */
+        void rulesSaved(bool ok, const QString& error);
+
+        /** @brief Agreeing to the rules was answered; @p error says why not, translated. */
+        void rulesAgreed(bool ok, int version, const QString& error);
+
+        /**
+         * @brief An announcements channel's posts per month, and who may post there.
+         * @param months [{month, count, firstId}], the newest first.
+         * @param posters The ids of the roles whose members may post.
+         */
+        void postArchiveReceived(const QString& channelId, const QJsonArray& months, const QJsonArray& posters);
+
+        /** @brief A page of a forum's posts: the whole answer, its posts as messages with their state. */
+        void forumListReceived(const QJsonObject& page);
+
+        /** @brief A forum's list could not be had. */
+        void forumListFailed(const QString& channelId, const QString& error);
+
+        /** @brief One forum post: its message, its thread, who wrote in it. */
+        void forumPostReceived(const QJsonObject& answer);
+
+        /** @brief A forum post could not be had; it is gone, or hidden. */
+        void forumPostFailed(const QString& postId, const QString& error);
+
+        /** @brief How marking a solution, or reopening, went. */
+        void forumSolveAnswered(bool ok, const QString& error);
+
+        /** @brief How changing a post's tags went. */
+        void forumTagsAnswered(bool ok, const QString& error);
+
+        /** @brief A forum's guidelines and tags, sealed, and how many posts it has. */
+        void forumSettingsReceived(const QJsonObject& settings);
+
+        /** @brief How saving a forum's guidelines and tags went. */
+        void forumSettingsSaved(bool ok, const QString& error);
+
+        /** @brief How a forum post now stands. */
+        void forumPostChanged(const QString& channelId, const QString& postId, const QJsonObject& state);
+
+        /** @brief A forum's guidelines or tags changed: ask again. */
+        void forumSettingsChanged(const QString& channelId);
+
+        /** @brief Anything about docs channels: an answer or a change, as the server sent it (MAGIC_DOCS_*). */
+        void docsFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief Anything about lists: an answer or a change, as the server sent it (MAGIC_LIST_*). */
+        void listFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief A media channel's gallery, as the server sent a page of it (MAGIC_MEDIA_*). */
+        void mediaFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief Anything about calendars: an answer or a change, as the server sent it (MAGIC_EVENT_*). */
+        void eventFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief Anything about scheduling channels: an answer, a change or a reminder, as the server sent it (MAGIC_SCHED_*). */
+        void schedulingFrame(quint32 magic, const QJsonObject& obj);
 
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
@@ -962,6 +1079,9 @@ namespace synapsys::controller {
 
         /** @brief Per-channel obfuscation keys, received at login. */
         QHash<QString, uint32_t> channelKeys;
+
+        /** @brief The channel of each thread known; see noteThreadParent(). */
+        QHash<QString, QString> threadParents_;
 
         /**
          * @brief The roster as it arrived, before avatars were pasted back in.

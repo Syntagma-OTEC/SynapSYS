@@ -5,16 +5,21 @@
  *
  * Down the left, the server's header, the tabs choosing between its
  * channels and the direct conversations, the list they choose, and the
- * logged-in account at the foot; in the middle the messages and the
- * composer; on the right the members. The page lays all of that out; what
+ * logged-in account at the foot; in the middle what is open, under a bar
+ * naming it: the messages and the composer, or what a channel of another
+ * kind shows; on the right the members. The page lays all of that out; what
  * any of it does is the controllers', which reach the widgets through
  * form().
  */
 
 #pragma once
 
+#include "src/model/ChannelType.h"
+
 #include <QWidget>
 
+class ChannelBar;
+class ChannelPlaceholder;
 class QHBoxLayout;
 class SearchPanel;
 class QStackedWidget;
@@ -22,6 +27,14 @@ class QToolButton;
 class SelfPanel;
 class ServerHeader;
 class SidebarSwitch;
+class ThreadPanel;
+class DocsView;
+class ListView;
+class MediaView;
+class CalendarView;
+class SchedulingView;
+class ForumView;
+class RulesView;
 
 namespace Ui {
 class ChatPage;
@@ -55,6 +68,63 @@ public:
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
 
+    /** @return The bar naming what the middle shows. */
+    ChannelBar* channelBar() const { return channelBar_; }
+
+    /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
+    void showMessages();
+
+    /** @brief Shows what a channel of kind @p type shows in the middle, in place of messages. */
+    void showChannelView(synapsys::model::ChannelType type);
+
+    /** @return Whether the middle shows the messages, not another kind of channel. */
+    bool showsMessages() const;
+
+    /** @return The rules channel's page, in the middle while it is open. */
+    RulesView* rulesView() const { return rulesView_; }
+
+    /** @return A forum's list of posts, in the middle while it is open. */
+    ForumView* forumView() const { return forumView_; }
+
+    /** @return A docs channel's pages, in the middle while it is open. */
+    DocsView* docsView() const { return docsView_; }
+
+    /** @return A list's items, in the middle while it is open. */
+    ListView* listView() const { return listView_; }
+
+    /** @return A media channel's gallery and viewer, in the middle while it is open. */
+    MediaView* mediaView() const { return mediaView_; }
+
+    /** @return A calendar's month, week or agenda, in the middle while it is open. */
+    CalendarView* calendarView() const { return calendarView_; }
+
+    /** @return A scheduling channel's poll, in the middle while it is open. */
+    SchedulingView* schedulingView() const { return schedulingView_; }
+
+    /**
+     * @brief Shows the open thread in the middle, in place of what its channel shows there, or puts it
+     *        back beside it. A forum post's replies are read where its list was.
+     */
+    void setThreadInMiddle(bool middle);
+
+    /** @return Whether an open thread shows in the middle. */
+    bool isThreadInMiddle() const { return threadInMiddle_; }
+
+    /**
+     * @brief Puts a panel of the open channel's in the members list's place, or the list back.
+     *
+     * The search and an open thread still come over it, and it comes back when they go.
+     *
+     * @param panel One of the page's own panels; nullptr for the members list.
+     */
+    void setSidePanel(QWidget* panel);
+
+    /** @brief Adds a panel setSidePanel() can show; the page takes it. */
+    void addSidePanel(QWidget* panel);
+
+    /** @return The panel in the members list's place; nullptr while it is the list. */
+    QWidget* sidePanel() const { return sidePanel_; }
+
     /** @return The control over the members list that opens the pinned messages. */
     QToolButton* pinsButton() const { return pinsButton_; }
 
@@ -69,6 +139,23 @@ public:
 
     /** @return Whether the search is shown instead of the members list. */
     bool isSearchShown() const;
+
+    /** @return The control over the members list that lists the open channel's threads. */
+    QToolButton* threadsButton() const { return threadsButton_; }
+
+    /** @return The open thread, in the members list's place while it is open. */
+    ThreadPanel* threadPanel() const { return threadPanel_; }
+
+    /**
+     * @brief Shows the open thread where the members list is, or the list again.
+     *
+     * The search goes over it while it is open, and closing the search
+     * comes back to it.
+     */
+    void showThread(bool shown);
+
+    /** @return Whether a thread is open, shown or under the search. */
+    bool isThreadShown() const { return threadShown_; }
 
     /**
      * @brief Adds an icon button to the controls over the members list.
@@ -95,8 +182,17 @@ private:
     /** @brief Re-reads the controls' tooltips. */
     void retranslateControls();
 
-    /** @brief Puts the members list and the search on pages of the right-hand column. */
+    /** @brief Puts the members list, the search and the open thread on pages of the right-hand column. */
     void buildSearch();
+
+    /** @brief Shows a page of the right-hand column, the column as wide as that page wants. */
+    void showRight(QWidget* page);
+
+    /** @brief Puts the bar naming what is open over the middle, and the middle's kinds on pages under it. */
+    void buildMiddle();
+
+    /** @brief Lines up the bars across the top: the server's header grows with its message, the others keep to one line. */
+    void alignHeaders();
 
     Ui::ChatPage* ui_;
     ServerHeader*   serverHeader_  = nullptr;
@@ -107,6 +203,22 @@ private:
     QHBoxLayout*    controlsRow_   = nullptr;
     QToolButton*    pinsButton_    = nullptr;
     QToolButton*    searchButton_  = nullptr;
+    QToolButton*    threadsButton_ = nullptr;
     QStackedWidget* rightPages_    = nullptr;
     SearchPanel*    searchPanel_   = nullptr;
+    ThreadPanel*    threadPanel_   = nullptr;
+    bool            threadShown_   = false;
+    bool            threadInMiddle_ = false;
+    ForumView*      forumView_     = nullptr;
+    DocsView*       docsView_      = nullptr;
+    ListView*       listView_      = nullptr;
+    MediaView*      mediaView_     = nullptr;
+    CalendarView*   calendarView_  = nullptr;
+    SchedulingView* schedulingView_ = nullptr;
+    ChannelBar*     channelBar_    = nullptr;
+    QStackedWidget* middlePages_   = nullptr;
+    QWidget*        messagesPage_  = nullptr;
+    ChannelPlaceholder* placeholder_ = nullptr;
+    RulesView*      rulesView_     = nullptr;
+    QWidget*        sidePanel_     = nullptr;   ///< In the members list's place; nullptr for the list.
 };

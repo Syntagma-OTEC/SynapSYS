@@ -63,6 +63,7 @@ void TypingController::onInputTextChanged() {
             }
         });
     }
+
     typingIdleTimer_->start(3000); // stop broadcasting "typing" after 3s of no keystrokes
 }
 
@@ -89,6 +90,7 @@ void TypingController::onTypingStatusChanged(const QString& channelId, const QSt
             timer->deleteLater();
         }
     }
+
     updateTypingIndicatorLabel();
 }
 
@@ -116,6 +118,7 @@ void TypingController::clearTypingIndicators() {
         timer->stop();
         timer->deleteLater();
     }
+
     remoteTypingTimers_.clear();
     updateTypingIndicatorLabel();
 }

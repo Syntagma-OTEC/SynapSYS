@@ -252,18 +252,50 @@ QLineEdit#searchEdit {
     padding: 6px 12px;
 }
 
-QLineEdit#txtSrvBc {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 8px;
+/* The middle's pages hold what is open; they show the page behind them. */
+QStackedWidget#middlePages,
+QWidget#messagesPage {
+    background: transparent;
 }
 
-QLineEdit#txtSrvBc:focus {
-    background-color: @bg-panel@;
+QWidget#channelPlaceholder QLabel {
+    background: transparent;
+}
+
+QLabel#channelPlaceholderHeading {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLabel#channelPlaceholderBody {
+    color: @text-muted@;
+}
+
+QWidget#channelPlaceholder QLabel#channelPlaceholderGlyph {
+    background-color: @bg-elevated@;
     border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 8px;
+    border-radius: 36px;
+}
+
+QLabel#createChannelTitle {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLabel#createChannelWhere,
+QLabel#createChannelSection {
+    color: @text-muted@;
+}
+
+QLabel#createChannelWhere {
+    font-size: 13px;
+}
+
+QLabel#createChannelSection {
+    font-size: 12px;
+    font-weight: 600;
 }
 
 /* =====================
@@ -357,6 +389,98 @@ QSpinBox::down-button:hover,
 QDoubleSpinBox::up-button:hover,
 QDoubleSpinBox::down-button:hover {
     background-color: @hover-surface@;
+}
+
+/* A date: a field like a combo box, its calendar dropping down. */
+QDateEdit,
+QTimeEdit {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 6px 10px;
+    min-height: 20px;
+}
+
+QDateEdit:hover,
+QTimeEdit:hover {
+    border: 1px solid @border-hover@;
+}
+
+QDateEdit:focus,
+QTimeEdit:focus {
+    border: 2px solid @accent@;
+    padding: 5px 9px;
+}
+
+QDateEdit:disabled,
+QTimeEdit:disabled {
+    color: @text-disabled@;
+    border: 1px solid @border-subtle@;
+}
+
+QDateEdit::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 24px;
+    border: none;
+}
+
+QDateEdit::down-arrow {
+    width: 12px;
+    height: 12px;
+    image: url(:/icons/assets/chevron-down.svg);
+    margin-right: 8px;
+}
+
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background-color: @bg-elevated@;
+}
+
+QCalendarWidget QToolButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 4px 8px;
+}
+
+QCalendarWidget QToolButton:hover {
+    background-color: @hover-surface@;
+}
+
+QCalendarWidget QAbstractItemView {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    outline: none;
+    selection-background-color: @accent@;
+    selection-color: @selected-text@;
+}
+
+QCalendarWidget QAbstractItemView:disabled {
+    color: @text-disabled@;
+}
+
+/* The days are a table: none of a table's frame or roomy cells, or "10" and the weekdays do not fit. */
+QCalendarWidget QTableView {
+    border: none;
+    border-radius: 0;
+}
+
+QCalendarWidget QTableView::item {
+    padding: 0;
+}
+
+QCalendarWidget QToolButton#qt_calendar_prevmonth,
+QCalendarWidget QToolButton#qt_calendar_nextmonth {
+    padding: 4px;
+}
+
+QCalendarWidget QToolButton#qt_calendar_prevmonth {
+    qproperty-icon: url(:/icons/assets/chevron-left.svg);
+}
+
+QCalendarWidget QToolButton#qt_calendar_nextmonth {
+    qproperty-icon: url(:/icons/assets/chevron-right.svg);
 }
 
 /* =====================
@@ -687,6 +811,14 @@ QScrollBar::sub-line {
     background: none;
 }
 
+/* The line that scrolls back sits in the bar's top corner, where an empty
+   box is the null rectangle: Qt takes that for no rule and draws the
+   platform's arrow. A pixel of nothing instead. */
+QScrollBar::sub-line {
+    width: 1px;
+    height: 1px;
+}
+
 QScrollBar::add-page,
 QScrollBar::sub-page {
     background: none;
@@ -770,6 +902,11 @@ QMenu {
     border: 1px solid @border@;
     border-radius: 8px;
     padding: 4px;
+}
+
+/* The composer's "+" menu: each action with its picture, as large as the text beside it. */
+QMenu#composerMenu {
+    icon-size: 20px;
 }
 
 QMenu::item {
@@ -862,7 +999,8 @@ QWidget#gifPicker {
 
 QLineEdit#emojiSearchEdit,
 QLineEdit#gifSearchEdit,
-QLineEdit#searchPanelField {
+QLineEdit#searchPanelField,
+QLineEdit#pinsPanelSearch {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -871,7 +1009,8 @@ QLineEdit#searchPanelField {
 
 QLineEdit#emojiSearchEdit:focus,
 QLineEdit#gifSearchEdit:focus,
-QLineEdit#searchPanelField:focus {
+QLineEdit#searchPanelField:focus,
+QLineEdit#pinsPanelSearch:focus {
     border: 2px solid @accent@;
     background-color: @bg-elevated@;
     padding: 5px 9px;
@@ -1072,10 +1211,1095 @@ QWidget#selfPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
 QWidget#chatControls,
-QWidget#searchPanel {
+QWidget#channelBar,
+QWidget#channelPlaceholder,
+QWidget#searchPanel,
+QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* The open thread shows the page behind it, like the middle does: its header, list and composer are its panels. */
+QWidget#threadPanel {
+    background: transparent;
+}
+
+QPushButton#threadListNew {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-weight: 600;
+}
+
+QPushButton#threadListNew:hover {
+    background-color: @accent-hover@;
+}
+
+/* The channel bar's own action, such as "New post" or "Edit rules". */
+QPushButton#channelBarAction {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-weight: 600;
+}
+
+QPushButton#channelBarAction:hover {
+    background-color: @accent-hover@;
+}
+
+QPushButton#channelBarAction:pressed {
+    background-color: @accent-pressed@;
+}
+
+/* The panel beside an announcements or rules channel, where the member list is elsewhere. */
+QWidget#sidePanel {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QScrollArea#sidePanelScroll,
+QWidget#sidePanelInner,
+QWidget#sidePanelSection,
+QWidget#sidePanelSection QCheckBox {
+    background: transparent;
+    border: none;
+}
+
+QLabel#sidePanelHeading {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#sidePanelText {
+    color: @text-primary@;
+    background: transparent;
+}
+
+QLabel#sidePanelMuted {
+    color: @text-faint@;
+    background: transparent;
+}
+
+QPushButton#sidePanelLink {
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    color: @link@;
+    padding: 2px 0;
+    text-align: left;
+}
+
+QPushButton#sidePanelLink:hover {
+    text-decoration: underline;
+}
+
+/* Where a post's cover goes: four pictures of a card, the one picked lit. */
+QToolButton#postLayoutButton {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 10px 6px 8px 6px;
+    color: @text-muted@;
+}
+
+QToolButton#postLayoutButton:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QToolButton#postLayoutButton:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+    color: @text-bright@;
+}
+
+QToolButton#postLayoutButton:disabled {
+    color: @text-disabled@;
+}
+
+/* A forum: its list of posts on a panel, searched, filtered by tag and ordered. */
+QFrame#forumView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#forumView QWidget#forumTags,
+QFrame#forumView QStackedWidget {
+    background: transparent;
+}
+
+QListView#forumList {
+    background: transparent;
+    border: none;
+}
+
+QListView#forumList::item,
+QListView#forumList::item:hover,
+QListView#forumList::item:selected {
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+QLabel#forumNote {
+    color: @text-muted@;
+    background: transparent;
+}
+
+QLineEdit#forumSearch {
+    background-color: @bg-elevated@;
+    padding: 6px 8px;
+}
+
+QLineEdit#forumSearch:focus {
+    padding: 5px 7px;
+}
+
+QPushButton#forumTag {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 13px;
+    color: @text-muted@;
+    padding: 4px 12px;
+    min-height: 16px;
+}
+
+QPushButton#forumTag:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QPushButton#forumTag:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+    color: @text-bright@;
+}
+
+QToolButton#forumSort {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 4px 8px;
+}
+
+QToolButton#forumSort:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QToolButton#forumSort::menu-indicator {
+    image: none;
+    width: 0;
+}
+
+QWidget#forumPostTags,
+QWidget#forumPostFiles {
+    background: transparent;
+}
+
+/* Beside a forum post: whether it is solved, and following it. */
+QLabel#sidePanelSolved {
+    color: @status-online@;
+    background: transparent;
+}
+
+QPushButton#sidePanelButton {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 5px 12px;
+}
+
+QPushButton#sidePanelButton:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#sidePanelButton[on="true"] {
+    background-color: @hover-surface@;
+    border: none;
+    color: @text-bright@;
+    padding: 6px 13px;
+}
+
+/* The bar's quieter button, such as "History", beside its action. */
+QPushButton#channelBarSecondary {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 3px 12px;
+}
+
+QPushButton#channelBarSecondary:hover {
+    border-color: @border-hover@;
+    background-color: @hover-surface@;
+}
+
+QPushButton#channelBarSecondary:disabled,
+QPushButton#channelBarAction:disabled {
+    color: @text-disabled@;
+}
+
+/* A docs channel: its pages in a tree on the inner left, the page beside it, on one panel. */
+QWidget#docsView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QWidget#docsNav {
+    background: transparent;
+    border: none;
+    border-right: 1px solid @border@;
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+}
+
+QTreeWidget#docsTree {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: @text-muted@;
+    outline: none;
+    show-decoration-selected: 0;
+    selection-background-color: transparent;
+}
+
+/* Its rows are drawn by the tree's own delegate, lit across their width; nothing of the theme's behind them. */
+QTreeWidget#docsTree::item,
+QTreeWidget#docsTree::item:hover,
+QTreeWidget#docsTree::item:selected,
+QTreeWidget#docsTree::item:selected:!active,
+QTreeWidget#docsTree::branch,
+QTreeWidget#docsTree::branch:selected {
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+QPushButton#docsNewPage {
+    background: transparent;
+    border: 2px dashed @border-hover@;
+    border-radius: 6px;
+    color: @text-muted@;
+    min-height: 28px;
+}
+
+QPushButton#docsNewPage:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QStackedWidget#docsPages,
+QScrollArea#docsPageScroll,
+QWidget#docsPage,
+QWidget#docsEmpty,
+QWidget#docsEditor,
+QWidget#docsEditorPlace {
+    background: transparent;
+    border: none;
+}
+
+/* The preview sits in the same box as the words it reads back. */
+QScrollArea#docsPreviewScroll {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+}
+
+QLabel#docsEmptyTitle {
+    color: @text-bright@;
+    font-size: 16px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#docsEmptyHint,
+QLabel#docsEditorHint {
+    color: @text-muted@;
+    background: transparent;
+}
+
+/* Writing a page: its title large, a row of tools, then the Markdown. */
+QLineEdit#docsEditorTitle {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid @border@;
+    border-radius: 0;
+    color: @text-bright@;
+    padding: 4px 0;
+}
+
+QLineEdit#docsEditorTitle:focus {
+    border-bottom: 1px solid @accent@;
+    padding: 4px 0;
+}
+
+QPlainTextEdit#docsEditorBody {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    padding: 6px;
+}
+
+QPushButton#docsTool {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 5px;
+}
+
+QPushButton#docsTool:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton#docsMode {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 4px 12px;
+}
+
+QPushButton#docsMode:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QPushButton#docsMode:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+    color: @text-bright@;
+}
+
+/* A page's history: its versions, and one read or compared. */
+QListWidget#docsVersions {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+}
+
+QListWidget#docsVersions::item {
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+
+QListWidget#docsVersions::item:selected {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+}
+
+QTextEdit#docsChanges {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    font-family: "IBM Plex Mono", monospace;
+}
+
+/* Beside a page: its outline and versions, the current version brighter. */
+QPushButton#sidePanelLink[current="true"] {
+    color: @text-primary@;
+}
+
+QPushButton#sidePanelLink[current="false"] {
+    color: @text-muted@;
+}
+
+/* A view switch in the bar, such as Board, Table and Checklist. */
+QWidget#channelBarTabs {
+    background-color: @bg-elevated@;
+    border-radius: 8px;
+}
+
+QPushButton#channelBarTab {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 3px 10px;
+}
+
+QPushButton#channelBarTab:hover {
+    color: @text-primary@;
+}
+
+QPushButton#channelBarTab:checked {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+/* A media channel: its gallery, or one item in the viewer, on a panel. */
+QWidget#mediaView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the media panel lies on the panel itself. */
+QStackedWidget#mediaPages,
+QWidget#mediaPage,
+QWidget#mediaReactions,
+QListWidget#mediaGrid,
+QListWidget#mediaStrip {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget#mediaGrid::item,
+QListWidget#mediaGrid::item:hover,
+QListWidget#mediaStrip::item,
+QListWidget#mediaStrip::item:hover {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+QLabel#mediaTitle {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#mediaMeta,
+QLabel#mediaStatus {
+    color: @text-muted@;
+    font-size: 12px;
+    background: transparent;
+}
+
+QLabel#mediaMessage {
+    color: @text-muted@;
+    background: transparent;
+}
+
+/* "Gallery" and "Pop out": outlined, as the bar's second button is. */
+QPushButton#mediaOutlined {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 4px 10px;
+}
+
+QPushButton#mediaOutlined:hover {
+    border-color: @border-hover@;
+    background-color: @hover-surface@;
+}
+
+QPushButton#mediaOutlined:disabled {
+    color: @text-disabled@;
+}
+
+QPushButton#mediaMenu {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 6px;
+}
+
+QPushButton#mediaMenu:hover {
+    background-color: @hover-surface@;
+}
+
+/* A link's card, and where a popped-out video was, on the stage's ground. */
+QWidget#mediaLinkCard,
+QWidget#mediaPopped {
+    background-color: @bg-base@;
+    border-radius: 8px;
+}
+
+QLabel#mediaLinkTitle {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#mediaLinkText {
+    color: @text-primary@;
+    background: transparent;
+}
+
+/* A player lies on whatever it is in: its controls and their words have no ground of their own. */
+QWidget#videoPlayerWidget,
+QWidget#videoPlayerWidget > QLabel,
+QWidget#videoPlayerWidget > QSlider {
+    background: transparent;
+}
+
+/* A player's icon buttons, where it plays in a message's card. */
+QPushButton#videoControl {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 0;
+}
+
+QPushButton#videoControl:hover {
+    background-color: @hover-surface@;
+}
+
+QPushButton#videoControl:disabled {
+    background: transparent;
+}
+
+/* A list: its board on a panel, a column for each of its columns. */
+QWidget#listView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the list's panel lies on the panel itself. */
+QStackedWidget#listPages,
+QScrollArea#listBoardScroll,
+QScrollArea#listBoardScroll > QWidget#qt_scrollarea_viewport,
+QWidget#listBoard,
+QWidget#listColumn {
+    background: transparent;
+    border: none;
+}
+
+QLabel#listColumnName {
+    color: @text-primary@;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#listColumnCount,
+QLabel#listMessage {
+    color: @text-muted@;
+    background: transparent;
+}
+
+QListWidget#listCards {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget#listCards::item,
+QListWidget#listCards::item:hover,
+QListWidget#listCards::item:selected {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+QPushButton#listAdd {
+    background: transparent;
+    border: 2px dashed @border-hover@;
+    border-radius: 8px;
+    color: @text-muted@;
+    min-height: 28px;
+}
+
+QPushButton#listAdd:hover {
+    color: @text-primary@;
+}
+
+QTableWidget#listTable,
+QListWidget#listChecklist {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget#listChecklist::item {
+    padding: 6px 4px;
+    border-radius: 6px;
+}
+
+QListWidget#listChecklist::item:hover {
+    background-color: @hover-surface@;
+}
+
+/* The checklist's boxes, as every other checkbox has them. */
+QListWidget#listChecklist::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid @border@;
+    border-radius: 4px;
+    background-color: @bg-panel@;
+}
+
+QListWidget#listChecklist::indicator:hover {
+    border: 1px solid @accent-hover@;
+}
+
+QListWidget#listChecklist::indicator:checked {
+    background-color: @accent@;
+    border: 1px solid @accent@;
+    image: url("@check-mark@");
+}
+
+QListWidget#listChecklist::indicator:checked:hover {
+    background-color: @accent-hover@;
+    border: 1px solid @accent-hover@;
+}
+
+QListWidget#listChecklist::indicator:checked:disabled {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-subtle@;
+    image: url("@check-mark-disabled@");
+}
+
+/* An item open beside the board. */
+QLabel#listItemTitle {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QToolButton#listItemClose {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 4px 7px;
+}
+
+QToolButton#listItemClose:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton#listField {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 4px 6px;
+    text-align: left;
+}
+
+QPushButton#listField:hover {
+    border-color: @border@;
+}
+
+QPushButton#listField[on="true"] {
+    color: @accent@;
+}
+
+QPushButton#listField:disabled {
+    color: @text-primary@;
+}
+
+QPushButton#sidePanelLink[danger="true"] {
+    color: @accent@;
+}
+
+/* The bar's navigator in a calendar: "‹ October 2026 › Today". */
+QWidget#channelBarNavigator,
+QLabel#channelBarSpan {
+    background: transparent;
+}
+
+QLabel#channelBarSpan {
+    color: @text-bright@;
+    font-weight: 600;
+    padding: 0 4px;
+}
+
+QPushButton#channelBarStep {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    font-size: 16px;
+    padding: 0 6px;
+}
+
+QPushButton#channelBarStep:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton#channelBarToday {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 2px 10px;
+}
+
+QPushButton#channelBarToday:hover {
+    border-color: @border-hover@;
+    color: @text-bright@;
+}
+
+/* A calendar: its month, week or agenda on a panel. */
+QWidget#calendarView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the calendar's panel lies on the panel itself. */
+QStackedWidget#calendarPages,
+QWidget#calendarPage,
+QScrollArea#calendarScroll,
+QScrollArea#calendarScroll > QWidget#qt_scrollarea_viewport {
+    background: transparent;
+    border: none;
+}
+
+QWidget#calendarMonth,
+QWidget#calendarWeekHeader,
+QWidget#calendarWeek,
+QWidget#calendarAgenda,
+QWidget#eventPeople {
+    background: transparent;
+}
+
+QLabel#calendarMessage {
+    color: @text-faint@;
+    background: transparent;
+}
+
+/* An event open beside it: when, what, and the three answers. */
+QLabel#eventWhen {
+    background: transparent;
+    color: @link@;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QLabel#eventTitle {
+    background: transparent;
+    color: @text-bright@;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+QPushButton#eventRsvp {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    color: @text-primary@;
+    font-size: 13px;
+    min-height: 30px;
+    padding: 0 4px;
+}
+
+QPushButton#eventRsvp:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#eventRsvp:disabled {
+    color: @text-disabled@;
+}
+
+QPushButton#eventRsvp[answer="going"][on="true"] {
+    border: 2px solid @status-online@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QPushButton#eventRsvp[answer="maybe"][on="true"] {
+    border: 2px solid @status-idle@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QPushButton#eventRsvp[answer="cant"][on="true"] {
+    border: 2px solid @danger@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QWidget#eventAnswers {
+    background-color: @bg-elevated@;
+    border-radius: 8px;
+}
+
+QWidget#eventAnswers QLabel {
+    background: transparent;
+}
+
+QPushButton#eventFootLink {
+    background: transparent;
+    border: none;
+    color: @text-muted@;
+    font-size: 13px;
+    padding: 1px 0;
+    text-align: left;
+}
+
+QPushButton#eventFootLink:hover {
+    color: @text-primary@;
+    text-decoration: underline;
+}
+
+/* A scheduling channel: its poll's half hours on a panel. */
+QWidget#schedulingView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the scheduling panel lies on the panel itself. */
+QStackedWidget#schedulingPages,
+QWidget#schedulingPage,
+QScrollArea#schedulingScroll,
+QScrollArea#schedulingScroll > QWidget#qt_scrollarea_viewport,
+QWidget#availabilityGrid,
+QWidget#availabilityLegend {
+    background: transparent;
+    border: none;
+}
+
+QLabel#schedulingMessage {
+    color: @text-faint@;
+    background: transparent;
+}
+
+/* Its best times beside it: the first outlined, with its way to a calendar. */
+QWidget#schedulingBest {
+    background-color: @bg-elevated@;
+    border: 1px solid transparent;
+    border-radius: 8px;
+}
+
+QWidget#schedulingBest[first="true"] {
+    border: 2px solid @accent@;
+}
+
+QWidget#schedulingBest QLabel {
+    background: transparent;
+}
+
+QLabel#schedulingBestWhen {
+    color: @text-bright@;
+    font-size: 14px;
+}
+
+QLabel#schedulingBestWhen[first="true"] {
+    font-weight: 600;
+}
+
+QLabel#schedulingBestDetail {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QPushButton#schedulingCreateEvent {
+    background-color: @accent@;
+    border: none;
+    border-radius: 6px;
+    color: @selected-text@;
+    font-weight: 600;
+    padding: 6px 12px;
+}
+
+QPushButton#schedulingCreateEvent:hover {
+    background-color: @accent-hover@;
+}
+
+QLabel#schedulingNotYet {
+    background: transparent;
+    color: @text-muted@;
+}
+
+QPushButton#schedulingRemind {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 5px 12px;
+}
+
+QPushButton#schedulingRemind:hover {
+    border-color: @border-hover@;
+    color: @text-bright@;
+}
+
+QPushButton#schedulingRemind:disabled {
+    color: @text-disabled@;
+    border-color: @border-subtle@;
+}
+
+/* The rules page: a heading, then each rule on a numbered card. */
+QWidget#rulesView,
+QWidget#rulesPage {
+    background: transparent;
+    border: none;
+}
+
+/* The rules on a panel, as a channel's messages are, with the agreement under it where the composer would be. */
+QScrollArea#rulesScroll {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#rulesTitle {
+    color: @text-bright@;
+    font-size: 22px;
+    font-weight: 700;
+    background: transparent;
+}
+
+QLabel#rulesIntro {
+    color: @text-muted@;
+    background: transparent;
+}
+
+QFrame#rulesCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#rulesNumber,
+QFrame#formQuestionEditor QLabel#rulesNumber {
+    background-color: @accent@;
+    color: @selected-text@;
+    border-radius: 13px;
+    font-weight: 700;
+}
+
+QLabel#rulesRuleTitle {
+    color: @text-bright@;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#rulesRuleText {
+    color: @text-primary@;
+    background: transparent;
+}
+
+QLabel#rulesVersion {
+    color: @text-faint@;
+    background: transparent;
+}
+
+QFrame#rulesAgreeBar {
+    background-color: @bg-panel@;
+    border: 1px solid @accent@;
+    border-radius: 8px;
+}
+
+QFrame#rulesAgreeBar[agreed="true"] {
+    border: 1px solid @border@;
+}
+
+QFrame#rulesAgreeBar QLabel {
+    color: @text-primary@;
+    background: transparent;
+}
+
+QPushButton#rulesAgreeButton {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 16px;
+    font-weight: 600;
+}
+
+QPushButton#rulesAgreeButton:hover {
+    background-color: @accent-hover@;
+}
+
+/* Polls and forms: each question of the builder on a card of its own. */
+QScrollArea#formBuilderQuestions,
+QWidget#formBuilderInner {
+    background: transparent;
+}
+
+QFrame#formQuestionEditor {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#formQuestionEditor QLabel,
+QFrame#formQuestionEditor QCheckBox {
+    background: transparent;
+}
+
+/* A question's choices and a poll's options sit on the card around them, not on the window's colour. */
+QWidget#formChoices,
+QWidget#formChoiceRow {
+    background: transparent;
+}
+
+/* A form's answers: a card per member. */
+QFrame#formResponseCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#formResponseCard QLabel {
+    background: transparent;
+}
+
+QLabel#formResponseName {
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QLabel#formResponseWhen {
+    color: @text-faint@;
+    font-size: 12px;
+}
+
+QLabel#formResponseQuestion {
+    color: @text-muted@;
+}
+
+QLabel#formResponseAnswer {
+    color: @text-primary@;
+}
+
+QLabel#formResponseNone {
+    color: @text-faint@;
+    font-style: italic;
+}
+
+QLabel#formBuilderTooLong {
+    color: @danger@;
+}
+
+/* A point on the scale: quiet until it is the one picked. */
+QPushButton#formScaleButton {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    min-height: 28px;
+}
+
+QPushButton#formScaleButton:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#formScaleButton:checked {
+    background-color: @accent@;
+    color: @selected-text@;
+    border-color: @accent@;
 }
 
 

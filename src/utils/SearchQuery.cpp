@@ -22,15 +22,18 @@ namespace {
         QVector<Token> out;
         const int n = static_cast<int>(input.size());
         int i = 0;
+
         while (i < n) {
             while (i < n && input.at(i).isSpace()) ++i;
             if (i >= n) break;
+
             const int start = i;
             bool quoted = false;
             while (i < n && (quoted || !input.at(i).isSpace())) {
                 if (input.at(i) == QLatin1Char('"')) quoted = !quoted;
                 ++i;
             }
+
             out.append({ input.mid(start, i - start), start, i });
         }
         return out;
@@ -47,11 +50,13 @@ namespace {
     QVector<Id> named(const QVector<QPair<Id, QString>>& all, QString name) {
         if (name.startsWith(QLatin1Char('@')) || name.startsWith(QLatin1Char('#'))) name.remove(0, 1);
         if (name.isEmpty()) return {};
+
         QVector<Id> exact, starts;
         for (const auto& [id, n] : all) {
             if (n.compare(name, Qt::CaseInsensitive) == 0) exact.append(id);
             else if (n.startsWith(name, Qt::CaseInsensitive)) starts.append(id);
         }
+
         if (!exact.isEmpty()) return exact;
         return starts.size() == 1 ? starts : QVector<Id>{};
     }
@@ -93,6 +98,7 @@ SearchQuery parseSearchQuery(const QString& input, const SearchNames& names) {
     SearchQuery q;
     QStringList words;
     const QStringList keys = searchFilterKeys();
+
     for (const Token& t : tokens(input.left(search::kMaxQueryChars * 2))) {
         const int colon = static_cast<int>(t.text.indexOf(QLatin1Char(':')));
         const QString key = colon > 0 ? t.text.left(colon).toLower() : QString();
@@ -127,13 +133,16 @@ SearchQuery parseSearchQuery(const QString& input, const SearchNames& names) {
                 const qint64 dayStart = startOf(*day), dayEnd = startOf(day->addDays(1));
                 auto after = [&](qint64 ms) { q.afterMs = q.afterMs ? std::max(*q.afterMs, ms) : ms; };
                 auto before = [&](qint64 ms) { q.beforeMs = q.beforeMs ? std::min(*q.beforeMs, ms) : ms; };
+
                 if (key == QLatin1String("before")) before(dayStart);
                 else if (key == QLatin1String("after")) after(dayEnd - 1);
                 else { after(dayStart - 1); before(dayEnd); }
             }
         }
+
         if (!understood) q.problems << t.text;
     }
+
     q.text = words.join(QLatin1Char(' '));
     return q;
 }
@@ -141,6 +150,7 @@ SearchQuery parseSearchQuery(const QString& input, const SearchNames& names) {
 std::optional<TypedFilter> typedFilterAt(const QString& input, int cursor) {
     for (const Token& t : tokens(input)) {
         if (cursor < t.start || cursor > t.end) continue;
+
         const int colon = static_cast<int>(t.text.indexOf(QLatin1Char(':')));
         if (colon > 0) {
             const QString key = t.text.left(colon).toLower();
@@ -150,11 +160,13 @@ std::optional<TypedFilter> typedFilterAt(const QString& input, int cursor) {
             if (value.endsWith(QLatin1Char('"'))) value.chop(1);
             return TypedFilter{ key, value, t.start, t.end };
         }
+
         // The start of a key, perhaps.
         for (const QString& key : searchFilterKeys())
             if (key.startsWith(t.text, Qt::CaseInsensitive)) return TypedFilter{ QString(), t.text, t.start, t.end };
         return std::nullopt;
     }
+
     // Between words: anything may come next.
     return TypedFilter{ QString(), QString(), cursor, cursor };
 }
@@ -166,6 +178,7 @@ QString completeTypedFilter(const QString& input, const TypedFilter& at, const Q
         filled += value.contains(QLatin1Char(' ')) ? QLatin1Char('"') + value + QLatin1Char('"') : value;
         filled += QLatin1Char(' ');
     }
+
     QString out = input;
     out.replace(at.start, at.end - at.start, filled);
     if (newCursor) *newCursor = at.start + static_cast<int>(filled.size());

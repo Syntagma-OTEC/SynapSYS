@@ -28,6 +28,7 @@ BusyOverlay::BusyOverlay(QWidget* target, Backdrop backdrop)
     v->setAlignment(Qt::AlignCenter);
     v->setSpacing(14);
     v->addSpacing(kSpinner + 8);
+
     text_ = new QLabel(this);
     text_->setObjectName("memberNote");
     text_->setAlignment(Qt::AlignCenter);
@@ -35,10 +36,12 @@ BusyOverlay::BusyOverlay(QWidget* target, Backdrop backdrop)
     text_->setTextFormat(Qt::PlainText);
     text_->setMaximumWidth(420);
     v->addWidget(text_, 0, Qt::AlignHCenter);
+
     action_ = new QPushButton(this);
     action_->setProperty("class", "secondary");
     action_->hide();
     v->addWidget(action_, 0, Qt::AlignHCenter);
+
     connect(action_, &QPushButton::clicked, this, [this] { if (onAction_) onAction_(); });
 
     // Off while it is fully shown: the effect would draw the spinner through
@@ -46,6 +49,7 @@ BusyOverlay::BusyOverlay(QWidget* target, Backdrop backdrop)
     opacity_ = new QGraphicsOpacityEffect(this);
     opacity_->setEnabled(false);
     setGraphicsEffect(opacity_);
+
     fade_ = new QPropertyAnimation(opacity_, "opacity", this);
     fade_->setEasingCurve(QEasingCurve::OutCubic);
     connect(fade_, &QPropertyAnimation::finished, this, [this] {
@@ -77,26 +81,32 @@ BusyOverlay::BusyOverlay(QWidget* target, Backdrop backdrop)
 void BusyOverlay::start(const QString& text, int delayMs, bool fadeIn) {
     setText(text);
     if (busy_) return;
+
     busy_ = true;
+
     // Still fading out from the last time: back to fully shown.
     if (isVisible()) {
         fadeTo(1.0, 100);
         return;
     }
+
     fadeIn_ = fadeIn;
     fade_->stop();
     opacity_->setOpacity(1.0);
     opacity_->setEnabled(false);
+
     if (delayMs <= 0) appear();
     else delay_->start(delayMs);
 }
 
 void BusyOverlay::appear() {
     if (!busy_ || !target_) return;
+
     setGeometry(target_->rect());
     raise();
     show();
     spin_->start();
+
     if (fadeIn_) {
         opacity_->setOpacity(0.0);
         fadeTo(1.0, 150);
@@ -133,12 +143,14 @@ void BusyOverlay::clearAction() {
 void BusyOverlay::stop() {
     busy_ = false;
     delay_->stop();
+
     if (!isVisible()) {
         fade_->stop();
         hide();
         spin_->stop();
         return;
     }
+
     // What it covered shows through as it goes.
     fadeTo(0.0, 250);
 }
@@ -152,6 +164,7 @@ void BusyOverlay::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const auto& colours = synapsys::theme::ThemeColors::instance();
+
     if (backdrop_ == Backdrop::Page) {
         p.fillRect(rect(), colours.color("bg-base"));
     } else {
@@ -170,6 +183,7 @@ void BusyOverlay::paintEvent(QPaintEvent*) {
     QColor track = colours.color("border");
     p.setPen(QPen(track, 3));
     p.drawEllipse(ring);
+
     p.setPen(QPen(colours.color("accent-hover"), 3, Qt::SolidLine, Qt::RoundCap));
     // Qt's angles are sixteenths of a degree, anticlockwise from three o'clock.
     p.drawArc(ring, int(-angle_ * 16), 100 * 16);

@@ -125,6 +125,7 @@ void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
 bool DmPeerIdentityStore::nameTakenByAnother(const QString& ownAccountId, const QString& peerUserId,
                                              const QByteArray& masterKey, const QString& name) {
     if (name.isEmpty()) return false;
+
     const QJsonObject peers = readPeers(pathFor(ownAccountId), masterKey);
     for (auto it = peers.constBegin(); it != peers.constEnd(); ++it) {
         if (it.key() == peerUserId) continue;
@@ -136,9 +137,11 @@ bool DmPeerIdentityStore::nameTakenByAnother(const QString& ownAccountId, const 
 void DmPeerIdentityStore::noteName(const QString& ownAccountId, const QString& peerUserId,
                                    const QByteArray& masterKey, const QString& name) {
     if (name.isEmpty()) return;
+
     const QString path = pathFor(ownAccountId);
     QJsonObject peers = readPeers(path, masterKey);
     if (!peers.contains(peerUserId)) return;
+
     QJsonObject entry = peers[peerUserId].toObject();
     if (entry.value("name").toString() == name) return;
     entry["name"] = name;

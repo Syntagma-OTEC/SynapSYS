@@ -42,11 +42,13 @@ namespace {
         auto* v = new QVBoxLayout(card);
         v->setContentsMargins(18, 16, 18, 18);
         v->setSpacing(8);
+
         heading = new QLabel(card);
         heading->setObjectName("recoveryCardHeading");
         info = new QLabel(card);
         info->setObjectName("memberNote");
         info->setWordWrap(true);
+
         v->addWidget(heading);
         v->addWidget(info);
         v->addSpacing(4);
@@ -64,6 +66,7 @@ namespace {
             value->setTextInteractionFlags(Qt::TextSelectableByMouse);
             grid->addWidget(value, i % rows, i / rows);
         }
+
         v->addLayout(grid);
         v->addStretch(1);
         return card;
@@ -79,10 +82,12 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
 
     auto* bodyLayout = new QVBoxLayout(body());
     bodyLayout->setContentsMargins(0, 0, 0, 0);
+
     auto* scroll = new QScrollArea(body());
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* content = new QWidget;
     content->setObjectName("recoveryDetails");
     auto* v = new QVBoxLayout(content);
@@ -99,14 +104,17 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
     if (!accountId_.isEmpty()) {
         accountIdLabel_ = new QLabel(content);
         accountIdLabel_->setProperty("class", "fieldLabel");
+
         auto* row = new QHBoxLayout;
         auto* id = synapsys::ui::plainLabel(new QLabel(accountId_, content));
         id->setObjectName("recoveryAccountId");
         id->setFont(monospace());
         id->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
         copyAccountId_ = new QPushButton(content);
         copyAccountId_->setProperty("class", "secondary");
         connect(copyAccountId_, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(accountId_); });
+
         row->addWidget(id, 1);
         row->addWidget(copyAccountId_);
         v->addWidget(accountIdLabel_);
@@ -125,6 +133,7 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
     save_->setProperty("class", "secondary");
     done_ = new QPushButton(content);
     done_->setObjectName("loginPrimary");
+
     actions->addWidget(save_);
     actions->addStretch(1);
     actions->addWidget(done_);
@@ -141,15 +150,18 @@ void RecoveryDetailsPage::retranslate() {
     setTitle(occasion_ == Occasion::NewAccount  ? tr("label.dialogTitle")
            : occasion_ == Occasion::NewRecovery ? tr("label.newRecoveryTitle")
                                                 : tr("label.newBackupCodesTitle"));
+
     warning_->setText(codesOnly ? tr("label.newBackupCodesWarning") : tr("label.warningBanner"));
     if (accountIdLabel_) accountIdLabel_->setText(tr("label.accountIdHeader"));
     if (copyAccountId_) copyAccountId_->setText(tr("button.copy"));
+
     codesHeading_->setText(tr("label.tabBackupCodes"));
     codesInfo_->setText(codesOnly ? tr("label.newBackupCodesInfo") : tr("label.backupCodesInfo"));
     if (phraseHeading_) {
         phraseHeading_->setText(tr("label.tabSeedPhrase"));
         phraseInfo_->setText(tr("label.seedPhraseInfo"));
     }
+
     save_->setText(tr("label.saveAsTxtButton"));
     done_->setText(tr("label.closeButton"));
 }
@@ -165,6 +177,7 @@ void RecoveryDetailsPage::saveToFile() {
 
     synapsys::ui::OverlayOptions options;
     options.scope = synapsys::ui::Scope::App;
+
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
@@ -175,6 +188,7 @@ void RecoveryDetailsPage::saveToFile() {
     out << (codesOnly ? tr("fileExport.backupCodesHeader") : tr("fileExport.header")) << "\n";
     out << tr("fileExport.generated") << " " << QDateTime::currentDateTime().toString(Qt::ISODate) << "\n";
     out << "========================================\n\n";
+
     if (!accountId_.isEmpty()) out << tr("fileExport.accountIdLabel") << "\n" << accountId_ << "\n\n";
     out << tr("fileExport.backupCodesLabel") << "\n";
     for (const QString& code : backupCodes_)
@@ -183,6 +197,7 @@ void RecoveryDetailsPage::saveToFile() {
         out << "\n" << tr("fileExport.seedPhraseLabel") << "\n";
         out << mnemonic_.join(" ") << "\n";
     }
+
     out << "\n========================================\n";
     out << tr("fileExport.securityWarning1") << "\n";
     out << tr("fileExport.securityWarning2") << "\n";

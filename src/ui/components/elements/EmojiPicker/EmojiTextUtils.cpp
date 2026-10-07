@@ -17,7 +17,6 @@ bool isEmojiCodepoint(uint cp) {
 
 QVector<QTextLayout::FormatRange> EmojiTextUtils::emojiFormatRanges(
     const QString &text, const QFont &baseFont, qreal scale, qreal overridePointSize) {
-
     QVector<QTextLayout::FormatRange> ranges;
 
     QFont emojiFont(EmojiFont::familyName());
@@ -34,6 +33,7 @@ QVector<QTextLayout::FormatRange> EmojiTextUtils::emojiFormatRanges(
     auto flush = [&](int endIndex) {
         if (runStart < 0)
             return;
+
         QTextLayout::FormatRange fr;
         fr.start = runStart;
         fr.length = endIndex - runStart;
@@ -46,6 +46,7 @@ QVector<QTextLayout::FormatRange> EmojiTextUtils::emojiFormatRanges(
     while (i < text.size()) {
         uint cp;
         int advance = 1;
+
         if (text.at(i).isHighSurrogate() && i + 1 < text.size() &&
             text.at(i + 1).isLowSurrogate()) {
             cp = QChar::surrogateToUcs4(text.at(i), text.at(i + 1));

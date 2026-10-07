@@ -28,6 +28,7 @@ WallpaperSurface::WallpaperSurface(QWidget* page, QObject* parent)
     pending_->setInterval(30);
     connect(pending_, &QTimer::timeout, this, &WallpaperSurface::restyle);
     page_->installEventFilter(this);
+
     // A new theme or a new wallpaper setting; either way the overrides are redone.
     connect(&Wallpaper::instance(), &Wallpaper::changed, pending_, qOverload<>(&QTimer::start));
     connect(&ThemeColors::instance(), &ThemeColors::changed, pending_, qOverload<>(&QTimer::start));
@@ -40,6 +41,7 @@ bool WallpaperSurface::eventFilter(QObject* watched, QEvent* event) {
         const QPixmap cover = Wallpaper::instance().coverFor(page_->size(), page_->devicePixelRatioF());
         if (!cover.isNull()) p.drawPixmap(0, 0, cover);
     }
+
     return QObject::eventFilter(watched, event);
 }
 
@@ -55,6 +57,7 @@ void WallpaperSurface::clearOverrides() {
         w->setStyleSheet(w->property(kOriginalSheet).toString());
         w->setProperty(kOriginalSheet, QVariant());
     }
+
     touched_.clear();
 }
 
@@ -69,13 +72,17 @@ void WallpaperSurface::applyOverrides() {
         // opaque; Qt's internal parts (viewports, scroll bar holders) follow
         // the widget they belong to.
         if (w != page_ && (w->isWindow() || w->window() != page_->window())) continue;
+
         const QString name = w->objectName();
         if (name.isEmpty() || name.startsWith(QLatin1String("qt_"))) continue;
 
+        // Nothing of its own behind it, as a sheet's "transparent" leaves it: nothing to see through.
+        // (Such a brush still says black when asked its colour.)
         w->ensurePolished();
-        const QColor bg = w->palette().color(w->backgroundRole());
+        const QBrush brush = w->palette().brush(w->backgroundRole());
+        if (brush.style() == Qt::NoBrush) continue;
+        const QColor bg = brush.color();
         const bool panel = qobject_cast<QAbstractScrollArea*>(w) || qobject_cast<QLineEdit*>(w) || w->property(WallpaperSurface::kPanelProperty).toBool();
-
 
         QString value;
         if (panel && bg.alpha() == 255) value = rgba(bg, alpha);
@@ -87,6 +94,7 @@ void WallpaperSurface::applyOverrides() {
         const QString rule = QStringLiteral("%1, %1:hover, %1:focus { background-color: %2; }").arg(sel, value);
         const QString own = w->styleSheet();
         w->setProperty(kOriginalSheet, own);
+
         // A sheet of bare declarations, as Designer writes them, cannot have a
         // rule after it; it becomes a rule of its own for the widget first.
         const QString base = own.trimmed().isEmpty() || own.contains(QLatin1Char('{'))

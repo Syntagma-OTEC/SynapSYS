@@ -54,6 +54,7 @@ public:
     explicit GifGrid(QWidget* parent) : QWidget(parent) {
         setObjectName("gifGrid");
         setMouseTracking(true);
+
         sweep_.setInterval(1000);
         QObject::connect(&sweep_, &QTimer::timeout, this, [this] { sweep(); });
     }
@@ -61,7 +62,11 @@ public:
     ~GifGrid() override { clear(); }
 
     void clear() {
-        for (Movie& m : movies_) { m.movie->deleteLater(); m.buffer->deleteLater(); }
+        for (Movie& m : movies_) {
+            m.movie->deleteLater();
+            m.buffer->deleteLater();
+        }
+
         movies_.clear();
         tiles_.clear();
         rects_.clear();
@@ -98,6 +103,7 @@ protected:
         for (int i = 0; i < tiles_.size(); ++i) {
             const QRect r = rects_.value(i);
             if (!r.intersects(e->rect())) continue;
+
             QPainterPath clip;
             clip.addRoundedRect(QRectF(r), 6, 6);
             p.save();
@@ -106,6 +112,7 @@ protected:
             QColor fill = text;
             fill.setAlpha(18);
             p.fillRect(r, fill);
+
             if (QMovie* movie = movieFor(i, r.size(), now)) {
                 QPixmap frame = movie->currentPixmap();
                 if (!frame.isNull()) {
@@ -120,6 +127,7 @@ protected:
                 p.fillRect(r, QColor(0, 0, 0, 40));
                 const QRectF star = starRect(i);
                 const bool starred = isStarred && isStarred(tiles_[i]);
+
                 p.setPen(Qt::NoPen);
                 p.setBrush(QColor(0, 0, 0, star.contains(hoverPos_) ? 170 : 120));
                 p.drawEllipse(star);
@@ -127,6 +135,7 @@ protected:
                 p.setPen(QPen(starred ? QColor(250, 190, 40) : QColor(255, 255, 255), 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
                 p.drawPolygon(starShape(star.adjusted(5, 5, -5, -5)));
             }
+
             p.restore();
         }
     }
@@ -138,6 +147,7 @@ protected:
             if (hover_ >= 0) update(rects_.value(hover_));
             hover_ = at;
         }
+
         if (hover_ >= 0) update(rects_.value(hover_));
         setCursor(hover_ >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
     }
@@ -151,6 +161,7 @@ protected:
         if (e->button() != Qt::LeftButton) return;
         const int at = tileAt(e->position().toPoint());
         if (at < 0) return;
+
         if (starRect(at).contains(e->position())) { if (onStar) onStar(at); }
         else if (onChosen) onChosen(at);
     }
@@ -183,12 +194,14 @@ private:
         rects_.clear();
         const int colW = std::max(40, (width() - 2 * kMargin - kGap) / 2);
         int heights[2] = { kMargin, kMargin };
+
         for (const Tile& t : tiles_) {
             const int h = std::clamp(int(std::lround(double(colW) * t.size.height() / std::max(1, t.size.width()))), 60, 260);
             const int col = heights[0] <= heights[1] ? 0 : 1;
             rects_.append(QRect(kMargin + col * (colW + kGap), heights[col], colW, h));
             heights[col] += h + kGap;
         }
+
         setMinimumHeight(std::max(heights[0], heights[1]) + kMargin);
         updateGeometry();
         update();
@@ -208,6 +221,7 @@ private:
         QPolygonF star;
         const QPointF c = box.center();
         const qreal outer = box.width() / 2, inner = outer * 0.45;
+
         for (int k = 0; k < 10; ++k) {
             const qreal a = -M_PI / 2 + k * M_PI / 5;
             const qreal radius = (k % 2 == 0) ? outer : inner;
@@ -223,6 +237,7 @@ private:
         if (it == movies_.end()) {
             const QByteArray bytes = bytesFor ? bytesFor(t) : QByteArray();
             if (bytes.isEmpty()) return nullptr;
+
             Movie m;
             m.buffer = new QBuffer(this);
             m.buffer->setData(bytes);
@@ -231,15 +246,18 @@ private:
             // Frames decoded as they play: a favourite is the whole file, and
             // keeping every frame of a dozen of them decoded is a lot of memory.
             m.movie->setCacheMode(QMovie::CacheNone);
+
             const QString key = t.key;
             QObject::connect(m.movie, &QMovie::frameChanged, this, [this, key] { refresh(key); });
             it = movies_.insert(t.key, m);
         }
+
         if (it->size != box) {
             it->size = box;
             const QSize natural = t.size.isEmpty() ? box : t.size;
             it->movie->setScaledSize(natural.scaled(box, Qt::KeepAspectRatioByExpanding) * devicePixelRatioF());
         }
+
         it->lastShown = now;
         if (it->movie->state() != QMovie::Running) it->movie->start();
         if (!sweep_.isActive()) sweep_.start();
@@ -258,6 +276,7 @@ private:
                 ++it;
             }
         }
+
         if (movies_.isEmpty()) sweep_.stop();
     }
 
@@ -273,6 +292,7 @@ namespace {
     QString fileNameFor(const QString& title) {
         static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9]+"));
         QString name = title.simplified().toLower().replace(unsafe, QStringLiteral("-"));
+
         name = name.left(40);
         while (name.startsWith(QLatin1Char('-'))) name.remove(0, 1);
         while (name.endsWith(QLatin1Char('-'))) name.chop(1);
@@ -304,6 +324,7 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
     }
 
     grid_ = new GifGrid(this);
+
     scroll_ = new QScrollArea(this);
     scroll_->setObjectName("gifScroll");
     scroll_->setWidget(grid_);
@@ -352,12 +373,14 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
     debounce_ = new QTimer(this);
     debounce_->setSingleShot(true);
     debounce_->setInterval(350);
+
     connect(search_, &QLineEdit::textChanged, debounce_, qOverload<>(&QTimer::start));
     connect(debounce_, &QTimer::timeout, this, [this] {
         query_ = search_->text().simplified();
         if (!query_.isEmpty()) setMode(Mode::Search);
         else setMode(GifFavorites::instance().entries().isEmpty() && gifs_->available() ? Mode::Trending : Mode::Favorites);
     });
+
     connect(favoritesChip_, &QPushButton::clicked, this, [this] { search_->clear(); debounce_->stop(); setMode(Mode::Favorites); });
     connect(trendingChip_, &QPushButton::clicked, this, [this] { search_->clear(); debounce_->stop(); setMode(Mode::Trending); });
 
@@ -369,14 +392,17 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
             [this](const QString& ref, int page, bool hasNext, const QVector<GifService::Result>& results) {
         if (ref != pendingRef_) return;
         pendingRef_.clear();
+
         page_ = page;
         hasNext_ = hasNext && !results.isEmpty();
+
         QVector<GifGrid::Tile> tiles;
         QStringList ids;
         for (const auto& r : results) {
             tiles.append({ r.id, false, r.title, fileNameFor(r.title), r.size });
             ids << r.id;
         }
+
         grid_->append(tiles);
         gifs_->fetchPreviews(ids);
         setStatus(grid_->tiles().isEmpty() ? tr("label.noGifsFound") : QString());
@@ -385,7 +411,9 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
         if (ref != pendingRef_) return;
         pendingRef_.clear();
         hasNext_ = false;
+
         if (!grid_->tiles().isEmpty()) return;
+
         if (error == QLatin1String("GIFS_DISABLED"))     setStatus(tr("label.gifsDisabled"));
         else if (error == QLatin1String("RATE_LIMITED")) setStatus(tr("label.gifsRateLimited"));
         else if (error == QLatin1String("DISCONNECTED")) setStatus(tr("label.gifsDisconnected"));
@@ -400,6 +428,7 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
     connect(gifs_, &GifService::fullFailed, this, [this](const QString& id, const QString&) { favoriting_.removeOne(id); });
     connect(gifs_, &GifService::availabilityChanged, this, &GifPicker::applyAvailability);
     applyAvailability();
+
     connect(&GifFavorites::instance(), &GifFavorites::changed, this, [this] {
         if (mode_ == Mode::Favorites && isVisible()) showFavorites();
         else grid_->update();
@@ -413,10 +442,12 @@ void GifPicker::popUp(QWidget* anchor) {
         at.setX(std::clamp(at.x(), area.left(), area.right() - width()));
         at.setY(std::max(at.y(), area.top()));
     }
+
     move(at);
     show();
     raise();
     search_->setFocus();
+
     // Favourites first when there are any, and
     // always when the server has no search to show instead.
     if (search_->text().isEmpty())
@@ -425,6 +456,7 @@ void GifPicker::popUp(QWidget* anchor) {
 
 void GifPicker::applyAvailability() {
     const bool klipy = gifs_->available();
+
     // KLIPY's wording, which its terms ask every app that shows its results
     // to use; without KLIPY there is nothing to credit.
     search_->setPlaceholderText(klipy ? tr("placeholder.searchKlipy") : tr("placeholder.searchGifs"));
@@ -452,17 +484,21 @@ void GifPicker::setMode(Mode mode) {
     mode_ = mode;
     favoritesChip_->setChecked(mode == Mode::Favorites);
     trendingChip_->setChecked(mode == Mode::Trending);
+
     grid_->clear();
     scroll_->verticalScrollBar()->setValue(0);
+
     pendingRef_.clear();
     page_ = 0;
     hasNext_ = true;
+
     if (mode == Mode::Favorites) showFavorites();
     else loadMore();
 }
 
 void GifPicker::loadMore() {
     if (mode_ == Mode::Favorites || !pendingRef_.isEmpty() || !hasNext_) return;
+
     if (page_ == 0) setStatus(tr("label.loadingGifs"));
     pendingRef_ = gifs_->search(mode_ == Mode::Search ? query_ : QString(), page_ + 1);
 }
@@ -472,6 +508,7 @@ void GifPicker::showFavorites() {
     QVector<GifGrid::Tile> tiles;
     for (const auto& e : GifFavorites::instance().entries())
         tiles.append({ e.hash, true, QString(), e.name, e.size });
+
     grid_->append(tiles);
     setStatus(tiles.isEmpty() ? tr("label.favoritesEmpty") : QString());
 }
@@ -483,14 +520,17 @@ void GifPicker::setStatus(const QString& text) {
 
 void GifPicker::toggleFavorite(int tile) {
     const GifGrid::Tile t = grid_->tiles()[tile];
+
     if (t.favorite) {
         GifFavorites::instance().remove(t.key);
         return;
     }
+
     if (const QString hash = GifFavorites::instance().hashForSource(t.key); !hash.isEmpty()) {
         GifFavorites::instance().remove(hash);
         return;
     }
+
     // A search result is starred by its file, which has to be fetched whole.
     if (!favoriting_.contains(t.key)) {
         favoriting_.append(t.key);

@@ -14,6 +14,7 @@
 #pragma once
 
 #include <QObject>
+#include <functional>
 #include <QString>
 
 #include "src/model/Message.h"
@@ -49,6 +50,12 @@ namespace synapsys::controller {
         /** @brief Connects to the message controller. Call once. */
         void connectSignals();
 
+        /**
+         * @brief Where it learns which forum posts this account follows.
+         * @param followed Given a thread's id: its name, if it is a forum post's this account follows; empty otherwise.
+         */
+        void setFollowedForumThreads(std::function<QString(quint64)> followed) { followed_ = std::move(followed); }
+
     public slots:
         /**
          * @brief A direct message arrived that nobody is looking at.
@@ -56,6 +63,15 @@ namespace synapsys::controller {
          * @param displayName Their name.
          */
         void onDirectMessageArrived(const QString& fromUserId, const QString& displayName);
+
+        /** @brief An item of a list was just assigned to this account by somebody else. */
+        void onItemAssigned(const QString& channelId, const QString& itemTitle);
+
+        /** @brief An event this device was asked to remind of is about to start. */
+        void onEventStarting(const QString& channelId, const QString& title, const QString& when);
+
+        /** @brief Somebody asks when this account is free, in a scheduling channel's poll it has not answered. */
+        void onPollReminder(const QString& channelId, const QString& title, const QString& askedBy);
 
     signals:
         /**
@@ -84,6 +100,9 @@ namespace synapsys::controller {
         void onActivated(const QString& key);
 
     private:
+        /** @brief See setFollowedForumThreads(). */
+        std::function<QString(quint64)> followed_;
+
         /** @return Whether the account chose Do Not Disturb, which holds every notification. */
         bool held() const;
 

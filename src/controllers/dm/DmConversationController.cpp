@@ -10,6 +10,8 @@
 
 #include "src/session/ClientSession.h"
 #include "src/controllers/MessageController.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/pages/ChatPage.h"
 #include "src/controllers/UiController.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmHistoryStore.h"
@@ -67,6 +69,7 @@ DmConversationController::DmConversationController(
 
 void DmConversationController::ensureUnreadLoaded() {
     if (unreadLoaded_ || session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
+
     unread_ = DmUnreadStore::load(session_->dmAccountId(), session_->dmMasterKey());
     unreadLoaded_ = true;
 }
@@ -74,8 +77,10 @@ void DmConversationController::ensureUnreadLoaded() {
 void DmConversationController::syncUnread(const QString& peerUserId) {
     ensureUnreadLoaded();
     if (!unreadLoaded_) return;
+
     const int count = model_->unreadCount(peerUserId);
     if (unread_.value(peerUserId) == count) return;
+
     if (count > 0) unread_.insert(peerUserId, count);
     else           unread_.remove(peerUserId);
     unreadSaveTimer_->start(1000);
@@ -91,6 +96,7 @@ bool DmConversationController::ensureRow(const QString& peerUserId) {
     } catch (const std::exception&) {
         return false;
     }
+
     onConversationUpsertRequested(peerUserId, usernameForUserId(peerUserId),
                                   DmConversationsModel::SessionState::Active, ephemeral);
     return true;
@@ -101,6 +107,7 @@ void DmConversationController::resetUnreadState() {
         unreadSaveTimer_->stop();
         DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_);
     }
+
     unread_.clear();
     unreadLoaded_ = false;
 }
@@ -133,12 +140,14 @@ QString DmConversationController::usernameForUserId(const QString& userId) const
                 return userItem->data(UsersTreeModel::UsernameRole).toString();
         }
     }
+
     return userId;
 }
 
 DmConversationController::PeerPresence DmConversationController::presenceForUserId(const QString& userId) const {
     PeerPresence result;
     auto* model = uiController_->getUsersTreeModel();
+
     for (int cat = 0; cat < model->rowCount(); ++cat) {
         QStandardItem* category = model->item(cat);
         for (int row = 0; row < category->rowCount(); ++row) {
@@ -152,6 +161,7 @@ DmConversationController::PeerPresence DmConversationController::presenceForUser
             return result;
         }
     }
+
     return result;
 }
 
@@ -174,6 +184,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
         for (const auto& m : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey())) {
             const QDateTime when = QDateTime::fromMSecsSinceEpoch(m.timestampMs);
             arrived = std::max(arrived, m.arrivedAtMs);
+
             if (!m.event.isEmpty()) {
                 const Event event = DmMessageController::eventFromName(m.event);
                 Message divider = DmMessageController::divider(
@@ -185,6 +196,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
                 endsWithHistoryOff = event == Event::HistoryOff;
                 continue;
             }
+
             const bool outgoing = (m.fromUserId == ownUserId);
             Message msg(outgoing ? session_->user().username() : peerName, m.plaintext, when);
             msg.setId(m.id);
@@ -233,8 +245,11 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     if (peerUserId.isEmpty() || peerUserId == session_->currentDmPeerId()) return;
 
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(true);
+
     // A conversation is not a channel, and has no welcome.
     ui_->listMessages->setChannelName(QString());
+    uiController_->chatPage()->channelBar()->setConversation(usernameForUserId(peerUserId));
+    uiController_->chatPage()->showMessages();
 
     ui_->channelTree->clearSelection();
 
@@ -253,6 +268,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     const int waiting = model_->unreadCount(peerUserId);
     model_->clearUnread(peerUserId);
     syncUnread(peerUserId);
+
     UiMessageModel* messages = uiController_->getMessageModel();
     messages->clear();
     messages->setRepliesResolveLocally(true);
@@ -265,6 +281,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     // The line above the oldest of the messages that were waiting, counted from the newest.
     if (waiting <= 0) return;
+
     int left = waiting;
     for (auto it = timeline.crbegin(); it != timeline.crend(); ++it) {
         if (it->id().startsWith(QStringLiteral("divider-")) || QString::number(it->userId()) != peerUserId) continue;
@@ -352,6 +369,7 @@ void DmConversationController::onDmSessionEstablished(const QString& peerUserId,
         session_->appendEphemeralMessage(peerUserId, notice);
         if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->addMessage(notice);
     }
+
     if (peerUserId != session_->currentDmPeerId()) return;
 
     // Both the requester's and the responder's acceptance paths land here.
@@ -384,6 +402,7 @@ void DmConversationController::onDeleteHistoryRequested(const QString& peerUserI
             images += utils::MessageMarkup::attachments(record.plaintext);
             files += utils::MessageMarkup::files(record.plaintext);
         }
+
         utils::AttachmentImages::instance().forget(images);
         utils::AttachmentFiles::instance().forget(files);
     } catch (const std::exception& e) {
@@ -405,6 +424,7 @@ void DmConversationController::onHistoryModeChanged(const QString& peerUserId, b
 
 void DmConversationController::onExportRequested(const QString& peerUserId) {
     if (peerUserId.isEmpty()) return;
+
     const QString peerName = usernameForUserId(peerUserId);
     auto tr = [](const char* key) { return QCoreApplication::translate("DmConversationController", key); };
 
@@ -413,6 +433,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     bool ephemeral = true;
     try { ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
     catch (const std::exception&) {}
+
     if (ephemeral) {
         synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Information, tr("messageBox.exportEphemeral.title"),
                                  tr("messageBox.exportEphemeral.body"));
@@ -437,9 +458,11 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 
     QVector<utils::DmTranscript::Entry> entries;
     const quint64 me = session_->user().userId();
+
     // Saved history only: an ephemeral stretch in between stays out of the file.
     for (const Message& m : timelineFor(peerUserId, false)) {
         if (m.deleted()) continue;
+
         utils::DmTranscript::Entry e;
         e.id      = m.id();
         e.divider = m.id().startsWith(QStringLiteral("divider-"));
@@ -454,14 +477,17 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     utils::DmTranscript::Header header{ peerName, session_->user().username(), QDateTime::currentDateTime() };
     auto* model = uiController_->getMessageModel();
     auto* writer = new utils::DmTranscriptWriter(header, entries, [model](quint64 id) { return model->nameForUserId(id); }, path, this);
+
     connect(writer, &utils::DmTranscriptWriter::finished, this, [this, peerUserId, path, tr](bool ok, const QString& error) {
         if (!ok) {
             synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportFailed.title"),
                                      tr("messageBox.exportFailed.body").arg(path, error));
             return;
         }
+
         emit conversationExported(peerUserId);
     });
+
     utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
     writer->start();
 }
@@ -472,6 +498,7 @@ void DmConversationController::onUsersRosterChanged() {
         model_->setPeerName(peer, usernameForUserId(peer));
         refreshPeerProfile(peer);
     }
+
     refreshDmComposerState();
 }
 
@@ -482,6 +509,7 @@ void DmConversationController::refreshPeerProfile(const QString& peerUserId) {
         for (int row = 0; row < category->rowCount(); ++row) {
             QStandardItem* u = category->child(row);
             if (u->data(UsersTreeModel::UserIdRole).toString() != peerUserId) continue;
+
             model_->setPeerProfile(peerUserId, u->data(UsersTreeModel::AvatarBase64Role).toString(),
                                    u->data(UsersTreeModel::StatusRole).toInt(),
                                    u->data(UsersTreeModel::CustomStatusRole).toString());

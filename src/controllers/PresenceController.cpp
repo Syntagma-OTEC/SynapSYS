@@ -23,11 +23,14 @@ PresenceController::PresenceController(MessageController* messageController, net
       idleSource_(&utils::systemIdleMs)
 {
     Q_ASSERT(messageController_ && socketManager_ && session_);
+
     sinceInput_.start();
+
     timer_ = new QTimer(this);
     timer_->setInterval(kCheckIntervalMs);
     connect(timer_, &QTimer::timeout, this, &PresenceController::checkIdle);
     timer_->start();
+
     if (QCoreApplication::instance()) QCoreApplication::instance()->installEventFilter(this);
 }
 
@@ -35,6 +38,7 @@ void PresenceController::connectSignals() {
     connect(messageController_, &MessageController::presenceChoiceReceived, this, [this](const QString& name) {
         session_->setPresenceChoice(model::presenceFromName(name).value_or(model::Presence::Online));
     });
+
     // A new session starts as not away on the server; if this device already is, it says so.
     connect(messageController_, &MessageController::loginSuccessful, this, [this] {
         QMetaObject::invokeMethod(this, [this] {
@@ -75,7 +79,10 @@ bool PresenceController::eventFilter(QObject* watched, QEvent* event) {
             // Once, however many movements arrive before it runs.
             if (session_->isAway() && !recheckQueued_) {
                 recheckQueued_ = true;
-                QMetaObject::invokeMethod(this, [this] { recheckQueued_ = false; checkIdle(); }, Qt::QueuedConnection);
+                QMetaObject::invokeMethod(this, [this] {
+                    recheckQueued_ = false;
+                    checkIdle();
+                }, Qt::QueuedConnection);
             }
             break;
         default:

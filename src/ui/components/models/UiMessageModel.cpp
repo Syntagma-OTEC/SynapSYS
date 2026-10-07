@@ -1,6 +1,7 @@
 #include "UiMessageModel.h"
 
 #include "src/utils/AppPaths.h"
+#include "src/utils/CardText.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
 #include "src/model/Expressions.h"
@@ -85,6 +86,7 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) 
     const bool changed = !rosterKnown_ || names != currentNameByUserId_;
     currentNameByUserId_ = names;
     rosterKnown_ = true;
+    if (changed) emit contextChanged();
 
     if (!changed || rowCount() == 0) return;
 
@@ -98,20 +100,24 @@ void UiMessageModel::setUserRoles(const QHash<quint64, QVector<quint64>>& rolesB
     if (rolesByUserId_ == rolesByUserId) return;
     rolesByUserId_ = rolesByUserId;
     if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
+    emit contextChanged();
 }
 
 void UiMessageModel::setRoles(const QVector<synapsys::model::RoleDef>& roles) {
     roles_ = roles;
     if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
+    emit contextChanged();
 }
 
 QColor UiMessageModel::authorColor(quint64 userId) const {
     if (userId == 0 || roles_.isEmpty()) return {};
+
     // The highest role with a colour colours the name.
     const QVector<quint64> held = rolesByUserId_.value(userId);
     const bool owner = held.contains(synapsys::model::kOwnerRoleId);
     int bestPosition = -1;
     QColor best;
+
     for (const synapsys::model::RoleDef& r : roles_) {
         if (r.color == 0) continue;
         if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
@@ -126,6 +132,7 @@ void UiMessageModel::setOwnUserId(quint64 userId) {
     markupCache_.clear();
     if (rowCount() > 0)
         emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
+    emit contextChanged();
 }
 
 void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
@@ -134,11 +141,34 @@ void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
     markupCache_.clear();
     if (rowCount() > 0)
         emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
+    emit contextChanged();
+}
+
+void UiMessageModel::followContextOf(UiMessageModel* source) {
+    if (!source || source == this) return;
+    savesAvatars_ = false;
+
+    auto take = [this, source] {
+        QMap<QString, QString> avatars;
+        for (auto it = source->profilePictureCache.constBegin(); it != source->profilePictureCache.constEnd(); ++it)
+            avatars.insert(it.key(), it.value());
+        setProfilePictureCache(avatars);
+        if (source->rosterKnown_) setUserNames(source->currentNameByUserId_);
+        setUserRoles(source->rolesByUserId_);
+        setRoles(source->roles_);
+        setChannelNames(source->channelNames_);
+        setOwnUserId(source->ownUserId_);
+        setOwnRoles(source->ownRoles_);
+    };
+
+    take();
+    connect(source, &UiMessageModel::contextChanged, this, take);
 }
 
 QString UiMessageModel::nameForUserId(quint64 userId) const {
     const QString name = currentNameByUserId_.value(userId);
     if (!name.isEmpty()) return name;
+
     const bool deleted = userId == static_cast<quint64>(synapsys::model::User::kDeletedUserId) || rosterKnown_;
     return deleted ? tr("label.deletedUser") : tr("label.unknownUser");
 }
@@ -173,12 +203,32 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     if (it != markupCache_.constEnd()) return *it;
 
     Markup m;
-    m.replyRef = MessageMarkup::replyRef(msg.content());
-    m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
-    m.body = MessageMarkup::body(msg.content());
-    m.attachments = MessageMarkup::attachments(msg.content());
+    // A card's content is its words, not text: no body, no files, no reply.
+    if (synapsys::model::cards::isCardKind(msg.kind())) return *markupCache_.insert(key, m);
+
+    // A post's text is its body; its one picture is its cover, drawn with the title.
+    if (msg.kind() == synapsys::model::posts::kPost) {
+        const QString body = synapsys::utils::cards::postOf(msg).body;
+        m.body = MessageMarkup::body(body);
+        const auto pictures = MessageMarkup::attachments(body);
+        if (!pictures.isEmpty()) m.previewImage = pictures.first();
+        m.mentionsMe = ownUserId_ != 0 && MessageMarkup::mentionedUsers(m.body).contains(ownUserId_);
+        return *markupCache_.insert(key, m);
+    }
+
+    // A forum post's body is a message's markup: pictures, files and all, under its title.
+    // A media item's is what it shows, under its title, which stands for its words.
+    const bool item = msg.kind() == synapsys::model::media::kMedia;
+    const QString source = msg.kind() == synapsys::model::forum::kForum ? synapsys::utils::cards::postOf(msg).body
+                         : item ? synapsys::utils::cards::mediaOf(msg).body : msg.content();
+
+    m.replyRef = MessageMarkup::replyRef(source);
+    m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(source) == ownUserId_;
+    m.body = item ? synapsys::utils::cards::mediaOf(msg).title : MessageMarkup::body(source);
+    m.attachments = MessageMarkup::attachments(source);
+
     // The preview's picture is drawn in its card, not among the images.
-    m.preview = MessageMarkup::linkPreview(msg.content());
+    m.preview = MessageMarkup::linkPreview(source);
     if (m.preview.isValid() && !m.preview.imageId.isEmpty()) {
         for (int i = 0; i < m.attachments.size(); ++i) {
             if (m.attachments[i].id != m.preview.imageId) continue;
@@ -186,8 +236,9 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
             break;
         }
     }
+
     // A video's poster likewise, in the video's card.
-    m.files = MessageMarkup::files(msg.content());
+    m.files = MessageMarkup::files(source);
     for (const MessageMarkup::FileAttachment& f : m.files) {
         MessageMarkup::Attachment poster;
         for (int i = 0; !f.posterId.isEmpty() && i < m.attachments.size(); ++i) {
@@ -197,6 +248,7 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
         }
         m.posters.append(poster);
     }
+
     if (ownUserId_ != 0) {
         // The server stamped whether the author could ping everyone; from
         // anyone who could not, @everyone and @here are plain words.
@@ -204,6 +256,7 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
         m.mentionsMe = m.mentionsMe
             || MessageMarkup::mentionedUsers(m.body).contains(ownUserId_)
             || (broadcasts && (MessageMarkup::mentionsEveryone(m.body) || MessageMarkup::mentionsHere(m.body)));
+
         // A role of ours counts only where the server let the author ping it.
         if (!m.mentionsMe) {
             const QVector<quint64> stamped = msg.mentionRoles();
@@ -211,6 +264,7 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
                 if (stamped.contains(role) && ownRoles_.contains(role)) { m.mentionsMe = true; break; }
         }
     }
+
     return *markupCache_.insert(key, m);
 }
 
@@ -218,6 +272,7 @@ void UiMessageModel::setChannelNames(const QHash<QString, QString>& namesById) {
     if (channelNames_ == namesById) return;
     channelNames_ = namesById;
     notifyReplyPreviewsChanged();
+    emit contextChanged();
 }
 
 QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& replyChannelId) const {
@@ -241,7 +296,7 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
     const QString author = displayNameFor(*parent);
     preview["state"]   = QStringLiteral("ready");
     preview["author"]  = author;
-    preview["excerpt"] = MessageDocument::plainExcerpt(parent->content(),
+    preview["excerpt"] = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(*parent),
                                                 [this](quint64 id) { return nameForUserId(id); }, 120,
                                                 [this](quint64 id) { return nameForChannelId(id); },
                                                 [this](quint64 id) { return nameForRoleId(id); });
@@ -252,6 +307,7 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
         const QString name = channelNames_.value(parent->channelId());
         preview["channel"] = name.isEmpty() ? tr("label.unknownChannel") : name;
     }
+
     return preview;
 }
 
@@ -268,11 +324,13 @@ void UiMessageModel::setRepliesResolveLocally(bool local) {
 
 void UiMessageModel::addReferencedMessages(const QList<Message>& messages) {
     if (messages.isEmpty()) return;
+
     for (const Message& m : messages) {
         if (m.id().isEmpty()) continue;
         referenced_.insert(m.id(), m);
         missingRefs_.remove(m.id());
     }
+
     notifyReplyPreviewsChanged();
 }
 
@@ -300,12 +358,14 @@ QStringList UiMessageModel::unresolvedReplyRefs() const {
 
 int UiMessageModel::rowForMessageId(const QString& messageId) const {
     if (messageId.isEmpty()) return -1;
+
     if (rowIndexDirty_) {
         rowById_.clear();
         for (int i = 0; i < m_messages.size(); ++i)
             if (!m_messages[i].id().isEmpty()) rowById_.insert(m_messages[i].id(), i);
         rowIndexDirty_ = false;
     }
+
     return rowById_.value(messageId, -1);
 }
 
@@ -331,8 +391,9 @@ void UiMessageModel::setProfilePictureCache(const QMap<QString, QString>& cache)
 
     if (!changed) return; // avoid a disk write + full-model dataChanged for a no-op update
 
-    scheduleProfilePictureCacheSave();
+    if (savesAvatars_) scheduleProfilePictureCacheSave();
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
+    emit contextChanged();
 }
 
 QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
@@ -342,24 +403,57 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     const Message &msg = m_messages[index.row()];
     switch(role) {
-        case UsernameRole: return displayNameFor(msg);
+    case UsernameRole: return displayNameFor(msg);
+
     case ContentRole:
         // A channel's notice has no text of its own: it says who did what.
         if (msg.kind() == QLatin1String("pin") && msg.content().isEmpty())
             return tr("label.pinNotice").arg(displayNameFor(msg));
-        return msg.content();
+        // A card as what it asks: what is copied, quoted and searched for.
+        return synapsys::utils::cards::summary(msg);
+
+    case PostTitleRole:
+        // Invalid for anything that is not a post, so a post with no title is still one: an announcement's, or a forum's.
+        if ((msg.kind() != synapsys::model::posts::kPost && msg.kind() != synapsys::model::forum::kForum) || msg.deleted())
+            return QVariant();
+        return synapsys::utils::cards::postOf(msg).title;
+
+    case ForumStateRole:
+        if (msg.kind() != synapsys::model::forum::kForum || msg.deleted()) return QVariant();
+        return QVariant::fromValue(msg.card());
+
+    case PostCoverRole: {
+        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        const auto& cover = markupFor(msg).previewImage;
+        return cover.id.isEmpty() ? QVariant() : QVariant::fromValue(cover);
+    }
+
+    case PostLayoutRole:
+        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        return static_cast<int>(synapsys::utils::cards::postOf(msg).layout);
+
+    case CardRole: {
+        if (!synapsys::model::cards::isCardKind(msg.kind()) || msg.deleted()) return QVariant();
+        return QVariant::fromValue(QJsonObject{ {"kind", msg.kind()}, {"words", synapsys::utils::cards::wordsOf(msg)},
+                                                {"state", msg.card()} });
+    }
+
     case DividerRole: return isDivider(msg);
     case PinnedRole: return msg.pinned();
     case ReactionsRole: return QVariant::fromValue(msg.reactions());
+    case ThreadIdRole: return msg.threadId();
+
     case StickerRole: {
         const auto m = synapsys::model::expressions::stickerTokenPattern().match(synapsys::utils::MessageMarkup::body(msg.content()));
         return m.hasMatch() ? m.captured(1).toULongLong() : 0ull;
     }
+
     case NoticeTargetRole: return msg.kind() == QLatin1String("pin") ? msg.target() : QString();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
     case ContinuationRole: return continuesPrevious(index.row());
     case NewMessagesRole: return !newMessagesId_.isEmpty() && msg.id() == newMessagesId_;
+
     case DaySeparatorRole: {
         // Above the first message of each day, dividers aside.
         if (isDivider(msg)) return QString();
@@ -371,8 +465,10 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         }
         return DateTimeFormat::instance().daySeparator(day);
     }
+
     case ProfilePictureRole:
         return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(displayNameFor(msg), QString());
+
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
     case DeletedRole:    return msg.deleted();
@@ -387,19 +483,24 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case AttachmentsRole:    return QVariant::fromValue(markupFor(msg).attachments);
     case FilesRole:          return QVariant::fromValue(markupFor(msg).files);
     case PostersRole:        return QVariant::fromValue(markupFor(msg).posters);
+
     case LinkPreviewRole: {
         const MessageMarkup::LinkPreview& p = markupFor(msg).preview;
         if (!p.isValid()) return QVariantMap();
         return QVariantMap{ {"url", p.url}, {"site", p.site}, {"title", p.title}, {"description", p.description} };
     }
+
     case LinkPreviewImageRole: {
+        if (msg.kind() == synapsys::model::posts::kPost) return QVariant();
         const auto& image = markupFor(msg).previewImage;
         return image.id.isEmpty() ? QVariant() : QVariant::fromValue(image);
     }
+
     case ReplyPreviewRole: {
         const QString ref = markupFor(msg).replyRef;
         return ref.isEmpty() ? QVariant() : QVariant(replyPreviewFor(ref, msg.channelId()));
     }
+
     default: return QVariant();
     }
 }
@@ -408,13 +509,18 @@ bool UiMessageModel::continuesPrevious(int row) const {
     if (row <= 0 || row >= m_messages.size()) return false;
     const Message& msg = m_messages[row];
     const Message& above = m_messages[row - 1];
+
     if (isDivider(msg) || isDivider(above)) return false;
+    // A post stands on its own, and so does what follows one.
+    if (msg.kind() == synapsys::model::posts::kPost || above.kind() == synapsys::model::posts::kPost
+        || msg.kind() == synapsys::model::forum::kForum || above.kind() == synapsys::model::forum::kForum) return false;
     // A pinned one always shows its name, and that it is pinned beside it.
     if (msg.pinned()) return false;
     // The line between them starts it again.
     if (!newMessagesId_.isEmpty() && msg.id() == newMessagesId_) return false;
     if (msg.userId() != above.userId() || displayNameFor(msg) != displayNameFor(above)) return false;
     if (!markupFor(msg).replyRef.isEmpty()) return false;
+
     const qint64 gap = above.timestamp().secsTo(msg.timestamp());
     if (gap < 0 || gap > kContinuationSeconds) return false;
     return above.timestamp().toLocalTime().date() == msg.timestamp().toLocalTime().date();
@@ -422,6 +528,7 @@ bool UiMessageModel::continuesPrevious(int row) const {
 
 void UiMessageModel::addMessage(const Message &msg) {
     if (msg.deleted()) return;
+
     beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size());
     m_messages.append(msg);
     rowIndexDirty_ = true;
@@ -445,10 +552,12 @@ void UiMessageModel::clear() {
     markupCache_.clear();
     referenced_.clear();
     missingRefs_.clear();
+
     const bool hadLine = hasNewMessages();
     newMessagesId_.clear();
     newMessagesAbove_ = false;
     endResetModel();
+
     if (hadLine) emit newMessagesLineChanged();
 }
 
@@ -493,6 +602,7 @@ void UiMessageModel::saveProfilePictureCache() {
             out << it.key() << "\t" << it.value() << "\n";
         }
     }
+
     file.close();
 }
 
@@ -501,6 +611,7 @@ void UiMessageModel::prependMessages(const QList<Message>& all) {
     for (const Message& m : all)
         if (!m.deleted()) messages.append(m);
     if (messages.isEmpty()) return;
+
     beginInsertRows(QModelIndex(), 0, messages.size() - 1);
     m_messages = messages + m_messages;
     rowIndexDirty_ = true;
@@ -543,6 +654,7 @@ void UiMessageModel::deleteMessage(const QString& messageId) {
         newMessagesId_ = row + 1 < m_messages.size() ? m_messages[row + 1].id() : QString();
         emit newMessagesLineChanged();
     }
+
     if (row >= 0) {
         beginRemoveRows(QModelIndex(), row, row);
         m_messages.removeAt(row);
@@ -572,6 +684,7 @@ void UiMessageModel::appendMessages(const QList<Message>& messages) {
     for (const Message& m : messages)
         if (!m.deleted() && rowForMessageId(m.id()) < 0) fresh.append(m);
     if (fresh.isEmpty()) return;
+
     beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size() + fresh.size() - 1);
     m_messages.append(fresh);
     rowIndexDirty_ = true;
@@ -580,9 +693,11 @@ void UiMessageModel::appendMessages(const QList<Message>& messages) {
 
 void UiMessageModel::setNewMessagesLine(const QString& messageId) {
     if (messageId == newMessagesId_ && !newMessagesAbove_) return;
+
     const QString before = newMessagesId_;
     newMessagesId_ = messageId;
     newMessagesAbove_ = false;
+
     notifyNewMessagesRow(before);
     notifyNewMessagesRow(newMessagesId_);
     emit newMessagesLineChanged();
@@ -590,9 +705,11 @@ void UiMessageModel::setNewMessagesLine(const QString& messageId) {
 
 void UiMessageModel::setNewMessagesAbove(bool above) {
     if (above == newMessagesAbove_ && (!above || newMessagesId_.isEmpty())) return;
+
     const QString before = newMessagesId_;
     newMessagesId_.clear();
     newMessagesAbove_ = above;
+
     notifyNewMessagesRow(before);
     emit newMessagesLineChanged();
 }
@@ -600,24 +717,69 @@ void UiMessageModel::setNewMessagesAbove(bool above) {
 void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, quint64 by) {
     const int row = rowForMessageId(messageId);
     if (row < 0) return;
+
     m_messages[row].setPinned(at, by);
     const QModelIndex at_ = index(row);
     emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
 }
 
+void UiMessageModel::setThreadOf(const QString& messageId, const QString& threadId) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || m_messages[row].threadId() == threadId) return;
+
+    m_messages[row].setThreadId(threadId);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ThreadIdRole});
+}
+
+void UiMessageModel::refreshThreadChips() {
+    for (int row = 0; row < m_messages.size(); ++row)
+        if (!m_messages[row].threadId().isEmpty()) emit dataChanged(index(row), index(row), {ThreadChipRole});
+}
+
 bool UiMessageModel::setReaction(const QString& messageId, const QString& key, quint64 userId, bool on) {
     const int row = rowForMessageId(messageId);
     if (row < 0 || !m_messages[row].setReaction(key, userId, on)) return false;
+
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ReactionsRole});
     return true;
 }
 
+bool UiMessageModel::setCard(const QString& messageId, const QJsonObject& state) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || !synapsys::model::cards::isCardKind(m_messages[row].kind()) || state.isEmpty()) return false;
+
+    QJsonObject next = state;
+    const QJsonObject& was = m_messages[row].card();
+    for (const char* own : { "mine", "answered" })
+        if (!next.contains(QLatin1String(own)) && was.contains(QLatin1String(own))) next[QLatin1String(own)] = was[QLatin1String(own)];
+    if (next == was) return true;
+
+    m_messages[row].setCard(next);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {CardRole});
+    return true;
+}
+
+bool UiMessageModel::setForumState(const QString& messageId, const QJsonObject& state) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || m_messages[row].kind() != synapsys::model::forum::kForum || state.isEmpty()) return false;
+    if (m_messages[row].card() == state) return true;
+
+    m_messages[row].setCard(state);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ForumStateRole});
+    return true;
+}
+
 void UiMessageModel::clearNewMessagesLine() {
     if (!hasNewMessages()) return;
+
     const QString before = newMessagesId_;
     newMessagesId_.clear();
     newMessagesAbove_ = false;
+
     notifyNewMessagesRow(before);
     emit newMessagesLineChanged();
 }
@@ -625,6 +787,7 @@ void UiMessageModel::clearNewMessagesLine() {
 void UiMessageModel::notifyNewMessagesRow(const QString& messageId) {
     const int row = rowForMessageId(messageId);
     if (row < 0) return;
+
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {NewMessagesRole, ContinuationRole});
 }

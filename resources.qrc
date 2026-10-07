@@ -30,10 +30,35 @@
         <file>assets/attach.svg</file>
         <file>assets/emoji.svg</file>
         <file>assets/chevron-down.svg</file>
+        <file>assets/chevron-left.svg</file>
+        <file>assets/chevron-right.svg</file>
         <file>assets/disconnect.svg</file>
         <file>assets/settings.svg</file>
         <file>assets/pin.svg</file>
         <file>assets/search.svg</file>
+        <file>assets/thread.svg</file>
+        <file>assets/media/play.svg</file>
+        <file>assets/media/external.svg</file>
+        <file>assets/media/back.svg</file>
+        <file>assets/media/picture.svg</file>
+        <file>assets/media/fullscreen.svg</file>
+        <file>assets/docs-tools/bold.svg</file>
+        <file>assets/docs-tools/italic.svg</file>
+        <file>assets/docs-tools/heading.svg</file>
+        <file>assets/docs-tools/code.svg</file>
+        <file>assets/docs-tools/link.svg</file>
+        <file>assets/docs-tools/list.svg</file>
+        <file>assets/docs-tools/page-link.svg</file>
+        <file>assets/docs-tools/attach.svg</file>
+        <file>assets/upload.svg</file>
+        <file>assets/poll.svg</file>
+        <file>assets/form.svg</file>
+        <file>assets/post-layout-banner.svg</file>
+        <file>assets/post-layout-right.svg</file>
+        <file>assets/post-layout-left.svg</file>
+        <file>assets/post-layout-last.svg</file>
+        <file>assets/more.svg</file>
+        <file>assets/close.svg</file>
         <file>assets/emoji-categories/people.svg</file>
         <file>assets/emoji-categories/nature.svg</file>
         <file>assets/emoji-categories/food.svg</file>
@@ -42,5 +67,15 @@
         <file>assets/emoji-categories/objects.svg</file>
         <file>assets/emoji-categories/symbols.svg</file>
         <file>assets/emoji-categories/flags.svg</file>
+        <file>assets/channel-types/announcements.svg</file>
+        <file>assets/channel-types/forum.svg</file>
+        <file>assets/channel-types/list.svg</file>
+        <file>assets/channel-types/docs.svg</file>
+        <file>assets/channel-types/media.svg</file>
+        <file>assets/channel-types/calendar.svg</file>
+        <file>assets/channel-types/scheduling.svg</file>
+        <file>assets/channel-types/rules.svg</file>
+        <file>assets/channel-types/voice.svg</file>
+        <file>assets/channel-types/streaming.svg</file>
     </qresource>
 </RCC>

@@ -27,6 +27,7 @@ namespace {
         buffer.open(QIODevice::ReadOnly);
         QImageReader reader(&buffer, "gif");
         reader.setAutoDetectImageFormat(false);
+
         d.loops = reader.loopCount();
         while (true) {
             QImage img = reader.read();
@@ -34,6 +35,7 @@ namespace {
             d.frames.append(img.convertToFormat(QImage::Format_ARGB32));
             d.delays.append(reader.nextImageDelay());
         }
+
         return d;
     }
 
@@ -69,6 +71,7 @@ namespace {
             p.end();
             out.append({ img, 40 + i });
         }
+
         return out;
     }
 }
@@ -79,6 +82,7 @@ private slots:
     void aStillFrameComesBack() {
         const QImage src = gradient(64, 48, 0);
         const Decoded d = decodeAll(encode({ { src, 0 } }));
+
         QCOMPARE(d.frames.size(), 1);
         QCOMPARE(d.frames.first().size(), src.size());
         QVERIFY2(meanError(src, d.frames.first()) < 6.0, qPrintable(QString::number(meanError(src, d.frames.first()))));
@@ -88,8 +92,10 @@ private slots:
         const QVector<Frame> src = movingSquare(12, 128);
         const QByteArray gif = encode(src, 256, 3);
         const Decoded d = decodeAll(gif);
+
         QCOMPARE(d.frames.size(), 12);
         QCOMPARE(d.loops, 3);
+
         for (int i = 0; i < 12; ++i) {
             QCOMPARE(d.delays[i], (src[i].delayMs + 5) / 10 * 10);
             QVERIFY2(meanError(src[i].image, d.frames[i]) < 2.0, qPrintable(QString::number(i)));
@@ -111,12 +117,15 @@ private slots:
             p.end();
             moving.append({ img, 40 });
         }
+
         const QByteArray gif = encode(moving);
         const QByteArray firstOnly = encode({ moving.first() });
+
         // Each later frame is the box around the square's old and new place,
         // a small part of the frame: together far less than nineteen whole ones.
         QVERIFY2(gif.size() - firstOnly.size() < 19 * firstOnly.size() / 5,
                  qPrintable(QString("%1 vs %2").arg(gif.size()).arg(firstOnly.size())));
+
         const Decoded d = decodeAll(gif);
         QCOMPARE(d.frames.size(), 20);
         for (int i = 0; i < 20; ++i) QVERIFY2(meanError(moving[i].image, d.frames[i]) < 6.0, qPrintable(QString::number(i)));
@@ -126,6 +135,7 @@ private slots:
         QVector<Frame> src = movingSquare(2, 64);
         src.insert(1, { src[0].image, 500 });
         const Decoded d = decodeAll(encode(src));
+
         QCOMPARE(d.frames.size(), 3);
         QCOMPARE(d.delays[1], 500);
         QVERIFY(meanError(src[0].image, d.frames[1]) < 2.0);
@@ -141,8 +151,10 @@ private slots:
             p.end();
             src.append({ img, 50 });
         }
+
         const Decoded d = decodeAll(encode(src));
         QCOMPARE(d.frames.size(), 4);
+
         for (int i = 0; i < 4; ++i) {
             // Where the square was a frame ago is clear again, not left behind.
             QCOMPARE(qAlpha(d.frames[i].pixel(31, 31)), 0);
@@ -155,6 +167,7 @@ private slots:
         QVector<Frame> src;
         for (int i = 0; i < 6; ++i) src.append({ gradient(160, 120, i * 9), 60 });
         const QByteArray full = encode(src, 256), fewer = encode(src, 48);
+
         QVERIFY(!decodeAll(fewer).frames.isEmpty());
         QVERIFY2(fewer.size() < full.size(), qPrintable(QString("%1 vs %2").arg(fewer.size()).arg(full.size())));
     }
@@ -168,6 +181,7 @@ private slots:
                 seed = seed * 1664525u + 1013904223u;
                 noise.setPixel(x, y, qRgb(seed >> 24, (seed >> 16) & 0xFF, (seed >> 8) & 0xFF));
             }
+
         const Decoded d = decodeAll(encode({ { noise, 0 } }, 16));
         QCOMPARE(d.frames.size(), 1);
         QCOMPARE(d.frames.first().size(), QSize(300, 300));

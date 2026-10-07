@@ -1,4 +1,5 @@
 #include "SearchController.h"
+#include "src/utils/CardText.h"
 
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/MessageController.h"
@@ -48,6 +49,7 @@ SearchController::SearchController(ChatPage* page, UiController* uiController, M
     debounce_->setSingleShot(true);
     debounce_->setInterval(kTypingPauseMs);
     connect(debounce_, &QTimer::timeout, this, [this] { run(); });
+
     retry_ = new QTimer(this);
     retry_->setSingleShot(true);
     connect(retry_, &QTimer::timeout, this, [this] { run(true); });
@@ -58,12 +60,14 @@ void SearchController::connectSignals() {
         if (page_->isSearchShown()) close();
         else open();
     });
+
     connect(panel_, &SearchPanel::queryEdited, this, &SearchController::edited);
     connect(panel_, &SearchPanel::submitted, this, [this] { debounce_->stop(); run(); });
     connect(panel_, &SearchPanel::closeRequested, this, &SearchController::close);
     connect(panel_, &SearchPanel::hintChosen, this, &SearchController::chooseHint);
     connect(panel_, &SearchPanel::resultActivated, this, &SearchController::activate);
     connect(panel_, &SearchPanel::moreWanted, this, &SearchController::loadMore);
+
     connect(messageController_, &MessageController::searchAnswered, this, &SearchController::onAnswer);
 
     // A conversation is searched in itself, the server everywhere at once:
@@ -71,12 +75,14 @@ void SearchController::connectSignals() {
     // conversation, or between two, looks again.
     auto placeChanged = [this] {
         if (!page_->isSearchShown()) return;
+
         updatePlaceholder();
         const QString peer = openPeer();
         if (peer != conversationWordsPeer_) {
             conversationWords_.clear();
             conversationWordsPeer_ = peer;
         }
+
         if (!shownKey_.isEmpty() && shownKey_.section(QLatin1Char('\n'), 0, 0) != peer) run(true);
     };
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, placeChanged);
@@ -91,6 +97,7 @@ QString SearchController::openPeer() const {
 void SearchController::open() {
     page_->showSearch(true);
     updatePlaceholder();
+
     QLineEdit* field = panel_->field();
     field->setFocus(Qt::ShortcutFocusReason);
     field->selectAll();
@@ -115,6 +122,7 @@ utils::SearchNames SearchController::names() const {
     utils::SearchNames n;
     UiMessageModel* model = uiController_->getMessageModel();
     const QString peer = openPeer();
+
     if (!peer.isEmpty()) {
         // Two people can have written in a conversation.
         const quint64 me = static_cast<quint64>(session_->user().userId());
@@ -122,6 +130,7 @@ utils::SearchNames SearchController::names() const {
         n.members.append({ peer.toULongLong(), model->nameForUserId(peer.toULongLong()) });
         return n;
     }
+
     for (auto it = model->userNames().constBegin(); it != model->userNames().constEnd(); ++it)
         n.members.append({ it.key(), it.value() });
     for (auto it = model->channelNames().constBegin(); it != model->channelNames().constEnd(); ++it)
@@ -132,6 +141,7 @@ utils::SearchNames SearchController::names() const {
 QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& typed) const {
     QVector<SearchPanel::Hint> hints;
     const utils::SearchNames n = names();
+
     if (typed.key.isEmpty()) {
         const bool conversation = inConversation();
         const QVector<QPair<QString, const char*>> keys = {
@@ -144,17 +154,20 @@ QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& 
             { QStringLiteral("after"),    "hint.afterDetail" },
             { QStringLiteral("during"),   "hint.duringDetail" },
         };
+
         for (const auto& [key, detail] : keys) {
             if (conversation && key == QLatin1String("in")) continue;   // a conversation is one place
             if (!key.startsWith(typed.value, Qt::CaseInsensitive)) continue;
             hints.append({ key, QString(), key + QLatin1Char(':'), text(detail) });
         }
+
         return hints;
     }
 
     auto offer = [&](const QString& value, const QString& detail) {
         if (hints.size() < kMaxHints) hints.append({ typed.key, value, value, detail });
     };
+
     if (typed.key == QLatin1String("from") || typed.key == QLatin1String("mentions")) {
         QVector<QPair<quint64, QString>> members = n.members;
         std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) {
@@ -167,6 +180,7 @@ QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& 
         std::sort(channels.begin(), channels.end(), [](const auto& a, const auto& b) {
             return a.second.compare(b.second, Qt::CaseInsensitive) < 0;
         });
+
         QString wanted = typed.value;
         if (wanted.startsWith(QLatin1Char('#'))) wanted.remove(0, 1);
         for (const auto& [id, name] : channels)
@@ -176,6 +190,7 @@ QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& 
             { QStringLiteral("link"), "hint.hasLink" }, { QStringLiteral("image"), "hint.hasImage" },
             { QStringLiteral("file"), "hint.hasFile" }, { QStringLiteral("video"), "hint.hasVideo" },
         };
+
         for (const auto& [value, detail] : kinds)
             if (value.startsWith(typed.value, Qt::CaseInsensitive)) offer(value, text(detail));
     } else if (typed.key == QLatin1String("pinned")) {
@@ -188,6 +203,7 @@ QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& 
             if (value.startsWith(typed.value)) offer(value, text(detail));
         }
     }
+
     return hints;
 }
 
@@ -207,6 +223,7 @@ void SearchController::edited() {
             return;
         }
     }
+
     // Nothing typed yet: what it can be narrowed by.
     if (input.trimmed().isEmpty()) {
         debounce_->stop();
@@ -216,11 +233,13 @@ void SearchController::edited() {
         panel_->showHints(hintsFor(utils::TypedFilter{}));
         return;
     }
+
     debounce_->start();
 }
 
 void SearchController::run(bool force) {
     retry_->stop();
+
     const QString input = panel_->field()->text();
     const QString peer = openPeer();
     const QString key = peer + QLatin1Char('\n') + input.simplified();
@@ -232,17 +251,21 @@ void SearchController::run(bool force) {
         panel_->setMessage(text("label.searchUnknownFilter").arg(query.problems.join(QStringLiteral(", "))));
         return;
     }
+
     if (query.isEmpty()) {
         shownKey_.clear();
         panel_->showHints(hintsFor(utils::TypedFilter{}));
         return;
     }
+
     shownKey_ = key;
     query_ = query;
+
     if (!peer.isEmpty()) {
         runInConversation(query);
         return;
     }
+
     appending_ = false;
     ask(QString());
 }
@@ -252,14 +275,17 @@ void SearchController::ask(const QString& olderThan) {
         panel_->setMessage(text("label.searchOffline"));
         return;
     }
+
     QJsonObject req;
     req["requestId"] = ++requestId_;
     req["text"] = query_.text;
+
     auto ids = [](const QVector<quint64>& v) {
         QJsonArray out;
         for (quint64 id : v) out.append(QString::number(id));
         return out;
     };
+
     if (!query_.authorIds.isEmpty())  req["authorIds"] = ids(query_.authorIds);
     if (!query_.mentionIds.isEmpty()) req["mentionIds"] = ids(query_.mentionIds);
     if (!query_.channelIds.isEmpty()) req["channelIds"] = QJsonArray::fromStringList(query_.channelIds);
@@ -269,6 +295,7 @@ void SearchController::ask(const QString& olderThan) {
     if (query_.beforeMs) req["before"] = static_cast<double>(*query_.beforeMs);
     if (!olderThan.isEmpty()) req["olderThan"] = olderThan;
     if (olderThan.isEmpty()) panel_->setSearching();
+
     socketManager_->sendSecureRequest(MAGIC_SEARCH, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
@@ -283,29 +310,48 @@ void SearchController::onAnswer(const QJsonObject& answer) {
         retry_->start(1000);
         return;
     }
+
     if (error == QLatin1String("RATE_LIMITED")) {
         const int seconds = std::max(1, answer.value("retryAfterSeconds").toInt(5));
         panel_->setMessage(text("label.searchTooFast").arg(seconds));
         retry_->start(seconds * 1000);
         return;
     }
+
     if (!error.isEmpty()) {
         panel_->setMessage(text("label.searchFailed"));
         return;
+    }
+
+    // The threads results are in, each under a channel the results' own say.
+    if (!appending_) resultThreads_.clear();
+    const QJsonObject threads = answer.value("threads").toObject();
+    for (auto it = threads.constBegin(); it != threads.constEnd() && resultThreads_.size() < 1000; ++it) {
+        const model::Thread t = model::Thread::fromJson(it.value().toObject());
+        if (t.id == 0 || t.channelId == 0 || QString::number(t.id) != it.key() || t.id == t.channelId) continue;
+        if (session_->channelPermissions(t.channelId) == 0 || session_->threadParent(t.channelId) != 0) continue;
+        resultThreads_.insert(it.key(), t);
     }
 
     UiMessageModel* model = uiController_->getMessageModel();
     QVector<SearchPanel::Result> results;
     for (const QJsonValue& v : answer.value("messages").toArray()) {
         const model::Message m = messageController_->decryptForDisplay(model::Message::fromJsonObject(v.toObject()));
-        const QString excerpt = MessageDocument::plainExcerpt(m.content(),
+        const QString excerpt = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
             [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
             [model](quint64 id) { return model->nameForChannelId(id); },
             [model](quint64 id) { return model->nameForRoleId(id); });
         const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
-        results.append({ m.id(), m.channelId(), model->nameForChannelId(m.channelId().toULongLong()), author,
-                         m.timestamp(), excerpt });
+
+        // In a thread: its channel, and the thread's name after it.
+        const auto thread = resultThreads_.constFind(m.channelId());
+        const QString where = thread == resultThreads_.constEnd()
+            ? model->nameForChannelId(m.channelId().toULongLong())
+            : text("label.searchInThread").arg(model->nameForChannelId(thread->channelId), thread->name);
+
+        results.append({ m.id(), m.channelId(), where, author, m.timestamp(), excerpt });
     }
+
     panel_->setResults(results, static_cast<qint64>(answer.value("total").toDouble()), answer.value("more").toBool(),
                        appending_, search::terms(query_.text));
     appending_ = false;
@@ -317,6 +363,7 @@ void SearchController::runInConversation(const utils::SearchQuery& query) {
         conversationWords_.clear();
         conversationWordsPeer_ = peer;
     }
+
     const QVector<search::Term> terms = search::terms(query.text);
     UiMessageModel* model = uiController_->getMessageModel();
     const QList<model::Message>& messages = model->messages();
@@ -329,6 +376,7 @@ void SearchController::runInConversation(const utils::SearchQuery& query) {
         if (m.deleted() || !m.kind().isEmpty() || UiMessageModel::isDivider(m)) continue;
         if (!query.authorIds.isEmpty() && !query.authorIds.contains(m.userId())) continue;
         if (query.pinned && m.pinned() != *query.pinned) continue;
+
         const qint64 at = m.timestamp().toMSecsSinceEpoch();
         if ((query.afterMs && at <= *query.afterMs) || (query.beforeMs && at >= *query.beforeMs)) continue;
 
@@ -339,12 +387,15 @@ void SearchController::runInConversation(const utils::SearchQuery& query) {
             const search::Searchable s = search::searchable(m.content());
             it = conversationWords_.insert(m.id(), Words{ m.content(), search::words(s.text), s.has, s.mentions });
         }
+
         const Words& w = *it;
         if ((w.has & query.has) != query.has) continue;
+
         if (!query.mentionIds.isEmpty()
             && std::none_of(query.mentionIds.cbegin(), query.mentionIds.cend(),
                             [&](quint64 id) { return w.mentions.contains(id); }))
             continue;
+
         const bool all = std::all_of(terms.cbegin(), terms.cend(), [&](const search::Term& t) {
             if (t.exact) return w.words.contains(t.word);
             return std::any_of(w.words.cbegin(), w.words.cend(), [&](const QString& word) { return word.startsWith(t.word); });
@@ -357,6 +408,7 @@ void SearchController::runInConversation(const utils::SearchQuery& query) {
             [model](quint64 id) { return model->nameForRoleId(id); });
         conversationFound_.append({ m.id(), QString(), QString(), m.username(), m.timestamp(), excerpt });
     }
+
     // Forgotten once gone from the conversation.
     for (auto it = conversationWords_.begin(); it != conversationWords_.end();)
         it = seen.contains(it.key()) ? std::next(it) : conversationWords_.erase(it);
@@ -371,40 +423,50 @@ void SearchController::loadMore() {
     if (inConversation()) {
         const int page = std::min<int>(search::kPageSize, conversationFound_.size() - conversationShown_);
         if (page <= 0) return;
+
         const auto next = conversationFound_.mid(conversationShown_, page);
         conversationShown_ += page;
         panel_->setResults(next, conversationFound_.size(), conversationShown_ < conversationFound_.size(), true,
                            search::terms(query_.text));
         return;
     }
+
     if (panel_->results().isEmpty() || shownKey_.isEmpty()) return;
+
     appending_ = true;
     ask(panel_->results().last().messageId);
 }
 
 void SearchController::chooseHint(int index) {
     if (index < 0 || index >= panel_->hints().size()) return;
+
     const SearchPanel::Hint hint = panel_->hints().at(index);
     QLineEdit* field = panel_->field();
     const auto typed = utils::typedFilterAt(field->text(), field->cursorPosition());
     const utils::TypedFilter at = typed.value_or(utils::TypedFilter{ QString(), QString(), field->cursorPosition(),
                                                                      field->cursorPosition() });
+
     int cursor = 0;
     field->setText(utils::completeTypedFilter(field->text(), at, hint.key, hint.value, &cursor));
     field->setCursorPosition(cursor);
     field->setFocus();
+
     if (hint.value.isEmpty()) {
         edited();   // the key is in: now its values
         return;
     }
+
     debounce_->stop();
     run();
 }
 
 void SearchController::activate(int index) {
     if (index < 0 || index >= panel_->results().size()) return;
+
     const SearchPanel::Result& r = panel_->results().at(index);
     if (r.channelId.isEmpty()) channelController_->jumpToMessage(r.messageId);
+    else if (const auto thread = resultThreads_.constFind(r.channelId); thread != resultThreads_.constEnd())
+        emit threadMessageRequested(*thread, r.messageId);
     else channelController_->openMessage(r.channelId, r.messageId);
 }
 

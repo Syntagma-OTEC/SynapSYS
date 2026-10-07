@@ -83,6 +83,7 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
     setObjectName("page");
     // A subclass of QWidget paints no stylesheet background unless told to.
     setAttribute(Qt::WA_StyledBackground);
+
     // So it can hold the focus itself, and Esc reaches it, when nothing in it takes the focus.
     setFocusPolicy(Qt::ClickFocus);
 
@@ -131,10 +132,12 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
     auto* closeColumn = new QVBoxLayout;
     closeColumn->setContentsMargins(0, 0, 0, 0);
     closeColumn->setSpacing(6);
+
     close_ = new CloseButton(main_);
     closeHint_ = new QLabel(main_);
     closeHint_->setObjectName("pageCloseHint");
     closeHint_->setAlignment(Qt::AlignHCenter);
+
     closeColumn->addWidget(close_, 0, Qt::AlignHCenter);
     closeColumn->addWidget(closeHint_, 0, Qt::AlignHCenter);
     closeColumn->addStretch(1);
@@ -172,6 +175,7 @@ void Page::setFullWidth(bool full) {
     fullWidth_ = full;
     column_->setMaximumWidth(full ? QWIDGETSIZE_MAX : contentMaximumWidth_);
     main_->setMaximumWidth(full ? QWIDGETSIZE_MAX : mainWidthFor(contentMaximumWidth_));
+
     // The panel and the space beside the main part no longer share what it leaves.
     side_->setSizePolicy(full ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Preferred);
     trailing_->changeSize(0, 0, full ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Minimum);
@@ -188,6 +192,7 @@ void Page::setNavigation(QWidget* navigation) {
     navigation->setParent(side_);
     side_->layout()->addWidget(navigation);
     static_cast<QVBoxLayout*>(side_->layout())->setAlignment(navigation, Qt::AlignTop | Qt::AlignRight);
+
     // The panel is drawn only once it holds something.
     side_->setProperty("navigation", true);
     side_->style()->unpolish(side_);
@@ -218,6 +223,7 @@ void Page::changeEvent(QEvent* event) {
 void Page::retranslateFrame() {
     close_->setToolTip(QCoreApplication::translate("Page", "tooltip.pageClose"));
     close_->setAccessibleName(QCoreApplication::translate("Page", "tooltip.pageClose"));
+
     // Named as the keyboard in use names it.
     closeHint_->setText(QKeySequence(Qt::Key_Escape).toString(QKeySequence::NativeText).toUpper());
 }

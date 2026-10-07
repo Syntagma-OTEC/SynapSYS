@@ -22,6 +22,7 @@ namespace {
         auto* option = new QVBoxLayout;
         option->setSpacing(2);
         option->addWidget(box);
+
         QLabel* l = note(noteText, parent);
         QStyleOptionButton opt;
         opt.initFrom(box);
@@ -48,6 +49,7 @@ DeleteAccountDialog::DeleteAccountDialog(QWidget* parent) : QDialog(parent) {
 
     messages_ = new QCheckBox(tr("label.deleteAccountMessages"), this);
     addOption(v, messages_, tr("label.deleteAccountMessagesNote"), this);
+
     metadata_ = new QCheckBox(tr("label.deleteAccountMetadata"), this);
     metadataNote_ = addOption(v, metadata_, QString(), this);
     v->addSpacing(4);
@@ -62,11 +64,13 @@ DeleteAccountDialog::DeleteAccountDialog(QWidget* parent) : QDialog(parent) {
 
     auto* buttons = new QHBoxLayout;
     buttons->addStretch(1);
+
     auto* cancel = new QPushButton(tr("label.cancelButton"), this);
     cancel->setProperty("class", "secondary");
     delete_ = new QPushButton(tr("dialog.deleteAccount.confirm.button"), this);
     delete_->setProperty("class", "destructive");
     delete_->setEnabled(false);
+
     // Not the default: Enter in the password field must not delete anything.
     cancel->setDefault(true);
     buttons->addWidget(cancel);
@@ -79,8 +83,10 @@ DeleteAccountDialog::DeleteAccountDialog(QWidget* parent) : QDialog(parent) {
     connect(password_, &QLineEdit::textChanged, this, [this](const QString& text) {
         delete_->setEnabled(!text.trimmed().isEmpty());
     });
+
     connect(messages_, &QCheckBox::toggled, this, &DeleteAccountDialog::refreshNotes);
     connect(metadata_, &QCheckBox::toggled, this, &DeleteAccountDialog::refreshNotes);
+
     refreshNotes();
 
     password_->setFocus();
@@ -96,6 +102,7 @@ void DeleteAccountDialog::refreshNotes() {
     else
         text = metadata_->isChecked() ? tr("label.deleteAccountMetadataNoteKeptNone")
                                       : tr("label.deleteAccountMetadataNoteKeptKept");
+
     metadataNote_->setText(text);
 }
 

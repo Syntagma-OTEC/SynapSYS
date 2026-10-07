@@ -55,6 +55,7 @@ private slots:
 
         DmRatchet::Header h;
         const QByteArray sent = alice.send(h);
+
         QCOMPARE(sent.size(), 32);
         QCOMPARE(h.messageNumber, 0u);
         QCOMPARE(h.ratchetPublicKey.size(), 32);
@@ -75,6 +76,7 @@ private slots:
         // anyone who saw the bundle can do, has nothing to be read with.
         Party alice, bob;
         freshPair(alice, bob);
+
         DmRatchet::Header forged;
         forged.ratchetPublicKey = spkPub_;
         forged.messageNumber = 0;
@@ -82,10 +84,12 @@ private slots:
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, alice.receive(forged));
         forged.messageNumber = 5;
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, alice.receive(forged));
+
         // And the conversation is untouched: Bob's real first reply still reads.
         DmRatchet::Header first;
         const QByteArray opened = alice.send(first);
         QCOMPARE(bob.receive(first), opened);
+
         DmRatchet::Header reply;
         const QByteArray answer = bob.send(reply);
         QCOMPARE(alice.receive(reply), answer);
@@ -175,6 +179,7 @@ private slots:
             if (i == 2) continue;
             QCOMPARE(bob.receive(sent[i].header), sent[i].messageKey);
         }
+
         QCOMPARE(bob.state.skipped.size(), 1);
 
         // ...and still decrypts if it turns up late.
@@ -193,6 +198,7 @@ private slots:
             w.messageKey = alice.send(w.header);
             firstChain.append(w);
         }
+
         QCOMPARE(bob.receive(firstChain[0].header), firstChain[0].messageKey);
 
         // Bob replies, Alice receives and ratchets, then sends on a new chain.
@@ -321,10 +327,12 @@ private slots:
                 w.messageKey = alice.send(w.header);
                 withheld.append(w);
             }
+
             Wire delivered;
             delivered.messageKey = alice.send(delivered.header);
             QCOMPARE(bob.receive(delivered.header), delivered.messageKey);
         };
+
         gap(DmRatchet::kMaxSkip);
         gap(DmRatchet::kMaxSkip);
         QCOMPARE(bob.state.skipped.size(), DmRatchet::kMaxSkippedKeys);
