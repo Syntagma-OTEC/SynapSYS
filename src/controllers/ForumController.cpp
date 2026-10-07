@@ -183,7 +183,7 @@ void ForumController::connectSignals() {
         // "New post" over the list, not over a post.
         QPushButton* action = page_->channelBar()->actionButton();
         if (action->property("owner").toString() == QLatin1String(kOwner))
-            action->setVisible(!threadController_->forumOpen() && session_->canIn(session_->currentChannelId(), model::CreatePosts));
+            action->setVisible(!threadController_->forumOpen() && session_->canIn(session_->currentChannelId(), model::CreateForumPosts));
         const Message& open = threadController_->forumPost();
         page_->channelBar()->setTrail(threadController_->forumOpen()
             ? (open.id().isEmpty() ? QString() : synapsys::utils::cards::postOf(messageController_->decryptForDisplay(open)).title)
@@ -226,7 +226,7 @@ void ForumController::placeChanged() {
     }
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.newForumPost"));
-    action->setVisible(session_->canIn(session_->currentChannelId(), model::CreatePosts));
+    action->setVisible(session_->canIn(session_->currentChannelId(), model::CreateForumPosts));
     page_->setSidePanel(panel_);
     const QString channel = QString::number(session_->currentChannelId());
     if (channel == channel_) {
@@ -439,7 +439,7 @@ void ForumController::fillPanel() {
 bool ForumController::mayManagePost(const Message& post) const {
     if (post.id().isEmpty()) return false;
     return post.userId() == static_cast<quint64>(session_->user().userId())
-        || session_->canIn(session_->currentChannelId(), model::ManageMessages);
+        || session_->canIn(session_->currentChannelId(), model::ManageForumPosts);
 }
 
 // --- Opening a post ---------------------------------------------------------------
@@ -467,7 +467,7 @@ void ForumController::showPost(const QJsonObject& answer) {
 // --- Writing ------------------------------------------------------------------------
 
 void ForumController::newPost() {
-    if (!forumOpen() || !session_->canIn(session_->currentChannelId(), model::CreatePosts) || pending_) return;
+    if (!forumOpen() || !session_->canIn(session_->currentChannelId(), model::CreateForumPosts) || pending_) return;
     const QString channel = channel_;
     QVector<QPair<QString, QString>> tags;
     for (const auto& t : std::as_const(settings_.tags)) tags.append({ t.id, t.name });
@@ -575,7 +575,7 @@ void ForumController::showPostMenu(const QString& postId, const QPoint& globalPo
         menu.addAction(pinned ? text("menu.unpinPost") : text("menu.pinPost"), this, [this, postId, pinned] {
             send(MAGIC_PIN_SET, QJsonObject{ {"messageId", postId}, {"pinned", !pinned} });
         });
-    if (own || session_->canIn(channel, model::ManageMessages)) {
+    if (own || session_->canIn(channel, model::ManageForumPosts)) {
         menu.addSeparator();
         menu.addAction(text("menu.deletePost"), this, [this, postId, title = synapsys::utils::cards::postOf(
                                                               messageController_->decryptForDisplay(post)).title] {

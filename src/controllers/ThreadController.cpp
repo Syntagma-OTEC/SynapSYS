@@ -571,6 +571,7 @@ void ThreadController::applyPermissions() {
     if (open_ == 0 || channel == 0) {
         panel_->input()->setEnabled(false);
         delegate_->setCanManageMessages(false);
+        delegate_->setCanManageItems(false);
         return;
     }
     const bool write = session_->canIn(channel, model::SendMessages);
@@ -583,6 +584,9 @@ void ThreadController::applyPermissions() {
             : QCoreApplication::translate("AppController", write ? "placeholder.threadInput.text" : "placeholder.messageInputReadOnly.text"));
     panel_->input()->setAttachmentsEnabled(write && session_->canIn(channel, model::AttachFiles));
     delegate_->setCanManageMessages(session_->canIn(channel, model::ManageMessages));
+    // A forum post at the top of its replies is the forum's content to manage.
+    const quint64 manageItems = model::managePermission(session_->channelType(channel));
+    delegate_->setCanManageItems(manageItems != 0 && session_->canIn(channel, static_cast<model::Permission>(manageItems)));
     delegate_->setDmContext(false);
     panel_->view()->viewport()->update();
 }

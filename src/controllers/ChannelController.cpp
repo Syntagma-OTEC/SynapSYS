@@ -258,6 +258,7 @@ void ChannelController::applyChannelPermissions() {
     auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
     if (channel == 0) {
         delegate->setCanManageMessages(false);
+        delegate->setCanManageItems(false);
         delegate->setCanPinMessages(false);
         delegate->setCanStartThreads(false);
         return;
@@ -274,6 +275,8 @@ void ChannelController::applyChannelPermissions() {
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
         edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
     delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));
+    const quint64 manageItems = managePermission(session_->channelType(channel));
+    delegate->setCanManageItems(manageItems != 0 && session_->canIn(channel, static_cast<Permission>(manageItems)));
     delegate->setCanPinMessages(session_->canIn(channel, PinMessages));
     // A thread starts from a text channel's message, by one who may write there.
     delegate->setCanStartThreads(send && session_->threadParent(channel) == 0
@@ -293,6 +296,7 @@ void ChannelController::resetToNoChannelState() {
     ui_->inputMessage->setEnabled(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageMessages(false);
+    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageItems(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanPinMessages(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanStartThreads(false);
     ui_->inputMessage->setPlaceholderText(

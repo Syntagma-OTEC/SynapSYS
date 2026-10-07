@@ -3005,6 +3005,106 @@ Open it in your mail app?</translation>
             <source>tooltip.permissionCreatePosts</source>
             <translation>Start posts, events, list items and pages in the channels that hold them. Replies, votes and RSVPs only need “Send messages”.</translation>
         </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>Content permissions</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateAnnouncements</source>
+            <translation>Create announcements</translation>
+        </message>
+        <message>
+            <source>label.permissionManageAnnouncements</source>
+            <translation>Manage announcements</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateForumPosts</source>
+            <translation>Create forum posts</translation>
+        </message>
+        <message>
+            <source>label.permissionManageForumPosts</source>
+            <translation>Manage forum posts</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateListItems</source>
+            <translation>Create list items</translation>
+        </message>
+        <message>
+            <source>label.permissionManageListItems</source>
+            <translation>Manage list items</translation>
+        </message>
+        <message>
+            <source>label.permissionCreatePages</source>
+            <translation>Create pages</translation>
+        </message>
+        <message>
+            <source>label.permissionManagePages</source>
+            <translation>Manage pages</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateMedia</source>
+            <translation>Add media</translation>
+        </message>
+        <message>
+            <source>label.permissionManageMedia</source>
+            <translation>Manage media</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateEvents</source>
+            <translation>Create events</translation>
+        </message>
+        <message>
+            <source>label.permissionManageEvents</source>
+            <translation>Manage events</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateAnnouncements</source>
+            <translation>Post in announcements channels.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageAnnouncements</source>
+            <translation>Delete other people&apos;s announcements.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateForumPosts</source>
+            <translation>Start posts in forums.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageForumPosts</source>
+            <translation>Mark solutions, change tags and delete other people&apos;s forum posts.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateListItems</source>
+            <translation>Add items to lists.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageListItems</source>
+            <translation>Change, move and delete other people&apos;s list items.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreatePages</source>
+            <translation>Write and change pages in docs channels.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePages</source>
+            <translation>Delete other people&apos;s pages.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateMedia</source>
+            <translation>Upload pictures and videos, and add links, in media channels.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageMedia</source>
+            <translation>Delete other people&apos;s media.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateEvents</source>
+            <translation>Add events to calendars and start availability polls.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageEvents</source>
+            <translation>Change and cancel other people&apos;s events and polls.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -3059,6 +3159,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.permissionCreatePosts</source>
             <translation>Create posts</translation>
+        </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>Content</translation>
         </message>
     </context>
     <context>

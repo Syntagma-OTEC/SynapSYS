@@ -46,10 +46,13 @@ public:
      * @param session The login, whose roles and rights it reads.
      * @param targetName What is being edited, for the title.
      * @param current The overwrites as the server has them.
+     * @param shown The permissions offered: what the channel's kind has; every one for a category.
+     *        Overwrites of any others stay as they are.
      * @param parent Parent widget.
      */
     ChannelPermissionsDialog(synapsys::session::ClientSession* session, const QString& targetName,
-                             const QVector<synapsys::model::Overwrite>& current, QWidget* parent = nullptr);
+                             const QVector<synapsys::model::Overwrite>& current,
+                             quint64 shown = synapsys::model::kChannelPermissions, QWidget* parent = nullptr);
 
     /**
      * @brief What differs from the overwrites given at construction, after accept.
@@ -63,6 +66,9 @@ private:
 
     /** @brief The login. */
     synapsys::session::ClientSession* session_;
+
+    /** @brief The permissions offered here. */
+    quint64 shown_ = 0;
 
     /** @brief The overwrites as they came in, by role. */
     QHash<quint64, synapsys::model::Overwrite> original_;

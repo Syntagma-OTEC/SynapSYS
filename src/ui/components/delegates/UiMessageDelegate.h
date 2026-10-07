@@ -67,6 +67,12 @@ public:
     void setCanManageMessages(bool can) { canManageMessages_ = can; }
 
     /**
+     * @brief Records whether the logged-in account may manage the channel's own kind of content: its posts.
+     * @param can true if other people's posts here are this account's to delete.
+     */
+    void setCanManageItems(bool can) { canManageItems_ = can; }
+
+    /**
      * @brief Records whether the logged-in account may pin messages in the channel shown.
      *
      * Ignored in a DM, where both people may always pin.
@@ -403,6 +409,7 @@ private:
 
     /** @brief Role of the logged-in account, lowercase. */
     bool        canManageMessages_ = false;
+    bool        canManageItems_ = false;
 
     /** @brief Whether the channel shown allows this account to pin. */
     bool        canPinMessages_ = false;

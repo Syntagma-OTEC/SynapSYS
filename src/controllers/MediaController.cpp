@@ -302,7 +302,7 @@ void MediaController::placeChanged() {
     }
 
     const quint64 channel = session_->currentChannelId();
-    const bool mayAdd = session_->canIn(channel, model::CreatePosts);
+    const bool mayAdd = session_->canIn(channel, model::CreateMedia);
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.mediaUpload"));
     action->setVisible(mayAdd);
@@ -426,7 +426,7 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
 
     // Its maker changes its title or deletes it; a moderator deletes it.
     const quint64 me = static_cast<quint64>(session_->user().userId());
-    item.mayChange = sealed.userId() == me || session_->canIn(channel_.toULongLong(), model::ManageMessages);
+    item.mayChange = sealed.userId() == me || session_->canIn(channel_.toULongLong(), model::ManageMedia);
     return item;
 }
 
@@ -480,7 +480,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
     const model::Message sealed = *it;
     const quint64 me = static_cast<quint64>(session_->user().userId());
     const bool own = sealed.userId() == me;
-    const bool manage = session_->canIn(channel_.toULongLong(), model::ManageMessages);
+    const bool manage = session_->canIn(channel_.toULongLong(), model::ManageMedia);
 
     QMenu menu(page_);
     if (own) {
@@ -518,7 +518,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
 void MediaController::pickFiles() {
     if (!mediaOpen()) return;
     const quint64 channel = session_->currentChannelId();
-    if (!session_->canIn(channel, model::CreatePosts) || !session_->canIn(channel, model::AttachFiles)) {
+    if (!session_->canIn(channel, model::CreateMedia) || !session_->canIn(channel, model::AttachFiles)) {
         prompts_->warn(text("messageBox.mediaFailed.title"), messageController_->getErrorMessage(QStringLiteral("FORBIDDEN")));
         return;
     }
@@ -596,7 +596,7 @@ void MediaController::finishUpload() {
 
 void MediaController::addLink() {
     if (!mediaOpen()) return;
-    if (!session_->canIn(session_->currentChannelId(), model::CreatePosts)) return;
+    if (!session_->canIn(session_->currentChannelId(), model::CreateMedia)) return;
     if (link_) {
         prompts_->info(text("messageBox.mediaBusy.title"), text("label.mediaLinkBusy"));
         return;

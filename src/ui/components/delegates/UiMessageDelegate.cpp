@@ -123,8 +123,8 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
     if (isDmContext_) return false;   // E2E DMs: only the sender can ever remove their own message
 
     // The same rule the server applies: other people's messages go only
-    // where this account may manage messages.
-    return canManageMessages_;
+    // where this account may manage messages; their posts, where it may manage posts.
+    return isPost(index) ? canManageItems_ : canManageMessages_;
 }
 
 bool UiMessageDelegate::canReply(const QModelIndex& index) const {

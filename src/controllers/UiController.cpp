@@ -529,8 +529,12 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
 
     if (index.isValid()) {
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
-        // Other people's messages go only where the server lets this account manage them.
-        bool manages  = session_ && session_->canIn(channel, model::ManageMessages);
+        // Other people's messages go only where the server lets this account manage them;
+        // a post, where it may manage its kind of content.
+        const bool isItem = index.data(UiMessageModel::PostTitleRole).isValid();
+        const quint64 moderates = isItem && session_ ? model::managePermission(session_->channelType(channel)) : 0;
+        bool manages  = session_ && (moderates != 0 ? session_->canIn(channel, static_cast<model::Permission>(moderates))
+                                                    : session_->canIn(channel, model::ManageMessages));
         bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
         bool divider  = index.data(UiMessageModel::DividerRole).toBool();
         // A conversation's own events are this device's, and not anyone's to delete.

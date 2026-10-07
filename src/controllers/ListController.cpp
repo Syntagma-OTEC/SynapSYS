@@ -216,13 +216,13 @@ void ListController::placeChanged() {
     const quint64 channel = session_->currentChannelId();
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.listNewItem"));
-    action->setVisible(session_->canIn(channel, model::CreatePosts));
+    action->setVisible(session_->canIn(channel, model::CreateListItems));
 
     const QString id = QString::number(channel);
     const int mode = modes_.value(id, 0);
     bar->setTabs({ text("tab.listBoard"), text("tab.listTable"), text("tab.listChecklist") }, mode);
     page_->listView()->setMode(static_cast<ListView::Mode>(mode));
-    page_->listView()->setCanWrite(session_->canIn(channel, model::CreatePosts) || session_->canIn(channel, model::ManageMessages));
+    page_->listView()->setCanWrite(session_->canIn(channel, model::CreateListItems) || session_->canIn(channel, model::ManageListItems));
 
     if (id == channel_) {
         // Only what may be done here changed.
@@ -607,7 +607,7 @@ void ListController::openItem(const QString& itemId) {
 }
 
 void ListController::newItem(const QString& columnId) {
-    if (!page_ || !listOpen() || !session_->canIn(session_->currentChannelId(), model::CreatePosts)) return;
+    if (!page_ || !listOpen() || !session_->canIn(session_->currentChannelId(), model::CreateListItems)) return;
 
     ListItemDialog::Choices choices;
     for (const auto& c : columns()) choices.columns.append({ c.id, c.name });
@@ -734,10 +734,10 @@ void ListController::openComments() {
 bool ListController::mayChange(const lists::ItemInfo& item) const {
     const quint64 channel = session_->currentChannelId();
     const quint64 me = static_cast<quint64>(session_->user().userId());
-    if (session_->canIn(channel, model::ManageMessages)) return true;
+    if (session_->canIn(channel, model::ManageListItems)) return true;
 
     const bool own = item.createdBy == me || item.assignee == me;
-    return own && (session_->canIn(channel, model::CreatePosts) || session_->canIn(channel, model::SendMessages));
+    return own && (session_->canIn(channel, model::CreateListItems) || session_->canIn(channel, model::SendMessages));
 }
 
 QString ListController::seal(const QString& plain) const {

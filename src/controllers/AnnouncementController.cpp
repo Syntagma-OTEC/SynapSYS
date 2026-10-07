@@ -154,7 +154,7 @@ void AnnouncementController::placeChanged() {
     }
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.newPost"));
-    action->setVisible(session_->canIn(session_->currentChannelId(), model::CreatePosts));
+    action->setVisible(session_->canIn(session_->currentChannelId(), model::CreateAnnouncements));
     page_->setSidePanel(panel_);
     // Filled once the server says who may post and when the posts were.
     panel_->clear();
@@ -220,7 +220,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
 }
 
 void AnnouncementController::newPost() {
-    if (!announcementsOpen() || !session_->canIn(session_->currentChannelId(), model::CreatePosts) || pending_) return;
+    if (!announcementsOpen() || !session_->canIn(session_->currentChannelId(), model::CreateAnnouncements) || pending_) return;
     const QString channel = QString::number(session_->currentChannelId());
     auto* dialog = new PostDialog(QString(), QString(), false, false);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {

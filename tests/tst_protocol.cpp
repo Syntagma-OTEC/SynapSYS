@@ -315,6 +315,24 @@ private:
         return made.payload.value("roleId").toString();
     }
 
+    /** @brief Gives @everyone these on top of what it starts with. @return Whether the server took it. */
+    bool everyoneAlso(ProtocolClient& owner, quint64 extra) {
+        using namespace synapsys::model;
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", QString::number(kEveryoneRoleId)},
+                                        {"permissions", QString::number(kEveryoneDefault | extra)} });
+        Frame f;
+        const bool ok = owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f) && f.status == 0;
+        owner.collect(300); owner.forget();
+        return ok;
+    }
+
+    /** @brief @everyone as it starts again, when a case that gave it more is over, however it ends. */
+    struct EveryoneBack {
+        TestProtocol& test;
+        ProtocolClient& owner;
+        ~EveryoneBack() { test.everyoneAlso(owner, 0); }
+    };
+
     /** @brief Deletes roles as the owner. */
     void dropRoles(ProtocolClient& owner, const QStringList& ids) {
         for (const QString& id : ids) {
@@ -1270,7 +1288,7 @@ private slots:
         QCOMPARE(seen.value(stage).value("type").toString(), QStringLiteral("streaming"));
         const auto perms = [&seen](const QString& id) { return seen.value(id).value("permissions").toString().toULongLong(); };
         QVERIFY(perms(plain) & SendMessages);
-        QVERIFY(perms(plain) & CreatePosts);
+        QVERIFY(!(perms(plain) & kContentPermissions));
         QVERIFY(perms(talk) & ViewChannel);
         QVERIFY(!(perms(talk) & (SendMessages | AttachFiles | PinMessages | ManageMessages)));
         QVERIFY(!(perms(stage) & SendMessages));
@@ -1948,6 +1966,9 @@ private slots:
         QVERIFY(login(a, userA_, passA_, &f));
         QVERIFY(login(b, userB_, passB_, &f));
         for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+        // Nothing is anyone's to post until it is given: here, everyone's.
+        QVERIFY(everyoneAlso(owner, CreateForumPosts));
+        EveryoneBack everyoneBack{ *this, owner };
 
         QJsonArray ops;
         ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Support"}, {"client_id", "temp-fc"} });
@@ -2404,6 +2425,9 @@ private slots:
         QVERIFY(login(a, userA_, passA_, &f));
         QVERIFY(login(b, userB_, passB_, &f));
         for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+        // Nothing is anyone's to add until it is given: here, everyone's.
+        QVERIFY(everyoneAlso(owner, CreateListItems));
+        EveryoneBack everyoneBack{ *this, owner };
 
         QJsonArray ops;
         ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Planning"}, {"client_id", "temp-lc"} });
@@ -2665,6 +2689,12 @@ private slots:
             return id;
         };
 
+        // Nobody's to add to until it is given: here, then, everyone's.
+        QVERIFY(post(a, showcase, QStringLiteral("link"), {}, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(everyoneAlso(owner, CreateMedia));
+        EveryoneBack everyoneBack{ *this, owner };
+
         QVERIFY(post(a, showcase, QString(), {}, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
         QVERIFY(post(a, showcase, QStringLiteral("picture"), {}, &f));
@@ -2719,6 +2749,28 @@ private slots:
         QVERIFY(gallery({ {"channelId", chat}, {"filter", "all"} }, &kinds));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
 
+        // Somebody else's item is deleted by whoever manages media here; managing messages is not that.
+        const QString keepers = makeRole(owner, QStringLiteral("Gallery keepers"), ManageMessages);
+        QString why;
+        QVERIFY(!keepers.isEmpty());
+        QVERIFY2(changeRole(idB_, QStringLiteral("Gallery keepers"), true, &why), qPrintable(why));
+        b.collect(300); b.forget();
+        b.send(MAGIC_MSG_DELETE, { {"messageId", link}, {"channelId", showcase} });
+        QVERIFY(b.await(MAGIC_MSG_DELETE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", keepers},
+                                        {"permissions", QString::number(ManageMedia)} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        b.collect(300); b.forget();
+        b.send(MAGIC_MSG_DELETE, { {"messageId", link}, {"channelId", showcase} });
+        QVERIFY2(b.await(MAGIC_MSG_DELETE_BROADCAST, &f), "a media manager could not delete an item");
+        QCOMPARE(f.payload.value("messageId").toString(), link);
+        QVERIFY2(changeRole(idB_, QStringLiteral("Gallery keepers"), false, &why), qPrintable(why));
+        dropRoles(owner, { keepers });
+        QVERIFY(gallery({ {"channelId", showcase}, {"filter", "all"} }, &kinds));
+        QCOMPARE(kinds, QStringList({ "video", "picture" }));
+
         // Comments: a thread started from an item, never from nothing, kept out of the channel tree.
         b.send(MAGIC_THREAD_CREATE, { {"channelId", showcase}, {"name", "Loose talk"} });
         QVERIFY(b.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
@@ -2748,7 +2800,7 @@ private slots:
         QVERIFY2(threadGone, "a deleted item left its comments behind");
         b.collect(300);
         QVERIFY(gallery({ {"channelId", showcase}, {"filter", "all"} }, &kinds));
-        QCOMPARE(kinds, QStringList({ "link", "video" }));
+        QCOMPARE(kinds, QStringList({ "video" }));
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---

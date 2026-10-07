@@ -3005,6 +3005,106 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.permissionCreatePosts</source>
             <translation>In Kanälen, die sie enthalten, Beiträge, Termine, Listeneinträge und Seiten beginnen. Antworten, Abstimmen und Zusagen brauchen nur „Nachrichten senden“.</translation>
         </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>Inhaltsberechtigungen</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateAnnouncements</source>
+            <translation>Ankündigungen erstellen</translation>
+        </message>
+        <message>
+            <source>label.permissionManageAnnouncements</source>
+            <translation>Ankündigungen verwalten</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateForumPosts</source>
+            <translation>Forenbeiträge erstellen</translation>
+        </message>
+        <message>
+            <source>label.permissionManageForumPosts</source>
+            <translation>Forenbeiträge verwalten</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateListItems</source>
+            <translation>Listeneinträge erstellen</translation>
+        </message>
+        <message>
+            <source>label.permissionManageListItems</source>
+            <translation>Listeneinträge verwalten</translation>
+        </message>
+        <message>
+            <source>label.permissionCreatePages</source>
+            <translation>Seiten erstellen</translation>
+        </message>
+        <message>
+            <source>label.permissionManagePages</source>
+            <translation>Seiten verwalten</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateMedia</source>
+            <translation>Medien hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.permissionManageMedia</source>
+            <translation>Medien verwalten</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateEvents</source>
+            <translation>Termine erstellen</translation>
+        </message>
+        <message>
+            <source>label.permissionManageEvents</source>
+            <translation>Termine verwalten</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateAnnouncements</source>
+            <translation>In Ankündigungskanälen posten.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageAnnouncements</source>
+            <translation>Ankündigungen anderer löschen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateForumPosts</source>
+            <translation>Beiträge in Foren beginnen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageForumPosts</source>
+            <translation>Lösungen markieren, Tags ändern und Forenbeiträge anderer löschen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateListItems</source>
+            <translation>Einträge zu Listen hinzufügen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageListItems</source>
+            <translation>Listeneinträge anderer ändern, verschieben und löschen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreatePages</source>
+            <translation>Seiten in Dokumentkanälen schreiben und ändern.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePages</source>
+            <translation>Seiten anderer löschen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateMedia</source>
+            <translation>In Medienkanälen Bilder und Videos hochladen und Links hinzufügen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageMedia</source>
+            <translation>Medien anderer löschen.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateEvents</source>
+            <translation>Termine zu Kalendern hinzufügen und Verfügbarkeitsumfragen starten.</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageEvents</source>
+            <translation>Termine und Umfragen anderer ändern und absagen.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -3059,6 +3159,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.permissionCreatePosts</source>
             <translation>Beiträge erstellen</translation>
+        </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>Inhalte</translation>
         </message>
     </context>
     <context>

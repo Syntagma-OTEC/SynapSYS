@@ -429,7 +429,14 @@ void ChannelsSection::onEditPermissions() {
         if (op.type == Operation::Type::SetPermissions) current.append({ op.roleId, op.allow, op.deny });
     }
 
-    auto* dialog = new ChannelPermissionsDialog(session_, item->text(), current);
+    // A channel offers what its kind has: the messages' permissions, and its own content's pair; a category, all of them.
+    quint64 shown = synapsys::model::kChannelPermissions;
+    if (!isCat) {
+        const auto type = static_cast<synapsys::model::ChannelType>(item->data(ChannelTypeRole).toInt());
+        shown = (synapsys::model::kChannelPermissions & ~synapsys::model::kContentPermissions)
+              | synapsys::model::createPermission(type) | synapsys::model::managePermission(type);
+    }
+    auto* dialog = new ChannelPermissionsDialog(session_, item->text(), current, shown);
     connect(dialog, &QDialog::accepted, this, [this, dialog, id, isCat] {
         for (const ChannelPermissionsDialog::Change& c : dialog->changes()) {
             // The last word on a role wins, so an earlier op on the same one goes.

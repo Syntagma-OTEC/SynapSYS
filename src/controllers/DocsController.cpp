@@ -127,7 +127,7 @@ bool DocsController::docsOpen() const {
 }
 
 bool DocsController::canWrite() const {
-    return docsOpen() && session_->canIn(session_->currentChannelId(), model::CreatePosts);
+    return docsOpen() && session_->canIn(session_->currentChannelId(), model::CreatePages);
 }
 
 void DocsController::connectSignals() {
@@ -966,7 +966,7 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
         menu.addAction(text("menu.docsNewInside"), this, [this, pageId] { newPage(pageId); });
 
     const bool creator = p.info.createdBy == static_cast<quint64>(session_->user().userId()) && canWrite();
-    if (creator || session_->canIn(channel, model::ManageMessages)) {
+    if (creator || session_->canIn(channel, model::ManagePages)) {
         menu.addSeparator();
         menu.addAction(text("menu.docsDelete"), this, [this, pageId, title = p.title] {
             const int inside = int(subtreeOf(pageId).size()) - 1;

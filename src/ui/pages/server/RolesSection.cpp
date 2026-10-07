@@ -159,17 +159,29 @@ QWidget* RolesSection::buildEditorPane() {
     auto* serverGrid = new QGridLayout(serverBox);
     auto* channelBox = new QGroupBox(tr("label.channelPermissions"), editor_);
     auto* channelGrid = new QGridLayout(channelBox);
-    int serverRow = 0, channelRow = 0;
+    // What a channel holds besides messages: Create beside Manage, a kind to a row.
+    auto* contentBox = new QGroupBox(tr("label.contentPermissions"), editor_);
+    auto* contentGrid = new QGridLayout(contentBox);
+    int serverRow = 0, channelRow = 0, contentRow = 0;
     for (Permission p : allPermissions()) {
         auto* box = new QCheckBox(synapsys::ui::permissionLabel(p), editor_);
         box->setToolTip(synapsys::ui::permissionHint(p));
         permissionBoxes_.insert(p, box);
         connect(box, &QCheckBox::toggled, this, markDirty);
-        if (kChannelPermissions & p) channelGrid->addWidget(box, channelRow / 2, channelRow % 2), ++channelRow;
-        else                          serverGrid->addWidget(box, serverRow / 2, serverRow % 2), ++serverRow;
+        if (kContentPermissions & p) {
+            contentGrid->addWidget(box, contentRow / 2, contentRow % 2);
+            ++contentRow;
+        } else if (kChannelPermissions & p) {
+            channelGrid->addWidget(box, channelRow / 2, channelRow % 2);
+            ++channelRow;
+        } else {
+            serverGrid->addWidget(box, serverRow / 2, serverRow % 2);
+            ++serverRow;
+        }
     }
     ev->addWidget(serverBox);
     ev->addWidget(channelBox);
+    ev->addWidget(contentBox);
     ev->addStretch(1);
 
     auto* actions = new QHBoxLayout;
