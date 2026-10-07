@@ -49,12 +49,15 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     btnUp_->setObjectName("btnMoveUp");
     btnUp_->setText(QStringLiteral("▲"));
     btnUp_->setToolTip(tr("tooltip.moveChannelUp"));
+
     btnDown_ = new QToolButton(this);
     btnDown_->setObjectName("btnMoveDown");
     btnDown_->setText(QStringLiteral("▼"));
     btnDown_->setToolTip(tr("tooltip.moveChannelDown"));
+
     ui->saveRow->insertWidget(0, btnUp_);
     ui->saveRow->insertWidget(1, btnDown_);
+
     connect(btnUp_, &QToolButton::clicked, this, [this] { step(true); });
     connect(btnDown_, &QToolButton::clicked, this, [this] { step(false); });
 
@@ -98,7 +101,9 @@ void ChannelsSection::discard() {
 
 void ChannelsSection::save() {
     if (!hasMeaningfulChanges() || saving_) return;
+
     const QByteArray payload = buildBatchUpdatePayload();
+
     // Nothing more is changed here until the server has answered.
     saving_ = true;
     setEnabled(false);
@@ -108,6 +113,7 @@ void ChannelsSection::save() {
 void ChannelsSection::onSaveFailed() {
     // Only an answer to a save made here: another admin's failed batch is not ours.
     if (!saving_) return;
+
     // The server applies a batch as far as it gets, so the operations kept
     // here no longer match what it has; sending them again would repeat the
     // ones that went through. What it has is shown instead.
@@ -118,6 +124,7 @@ void ChannelsSection::onSaveFailed() {
     setEnabled(true);
     reloadIfUnchanged();
     updateSaveButtons();
+
     synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.channelSaveFailed.title"),
                              tr("messageBox.channelSaveFailed.body"));
 }
@@ -143,9 +150,11 @@ void ChannelsSection::copyModelStructure(const QStandardItemModel *src, QStandar
 
 QStandardItem* ChannelsSection::deepClone(const QStandardItem *src, int depth) const {
     if (!src) return nullptr;
+
     auto *clone = src->clone();
     // Categories and their channels; a channel's threads are not edited here.
     if (depth >= 1) return clone;
+
     for (int i = 0; i < src->rowCount(); ++i) {
         if (auto *child = src->child(i)) {
             clone->appendRow(deepClone(child, depth + 1));
@@ -206,11 +215,13 @@ void ChannelsSection::onAddChannel() {
     // Held as a persistent index: the tree can be rebuilt while the dialog is open.
     const QPersistentModelIndex category(idx);
     auto* dialog = new CreateChannelDialog(idx.data().toString());
+
     // One rules channel to a server, counting one about to be made.
     for (int cat = 0; cat < workingModel->rowCount(); ++cat)
         for (int r = 0; r < workingModel->item(cat)->rowCount(); ++r)
             if (workingModel->item(cat)->child(r)->data(ChannelTypeRole).toInt() == static_cast<int>(synapsys::model::ChannelType::Rules))
                 dialog->setTypeUnavailable(synapsys::model::ChannelType::Rules, tr("label.rulesChannelExists"));
+
     connect(dialog, &QDialog::accepted, this, [this, dialog, category] {
         const QString name = dialog->name();
         if (name.isEmpty() || !category.isValid()) return;
@@ -232,6 +243,7 @@ void ChannelsSection::onAddChannel() {
         ui->tree->setCurrentIndex(chItem->index());
         updateSaveButtons();
     });
+
     // It shows its own heading, as the board has it.
     synapsys::ui::OverlayOptions options;
     options.heading = false;
@@ -339,6 +351,7 @@ void ChannelsSection::addDeleteOp(QStandardItem *item) {
         const QString childId = getItemIdString(item->child(i));
         if (isTempId(childId)) unmade.insert(childId);
     }
+
     if (!unmade.isEmpty()) {
         operations.erase(std::remove_if(operations.begin(), operations.end(),
                                         [&](const Operation &op) { return unmade.contains(op.tempId); }),
@@ -378,8 +391,10 @@ void ChannelsSection::onCurrentChanged(const QModelIndex &current, const QModelI
 bool ChannelsSection::stepTarget(bool up, QModelIndex& parent, int& row) const {
     const QModelIndex current = ui->tree->currentIndex();
     if (!current.isValid()) return false;
+
     const QModelIndex from = current.parent();
     const int count = workingModel->rowCount(from);
+
     if (!from.isValid()) {
         // A category, swapped with the one beside it.
         if (up ? current.row() == 0 : current.row() == count - 1) return false;
@@ -414,6 +429,7 @@ void ChannelsSection::updateOrderButtons() {
 void ChannelsSection::onEditPermissions() {
     QModelIndex idx = ui->tree->currentIndex();
     if (!idx.isValid() || !session_) return;
+
     QStandardItem* item = workingModel->itemFromIndex(idx);
     const QString idStr = getItemIdString(item);
     if (idStr.isEmpty() || isTempId(idStr)) return;
@@ -424,8 +440,13 @@ void ChannelsSection::onEditPermissions() {
     // Edits made here earlier in this dialog show as the starting point.
     QVector<synapsys::model::Overwrite> current = session_->overwritesFor(id, isCat);
     for (const Operation& op : operations) {
-        if ((op.type != Operation::Type::SetPermissions && op.type != Operation::Type::ClearPermissions) || op.id != id || op.category != isCat) continue;
-        current.erase(std::remove_if(current.begin(), current.end(), [&](const synapsys::model::Overwrite& w) { return w.roleId == op.roleId; }), current.end());
+        if ((op.type != Operation::Type::SetPermissions && op.type != Operation::Type::ClearPermissions)
+            || op.id != id || op.category != isCat)
+            continue;
+
+        current.erase(std::remove_if(current.begin(), current.end(), [&](const synapsys::model::Overwrite& w) {
+            return w.roleId == op.roleId;
+        }), current.end());
         if (op.type == Operation::Type::SetPermissions) current.append({ op.roleId, op.allow, op.deny });
     }
 
@@ -436,6 +457,7 @@ void ChannelsSection::onEditPermissions() {
         shown = (synapsys::model::kChannelPermissions & ~synapsys::model::kContentPermissions)
               | synapsys::model::createPermission(type) | synapsys::model::managePermission(type);
     }
+
     auto* dialog = new ChannelPermissionsDialog(session_, item->text(), current, shown);
     connect(dialog, &QDialog::accepted, this, [this, dialog, id, isCat] {
         for (const ChannelPermissionsDialog::Change& c : dialog->changes()) {
@@ -444,6 +466,7 @@ void ChannelsSection::onEditPermissions() {
                 return (op.type == Operation::Type::SetPermissions || op.type == Operation::Type::ClearPermissions)
                     && op.id == id && op.category == isCat && op.roleId == c.roleId;
             }), operations.end());
+
             Operation op(c.cleared ? Operation::Type::ClearPermissions : Operation::Type::SetPermissions, QString{}, id);
             op.category = isCat;
             op.roleId = c.roleId;
@@ -464,10 +487,12 @@ bool ChannelsSection::canMove(const QModelIndex& item, const QModelIndex& parent
     using namespace synapsys::model;
     if (!item.isValid() || item.model() != workingModel || saving_) return false;
     if (!session_ || !session_->can(ManageChannels)) return false;
+
     // A category stays among the categories, and a channel goes into one.
     if (!item.parent().isValid()) return !parent.isValid();
     if (!parent.isValid() || parent.model() != workingModel || parent.parent().isValid()) return false;
     if (parent == item.parent()) return true;
+
     // Elsewhere it takes on another category's permissions, which the server
     // allows only with Manage Permissions. One not made yet has none to change.
     return isTempId(getItemIdString(workingModel->itemFromIndex(item))) || session_->can(ManagePermissions);
@@ -475,6 +500,7 @@ bool ChannelsSection::canMove(const QModelIndex& item, const QModelIndex& parent
 
 bool ChannelsSection::moveItem(const QModelIndex& index, const QModelIndex& parent, int row) {
     if (!canMove(index, parent)) return false;
+
     QStandardItem* item = workingModel->itemFromIndex(index);
     QStandardItem* from = item->parent() ? item->parent() : workingModel->invisibleRootItem();
     QStandardItem* to = parent.isValid() ? workingModel->itemFromIndex(parent) : workingModel->invisibleRootItem();
@@ -508,6 +534,7 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
     std::vector<Operation> ordered;
     for (const auto &op : operations)
         if (op.type == Operation::Type::CreateCategory) ordered.push_back(op);
+
     for (const auto &op : operations) {
         if (op.type != Operation::Type::CreateChannel) continue;
         QStandardItem* item = tempIdToItem.value(op.tempId, nullptr);
@@ -516,6 +543,7 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         placed.parentId = getItemIdString(item->parent());
         ordered.push_back(placed);
     }
+
     for (const auto &op : operations)
         if (op.type != Operation::Type::CreateCategory && op.type != Operation::Type::CreateChannel) ordered.push_back(op);
 
@@ -598,6 +626,7 @@ void ChannelsSection::onSaved(const QHash<QString, uint64_t> &tempToReal) {
     // Only an answer to a save made here: a batch someone else saved must not
     // put this page's unsaved working copy in place of the server's tree.
     if (!saving_) return;
+
     for (auto it = tempToReal.constBegin(); it != tempToReal.constEnd(); ++it) {
         QString temp = it.key();
         uint64_t real = it.value();

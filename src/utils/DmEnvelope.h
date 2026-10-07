@@ -81,6 +81,7 @@ namespace synapsys::utils::DmEnvelope {
             return std::nullopt;
         const QChar bit = plaintext.at(2);
         if (bit != u'0' && bit != u'1') return std::nullopt;
+
         Opened out;
         out.keep = bit == u'1';
         out.id = plaintext.mid(3, kIdLength);

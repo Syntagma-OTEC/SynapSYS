@@ -44,6 +44,7 @@ bool ChannelTreeView::viewportEvent(QEvent* event) {
     if (event->type() == QEvent::HoverMove || event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
         const QModelIndex now = event->type() == QEvent::HoverLeave
             ? QModelIndex() : indexAt(static_cast<QHoverEvent*>(event)->position().toPoint());
+
         if (now != QModelIndex(hovered_)) {
             // A thread's row is only its own pill: both rows it moved between are drawn again.
             const QModelIndex was = hovered_;
@@ -52,6 +53,7 @@ bool ChannelTreeView::viewportEvent(QEvent* event) {
             if (now.isValid()) viewport()->update(visualRect(now));
         }
     }
+
     return QTreeView::viewportEvent(event);
 }
 
@@ -63,6 +65,7 @@ void ChannelTreeView::currentChanged(const QModelIndex& current, const QModelInd
 bool ChannelTreeView::isActive(const QModelIndex& index) const {
     if (highlightsCurrent_) return index.isValid() && index == currentIndex();
     if (!index.parent().isValid()) return false;
+
     const QVariant id = index.data(PersistentIdRole);
     // A string while the server has yet to give it a number ("temp-..."),
     // which converts to 0 and so is never the open one.
@@ -85,6 +88,7 @@ void ChannelTreeView::drawRow(QPainter* painter,
         opt.font.setBold(true);
         opt.fontMetrics = QFontMetrics(opt.font);
     }
+
     // The view adds what its selection model says to this, and that is
     // always nothing here.
     if (isActive(index)) opt.state |= QStyle::State_Selected;

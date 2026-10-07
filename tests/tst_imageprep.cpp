@@ -55,6 +55,7 @@ namespace {
         QByteArray out;
         QBuffer b(&out);
         b.open(QIODevice::WriteOnly);
+
         QImageWriter w(&b, format);
         w.setQuality(quality);
         w.write(img);
@@ -69,6 +70,7 @@ namespace {
         tiff += QByteArray("\x01\x12\0\x03\0\0\0\x01\0\x06\0\0", 12);     // Orientation = 6
         tiff += QByteArray(4, '\0');                                      // no next IFD
         tiff += kSecret;
+
         const QByteArray payload = QByteArray("Exif\0\0", 6) + tiff;
         const int len = payload.size() + 2;
         return QByteArray("\xFF\xE1", 2) + char(len >> 8) + char(len & 0xFF) + payload;
@@ -89,6 +91,7 @@ private slots:
         QCOMPARE(ImagePrep::sniff(encoded(picture(4, 4), "jpeg")), QStringLiteral("jpeg"));
         QCOMPARE(ImagePrep::sniff(QByteArray("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")), QString());
         QCOMPARE(ImagePrep::sniff(QByteArray("BM")), QString());
+
         QCOMPARE(ImagePrep::prepare(QByteArray("<svg/>")).error, ImagePrep::Error::Unsupported);
     }
 
@@ -112,6 +115,7 @@ private slots:
     void anUprightJpegIsNotRecompressed() {
         const QByteArray plain = encoded(picture(40, 20), "jpeg", 90);
         const QByteArray withComment = plain.left(2) + segment(0xFE, kSecret) + plain.mid(2);
+
         const auto out = ImagePrep::prepare(withComment);
         QCOMPARE(out.error, ImagePrep::Error::None);
         QCOMPARE(out.bytes, ImagePrep::stripJpeg(plain));
@@ -129,7 +133,9 @@ private slots:
         QImage img(300, 200, QImage::Format_ARGB32);
         img.fill(QColor(30, 31, 34, 255));
         for (int x = 10; x < 290; ++x) img.setPixel(x, 100, qRgba(255, 255, 255, 128));
+
         QByteArray png = encoded(img, "png");
+
         // A text chunk right after IHDR, as editors write them.
         const qsizetype afterIhdr = 8 + 12 + 13;
         png.insert(afterIhdr, pngChunk("tEXt", QByteArray("Comment\0", 8) + kSecret));
@@ -163,9 +169,11 @@ private slots:
         vp8x += char(0x08);                              // "has EXIF"
         vp8x += QByteArray(3, '\0');
         vp8x += QByteArray("\x09\0\0\x05\0\0", 6);       // canvas 10 x 6, minus one each
+
         QByteArray exif("EXIF", 4);
         exif += le32(quint32(kSecret.size())) + kSecret;
         if (kSecret.size() & 1) exif += '\0';
+
         const QByteArray body = vp8x + image + exif;
         const QByteArray webp = QByteArray("RIFF", 4) + le32(quint32(4 + body.size())) + QByteArray("WEBP", 4) + body;
         QVERIFY(!ImagePrep::decode(webp, QStringLiteral("webp")).isNull());
@@ -184,6 +192,7 @@ private slots:
         gif += QByteArray("\x21\xFF\x0BNETSCAPE2.0\x03\x01\0\0\0", 19);                    // loop forever
         gif += QByteArray("\x21\xFF\x0BXMP DataXMP", 14) + char(kSecret.size()) + kSecret + '\0';
         gif += QByteArray("\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3B", 16);
+
         QVERIFY(!ImagePrep::decode(gif, QStringLiteral("gif")).isNull());
 
         const auto out = ImagePrep::prepare(gif);
@@ -197,6 +206,7 @@ private slots:
     void truncatedFilesAreRefusedNotRead() {
         const QByteArray jpeg = encoded(picture(40, 20), "jpeg", 90);
         QVERIFY(ImagePrep::stripJpeg(jpeg.left(jpeg.size() / 2)).isEmpty());
+
         const QByteArray png = encoded(picture(16, 16), "png");
         QVERIFY(ImagePrep::stripPng(png.left(40)).isEmpty());
         QVERIFY(ImagePrep::stripGif(QByteArray("GIF89a\x01\0", 8)).isEmpty());
@@ -206,6 +216,7 @@ private slots:
         const QByteArray png = encoded(picture(16, 16), "png");
         QVERIFY(ImagePrep::decode(png, QStringLiteral("jpeg")).isNull());
         QVERIFY(ImagePrep::decode(png, QString()).isNull());
+
         QCOMPARE(ImagePrep::decode(png, QStringLiteral("png")).size(), QSize(16, 16));
         QCOMPARE(ImagePrep::decode(encoded(picture(400, 200), "png"), QStringLiteral("png"), QSize(100, 100)).size(),
                  QSize(100, 50));
@@ -216,6 +227,7 @@ private slots:
         QByteArray ihdr = be32(20000) + be32(20000) + QByteArray("\x08\x02\0\0\0", 5);
         const QByteArray png = QByteArray("\x89PNG\r\n\x1a\n", 8) + pngChunk("IHDR", ihdr)
                              + pngChunk("IDAT", QByteArray("\x78\x9c\x03\0\0\0\0\x01", 8)) + pngChunk("IEND", {});
+
         QVERIFY(ImagePrep::decode(png, QStringLiteral("png")).isNull());
         QCOMPARE(ImagePrep::prepare(png).error, ImagePrep::Error::TooManyPixels);
     }
@@ -231,13 +243,16 @@ private slots:
             for (int i = 0; i < frames; ++i) g += QByteArray("\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0", 15);
             return g + char(0x3B);
         };
+
         QVERIFY(!ImagePrep::decode(gif(3000, 1), QStringLiteral("gif"), QSize(64, 64)).isNull());   // a still is fine
         QVERIFY(ImagePrep::decode(gif(3000, 2), QStringLiteral("gif"), QSize(64, 64)).isNull());    // animated is not
         QCOMPARE(ImagePrep::prepare(gif(3000, 2)).error, ImagePrep::Error::TooManyPixels);
+
         // Qt reports a GIF's first frame, 1 x 1 here, but decodes onto the
         // screen the header declares; that is what is held to the limits.
         QVERIFY(ImagePrep::decode(gif(20000, 1), QStringLiteral("gif"), QSize(64, 64)).isNull());
         QCOMPARE(ImagePrep::imageSize(gif(3000, 2), QStringLiteral("gif")), QSize(3000, 3000));
+
         // A small animation plays.
         QVERIFY(!ImagePrep::decode(gif(100, 2), QStringLiteral("gif")).isNull());
         QVERIFY(ImagePrep::isAnimated(gif(100, 2), QStringLiteral("gif")));

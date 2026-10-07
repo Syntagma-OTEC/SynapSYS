@@ -43,6 +43,7 @@ class TestDmTranscript : public QObject {
 private slots:
     void itIsACompleteDocument() {
         const QString html = page({ message("1", "bob", "hello there") });
+
         QVERIFY(html.startsWith(QLatin1String("<!DOCTYPE html>")));
         QVERIFY(html.contains(QLatin1String("--bg-base: #0f1115")));   // the app's dark theme
         QVERIFY(html.contains(QLatin1String("hello there")));
@@ -52,6 +53,7 @@ private slots:
     void namesAndTextNeverBecomeMarkup() {
         const QString html = page({ message("1", "<b>mallory</b>", "<script>alert(1)</script>") },
                                   {}, QStringLiteral("<img src=x onerror=alert(1)>"));
+
         QVERIFY(!html.contains(QLatin1String("<script>")));
         QVERIFY(!html.contains(QLatin1String("<b>mallory</b>")));
         QVERIFY(!html.contains(QLatin1String("<img src=x")));
@@ -72,6 +74,7 @@ private slots:
     void imagesAreEmbeddedOrNamedAsMissing() {
         const QString text = MessageMarkup::withAttachments({ image("png") }, QStringLiteral("look"));
         const QString embedded = page({ message("1", "bob", text) }, [](const MessageMarkup::Attachment&) { return QByteArray("PNG"); });
+
         QVERIFY(embedded.contains(QLatin1String("data:image/png;base64,UE5H")));
         QVERIFY(embedded.contains(QLatin1String("width=\"480\" height=\"240\"")));   // scaled to fit
 
@@ -85,9 +88,11 @@ private slots:
         f.id = QString(32, QLatin1Char('b'));
         f.key = QByteArray(32, '\x02');
         f.bytes = 3 * 1024 * 1024;
+
         // Angle brackets never survive a file name; what does is still escaped.
         f.name = QStringLiteral("a&b <i>report.pdf");
         const QString html = page({ message("1", "bob", MessageMarkup::withFiles({ f }, QStringLiteral("here"))) });
+
         QVERIFY(html.contains(QLatin1String("class=\"file\"")));
         QVERIFY(html.contains(QLatin1String("a&amp;b ireport.pdf")));
         QVERIFY(!html.contains(QLatin1String("<i>report")));
@@ -102,6 +107,7 @@ private slots:
 
     void mathIsDrawnAndBrokenMathStaysCode() {
         const QString html = page({ message("1", "bob", "inline $`x^2`$ and\n\n```math\n\\frac{a}{b}\n```\n\nbroken $`\\frac{1}{`$") });
+
         QCOMPARE(html.count(QLatin1String("<svg")), 2);
         QVERIFY(html.contains(QLatin1String("class=\"math\" style=\"vertical-align:")));
         QVERIFY(!html.contains(QLatin1String("SYNMATH")));
@@ -112,8 +118,10 @@ private slots:
         DmTranscript::Entry off;
         off.divider = true; off.text = QStringLiteral("History is off from here");
         off.when = QDateTime(QDate(2026, 9, 30), QTime(11, 13));
+
         const QString html = page({ message("1", "bob", "first"), off,
                                     message("2", "alice", MessageMarkup::withReply("1", "answer"), true) });
+
         QVERIFY(html.indexOf(QLatin1String("first")) < html.indexOf(QLatin1String("History is off from here")));
         QVERIFY(html.indexOf(QLatin1String("History is off from here")) < html.indexOf(QLatin1String("answer")));
         QVERIFY(html.contains(QLatin1String("class=\"reply\"")));

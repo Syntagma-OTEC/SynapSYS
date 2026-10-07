@@ -39,12 +39,14 @@ namespace {
     QList<QTextLayout::FormatRange> marksIn(const QString& text, const QVector<search::Term>& terms) {
         QList<QTextLayout::FormatRange> out;
         if (terms.isEmpty()) return out;
+
         const auto& colors = synapsys::theme::ThemeColors::instance();
         QColor wash = colors.color(QStringLiteral("accent"));
         wash.setAlpha(90);
         QTextCharFormat marked;
         marked.setBackground(wash);
         marked.setForeground(colors.color(QStringLiteral("text-bright")));
+
         search::eachWord(text, [&](int start, int length) {
             const QString word = search::fold(text.mid(start, length));
             for (const search::Term& t : terms)
@@ -77,6 +79,7 @@ namespace {
             layout.endLayout();
             return std::pair<int, int>{ lines, end };
         };
+
         auto [lines, end] = run(false);
         *cut = end < layout.text().size();
         if (*cut) std::tie(lines, end) = run(true);
@@ -95,6 +98,7 @@ public:
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const int i = index.row();
         if (i < 0 || i >= panel_->results_.size()) return {};
+
         // As wide as the list is now: the rect a list passes here may not say.
         const int rowWidth = panel_->resultList_->viewport()->width();
         const int width = std::max(60, rowWidth - 2 * (kPad + 4));
@@ -107,6 +111,7 @@ public:
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const int i = index.row();
         if (i < 0 || i >= panel_->results_.size()) return;
+
         const SearchPanel::Result& r = panel_->results_.at(i);
         const auto& colors = synapsys::theme::ThemeColors::instance();
 
@@ -117,6 +122,7 @@ public:
             p->setBrush(colors.color(QStringLiteral("hover-surface")));
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 2, -4, -2), 6, 6);
         }
+
         const QRect area = option.rect.adjusted(kPad + 4, 8, -kPad - 4, -8);
 
         // Author, then when, then where, the last two muted and smaller.
@@ -125,14 +131,17 @@ public:
         QFont small = option.font;
         small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
         const QFontMetrics nfm(name), sfm(small);
+
         const int head = headerHeight(option.font);
         const QString channel = r.channelName.isEmpty() ? QString() : QStringLiteral("# ") + r.channelName;
         // A pixel or two over its width, which is rounded: otherwise it is cut short for nothing.
         const int channelWidth = channel.isEmpty() ? 0 : std::min(sfm.horizontalAdvance(channel) + 2, area.width() / 3);
         const QString author = nfm.elidedText(r.author, Qt::ElideRight, std::max(20, area.width() / 2));
+
         p->setFont(name);
         p->setPen(colors.color(QStringLiteral("text-bright")));
         p->drawText(QRect(area.left(), area.top(), area.width(), head), Qt::AlignLeft | Qt::AlignVCenter, author);
+
         p->setFont(small);
         p->setPen(colors.color(QStringLiteral("text-faint")));
         const int timeX = area.left() + nfm.horizontalAdvance(author) + 8;
@@ -155,10 +164,12 @@ public:
         p->setFont(option.font);
         p->setPen(colors.color(QStringLiteral("text-primary")));
         layout.draw(p, origin);
+
         if (cut && lines > 0) {
             const QTextLine last = layout.lineAt(lines - 1);
             p->drawText(QPointF(origin.x() + last.naturalTextWidth(), origin.y() + last.y() + last.ascent()), ellipsis);
         }
+
         p->restore();
     }
 
@@ -187,8 +198,10 @@ public:
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const int i = index.row();
         if (i < 0 || i >= panel_->hints_.size()) return;
+
         const SearchPanel::Hint& h = panel_->hints_.at(i);
         const auto& colors = synapsys::theme::ThemeColors::instance();
+
         p->save();
         p->setRenderHint(QPainter::Antialiasing, true);
         if (option.state & (QStyle::State_MouseOver | QStyle::State_Selected)) {
@@ -196,7 +209,9 @@ public:
             p->setBrush(colors.color(QStringLiteral("hover-surface")));
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 1, -4, -1), 6, 6);
         }
+
         const QRect area = option.rect.adjusted(kPad + 4, 0, -kPad - 4, 0);
+
         QFont label = option.font;
         label.setBold(true);
         const QFontMetrics lfm(label);
@@ -204,7 +219,9 @@ public:
         p->setFont(label);
         p->setPen(colors.color(QStringLiteral("text-bright")));
         p->drawText(area, Qt::AlignLeft | Qt::AlignVCenter, shown);
+
         const int x = area.left() + lfm.horizontalAdvance(shown) + 10;
+
         p->setFont(option.font);
         p->setPen(colors.color(QStringLiteral("text-muted")));
         const QFontMetrics fm(option.font);
@@ -228,10 +245,12 @@ SearchPanel::SearchPanel(QWidget* parent) : QWidget(parent) {
 
     auto* top = new QHBoxLayout;
     top->setSpacing(4);
+
     field_ = new QLineEdit(this);
     field_->setObjectName(QStringLiteral("searchPanelField"));
     field_->setClearButtonEnabled(true);
     field_->installEventFilter(this);
+
     close_ = new QToolButton(this);
     close_->setObjectName(QStringLiteral("searchPanelClose"));
     close_->setText(QStringLiteral("✕"));
@@ -248,8 +267,10 @@ SearchPanel::SearchPanel(QWidget* parent) : QWidget(parent) {
 
     stack_ = new QStackedWidget(this);
     stack_->setObjectName(QStringLiteral("searchPanelPages"));
+
     hintList_ = new QListWidget(stack_);
     resultList_ = new QListWidget(stack_);
+
     for (QListWidget* list : { hintList_, resultList_ }) {
         list->setFrameShape(QFrame::NoFrame);
         list->setMouseTracking(true);
@@ -258,22 +279,27 @@ SearchPanel::SearchPanel(QWidget* parent) : QWidget(parent) {
         list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         list->setCursor(Qt::PointingHandCursor);
     }
+
     hintList_->setObjectName(QStringLiteral("searchPanelHints"));
     resultList_->setObjectName(QStringLiteral("searchPanelResults"));
     hintList_->setUniformItemSizes(true);
     hintList_->setItemDelegate(new SearchHintDelegate(this));
     resultList_->setItemDelegate(new SearchResultDelegate(this));
+
     // Rows wrap their text, so a new width lays them out again.
     resultList_->setResizeMode(QListView::Adjust);
+
     message_ = new QLabel(stack_);
     message_->setObjectName(QStringLiteral("searchPanelMessage"));
     message_->setWordWrap(true);
     message_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     message_->setContentsMargins(8, 6, 8, 6);
+
     stack_->addWidget(hintList_);
     stack_->addWidget(resultList_);
     stack_->addWidget(message_);
     column->addWidget(stack_, 1);
+
     // On the panel, not in frames of their own: the theme frames lists and labels.
     setStyleSheet(QStringLiteral("#searchPanelHints, #searchPanelResults, #searchPanelPages { background: transparent; border: none; }"
                                  "#searchPanel QLabel { background: transparent; border: none; }"));
@@ -324,10 +350,12 @@ void SearchPanel::changeEvent(QEvent* event) {
 bool SearchPanel::eventFilter(QObject* watched, QEvent* event) {
     if (watched == field_ && event->type() == QEvent::KeyPress) {
         auto* key = static_cast<QKeyEvent*>(event);
+
         if (key->key() == Qt::Key_Escape) {
             emit closeRequested();
             return true;
         }
+
         if (stack_->currentWidget() == hintList_ && hintList_->count() > 0
             && (key->key() == Qt::Key_Down || key->key() == Qt::Key_Up)) {
             const int step = key->key() == Qt::Key_Down ? 1 : -1;
@@ -341,10 +369,12 @@ bool SearchPanel::eventFilter(QObject* watched, QEvent* event) {
 
 void SearchPanel::showHints(const QVector<Hint>& hints) {
     stopSpinner();
+
     hints_ = hints;
     hintList_->clear();
     for (int i = 0; i < hints_.size(); ++i) hintList_->addItem(QString());
     hintList_->setCurrentRow(-1);
+
     summary_->setText(hints_.isEmpty() ? QString() : text("label.searchHintsTitle"));
     summary_->setVisible(!summary_->text().isEmpty());
     stack_->setCurrentWidget(hintList_);
@@ -364,35 +394,43 @@ void SearchPanel::setResults(const QVector<Result>& results, qint64 total, bool 
                              const QVector<search::Term>& terms) {
     stopSpinner();
     terms_ = terms;
+
     if (!append) {
         results_.clear();
         resultList_->clear();
     }
+
     for (Result r : results) {
         // On one line, starting near the first word found if that is far in.
         r.text = r.text.simplified();
         int first = -1;
+
         search::eachWord(r.text, [&](int start, int length) {
             if (first >= 0) return;
             const QString word = search::fold(r.text.mid(start, length));
             for (const search::Term& t : terms)
                 if (search::matches(word, t)) { first = start; return; }
         });
+
         if (first > kLeadIn * 2) {
             int from = first - kLeadIn;
             const int space = static_cast<int>(r.text.lastIndexOf(QLatin1Char(' '), from));
             if (space > 0 && first - space < kLeadIn * 2) from = space + 1;
             r.text = QStringLiteral("… ") + r.text.mid(from);
         }
+
         results_.append(r);
         resultList_->addItem(QString());
     }
+
     total_ = total;
     more_ = more;
+
     if (results_.isEmpty()) {
         setMessage(text("label.searchNoResults"));
         return;
     }
+
     summary_->setText(total_ == 1 ? text("label.searchResultOne")
                                   : text("label.searchResultsMany").arg(QLocale().toString(total_)));
     summary_->setVisible(true);
@@ -405,6 +443,7 @@ void SearchPanel::setMessage(const QString& text) {
     results_.clear();
     resultList_->clear();
     more_ = false;
+
     summary_->clear();
     summary_->hide();
     message_->setText(text);

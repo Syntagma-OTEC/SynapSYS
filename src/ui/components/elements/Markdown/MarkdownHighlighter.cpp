@@ -46,6 +46,7 @@ void MarkdownHighlighter::setColours(const QColor& text, const QColor& accent, b
     muted.setAlpha(190);
     quote_ = QTextCharFormat();
     quote_.setForeground(muted);
+
     dark_ = darkBackground;
 
     rehighlight();
@@ -92,6 +93,7 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
         setFormat(0, text.size(), marker_);
         return;
     }
+
     setCurrentBlockState(wasInFence ? kInFence : 0);
     if (wasInFence) {
         setFormat(0, text.size(), code_);
@@ -108,6 +110,7 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
         addFormat(m.capturedEnd(2), m.capturedLength(1), marker_);
         for (int i = m.capturedStart(0); i < m.capturedEnd(0); ++i) literal[i] = true;
     }
+
     auto isLiteral = [&literal](int pos) { return pos >= 0 && pos < literal.size() && literal[pos]; };
 
     // Line-level syntax.
@@ -116,6 +119,7 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
         static const qreal scale[] = { 1.0, 1.3, 1.2, 1.1, 1.05, 1.0, 1.0 };
         QTextCharFormat title;
         title.setFontWeight(QFont::Bold);
+
         const qreal base = document()->defaultFont().pointSizeF();
         if (base > 0) title.setFontPointSize(base * scale[m.captured(1).size()]);
         addFormat(0, text.size(), title);
@@ -137,6 +141,7 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
                 { "WARNING",   { QColor(0xd2, 0x99, 0x22), QColor(0x9a, 0x67, 0x00) } },
                 { "CAUTION",   { QColor(0xf8, 0x51, 0x49), QColor(0xd1, 0x24, 0x2f) } },
             };
+
             const auto pair = colours.value(a.captured(1).toUpper());
             QTextCharFormat f;
             f.setForeground(dark_ ? pair.first : pair.second);
@@ -145,8 +150,10 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
             return;
         }
     }
+
     if (const auto l = listMarker.match(text, bodyStart); l.hasMatch() && l.capturedStart(0) == bodyStart) {
         addFormat(l.capturedStart(0), l.capturedLength(0), marker_);
+
         if (l.capturedLength(2) > 0 && l.captured(2).contains(QRegularExpression(QStringLiteral("[xX]")))) {
             QTextCharFormat done;
             done.setFontStrikeOut(true);
@@ -159,6 +166,7 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
         for (auto it = re.globalMatch(text, bodyStart); it.hasNext();) {
             const auto m = it.next();
             if (isLiteral(m.capturedStart(0))) continue;
+
             const int open  = delimiterLength > 0 ? delimiterLength : m.capturedLength(1);
             const int inner = m.capturedLength(2);
             addFormat(m.capturedStart(0) + open, inner, content);
@@ -186,6 +194,7 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
         addFormat(m.capturedStart(1), 1, marker_);
         addFormat(m.capturedStart(3), m.capturedEnd(5) - m.capturedStart(3), marker_);
     }
+
     for (auto it = bareUrl.globalMatch(text, bodyStart); it.hasNext();) {
         const auto m = it.next();
         if (!isLiteral(m.capturedStart(0))) addFormat(m.capturedStart(0), m.capturedLength(0), link_);
@@ -196,9 +205,11 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
     QStringList channels = channelNames_ ? channelNames_() : QStringList();
     std::sort(channels.begin(), channels.end(), [](const QString& a, const QString& b) { return a.size() > b.size(); });
     auto isNameChar = [](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-'); };
+
     for (int pos = text.indexOf(QLatin1Char('#'), bodyStart); !channels.isEmpty() && pos >= 0;
          pos = text.indexOf(QLatin1Char('#'), pos + 1)) {
         if (isLiteral(pos) || (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('&')))) continue;
+
         for (const QString& name : channels) {
             if (name.isEmpty() || text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
             const int end = pos + 1 + int(name.size());
@@ -212,6 +223,7 @@ void MarkdownHighlighter::highlightBlock(const QString& text) {
     // exactly when it will be sent as a mention.
     const QStringList names = mentionNames_ ? mentionNames_() : QStringList();
     if (names.isEmpty()) return;
+
     for (auto it = typedMention.globalMatch(text, bodyStart); it.hasNext();) {
         const auto m = it.next();
         if (isLiteral(m.capturedStart(0))) continue;

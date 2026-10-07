@@ -37,6 +37,7 @@ namespace {
             auto add = [&](quint32 p, int sign) {
                 sa += sign * int(qAlpha(p)); sr += sign * int(qRed(p)); sg += sign * int(qGreen(p)); sb += sign * int(qBlue(p));
             };
+
             for (int i = -r; i <= r; ++i) add(line[size_t(std::clamp(i, 0, w - 1))], 1);
             for (int x = 0; x < w; ++x) {
                 row[x] = qRgba(int(sr / span), int(sg / span), int(sb / span), int(sa / span));
@@ -56,6 +57,7 @@ Wallpaper::Wallpaper() {
     QSettings settings;
     opacity_ = std::clamp(settings.value(kOpacityKey, kDefaultOpacity).toInt(), kMinOpacity, 100);
     blur_ = std::clamp(settings.value(kBlurKey, 0).toInt(), 0, kMaxBlur);
+
     // Our own copy, written by setImage(); read with the same limits as any picture.
     if (QFile::exists(storedPath())) {
         QImageReader reader(storedPath());
@@ -63,6 +65,7 @@ Wallpaper::Wallpaper() {
         const QSize size = reader.size();
         if (size.isValid() && size.width() <= kStoredEdge && size.height() <= kStoredEdge) image_ = reader.read();
     }
+
     rebuild();
 }
 
@@ -79,6 +82,7 @@ bool Wallpaper::setImage(const QString& path) {
     const QSize size = reader.size();
     if (!size.isValid() || size.width() <= 0 || size.height() <= 0
         || size.width() > kMaxSourceEdge || size.height() > kMaxSourceEdge) return false;
+
     // Decoded straight to the size it is kept at, so a huge photo never sits in memory whole.
     if (size.width() > kStoredEdge || size.height() > kStoredEdge)
         reader.setScaledSize(size.scaled(kStoredEdge, kStoredEdge, Qt::KeepAspectRatio));
@@ -98,6 +102,7 @@ bool Wallpaper::setImage(const QString& path) {
 
 void Wallpaper::clear() {
     if (image_.isNull() && !QFile::exists(storedPath())) return;
+
     QFile::remove(storedPath());
     image_ = QImage();
     rebuild();
@@ -126,9 +131,11 @@ void Wallpaper::boxBlur(QImage& image, int radius) {
     if (radius <= 0 || image.isNull()) return;
     if (image.format() != QImage::Format_ARGB32_Premultiplied)
         image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+
     // Three box passes each way approach a Gaussian a little wider than the radius.
     const int r = std::max(1, radius);
     for (int pass = 0; pass < 3; ++pass) boxPassRows(image, r);
+
     QTransform turn;
     turn.rotate(90);
     image = image.transformed(turn);
@@ -141,8 +148,10 @@ void Wallpaper::rebuild() {
     coverSize_ = QSize();
     blurred_ = QImage();
     ThemeColors::instance().setSurfaceOpacity(enabled() ? opacity_ / 100.0 : 1.0);
+
     if (image_.isNull()) return;
     if (blur_ <= 0) { blurred_ = image_; return; }
+
     // Blurred at half size: the blur hides the difference, and it is a quarter of the work.
     QImage half = image_.scaled(image_.size() / 2, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     boxBlur(half, std::max(1, blur_ / 2));

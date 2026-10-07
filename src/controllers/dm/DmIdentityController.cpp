@@ -45,6 +45,7 @@ void DmIdentityController::connectSignals() {
         this, &DmIdentityController::onRecoveryFailed);
     connect(messageController_, &MessageController::passwordChangeCompleted,
         this, &DmIdentityController::onPasswordChangeCompleted);
+
     // The codes are made by SocketManager, which hands them on once the
     // server has taken their verifiers.
     connect(socketManager_, &network::SocketManager::backupCodesIssued,
@@ -305,8 +306,10 @@ bool DmIdentityController::claimHandshake(qint64 spkKeyId, const QByteArray& eph
 
     const QString name = QString::fromLatin1(ephemeralPublicKey.toHex());
     if (spk->answered.contains(name)) return false;
+
     spk->answered << name;
     while (spk->answered.size() > PrekeyService::kMaxAnsweredRequests) spk->answered.removeFirst();
+
     // Written before the request is answered: one answered and then lost to
     // a crash would be answered again.
     PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
@@ -320,6 +323,7 @@ void DmIdentityController::consumeOneTimePrekey(qint64 opkKeyId) {
 
 void DmIdentityController::onPasswordChangeCompleted() {
     if (session_->dmAccountId().isEmpty() || session_->dmIdentity().dhPublicKey.isEmpty()) return;
+
     socketManager_->uploadDmIdentityKeys(
         QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()),
         session_->dmIdentity().signPublicKey
@@ -327,13 +331,13 @@ void DmIdentityController::onPasswordChangeCompleted() {
     socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
 }
 
-
 void DmIdentityController::clearLocalPrekeys() {
     for (auto& opk : prekeyBundle_.oneTimePrekeys) {
         if (!opk.privateKey.isEmpty()) {
             sodium_memzero(opk.privateKey.data(), static_cast<size_t>(opk.privateKey.size()));
         }
     }
+
     if (!prekeyBundle_.currentSpk.privateKey.isEmpty()) {
         sodium_memzero(prekeyBundle_.currentSpk.privateKey.data(),
                         static_cast<size_t>(prekeyBundle_.currentSpk.privateKey.size()));
@@ -349,6 +353,7 @@ void DmIdentityController::clearLocalPrekeys() {
 
 void DmIdentityController::onPrekeyCountReceived(int count) {
     static constexpr int kReplenishThreshold = 20;
+
     // A count from the server: below zero it would ask for more keys than a batch holds.
     count = std::clamp(count, 0, PrekeyService::kOpkBatchSize);
     if (count >= kReplenishThreshold
@@ -357,6 +362,7 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
         || session_->dmMasterKey().isEmpty()) {
         return;
     }
+
     // The same low count again, or one counted before the last upload landed:
     // what that upload brought is all it needs.
     if (lastReplenish_.isValid() && lastReplenish_.elapsed() < kReplenishQuietMs) return;
@@ -364,6 +370,7 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
 
     auto fresh = PrekeyService::generateOneTimePrekeys(PrekeyService::kOpkBatchSize - count);
     prekeyBundle_.oneTimePrekeys += fresh;
+
     // Newest last: whatever is over the cap is the oldest, the keys most
     // likely taken long ago by a peer who never wrote.
     auto& kept = prekeyBundle_.oneTimePrekeys;
@@ -374,6 +381,7 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
                 sodium_memzero(kept[i].privateKey.data(), static_cast<size_t>(kept[i].privateKey.size()));
         kept.remove(0, drop);
     }
+
     PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
     socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, fresh);
 }

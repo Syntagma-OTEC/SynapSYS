@@ -45,6 +45,7 @@ void ThemeColors::setPalette(const QHash<QString, QString>& palette) {
         const QColor c = QColor::fromString(it.value());
         if (c.isValid()) colors_.insert(it.key(), c);
     }
+
     emit changed();
 }
 

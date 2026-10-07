@@ -37,6 +37,7 @@ namespace {
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             const int i = index.data(TargetRole).toInt();
             if (i < 0 || i >= targets_->size()) return;
+
             const QuickSwitcher::Target& t = targets_->at(i);
             const auto& colors = synapsys::theme::ThemeColors::instance();
 
@@ -59,6 +60,7 @@ namespace {
 
             const int count = t.mentions;
             const int pillRoom = count > 0 ? 40 : 0;
+
             // Measured with the painter's own metrics, which are the ones the text is drawn with.
             QFont detailFont = option.font;
             detailFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.0));
@@ -81,6 +83,7 @@ namespace {
                 painter->drawText(detailRect, Qt::AlignVCenter | Qt::AlignRight,
                                   dfm.elidedText(t.detail, Qt::ElideRight, detailW));
             }
+
             painter->restore();
             UnreadBadge::paint(painter, option.rect, count, option.font);
         }
@@ -141,11 +144,13 @@ QuickSwitcher::QuickSwitcher(const QVector<Target>& targets, QWidget* parent)
 
 int QuickSwitcher::score(const QString& name, const QString& typed) {
     if (typed.isEmpty()) return 1;
+
     const QString n = name.toLower();
     if (n.startsWith(typed)) return 4;
     for (int at = n.indexOf(typed); at >= 0; at = n.indexOf(typed, at + 1))
         if (startsWord(n, at)) return 3;
     if (n.contains(typed)) return 2;
+
     // Its letters in order, anywhere: "gnrl" finds "general".
     int i = 0;
     for (const QChar c : n)
@@ -155,6 +160,7 @@ int QuickSwitcher::score(const QString& name, const QString& typed) {
 
 void QuickSwitcher::refilter() {
     QString typed = search_->text().trimmed().toLower();
+
     // "#gen" and "@ana" say what kind of place; the name is what follows.
     bool onlyChannels = false, onlyConversations = false;
     if (typed.startsWith(u'#')) { onlyChannels = true; typed.remove(0, 1); }
@@ -167,6 +173,7 @@ void QuickSwitcher::refilter() {
         const Target& t = targets_.at(i);
         if (onlyChannels && t.kind != Target::Kind::Channel) continue;
         if (onlyConversations && t.kind != Target::Kind::Conversation) continue;
+
         const int s = score(t.name, typed);
         if (s > 0) hits.append({ i, s });
     }
@@ -187,6 +194,7 @@ void QuickSwitcher::refilter() {
         auto* item = new QListWidgetItem(targets_.at(hits[k].index).name, list_);
         item->setData(TargetRole, hits[k].index);
     }
+
     if (list_->count() > 0) list_->setCurrentRow(0);
     list_->setVisible(list_->count() > 0);
     empty_->setVisible(list_->count() == 0);
@@ -195,9 +203,11 @@ void QuickSwitcher::refilter() {
 void QuickSwitcher::choose() {
     QListWidgetItem* item = list_->currentItem();
     if (!item) return;
+
     const int i = item->data(TargetRole).toInt();
     if (i < 0 || i >= targets_.size()) return;
     const Target target = targets_.at(i);
+
     // Closed first, so the focus goes back before the place changes.
     hide();
     emit chosen(target);
@@ -214,6 +224,7 @@ bool QuickSwitcher::eventFilter(QObject* watched, QEvent* event) {
             case Qt::Key_PageUp:   step = -8; break;
             default: break;
         }
+
         if (step != 0) {
             const int row = std::clamp(list_->currentRow() + step, 0, list_->count() - 1);
             list_->setCurrentRow(row);

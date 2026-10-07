@@ -25,10 +25,12 @@ SelfPanel::SelfPanel(QWidget* parent) : QWidget(parent) {
     setObjectName("selfPanel");
     setAttribute(Qt::WA_StyledBackground, true);
     setAttribute(Qt::WA_Hover, true);
+
     // Framed like the lists above it, so a wallpaper shows through it the same way.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+
     // The picture decodes off the paint thread; it shows once it lands.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, qOverload<>(&QWidget::update));
@@ -36,6 +38,7 @@ SelfPanel::SelfPanel(QWidget* parent) : QWidget(parent) {
     settings_ = new PanelButton(QStringLiteral(":/icons/assets/settings.svg"), QStringLiteral("text-bright"), this);
     settings_->setObjectName("selfPanelSettings");
     connect(settings_, &QToolButton::clicked, this, &SelfPanel::settingsRequested);
+
     retranslate();
 }
 
@@ -53,6 +56,7 @@ void SelfPanel::setUser(const synapsys::model::User& user) {
     name_ = user.username();
     avatar_ = user.profilePicture();
     status_ = user.customStatus();
+
     // Escaped: a tooltip would otherwise read a status as markup.
     setToolTip(status_.isEmpty() ? QString()
                                  : QStringLiteral("<p style=\"white-space:pre-wrap\">%1</p>").arg(status_.toHtmlEscaped()));
@@ -96,6 +100,7 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);
     const QFontMetrics nfm(nameFont);
+
     QFont statusFont = font();
     statusFont.setPointSizeF(std::max(7.0, font().pointSizeF() * 0.85));
     const QFontMetrics sfm(statusFont);
@@ -149,5 +154,6 @@ void SelfPanel::changeEvent(QEvent* event) {
         retranslate();
         update();
     }
+
     QWidget::changeEvent(event);
 }

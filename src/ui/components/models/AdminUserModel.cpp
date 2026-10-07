@@ -5,6 +5,7 @@ using namespace synapsys::model;
 
 QVariant AdminUserModel::data(const QModelIndex &index, int role) const {
     if (!index.isValid() || index.row() >= entries_.size()) return {};
+
     const AdminUserEntry& e = entries_.at(index.row());
 
     switch (role) {
@@ -31,6 +32,7 @@ QColor AdminUserModel::colorFor(const QVector<quint64>& held) const {
     const bool owner = held.contains(kOwnerRoleId);
     int bestPosition = -1;
     QColor best;
+
     for (const RoleDef& r : roles_) {
         if (r.color == 0) continue;
         if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
@@ -58,16 +60,19 @@ void AdminUserModel::updateFromJson(const QJsonObject& obj) {
     auto parseArray = [&](const QJsonArray& arr, bool online) {
         for (const auto& v : arr) {
             if (!v.isObject()) continue;
+
             QJsonObject u = v.toObject();
             AdminUserEntry e;
             e.userId    = u["userId"].toString().toLongLong();
             e.accountId = u["accountId"].toString(); // absent (redacted) → empty
             e.username  = u["username"].toString();
             e.avatar    = u["profilePicture"].toString();
+
             for (const QJsonValue& r : u["roles"].toArray()) {
                 const quint64 id = r.toString().toULongLong();
                 if (id != 0) e.roles.append(id);
             }
+
             e.createdAt = QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate);
             e.online    = online;
             e.banned    = !u["isActive"].toBool(true);

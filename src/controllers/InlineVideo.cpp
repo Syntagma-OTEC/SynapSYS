@@ -41,6 +41,7 @@ InlineVideo::~InlineVideo() {
 void InlineVideo::play(UiMessageView* view, const QModelIndex& index, int fileIndex,
                        const utils::MessageMarkup::FileAttachment& video, const utils::MessageMarkup::Attachment& poster, bool dm) {
     if (!view || !index.isValid()) return;
+
     stop();
 
     view_ = view;
@@ -56,12 +57,14 @@ void InlineVideo::play(UiMessageView* view, const QModelIndex& index, int fileIn
 
     player_ = new VideoPlayer(video, poster, dm, view->viewport());
     player_->setCompact(true);
+
     auto* popOut = controlButton(QStringLiteral(":/icons/assets/media/external.svg"), text("tooltip.videoPopOut"));
     auto* close = controlButton(QStringLiteral(":/icons/assets/close.svg"), text("tooltip.videoClose"));
     player_->addControl(popOut);
     player_->addControl(close);
     popOutButton_ = popOut;
     closeButton_ = close;
+
     connect(popOut, &QPushButton::clicked, this, &InlineVideo::popOut);
     connect(close, &QPushButton::clicked, this, &InlineVideo::stop);
 
@@ -105,6 +108,7 @@ void InlineVideo::release(bool keepPlayer) {
         player_->hide();
         player_->deleteLater();
     }
+
     player_ = nullptr;
     view_ = nullptr;
     index_ = QPersistentModelIndex();
@@ -135,6 +139,7 @@ void InlineVideo::place() {
         index = row >= 0 ? model->index(row, 0) : QModelIndex();
         index_ = index;
     }
+
     if (!index.isValid() || index.data(UiMessageModel::DeletedRole).toBool()) {
         stop();
         return;
@@ -147,6 +152,7 @@ void InlineVideo::place() {
         player_->hide();
         return;
     }
+
     player_->setGeometry(at);
     player_->show();
 }
@@ -161,6 +167,7 @@ void InlineVideo::popOut() {
             button->hide();
             button->deleteLater();
         }
+
     release(true);
     moving->setCompact(false);
     (new VideoPlayerDialog(moving, name_, window_))->show();

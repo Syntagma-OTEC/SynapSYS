@@ -122,6 +122,7 @@ void TestSecureProtocol::emptyBodyIsValid() {
 void TestSecureProtocol::anOversizedLengthIsRefusedOutright() {
     QByteArray wire(kHeaderSize + AEAD_NONCE_SIZE, '\0');
     qToBigEndian<quint32>(synapsys::network::kMaxFrameBody + 1, reinterpret_cast<uchar*>(wire.data()));
+
     SecureRequest req;
     int consumed = 0;
     QVERIFY(!SecureRequest::deserializeAt(wire, 0, req, consumed));

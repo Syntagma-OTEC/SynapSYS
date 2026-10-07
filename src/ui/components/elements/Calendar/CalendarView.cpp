@@ -64,10 +64,12 @@ namespace {
         QColor fill = selected ? themed("accent") : themed("hover-surface");
         if (selected) fill.setAlpha(115);
         p.fillPath(shape, fill);
+
         p.save();
         p.setClipPath(shape);
         p.fillRect(QRect(r.left(), r.top(), 3, r.height()), o.colour);
         p.restore();
+
         p.setFont(font);
         p.setPen(themed("text-bright"));
         const QFontMetrics fm(font);
@@ -156,6 +158,7 @@ protected:
                 QVector<const CalendarView::Occurrence*> on;
                 for (const CalendarView::Occurrence& o : std::as_const(view_->items_))
                     if (onDay(o, day)) on.append(&o);
+
                 int y = cell.top() + kDayLabel + 2;
                 const int bottom = cell.bottom() - 4;
                 for (int i = 0; i < on.size(); ++i) {
@@ -169,12 +172,14 @@ protected:
                         break;
                     }
                     if (y + kPill > bottom) break;
+
                     const QRect r(cell.left() + 4, y, cell.width() - 8, kPill);
                     const CalendarView::Occurrence& o = *on[i];
                     paintPill(p, r, o, o.eventId == view_->selectedId_ && o.start == view_->selectedAt_, pill);
                     hits_.append({ r, o.eventId, o.start, day });
                     y += kPill + kGap;
                 }
+
                 hits_.append({ cell, QString(), -1, day });
             }
         }
@@ -187,6 +192,7 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override {
         if (event->button() != Qt::LeftButton) return;
+
         const Hit* hit = at(event->position().toPoint());
         if (!hit || hit->occurrence < 0) return;
         if (hit->eventId.isEmpty()) emit view_->dayMoreRequested(hit->day);
@@ -247,6 +253,7 @@ public:
                 if (o.allDay && onDay(o, first.addDays(d))) ++n;
             rows = std::max(rows, n);
         }
+
         setFixedHeight(kHeader + 4 + std::min(rows, 3) * (kPill + 2) + (rows > 0 ? 4 : 0));
         update();
     }
@@ -275,6 +282,7 @@ protected:
             int shown = 0;
             for (const CalendarView::Occurrence& o : std::as_const(view_->items_)) {
                 if (!o.allDay || !onDay(o, day) || shown >= 3) continue;
+
                 const QRect r(x + 2, y, colW - 4, kPill);
                 paintPill(p, r, o, o.eventId == view_->selectedId_ && o.start == view_->selectedAt_, pill);
                 hits_.append({ r, o.eventId, o.start });
@@ -282,6 +290,7 @@ protected:
                 ++shown;
             }
         }
+
         p.fillRect(QRect(0, height() - 1, width() - inset_, 1), themed("border"));
     }
 
@@ -292,6 +301,7 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override {
         if (event->button() != Qt::LeftButton) return;
+
         for (const Hit& h : std::as_const(hits_))
             if (h.rect.contains(event->position().toPoint())) {
                 emit view_->occurrenceActivated(h.eventId, h.occurrence);
@@ -321,6 +331,7 @@ public:
         setObjectName(QStringLiteral("calendarWeek"));
         setMouseTracking(true);
         setMinimumHeight(24 * kHour + 8);
+
         // The line at the time now moves with it.
         auto* minute = new QTimer(this);
         minute->setInterval(60 * 1000);
@@ -350,6 +361,7 @@ protected:
                 shade.setAlpha(110);
                 p.fillRect(QRect(kHourColumn + d * colW, 0, colW, height()), shade);
             }
+
         for (int h = 0; h < 24; ++h) {
             const int y = 4 + h * kHour;
             p.setPen(themed("text-muted"));
@@ -357,6 +369,7 @@ protected:
                                   DateTimeFormat::instance().formatTime(QTime(h, 0)));
             p.fillRect(QRect(kHourColumn, y, colW * 7, 1), themed("border-subtle", themed("border")));
         }
+
         for (int d = 0; d <= 7; ++d) p.fillRect(QRect(kHourColumn + d * colW, 4, 1, 24 * kHour), themed("border-subtle", themed("border")));
 
         for (int d = 0; d < 7; ++d) {
@@ -369,6 +382,7 @@ protected:
             for (const CalendarView::Occurrence& o : std::as_const(view_->items_))
                 if (!o.allDay && o.start < dayEnd && std::max(o.end, o.start + 1) > dayStart) on.append(&o);
             std::sort(on.begin(), on.end(), [](auto* a, auto* b) { return a->start < b->start; });
+
             QVector<qint64> laneEnds;
             QVector<int> laneOf;
             for (const CalendarView::Occurrence* o : on) {
@@ -378,6 +392,7 @@ protected:
                 laneEnds[lane] = std::max(o->end, o->start + 30 * 60 * 1000);
                 laneOf.append(lane);
             }
+
             const int lanes = std::max<int>(1, int(laneEnds.size()));
 
             for (int i = 0; i < on.size(); ++i) {
@@ -399,11 +414,13 @@ protected:
                 p.setClipPath(shape);
                 p.fillRect(QRect(r.left(), r.top(), 3, r.height()), o.colour);
                 p.restore();
+
                 if (selected) {
                     p.setPen(QPen(themed("accent"), 2));
                     p.setBrush(Qt::NoBrush);
                     p.drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 4, 4);
                 }
+
                 p.setFont(small);
                 p.setPen(themed("text-bright"));
                 const QFontMetrics fm(small);
@@ -430,6 +447,7 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override {
         if (event->button() != Qt::LeftButton) return;
+
         for (const Hit& h : std::as_const(hits_))
             if (h.rect.contains(event->position().toPoint())) {
                 emit view_->occurrenceActivated(h.eventId, h.occurrence);
@@ -441,6 +459,7 @@ protected:
         const int colW = (width() - kHourColumn) / 7;
         const int x = event->position().toPoint().x() - kHourColumn;
         if (x < 0 || colW <= 0) return;
+
         emit view_->dayActivated(CalendarView::weekStart(view_->anchor_).addDays(std::min(6, x / colW)));
     }
 
@@ -490,6 +509,7 @@ protected:
         const QFont head = sized(font(), 12, QFont::DemiBold);
         const QFont when = sized(font(), 12);
         const QFont title = sized(font(), 14, QFont::DemiBold);
+
         int y = 0;
         for (const auto& [day, rows] : days()) {
             p.setFont(head);
@@ -501,6 +521,7 @@ protected:
             for (const CalendarView::Occurrence* o : rows) {
                 const QRect r(0, y, width(), kRow);
                 const bool selected = o->eventId == view_->selectedId_ && o->start == view_->selectedAt_;
+
                 QPainterPath shape;
                 shape.addRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
                 p.fillPath(shape, themed("bg-elevated"));
@@ -526,6 +547,7 @@ protected:
                 hits_.append({ r, o->eventId, o->start });
                 y += kRow + kRowGap;
             }
+
             y += 8;
         }
     }
@@ -537,6 +559,7 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* event) override {
         if (event->button() != Qt::LeftButton) return;
+
         for (const Hit& h : std::as_const(hits_))
             if (h.rect.contains(event->position().toPoint())) {
                 emit view_->occurrenceActivated(h.eventId, h.occurrence);
@@ -559,14 +582,17 @@ private:
     QVector<QPair<QDate, QVector<const CalendarView::Occurrence*>>> days() const {
         QVector<QPair<QDate, QVector<const CalendarView::Occurrence*>>> out;
         const auto [first, last] = CalendarView::span(CalendarView::Mode::Agenda, view_->anchor_);
+
         for (QDate day = first; day <= last; day = day.addDays(1)) {
             QVector<const CalendarView::Occurrence*> rows;
             for (const CalendarView::Occurrence& o : std::as_const(view_->items_))
                 if (o.firstDay == day || (day == first && o.firstDay < first && o.lastDay >= first)) rows.append(&o);
             if (rows.isEmpty()) continue;
+
             std::sort(rows.begin(), rows.end(), [](auto* a, auto* b) { return a->allDay != b->allDay ? a->allDay : a->start < b->start; });
             out.append({ day, rows });
         }
+
         return out;
     }
 
@@ -581,6 +607,7 @@ CalendarView::CalendarView(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(10, 10, 10, 10);
 
@@ -597,14 +624,17 @@ CalendarView::CalendarView(QWidget* parent) : QWidget(parent) {
     auto* weekColumn = new QVBoxLayout(weekPage_);
     weekColumn->setContentsMargins(0, 0, 0, 0);
     weekColumn->setSpacing(0);
+
     weekHeader_ = new CalendarWeekHeader(this);
     weekColumn->addWidget(weekHeader_);
+
     weekScroll_ = new QScrollArea(weekPage_);
     weekScroll_->setObjectName(QStringLiteral("calendarScroll"));
     weekScroll_->setWidgetResizable(true);
     weekScroll_->setFrameShape(QFrame::NoFrame);
     weekScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     weekScroll_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+
     week_ = new CalendarWeek(this);
     weekScroll_->setWidget(week_);
     weekColumn->addWidget(weekScroll_, 1);
@@ -615,6 +645,7 @@ CalendarView::CalendarView(QWidget* parent) : QWidget(parent) {
     agendaScroll_->setWidgetResizable(true);
     agendaScroll_->setFrameShape(QFrame::NoFrame);
     agendaScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     agenda_ = new CalendarAgenda(this);
     agendaScroll_->setWidget(agenda_);
     pages_->addWidget(agendaScroll_);
@@ -647,6 +678,7 @@ QPair<QDate, QDate> CalendarView::span(Mode mode, const QDate& anchor) {
         case Mode::Month:
             break;
     }
+
     // Whole weeks from the one the month starts in to the one it ends in.
     const QDate firstOfMonth(anchor.year(), anchor.month(), 1);
     const QDate first = weekStart(firstOfMonth);
@@ -660,8 +692,10 @@ void CalendarView::setOccurrences(const QVector<Occurrence>& items, const QDate&
     std::sort(items_.begin(), items_.end(), [](const Occurrence& a, const Occurrence& b) {
         return a.allDay != b.allDay ? a.allDay : a.start < b.start;
     });
+
     anchor_ = anchor;
     setMode(mode_);
+
     month_->refresh();
     weekHeader_->refresh();
     week_->refresh();
@@ -681,6 +715,7 @@ void CalendarView::setMode(Mode mode) {
                 QTimer::singleShot(0, this, [this] {
                     QScrollBar* bar = weekScroll_->verticalScrollBar();
                     if (mode_ != Mode::Week || bar->maximum() == 0) return;
+
                     bar->setValue(8 * kHour);
                     weekScrolled_ = weekStart(anchor_);
                 });
@@ -711,6 +746,7 @@ void CalendarView::showMessage(const QString& words) {
         setMode(mode_);
         return;
     }
+
     message_->setText(words);
     pages_->setCurrentWidget(message_);
 }

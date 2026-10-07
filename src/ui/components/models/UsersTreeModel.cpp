@@ -27,6 +27,7 @@ QColor UsersTreeModel::colorFor(const QVector<quint64>& held) const {
     const bool owner = held.contains(kOwnerRoleId);
     int bestPosition = -1;
     QColor best;
+
     for (const RoleDef& r : roles_) {
         if (r.color == 0) continue;
         if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
@@ -39,6 +40,7 @@ QStandardItem* UsersTreeModel::groupFor(const QVector<quint64>& held) const {
     // Highest hoisted role wins; roles_ is not trusted to be ordered.
     int bestPosition = -1;
     QStandardItem* best = nullptr;
+
     for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
         if (it.key() == kEveryoneRoleId || !held.contains(it.key())) continue;
         for (const RoleDef& r : roles_) {
@@ -63,6 +65,7 @@ void UsersTreeModel::rebuild() {
         groups_.insert(r.id, group);
         appendRow(group);
     }
+
     QStandardItem* online = makeCategory(tr("label.groupOnline"));
     groups_.insert(kEveryoneRoleId, online);
     appendRow(online);
@@ -122,6 +125,7 @@ void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
             const auto s = static_cast<UserStatus>(i->data(StatusRole).toInt());
             return isPresent(s) ? 0 : s == UserStatus::Offline ? 1 : 2;
         };
+
         const int sa = rank(a), sb = rank(b);
         if (sa != sb) return sa < sb;
         return a->data(UsernameRole).toString().compare(b->data(UsernameRole).toString(), Qt::CaseInsensitive) < 0;
@@ -145,6 +149,7 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (const auto& v : obj["activeUsers"].toArray()) {
         if (!v.isObject()) continue;
+
         const QJsonObject u = v.toObject();
         const QString presence = u["presence"].toString();
         addUserRow(u, presence == QLatin1String("idle") ? UserStatus::Idle
@@ -154,6 +159,7 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (const auto& v : obj["inactiveUsers"].toArray()) {
         if (!v.isObject()) continue;
+
         QJsonObject u = v.toObject();
         bool stillActive = u["isActive"].toBool(true);
         addUserRow(u, stillActive ? UserStatus::Offline : UserStatus::Banned);
@@ -161,10 +167,12 @@ void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
 
     for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
         sortCategoryChildren(it.value());
+
         QString label = tr("label.groupOnline");
         for (const RoleDef& r : roles_) if (r.id == it.key() && !r.isEveryone()) label = r.name;
         updateCategoryLabel(it.value(), label);
     }
+
     sortCategoryChildren(offline_);
     updateCategoryLabel(offline_, tr("label.groupOffline"));
 

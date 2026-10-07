@@ -68,6 +68,7 @@ namespace {
                 qWarning() << "Math font data is missing; formulas stay as code";
                 return;
             }
+
             clm = f.readAll();
             try {
                 const microtex::FontSrcData font(static_cast<size_t>(clm.size()),
@@ -105,6 +106,7 @@ bool acceptable(const QString& tex) {
         const int end = at + int(name.size());
         return tex.mid(at, name.size()) == name && (end >= tex.size() || !tex.at(end).isLetter());
     };
+
     int depth = 0;
     for (int i = 0; i < tex.size(); ++i) {
         const QChar c = tex.at(i);
@@ -118,8 +120,10 @@ bool acceptable(const QString& tex) {
         } else if (c == QLatin1Char('}')) {
             --depth;
         }
+
         if (depth > kMaxDepth || depth < 0) return false;
     }
+
     // MicroTeX lays out an unclosed group as best it can; half a fraction is
     // worse than the code it came from.
     return depth == 0;
@@ -145,6 +149,7 @@ Handle render(const QString& tex, qreal pixelSize, const QColor& colour, bool di
     } catch (...) {
         return {};
     }
+
     if (!formula->render) return {};
 
     const int width = formula->render->getWidth();
@@ -164,6 +169,7 @@ qreal descent(const Handle& formula) { return formula ? formula->descent : 0; }
 
 void paint(QPainter* painter, const Handle& formula, const QPointF& topLeft) {
     if (!formula || !formula->render) return;
+
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->translate(topLeft);
@@ -174,13 +180,16 @@ void paint(QPainter* painter, const Handle& formula, const QPointF& topLeft) {
 
 QByteArray toSvg(const Handle& formula) {
     if (!formula) return {};
+
     QBuffer buffer;
     buffer.open(QIODevice::WriteOnly);
     QSvgGenerator svg;
     svg.setOutputDevice(&buffer);
+
     const QSize box = formula->size.toSize();
     svg.setSize(box);
     svg.setViewBox(QRect(QPoint(0, 0), box));
+
     {
         QPainter p(&svg);
         paint(&p, formula, QPointF(0, 0));
@@ -190,8 +199,10 @@ QByteArray toSvg(const Handle& formula) {
     // millimetres Qt writes, and without Qt's title and description.
     QString text = QString::fromUtf8(buffer.data());
     text = text.mid(text.indexOf(QLatin1String("<svg")));
+
     static const QRegularExpression dims(QStringLiteral("width=\"[^\"]*\" height=\"[^\"]*\""));
     text.replace(dims, QStringLiteral("width=\"%1\" height=\"%2\"").arg(box.width()).arg(box.height()));
+
     static const QRegularExpression meta(QStringLiteral("<title>[^<]*</title>\\s*<desc>[^<]*</desc>\\s*"));
     text.remove(meta);
     return text.toUtf8();

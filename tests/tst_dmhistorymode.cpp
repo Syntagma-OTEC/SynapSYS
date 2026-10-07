@@ -45,12 +45,14 @@ namespace {
         if (to.inbox.empty()) return;
         const Item item = to.inbox.front();
         to.inbox.pop_front();
+
         if (!item.marker) {
             // As DmMessageController does: the sender's bit and this side's agreement both.
             to.keptReceived[item.message] = item.keep && to.state.keepIncoming;
             to.agreedReceived[item.message] = to.state.keepIncoming;
             return;
         }
+
         const Mode::Step step = Mode::received(to.state, item.kind);
         if (step.ask) to.asked.push_back(step.askKeep);
         else carryOut(to, from, step);
@@ -109,12 +111,15 @@ void TestDmHistoryMode::aSwitchTakesTheOtherSidesAgreement() {
 
 void TestDmHistoryMode::aDeclinedRequestChangesNothing() {
     Side a, b;
+
     carryOut(a, b, Mode::request(a.state, false));
     deliver(b, a);
     answer(b, a, false);
     deliver(a, b);
+
     QVERIFY(a.state.keepOutgoing && a.state.keepIncoming && b.state.keepOutgoing && b.state.keepIncoming);
     QVERIFY(a.state.agreed.isEmpty());
+
     // Asking again is possible once it was turned down.
     QCOMPARE(Mode::request(a.state, false).send, Kind::RequestOff);
 }
@@ -122,9 +127,11 @@ void TestDmHistoryMode::aDeclinedRequestChangesNothing() {
 void TestDmHistoryMode::turningHistoryOffNeedsAgreementToo() {
     Side a, b;
     carryOut(a, b, Mode::request(a.state, false));
+
     const Mode::Step again = Mode::request(a.state, false);
     QVERIFY(again.pending);                             // one request at a time
     QCOMPARE(again.send, Kind::None);
+
     deliver(b, a);
     QVERIFY(b.state.keepOutgoing && b.state.keepIncoming);   // nothing until b says yes
 }
@@ -132,9 +139,14 @@ void TestDmHistoryMode::turningHistoryOffNeedsAgreementToo() {
 void TestDmHistoryMode::bothAskingForTheSameIsAgreement() {
     Side a, b;
     a.state = b.state = { false, false, QString() };
+
     carryOut(a, b, Mode::request(a.state, true));
     carryOut(b, a, Mode::request(b.state, true));
-    while (!a.inbox.empty() || !b.inbox.empty()) { deliver(a, b); deliver(b, a); }
+    while (!a.inbox.empty() || !b.inbox.empty()) {
+        deliver(a, b);
+        deliver(b, a);
+    }
+
     QVERIFY(a.asked.empty() && b.asked.empty());        // nobody had to be asked
     QVERIFY(a.state.keepOutgoing && a.state.keepIncoming && b.state.keepOutgoing && b.state.keepIncoming);
 }
@@ -195,6 +207,7 @@ void TestDmHistoryMode::messagesInFlightAreKeptAlikeOnBothEnds() {
         };
         check(a, b, "a");
         check(b, a, "b");
+
         // Settled, neither side has agreed to keep more than the other keeps.
         QVERIFY2(!b.state.keepIncoming || a.state.keepOutgoing, qPrintable(QStringLiteral("seed %1").arg(seed)));
         QVERIFY2(!a.state.keepIncoming || b.state.keepOutgoing, qPrintable(QStringLiteral("seed %1").arg(seed)));

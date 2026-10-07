@@ -56,6 +56,7 @@ QVector<PrekeyService::OneTimePrekey> PrekeyService::generateOneTimePrekeys(int 
         opk.privateKey = priv;
         batch.push_back(opk);
     }
+
     return batch;
 }
 

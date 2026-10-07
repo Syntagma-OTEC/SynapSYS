@@ -75,6 +75,7 @@ void ChannelUnreadController::connectSignals() {
             this, &ChannelUnreadController::placeNewMessagesLine);
     connect(messageController_, &MessageController::olderMessagesReceived,
             this, &ChannelUnreadController::placeNewMessagesLine);
+
     // An empty channel, looked at, is read from its start: whatever comes later is new.
     connect(messageController_, &MessageController::channelHistoryReceived, this,
             [this](const QString& channelId, const QVector<Message>& page, bool) {
@@ -172,7 +173,9 @@ void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) 
 
 void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     if (!store_) return;
+
     const QString channelId = message.channelId();
+
     // A thread's messages are read in the thread, not counted against its channel.
     if (session_->threadParent(channelId.toULongLong()) != 0) return;
     const quint64 me = static_cast<quint64>(session_->user().userId());
@@ -182,6 +185,7 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
         markRead(channelId, message.id());
         return;
     }
+
     if (message.deleted()) return;
 
     // Open behind another window: the line goes above the first that came meanwhile.
@@ -225,7 +229,10 @@ void ChannelUnreadController::placeNewMessagesLine(const QString& channelId, con
     for (const Message& m : page) {
         const quint64 id = m.id().toULongLong();
         if (id == 0) continue;
-        if (id <= lineAfter_) { reachedRead = true; continue; }
+        if (id <= lineAfter_) {
+            reachedRead = true;
+            continue;
+        }
         if (m.deleted() || m.userId() == me) continue;
         if (lineCandidate_ == 0 || id < lineCandidate_) lineCandidate_ = id;
     }

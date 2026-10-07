@@ -18,6 +18,7 @@ namespace {
         QString out;
         int last = 0;
         auto it = numeric.globalMatch(s);
+
         while (it.hasNext()) {
             const QRegularExpressionMatch m = it.next();
             const QString code = m.captured(1);
@@ -31,6 +32,7 @@ namespace {
             }
             last = m.capturedEnd(0);
         }
+
         out += s.mid(last);
         out.replace(QLatin1String("&quot;"), QLatin1String("\""));
         out.replace(QLatin1String("&apos;"), QLatin1String("'"));
@@ -78,6 +80,7 @@ bool LinkPreviewFetcher::isPublicHost(const QString& rawHost) {
             return false;
         return true;
     }
+
     // A single label, or a name only a local network resolves.
     if (!host.contains(QLatin1Char('.'))) return false;
     for (const char* local : { ".local", ".localhost", ".lan", ".home", ".internal", ".intranet", ".corp", ".home.arpa" })
@@ -93,6 +96,7 @@ QNetworkReply* LinkPreviewFetcher::get(const QUrl& url) {
     request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     request.setTransferTimeout(kTimeoutMs);
+
     // Honest about what it is; many sites only send their preview tags to a named agent.
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Mozilla/5.0 (compatible; SynapSYS link preview)"));
     request.setRawHeader("Accept-Language", "en");
@@ -105,6 +109,7 @@ void LinkPreviewFetcher::cancel() {
         reply_->abort();
         reply_->deleteLater();
     }
+
     reply_ = nullptr;
     link_.clear();
     pending_ = {};
@@ -114,6 +119,7 @@ void LinkPreviewFetcher::cancel() {
 
 void LinkPreviewFetcher::fetch(const QString& link) {
     cancel();
+
     const QUrl url(link);
     if (!url.isValid() || url.scheme() != QLatin1String("https") || !isPublicHost(url.host()) || !QSslSocket::supportsSsl()) {
         QMetaObject::invokeMethod(this, [this, link] { emit failed(link); }, Qt::QueuedConnection);
@@ -123,6 +129,7 @@ void LinkPreviewFetcher::fetch(const QString& link) {
     link_ = link;
     QNetworkReply* reply = get(url);
     reply_ = reply;
+
     // Stopped once a page has said more than its head could need.
     connect(reply, &QNetworkReply::readyRead, this, [this, reply] {
         if (reply != reply_ || pageCut_) return;
@@ -132,6 +139,7 @@ void LinkPreviewFetcher::fetch(const QString& link) {
             reply->abort();
         }
     });
+
     // A redirect must stay public, and https.
     connect(reply, &QNetworkReply::redirected, this, [reply](const QUrl& to) {
         if (to.scheme() != QLatin1String("https") || !isPublicHost(to.host())) reply->abort();
@@ -150,6 +158,7 @@ void LinkPreviewFetcher::onPage(QNetworkReply* reply) {
     const bool usable = (pageCut_ || reply->error() == QNetworkReply::NoError) && type.contains(QLatin1String("html"));
     page_.clear();
     pageCut_ = false;
+
     if (!usable) {
         const QString link = link_;
         link_.clear();
@@ -168,6 +177,7 @@ void LinkPreviewFetcher::onPage(QNetworkReply* reply) {
         emit failed(link);
         return;
     }
+
     if (imageUrl.isEmpty()) {
         const QString link = link_;
         const auto preview = pending_;
@@ -220,6 +230,7 @@ MessageMarkup::LinkPreview LinkPreviewFetcher::parse(const QByteArray& html, con
         const QString key = (attribute(tag, QStringLiteral("property")) + attribute(tag, QStringLiteral("name"))).toLower().trimmed();
         const QString content = attribute(tag, QStringLiteral("content"));
         if (content.isEmpty()) continue;
+
         if (key == QLatin1String("og:title") && ogTitle.isEmpty()) ogTitle = content;
         else if (key == QLatin1String("og:description") && ogDescription.isEmpty()) ogDescription = content;
         else if (key == QLatin1String("og:site_name") && ogSite.isEmpty()) ogSite = content;
@@ -238,8 +249,10 @@ MessageMarkup::LinkPreview LinkPreviewFetcher::parse(const QByteArray& html, con
         for (const QString& o : options) if (!o.trimmed().isEmpty()) return o;
         return QString();
     };
+
     p.title = decodeEntities(pick({ ogTitle, twitterTitle, pageTitle })).left(MessageMarkup::kPreviewTitleMax);
     p.description = decodeEntities(pick({ ogDescription, twitterDescription, description })).left(MessageMarkup::kPreviewDescriptionMax);
+
     QString host = pageUrl.host();
     if (host.startsWith(QLatin1String("www."))) host = host.mid(4);
     p.site = decodeEntities(pick({ ogSite, host })).left(MessageMarkup::kPreviewSiteMax);
@@ -253,6 +266,7 @@ MessageMarkup::LinkPreview LinkPreviewFetcher::parse(const QByteArray& html, con
                 *imageUrl = resolved;
         }
     }
+
     return p;
 }
 

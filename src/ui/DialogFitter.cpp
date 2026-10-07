@@ -30,6 +30,7 @@ void DialogFitter::install(QObject* app) {
 void DialogFitter::fit(QWidget* dialog, bool preferred) {
     QLayout* layout = dialog ? dialog->layout() : nullptr;
     if (!layout) return;
+
     layout->activate();
 
     const QSize needed = layout->totalMinimumSize();
@@ -81,5 +82,6 @@ bool DialogFitter::eventFilter(QObject* watched, QEvent* event) {
             if (dialog && dialog->isVisible()) fit(dialog, preferred);
         }, Qt::QueuedConnection);
     }
+
     return QObject::eventFilter(watched, event);
 }

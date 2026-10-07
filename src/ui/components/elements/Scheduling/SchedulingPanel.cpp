@@ -36,6 +36,7 @@ SchedulingPanel::SchedulingPanel(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
@@ -45,6 +46,7 @@ SchedulingPanel::SchedulingPanel(QWidget* parent) : QWidget(parent) {
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->viewport()->setAutoFillBackground(false);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("sidePanelInner"));
     auto* column = new QVBoxLayout(inner);
@@ -98,6 +100,7 @@ SchedulingPanel::SchedulingPanel(QWidget* parent) : QWidget(parent) {
     column->addWidget(pastBox_);
 
     column->addStretch(1);
+
     close_ = new QPushButton(text("button.schedulingClose"), inner);
     close_->setObjectName(QStringLiteral("sidePanelLink"));
     close_->setProperty("danger", true);
@@ -117,13 +120,16 @@ void SchedulingPanel::setData(const Data& data) {
         card->setObjectName(QStringLiteral("schedulingBest"));
         card->setProperty("first", first);
         card->setAttribute(Qt::WA_StyledBackground, true);
+
         auto* rows = new QVBoxLayout(card);
         rows->setContentsMargins(12, 12, 12, 12);
         rows->setSpacing(first ? 6 : 4);
+
         auto* when = plainLabel(data.best[i].when, "schedulingBestWhen", card);
         when->setProperty("first", first);
         rows->addWidget(when);
         rows->addWidget(plainLabel(data.best[i].detail, "schedulingBestDetail", card));
+
         if (first && !data.createEvent.isEmpty()) {
             auto* create = new QPushButton(data.createEvent, card);
             create->setObjectName(QStringLiteral("schedulingCreateEvent"));
@@ -137,6 +143,7 @@ void SchedulingPanel::setData(const Data& data) {
         }
         bestRows_->addWidget(card);
     }
+
     noBest_->setVisible(data.hasPoll && data.best.isEmpty());
     bestBox_->setVisible(data.hasPoll);
 

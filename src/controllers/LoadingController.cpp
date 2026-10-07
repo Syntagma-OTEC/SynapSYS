@@ -35,6 +35,7 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
         channelsIn_ = membersIn_ = true;
         if (sessionOverlay_) sessionOverlay_->stop();
     });
+
     historyTimeout_ = new QTimer(this);
     historyTimeout_->setSingleShot(true);
     historyTimeout_->setInterval(kGiveUpMs);
@@ -50,8 +51,10 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
             if (sessionOverlay_) sessionOverlay_->stop();
             return;
         }
+
         channelsIn_ = membersIn_ = false;
         if (sessionOverlay_) sessionOverlay_->clearAction();
+
         // At once: the chat is never shown before it is filled in.
         if (sessionOverlay_) sessionOverlay_->start(text("label.loadingServer"), 0, false);
         sessionTimeout_->start();
@@ -89,12 +92,14 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
         if (history_) history_->start(QString(), 150);
         historyTimeout_->start();
     });
+
     auto historyAnswered = [this](const QString& channelId) {
         if (awaitedChannel_ == 0 || channelId.toULongLong() != awaitedChannel_) return;
         awaitedChannel_ = 0;
         historyTimeout_->stop();
         if (history_) history_->stop();
     };
+
     // Either answer: the server marks every page with where it starts, the
     // first one too, so a first page can arrive as an older one.
     connect(messageController_, &MessageController::channelHistoryReceived, this,
@@ -106,6 +111,7 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
 
 void LoadingController::finishSessionIfLoaded() {
     if (!channelsIn_ || !membersIn_) return;
+
     sessionTimeout_->stop();
     if (sessionOverlay_) sessionOverlay_->clearAction();
     if (sessionOverlay_) sessionOverlay_->stop();

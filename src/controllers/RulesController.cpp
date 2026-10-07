@@ -54,6 +54,7 @@ RulesController::RulesController(ChatPage* page, UiController* uiController, Mes
     : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
       socketManager_(socketManager), session_(session), prompts_(prompts) {
     Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && prompts_);
+
     panel_ = new SidePanel(page_);
     page_->addSidePanel(panel_);
 }
@@ -69,6 +70,7 @@ void RulesController::connectSignals() {
         shownVersion_ = 0;
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
     });
+
     connect(page_->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
         if (page_->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) edit();
     });
@@ -81,17 +83,23 @@ void RulesController::connectSignals() {
         next.version = std::max(0, state["version"].toInt());
         next.required = std::clamp(state["requiredVersion"].toInt(), 0, next.version);
         if (state.contains(QStringLiteral("agreedVersion"))) next.agreed = std::max(0, state["agreedVersion"].toInt());
+
         session_->setRules(next);
         if (rulesOpen()) send(MAGIC_RULES_GET, {});
     });
     connect(messageController_, &MessageController::rulesReceived, this, &RulesController::showRules);
     connect(messageController_, &MessageController::rulesMissing, this, [this] {
         if (!rulesOpen()) return;
+
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
         page_->rulesView()->setEmpty(session_->canIn(session_->currentChannelId(), model::ManageChannels));
     });
     connect(messageController_, &MessageController::rulesSaved, this, [this](bool ok, const QString& error) {
-        if (!ok) { prompts_->warn(text("messageBox.rulesFailed.title"), error); return; }
+        if (!ok) {
+            prompts_->warn(text("messageBox.rulesFailed.title"), error);
+            return;
+        }
+
         if (rulesOpen()) send(MAGIC_RULES_GET, {});
     });
     connect(messageController_, &MessageController::rulesAgreed, this, [this](bool ok, int version, const QString& error) {
@@ -100,6 +108,7 @@ void RulesController::connectSignals() {
             if (rulesOpen()) send(MAGIC_RULES_GET, {});
             return;
         }
+
         session::ClientSession::RulesState next = session_->rules();
         next.agreed = std::max(next.agreed, version);
         session_->setRules(next);
@@ -120,6 +129,7 @@ void RulesController::send(quint32 magic, const QJsonObject& request) {
 void RulesController::openRules() {
     const quint64 channel = session_->rules().channel;
     if (channel == 0) return;
+
     // As a click on it in the tree would.
     QStandardItemModel* channels = uiController_->getChannelModel();
     for (int cat = 0; cat < channels->rowCount(); ++cat)
@@ -133,30 +143,39 @@ void RulesController::openRules() {
 void RulesController::placeChanged() {
     QPushButton* action = page_->channelBar()->actionButton();
     const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
+
     if (!rulesOpen()) {
-        if (mine) { action->hide(); action->setProperty("owner", QVariant()); }
+        if (mine) {
+            action->hide();
+            action->setProperty("owner", QVariant());
+        }
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
         return;
     }
+
     // Those who manage the channel write the rules; the server gives them that, rules or no rules.
     const bool mayEdit = session_->canIn(session_->currentChannelId(), model::ManageChannels);
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.editRules"));
     action->setVisible(mayEdit);
+
     if (shownVersion_ == 0) page_->rulesView()->setLoading();
     send(MAGIC_RULES_GET, {});
 }
 
 void RulesController::showRules(const QJsonObject& r) {
     if (!rulesOpen() || r["channelId"].toString() != QString::number(session_->currentChannelId())) return;
+
     const QString channel = r["channelId"].toString();
     const int version = std::max(0, r["version"].toInt());
+
     session::ClientSession::RulesState state = session_->rules();
     state.channel = channel.toULongLong();
     state.version = version;
     state.required = std::clamp(r["requiredVersion"].toInt(), 0, version);
     state.agreed = std::max(0, r["agreedVersion"].toInt());
     session_->setRules(state);
+
     const bool mayEdit = session_->canIn(session_->currentChannelId(), model::ManageChannels);
     UiMessageModel* names = uiController_->getMessageModel();
 
@@ -171,6 +190,7 @@ void RulesController::showRules(const QJsonObject& r) {
             words_.title = QCoreApplication::translate("MessageController", "label.undecodableMessage");
         }
     }
+
     shownVersion_ = version;
     RulesView* view = page_->rulesView();
     if (version == 0) {
@@ -190,14 +210,18 @@ void RulesController::showRules(const QJsonObject& r) {
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
         return;
     }
+
     page_->setSidePanel(panel_);
+
     int members = 0;
     const UsersTreeModel* roster = uiController_->getUsersTreeModel();
     for (int group = 0; group < roster->rowCount(); ++group) members += roster->rowCount(roster->index(group, 0));
+
     QVBoxLayout* agreed = panel_->addSection(text("label.rulesAgreedHeading"));
     agreed->addWidget(plainLabel(state.required > 0 ? text("label.rulesAgreedCount").arg(r["agreed"].toInt()).arg(members)
                                                     : text("label.rulesNoAgreement"),
                                  "sidePanelText", panel_));
+
     QVBoxLayout* history = panel_->addSection(text("label.rulesHistoryHeading"));
     const QJsonArray changes = r["history"].toArray();
     for (int i = static_cast<int>(changes.size()) - 1; i >= 0; --i) {
@@ -215,18 +239,23 @@ void RulesController::showRules(const QJsonObject& r) {
 
 void RulesController::edit() {
     if (!rulesOpen() || !session_->canIn(session_->currentChannelId(), model::ManageChannels)) return;
+
     const QString channel = QString::number(session_->currentChannelId());
     auto* dialog = new RulesEditorDialog(words_);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
         if (!messageController_->hasChannelKey(channel)) return;
+
         const QString plain = QString::fromUtf8(QJsonDocument(dialog->words().toJson()).toJson(QJsonDocument::Compact));
         const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel)).msgEncrypt(plain.toStdString()));
+
         if (sealed.size() > rules::kMaxContentChars) {
             prompts_->warn(text("messageBox.rulesFailed.title"), text("messageBox.rulesTooLong.body"));
             return;
         }
+
         send(MAGIC_RULES_SAVE, QJsonObject{ {"channelId", channel}, {"content", sealed}, {"reagree", dialog->askAgain()} });
     });
+
     synapsys::ui::Overlay::open(dialog, page_->window());
 }
 

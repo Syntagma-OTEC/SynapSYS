@@ -20,11 +20,13 @@ QHash<QString, int> DmUnreadStore::load(const QString& ownAccountId, const QByte
         QByteArray plain = LocalVault::open(masterKey, envelope);
         const QJsonObject obj = QJsonDocument::fromJson(plain).object();
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+
         for (auto it = obj.constBegin(); it != obj.constEnd(); ++it)
             if (it.value().toInt() > 0) counts.insert(it.key(), it.value().toInt());
     } catch (const std::exception& e) {
         qWarning() << "DmUnreadStore: could not open saved counts:" << e.what();
     }
+
     return counts;
 }
 

@@ -145,6 +145,7 @@ void DocsPageView::rebuild() {
 void DocsPageView::relayout() {
     const int width = std::min(this->width() - 2 * kPadX, kMaxTextWidth);
     if (width <= 0) return;
+
     laidOutWidth_ = this->width();
 
     // The title, large, and under it who last edited it.
@@ -160,6 +161,7 @@ void DocsPageView::relayout() {
     int y = metaBox_.bottom() + 1 + 2 * kGap;
     const QVector<Heading> before = headings_;
     headings_.clear();
+
     for (Block& b : blocks_) {
         b.top = y;
         if (b.kind == docs::Block::Kind::Markdown) {
@@ -229,8 +231,10 @@ int DocsPageView::layoutRow(Block& block, int left, int top, int width) const {
             const QRect r = cm.boundingRect(QRect(0, 0, cell, 1000), Qt::TextWordWrap | Qt::AlignHCenter, item.caption);
             item.captionBox = QRect(x, item.box.bottom() + 1 + kCaptionGap, cell, std::min(r.height(), cm.lineSpacing() * 3));
         }
+
         height = std::max(height, (item.captionBox.isNull() ? item.box.bottom() : item.captionBox.bottom()) + 1 - top);
     }
+
     return height;
 }
 
@@ -278,6 +282,7 @@ void DocsPageView::paintEvent(QPaintEvent* event) {
             format.setForeground(pal.highlightedText());
             marked.append({ cursor, format });
         }
+
         MessageDocument::paint(&p, b.built, QPointF(kPadX, b.top), st, b.revealed, marked);
     }
 }
@@ -286,6 +291,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
     const QPalette& pal = palette();
     const QColor ink = pal.text().color();
     const QColor faint = withAlpha(ink, 40);
+
     QPainterPath clip;
     clip.addRoundedRect(QRectF(item.box), kRadius, kRadius);
 
@@ -305,6 +311,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
         p.setPen(QPen(faint, 1));
         p.setBrush(withAlpha(ink, 8));
         p.drawRoundedRect(QRectF(item.box).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
+
         const QRectF glyph(item.box.left() + 12, item.box.top() + 10, 36, item.box.height() - 20);
         FileGlyph::paint(&p, glyph, f.name, pal.base().color(), ink);
 
@@ -315,6 +322,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
         p.setPen(ink);
         p.drawText(words.adjusted(0, 0, 0, -words.height() / 2), Qt::AlignLeft | Qt::AlignBottom,
                    QFontMetrics(nameFont).elidedText(f.name, Qt::ElideMiddle, words.width()));
+
         p.setFont(font());
         p.setPen(pal.placeholderText().color());
         p.drawText(words.adjusted(0, words.height() / 2 + 2, 0, 0), Qt::AlignLeft | Qt::AlignTop, FileGlyph::sizeText(f.bytes));
@@ -322,6 +330,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
         // A picture, or a video's poster, at its own shape; nothing behind it.
         const Attachment& picture = item.media.picture;
         bool drawn = false;
+
         if (!picture.id.isEmpty()) {
             const auto frame = AttachmentImages::instance().frameFor(picture, item.box.size(), false);
             if (frame.state == AttachmentImages::State::Ready && !frame.pixmap.isNull()) {
@@ -335,6 +344,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
                 drawn = true;
             }
         }
+
         if (!drawn) placeholder(item.media.kind == docs::Media::Kind::Video ? QString() : text("label.docsMediaLoading"));
 
         if (item.media.kind == docs::Media::Kind::Video) {
@@ -344,6 +354,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(0, 0, 0, 150));
             p.drawEllipse(circle);
+
             p.setBrush(Qt::white);
             const qreal s = d * 0.36;
             const QPointF c = circle.center() + QPointF(s * 0.18, 0);
@@ -354,6 +365,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
                 const QFontMetrics fm(font());
                 const QRect badge(item.box.right() - fm.horizontalAdvance(length) - 18, item.box.bottom() - fm.height() - 12,
                                   fm.horizontalAdvance(length) + 10, fm.height() + 4);
+
                 p.setBrush(QColor(0, 0, 0, 160));
                 p.drawRoundedRect(badge, 4, 4);
                 p.setPen(Qt::white);
@@ -396,6 +408,7 @@ DocsPageView::Mark DocsPageView::markAt(const QPoint& pos) const {
     // The block of words nearest the point, above or below it.
     int best = -1;
     int bestDistance = INT_MAX;
+
     for (int i = 0; i < int(blocks_.size()); ++i) {
         const Block& b = blocks_[i];
         if (b.kind != docs::Block::Kind::Markdown) continue;
@@ -405,6 +418,7 @@ DocsPageView::Mark DocsPageView::markAt(const QPoint& pos) const {
             bestDistance = distance;
         }
     }
+
     if (best < 0) return Mark{};
 
     const Block& b = blocks_[best];
@@ -430,6 +444,7 @@ void DocsPageView::mousePressEvent(QMouseEvent* event) {
         QWidget::mousePressEvent(event);
         return;
     }
+
     pressedAt_ = event->position().toPoint();
 
     // A file is opened on release, where it was pressed.
@@ -467,6 +482,7 @@ void DocsPageView::mouseReleaseEvent(QMouseEvent* event) {
         QWidget::mouseReleaseEvent(event);
         return;
     }
+
     const QPoint pos = event->position().toPoint();
     const bool click = (pos - pressedAt_).manhattanLength() < QApplication::startDragDistance();
     selecting_ = false;
@@ -484,6 +500,7 @@ void DocsPageView::mouseReleaseEvent(QMouseEvent* event) {
 
     const int block = textBlockAt(pos);
     if (block < 0) return;
+
     Block& b = blocks_[block];
     const QPointF local = pos - QPoint(kPadX, b.top);
 
@@ -530,9 +547,11 @@ void DocsPageView::activate(const Item& item) {
             emit pictureActivated(pictures, index);
             break;
         }
+
         case docs::Media::Kind::Video:
             emit videoActivated(item.media.file, item.media.picture);
             break;
+
         case docs::Media::Kind::File:
             emit fileActivated(item.media.file);
             break;
@@ -550,6 +569,7 @@ QString DocsPageView::selectedText() const {
         QTextCursor cursor(b.built.doc.get());
         cursor.setPosition(i == from.block ? from.position : 0);
         cursor.setPosition(i == to.block ? to.position : b.built.doc->characterCount() - 1, QTextCursor::KeepAnchor);
+
         QString part = cursor.selectedText();
         part.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
         part.replace(QChar::LineSeparator, QLatin1Char('\n'));
@@ -566,6 +586,7 @@ void DocsPageView::selectAll() {
             if (first < 0) first = i;
             last = i;
         }
+
     if (first < 0) return;
 
     anchor_ = Mark{ first, 0 };
@@ -579,6 +600,7 @@ void DocsPageView::keyPressEvent(QKeyEvent* event) {
         if (!selected.isEmpty()) QApplication::clipboard()->setText(selected);
         return;
     }
+
     if (event->matches(QKeySequence::SelectAll)) {
         selectAll();
         return;

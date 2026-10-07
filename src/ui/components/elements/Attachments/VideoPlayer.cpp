@@ -60,15 +60,18 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
     auto* wait = new QWidget(pages_);
     auto* wv = new QVBoxLayout(wait);
     wv->setAlignment(Qt::AlignCenter);
+
     waitPicture_ = new QLabel(wait);
     waitPicture_->setAlignment(Qt::AlignCenter);
     waitText_ = new QLabel(wait);
     waitText_->setTextFormat(Qt::PlainText);
     waitText_->setAlignment(Qt::AlignCenter);
+
     waitBar_ = new QProgressBar(wait);
     waitBar_->setRange(0, 1000);
     waitBar_->setTextVisible(false);
     waitBar_->setFixedWidth(280);
+
     wv->addWidget(waitPicture_);
     wv->addWidget(waitText_);
     wv->addWidget(waitBar_, 0, Qt::AlignHCenter);
@@ -81,21 +84,26 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
     auto* controls = new QHBoxLayout;
     controls_ = controls;
     controls->setSpacing(8);
+
     play_ = new QPushButton(this);
     play_->setIcon(style()->standardIcon(QStyle::SP_MediaPlay));
     play_->setToolTip(text("tooltip.playPause"));
     play_->setProperty("class", "secondary");
+
     position_ = new QSlider(Qt::Horizontal, this);
     time_ = new QLabel(this);
     time_->setMinimumWidth(time_->fontMetrics().horizontalAdvance(QStringLiteral("00:00:00 / 00:00:00")));
+
     volume_ = new QSlider(Qt::Horizontal, this);
     volume_->setRange(0, 100);
     volume_->setFixedWidth(90);
     volume_->setToolTip(text("tooltip.volume"));
+
     save_ = new QPushButton(text("button.saveAs"), this);
     save_->setProperty("class", "secondary");
     fullScreen_ = new QPushButton(text("button.fullScreen"), this);
     fullScreen_->setProperty("class", "secondary");
+
     controls->addWidget(play_);
     controls->addWidget(position_, 1);
     controls->addWidget(time_);
@@ -109,6 +117,7 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
     audio_ = new QAudioOutput(this);
     player_->setAudioOutput(audio_);
     player_->setVideoOutput(screen_);
+
     const int remembered = QSettings().value(QStringLiteral("player/volume"), 80).toInt();
     volume_->setValue(std::clamp(remembered, 0, 100));
     audio_->setVolume(volume_->value() / 100.0f);
@@ -117,6 +126,7 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
         if (player_->playbackState() == QMediaPlayer::PlayingState) player_->pause();
         else player_->play();
     });
+
     connect(player_, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState s) {
         play_->setIcon(style()->standardIcon(s == QMediaPlayer::PlayingState ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay));
     });
@@ -128,15 +138,19 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
         if (!position_->isSliderDown()) position_->setValue(int(std::min<qint64>(p, INT_MAX)));
         updateTime();
     });
+
     connect(position_, &QSlider::sliderMoved, player_, [this](int ms) { player_->setPosition(ms); });
     connect(volume_, &QSlider::valueChanged, this, [this](int value) {
         audio_->setVolume(value / 100.0f);
         QSettings().setValue(QStringLiteral("player/volume"), value);
     });
+
     connect(player_, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error error, const QString&) {
         if (error != QMediaPlayer::NoError) fail(text("label.videoCannotPlay"));
     });
+
     connect(save_, &QPushButton::clicked, this, [this] { SaveAttachment::ask(this, video_, dm_); });
+
     fullScreen_->setToolTip(text("tooltip.fullScreen"));
     connect(fullScreen_, &QPushButton::clicked, this, &VideoPlayer::toggleFullScreen);
     screen_->installEventFilter(this);
@@ -195,6 +209,7 @@ void VideoPlayer::setCompact(bool compact) {
     controls_->setSpacing(compact ? 4 : 8);
     fullScreen_->setText(compact ? QString() : text("button.fullScreen"));
     fullScreen_->setIcon(compact ? QIcon(QStringLiteral(":/icons/assets/media/fullscreen.svg")) : QIcon());
+
     for (QPushButton* b : { play_, fullScreen_ }) {
         b->setObjectName(compact ? QStringLiteral("videoControl") : QString());
         if (compact) {
@@ -206,6 +221,7 @@ void VideoPlayer::setCompact(bool compact) {
         b->style()->unpolish(b);
         b->style()->polish(b);
     }
+
     save_->setVisible(!compact);
     time_->setMinimumWidth(compact ? 0 : time_->fontMetrics().horizontalAdvance(QStringLiteral("00:00:00 / 00:00:00")));
     volume_->setFixedWidth(compact ? 60 : 90);
@@ -238,11 +254,14 @@ void VideoPlayer::toggleFullScreen() {
         fullWindow_->setAttribute(Qt::WA_DeleteOnClose, false);
         fullWindow_->setWindowTitle(video_.name.isEmpty() ? text("label.videoTitle") : video_.name);
         fullWindow_->setStyleSheet(QStringLiteral("background: black;"));
+
         auto* l = new QVBoxLayout(fullWindow_);
         l->setContentsMargins(0, 0, 0, 0);
+
         pages_->removeWidget(screen_);
         l->addWidget(screen_);
         screen_->show();
+
         fullWindow_->installEventFilter(this);
         fullWindow_->showFullScreen();
         fullWindow_->activateWindow();
@@ -252,9 +271,11 @@ void VideoPlayer::toggleFullScreen() {
     // Back here, and the window it filled the screen in goes.
     QWidget* window = fullWindow_;
     fullWindow_ = nullptr;
+
     window->removeEventFilter(this);
     pages_->addWidget(screen_);
     pages_->setCurrentWidget(screen_);
+
     window->hide();
     window->deleteLater();
     activateWindow();
@@ -298,6 +319,7 @@ bool VideoPlayer::eventFilter(QObject* watched, QEvent* event) {
         toggleFullScreen();
         return true;
     }
+
     if (watched == fullWindow_ && event->type() == QEvent::KeyPress)
         if (handleKey(static_cast<QKeyEvent*>(event)->key())) return true;
 
@@ -307,6 +329,7 @@ bool VideoPlayer::eventFilter(QObject* watched, QEvent* event) {
         toggleFullScreen();
         return true;
     }
+
     return QWidget::eventFilter(watched, event);
 }
 
@@ -318,6 +341,7 @@ void VideoPlayer::refresh() {
         start();
         return;
     }
+
     if (st.state == AttachmentFiles::State::Failed) {
         fail(text("label.fileUnavailable"));
         return;
@@ -328,6 +352,7 @@ void VideoPlayer::refresh() {
         const auto frame = AttachmentImages::instance().frameFor(poster_, box, dm_);
         if (frame.state == AttachmentImages::State::Ready) waitPicture_->setPixmap(frame.pixmap);
     }
+
     const int permille = st.total > 0 ? int(1000 * st.received / st.total) : 0;
     waitBar_->setValue(permille);
     waitText_->setText(text("label.fileDownloading").arg(permille / 10));

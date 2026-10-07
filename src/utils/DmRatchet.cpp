@@ -53,6 +53,7 @@ void DmRatchet::kdfChainKey(const QByteArray& chainKey,
     // sit at the empty array's address, which is the same on every install.
     if (chainKey.size() != crypto_auth_hmacsha256_KEYBYTES)
         throw std::runtime_error("DmRatchet: chain key of the wrong length");
+
     // A copy, since the next chain key is often written over the one it is
     // derived from.
     QByteArray key(chainKey.constData(), chainKey.size());
@@ -166,6 +167,7 @@ void DmRatchet::skipMessageKeys(State& state, quint32 until) {
                                                                 : state.skippedOrder.takeFirst();
             auto it = state.skipped.find(oldest);
             if (it == state.skipped.end()) continue;
+
             sodium_memzero(it.value().data(), static_cast<size_t>(it.value().size()));
             state.skipped.erase(it);
         }
@@ -230,6 +232,7 @@ void DmRatchet::consumeSkipped(State& state, const Header& header) {
     const QString id = skippedKeyFor(header.ratchetPublicKey, header.messageNumber);
     auto it = state.skipped.find(id);
     if (it == state.skipped.end()) return;
+
     sodium_memzero(it.value().data(), static_cast<size_t>(it.value().size()));
     state.skipped.erase(it);
     state.skippedOrder.removeOne(id);
@@ -253,12 +256,14 @@ QJsonObject DmRatchet::toJson(const State& state) {
     auto write = [&](const QString& id) {
         const auto it = state.skipped.constFind(id);
         if (it == state.skipped.constEnd() || written.contains(id)) return;
+
         QJsonObject entry;
         entry["id"]  = id;
         entry["key"] = QString::fromLatin1(b64(it.value()));
         skipped.append(entry);
         written.insert(id);
     };
+
     for (const QString& id : state.skippedOrder) write(id);
     for (auto it = state.skipped.constBegin(); it != state.skipped.constEnd(); ++it) write(it.key());
     obj["skipped"] = skipped;
@@ -282,6 +287,7 @@ DmRatchet::State DmRatchet::fromJson(const QJsonObject& obj) {
         const QJsonObject entry = v.toObject();
         const QString id = entry["id"].toString();
         if (state.skipped.contains(id)) continue;
+
         state.skipped.insert(id, unb64(entry["key"].toString()));
         state.skippedOrder.append(id);
     }

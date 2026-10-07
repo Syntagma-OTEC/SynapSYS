@@ -33,6 +33,7 @@ void CropCanvas::recomputeBaseScale() {
         baseScale_ = 1.0;
         return;
     }
+
     const qreal sx = qreal(viewport_.width())  / sourceImage_.width();
     const qreal sy = qreal(viewport_.height()) / sourceImage_.height();
     baseScale_ = std::max(sx, sy); // "KeepAspectRatioByExpanding" scale
@@ -42,6 +43,7 @@ QRectF CropCanvas::drawnImageRect() const {
     if (sourceImage_.isNull()) {
         return QRectF();
     }
+
     const qreal scale = baseScale_ * zoomFactor_;
     const qreal w = sourceImage_.width()  * scale;
     const qreal h = sourceImage_.height() * scale;
@@ -54,6 +56,7 @@ void CropCanvas::clampPan() {
     if (sourceImage_.isNull()) {
         return;
     }
+
     const qreal scale = baseScale_ * zoomFactor_;
     const qreal w = sourceImage_.width()  * scale;
     const qreal h = sourceImage_.height() * scale;
@@ -142,9 +145,11 @@ void CropCanvas::paintEvent(QPaintEvent* /*event*/) {
     // image will actually appear once clipped to a round avatar.
     QPainterPath outer;
     outer.addRect(rect());
+
     QPainterPath inner;
     const int margin = 4;
     inner.addEllipse(rect().adjusted(margin, margin, -margin, -margin));
+
     QPainterPath mask = outer.subtracted(inner);
 
     painter.setPen(Qt::NoPen);
@@ -160,6 +165,7 @@ void CropCanvas::wheelEvent(QWheelEvent* event) {
     if (sourceImage_.isNull()) {
         return;
     }
+
     const qreal step = event->angleDelta().y() > 0 ? 0.1 : -0.1;
     setZoomFactor(zoomFactor_ + step);
     event->accept();
@@ -177,6 +183,7 @@ void CropCanvas::mouseMoveEvent(QMouseEvent* event) {
     if (!dragging_) {
         return;
     }
+
     const QPoint delta = event->pos() - lastMousePos_;
     panOffset_ += QPointF(delta);
     lastMousePos_ = event->pos();
@@ -249,6 +256,7 @@ void ImageCropDialog::build(const QPixmap& sourceImage) {
         QSignalBlocker blocker(zoomSlider_); // avoid feedback loop while dragging/scrolling
         zoomSlider_->setValue(percent);
     });
+
     connect(buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 

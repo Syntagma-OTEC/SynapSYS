@@ -40,6 +40,7 @@ namespace {
     QRect visibleArea(const QImage& image) {
         const QImage argb = image.convertToFormat(QImage::Format_ARGB32);
         int top = argb.height(), bottom = -1, left = argb.width(), right = -1;
+
         for (int y = 0; y < argb.height(); ++y) {
             const auto* line = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
             for (int x = 0; x < argb.width(); ++x) {
@@ -58,6 +59,7 @@ namespace {
         buffer.open(QIODevice::ReadOnly);
         QImageReader reader(&buffer, type.toLatin1());
         reader.setAutoTransform(false);
+
         QRect area;
         for (int n = 0; n < synapsys::utils::AnimatedPicture::kMaxFrames; ++n) {
             const QImage frame = reader.read();
@@ -77,6 +79,7 @@ namespace {
     Prepared prepare(const QByteArray& bytes, ex::Kind kind) {
         namespace AP = synapsys::utils::AnimatedPicture;
         namespace ImagePrep = synapsys::utils::ImagePrep;
+
         const int edge = ex::edgeOf(kind);
         const qint64 maxBytes = ex::maxBytesOf(kind);
         const QString type = ImagePrep::sniff(bytes);
@@ -85,11 +88,13 @@ namespace {
         if (AP::isAnimation(bytes)) {
             const QSize canvas = ImagePrep::imageSize(bytes, type);
             if (!canvas.isValid()) return { {}, tr("errorMsg.expressionUnreadable") };
+
             // A sticker without the empty border around it, where every frame leaves one.
             const QRect area = kind == ex::Kind::Sticker ? visibleArea(bytes, type, canvas) : QRect(QPoint(0, 0), canvas);
             const QSize size = area.width() > edge || area.height() > edge
                 ? area.size().scaled(edge, edge, Qt::KeepAspectRatio) : area.size();
             const AP::Result r = AP::make(bytes, QRectF(area), size.expandedTo(QSize(1, 1)), maxBytes);
+
             switch (r.error) {
             case AP::Error::None:          return { QString::fromLatin1(r.gif.toBase64()), {} };
             case AP::Error::TooLarge:      return { {}, tr("errorMsg.expressionTooLarge").arg(maxBytes / 1024) };
@@ -100,10 +105,12 @@ namespace {
 
         QImage image = ImagePrep::decode(bytes, type);
         if (image.isNull()) return { {}, tr("errorMsg.expressionUnreadable") };
+
         // A sticker without the empty border around it: what shows fills its box.
         if (kind == ex::Kind::Sticker) image = image.copy(visibleArea(image));
         if (image.width() > edge || image.height() > edge)
             image = image.scaled(edge, edge, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+
         QByteArray png;
         QBuffer buffer(&png);
         buffer.open(QIODevice::WriteOnly);
@@ -127,6 +134,7 @@ ExpressionsSection::ExpressionsSection(synapsys::session::ClientSession* session
     setObjectName("expressionsSection");
     // Rows on the card, not in boxes of their own.
     setStyleSheet(QStringLiteral("#expressionRow, #expressionRow QLabel { background: transparent; border: none; }"));
+
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(16);
@@ -142,28 +150,34 @@ ExpressionsSection::ExpressionsSection(synapsys::session::ClientSession* session
         auto* column = new QVBoxLayout(frame);
         column->setContentsMargins(18, 16, 18, 18);
         column->setSpacing(10);
+
         auto* head = new QHBoxLayout;
         auto* name = new QLabel(title, frame);
         QFont bold = name->font();
         bold.setBold(true);
         name->setFont(bold);
+
         count = new QLabel(frame);
         count->setObjectName("memberNote");
         add = new QPushButton(frame);
         add->setProperty("class", "secondary");
         add->setCursor(Qt::PointingHandCursor);
+
         head->addWidget(name);
         head->addSpacing(8);
         head->addWidget(count);
         head->addStretch(1);
         head->addWidget(add);
         column->addLayout(head);
+
         rows = new QVBoxLayout;
         rows->setSpacing(6);
         column->addLayout(rows);
         v->addWidget(frame);
+
         connect(add, &QPushButton::clicked, this, [this, kind] { upload(kind); });
     };
+
     card(tr("label.serverEmojiTitle"), emojiCount_, addEmoji_, emojiRows_, Kind::Emoji);
     card(tr("label.serverStickersTitle"), stickerCount_, addSticker_, stickerRows_, Kind::Sticker);
     addEmoji_->setText(tr("button.uploadEmoji"));
@@ -177,6 +191,7 @@ ExpressionsSection::ExpressionsSection(synapsys::session::ClientSession* session
 
     auto& catalog = ExpressionCatalog::instance();
     connect(&catalog, &ExpressionCatalog::changed, this, &ExpressionsSection::rebuild);
+
     // Pictures that were not here yet, once they are.
     connect(&catalog, &ExpressionCatalog::framesAdvanced, this, [this] { if (missingPicture_ && isVisible()) rebuild(); });
     if (session_) connect(session_, &synapsys::session::ClientSession::limitsChanged, this, &ExpressionsSection::rebuild);
@@ -198,6 +213,7 @@ void ExpressionsSection::rebuild() {
     auto& catalog = ExpressionCatalog::instance();
     missingPicture_ = false;
     int still = 0, animated = 0, stickers = 0;
+
     for (const auto& e : catalog.all()) {
         const bool sticker = e.kind == Kind::Sticker;
         if (sticker) ++stickers;
@@ -209,26 +225,31 @@ void ExpressionsSection::rebuild() {
         auto* h = new QHBoxLayout(row);
         h->setContentsMargins(0, 0, 0, 0);
         h->setSpacing(10);
+
         const int edge = sticker ? 64 : 32;
         auto* picture = new QLabel(row);
         picture->setFixedSize(edge, edge);
         picture->setAlignment(Qt::AlignCenter);
+
         // Still here: the first frame, so the page does not move.
         const QPixmap pm = catalog.picture(e.id, edge, devicePixelRatioF(), sticker);
         if (!pm.isNull()) picture->setPixmap(pm);
         else missingPicture_ = true;
+
         auto* text = new QLabel(row);
         text->setTextFormat(Qt::PlainText);
         const QString by = e.createdBy && uploader_ ? uploader_(e.createdBy) : QString();
         text->setText((sticker ? e.name : QLatin1Char(':') + e.name + QLatin1Char(':'))
                       + (e.animated ? QStringLiteral("  ·  ") + tr("label.animated") : QString())
                       + (by.isEmpty() ? QString() : QStringLiteral("\n") + tr("label.uploadedBy").arg(by)));
+
         auto* rename = new QPushButton(tr("button.rename"), row);
         auto* remove = new QPushButton(tr("button.remove"), row);
         for (QPushButton* b : { rename, remove }) {
             b->setProperty("class", "secondary");
             b->setCursor(Qt::PointingHandCursor);
         }
+
         h->addWidget(picture);
         h->addWidget(text, 1);
         h->addWidget(rename);
@@ -241,7 +262,11 @@ void ExpressionsSection::rebuild() {
             synapsys::ui::askForText(this, tr("label.renameExpressionTitle"), tr("label.expressionNameLabel"), name,
                                      [this, id](const QString& given) {
                 const QString wanted = given.trimmed();
-                if (!ex::isValidName(wanted)) { status_->setText(tr("errorMsg.expressionName")); return; }
+                if (!ex::isValidName(wanted)) {
+                    status_->setText(tr("errorMsg.expressionName"));
+                    return;
+                }
+
                 emit requestRename(id, wanted);
             });
         });
@@ -250,6 +275,7 @@ void ExpressionsSection::rebuild() {
                                        [this, id] { emit requestDelete(id); });
         });
     }
+
     for (QVBoxLayout* rows : { emojiRows_, stickerRows_ }) {
         if (rows->count() > 0) continue;
         auto* none = new QLabel(tr("label.noExpressions"), this);
@@ -270,11 +296,13 @@ void ExpressionsSection::upload(Kind kind) {
     const QString path = QFileDialog::getOpenFileName(this, kind == Kind::Emoji ? tr("button.uploadEmoji") : tr("button.uploadSticker"),
                                                       QString(), tr("label.pictureFiles") + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif)"));
     if (path.isEmpty()) return;
+
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly) || file.size() > synapsys::utils::AnimatedPicture::kMaxSourceBytes) {
         status_->setText(tr("errorMsg.expressionSourceTooLarge"));
         return;
     }
+
     const QByteArray bytes = file.readAll();
     status_->setText(tr("label.preparingExpression"));
 
@@ -285,13 +313,21 @@ void ExpressionsSection::upload(Kind kind) {
         const Prepared p = watcher->result();
         watcher->deleteLater();
         if (!self) return;
-        if (!p.error.isEmpty()) { status_->setText(p.error); return; }
+        if (!p.error.isEmpty()) {
+            status_->setText(p.error);
+            return;
+        }
+
         status_->clear();
         synapsys::ui::askForText(this, kind == Kind::Emoji ? tr("label.nameEmojiTitle") : tr("label.nameStickerTitle"),
                                  tr("label.expressionNameLabel"), suggestedName(path),
                                  [this, kind, base64 = p.base64](const QString& given) {
             const QString name = given.trimmed();
-            if (!ex::isValidName(name)) { status_->setText(tr("errorMsg.expressionName")); return; }
+            if (!ex::isValidName(name)) {
+                status_->setText(tr("errorMsg.expressionName"));
+                return;
+            }
+
             status_->setText(tr("label.uploadingExpression"));
             emit requestAdd(ex::kindName(kind), name, base64);
         });
@@ -307,6 +343,7 @@ void ExpressionsSection::onAnswer(const QString& op, const QJsonObject& answer) 
         else status_->setText(tr("label.expressionRemoved"));
         return;
     }
+
     const QString error = answer.value("error").toString();
     if (error == QLatin1String("NAME_TAKEN"))           status_->setText(tr("errorMsg.expressionNameTaken"));
     else if (error == QLatin1String("INVALID_NAME"))    status_->setText(tr("errorMsg.expressionName"));

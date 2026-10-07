@@ -37,6 +37,7 @@ void EmojiRail::setEntries(QVector<Entry> entries) {
 void EmojiRail::setCurrent(int index) {
     if (index == current_) return;
     current_ = index;
+
     if (index >= 0 && index < entries_.size()) {
         // Into sight, when they do not all fit.
         const QRect r = entryRect(index).translated(0, offset_);
@@ -70,14 +71,17 @@ void EmojiRail::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
     for (int i = 0; i < entries_.size(); ++i) {
         const QRect r = entryRect(i);
         if (r.bottom() < 0 || r.top() > height()) continue;
+
         if (i == current_ || i == hover_) {
             QPainterPath path;
             path.addRoundedRect(QRectF(r), 8, 8);
             painter.fillPath(path, themed(i == current_ ? "hover-surface" : "bg-elevated"));
         }
+
         const bool lit = i == current_ || i == hover_;
         const QRect icon(r.center().x() - kIcon / 2 + 1, r.center().y() - kIcon / 2 + 1, kIcon, kIcon);
         if (!entries_.at(i).svg.isEmpty()) {
@@ -96,9 +100,11 @@ QPixmap EmojiRail::tinted(const QString& svg, int edge, const QColor& colour) co
     const qreal ratio = devicePixelRatioF();
     const QString key = svg + QLatin1Char('|') + colour.name(QColor::HexArgb) + QLatin1Char('|') + QString::number(ratio);
     if (const auto it = tinted_.constFind(key); it != tinted_.constEnd()) return *it;
+
     QPixmap pm(QSize(edge, edge) * ratio);
     pm.setDevicePixelRatio(ratio);
     pm.fill(Qt::transparent);
+
     QSvgRenderer renderer(svg);
     if (renderer.isValid()) {
         QPainter p(&pm);
@@ -108,6 +114,7 @@ QPixmap EmojiRail::tinted(const QString& svg, int edge, const QColor& colour) co
         p.setCompositionMode(QPainter::CompositionMode_SourceIn);
         p.fillRect(QRectF(0, 0, edge, edge), colour);
     }
+
     tinted_.insert(key, pm);
     return pm;
 }
@@ -115,6 +122,7 @@ QPixmap EmojiRail::tinted(const QString& svg, int edge, const QColor& colour) co
 void EmojiRail::mouseMoveEvent(QMouseEvent* event) {
     const int at = entryAt(event->position().toPoint());
     if (at == hover_) return;
+
     hover_ = at;
     setCursor(at >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
     update();
@@ -135,6 +143,7 @@ void EmojiRail::leaveEvent(QEvent* event) {
 void EmojiRail::wheelEvent(QWheelEvent* event) {
     const int max = maxOffset();
     if (max == 0) { event->ignore(); return; }
+
     offset_ = std::clamp(offset_ - event->angleDelta().y() / 3, 0, max);
     hover_ = entryAt(event->position().toPoint());
     update();

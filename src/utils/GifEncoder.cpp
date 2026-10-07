@@ -37,22 +37,29 @@ namespace {
                 lo[c] = std::min(lo[c], v);
                 hi[c] = std::max(hi[c], v);
             }
+
         box.widest = 0;
         box.range = hi[0] - lo[0];
         for (int c = 1; c < 3; ++c)
-            if (hi[c] - lo[c] > box.range) { box.range = hi[c] - lo[c]; box.widest = c; }
+            if (hi[c] - lo[c] > box.range) {
+                box.range = hi[c] - lo[c];
+                box.widest = c;
+            }
     }
 
     /** @brief Median cut over the pixels, weighted by how often each colour appears. */
     std::vector<QRgb> cutPalette(std::vector<QRgb> colours, int size) {
         std::vector<QRgb> palette;
         if (colours.empty()) return palette;
+
         std::vector<Box> boxes{ Box{ 0, int(colours.size()), 0, 0 } };
         measure(boxes[0], colours);
+
         while (int(boxes.size()) < size) {
             auto pick = std::max_element(boxes.begin(), boxes.end(),
                                          [](const Box& a, const Box& b) { return a.range < b.range; });
             if (pick->range == 0 || pick->end - pick->begin < 2) break;
+
             Box box = *pick;
             const int c = box.widest;
             const int mid = box.begin + (box.end - box.begin) / 2;
@@ -64,10 +71,15 @@ namespace {
             *pick = left;
             boxes.push_back(right);
         }
+
         for (const Box& box : boxes) {
             qint64 r = 0, g = 0, b = 0;
             const qint64 n = box.end - box.begin;
-            for (int i = box.begin; i < box.end; ++i) { r += qRed(colours[i]); g += qGreen(colours[i]); b += qBlue(colours[i]); }
+            for (int i = box.begin; i < box.end; ++i) {
+                r += qRed(colours[i]);
+                g += qGreen(colours[i]);
+                b += qBlue(colours[i]);
+            }
             palette.push_back(qRgb(int(r / n), int(g / n), int(b / n)));
         }
         return palette;
@@ -78,7 +90,11 @@ namespace {
         for (int i = 0; i < int(palette.size()); ++i) {
             const int dr = qRed(c) - qRed(palette[i]), dg = qGreen(c) - qGreen(palette[i]), db = qBlue(c) - qBlue(palette[i]);
             const int d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-            if (d < bestDistance) { bestDistance = d; best = i; if (d == 0) break; }
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = i;
+                if (d == 0) break;
+            }
         }
         return best;
     }
@@ -92,7 +108,11 @@ namespace {
         void write(int code, int bits) {
             acc_ |= quint32(code) << count_;
             count_ += bits;
-            while (count_ >= 8) { byte(char(acc_ & 0xFF)); acc_ >>= 8; count_ -= 8; }
+            while (count_ >= 8) {
+                byte(char(acc_ & 0xFF));
+                acc_ >>= 8;
+                count_ -= 8;
+            }
         }
         void finish() {
             if (count_ > 0) byte(char(acc_ & 0xFF));
@@ -120,8 +140,13 @@ namespace {
         int next = end + 1, width = minCodeSize + 1;
         std::unordered_map<quint32, int> table;
         table.reserve(4096);
+
         bits.write(clear, width);
-        if (indices.empty()) { bits.write(end, width); bits.finish(); return; }
+        if (indices.empty()) {
+            bits.write(end, width);
+            bits.finish();
+            return;
+        }
 
         int prefix = indices[0];
         for (size_t i = 1; i < indices.size(); ++i) {
@@ -129,6 +154,7 @@ namespace {
             const quint32 key = (quint32(prefix) << 8) | quint32(k);
             const auto found = table.find(key);
             if (found != table.end()) { prefix = found->second; continue; }
+
             bits.write(prefix, width);
             if (next < 4096) {
                 table.emplace(key, next);
@@ -143,6 +169,7 @@ namespace {
             }
             prefix = k;
         }
+
         bits.write(prefix, width);
         bits.write(end, width);
         bits.finish();
@@ -160,11 +187,16 @@ QByteArray encode(const QVector<Frame>& frames, int maxColours, int loopCount) {
     bool seeThrough = false;
     for (const Frame& f : frames) {
         if (f.image.size() != size) return {};
+
         QImage img = f.image.convertToFormat(QImage::Format_ARGB32);
         if (!seeThrough && img.hasAlphaChannel()) {
             for (int y = 0; y < img.height() && !seeThrough; ++y) {
                 const QRgb* row = reinterpret_cast<const QRgb*>(img.constScanLine(y));
-                for (int x = 0; x < img.width(); ++x) if (qAlpha(row[x]) < kOpaque) { seeThrough = true; break; }
+                for (int x = 0; x < img.width(); ++x)
+                    if (qAlpha(row[x]) < kOpaque) {
+                        seeThrough = true;
+                        break;
+                    }
             }
         }
         images.append(img);
@@ -176,6 +208,7 @@ QByteArray encode(const QVector<Frame>& frames, int maxColours, int loopCount) {
     out.append('\0');            // no global colour table: every frame has its own
     out.append('\0');
     out.append('\0');
+
     if (images.size() > 1) {
         out.append("\x21\xFF\x0BNETSCAPE2.0\x03\x01", 16);
         put16(out, std::clamp(loopCount, 0, 65535));
@@ -209,6 +242,7 @@ QByteArray encode(const QVector<Frame>& frames, int maxColours, int loopCount) {
             if (seeThrough) return qAlpha(c) < kOpaque;
             return prev && reinterpret_cast<const QRgb*>(prev->constScanLine(y))[x] == c;
         };
+
         bool anySkipped = false;
         for (int y = area.top(); y <= area.bottom(); ++y) {
             const QRgb* row = reinterpret_cast<const QRgb*>(img.constScanLine(y));
@@ -217,6 +251,7 @@ QByteArray encode(const QVector<Frame>& frames, int maxColours, int loopCount) {
                 colours.push_back(row[x] | 0xFF000000u);
             }
         }
+
         // A see-through picture marks every frame's index, so that disposing
         // of a frame clears to nothing rather than to a background colour
         // there is no table for.
@@ -233,10 +268,14 @@ QByteArray encode(const QVector<Frame>& frames, int maxColours, int loopCount) {
         indices.reserve(size_t(area.width()) * area.height());
         QHash<QRgb, quint8> mapped;
         const std::vector<QRgb> opaque(palette.begin(), palette.begin() + (transparent ? transparentIndex : int(palette.size())));
+
         for (int y = area.top(); y <= area.bottom(); ++y) {
             const QRgb* row = reinterpret_cast<const QRgb*>(img.constScanLine(y));
             for (int x = area.left(); x <= area.right(); ++x) {
-                if (transparent && skipped(x, y, row[x])) { indices.push_back(quint8(transparentIndex)); continue; }
+                if (transparent && skipped(x, y, row[x])) {
+                    indices.push_back(quint8(transparentIndex));
+                    continue;
+                }
                 const QRgb c = row[x] | 0xFF000000u;
                 auto it = mapped.constFind(c);
                 if (it == mapped.constEnd()) it = mapped.insert(c, quint8(nearest(opaque, c)));
@@ -259,12 +298,14 @@ QByteArray encode(const QVector<Frame>& frames, int maxColours, int loopCount) {
         put16(out, area.width());
         put16(out, area.height());
         out.append(char(0x80 | (tableBits - 1)));
+
         for (int p = 0; p < (1 << tableBits); ++p) {
             const QRgb c = p < int(palette.size()) ? palette[p] : 0;
             out.append(char(qRed(c)));
             out.append(char(qGreen(c)));
             out.append(char(qBlue(c)));
         }
+
         lzw(out, indices, std::max(2, tableBits));
     }
 

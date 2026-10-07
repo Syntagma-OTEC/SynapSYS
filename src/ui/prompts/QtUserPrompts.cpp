@@ -37,14 +37,18 @@ int QtUserPrompts::ask(QDialog* box, const std::function<void(QObject*)>& wire) 
         delete box;
         return 0;
     }
+
     int answer = 0;
     QEventLoop loop;
+
     // Read here, while the box is still there; it goes with its overlay.
     QObject::connect(box, &QDialog::finished, &loop, [&answer](int result) { answer = result; });
     if (wire) wire(&loop);
+
     Overlay* overlay = Overlay::open(box, parent(), promptOptions());
     QObject::connect(overlay, &Overlay::closed, &loop, &QEventLoop::quit);
     QObject::connect(overlay, &QObject::destroyed, &loop, &QEventLoop::quit);
+
     // A question waits for someone; the window says so if it is not in front.
     QApplication::alert(parent()->window());
     loop.exec(QEventLoop::DialogExec);
@@ -131,6 +135,7 @@ bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName) {
 
     QPushButton* acceptBtn = box->addButton(tr("label.accept"), QMessageBox::AcceptRole);
     box->addButton(tr("label.reject"), QMessageBox::RejectRole);
+
     bool accepted = false;
     // The wait is the context, not the box: the box can outlive this call by
     // an event or two, and a click then must not write to a frame long gone.

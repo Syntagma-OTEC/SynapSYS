@@ -92,8 +92,10 @@ namespace {
         void paintEvent(QPaintEvent*) override {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing, true);
+
             // A kind that cannot be made here, greyed.
             if (!isEnabled()) p.setOpacity(0.45);
+
             const bool on = isChecked();
             const QRectF frame = QRectF(rect()).adjusted(1, 1, -1, -1);
             QPainterPath path;
@@ -101,6 +103,7 @@ namespace {
             QColor fill = on ? themed("accent") : themed("bg-elevated");
             if (on) fill.setAlpha(60);
             p.fillPath(path, fill);
+
             p.setPen(QPen(on ? themed("accent") : (underMouse() ? themed("border-hover") : themed("border")), on ? 2 : 1));
             p.drawPath(path);
 
@@ -108,13 +111,16 @@ namespace {
             const QColor muted = themed("text-muted");
             p.drawPixmap(QRect(12, 12, kGlyph, kGlyph),
                          ChannelItemDelegate::typeGlyph(type_, kGlyph, on ? bright : muted, devicePixelRatioF()));
+
             const int x = 12 + kGlyph + 10;
             const int w = width() - x - 10;
+
             const QFont title = titleFont();
             p.setFont(title);
             p.setPen(bright);
             const QFontMetrics tm(title);
             p.drawText(QRect(x, 10, w, tm.height()), Qt::AlignLeft | Qt::AlignVCenter, tm.elidedText(text(), Qt::ElideRight, w));
+
             p.setFont(smallFont());
             p.setPen(muted);
             p.drawText(QRect(x, 10 + tm.height() + 2, w, height() - tm.height() - 14),
@@ -157,14 +163,17 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
     // Its own heading, as the board has it: the title large, where it goes under it.
     auto* heading = new QVBoxLayout;
     heading->setSpacing(4);
+
     auto* title = new QLabel(windowTitle(), this);
     title->setObjectName(QStringLiteral("createChannelTitle"));
     title->setTextFormat(Qt::PlainText);
     heading->addWidget(title);
+
     auto* where = new QLabel(tr("label.inCategory").arg(categoryName), this);
     where->setObjectName(QStringLiteral("createChannelWhere"));
     where->setTextFormat(Qt::PlainText);
     heading->addWidget(where);
+
     root->addLayout(heading);
     root->addSpacing(6);
 
@@ -176,20 +185,24 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
     grid->setSpacing(8);
     types_ = new QButtonGroup(this);
     types_->setExclusive(true);
+
     int n = 0;
     for (ChannelType t : synapsys::model::allChannelTypes()) {
         if (!synapsys::model::canCreateChannelType(t)) continue;
+
         auto* card = new TypeCard(t, this);
         types_->addButton(card, static_cast<int>(t));
         grid->addWidget(card, n / 3, n % 3);
         ++n;
     }
+
     types_->button(static_cast<int>(ChannelType::Text))->setChecked(true);
     root->addLayout(grid);
 
     auto* nameLabel = sectionLabel(tr("label.channelName"), this);
     root->addSpacing(6);
     root->addWidget(nameLabel);
+
     name_ = new QLineEdit(this);
     name_->setMaxLength(kMaxName);
     name_->setPlaceholderText(tr("placeholder.channelName"));
@@ -200,9 +213,11 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
     create_ = buttons->addButton(tr("button.createChannel"), QDialogButtonBox::AcceptRole);
     create_->setDefault(true);
     create_->setEnabled(false);
+
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(name_, &QLineEdit::textChanged, this, [this] { create_->setEnabled(!name().isEmpty()); });
+
     root->addSpacing(6);
     root->addWidget(buttons);
 
@@ -220,6 +235,7 @@ QString CreateChannelDialog::name() const {
 void CreateChannelDialog::setTypeUnavailable(ChannelType type, const QString& why) {
     QAbstractButton* card = types_->button(static_cast<int>(type));
     if (!card) return;
+
     if (card->isChecked()) types_->button(static_cast<int>(ChannelType::Text))->setChecked(true);
     card->setEnabled(false);
     card->setToolTip(why);

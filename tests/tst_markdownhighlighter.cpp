@@ -15,6 +15,7 @@ class TestMarkdownHighlighter : public QObject {
     QTextCharFormat at(int line, int pos) const {
         const QTextBlock b = doc_.findBlockByNumber(line);
         QTextCharFormat f;
+
         for (const auto& r : b.layout()->formats())
             if (pos >= r.start && pos < r.start + r.length) f.merge(r.format);
         return f;
@@ -34,6 +35,7 @@ private slots:
         QFont f;
         f.setPointSize(11);
         doc_.setDefaultFont(f);
+
         hl_ = new MarkdownHighlighter(&doc_);
         hl_->setColours(Qt::white, Qt::red, true);
         hl_->setMentionNames([] { return QStringList{ QStringLiteral("alice") }; });
@@ -41,6 +43,7 @@ private slots:
 
     void boldShowsBoldWithItsMarkersDimmed() {
         type(QStringLiteral("**bold** plain"));
+
         QCOMPARE(at(0, 3).fontWeight(), int(QFont::Bold));
         QVERIFY(faded(0, 0));
         QVERIFY(faded(0, 7));
@@ -51,6 +54,7 @@ private slots:
 
     void italicStrikeAndSpoiler() {
         type(QStringLiteral("*it* ~~gone~~ ||hush|| 2*3*4"));
+
         QVERIFY(at(0, 1).fontItalic());
         QVERIFY(at(0, 8).fontStrikeOut());
         QVERIFY(at(0, 17).background().style() != Qt::NoBrush);
@@ -59,11 +63,13 @@ private slots:
 
     void nothingInsideCodeIsMarkdown() {
         type(QStringLiteral("`**x**` and\n```\n**y** @alice\n```\nafter **z**"));
+
         QVERIFY(at(0, 3).fontFixedPitch());
         QVERIFY(at(0, 3).fontWeight() != QFont::Bold);
         QVERIFY(at(2, 2).fontFixedPitch());
         QVERIFY(at(2, 2).fontWeight() != QFont::Bold);
         QCOMPARE(at(4, 8).fontWeight(), int(QFont::Bold));
+
         // A roster name inside a code block is code, not a mention.
         QVERIFY(at(2, 8).fontFixedPitch());
         QCOMPARE(at(2, 8).fontWeight(), at(2, 2).fontWeight());
@@ -71,6 +77,7 @@ private slots:
 
     void headingsAreBoldAndLarger() {
         type(QStringLiteral("# Title"));
+
         QCOMPARE(at(0, 3).fontWeight(), int(QFont::Bold));
         QVERIFY(at(0, 3).fontPointSize() > 11);
         QVERIFY(faded(0, 0));
@@ -84,6 +91,7 @@ private slots:
 
     void linksAndDoneTasks() {
         type(QStringLiteral("[text](https://x.example) https://y.example\n- [x] done\n- [ ] open"));
+
         QVERIFY(at(0, 2).fontUnderline());
         QVERIFY(faded(0, 10));
         QVERIFY(at(0, 30).fontUnderline());

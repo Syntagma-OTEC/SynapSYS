@@ -23,8 +23,10 @@ class TestFileCrypto : public QObject {
         QBuffer in;
         in.setData(plain);
         in.open(QIODevice::ReadOnly);
+
         QBuffer out;
         out.open(QIODevice::WriteOnly);
+
         if (!FileCrypto::seal(in, plain.size(), out, key)) return {};
         return out.data();
     }
@@ -33,8 +35,10 @@ class TestFileCrypto : public QObject {
         QBuffer in;
         in.setData(blob);
         in.open(QIODevice::ReadOnly);
+
         QBuffer out;
         out.open(QIODevice::WriteOnly);
+
         const bool ok = FileCrypto::open(in, out, key);
         *plain = out.data();
         return ok;
@@ -66,6 +70,7 @@ private slots:
     void onlySizesSealCanMakeAreAccepted() {
         QCOMPARE(FileCrypto::plainSize(0), qint64(-1));
         QCOMPARE(FileCrypto::plainSize(FileCrypto::kPrefixBytes + FileCrypto::kTagBytes - 1), qint64(-1));
+
         // A full segment and then an empty one: seal() never ends like that.
         const qint64 fullThenEmpty = FileCrypto::kPrefixBytes + FileCrypto::kSegmentBytes + 2 * FileCrypto::kTagBytes;
         QCOMPARE(FileCrypto::plainSize(fullThenEmpty), qint64(-1));
@@ -79,10 +84,12 @@ private slots:
 
     void filesRoundTrip() {
         QFETCH(int, size);
+
         const QByteArray key = FileCrypto::newKey();
         const QByteArray plain = randomBytes(size);
         const QByteArray blob = sealBytes(plain, key);
         QCOMPARE(blob.size(), FileCrypto::sealedSize(size));
+
         QByteArray back;
         QVERIFY(openBytes(blob, key, &back));
         QCOMPARE(back, plain);
@@ -113,6 +120,7 @@ private slots:
         const QByteArray blob = sealBytes(randomBytes(3 * FileCrypto::kSegmentBytes), key);
         const QByteArray twoSegments = blob.left(FileCrypto::kPrefixBytes + 2 * (FileCrypto::kSegmentBytes + FileCrypto::kTagBytes));
         QCOMPARE(FileCrypto::plainSize(twoSegments.size()), qint64(2) * FileCrypto::kSegmentBytes);
+
         QByteArray back;
         QVERIFY(!openBytes(twoSegments, key, &back));
     }
@@ -121,11 +129,13 @@ private slots:
         const QByteArray key = FileCrypto::newKey();
         const QByteArray blob = sealBytes(randomBytes(3 * FileCrypto::kSegmentBytes), key);
         const int seg = FileCrypto::kSegmentBytes + FileCrypto::kTagBytes;
+
         QByteArray swapped = blob.left(FileCrypto::kPrefixBytes);
         swapped += blob.mid(FileCrypto::kPrefixBytes + seg, seg);
         swapped += blob.mid(FileCrypto::kPrefixBytes, seg);
         swapped += blob.mid(FileCrypto::kPrefixBytes + 2 * seg);
         QCOMPARE(swapped.size(), blob.size());
+
         QByteArray back;
         QVERIFY(!openBytes(swapped, key, &back));
     }
@@ -133,6 +143,7 @@ private slots:
     void theReaderReadsAnywhere() {
         const QByteArray key = FileCrypto::newKey();
         const QByteArray plain = randomBytes(4 * FileCrypto::kSegmentBytes + 1234);
+
         QTemporaryFile tmp;
         SealedFileReader reader(writeTemp(tmp, sealBytes(plain, key)), key);
         QVERIFY(reader.open(QIODevice::ReadOnly));
@@ -147,6 +158,7 @@ private slots:
             QVERIFY(reader.seek(at));
             QCOMPARE(reader.read(n), plain.mid(at, n));
         }
+
         QVERIFY(reader.seek(0));
         QCOMPARE(reader.readAll(), plain);
         QVERIFY(reader.atEnd());
@@ -166,6 +178,7 @@ private slots:
         // Damage in the middle is found when it is read, and nothing of that segment comes out.
         QByteArray altered = blob;
         altered[FileCrypto::kPrefixBytes + FileCrypto::kSegmentBytes + FileCrypto::kTagBytes + 5] ^= 0x40;
+
         QTemporaryFile damaged;
         SealedFileReader reader(writeTemp(damaged, altered), key);
         QVERIFY(reader.open(QIODevice::ReadOnly));

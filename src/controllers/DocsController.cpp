@@ -207,10 +207,12 @@ void DocsController::connectSignals() {
         connect(pageView, &DocsPageView::fileActivated, this, [this](const utils::MessageMarkup::FileAttachment& file) {
             SaveAttachment::ask(page_->window(), file, false);
         });
+
         UiMessageModel* names = uiController_->getMessageModel();
         pageView->setNames([names](quint64 id) { return names->nameForUserId(id); },
                            [names](quint64 id) { return names->nameForChannelId(id); });
     };
+
     wirePage(view->page());
     wirePage(view->editor()->preview());
     connect(view->page(), &DocsPageView::headingsChanged, this, [this] { if (docsOpen()) fillPanel(); });

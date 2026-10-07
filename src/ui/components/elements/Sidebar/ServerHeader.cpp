@@ -24,9 +24,11 @@ int ServerHeader::lineHeight() {
 ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
     setObjectName("serverHeader");
     setAttribute(Qt::WA_StyledBackground, true);
+
     // Framed like the lists below it, so a wallpaper shows through it the same way.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+
     // The icon decodes off the paint thread; it shows once it lands.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
 
@@ -34,9 +36,11 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
     settings_->setObjectName("serverHeaderSettings");
     settings_->hide();
     connect(settings_, &QToolButton::clicked, this, &ServerHeader::settingsRequested);
+
     disconnect_ = new PanelButton(QStringLiteral(":/icons/assets/disconnect.svg"), QStringLiteral("danger"), this);
     disconnect_->setObjectName("serverHeaderDisconnect");
     connect(disconnect_, &QToolButton::clicked, this, &ServerHeader::disconnectRequested);
+
     retranslate();
 }
 
@@ -50,8 +54,10 @@ void ServerHeader::setServer(const QString& name, const QString& iconBase64) {
 void ServerHeader::setMessage(const QString& message) {
     const QString shown = message.simplified();
     if (shown == message_) return;
+
     const bool tallBefore = !message_.isEmpty();
     message_ = shown;
+
     // The whole of it where one line cannot hold it.
     setToolTip(synapsys::ui::plainToolTip(message_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + message_));
     if (tallBefore != !message_.isEmpty()) {
@@ -85,6 +91,7 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     const bool tall = !message_.isEmpty();
     const int icon = tall ? kTallIcon : kIcon;
     const QRect iconRect(kPad, (height() - icon) / 2, icon, icon);
+
     // The same round picture, or initial on a colour, as a member gets.
     p.drawPixmap(iconRect, MemberItemDelegate::avatarFor(name_, icon_, icon, QColor(), QColor()));
 
@@ -96,11 +103,13 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     const int textW = std::max(0, right - textX);
     p.setFont(nameFont);
     p.setPen(palette().text().color());
+
     if (!tall) {
         p.drawText(QRect(textX, 0, textW, height()), Qt::AlignLeft | Qt::AlignVCenter,
                    fm.elidedText(name_, Qt::ElideRight, textW));
         return;
     }
+
     // The name over the message, the pair centred together.
     QFont messageFont = font();
     messageFont.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.5));
@@ -109,6 +118,7 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     const int top = (height() - fm.height() - gap - mfm.height()) / 2;
     p.drawText(QRect(textX, top, textW, fm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                fm.elidedText(name_, Qt::ElideRight, textW));
+
     QColor muted = palette().text().color();
     muted.setAlpha(165);
     p.setFont(messageFont);

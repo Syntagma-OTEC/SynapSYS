@@ -52,6 +52,7 @@ void ChatPage::buildMiddle() {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
     }
+
     placeholder_ = new ChannelPlaceholder(this);
     rulesView_ = new RulesView(this);
     forumView_ = new ForumView(this);
@@ -85,6 +86,7 @@ void ChatPage::showMessages() {
 
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     using synapsys::model::ChannelType;
+
     // An announcements channel is read here and written in from "New post": no composer.
     // A forum lists its posts; one opened shows its replies there instead.
     if (type == ChannelType::Forum) {
@@ -92,11 +94,13 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
                                                                        : static_cast<QWidget*>(forumView_));
         return;
     }
+
     // A media channel's items are messages, shown as its gallery instead.
     if (type == ChannelType::Media) {
         middlePages_->setCurrentWidget(mediaView_);
         return;
     }
+
     if (synapsys::model::holdsMessages(type)) {
         showMessages();
         if (type == ChannelType::Announcements) {
@@ -105,11 +109,13 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
         }
         return;
     }
+
     if (type == ChannelType::Rules) { middlePages_->setCurrentWidget(rulesView_); return; }
     if (type == ChannelType::Docs) { middlePages_->setCurrentWidget(docsView_); return; }
     if (type == ChannelType::List) { middlePages_->setCurrentWidget(listView_); return; }
     if (type == ChannelType::Calendar) { middlePages_->setCurrentWidget(calendarView_); return; }
     if (type == ChannelType::Scheduling) { middlePages_->setCurrentWidget(schedulingView_); return; }
+
     placeholder_->setType(type);
     middlePages_->setCurrentWidget(placeholder_);
 }
@@ -135,13 +141,17 @@ void ChatPage::buildSearch() {
     // Fixed across: as wide as the list asks. Anything that may grow passes
     // on the search field's wish to, and the column would take half the window.
     rightPages_->setSizePolicy(QSizePolicy::Fixed, ui_->usrTreeView->sizePolicy().verticalPolicy());
+
     const int at = ui_->chatRightLayout->indexOf(ui_->usrTreeView);
     ui_->chatRightLayout->removeWidget(ui_->usrTreeView);
+
     searchPanel_ = new SearchPanel(rightPages_);
     searchPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
     // Asks for no width either: the column is made wider while it shows.
     threadPanel_ = new ThreadPanel(rightPages_);
     threadPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
     rightPages_->addWidget(ui_->usrTreeView);
     rightPages_->addWidget(searchPanel_);
     rightPages_->addWidget(threadPanel_);
@@ -157,6 +167,7 @@ void ChatPage::showRight(QWidget* page) {
         rightPages_->setMinimumWidth(0);
         rightPages_->setMaximumWidth(QWIDGETSIZE_MAX);
     }
+
     rightPages_->setCurrentWidget(page);
 }
 
@@ -168,6 +179,7 @@ void ChatPage::showSearch(bool shown) {
 
 void ChatPage::showThread(bool shown) {
     threadShown_ = shown;
+
     // In the middle: in place of the forum's list, the side panel staying beside it.
     if (threadInMiddle_) {
         // Closed, the list comes back only if the thread was what showed: not over another channel opened since.
@@ -175,6 +187,7 @@ void ChatPage::showThread(bool shown) {
         else if (middlePages_->currentWidget() == threadPanel_) middlePages_->setCurrentWidget(forumView_);
         return;
     }
+
     // Opened, it comes over the search; closed, the search stays if it is up.
     if (shown) showRight(threadPanel_);
     else if (!isSearchShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
@@ -183,6 +196,7 @@ void ChatPage::showThread(bool shown) {
 void ChatPage::setThreadInMiddle(bool middle) {
     if (middle == threadInMiddle_) return;
     threadInMiddle_ = middle;
+
     // The same panel, moved: its list, its composer and all that is bound to them go with it.
     if (middle) {
         if (rightPages_->currentWidget() == threadPanel_) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
@@ -193,6 +207,7 @@ void ChatPage::setThreadInMiddle(bool middle) {
         middlePages_->removeWidget(threadPanel_);
         rightPages_->addWidget(threadPanel_);
     }
+
     threadPanel_->setHeaderVisible(!middle);
 }
 
@@ -220,11 +235,14 @@ void ChatPage::buildControls() {
     card->setObjectName(QStringLiteral("chatControls"));
     card->setAttribute(Qt::WA_StyledBackground, true);
     card->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     // As wide as the members list under it, never wider.
     card->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+
     controlsRow_ = new QHBoxLayout(card);
     controlsRow_->setContentsMargins(8, 0, 8, 0);
     controlsRow_->setSpacing(4);
+
     // Aligned, not pushed by a stretch: a stretch makes the card expand, and
     // the members column with it.
     controlsRow_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -235,6 +253,7 @@ void ChatPage::buildControls() {
     pinsButton_->setEnabled(false);
     threadsButton_ = addControl(QStringLiteral(":/icons/assets/thread.svg"), QStringLiteral("threadsButton"));
     threadsButton_->setEnabled(false);
+
     retranslateControls();
     ui_->chatRightLayout->insertWidget(0, card);
 }
@@ -267,10 +286,12 @@ void ChatPage::buildSidebar() {
 
     serverHeader_ = new ServerHeader(this);
     sidebarSwitch_ = new SidebarSwitch(this);
+
     sidebarPages_ = new QStackedWidget(this);
     sidebarPages_->setObjectName("sidebarPages");
     sidebarPages_->addWidget(ui_->channelTree);
     sidebarPages_->addWidget(ui_->dmConversationsView);
+
     selfPanel_ = new SelfPanel(this);
 
     // As wide as the channel tree always was.
@@ -279,6 +300,7 @@ void ChatPage::buildSidebar() {
         w->setMaximumWidth(width);
         w->setSizePolicy(QSizePolicy::Fixed, w->sizePolicy().verticalPolicy());
     }
+
     sidebarPages_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     ui_->dmConversationsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
 
@@ -291,6 +313,7 @@ void ChatPage::buildSidebar() {
         sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages
             ? static_cast<QWidget*>(ui_->dmConversationsView) : static_cast<QWidget*>(ui_->channelTree));
     });
+
     connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);
 }
 

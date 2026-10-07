@@ -68,6 +68,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
         // Played in the preview as it is everywhere else.
         if (!decoded.isNull() && PictureMovie::playable(bytes)) avatarGif_ = bytes;
     }
+
     preparing_ = new BusyOverlay(this);
 
     connect(ui->changePicButton, &QPushButton::clicked,
@@ -90,6 +91,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     };
     profileSaved_  = savedNote(ui->profileActions);
     passwordSaved_ = savedNote(ui->passwordActions);
+
     savedTimer_ = new QTimer(this);
     savedTimer_->setSingleShot(true);
     savedTimer_->setInterval(4000);
@@ -123,6 +125,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     displaySection_  = addSection(displayContent_, tr("label.tabDisplay"));
     chatSection_     = addSection(chatContent_, tr("label.tabChat"));
     aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"));
+
     addSeparator();
     disconnectButton_ = addAction(tr("button.navDisconnect"));
     connect(disconnectButton_, &QPushButton::clicked, this, &UserSettingsPage::disconnectRequested);
@@ -136,12 +139,14 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
 
 void UserSettingsPage::retranslate() {
     ui->retranslateUi(form_);
+
     changeBannerButton_->setText(tr("label.changeBannerButton"));
     removeBannerButton_->setText(tr("label.removeBannerButton"));
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioCounter_->setText(tr("label.bioCounter").arg(bioEdit_->toPlainText().size()).arg(User::kBioMaxLength));
     statusLabel_->setText(tr("label.customStatus"));
     statusEdit_->setPlaceholderText(tr("placeholder.customStatus"));
+
     setHeadingText(userHeading_, tr("label.navUserSettings"));
     setHeadingText(appHeading_, tr("label.navAppSettings"));
     setSectionTitle(profileSection_, tr("label.tabProfile"));
@@ -149,12 +154,15 @@ void UserSettingsPage::retranslate() {
     setSectionTitle(displaySection_, tr("label.tabDisplay"));
     setSectionTitle(chatSection_, tr("label.tabChat"));
     setSectionTitle(aboutSection_, tr("label.tabAbout"));
+
     refreshAboutText();
     disconnectButton_->setText(tr("button.navDisconnect"));
+
     appearanceGroup_->setTitle(tr("label.groupAppearance"));
     dateTimeGroup_->setTitle(tr("label.groupDateTime"));
     themeLabel_->setText(tr("label.themeLabel"));
     languageLabel_->setText(tr("label.languageLabel"));
+
     wallpaperGroup_->setTitle(tr("label.groupWallpaper"));
     wallpaperChoose_->setText(tr("label.chooseWallpaperButton"));
     wallpaperRemove_->setText(tr("label.removeWallpaperButton"));
@@ -162,20 +170,24 @@ void UserSettingsPage::retranslate() {
     blurLabel_->setText(tr("label.wallpaperBlur"));
     wallpaperNote_->setText(tr("label.wallpaperNote"));
     refreshWallpaperControls();
+
     dateLabel_->setText(tr("label.dateFormat"));
     timeLabel_->setText(tr("label.timeFormat"));
     timeBox_->setItemText(0, tr("label.time24h"));
     timeBox_->setItemText(1, tr("label.time12h"));
     displayNote_->setText(tr("label.displayDeviceOnly"));
+
     notifyGroup_->setTitle(tr("label.groupNotifications"));
     notifyEnabled_->setText(tr("label.notifyEnabled"));
     notifyEveryone_->setText(tr("label.notifyEveryone"));
     notifyDms_->setText(tr("label.notifyDirectMessages"));
     notifyText_->setText(tr("label.notifyShowText"));
     notifyNote_->setText(tr("label.notifyNote"));
+
     previewGroup_->setTitle(tr("label.groupLinkPreviews"));
     previewEnabled_->setText(tr("label.linkPreviewsEnabled"));
     previewNote_->setText(tr("label.linkPreviewsNote"));
+
     refreshDisplayPreview();
     refreshDeleteAccountGroup();
     ui->usernameLineEdit->setPlaceholderText(currentUser.username());
@@ -200,6 +212,7 @@ void UserSettingsPage::seedPreview() {
     info.roles        = currentUser.roles();
     info.createdAt    = currentUser.createdAt();
     info.mark         = PresenceAvatar::Mark::Online;
+
     preview_->setActionsEnabled(false);
     preview_->setInfo(info);
 }
@@ -261,13 +274,16 @@ void UserSettingsPage::addMemberCardRows() {
     bioEdit_ = new QPlainTextEdit(this);
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioEdit_->setFixedHeight(72);
+
     // Fixed, not the text edit's own Expanding: an edit that may not grow
     // would otherwise still claim the page's spare height for its box, and
     // hand it to the counter underneath.
     bioEdit_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     bioEdit_->setPlainText(currentUser.bio());
+
     bioCounter_ = new QLabel(this);
     bioCounter_->setObjectName("memberNote");
+
     ui->bioLayout->addWidget(bioEdit_);
     ui->bioLayout->addWidget(bioCounter_, 0, Qt::AlignRight);
 
@@ -296,6 +312,7 @@ void UserSettingsPage::updateBannerPreview() {
         info.bannerHash.clear();
         preview_->setInfo(info);
     }
+
     preview_->setBannerOverride(banner_, bannerGif_);
     removeBannerButton_->setEnabled(!banner_.isNull());
 }
@@ -316,16 +333,19 @@ void UserSettingsPage::choosePicture(bool banner) {
         showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
+
     if (file.size() > AP::kMaxSourceBytes) {
         showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.pictureFileTooLarge"));
         return;
     }
+
     const QByteArray bytes = file.readAll();
     QPixmap selected;
     if (!selected.loadFromData(bytes)) {
         showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
+
     const bool animated = AP::isAnimation(bytes);
 
     // Cropped on the first frame; an animation then has every frame cropped the same.
@@ -336,15 +356,18 @@ void UserSettingsPage::choosePicture(bool banner) {
             setPicture(banner, still, QByteArray());
             return;
         }
+
         const QRectF area = crop->sourceRect();
         const QSize size = banner ? QSize(kBannerWidth, kBannerHeight) : QSize(256, 256);
         const qint64 limit = banner ? AP::kMaxBannerBytes : AP::kMaxAvatarBytes;
+
         preparing_->start(tr("label.preparingPicture"), 150);
         auto* watcher = new QFutureWatcher<AP::Result>(this);
         connect(watcher, &QFutureWatcher<AP::Result>::finished, this, [this, watcher, still, banner, limit] {
             const AP::Result made = watcher->result();
             watcher->deleteLater();
             preparing_->stop();
+
             const auto megabytes = [](qint64 b) { return QLocale().toString(b / (1024.0 * 1024.0), 'f', 1); };
             switch (made.error) {
                 case AP::Error::None:
@@ -405,6 +428,7 @@ void UserSettingsPage::addDeviceSections() {
                 qWarning() << "Failed to apply theme:" << id;
         });
     }
+
     languageBox_ = new QComboBox(appearanceGroup_);
     if (translationManager_) {
         // Language names are shown in their own language ("Deutsch", not
@@ -419,8 +443,10 @@ void UserSettingsPage::addDeviceSections() {
                 qWarning() << "Failed to apply language:" << code;
         });
     }
+
     themeLabel_ = new QLabel(tr("label.themeLabel"), appearanceGroup_);
     languageLabel_ = new QLabel(tr("label.languageLabel"), appearanceGroup_);
+
     appearance->addRow(themeLabel_, themeBox_);
     appearance->addRow(languageLabel_, languageBox_);
     outer->addWidget(appearanceGroup_);
@@ -429,6 +455,7 @@ void UserSettingsPage::addDeviceSections() {
     auto& wallpaper = synapsys::theme::Wallpaper::instance();
     wallpaperGroup_ = new QGroupBox(tr("label.groupWallpaper"), displayContent_);
     auto* wall = new QVBoxLayout(wallpaperGroup_);
+
     auto* wallButtons = new QHBoxLayout;
     wallpaperChoose_ = new QPushButton(tr("label.chooseWallpaperButton"), wallpaperGroup_);
     wallpaperRemove_ = new QPushButton(tr("label.removeWallpaperButton"), wallpaperGroup_);
@@ -437,6 +464,7 @@ void UserSettingsPage::addDeviceSections() {
     wallButtons->addWidget(wallpaperRemove_);
     wallButtons->addStretch(1);
     wall->addLayout(wallButtons);
+
     auto* wallForm = new QFormLayout;
     opacitySlider_ = new QSlider(Qt::Horizontal, wallpaperGroup_);
     opacitySlider_->setRange(synapsys::theme::Wallpaper::kMinOpacity, 100);
@@ -444,23 +472,27 @@ void UserSettingsPage::addDeviceSections() {
     blurSlider_ = new QSlider(Qt::Horizontal, wallpaperGroup_);
     blurSlider_->setRange(0, synapsys::theme::Wallpaper::kMaxBlur);
     blurSlider_->setValue(wallpaper.blur());
+
     opacityValue_ = new QLabel(wallpaperGroup_);
     blurValue_ = new QLabel(wallpaperGroup_);
     for (QLabel* v : { opacityValue_, blurValue_ }) {
         v->setMinimumWidth(QFontMetrics(v->font()).horizontalAdvance(QStringLiteral("100 %")) + 4);
         v->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     }
+
     auto* opacityRow = new QHBoxLayout;
     opacityRow->addWidget(opacitySlider_, 1);
     opacityRow->addWidget(opacityValue_);
     auto* blurRow = new QHBoxLayout;
     blurRow->addWidget(blurSlider_, 1);
     blurRow->addWidget(blurValue_);
+
     opacityLabel_ = new QLabel(tr("label.panelOpacity"), wallpaperGroup_);
     blurLabel_ = new QLabel(tr("label.wallpaperBlur"), wallpaperGroup_);
     wallForm->addRow(opacityLabel_, opacityRow);
     wallForm->addRow(blurLabel_, blurRow);
     wall->addLayout(wallForm);
+
     wallpaperNote_ = new QLabel(tr("label.wallpaperNote"), wallpaperGroup_);
     wallpaperNote_->setObjectName("memberNote");
     wallpaperNote_->setWordWrap(true);
@@ -478,6 +510,7 @@ void UserSettingsPage::addDeviceSections() {
         synapsys::theme::Wallpaper::instance().clear();
         refreshWallpaperControls();
     });
+
     // Live: the chat changes as the slider moves, and shows it once the page is closed.
     connect(opacitySlider_, &QSlider::valueChanged, this, [this](int v) {
         synapsys::theme::Wallpaper::instance().setOpacity(v);
@@ -533,16 +566,18 @@ void UserSettingsPage::addDeviceSections() {
     dateTime->addWidget(displayNote_);
     outer->addWidget(dateTimeGroup_);
 
-
     // Notifications: what reaches the desktop while the window is not in front.
     namespace Prefs = synapsys::utils::NotificationPrefs;
+
     // Notifications and link previews: their own section, so neither outgrows a small screen.
     chatContent_ = new QWidget(this);
     auto* chat = new QVBoxLayout(chatContent_);
     chat->setContentsMargins(0, 0, 0, 0);
     chat->setSpacing(12);
+
     notifyGroup_ = new QGroupBox(tr("label.groupNotifications"), chatContent_);
     auto* notify = new QVBoxLayout(notifyGroup_);
+
     notifyEnabled_  = new QCheckBox(tr("label.notifyEnabled"), notifyGroup_);
     notifyEveryone_ = new QCheckBox(tr("label.notifyEveryone"), notifyGroup_);
     notifyDms_      = new QCheckBox(tr("label.notifyDirectMessages"), notifyGroup_);
@@ -550,10 +585,12 @@ void UserSettingsPage::addDeviceSections() {
     notifyNote_     = new QLabel(tr("label.notifyNote"), notifyGroup_);
     notifyNote_->setObjectName("memberNote");
     notifyNote_->setWordWrap(true);
+
     notifyEnabled_->setChecked(Prefs::enabled());
     notifyEveryone_->setChecked(Prefs::everyone());
     notifyDms_->setChecked(Prefs::directMessages());
     notifyText_->setChecked(Prefs::showText());
+
     notify->addWidget(notifyEnabled_);
     for (QCheckBox* sub : { notifyEveryone_, notifyDms_, notifyText_ }) {
         // Indented under the main switch, and only usable while it is on.
@@ -564,7 +601,9 @@ void UserSettingsPage::addDeviceSections() {
         sub->setEnabled(notifyEnabled_->isChecked());
         connect(notifyEnabled_, &QCheckBox::toggled, sub, &QWidget::setEnabled);
     }
+
     notify->addWidget(notifyNote_);
+
     connect(notifyEnabled_,  &QCheckBox::toggled, this, [](bool on) { Prefs::setEnabled(on); });
     connect(notifyEveryone_, &QCheckBox::toggled, this, [](bool on) { Prefs::setEveryone(on); });
     connect(notifyDms_,      &QCheckBox::toggled, this, [](bool on) { Prefs::setDirectMessages(on); });
@@ -575,11 +614,13 @@ void UserSettingsPage::addDeviceSections() {
     namespace PreviewPrefs = synapsys::utils::LinkPreviewPrefs;
     previewGroup_ = new QGroupBox(tr("label.groupLinkPreviews"), chatContent_);
     auto* previews = new QVBoxLayout(previewGroup_);
+
     previewEnabled_ = new QCheckBox(tr("label.linkPreviewsEnabled"), previewGroup_);
     previewEnabled_->setChecked(PreviewPrefs::enabled());
     previewNote_ = new QLabel(tr("label.linkPreviewsNote"), previewGroup_);
     previewNote_->setObjectName("memberNote");
     previewNote_->setWordWrap(true);
+
     previews->addWidget(previewEnabled_);
     previews->addWidget(previewNote_);
     connect(previewEnabled_, &QCheckBox::toggled, this, [](bool on) { PreviewPrefs::setEnabled(on); });
@@ -604,6 +645,7 @@ void UserSettingsPage::addAboutSection() {
     aboutContent_ = new QWidget(this);
     auto* about = new QVBoxLayout(aboutContent_);
     about->setContentsMargins(0, 0, 0, 0);
+
     aboutText_ = new QLabel(aboutContent_);
     aboutText_->setTextFormat(Qt::RichText);
     aboutText_->setWordWrap(true);
@@ -663,6 +705,7 @@ void UserSettingsPage::onUpdateSucceeded() {
                                             QString(), QString(), std::nullopt, banner, false, std::nullopt);
             return;
         }
+
         avatarChanged_ = false;
         bannerChanged_ = false;
     }
@@ -700,9 +743,11 @@ QString UserSettingsPage::pixmapToBase64(const QPixmap& pixmap) const {
     if (pixmap.isNull()) {
         return QString();
     }
+
     QByteArray bytes;
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::WriteOnly);
+
     // Capped: this image used to be copied verbatim into every roster broadcast,
     // so an un-resized photo cost every client a megabyte per presence change.
     static constexpr int kMaxAvatarPx = 256;
@@ -744,6 +789,7 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
             bannerBase64 = QString::fromLatin1(bytes.toBase64());
         }
     }
+
     // A request carries so much: an animated avatar and banner together go
     // as two, the banner once the rest is saved.
     static constexpr qsizetype kOneRequest = 3 * 1024 * 1024;
@@ -752,6 +798,7 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
         bannerLater_ = bannerBase64;
         bannerBase64.clear();
     }
+
     const QString bio = bioEdit_->toPlainText().trimmed();
     const std::optional<QString> bioChange = bio != currentUser.bio() ? std::optional<QString>(bio) : std::nullopt;
     const QString status = statusEdit_->text().simplified();
@@ -822,6 +869,7 @@ void UserSettingsPage::onRegenerateBackupCodesClicked() {
         showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
         return;
     }
+
     askToConfirm(this, tr("label.regenerateBackupCodesConfirmTitle"), tr("label.regenerateBackupCodesConfirmBody"),
                  [this, hash] { emit backupCodeRegenerationRequested(hash); });
 }
@@ -838,6 +886,7 @@ void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
         showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
         return;
     }
+
     askToConfirm(this, tr("label.regenerateRecoveryPhraseConfirmTitle"), tr("label.regenerateRecoveryPhraseConfirmBody"),
                  [this, hash] { emit recoveryProvisionRequested(hash); });
 }
@@ -847,6 +896,7 @@ void UserSettingsPage::onDeleteAccountClicked() {
     connect(confirm, &QDialog::accepted, this, [this, confirm] {
         const QString current = confirm->password();
         if (current.trimmed().isEmpty()) return;
+
         const QString hash = socketManager.credentialFor(current);
         if (hash.isEmpty()) {
             showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));

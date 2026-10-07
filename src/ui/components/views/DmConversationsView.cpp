@@ -14,12 +14,14 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
     setContextMenuPolicy(Qt::CustomContextMenu);
     setMouseTracking(true);
     setItemDelegate(new DmConversationsDelegate(this));
+
     // Pictures decode off the paint thread; each one landing is worth a repaint.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this](const QString&) { viewport()->update(); });
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, viewport(), qOverload<>(&QWidget::update));
 
     connect(this, &QTreeView::clicked, this, [this](const QModelIndex& idx) {
         if (!idx.isValid()) return;
+
         QString peerUserId = idx.data(DmConversationsModel::PeerUserIdRole).toString();
         if (peerUserId.isEmpty()) return;
         emit conversationSelected(peerUserId);
@@ -30,6 +32,7 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
 
 void DmConversationsView::setConversationsModel(DmConversationsModel* model) {
     setModel(model);
+
     // The total, for the switch above the list, whenever any count may have moved.
     auto recount = [this, model] { emit unreadTotalChanged(model->totalUnread()); };
     connect(model, &QAbstractItemModel::dataChanged, this, recount);

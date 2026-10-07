@@ -68,12 +68,15 @@ public:
         buffer_ = buffer;
         movie_->setParent(this);
         buffer_->setParent(this);
+
         message_.clear();
         fit_ = true;
+
         connect(movie_, &QMovie::frameChanged, this, [this] {
             image_ = movie_->currentImage();
             update();
         });
+
         movie_->start();
     }
 
@@ -81,21 +84,25 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.fillRect(rect(), QColor(17, 18, 20));
+
         if (image_.isNull()) {
             p.setPen(QColor(200, 200, 205));
             p.drawText(rect(), Qt::AlignCenter, message_);
             return;
         }
+
         p.setRenderHint(QPainter::SmoothPixmapTransform, scale() < 2.0);
         p.drawImage(target(), image_);
     }
 
     void wheelEvent(QWheelEvent* e) override {
         if (image_.isNull()) return;
+
         const qreal before = scale();
         const QPointF cursor = e->position();
         const QPointF topLeft = target().topLeft();
         const qreal step = e->angleDelta().y() > 0 ? 1.15 : 1 / 1.15;
+
         // Zoomed about the pointer: the pixel under it stays under it.
         scale_ = std::clamp(before * step, 0.05, 16.0);
         offset_ = cursor - (cursor - topLeft) * (scale_ / before);
@@ -105,6 +112,7 @@ protected:
 
     void mouseDoubleClickEvent(QMouseEvent* e) override {
         if (image_.isNull()) return;
+
         if (fit_) {
             scale_ = 1.0;
             offset_ = e->position() - (e->position() - target().topLeft()) / fitScale();
@@ -133,6 +141,7 @@ protected:
 private:
     qreal fitScale() const {
         if (image_.isNull()) return 1.0;
+
         const QSizeF s = QSizeF(image_.size()) / image_.devicePixelRatio();
         return std::min({ width() / s.width(), height() / s.height(), 1.0 });
     }
@@ -142,7 +151,9 @@ private:
     QRectF target() const {
         const QSizeF s = QSizeF(image_.size()) / image_.devicePixelRatio() * scale();
         if (fit_) return QRectF(QPointF((width() - s.width()) / 2, (height() - s.height()) / 2), s);
+
         QPointF at = offset_;
+
         // Smaller than the window along an axis: centred on it, nothing to pan.
         if (s.width() <= width()) at.setX((width() - s.width()) / 2);
         else at.setX(std::clamp(at.x(), width() - s.width(), 0.0));
@@ -177,6 +188,7 @@ ImageViewerDialog::ImageViewerDialog(const QVector<Attachment>& images, int star
     title_ = synapsys::ui::plainLabel(new QLabel(this));
     title_->setObjectName("imageViewerTitle");
     title_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
     details_ = synapsys::ui::plainLabel(new QLabel(this));
     details_->setObjectName("imageViewerDetails");
 
@@ -184,6 +196,7 @@ ImageViewerDialog::ImageViewerDialog(const QVector<Attachment>& images, int star
     copy_ = new QPushButton(tr("button.copyImage"), this);
     save_->setProperty("class", "secondary");
     copy_->setProperty("class", "secondary");
+
     previous_ = new QPushButton(QStringLiteral("\u2039"), this);
     next_ = new QPushButton(QStringLiteral("\u203A"), this);
     previous_->setToolTip(tr("tooltip.previousImage"));
@@ -197,6 +210,7 @@ ImageViewerDialog::ImageViewerDialog(const QVector<Attachment>& images, int star
     names->addWidget(title_);
     names->addWidget(details_);
     header->addLayout(names, 1);
+
     header->addWidget(previous_);
     header->addWidget(next_);
     header->addSpacing(8);
@@ -204,6 +218,7 @@ ImageViewerDialog::ImageViewerDialog(const QVector<Attachment>& images, int star
     header->addWidget(save_);
 
     canvas_ = new ImageCanvas(this);
+
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 10, 12, 12);
     layout->addLayout(header);
@@ -222,15 +237,18 @@ ImageViewerDialog::ImageViewerDialog(const QVector<Attachment>& images, int star
 
 void ImageViewerDialog::showImage(int index) {
     if (index < 0 || index >= images_.size()) return;
+
     current_ = index;
     const Attachment& a = images_[current_];
     title_->setText(a.name.isEmpty() ? tr("label.untitledImage") : a.name);
     details_->setText(tr("label.imageDetails").arg(a.width).arg(a.height)
                           .arg(QLocale().formattedDataSize(a.bytes, 1, QLocale::DataSizeTraditionalFormat)));
+
     previous_->setVisible(images_.size() > 1);
     next_->setVisible(images_.size() > 1);
     previous_->setEnabled(current_ > 0);
     next_->setEnabled(current_ < images_.size() - 1);
+
     canvas_->setMessage(tr("label.imageLoading"));
     refresh();
 }
@@ -240,6 +258,7 @@ void ImageViewerDialog::refresh() {
     const QByteArray file = AttachmentImages::instance().fileFor(a);
     save_->setEnabled(!file.isEmpty());
     copy_->setEnabled(!file.isEmpty());
+
     if (file.isEmpty()) {
         if (AttachmentImages::instance().hasFailed(a)) canvas_->setMessage(tr("label.imageUnavailable"));
         return;
@@ -256,13 +275,16 @@ void ImageViewerDialog::refresh() {
     // Full size, and a big photo takes a moment, so off the UI thread.
     auto* watcher = new QFutureWatcher<QImage>(this);
     const int shown = current_;
+
     connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, shown] {
         const QImage img = watcher->result();
         watcher->deleteLater();
+
         if (shown != current_) return;
         if (img.isNull()) canvas_->setMessage(tr("label.imageUnavailable"));
         else canvas_->setImage(img);
     });
+
     const QString type = a.type;
     watcher->setFuture(QtConcurrent::run([file, type] { return ImagePrep::decode(file, type); }));
 }
@@ -283,6 +305,7 @@ void ImageViewerDialog::saveAs(const Attachment& image, QWidget* parent) {
     const QString dir = settings.value(QStringLiteral("viewer/saveDir"),
         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
     const QString ext = image.type == QLatin1String("jpeg") ? QStringLiteral("jpg") : image.type;
+
     // Somebody else chose this name; only a plain file name is put in front of the user.
     const QString safe = MessageMarkup::safeFileName(image.name);
     const QString name = safe.isEmpty() ? QStringLiteral("image.") + ext : safe;
@@ -290,6 +313,7 @@ void ImageViewerDialog::saveAs(const Attachment& image, QWidget* parent) {
     const QString path = QFileDialog::getSaveFileName(parent, tr("dialog.saveImage.title"),
         dir + QLatin1Char('/') + name, QStringLiteral("*.") + ext);
     if (path.isEmpty()) return;
+
     settings.setValue(QStringLiteral("viewer/saveDir"), QFileInfo(path).absolutePath());
 
     QFile out(path);
@@ -301,6 +325,7 @@ void ImageViewerDialog::saveAs(const Attachment& image, QWidget* parent) {
 void ImageViewerDialog::copy(const Attachment& image) {
     const QByteArray file = AttachmentImages::instance().fileFor(image);
     if (file.isEmpty()) return;
+
     const QImage img = ImagePrep::decode(file, image.type);
     if (!img.isNull()) QApplication::clipboard()->setImage(img);
 }

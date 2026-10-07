@@ -28,6 +28,7 @@ void GifService::fetchPreviews(const QStringList& ids) {
     QStringList wanted;
     for (const QString& id : ids)
         if (!previews_.contains(id) && !previewsPending_.contains(id)) wanted << id;
+
     for (int i = 0; i < wanted.size(); i += kPreviewBatch) {
         const QStringList batch = wanted.mid(i, kPreviewBatch);
         if (!socket_->sendRequest(MAGIC_GIF_MEDIA, { {"ids", QJsonArray::fromStringList(batch)}, {"full", false} })) return;
@@ -37,10 +38,12 @@ void GifService::fetchPreviews(const QStringList& ids) {
 
 void GifService::fetchFull(const QString& id) {
     if (fullPending_.contains(id)) return;
+
     if (!socket_->sendRequest(MAGIC_GIF_MEDIA, { {"ids", QJsonArray{ id }}, {"full", true} })) {
         QMetaObject::invokeMethod(this, [this, id] { emit fullFailed(id, QStringLiteral("DISCONNECTED")); }, Qt::QueuedConnection);
         return;
     }
+
     fullPending_.insert(id);
 }
 
@@ -71,6 +74,7 @@ void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
             emit searchFailed(ref, error);
             return;
         }
+
         QVector<Result> results;
         for (const QJsonValue& v : obj["results"].toArray()) {
             const QJsonObject o = v.toObject();
@@ -82,6 +86,7 @@ void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
             r.bytes = o["size"].toInteger();
             if (!r.id.isEmpty() && !r.size.isEmpty() && !r.previewSize.isEmpty()) results.append(r);
         }
+
         emit resultsReady(ref, obj["page"].toInt(1), obj["hasNext"].toBool(), results);
         return;
     }
@@ -90,6 +95,7 @@ void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
         const QString id = obj["id"].toString();
         const bool full = obj["full"].toBool();
         const QByteArray data = QByteArray::fromBase64(obj["data"].toString().toLatin1());
+
         // Only GIFs are asked for, and only GIFs are taken.
         const bool ok = error.isEmpty() && data.startsWith("GIF8");
         if (full) {
@@ -98,6 +104,7 @@ void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
             else emit fullFailed(id, error.isEmpty() ? QStringLiteral("PROVIDER_ERROR") : error);
             return;
         }
+
         previewsPending_.remove(id);
         if (!ok) return;
         previews_.insert(id, new QByteArray(data), static_cast<int>(std::max<qsizetype>(1, data.size() / 1024)));

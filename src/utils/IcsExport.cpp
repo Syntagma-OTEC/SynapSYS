@@ -44,6 +44,7 @@ QByteArray fold(const QString& line) {
     const QByteArray bytes = line.toUtf8();
     QByteArray out;
     int width = 0;
+
     for (int i = 0; i < bytes.size();) {
         // One whole character at a time: its lead byte and what follows it.
         int length = 1;
@@ -75,6 +76,7 @@ QByteArray write(const Event& e) {
     line(QStringLiteral("BEGIN:VEVENT"));
     line(QStringLiteral("UID:") + escape(e.uid));
     line(QStringLiteral("DTSTAMP:") + utc(QDateTime::currentMSecsSinceEpoch()));
+
     if (e.allDay) {
         line(QStringLiteral("DTSTART;VALUE=DATE:") + day(e.startMs, e.zone));
         line(QStringLiteral("DTEND;VALUE=DATE:") + day(e.endMs, e.zone));

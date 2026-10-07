@@ -46,6 +46,7 @@ namespace {
         mark.lineTo(box.right(), box.bottom());
         mark.lineTo(box.left(), box.bottom());
         mark.closeSubpath();
+
         painter->save();
         painter->setPen(Qt::NoPen);
         painter->setBrush(colour);
@@ -162,20 +163,24 @@ namespace {
                 }
                 right = dot.left() - 8;
             }
+
             QStringList meta;
             if (c.checksTotal > 0) meta << QStringLiteral("%1/%2").arg(c.checksDone).arg(c.checksTotal);
             if (!c.due.isEmpty()) meta << c.due;
+
             // Only in the room the votes leave it: all of it, else the due date, else the checklist, else none.
             const int room = right - votesEnd;
             QStringList tries;
             if (!meta.isEmpty()) tries << meta.join(QStringLiteral(" · "));
             if (meta.size() > 1) tries << meta.last() << meta.first();
+
             for (const QString& m : std::as_const(tries)) {
                 if (sm.horizontalAdvance(m) > room) continue;
                 painter->setPen(muted);
                 painter->drawText(QRect(right - room, rowTop, room + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, m);
                 break;
             }
+
             painter->restore();
         }
 
@@ -236,6 +241,7 @@ protected:
             if (was < index) --index;
             if (was == index) return;
         }
+
         onDrop(id, column_, index);
     }
 
@@ -261,6 +267,7 @@ public:
     ListColumnWidget(const ListView::Column& column, QWidget* parent) : QWidget(parent), id_(column.id) {
         setObjectName(QStringLiteral("listColumn"));
         setMinimumWidth(kColumnMinWidth);
+
         auto* layout = new QVBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);
         layout->setSpacing(8);
@@ -268,11 +275,14 @@ public:
         auto* head = new QHBoxLayout;
         head->setContentsMargins(4, 4, 4, 2);
         head->setSpacing(8);
+
         dot_ = new QLabel(this);
         dot_->setFixedSize(8, 8);
+
         name_ = new QLabel(this);
         name_->setObjectName(QStringLiteral("listColumnName"));
         name_->setTextFormat(Qt::PlainText);
+
         count_ = new QLabel(this);
         count_->setObjectName(QStringLiteral("listColumnCount"));
         head->addWidget(dot_, 0, Qt::AlignVCenter);
@@ -293,15 +303,18 @@ public:
 
     void setColumn(const ListView::Column& column) {
         name_->setText(column.name);
+
         // A dot in its colour.
         QPixmap pm(QSize(8, 8) * devicePixelRatioF());
         pm.setDevicePixelRatio(devicePixelRatioF());
         pm.fill(Qt::transparent);
+
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
         p.setBrush(column.colour);
         p.drawEllipse(QRectF(0, 0, 8, 8));
+
         dot_->setPixmap(pm);
     }
 
@@ -324,6 +337,7 @@ ListView::ListView(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 12, 12, 12);
 
@@ -338,6 +352,7 @@ ListView::ListView(QWidget* parent) : QWidget(parent) {
     boardScroll_->setFrameShape(QFrame::NoFrame);
     boardScroll_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     boardScroll_->viewport()->setAutoFillBackground(false);
+
     board_ = new QWidget(boardScroll_);
     board_->setObjectName(QStringLiteral("listBoard"));
     boardRow_ = new QHBoxLayout(board_);
@@ -430,10 +445,12 @@ void ListView::setMode(Mode mode) {
 
 void ListView::setCanWrite(bool canWrite) {
     canWrite_ = canWrite;
+
     for (ListColumnWidget* column : std::as_const(columnWidgets_)) {
         column->add()->setVisible(canWrite);
         column->cards()->setDragDropMode(canWrite ? QAbstractItemView::DragDrop : QAbstractItemView::NoDragDrop);
     }
+
     rebuildChecklist();
 }
 
@@ -467,11 +484,13 @@ void ListView::rebuildBoard() {
         std::sort(in.begin(), in.end(), [](const Card& a, const Card& b) {
             return a.position != b.position ? a.position < b.position : a.id < b.id;
         });
+
         for (const Card& card : in) {
             auto* item = new QListWidgetItem(column->cards());
             item->setData(kIdRole, card.id);
             item->setToolTip(QString());
         }
+
         column->setCount(int(in.size()));
         column->add()->setVisible(canWrite_);
         column->cards()->setDragDropMode(canWrite_ ? QAbstractItemView::DragDrop : QAbstractItemView::NoDragDrop);
@@ -488,6 +507,7 @@ void ListView::rebuildBoard() {
         columnWidgets_.append(column);
         column->cards()->verticalScrollBar()->setValue(scrolled.value(c.id));
     }
+
     boardScroll_->horizontalScrollBar()->setValue(across);
 }
 
@@ -497,6 +517,7 @@ void ListView::rebuildTable() {
 
     table_->setSortingEnabled(false);
     table_->setRowCount(0);
+
     for (const Card& c : std::as_const(cards_)) {
         const int row = table_->rowCount();
         table_->insertRow(row);
@@ -519,6 +540,7 @@ void ListView::rebuildTable() {
         table_->setItem(row, 6, new QTableWidgetItem(c.checksTotal > 0 ? QStringLiteral("%1/%2").arg(c.checksDone).arg(c.checksTotal)
                                                                         : QString()));
     }
+
     table_->setSortingEnabled(true);
 }
 
@@ -539,10 +561,12 @@ void ListView::rebuildChecklist() {
     for (const Card& c : all) {
         auto* item = new QListWidgetItem(c.title, checklist_);
         item->setData(kIdRole, c.id);
+
         Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
         if (canWrite_) flags |= Qt::ItemIsUserCheckable;
         item->setFlags(flags);
         item->setCheckState(c.column == last ? Qt::Checked : Qt::Unchecked);
     }
+
     filling_ = false;
 }

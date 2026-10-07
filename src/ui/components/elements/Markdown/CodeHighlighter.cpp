@@ -83,6 +83,7 @@ namespace {
             Language js = cFamily("if else for while do switch case default break continue return function class extends new this super throw try catch finally typeof instanceof in of var let const async await yield import export from as delete void static get set",
                                   "Array Object String Number Boolean Promise Map Set Date Error", "null undefined true false NaN Infinity", "\"'`", false);
             alias(js, { "js", "javascript", "jsx", "mjs", "cjs" });
+
             Language ts = js;
             ts.keywords += words("interface type enum implements declare namespace abstract public private protected readonly keyof infer is satisfies");
             ts.types += words("string number boolean any unknown never void object bigint symbol");
@@ -192,6 +193,7 @@ namespace {
     QVector<Token> tokenizeMarkup(const QString& code) {
         static const QRegularExpression pieces(QStringLiteral(
             "(<!--[\\s\\S]*?-->)|(</?)([A-Za-z][\\w:.-]*)|\\s([A-Za-z_:][\\w:.-]*)(?==)|(\"[^\"]*\"|'[^']*')"));
+
         QVector<Token> out;
         for (auto it = pieces.globalMatch(code); it.hasNext();) {
             const auto m = it.next();
@@ -245,6 +247,7 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
             while (j < n && code[j].isSpace() && code[j] != QLatin1Char('\n')) ++j;
             while (j < n && isIdentPart(code[j])) ++j;
             push(i, j, Kind::Preprocessor);
+
             int k = j;
             while (k < n && (code[k] == QLatin1Char(' ') || code[k] == QLatin1Char('\t'))) ++k;
             if (k < n && (code[k] == QLatin1Char('<') || code[k] == QLatin1Char('"'))) {
@@ -260,6 +263,7 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
             lineStart = false;
             continue;
         }
+
         lineStart = false;
 
         if (startsWith(i, l.blockOpen)) {
@@ -269,6 +273,7 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
             i = e;
             continue;
         }
+
         if (startsWith(i, l.lineComment) || startsWith(i, l.altLineComment)) {
             int e = code.indexOf(QLatin1Char('\n'), i);
             if (e < 0) e = n;
@@ -285,6 +290,7 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
                 i = e;
                 continue;
             }
+
             // A backtick string may span lines; the others end at the line.
             const bool multiline = c == QLatin1Char('`');
             int j = i + 1;
@@ -292,6 +298,7 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
                 if (code[j] == QLatin1Char('\\') && j + 1 < n) ++j;
                 ++j;
             }
+
             const int e = (j < n && code[j] == c) ? j + 1 : j;
             push(i, e, Kind::String);
             i = e;
@@ -300,6 +307,7 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
 
         if (c.isDigit() || (c == QLatin1Char('.') && i + 1 < n && code[i + 1].isDigit())) {
             if (i > 0 && isIdentPart(code[i - 1])) { ++i; continue; }
+
             int j = i + 1;
             while (j < n && (code[j].isLetterOrNumber() || code[j] == QLatin1Char('.') || code[j] == QLatin1Char('_')
                              || ((code[j] == QLatin1Char('+') || code[j] == QLatin1Char('-'))
@@ -317,6 +325,7 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
             } else {
                 while (j < n && isIdentPart(code[j])) ++j;
             }
+
             if (j > i + 1) { push(i, j, Kind::Type); i = j; continue; }
         }
 
@@ -342,12 +351,14 @@ QVector<Token> tokenize(const QString& code, const QString& language) {
                 while (k < n && (code[k] == QLatin1Char(' ') || code[k] == QLatin1Char('\t'))) ++k;
                 if (k < n && code[k] == QLatin1Char('(')) push(i, j, Kind::Function);
             }
+
             i = j;
             continue;
         }
 
         ++i;
     }
+
     return out;
 }
 

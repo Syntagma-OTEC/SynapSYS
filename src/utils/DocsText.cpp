@@ -131,6 +131,7 @@ QVector<Media> mediaOf(const QStringList& tokens) {
             pictures.append(asPictures.first());
             continue;
         }
+
         const auto asFiles = MessageMarkup::files(token);
         if (asFiles.size() == 1) {
             order.append({ false, int(files.size()) });

@@ -50,12 +50,14 @@ QString TranslationManager::detectInitialLanguage() const {
             if (lang.code == name) return name;
         }
     }
+
     for (const QString& locale : uiLangs) {
         const QString langPart = QLocale(locale).name().section('_', 0, 0);
         for (const auto& lang : languages_) {
             if (lang.code.section('_', 0, 0) == langPart) return lang.code;
         }
     }
+
     return "en_US";
 }
 
@@ -78,6 +80,7 @@ bool TranslationManager::setLanguage(const QString& languageCode) {
         qWarning() << "Not a language this client has:" << languageCode;
         return false;
     }
+
     auto* newTranslator = new QTranslator(this);
     bool loaded = false;
 
@@ -114,6 +117,7 @@ bool TranslationManager::setLanguage(const QString& languageCode) {
         qtTranslator_->deleteLater();
         qtTranslator_ = nullptr;
     }
+
     auto* newQtTranslator = new QTranslator(this);
     const QString qtLang = languageCode.section('_', 0, 0);
     const QString qtPath = QLibraryInfo::path(QLibraryInfo::TranslationsPath);

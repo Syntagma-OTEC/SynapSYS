@@ -38,16 +38,19 @@ DocsHistoryDialog::DocsHistoryDialog(const QString& pageTitle, int current, bool
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(10);
+
     auto* split = new QHBoxLayout;
     split->setSpacing(12);
 
     // The versions, newest first.
     auto* left = new QVBoxLayout;
     left->setSpacing(6);
+
     list_ = new QListWidget(this);
     list_->setObjectName(QStringLiteral("docsVersions"));
     list_->setFixedWidth(240);
     left->addWidget(list_, 1);
+
     more_ = new QPushButton(text("button.docsOlderVersions"), this);
     more_->setProperty("class", QStringLiteral("link"));
     more_->setCursor(Qt::PointingHandCursor);
@@ -58,10 +61,13 @@ DocsHistoryDialog::DocsHistoryDialog(const QString& pageTitle, int current, bool
     // The one picked: as it read, or what changed in it.
     auto* right = new QVBoxLayout;
     right->setSpacing(6);
+
     auto* modes = new QHBoxLayout;
     modes->setSpacing(4);
+
     asPage_ = new QPushButton(text("button.docsAsPage"), this);
     asChanges_ = new QPushButton(text("button.docsAsChanges"), this);
+
     auto* group = new QButtonGroup(this);
     for (QPushButton* b : { asPage_, asChanges_ }) {
         b->setObjectName(QStringLiteral("docsMode"));
@@ -70,15 +76,18 @@ DocsHistoryDialog::DocsHistoryDialog(const QString& pageTitle, int current, bool
         group->addButton(b);
         modes->addWidget(b);
     }
+
     asPage_->setChecked(true);
     modes->addStretch(1);
     right->addLayout(modes);
 
     views_ = new QStackedWidget(this);
+
     pageScroll_ = new QScrollArea(views_);
     pageScroll_->setObjectName(QStringLiteral("docsPageScroll"));
     pageScroll_->setWidgetResizable(true);
     pageScroll_->setFrameShape(QFrame::NoFrame);
+
     // Nothing of its own over the rounded panel behind it.
     pageScroll_->viewport()->setAutoFillBackground(false);
     page_ = new DocsPageView(pageScroll_);
@@ -98,6 +107,7 @@ DocsHistoryDialog::DocsHistoryDialog(const QString& pageTitle, int current, bool
     note_->setWordWrap(true);
     note_->setTextFormat(Qt::PlainText);
     views_->addWidget(note_);
+
     right->addWidget(views_, 1);
     split->addLayout(right, 1);
     root->addLayout(split, 1);
@@ -106,6 +116,7 @@ DocsHistoryDialog::DocsHistoryDialog(const QString& pageTitle, int current, bool
     restore_ = buttons->addButton(text("button.docsRestore"), QDialogButtonBox::ActionRole);
     restore_->setVisible(canRestore_);
     restore_->setEnabled(false);
+
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     root->addWidget(buttons);
 
@@ -114,6 +125,7 @@ DocsHistoryDialog::DocsHistoryDialog(const QString& pageTitle, int current, bool
         if (shown_ > 0) want(shown_);
         refresh();
     });
+
     connect(more_, &QPushButton::clicked, this, &DocsHistoryDialog::moreWanted);
     connect(asPage_, &QPushButton::clicked, this, &DocsHistoryDialog::refresh);
     connect(asChanges_, &QPushButton::clicked, this, &DocsHistoryDialog::refresh);
@@ -150,6 +162,7 @@ void DocsHistoryDialog::pick(int version) {
 
 void DocsHistoryDialog::want(int version) {
     if (contents_.contains(version) || missing_.contains(version) || asked_.contains(version)) return;
+
     asked_.insert(version);
     emit versionWanted(version);
 }
@@ -162,11 +175,13 @@ void DocsHistoryDialog::refresh() {
         views_->setCurrentWidget(note_);
         return;
     }
+
     if (missing_.contains(shown_)) {
         note_->setText(missing_.value(shown_));
         views_->setCurrentWidget(note_);
         return;
     }
+
     if (!contents_.contains(shown_)) {
         note_->setText(text("label.docsLoading"));
         views_->setCurrentWidget(note_);
@@ -186,6 +201,7 @@ void DocsHistoryDialog::refresh() {
         views_->setCurrentWidget(note_);
         return;
     }
+
     if (!contents_.contains(before)) {
         want(before);
         note_->setText(text("label.docsLoading"));
@@ -196,9 +212,11 @@ void DocsHistoryDialog::refresh() {
     const QPalette& pal = palette();
     QTextCharFormat same;
     same.setForeground(pal.text());
+
     QTextCharFormat added;
     added.setForeground(pal.text());
     added.setBackground(QColor(46, 160, 67, 70));
+
     QTextCharFormat removed;
     removed.setForeground(pal.text());
     removed.setBackground(QColor(248, 81, 73, 70));
@@ -208,6 +226,7 @@ void DocsHistoryDialog::refresh() {
     QTextCursor cursor(changes_->document());
     bool first = true;
     int firstChange = -1;
+
     for (const diff::Line& line : diff::lines(comparable(contents_.value(before)), comparable(contents_.value(shown_)))) {
         if (!first) cursor.insertBlock();
         first = false;
@@ -216,6 +235,7 @@ void DocsHistoryDialog::refresh() {
                                       : line.kind == diff::Line::Kind::Removed ? removed : same;
         const QString sign = line.kind == diff::Line::Kind::Added ? QStringLiteral("+ ")
                            : line.kind == diff::Line::Kind::Removed ? QStringLiteral("− ") : QStringLiteral("  ");
+
         if (firstChange < 0 && line.kind != diff::Line::Kind::Same) firstChange = cursor.block().position();
         cursor.insertText(sign + line.text, format);
     }
@@ -232,5 +252,6 @@ void DocsHistoryDialog::refresh() {
         changes_->setTextCursor(at);
         changes_->ensureCursorVisible();
     });
+
     views_->setCurrentWidget(changes_);
 }

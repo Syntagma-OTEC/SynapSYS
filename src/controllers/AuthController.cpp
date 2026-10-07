@@ -83,10 +83,12 @@ void AuthController::connectSignals() {
                      const QString& newPassword) {
             model::SavedServer server;
             if (!selectedServer(server)) return;
+
             const QString newSecret = QString::fromStdString(storageSecretFor(newPassword.toStdString()));
             // Emitted before the request goes out, so the handler is holding the code by
             // the time the server answers.
             emit backupCodeRecoverySubmitted(accountId, code, newSecret);
+
             // The credential is derived once the server has proved which one it is.
             socketManager_->sendBackupCodeRecovery(server.id, server.host, server.port, accountId, code, newPassword);
         });
@@ -97,6 +99,7 @@ void AuthController::connectSignals() {
                      const QString& newPassword) {
             model::SavedServer server;
             if (!selectedServer(server)) return;
+
             emit seedPhraseRecoverySubmitted(accountId);
             socketManager_->sendSeedPhraseRecoveryRequest(server.id, server.host, server.port,
                                                           accountId, phrase, newPassword);
@@ -121,6 +124,7 @@ void AuthController::connectSignals() {
             if (pendingRememberFlag_) {
                 clearRememberedCredentials();
             }
+
             pendingRememberFlag_ = false;
             pendingRememberUsername_.clear();
             pendingRememberStorageSecret_.fill(QChar(u'0'));
@@ -255,6 +259,7 @@ void AuthController::confirmRememberedLogin() {
     } else {
         clearRememberedCredentials();
     }
+
     pendingRememberUsername_.clear();
     pendingRememberStorageSecret_.fill(QChar(u'0'));
     pendingRememberStorageSecret_.clear();
@@ -311,6 +316,7 @@ void AuthController::forgetRememberedLoginFor(const QString& serverId, const QSt
 
 void AuthController::clearRememberedCredentials() {
     utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
+
     QSettings settings;
     settings.remove("auth/autoLoginEnabled");
     settings.remove("auth/rememberedServerId");
@@ -337,6 +343,7 @@ void AuthController::tryAutoLogin() {
         }
         sodium_memzero(packed.data(), static_cast<size_t>(packed.size()));
     }
+
     // Nothing usable in the store: typing the password once remembers it afresh.
     if (credential.isEmpty() || storageSecret.isEmpty()) {
         clearRememberedCredentials();

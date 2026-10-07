@@ -50,6 +50,7 @@ bool EmojiModel::loadFromJsonResource(const QString &resourcePath) {
     for (const QJsonValue &val : arr) {
         if (!val.isObject())
             continue;
+
         const QJsonObject obj = val.toObject();
 
         Entry e;

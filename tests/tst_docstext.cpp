@@ -53,9 +53,11 @@ private slots:
         const QString body = QStringLiteral(
             "# Setup\n\nSome words.\n\n![The compose file](media:0123abcd) ![](media:89abcdef01)\n\nMore words.");
         const auto blocks = docs::blocks(body);
+
         QCOMPARE(blocks.size(), 3);
         QCOMPARE(blocks[0].kind, Kind::Markdown);
         QCOMPARE(blocks[0].markdown, QStringLiteral("# Setup\n\nSome words."));
+
         QCOMPARE(blocks[1].kind, Kind::Media);
         QCOMPARE(blocks[1].places.size(), 2);
         QCOMPARE(blocks[1].places[0].key, QStringLiteral("0123abcd"));
@@ -69,6 +71,7 @@ private slots:
         const QString body = QStringLiteral(
             "See ![this](media:0123abcd) here.\n\n```\n![code](media:0123abcd)\n\n```\n\n~~~~\n![x](media:0123abcd)\n~~~\n~~~~");
         const auto blocks = docs::blocks(body);
+
         QCOMPARE(blocks.size(), 1);
         QCOMPARE(blocks[0].kind, Kind::Markdown);
         QCOMPARE(blocks[0].markdown, body);
@@ -83,6 +86,7 @@ private slots:
     void placeTextReadsBack() {
         const QString written = docs::placeText(QStringLiteral("0123abcd"), QStringLiteral("A [tricky]\ncaption"));
         QCOMPARE(written, QStringLiteral("![A (tricky) caption](media:0123abcd)"));
+
         const auto blocks = docs::blocks(written);
         QCOMPARE(blocks.size(), 1);
         QCOMPARE(blocks[0].places[0].caption, QStringLiteral("A (tricky) caption"));
@@ -100,6 +104,7 @@ private slots:
         const QString posterId(32, QLatin1Char('a'));
         const QString videoId = QStringLiteral("b") + QString(31, QLatin1Char('0'));
         const QString pictureId = QStringLiteral("c") + QString(31, QLatin1Char('1'));
+
         const QStringList tokens = docs::tokensOf({ picture(posterId), picture(pictureId) }, { video(videoId, posterId) });
         QCOMPARE(tokens.size(), 3);
 
@@ -116,6 +121,7 @@ private slots:
         const QString first = QStringLiteral("0123abcd") + QString(24, QLatin1Char('e'));
         const QString second = QStringLiteral("0123abcd9") + QString(23, QLatin1Char('f'));
         const auto before = docs::mediaOf(docs::tokensOf({ picture(first) }, {}));
+
         QCOMPARE(docs::keyFor(first, {}), QStringLiteral("0123abcd"));
         QCOMPARE(docs::keyFor(second, before), QStringLiteral("0123abcd9"));
 
@@ -128,14 +134,17 @@ private slots:
 
     void diffKeepsWhatStayed() {
         const auto lines = diff::lines(QStringLiteral("a\nb\nc\nd"), QStringLiteral("a\nx\nc\nd\ne"));
+
         QStringList shown;
         for (const auto& l : lines)
             shown << (l.kind == diff::Line::Kind::Same ? QStringLiteral(" ") : l.kind == diff::Line::Kind::Added ? QStringLiteral("+") : QStringLiteral("-")) + l.text;
+
         QCOMPARE(shown, QStringList({ " a", "-b", "+x", " c", " d", "+e" }));
     }
 
     void diffOfNothing() {
         QCOMPARE(diff::lines(QString(), QString()).size(), 1);
+
         const auto added = diff::lines(QString(), QStringLiteral("one\ntwo"));
         QCOMPARE(rebuilt(added).second, QStringLiteral("one\ntwo"));
     }
@@ -153,10 +162,12 @@ private slots:
             for (int i = 0; i < n; ++i) lines << QString::number(rng() % 6);
             return lines.join(QLatin1Char('\n'));
         };
+
         const QString a = text(int(rng() % 40));
         const QString b = text(int(rng() % 40));
         const auto lines = diff::lines(a, b);
         const auto [before, after] = rebuilt(lines);
+
         QCOMPARE(before, a);
         QCOMPARE(after, b);
 
@@ -167,6 +178,7 @@ private slots:
             for (int j = lb.size() - 1; j >= 0; --j)
                 lcs[size_t(i)][size_t(j)] = la[i] == lb[j] ? lcs[size_t(i + 1)][size_t(j + 1)] + 1
                                                            : std::max(lcs[size_t(i + 1)][size_t(j)], lcs[size_t(i)][size_t(j + 1)]);
+
         int kept = 0;
         for (const auto& l : lines) kept += l.kind == diff::Line::Kind::Same ? 1 : 0;
         QCOMPARE(kept, lcs[0][0]);
@@ -183,6 +195,7 @@ private slots:
         timer.start();
         const auto result = diff::lines(before, after);
         QVERIFY2(timer.elapsed() < 2000, "a long page took too long");
+
         const auto [b, a] = rebuilt(result);
         QCOMPARE(b, before);
         QCOMPARE(a, after);

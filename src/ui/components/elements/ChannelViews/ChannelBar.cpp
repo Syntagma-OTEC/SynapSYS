@@ -26,20 +26,24 @@ namespace {
 ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("channelBar"));
     setAttribute(Qt::WA_StyledBackground, true);
+
     // Framed like the panels around it, so a wallpaper shows through it the same way.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(kPad, 0, 8, 0);
 
     // A navigator, after the name painted under where it is left room.
     nameRoom_ = new QSpacerItem(0, 0, QSizePolicy::Fixed, QSizePolicy::Minimum);
     row->addSpacerItem(nameRoom_);
+
     navigator_ = new QWidget(this);
     navigator_->setObjectName(QStringLiteral("channelBarNavigator"));
     auto* nav = new QHBoxLayout(navigator_);
     nav->setContentsMargins(0, 0, 0, 0);
     nav->setSpacing(4);
+
     auto navButton = [this](const QString& glyph, const char* tip) {
         auto* b = new QPushButton(glyph, navigator_);
         b->setObjectName(QStringLiteral("channelBarStep"));
@@ -48,26 +52,34 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
         b->setFocusPolicy(Qt::NoFocus);
         return b;
     };
+
     auto* previous = navButton(QStringLiteral("‹"), "tooltip.navigatePrevious");
+
     span_ = new QLabel(navigator_);
     span_->setObjectName(QStringLiteral("channelBarSpan"));
     span_->setTextFormat(Qt::PlainText);
+
     auto* next = navButton(QStringLiteral("›"), "tooltip.navigateNext");
+
     auto* today = new QPushButton(QCoreApplication::translate("ChannelBar", "button.navigateToday"), navigator_);
     today->setObjectName(QStringLiteral("channelBarToday"));
     today->setCursor(Qt::PointingHandCursor);
     today->setFocusPolicy(Qt::NoFocus);
+
     nav->addWidget(previous);
     nav->addWidget(span_);
     nav->addWidget(next);
     nav->addSpacing(4);
     nav->addWidget(today);
+
     connect(previous, &QPushButton::clicked, this, &ChannelBar::navigatePrevious);
     connect(next, &QPushButton::clicked, this, &ChannelBar::navigateNext);
     connect(today, &QPushButton::clicked, this, &ChannelBar::navigateToday);
+
     navigator_->hide();
     row->addWidget(navigator_, 0, Qt::AlignVCenter);
     row->addStretch(1);
+
     // Views of the channel to switch between, as a row of tabs.
     tabs_ = new QWidget(this);
     tabs_->setObjectName(QStringLiteral("channelBarTabs"));
@@ -75,12 +87,15 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     auto* tabRow = new QHBoxLayout(tabs_);
     tabRow->setContentsMargins(3, 3, 3, 3);
     tabRow->setSpacing(2);
+
     tabGroup_ = new QButtonGroup(this);
     tabGroup_->setExclusive(true);
     connect(tabGroup_, &QButtonGroup::idClicked, this, &ChannelBar::tabClicked);
+
     tabs_->hide();
     row->addWidget(tabs_, 0, Qt::AlignVCenter);
     row->addSpacing(8);
+
     // A quieter one before it, for what is offered beside the main thing.
     secondary_ = new QPushButton(this);
     secondary_->setObjectName(QStringLiteral("channelBarSecondary"));
@@ -88,6 +103,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     secondary_->hide();
     row->addWidget(secondary_, 0, Qt::AlignVCenter);
     row->addSpacing(8);
+
     action_ = new QPushButton(this);
     action_->setObjectName(QStringLiteral("channelBarAction"));
     action_->setCursor(Qt::PointingHandCursor);
@@ -99,10 +115,12 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
     shows_ = Shows::Channel;
     type_ = type;
     name_ = name;
+
     trail_.clear();
     note_.clear();
     path_.clear();
     pathBoxes_.clear();
+
     setTabs({}, -1);
     setNavigator(QString());
     setToolTip(synapsys::ui::plainToolTip(name_));
@@ -112,10 +130,12 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
 void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
     name_ = peerName;
+
     trail_.clear();
     note_.clear();
     path_.clear();
     pathBoxes_.clear();
+
     setTabs({}, -1);
     setNavigator(QString());
     setToolTip(synapsys::ui::plainToolTip(name_));
@@ -124,11 +144,13 @@ void ChannelBar::setConversation(const QString& peerName) {
 
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
+
     name_.clear();
     trail_.clear();
     note_.clear();
     path_.clear();
     pathBoxes_.clear();
+
     setTabs({}, -1);
     setNavigator(QString());
     setToolTip(QString());
@@ -137,6 +159,7 @@ void ChannelBar::clear() {
 
 void ChannelBar::setTrail(const QString& place) {
     if (place == trail_) return;
+
     trail_ = place;
     setToolTip(synapsys::ui::plainToolTip(trail_.isEmpty() ? name_ : trail_));
     setMouseTracking(!trail_.isEmpty());
@@ -152,6 +175,7 @@ void ChannelBar::setTabs(const QStringList& names, int current) {
             tabGroup_->removeButton(b);
             b->deleteLater();
         }
+
         for (int i = 0; i < names.size(); ++i) {
             auto* tab = new QPushButton(names[i], tabs_);
             tab->setObjectName(QStringLiteral("channelBarTab"));
@@ -162,6 +186,7 @@ void ChannelBar::setTabs(const QStringList& names, int current) {
             tabs_->layout()->addWidget(tab);
         }
     }
+
     if (QAbstractButton* picked = tabGroup_->button(current)) picked->setChecked(true);
     tabs_->setVisible(!names.isEmpty());
     update();
@@ -226,6 +251,7 @@ void ChannelBar::mousePressEvent(QMouseEvent* event) {
         event->accept();
         return;
     }
+
     QWidget::mousePressEvent(event);
 }
 
@@ -246,13 +272,16 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     if (!trail_.isEmpty() && shows_ == Shows::Channel) {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
+
         QColor muted = palette().text().color();
         muted.setAlpha(160);
         const int mid = height() / 2;
         int x = kPad;
+
         p.setPen(QPen(muted, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPolyline(QPolygon({ QPoint(x + 9, mid - 6), QPoint(x + 3, mid), QPoint(x + 9, mid + 6) }));
         x += 16;
+
         QFont small = font();
         small.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.0));
         const QFontMetrics sm(small);
@@ -261,18 +290,21 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         p.drawText(QRect(x, 0, sm.horizontalAdvance(name), height()), Qt::AlignLeft | Qt::AlignVCenter, name);
         back_ = QRect(kPad - 4, 0, x + sm.horizontalAdvance(name) - kPad + 8, height());
         x += sm.horizontalAdvance(name) + 8;
+
         QColor faint = muted;
         faint.setAlpha(100);
         p.setPen(faint);
         p.drawText(QRect(x, 0, sm.horizontalAdvance(QStringLiteral("/")), height()), Qt::AlignLeft | Qt::AlignVCenter,
                    QStringLiteral("/"));
         x += sm.horizontalAdvance(QStringLiteral("/")) + 8;
+
         QFont placeFont = font();
         placeFont.setWeight(QFont::DemiBold);
         const QFontMetrics fm(placeFont);
         const int right = tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
                     : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
         const int width = std::max(0, right - x);
+
         p.setFont(placeFont);
         p.setPen(palette().text().color());
         p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(trail_, Qt::ElideRight, width));
@@ -304,6 +336,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const QFontMetrics fm(nameFont);
     p.setFont(nameFont);
     p.setPen(palette().text().color());
+
     // Clear of the buttons at the right end.
     const int right = tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
                     : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
@@ -330,6 +363,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
                        QFontMetrics(font()).elidedText(note_, Qt::ElideRight, room));
         }
     }
+
     if (path_.isEmpty() || shows_ != Shows::Channel) return;
 
     // Where in the channel: each place smaller, the ones before the last leading back to them.
@@ -340,6 +374,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     p.setFont(small);
     QColor faint = muted;
     faint.setAlpha(100);
+
     pathBoxes_.clear();
 
     for (int i = 0; i < path_.size() && x < right; ++i) {
@@ -354,6 +389,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         const QString place = sm.elidedText(path_[i], Qt::ElideRight, last ? room : std::min(room, 180));
         p.setPen(last ? palette().text().color() : muted);
         p.drawText(QRect(x, 0, room, height()), Qt::AlignLeft | Qt::AlignVCenter, place);
+
         if (!last) pathBoxes_.append(QRect(x - 4, 0, sm.horizontalAdvance(place) + 8, height()));
         x += sm.horizontalAdvance(place) + 10;
     }

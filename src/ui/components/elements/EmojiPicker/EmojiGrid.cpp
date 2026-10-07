@@ -35,8 +35,10 @@ void EmojiGrid::setSections(QVector<Section> sections, int cell, int columns) {
     sections_ = std::move(sections);
     cellWanted_ = std::max(16, cell);
     columnsWanted_ = std::max(0, columns);
+
     hover_ = { -1, -1 };
     current_ = -1;
+
     relayout();
     verticalScrollBar()->setValue(0);
     updateCurrentSection();
@@ -50,7 +52,9 @@ void EmojiGrid::setEmptyText(const QString& text) {
 
 void EmojiGrid::scrollToSection(int index) {
     if (index < 0 || index >= placed_.size()) return;
+
     verticalScrollBar()->setValue(placed_.at(index).top);
+
     // At the end of the list a short section cannot reach the top; it is still the one asked for.
     if (current_ != index) {
         current_ = index;
@@ -70,6 +74,7 @@ int EmojiGrid::widthFor(int columns, int cell) const {
 
 void EmojiGrid::relayout() {
     const int room = std::max(1, viewport()->width() - 2 * kPad);
+
     if (columnsWanted_ > 0) {
         columns_ = columnsWanted_;
         cell_ = std::max(16, room / columns_);
@@ -77,6 +82,7 @@ void EmojiGrid::relayout() {
         cell_ = cellWanted_;
         columns_ = std::max(1, room / cell_);
     }
+
     placed_.resize(sections_.size());
     int y = 0;
     for (int i = 0; i < sections_.size(); ++i) {
@@ -87,7 +93,9 @@ void EmojiGrid::relayout() {
         p.bottom = p.itemsTop + rows * cell_ + kSectionGap;
         y = p.bottom;
     }
+
     contentHeight_ = y;
+
     QScrollBar* bar = verticalScrollBar();
     bar->setRange(0, std::max(0, contentHeight_ - viewport()->height()));
     bar->setPageStep(viewport()->height());
@@ -104,6 +112,7 @@ QPair<int, int> EmojiGrid::itemAt(const QPoint& pos) const {
     const int y = pos.y() + verticalScrollBar()->value();
     const int x = pos.x() - kPad;
     if (x < 0 || x >= columns_ * cell_) return { -1, -1 };
+
     for (int s = 0; s < placed_.size(); ++s) {
         const Placed& p = placed_.at(s);
         if (y < p.itemsTop || y >= p.bottom - kSectionGap) continue;
@@ -119,9 +128,11 @@ void EmojiGrid::updateCurrentSection() {
     int at = placed_.isEmpty() ? -1 : 0;
     for (int s = 0; s < placed_.size(); ++s)
         if (placed_.at(s).top <= y) at = s;
+
     // Scrolled to the very end, the last section is the one being looked at.
     if (!placed_.isEmpty() && verticalScrollBar()->value() >= verticalScrollBar()->maximum() && verticalScrollBar()->maximum() > 0)
         at = std::max(at, static_cast<int>(placed_.size()) - 1);
+
     if (at != current_) {
         current_ = at;
         emit currentSectionChanged(at);
@@ -148,6 +159,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
     headingFont.setPixelSize(11);
     headingFont.setWeight(QFont::DemiBold);
     headingFont.setLetterSpacing(QFont::AbsoluteSpacing, 0.4);
+
     QFont glyphFont = EmojiFont::font(20);
     glyphFont.setPixelSize(qRound(cell_ * 0.7));
 
@@ -164,6 +176,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
             painter.drawPixmap(iconRect, section.icon);
             textLeft = iconRect.right() + 7;
         }
+
         painter.setFont(headingFont);
         painter.setPen(themed("text-muted"));
         const QRect textRect(textLeft, heading.top(), heading.right() - textLeft, heading.height());
@@ -175,11 +188,13 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
             if (cell.bottom() < visible.top()) continue;
             if (cell.top() > visible.bottom()) break;
             const Item& item = section.items.at(i);
+
             if (hover_ == qMakePair(s, i)) {
                 QPainterPath path;
                 path.addRoundedRect(QRectF(cell).adjusted(1, 1, -1, -1), 6, 6);
                 painter.fillPath(path, themed("hover-surface"));
             }
+
             if (item.customId != 0) {
                 const int inset = item.sticker ? 6 : qRound(cell_ * 0.15);
                 const QRect box = cell.adjusted(inset, inset, -inset, -inset);
@@ -212,6 +227,7 @@ void EmojiGrid::scrollContentsBy(int, int) {
 void EmojiGrid::mouseMoveEvent(QMouseEvent* event) {
     const auto at = itemAt(event->position().toPoint());
     if (at == hover_) return;
+
     hover_ = at;
     viewport()->setCursor(at.first >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
     viewport()->update();

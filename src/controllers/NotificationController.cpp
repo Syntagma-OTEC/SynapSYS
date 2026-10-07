@@ -53,11 +53,13 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
 
     const model::Message opened = messageController_->decryptForDisplay(message);
+
     // A post mentions whoever its body does: an announcement's, a forum post's.
     plaintext = message.kind() == synapsys::model::posts::kPost || message.kind() == synapsys::model::forum::kForum
               ? synapsys::utils::cards::postOf(opened).body
               : message.kind() == synapsys::model::media::kMedia ? synapsys::utils::cards::mediaOf(opened).title
               : opened.content();
+
     if (MessageMarkup::replyPing(plaintext) == me) return Reason::Reply;
     if (MessageMarkup::mentions(plaintext, me))    return Reason::Mention;
 
@@ -65,7 +67,10 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     const QVector<quint64> mine = session_->user().roles();
     const QVector<quint64> stamped = message.mentionRoles();
     for (quint64 role : MessageMarkup::mentionedRoles(MessageMarkup::body(plaintext))) {
-        if (stamped.contains(role) && mine.contains(role)) { roleId = role; return Reason::Role; }
+        if (stamped.contains(role) && mine.contains(role)) {
+            roleId = role;
+            return Reason::Role;
+        }
     }
 
     // The server stamped whether the author could ping everyone; from anyone
@@ -87,6 +92,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     QString plaintext;
     quint64 roleId = 0;
     const Reason reason = reasonFor(message, plaintext, roleId);
+
     // A post tells of itself as this device was asked for its channel: every one, when it mentions, or never.
     const bool post = message.kind() == synapsys::model::posts::kPost && !message.deleted();
     if (post) {
@@ -94,34 +100,41 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
         if (notify == AnnouncementController::Notify::Off) return;
         if (notify == AnnouncementController::Notify::Mentions && reason == Reason::None) return;
         if (message.userId() == static_cast<quint64>(session_->user().userId())) return;
+
         UiMessageModel* model = uiController_->getMessageModel();
         const QString channel = model->nameForChannelId(message.channelId().toULongLong());
         const QString shown = Prefs::showText() ? synapsys::utils::cards::postOf(messageController_->decryptForDisplay(message)).title
                                                 : QString();
+
         notifier_->notify(kChannelKey + message.channelId(),
                           QCoreApplication::translate("NotificationController", "label.notificationNewPost").arg(channel),
                           shown.isEmpty() ? QCoreApplication::translate("NotificationController", "label.notificationPostBody") : shown);
         return;
     }
+
     UiMessageModel* model = uiController_->getMessageModel();
     // Said in a thread: named, and opened, by its channel.
     const quint64 thread = message.channelId().toULongLong();
     const quint64 parent = session_->threadParent(thread);
+
     // A reply to a forum post this account follows tells of itself, mentioning it or not.
     if (reason == Reason::None) {
         const QString followed = parent != 0 && session_->channelType(parent) == model::ChannelType::Forum && followed_
                                ? followed_(thread) : QString();
         if (followed.isEmpty()) return;
+
         QString body;
         if (Prefs::showText())
             body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->nameForUserId(id); },
                                                  kExcerptLength, [model](quint64 id) { return model->nameForChannelId(id); },
                                                  [model](quint64 id) { return model->nameForRoleId(id); });
+
         notifier_->notify(kChannelKey + QString::number(parent),
                           QCoreApplication::translate("NotificationController", "label.notificationForumReply").arg(message.username(), followed),
                           body.trimmed().isEmpty() ? QCoreApplication::translate("NotificationController", "label.notificationForumReplyBody") : body);
         return;
     }
+
     const QString place = parent != 0 ? QString::number(parent) : message.channelId();
     const QString channel = model->nameForChannelId(place.toULongLong());
     const QString title = channel.isEmpty()
@@ -132,11 +145,13 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     // A card as what it asks, not as the words it is kept in.
     if (synapsys::model::cards::isCardKind(message.kind()))
         plaintext = synapsys::utils::cards::summary(messageController_->decryptForDisplay(message));
+
     QString body;
     if (Prefs::showText())
         body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->nameForUserId(id); },
                                              kExcerptLength, [model](quint64 id) { return model->nameForChannelId(id); },
                                              [model](quint64 id) { return model->nameForRoleId(id); });
+
     if (body.trimmed().isEmpty()) {
         switch (reason) {
             case Reason::Reply:    body = QCoreApplication::translate("NotificationController", "label.notificationReplied"); break;
@@ -151,6 +166,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
 
 void NotificationController::onDirectMessageArrived(const QString& fromUserId, const QString& displayName) {
     if (!Prefs::enabled() || !Prefs::directMessages() || inFront() || held()) return;
+
     // Never the text: a notification leaves the encryption and the desktop may keep it.
     notifier_->notify(kDmKey + fromUserId, displayName,
                       QCoreApplication::translate("NotificationController", "label.notificationDirectMessage"));

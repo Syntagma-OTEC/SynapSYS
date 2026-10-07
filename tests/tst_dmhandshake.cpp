@@ -190,6 +190,7 @@ void TestDmHandshake::ephemeralKeyIsFreshEachHandshake() {
         eks.insert(r.ephemeralPublicKey);
         keys.insert(r.sessionKey);
     }
+
     QCOMPARE(eks.size(), 25);
     QCOMPARE(keys.size(), 25);
 }

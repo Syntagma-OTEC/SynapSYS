@@ -109,6 +109,7 @@ namespace synapsys::utils::DmHistoryMode {
         Step step;
         if (s.keepOutgoing == keep && s.keepIncoming == keep) return step;
         if (s.agreed == modeName(keep)) { step.pending = true; return step; }
+
         step.send = keep ? Kind::RequestOn : Kind::RequestOff;
         step.agreedAfter = modeName(keep);
         step.event = keep ? Event::RequestedOn : Event::RequestedOff;
@@ -129,13 +130,16 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::RequestOff: {
                 const bool keep = kind == Kind::RequestOn;
                 if (s.keepOutgoing == keep && s.keepIncoming == keep) return step;
+
                 // Both asked for the same thing: that is agreement.
                 if (s.agreed == modeName(keep)) return agree(s, keep);
+
                 step.event = keep ? Event::RequestedOn : Event::RequestedOff;
                 step.ask = true;
                 step.askKeep = keep;
                 return step;
             }
+
             case Kind::SetOn:
             case Kind::SetOff: {
                 const bool keep = kind == Kind::SetOn;
@@ -144,9 +148,11 @@ namespace synapsys::utils::DmHistoryMode {
                 // if this side asked for it or agreed to it: an unasked "on"
                 // from the other side does not make this side keep anything.
                 if (!keep || s.agreed == modeName(true)) s.keepIncoming = keep;
+
                 // This side's own direction moves only for a switch it asked
                 // for or agreed to.
                 if (s.agreed != modeName(keep)) return step;
+
                 if (s.keepOutgoing != keep) {
                     // Their marker answers our request: now ours, and the switch is done.
                     step.send = kind;
@@ -159,6 +165,7 @@ namespace synapsys::utils::DmHistoryMode {
                 }
                 return step;
             }
+
             case Kind::DeclinedOn:
             case Kind::DeclinedOff: {
                 const bool keep = kind == Kind::DeclinedOn;
@@ -167,10 +174,12 @@ namespace synapsys::utils::DmHistoryMode {
                 step.event = keep ? Event::DeclinedOn : Event::DeclinedOff;
                 return step;
             }
+
             case Kind::Exported:
                 step.event = Event::Exported;
                 step.toDisk = s.keepOutgoing && s.keepIncoming;
                 return step;
+
             case Kind::End:
             case Kind::Delete:
             case Kind::Edit:

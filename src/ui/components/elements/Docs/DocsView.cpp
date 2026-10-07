@@ -110,14 +110,17 @@ protected:
                 parent = target;
                 index = target->childCount();
                 break;
+
             case QAbstractItemView::AboveItem:
                 parent = target->parent();
                 index = parent ? parent->indexOfChild(target) : indexOfTopLevelItem(target);
                 break;
+
             case QAbstractItemView::BelowItem:
                 parent = target->parent();
                 index = (parent ? parent->indexOfChild(target) : indexOfTopLevelItem(target)) + 1;
                 break;
+
             case QAbstractItemView::OnViewport:
                 index = topLevelItemCount();
                 break;
@@ -136,8 +139,10 @@ protected:
 DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("docsView"));
     setAttribute(Qt::WA_StyledBackground, true);
+
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(0);
@@ -147,6 +152,7 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     nav->setObjectName(QStringLiteral("docsNav"));
     nav->setAttribute(Qt::WA_StyledBackground, true);
     nav->setFixedWidth(210);
+
     auto* navColumn = new QVBoxLayout(nav);
     navColumn->setContentsMargins(8, 12, 8, 12);
     navColumn->setSpacing(6);
@@ -181,6 +187,7 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     pageScroll_->setObjectName(QStringLiteral("docsPageScroll"));
     pageScroll_->setWidgetResizable(true);
     pageScroll_->setFrameShape(QFrame::NoFrame);
+
     // Nothing of its own over the rounded panel behind it.
     pageScroll_->viewport()->setAutoFillBackground(false);
     page_ = new DocsPageView(pageScroll_);
@@ -194,13 +201,16 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     empty_->setObjectName(QStringLiteral("docsEmpty"));
     auto* emptyColumn = new QVBoxLayout(empty_);
     emptyColumn->addStretch(1);
+
     emptyTitle_ = new QLabel(empty_);
     emptyTitle_->setObjectName(QStringLiteral("docsEmptyTitle"));
     emptyTitle_->setAlignment(Qt::AlignCenter);
+
     emptyHint_ = new QLabel(empty_);
     emptyHint_->setObjectName(QStringLiteral("docsEmptyHint"));
     emptyHint_->setAlignment(Qt::AlignCenter);
     emptyHint_->setWordWrap(true);
+
     emptyColumn->addWidget(emptyTitle_);
     emptyColumn->addWidget(emptyHint_);
     emptyColumn->addStretch(2);
@@ -218,10 +228,12 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
         const QString id = item->data(0, kIdRole).toString();
         if (!id.isEmpty()) emit pageActivated(id);
     });
+
     connect(tree_, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
         if (QTreeWidgetItem* item = tree_->itemAt(pos))
             emit pageMenuRequested(item->data(0, kIdRole).toString(), tree_->viewport()->mapToGlobal(pos));
     });
+
     connect(newPage_, &QPushButton::clicked, this, [this] { emit newPageRequested(QStringLiteral("0")); });
     tree_->onMove = [this](const QString& id, const QString& parentId, int index) { emit pageMoved(id, parentId, index); };
 
@@ -237,6 +249,7 @@ void DocsView::setRows(const QVector<Row>& rows) {
     QHash<QString, bool> known;
     for (const Row& r : rows) known.insert(r.id, true);
     for (const Row& r : rows) children[known.contains(r.parentId) ? r.parentId : QStringLiteral("0")].append(&r);
+
     for (auto it = children.begin(); it != children.end(); ++it)
         std::sort(it->begin(), it->end(), [](const Row* a, const Row* b) {
             return a->position != b->position ? a->position < b->position : a->id < b->id;
@@ -245,18 +258,22 @@ void DocsView::setRows(const QVector<Row>& rows) {
     QTreeWidgetItem* current = nullptr;
     std::function<void(const QString&, QTreeWidgetItem*, int)> add = [&](const QString& parentId, QTreeWidgetItem* under, int depth) {
         if (depth > 8) return;
+
         for (const Row* r : children.value(parentId)) {
             auto* item = under ? new QTreeWidgetItem(under) : new QTreeWidgetItem(tree_);
             item->setText(0, r->title);
             item->setData(0, kIdRole, r->id);
+
             // Plain: titles and names are other people's words.
             item->setToolTip(0, synapsys::ui::plainToolTip(r->editingBy.isEmpty() ? r->title
                                                                                   : text("tooltip.docsBeingEdited").arg(r->title, r->editingBy)));
+
             if (!r->editingBy.isEmpty()) {
                 QFont f = tree_->font();
                 f.setItalic(true);
                 item->setFont(0, f);
             }
+
             if (r->id == current_) current = item;
             add(r->id, item, depth + 1);
         }

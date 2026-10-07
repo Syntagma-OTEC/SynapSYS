@@ -39,6 +39,7 @@ void VideoPlayerDialog::adopt(VideoPlayer* player) {
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(10, 10, 10, 10);
+
     player_ = player;
     player->setParent(this);
     v->addWidget(player);
@@ -52,10 +53,12 @@ void VideoPlayerDialog::adopt(VideoPlayer* player) {
 VideoPlayer* VideoPlayerDialog::takePlayer() {
     VideoPlayer* player = player_;
     player_ = nullptr;
+
     if (player) {
         layout()->removeWidget(player);
         player->setParent(nullptr);
     }
+
     close();
     return player;
 }

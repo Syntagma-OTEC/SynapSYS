@@ -48,6 +48,7 @@ void TestLoginCredential::theCredentialIsAKnownAnswer() {
 void TestLoginCredential::theCredentialIsBoundToTheServerAndTheSalt() {
     const QString a = loginCredential(QStringLiteral("pw"), kSalt, identity('\x01'));
     QCOMPARE(loginCredential(QStringLiteral("pw"), kSalt, identity('\x01')), a);
+
     // Another server, the same salt: another credential. A server cannot
     // hand out a salt it learnt elsewhere and be sent what logs in there.
     QVERIFY(loginCredential(QStringLiteral("pw"), kSalt, identity('\x02')) != a);
@@ -71,6 +72,7 @@ void TestLoginCredential::malformedInputIsRefused() {
 
 void TestLoginCredential::freshSaltsAreSaltsAndDiffer() {
     const QString a = newLoginSalt(), b = newLoginSalt();
+
     QVERIFY(isLoginSalt(a));
     QVERIFY(isLoginSalt(b));
     QVERIFY(a != b);
@@ -79,6 +81,7 @@ void TestLoginCredential::freshSaltsAreSaltsAndDiffer() {
 void TestLoginCredential::backupCodesAreReadForgivingly_data() {
     QTest::addColumn<QString>("typed");
     QTest::addColumn<QString>("normal");
+
     QTest::newRow("as shown")      << "7K2M-Q9XB-4HTZ" << "7K2MQ9XB4HTZ";
     QTest::newRow("lower case")    << "7k2m-q9xb-4htz" << "7K2MQ9XB4HTZ";
     QTest::newRow("no dashes")     << "7K2MQ9XB4HTZ"   << "7K2MQ9XB4HTZ";
@@ -102,6 +105,7 @@ void TestLoginCredential::backupCodesAreReadForgivingly() {
 void TestLoginCredential::freshBackupCodesAreDistinctAndWellFormed() {
     const QStringList codes = newBackupCodes();
     QCOMPARE(codes.size(), kBackupCodeCount);
+
     QStringList normal;
     for (const QString& code : codes) {
         QCOMPARE(code.size(), kBackupCodeLength + 2);
@@ -111,6 +115,7 @@ void TestLoginCredential::freshBackupCodesAreDistinctAndWellFormed() {
         QCOMPARE(normalizedBackupCode(code), QString(code).remove(u'-'));
         normal << normalizedBackupCode(code);
     }
+
     normal.removeDuplicates();
     QCOMPARE(normal.size(), kBackupCodeCount);
 }
@@ -118,6 +123,7 @@ void TestLoginCredential::freshBackupCodesAreDistinctAndWellFormed() {
 void TestLoginCredential::theVerifierIsAKnownAnswerAndOnlyForCodes() {
     const QString v = backupCodeVerifier(QStringLiteral("7K2M-Q9XB-4HTZ"));
     QCOMPARE(v, QStringLiteral(KAT_VERIFIER));
+
     // However it was typed.
     QCOMPARE(backupCodeVerifier(QStringLiteral("7k2mq9xb4htz")), v);
     QVERIFY(backupCodeVerifier(QStringLiteral("7K2M-Q9XB-4HTY")) != v);
@@ -131,8 +137,10 @@ void TestLoginCredential::theRecoveryMessageNamesEverythingItIsFor() {
     const QByteArray challenge(32, '\x09');
     const QString cred(64, u'a');
     const QByteArray m = recoveryMessage(id, account, challenge, kSalt, cred);
+
     QVERIFY(m.startsWith(QByteArray("SynapSYS-recovery-v1", 21)));
     QCOMPARE(m.size(), 21 + 32 + 32 + 32 + 16 + 32);
+
     // Each part changes it: the signature is good for this recovery alone.
     QVERIFY(recoveryMessage(identity('\x06'), account, challenge, kSalt, cred) != m);
     QVERIFY(recoveryMessage(id, QStringLiteral("B1B2C3D4E5F60718293A4B5C6D7E8F90"), challenge, kSalt, cred) != m);

@@ -54,19 +54,23 @@ void ReactionController::connectSignals() {
 
 void ReactionController::toggle(const QModelIndex& index, const QString& key) {
     if (!index.isValid() || !ex::isReactionKey(key)) return;
+
     const quint64 me = uiController_->getMessageModel()->ownUserId();
     bool mine = false;
     for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>())
         if (r.key == key) mine = r.users.contains(me);
+
     send(index.data(UiMessageModel::MessageIdRole).toString(), key, !mine);
 }
 
 void ReactionController::send(const QString& messageId, const QString& key, bool on) {
     if (messageId.isEmpty()) return;
+
     const QString peer = session_->currentDmPeerId();
     if (!peer.isEmpty()) {
         const auto* model = uiController_->getMessageModel();
         const int row = model->rowForMessageId(messageId);
+
         // Here first: one kind too many is never sent.
         if (on && row >= 0) {
             const auto reactions = model->index(row).data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>();
@@ -78,10 +82,13 @@ void ReactionController::send(const QString& messageId, const QString& key, bool
                 return;
             }
         }
+
         dmMessages_->sendDmReaction(peer, messageId, key, on);
         return;
     }
+
     if (!socketManager_->isConnected()) return;
+
     // Shown once the server says so, to everyone at once, this account too.
     socketManager_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
         {"messageId", messageId}, {"key", key}, {"on", on} }).toJson(QJsonDocument::Compact));
@@ -118,8 +125,10 @@ void ReactionController::pick(const QRect& anchor, std::function<void(const QStr
         connect(picker_, &EmojiPicker::emojiSelected, this, picked);
         connect(picker_, &EmojiPicker::customEmojiSelected, this, [picked](quint64 id) { picked(ex::customReactionKey(id)); });
     }
+
     chosen_ = std::move(chosen);
     picker_->adjustSize();
+
     // Above where it was asked from, flush with its left edge; kept on the screen.
     QPoint at(anchor.left(), anchor.top() - picker_->height() - 4);
     if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
@@ -128,6 +137,7 @@ void ReactionController::pick(const QRect& anchor, std::function<void(const QStr
         at.setX(std::clamp(at.x(), avail.left(), std::max(avail.left(), avail.right() - picker_->width())));
         at.setY(std::clamp(at.y(), avail.top(), std::max(avail.top(), avail.bottom() - picker_->height())));
     }
+
     picker_->move(at);
     picker_->show();
     picker_->raise();

@@ -55,6 +55,7 @@ namespace synapsys::text {
     inline QString leftCodePoints(const QString& text, qsizetype maxCodePoints, bool* truncated = nullptr) {
         if (truncated) *truncated = false;
         qsizetype units = 0, points = 0;
+
         while (units < text.size()) {
             if (points == maxCodePoints) {
                 if (truncated) *truncated = true;
@@ -77,10 +78,12 @@ namespace synapsys::text {
     inline QString withoutControls(const QString& text) {
         QString out;
         out.reserve(text.size());
+
         for (qsizetype i = 0; i < text.size(); ++i) {
             char32_t c = text.at(i).unicode();
             const bool pair = text.at(i).isHighSurrogate() && i + 1 < text.size() && text.at(i + 1).isLowSurrogate();
             if (pair) c = QChar::surrogateToUcs4(text.at(i), text.at(i + 1));
+
             if (isLineControl(c)) out += QLatin1Char(' ');
             else if (!isFormatChar(c)) {
                 out += text.at(i);

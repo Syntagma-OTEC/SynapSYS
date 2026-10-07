@@ -61,7 +61,10 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
     while (QLayoutItem* item = rows_->takeAt(0)) {
         if (QWidget* w = item->widget()) w->deleteLater();
         if (QLayout* l = item->layout()) {
-            while (QLayoutItem* inner = l->takeAt(0)) { if (inner->widget()) inner->widget()->deleteLater(); delete inner; }
+            while (QLayoutItem* inner = l->takeAt(0)) {
+                if (inner->widget()) inner->widget()->deleteLater();
+                delete inner;
+            }
         }
         delete item;
     }
@@ -86,17 +89,21 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
         box->setRange(s["min"].toInt(1), s["max"].toInt(1));
         box->setValue(s["value"].toInt());
         box->setObjectName(QStringLiteral("limit_") + name);
+
         auto* fallback = new QLabel(tr("label.limitDefault").arg(s["default"].toInt()), this);
         fallback->setObjectName("memberNote");
+
         auto* save = new QPushButton(tr("button.saveLimit"), this);
         save->setProperty("class", "primary");
         save->setEnabled(false);
+
         connect(box, &QSpinBox::valueChanged, save, [save, initial = s["value"].toInt()](int v) { save->setEnabled(v != initial); });
         connect(save, &QPushButton::clicked, this, [this, name, box, save] {
             save->setEnabled(false);
             status_->clear();
             emit requestSettingUpdate(name, box->value());
         });
+
         line->addWidget(box);
         line->addWidget(fallback);
         line->addStretch(1);

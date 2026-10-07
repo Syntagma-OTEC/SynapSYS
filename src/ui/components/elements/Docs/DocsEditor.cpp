@@ -39,6 +39,7 @@ namespace {
             QPainter p(&pm);
             p.setRenderHint(QPainter::Antialiasing, true);
             renderer.render(&p, QRectF(0, 0, kToolIcon, kToolIcon));
+
             // The files ship their own grey; painted over so the icon follows the theme.
             p.setCompositionMode(QPainter::CompositionMode_SourceIn);
             p.fillRect(QRectF(0, 0, kToolIcon, kToolIcon), colour);
@@ -63,6 +64,7 @@ namespace {
 
 DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("docsEditor"));
+
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(30, 22, 30, 16);
     column->setSpacing(10);
@@ -71,6 +73,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     title_->setObjectName(QStringLiteral("docsEditorTitle"));
     title_->setPlaceholderText(text("placeholder.docsTitle"));
     title_->setMaxLength(synapsys::model::docs::kMaxTitleChars);
+
     QFont big = title_->font();
     if (big.pixelSize() > 0) big.setPixelSize(int(big.pixelSize() * 1.6));
     else big.setPointSizeF(big.pointSizeF() * 1.6);
@@ -84,11 +87,14 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     auto* place = new QHBoxLayout(placeRow_);
     place->setContentsMargins(0, 0, 0, 0);
     place->setSpacing(8);
+
     auto* inside = new QLabel(text("label.docsInside"), placeRow_);
     inside->setObjectName(QStringLiteral("docsEditorHint"));
+
     parent_ = new QComboBox(placeRow_);
     parent_->setObjectName(QStringLiteral("docsEditorParent"));
     parent_->setMinimumContentsLength(24);
+
     place->addWidget(inside);
     place->addWidget(parent_);
     place->addStretch(1);
@@ -97,6 +103,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     // What is typed most, at a click.
     auto* tools = new QHBoxLayout;
     tools->setSpacing(4);
+
     QPushButton* bold = toolButton(QStringLiteral("bold"), text("tooltip.docsBold"), this);
     QPushButton* italic = toolButton(QStringLiteral("italic"), text("tooltip.docsItalic"), this);
     QPushButton* heading = toolButton(QStringLiteral("heading"), text("tooltip.docsHeading"), this);
@@ -126,6 +133,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     column->addLayout(tools);
 
     pages_ = new QStackedWidget(this);
+
     body_ = new QPlainTextEdit(this);
     body_->setObjectName(QStringLiteral("docsEditorBody"));
     body_->setPlaceholderText(text("placeholder.docsBody"));
@@ -137,6 +145,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     previewScroll_->setObjectName(QStringLiteral("docsPreviewScroll"));
     previewScroll_->setWidgetResizable(true);
     previewScroll_->setFrameShape(QFrame::NoFrame);
+
     // The frame's rounded box shows through: the viewport paints nothing of its own over its corners.
     previewScroll_->viewport()->setAutoFillBackground(false);
     preview_ = new DocsPageView(previewScroll_);
@@ -155,6 +164,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     connect(italic, &QPushButton::clicked, this, [this] { wrap(QStringLiteral("_"), QStringLiteral("_")); });
     connect(heading, &QPushButton::clicked, this, [this] { prefixLines(QStringLiteral("## ")); });
     connect(list, &QPushButton::clicked, this, [this] { prefixLines(QStringLiteral("- ")); });
+
     connect(code, &QPushButton::clicked, this, [this] {
         // Several lines are a block; a few words are inline.
         if (body_->textCursor().selectedText().contains(QChar::ParagraphSeparator))
@@ -162,6 +172,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
         else
             wrap(QStringLiteral("`"), QStringLiteral("`"));
     });
+
     connect(link, &QPushButton::clicked, this, [this] {
         QTextCursor cursor = body_->textCursor();
         const QString words = cursor.selectedText().isEmpty() ? text("placeholder.docsLinkWords") : cursor.selectedText();
@@ -171,9 +182,11 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
         body_->setTextCursor(cursor);
         body_->setFocus();
     });
+
     connect(pageLink_, &QPushButton::clicked, this, [this] {
         emit pageLinkRequested(pageLink_->mapToGlobal(QPoint(0, pageLink_->height())));
     });
+
     connect(attach, &QPushButton::clicked, this, &DocsEditor::attachRequested);
     connect(write_, &QPushButton::clicked, this, [this] { showPreview(false); });
     connect(read_, &QPushButton::clicked, this, [this] { showPreview(true); });
@@ -243,6 +256,7 @@ void DocsEditor::addMedia(const QStringList& tokens, const QStringList& ids) {
         known.append(m);
         places << docs::placeText(key, QString());
     }
+
     if (places.isEmpty()) return;
 
     QTextCursor cursor = body_->textCursor();

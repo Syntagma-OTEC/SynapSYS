@@ -65,6 +65,7 @@ void TestDmPeerIdentity::init() {
     if (dir.exists())
         for (const QString& n : dir.entryList({QStringLiteral("dm_*")}, QDir::Files))
             QFile::remove(dir.absoluteFilePath(n));
+
     master_ = LocalVault::unlock(kAccount, kSecret, QStringLiteral("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")).masterKey;
 }
 
@@ -122,12 +123,14 @@ void TestDmPeerIdentity::acceptingAChangeClearsVerified() {
 
 void TestDmPeerIdentity::aKnownNameUnderAnotherAccountIsNoticed() {
     DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'), QStringLiteral("Alice"));
+
     // Another account going by the same name, however it is spelt.
     QVERIFY(DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("alice")));
     // Not the same account under its own name, nor a name nobody had.
     QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, kPeer, master_, QStringLiteral("Alice")));
     QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("Bob")));
     QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QString()));
+
     // Renamed since: the old name is free, the new one is theirs.
     DmPeerIdentityStore::noteName(kAccount, kPeer, master_, QStringLiteral("Alicia"));
     QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("Alice")));

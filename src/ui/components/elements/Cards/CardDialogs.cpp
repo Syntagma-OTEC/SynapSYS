@@ -60,6 +60,7 @@ namespace {
         QObject::connect(edit, &QPlainTextEdit::textChanged, edit, [edit, max] {
             const QString text = edit->toPlainText();
             if (text.size() <= max) return;
+
             const QSignalBlocker hold(edit);
             edit->setPlainText(text.left(max));
             edit->moveCursor(QTextCursor::End);
@@ -96,8 +97,10 @@ namespace {
 QComboBox* makeClosingCombo(QWidget* parent) {
     auto* box = new QComboBox(parent);
     const QStringList names{ text("closes.never"), text("closes.hour"), text("closes.day"), text("closes.threeDays"), text("closes.week") };
+
     for (int i = 0; i < c::closingChoices().size() && i < names.size(); ++i)
         box->addItem(names[i], QVariant::fromValue<qlonglong>(c::closingChoices()[i]));
+
     box->setCurrentIndex(2);
     return box;
 }
@@ -108,6 +111,7 @@ PollDialog::PollDialog(QWidget* parent) : QDialog(parent) {
     setObjectName(QStringLiteral("pollDialog"));
     setWindowTitle(text("dialog.poll.title"));
     setMinimumWidth(480);
+
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
 
@@ -122,11 +126,13 @@ PollDialog::PollDialog(QWidget* parent) : QDialog(parent) {
     optionRows_ = new QVBoxLayout;
     optionRows_->setSpacing(6);
     root->addLayout(optionRows_);
+
     add_ = new QPushButton(text("button.addOption"), this);
     add_->setProperty("class", QStringLiteral("link"));
     add_->setCursor(Qt::PointingHandCursor);
     connect(add_, &QPushButton::clicked, this, [this] { addOption(); options_.last()->setFocus(); });
     root->addWidget(add_, 0, Qt::AlignLeft);
+
     addOption();
     addOption();
 
@@ -135,6 +141,7 @@ PollDialog::PollDialog(QWidget* parent) : QDialog(parent) {
     showVoters_ = new QCheckBox(text("label.pollShowVoters"), this);
     root->addWidget(multiple_);
     root->addWidget(showVoters_);
+
     auto* closesRow = new QHBoxLayout;
     closesRow->addWidget(sectionLabel(text("label.closes"), this));
     closes_ = makeClosingCombo(this);
@@ -144,29 +151,36 @@ PollDialog::PollDialog(QWidget* parent) : QDialog(parent) {
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     post_ = buttons->addButton(text("button.postPoll"), QDialogButtonBox::AcceptRole);
     post_->setDefault(true);
+
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(question_, &QLineEdit::textChanged, this, &PollDialog::refresh);
     root->addSpacing(6);
     root->addWidget(buttons);
+
     refresh();
     question_->setFocus();
 }
 
 void PollDialog::addOption(const QString& value) {
     if (options_.size() >= c::kMaxPollOptions) return;
+
     auto* row = new QWidget(this);
     row->setObjectName(QStringLiteral("formChoiceRow"));
     auto* line = new QHBoxLayout(row);
     line->setContentsMargins(0, 0, 0, 0);
+
     auto* field = new QLineEdit(value, row);
     field->setMaxLength(c::kMaxOptionChars);
     field->setPlaceholderText(text("placeholder.pollOption").arg(options_.size() + 1));
+
     auto* remove = removeButton(row);
     line->addWidget(field, 1);
     line->addWidget(remove);
+
     optionRows_->addWidget(row);
     options_.append(field);
+
     connect(field, &QLineEdit::textChanged, this, &PollDialog::refresh);
     connect(remove, &QToolButton::clicked, this, [this, row, field] {
         if (options_.size() <= c::kMinPollOptions) return;
@@ -174,13 +188,16 @@ void PollDialog::addOption(const QString& value) {
         row->deleteLater();
         refresh();
     });
+
     refresh();
 }
 
 void PollDialog::refresh() {
     if (!post_) return;
+
     post_->setEnabled(!question_->text().trimmed().isEmpty() && words().options.size() >= c::kMinPollOptions);
     add_->setVisible(options_.size() < c::kMaxPollOptions);
+
     for (QLineEdit* f : std::as_const(options_))
         if (auto* cross = f->parentWidget()->findChild<QToolButton*>()) cross->setVisible(options_.size() > c::kMinPollOptions);
 }
@@ -188,6 +205,7 @@ void PollDialog::refresh() {
 c::PollText PollDialog::words() const {
     c::PollText t;
     t.question = question_->text().simplified().left(c::kMaxQuestionChars);
+
     for (QLineEdit* f : options_) {
         const QString o = f->text().simplified().left(c::kMaxOptionChars);
         if (!o.isEmpty()) t.options.append(o);
@@ -241,6 +259,7 @@ FormBuilderDialog::FormBuilderDialog(const c::FormText& words, const c::FormSpec
         p.choices = words.questions[i].choices;
         addQuestion(&p);
     }
+
     if (questions_.isEmpty()) addQuestion();
     refresh();
     questions_.first()->label->setFocus();
@@ -251,6 +270,7 @@ void FormBuilderDialog::build(bool questionsOnly) {
     setObjectName(QStringLiteral("formBuilderDialog"));
     setWindowTitle(questionsOnly ? text("dialog.eventQuestions.title") : text("dialog.form.title"));
     setMinimumSize(560, 560);
+
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
 
@@ -259,6 +279,7 @@ void FormBuilderDialog::build(bool questionsOnly) {
     title_->setMaxLength(c::kMaxTitleChars);
     title_->setPlaceholderText(text("placeholder.formTitle"));
     root->addWidget(title_);
+
     root->addWidget(sectionLabel(text("label.formDescription"), this));
     description_ = new QPlainTextEdit(this);
     description_->setPlaceholderText(text("placeholder.formDescription"));
@@ -272,17 +293,22 @@ void FormBuilderDialog::build(bool questionsOnly) {
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
+
     questionRows_ = new QVBoxLayout(inner);
     questionRows_->setContentsMargins(0, 0, 4, 0);
     questionRows_->setSpacing(10);
     questionRows_->addStretch(1);
+
     scroll->setWidget(inner);
     root->addWidget(scroll, 1);
+
     add_ = new QPushButton(text("button.addQuestion"), this);
     add_->setProperty("class", QStringLiteral("link"));
     add_->setCursor(Qt::PointingHandCursor);
+
     connect(add_, &QPushButton::clicked, this, [this, scroll] {
         addQuestion();
         questions_.last()->label->setFocus();
@@ -307,10 +333,12 @@ void FormBuilderDialog::build(bool questionsOnly) {
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     post_ = buttons->addButton(text("button.postForm"), QDialogButtonBox::AcceptRole);
     post_->setDefault(true);
+
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(title_, &QLineEdit::textChanged, this, &FormBuilderDialog::refresh);
     connect(description_, &QPlainTextEdit::textChanged, this, &FormBuilderDialog::refresh);
+
     root->addWidget(buttons);
 
     // Asked of whoever comes to an event: what the questions are, and nothing else.
@@ -328,9 +356,11 @@ FormBuilderDialog::~FormBuilderDialog() {
 
 void FormBuilderDialog::addQuestion(const Preset* preset) {
     if (questions_.size() >= c::kMaxFormQuestions) return;
+
     auto* q = new QuestionEditor;
     q->box = new QFrame(this);
     q->box->setObjectName(QStringLiteral("formQuestionEditor"));
+
     auto* column = new QVBoxLayout(q->box);
     column->setContentsMargins(10, 8, 10, 8);
     column->setSpacing(6);
@@ -339,8 +369,10 @@ void FormBuilderDialog::addQuestion(const Preset* preset) {
     q->label = new QLineEdit(q->box);
     q->label->setMaxLength(c::kMaxQuestionChars);
     q->label->setPlaceholderText(text("placeholder.formQuestion"));
+
     q->type = new QComboBox(q->box);
     for (c::QuestionType t : allTypes()) q->type->addItem(typeName(t), static_cast<int>(t));
+
     auto* remove = removeButton(q->box);
     top->addWidget(q->label, 1);
     top->addWidget(q->type);
@@ -351,9 +383,11 @@ void FormBuilderDialog::addQuestion(const Preset* preset) {
     q->choicesBox->setObjectName(QStringLiteral("formChoices"));
     auto* choicesColumn = new QVBoxLayout(q->choicesBox);
     choicesColumn->setContentsMargins(12, 0, 0, 0);
+
     q->choiceRows = new QVBoxLayout;
     q->choiceRows->setSpacing(4);
     choicesColumn->addLayout(q->choiceRows);
+
     q->addChoice = new QPushButton(text("button.addChoice"), q->choicesBox);
     q->addChoice->setProperty("class", QStringLiteral("link"));
     q->addChoice->setCursor(Qt::PointingHandCursor);
@@ -365,18 +399,23 @@ void FormBuilderDialog::addQuestion(const Preset* preset) {
 
     auto addChoice = [this, q](const QString& value) {
         if (q->choices.size() >= c::kMaxChoices) return;
+
         auto* row = new QWidget(q->choicesBox);
         row->setObjectName(QStringLiteral("formChoiceRow"));
         auto* line = new QHBoxLayout(row);
         line->setContentsMargins(0, 0, 0, 0);
+
         auto* field = new QLineEdit(value, row);
         field->setMaxLength(c::kMaxOptionChars);
         field->setPlaceholderText(text("placeholder.formChoice").arg(q->choices.size() + 1));
+
         auto* cross = removeButton(row);
         line->addWidget(field, 1);
         line->addWidget(cross);
+
         q->choiceRows->addWidget(row);
         q->choices.append(field);
+
         connect(field, &QLineEdit::textChanged, this, &FormBuilderDialog::refresh);
         connect(cross, &QToolButton::clicked, this, [this, q, row, field] {
             if (q->choices.size() <= c::kMinChoices) return;
@@ -384,11 +423,14 @@ void FormBuilderDialog::addQuestion(const Preset* preset) {
             row->deleteLater();
             refresh();
         });
+
         refresh();
     };
+
     connect(q->addChoice, &QPushButton::clicked, this, [addChoice] { addChoice(QString()); });
     addChoice(preset ? preset->choices.value(0) : QString());
     addChoice(preset ? preset->choices.value(1) : QString());
+
     if (preset) {
         q->label->setText(preset->label);
         q->type->setCurrentIndex(std::max(0, q->type->findData(static_cast<int>(preset->type))));
@@ -405,6 +447,7 @@ void FormBuilderDialog::addQuestion(const Preset* preset) {
         delete q;
         refresh();
     });
+
     // Before the stretch that keeps them at the top.
     questionRows_->insertWidget(questionRows_->count() - 1, q->box);
     questions_.append(q);
@@ -413,18 +456,23 @@ void FormBuilderDialog::addQuestion(const Preset* preset) {
 
 void FormBuilderDialog::refresh() {
     if (!post_) return;
+
     bool complete = (questionsOnly_ || !title_->text().trimmed().isEmpty()) && !questions_.isEmpty();
+
     for (QuestionEditor* q : std::as_const(questions_)) {
         const bool choices = c::hasChoices(q->currentType());
         q->choicesBox->setVisible(choices);
         q->addChoice->setVisible(q->choices.size() < c::kMaxChoices);
         for (QLineEdit* f : std::as_const(q->choices))
             if (auto* cross = f->parentWidget()->findChild<QToolButton*>()) cross->setVisible(q->choices.size() > c::kMinChoices);
+
         if (auto* cross = q->box->findChild<QToolButton*>(QString(), Qt::FindDirectChildrenOnly))
             cross->setVisible(questions_.size() > 1);
         complete = complete && !q->label->text().trimmed().isEmpty() && (!choices || q->filledChoices().size() >= c::kMinChoices);
     }
+
     add_->setVisible(questions_.size() < c::kMaxFormQuestions);
+
     // Sealed, the words take as many characters as they have, and two more: a message's worth at most.
     const int size = static_cast<int>(QString::fromUtf8(QJsonDocument(words().toJson()).toJson(QJsonDocument::Compact)).size()) + 2;
     const bool fits = size <= 8192;
@@ -436,6 +484,7 @@ c::FormText FormBuilderDialog::words() const {
     c::FormText t;
     t.title = title_->text().simplified().left(c::kMaxTitleChars);
     t.description = description_->toPlainText().trimmed().left(c::kMaxDescriptionChars);
+
     for (const QuestionEditor* q : questions_) {
         c::FormText::Item item;
         item.label = q->label->text().simplified().left(c::kMaxQuestionChars);
@@ -470,11 +519,13 @@ std::optional<QJsonObject> FormFillDialog::Field::answer(int q) const {
             if (t.isEmpty()) return std::nullopt;
             return QJsonObject{ {"q", q}, {"text", t.left(c::kMaxShortAnswerChars)} };
         }
+
         case c::QuestionType::Paragraph: {
             const QString t = para->toPlainText().trimmed();
             if (t.isEmpty()) return std::nullopt;
             return QJsonObject{ {"q", q}, {"text", t.left(c::kMaxParagraphChars)} };
         }
+
         case c::QuestionType::One:
         case c::QuestionType::Several: {
             QJsonArray picks;
@@ -482,15 +533,18 @@ std::optional<QJsonObject> FormFillDialog::Field::answer(int q) const {
             if (picks.isEmpty()) return std::nullopt;
             return QJsonObject{ {"q", q}, {"picks", picks} };
         }
+
         case c::QuestionType::Number: {
             bool ok = false;
             const double n = QLocale().toDouble(line->text().trimmed(), &ok);
             if (!ok || !std::isfinite(n) || std::fabs(n) > c::kMaxNumber) return std::nullopt;
             return QJsonObject{ {"q", q}, {"number", n} };
         }
+
         case c::QuestionType::Date:
             if (date->date() == kNoDate) return std::nullopt;
             return QJsonObject{ {"q", q}, {"date", date->date().toString(Qt::ISODate)} };
+
         case c::QuestionType::Scale:
             if (group->checkedId() < c::kScaleMin) return std::nullopt;
             return QJsonObject{ {"q", q}, {"scale", group->checkedId()} };
@@ -503,8 +557,10 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
     setObjectName(QStringLiteral("formFillDialog"));
     setWindowTitle(words.title.isEmpty() ? text("dialog.fill.title") : words.title);
     setMinimumSize(520, 420);
+
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
+
     if (!words.description.isEmpty()) {
         auto* about = new QLabel(words.description, this);
         about->setTextFormat(Qt::PlainText);
@@ -517,8 +573,10 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
+
     auto* column = new QVBoxLayout(inner);
     column->setContentsMargins(0, 0, 4, 0);
     column->setSpacing(12);
@@ -530,15 +588,19 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
     for (int i = 0; i < spec_.questions.size(); ++i) {
         const c::Question& q = spec_.questions[i];
         const c::FormText::Item item = i < words.questions.size() ? words.questions[i] : c::FormText::Item{};
+
         auto* f = new Field;
         f->type = q.type;
+
         const QString label = (item.label.isEmpty() ? text("label.questionNumber").arg(i + 1) : item.label)
                             + (q.required ? QStringLiteral(" *") : QString());
+
         f->label = new QLabel(label, inner);
         f->label->setTextFormat(Qt::PlainText);
         f->label->setWordWrap(true);
         f->label->setObjectName(QStringLiteral("createChannelSection"));
         column->addWidget(f->label);
+
         const QJsonObject was = before.value(i);
 
         switch (q.type) {
@@ -547,18 +609,22 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
                 f->line->setMaxLength(c::kMaxShortAnswerChars);
                 column->addWidget(f->line);
                 break;
+
             case c::QuestionType::Paragraph:
                 f->para = new QPlainTextEdit(was["text"].toString().left(c::kMaxParagraphChars), inner);
                 f->para->setFixedHeight(96);
                 limitPlainText(f->para, c::kMaxParagraphChars);
                 column->addWidget(f->para);
                 break;
+
             case c::QuestionType::One:
             case c::QuestionType::Several: {
                 f->group = new QButtonGroup(inner);
                 f->group->setExclusive(q.type == c::QuestionType::One);
+
                 QSet<int> picked;
                 for (const QJsonValue& p : was["picks"].toArray()) picked.insert(p.toInt(-1));
+
                 for (int k = 0; k < q.choices; ++k) {
                     const QString choice = k < item.choices.size() && !item.choices[k].isEmpty()
                                          ? item.choices[k] : text("label.choiceNumber").arg(k + 1);
@@ -569,12 +635,14 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
                     f->group->addButton(b, k);
                     column->addWidget(b);
                 }
+
                 // One answer that is not required can be taken back.
                 if (q.type == c::QuestionType::One && !q.required) {
                     auto* clear = new QPushButton(text("button.clearChoice"), inner);
                     clear->setProperty("class", QStringLiteral("link"));
                     clear->setCursor(Qt::PointingHandCursor);
                     QButtonGroup* group = f->group;
+
                     connect(clear, &QPushButton::clicked, this, [group] {
                         group->setExclusive(false);
                         for (QAbstractButton* b : group->buttons()) b->setChecked(false);
@@ -584,20 +652,24 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
                 }
                 break;
             }
+
             case c::QuestionType::Number: {
                 f->line = new QLineEdit(inner);
                 auto* validator = new QDoubleValidator(-c::kMaxNumber, c::kMaxNumber, 6, f->line);
                 validator->setNotation(QDoubleValidator::StandardNotation);
                 f->line->setValidator(validator);
+
                 if (was["number"].isDouble()) f->line->setText(QLocale().toString(was["number"].toDouble(), 'g', 12));
                 column->addWidget(f->line);
                 break;
             }
+
             case c::QuestionType::Date: {
                 f->date = new QDateEdit(inner);
                 f->date->setCalendarPopup(true);
                 f->date->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
                 f->date->setDateRange(kNoDate, QDate(2200, 12, 31));
+
                 // The earliest date stands for none, and says so.
                 f->date->setSpecialValueText(text("label.noDate"));
                 const QDate d = QDate::fromString(was["date"].toString(), Qt::ISODate);
@@ -605,9 +677,11 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
                 column->addWidget(f->date, 0, Qt::AlignLeft);
                 break;
             }
+
             case c::QuestionType::Scale: {
                 f->group = new QButtonGroup(inner);
                 f->group->setExclusive(true);
+
                 auto* row = new QHBoxLayout;
                 for (int k = c::kScaleMin; k <= c::kScaleMax; ++k) {
                     auto* b = new QPushButton(QString::number(k), inner);
@@ -618,13 +692,16 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
                     f->group->addButton(b, k);
                     row->addWidget(b);
                 }
+
                 row->addStretch(1);
                 column->addLayout(row);
                 break;
             }
         }
+
         fields_.append(f);
     }
+
     column->addStretch(1);
     scroll->setWidget(inner);
     root->addWidget(scroll, 1);
@@ -640,8 +717,10 @@ FormFillDialog::FormFillDialog(const c::FormText& words, const c::FormSpec& spec
     auto* send = buttons->addButton(given.isEmpty() ? text("button.sendAnswers") : text("button.updateAnswers"),
                                     QDialogButtonBox::AcceptRole);
     send->setDefault(true);
+
     connect(buttons, &QDialogButtonBox::accepted, this, &FormFillDialog::trySend);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
     root->addWidget(buttons);
 }
 
@@ -653,11 +732,13 @@ void FormFillDialog::trySend() {
     QStringList blank;
     for (int i = 0; i < fields_.size(); ++i)
         if (spec_.questions[i].required && !fields_[i]->answer(i)) blank << QString::number(i + 1);
+
     if (!blank.isEmpty()) {
         missing_->setText(text("label.answerRequired").arg(blank.join(QStringLiteral(", "))));
         missing_->show();
         return;
     }
+
     accept();
 }
 
@@ -678,12 +759,15 @@ namespace {
         QPixmap pm(QSize(kAvatar, kAvatar) * ratio);
         pm.setDevicePixelRatio(ratio);
         pm.fill(Qt::transparent);
+
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing, true);
+
         const auto& colors = synapsys::theme::ThemeColors::instance();
         p.setPen(Qt::NoPen);
         p.setBrush(colors.color(QStringLiteral("hover-surface")));
         p.drawEllipse(QRectF(0, 0, kAvatar, kAvatar));
+
         QFont f = p.font();
         f.setPixelSize(11);
         f.setBold(true);
@@ -699,6 +783,7 @@ FormAnswersDialog::FormAnswersDialog(const c::FormText& words, const c::FormSpec
     setObjectName(QStringLiteral("formAnswersDialog"));
     setWindowTitle(text("dialog.answers.title").arg(words.title));
     setMinimumSize(560, 540);
+
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
 
@@ -706,6 +791,7 @@ FormAnswersDialog::FormAnswersDialog(const c::FormText& words, const c::FormSpec
     count_ = new QLabel(this);
     count_->setObjectName(QStringLiteral("createChannelWhere"));
     head->addWidget(count_, 1);
+
     auto* save = new QPushButton(text("button.exportCsv"), this);
     save->setObjectName(QStringLiteral("formAnswersExport"));
     connect(save, &QPushButton::clicked, this, &FormAnswersDialog::exportCsv);
@@ -717,17 +803,20 @@ FormAnswersDialog::FormAnswersDialog(const c::FormText& words, const c::FormSpec
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
     cards_ = new QVBoxLayout(inner);
     cards_->setContentsMargins(0, 0, 6, 0);
     cards_->setSpacing(6);
+
     empty_ = new QLabel(text("label.noResponses"), inner);
     empty_->setObjectName(QStringLiteral("createChannelWhere"));
     cards_->addWidget(empty_);
     cards_->addStretch(1);
     scroll->setWidget(inner);
     root->addWidget(scroll, 1);
+
     connect(scroll->verticalScrollBar(), &QScrollBar::valueChanged, this, [this, scroll](int value) {
         if (value >= scroll->verticalScrollBar()->maximum() - 40) emit moreWanted();
     });
@@ -735,16 +824,20 @@ FormAnswersDialog::FormAnswersDialog(const c::FormText& words, const c::FormSpec
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     root->addWidget(buttons);
+
     addResponses({}, 0);
 }
 
 QString FormAnswersDialog::answerText(int question, const QJsonObject& a) const {
     if (question < 0 || question >= spec_.questions.size()) return {};
+
     const c::Question& q = spec_.questions[question];
     const QStringList choices = question < words_.questions.size() ? words_.questions[question].choices : QStringList();
+
     switch (q.type) {
         case c::QuestionType::Short:
         case c::QuestionType::Paragraph: return a["text"].toString();
+
         case c::QuestionType::One:
         case c::QuestionType::Several: {
             QStringList picked;
@@ -754,11 +847,14 @@ QString FormAnswersDialog::answerText(int question, const QJsonObject& a) const 
             }
             return picked.join(QStringLiteral(", "));
         }
+
         case c::QuestionType::Number: return a["number"].isDouble() ? QLocale().toString(a["number"].toDouble(), 'g', 12) : QString();
+
         case c::QuestionType::Date: {
             const QDate d = QDate::fromString(a["date"].toString(), Qt::ISODate);
             return d.isValid() ? QLocale().toString(d, QLocale::LongFormat) : QString();
         }
+
         case c::QuestionType::Scale: return a["scale"].isDouble() ? text("label.scaleValue").arg(a["scale"].toInt()).arg(c::kScaleMax) : QString();
     }
     return {};
@@ -774,25 +870,32 @@ QWidget* FormAnswersDialog::cardFor(const Response& r) {
     // Who and when, on one line.
     auto* head = new QHBoxLayout;
     head->setSpacing(8);
+
     auto* picture = new QLabel(card);
     picture->setFixedSize(kAvatar, kAvatar);
+
     const qreal ratio = devicePixelRatioF();
     auto paintPicture = [picture, r, ratio] {
         const QPixmap pm = r.avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(r.name, r.avatar, kAvatar);
         picture->setPixmap(pm.isNull() ? initialAvatar(r.name, ratio) : pm);
     };
+
     paintPicture();
+
     // A picture still being decoded shows once it is ready.
     if (!r.avatar.isEmpty())
         connect(&AvatarCache::instance(), &AvatarCache::avatarReady, picture, [paintPicture, name = r.name](const QString& key) {
             if (key == name) paintPicture();
         });
+
     auto* name = new QLabel(r.name, card);
     name->setTextFormat(Qt::PlainText);
     name->setObjectName(QStringLiteral("formResponseName"));
+
     auto* when = new QLabel(r.at, card);
     when->setTextFormat(Qt::PlainText);
     when->setObjectName(QStringLiteral("formResponseWhen"));
+
     head->addWidget(picture);
     head->addWidget(name, 1);
     head->addWidget(when);
@@ -805,8 +908,10 @@ QWidget* FormAnswersDialog::cardFor(const Response& r) {
     grid->setVerticalSpacing(3);
     grid->setColumnStretch(0, 2);
     grid->setColumnStretch(1, 3);
+
     QHash<int, QJsonObject> byQuestion;
     for (const QJsonValue& v : r.answers) byQuestion.insert(v.toObject()["q"].toInt(-1), v.toObject());
+
     for (int q = 0; q < spec_.questions.size(); ++q) {
         const QString label = q < words_.questions.size() && !words_.questions[q].label.isEmpty()
                             ? words_.questions[q].label : text("label.questionNumber").arg(q + 1);
@@ -814,15 +919,18 @@ QWidget* FormAnswersDialog::cardFor(const Response& r) {
         question->setTextFormat(Qt::PlainText);
         question->setWordWrap(true);
         question->setObjectName(QStringLiteral("formResponseQuestion"));
+
         const QString given = byQuestion.contains(q) ? answerText(q, byQuestion.value(q)) : QString();
         auto* answer = new QLabel(given.isEmpty() ? text("label.noAnswer") : given, card);
         answer->setTextFormat(Qt::PlainText);
         answer->setWordWrap(true);
         answer->setTextInteractionFlags(Qt::TextSelectableByMouse);
         answer->setObjectName(given.isEmpty() ? QStringLiteral("formResponseNone") : QStringLiteral("formResponseAnswer"));
+
         grid->addWidget(question, q, 0, Qt::AlignTop);
         grid->addWidget(answer, q, 1, Qt::AlignTop);
     }
+
     column->addLayout(grid);
     return card;
 }
@@ -833,6 +941,7 @@ void FormAnswersDialog::addResponses(const QVector<Response>& responses, int tot
         // Above the stretch that keeps them at the top.
         cards_->insertWidget(cards_->count() - 1, cardFor(r));
     }
+
     empty_->setVisible(responses_.isEmpty());
     count_->setText(text("label.answersCount").arg(total));
 }
@@ -842,19 +951,24 @@ void FormAnswersDialog::exportCsv() {
     const QString path = QFileDialog::getSaveFileName(this, text("dialog.exportCsv.title"), start + QStringLiteral("/answers.csv"),
                                                       text("dialog.exportCsv.filter") + QStringLiteral(" (*.csv)"));
     if (path.isEmpty()) return;
+
     // Quoted as the format has it; and a cell a spreadsheet would take for a formula starts with a quote mark instead.
     auto quote = [](QString v) {
         if (!v.isEmpty() && QStringLiteral("=+-@\t\r").contains(v.front())) v.prepend(QLatin1Char('\''));
         v.replace(QLatin1Char('"'), QStringLiteral("\"\""));
         return QLatin1Char('"') + v + QLatin1Char('"');
     };
+
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return;
+
     QStringList line{ quote(text("label.answersMember")), quote(text("label.answersAt")) };
     for (int q = 0; q < spec_.questions.size(); ++q)
         line << quote(q < words_.questions.size() && !words_.questions[q].label.isEmpty() ? words_.questions[q].label
                                                                                           : text("label.questionNumber").arg(q + 1));
+
     file.write((line.join(QLatin1Char(',')) + QStringLiteral("\r\n")).toUtf8());
+
     for (const Response& r : std::as_const(responses_)) {
         QHash<int, QJsonObject> byQuestion;
         for (const QJsonValue& v : r.answers) byQuestion.insert(v.toObject()["q"].toInt(-1), v.toObject());
@@ -863,5 +977,6 @@ void FormAnswersDialog::exportCsv() {
             line << quote(byQuestion.contains(q) ? answerText(q, byQuestion.value(q)) : QString());
         file.write((line.join(QLatin1Char(',')) + QStringLiteral("\r\n")).toUtf8());
     }
+
     file.commit();
 }

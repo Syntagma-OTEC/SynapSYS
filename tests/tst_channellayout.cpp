@@ -46,9 +46,11 @@ private:
             parent->appendRow(item);
             return item;
         };
+
         QStandardItem* text = add(source_->invisibleRootItem(), "Text", "100");
         add(text, "general", "101");
         add(text, "random", "102");
+
         QStandardItem* other = add(source_->invisibleRootItem(), "Other", "200");
         add(other, "memes", "201");
     }
@@ -59,6 +61,7 @@ private:
         everyone.id = kEveryoneRoleId;
         everyone.name = "@everyone";
         everyone.permissions = permissions;
+
         session_->setRoles({ everyone });
     }
 
@@ -85,6 +88,7 @@ private:
     bool answer(const QString& text) {
         auto* input = section_->window()->findChild<QInputDialog*>();
         if (!input) return false;
+
         input->setTextValue(text);
         input->accept();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
@@ -97,6 +101,7 @@ private:
         if (!dialog) return false;
         auto* group = dialog->findChild<QButtonGroup*>();
         if (!group || !group->button(static_cast<int>(type))) return false;
+
         group->button(static_cast<int>(type))->click();
         dialog->findChild<QLineEdit*>()->setText(name);
         dialog->accept();
@@ -116,11 +121,13 @@ private slots:
     void init() {
         source_ = new QStandardItemModel;
         fillSource();
+
         session_ = new synapsys::session::ClientSession;
         User user;
         user.setRoles({ kEveryoneRoleId });
         session_->setUser(user);
         grant(ManageChannels | ManagePermissions | ViewChannel);
+
         section_ = new ChannelsSection(source_, session_);
         section_->resize(420, 400);
         section_->show();
@@ -136,6 +143,7 @@ private slots:
     void channelsReorderWithinTheirCategory() {
         QCOMPARE(layout(), (QStringList{ "Text:general,random", "Other:memes" }));
         QVERIFY(!section_->hasUnsavedChanges());
+
         // Below random, counted before general leaves.
         QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));
         QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
@@ -145,6 +153,7 @@ private slots:
         QCOMPARE(ops.size(), 1);
         const QJsonObject op = ops.at(0).toObject();
         QCOMPARE(op.value("type").toString(), QString("set_layout"));
+
         const QJsonArray sent = op.value("layout").toArray();
         QCOMPARE(sent.size(), 2);
         QCOMPARE(sent.at(0).toObject().value("category").toString(), QString("100"));
@@ -157,19 +166,23 @@ private slots:
         cleanup();
         source_ = new QStandardItemModel;
         fillSource();
+
         auto* thread = new QStandardItem("a thread");
         thread->setData("901", PersistentIdRole);
         source_->item(0)->child(0)->appendRow(thread);
         QVERIFY(isThreadRow(source_->index(0, 0, source_->index(0, 0, source_->index(0, 0)))));
         QVERIFY(!isThreadRow(source_->index(0, 0, source_->index(0, 0))));
+
         session_ = new synapsys::session::ClientSession;
         User user;
         user.setRoles({ kEveryoneRoleId });
         session_->setUser(user);
         grant(ManageChannels | ManagePermissions | ViewChannel);
         section_ = new ChannelsSection(source_, session_);
+
         QCOMPARE(working()->item(0)->child(0)->rowCount(), 0);
         QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));
+
         const QJsonArray ops = save();
         QCOMPARE(ops.size(), 1);
         QCOMPARE(ops.at(0).toObject().value("layout").toArray().at(0).toObject().value("channels").toArray(),
@@ -186,6 +199,7 @@ private slots:
     void categoriesStayAmongCategoriesAndChannelsInOne() {
         QVERIFY(section_->moveItem(category(1), QModelIndex(), 0));
         QCOMPARE(layout(), (QStringList{ "Other:memes", "Text:general,random" }));
+
         // Their channels go with them, and the tree stays two levels deep.
         QVERIFY(!section_->canMove(category(0), category(1)));
         QVERIFY(!section_->canMove(channel(0, 0), QModelIndex()));
@@ -194,9 +208,11 @@ private slots:
 
     void movingToAnotherCategoryNeedsManagePermissions() {
         grant(ManageChannels | ViewChannel);
+
         // It would take on the other category's permissions.
         QVERIFY(!section_->canMove(channel(0, 0), category(1)));
         QVERIFY(!section_->moveItem(channel(0, 0), category(1), 0));
+
         // Reordering is still allowed, and so is the order of the categories.
         QVERIFY(section_->canMove(channel(0, 1), category(0)));
         QVERIFY(section_->canMove(category(0), QModelIndex()));
@@ -211,6 +227,7 @@ private slots:
 
     void nothingMovesWithoutManageChannels() {
         grant(ManagePermissions | ViewChannel);
+
         QVERIFY(!section_->canMove(channel(0, 0), category(0)));
         QVERIFY(!section_->canMove(category(1), QModelIndex()));
         QVERIFY(!section_->moveItem(category(1), QModelIndex(), 0));
@@ -218,10 +235,12 @@ private slots:
 
     void aChannelNotMadeYetMovesWithManageChannelsAlone() {
         grant(ManageChannels | ViewChannel);
+
         // Made in Text through the working tree, as onAddChannel does it.
         auto* made = new QStandardItem("new");
         made->setData("temp-made", PersistentIdRole);
         working()->itemFromIndex(category(0))->appendRow(made);
+
         // Not one of the server's: Manage Channels is enough to move it anywhere.
         QVERIFY(section_->canMove(channel(0, 2), category(1)));
     }
@@ -229,11 +248,13 @@ private slots:
     void aChannelIsMadeAsTheKindPicked() {
         tree()->setCurrentIndex(category(0));
         section_->findChild<QPushButton*>("btnAddChannel")->click();
+
         // Every kind is offered.
         auto* dialog = section_->window()->findChild<CreateChannelDialog*>();
         QVERIFY(dialog);
         QVERIFY(dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Voice)));
         QVERIFY(dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Scheduling)));
+
         QVERIFY(create("talk", synapsys::model::ChannelType::Voice));
         QCOMPARE(channel(0, 2).data(ChannelTypeRole).toInt(), static_cast<int>(synapsys::model::ChannelType::Voice));
 
@@ -263,6 +284,7 @@ private slots:
         // Made where it is now, not where it was made, so it never inherits Text.
         QCOMPARE(ops.at(0).toObject().value("category_id").toString(), QString("200"));
         const QString tempId = ops.at(0).toObject().value("client_id").toString();
+
         QCOMPARE(ops.at(1).toObject().value("type").toString(), QString("set_layout"));
         const QJsonArray sent = ops.at(1).toObject().value("layout").toArray();
         QCOMPARE(sent.at(0).toObject().value("category").toString(), QString("200"));
@@ -280,10 +302,12 @@ private slots:
         section_->findChild<QPushButton*>("btnAddChannel")->click();
         QVERIFY(create("doomed"));
         QCOMPARE(layout().last(), QString("Other:memes,doomed"));
+
         tree()->setCurrentIndex(channel(1, 1));
         section_->findChild<QPushButton*>("btnEdit")->click();
         QVERIFY(answer("renamed"));
         QCOMPARE(layout().last(), QString("Other:memes,renamed"));
+
         const QString doomed = working()->itemFromIndex(channel(1, 1))->data(PersistentIdRole).toString();
         QVERIFY(doomed.startsWith("temp-"));
 
@@ -299,6 +323,7 @@ private slots:
         const QJsonArray ops = save();
         QCOMPARE(ops.size(), 1);
         QCOMPARE(ops.at(0).toObject().value("type").toString(), QString("delete_category"));
+
         // An answer naming the channel anyway touches nothing that is gone:
         // its item went with the category's.
         section_->onSaved({ { doomed, 9 } });
@@ -310,9 +335,11 @@ private slots:
         QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));
         QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
         section_->onSaved({});
+
         // The server's tree is still the server's, and the edit is still here.
         QCOMPARE(source_->item(0)->child(0)->text(), QString("general"));
         QVERIFY(section_->hasUnsavedChanges());
+
         section_->onSaveFailed();
         QVERIFY(section_->hasUnsavedChanges());
         QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
@@ -322,6 +349,7 @@ private slots:
     void aFailedSaveShowsWhatTheServerHas() {
         QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));
         QCOMPARE(save().size(), 1);
+
         // Refused, part applied: what the server sends again is what it has,
         // and nothing kept here is sent a second time.
         source_->item(0)->child(0)->setText("general-renamed");
@@ -330,12 +358,14 @@ private slots:
         QVERIFY(!section_->hasUnsavedChanges());
         QVERIFY(section_->isEnabled());
         QCOMPARE(layout(), (QStringList{ "Text:general-renamed,random", "Other:memes" }));
+
         // And says so.
         auto* box = section_->window()->findChild<QMessageBox*>();
         QVERIFY(box);
         QCOMPARE(box->text(), QString("messageBox.channelSaveFailed.body"));
         box->button(QMessageBox::Ok)->click();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
         // Nothing left to save.
         QSignalSpy sent(section_, &ChannelsSection::requestChannelUpdate);
         section_->findChild<QPushButton*>("btnSave")->click();
@@ -344,16 +374,19 @@ private slots:
 
     void theArrowsMoveAChannelAlongAndIntoTheNextCategory() {
         tree()->setCurrentIndex(channel(0, 0));
+
         // general is first in Text, and Text is the first category.
         QVERIFY(!up()->isEnabled());
         QVERIFY(down()->isEnabled());
         down()->click();
         QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
+
         // Still the one selected, now last in Text: down goes into Other, at the top.
         QCOMPARE(tree()->currentIndex(), channel(0, 1));
         down()->click();
         QCOMPARE(layout(), (QStringList{ "Text:random", "Other:general,memes" }));
         QCOMPARE(tree()->currentIndex(), channel(1, 0));
+
         // And up from the top of Other is the end of Text again.
         up()->click();
         QCOMPARE(layout(), (QStringList{ "Text:random,general", "Other:memes" }));
@@ -363,10 +396,12 @@ private slots:
     void theArrowsSwapCategories() {
         tree()->setCurrentIndex(category(0));
         QVERIFY(!up()->isEnabled());
+
         down()->click();
         QCOMPARE(layout(), (QStringList{ "Other:memes", "Text:general,random" }));
         QCOMPARE(tree()->currentIndex(), category(1));
         QVERIFY(!down()->isEnabled());
+
         up()->click();
         QCOMPARE(layout(), (QStringList{ "Text:general,random", "Other:memes" }));
     }
@@ -377,14 +412,17 @@ private slots:
         // random is last in Text: on into Other would change its permissions.
         QVERIFY(up()->isEnabled());
         QVERIFY(!down()->isEnabled());
+
         tree()->setCurrentIndex(channel(1, 0));
         QVERIFY(!up()->isEnabled());
         QVERIFY(!down()->isEnabled());
+
         // Without Manage Channels, nothing moves at all.
         grant(ManagePermissions | ViewChannel);
         tree()->setCurrentIndex(channel(0, 0));
         QVERIFY(!up()->isEnabled());
         QVERIFY(!down()->isEnabled());
+
         tree()->setCurrentIndex(category(0));
         QVERIFY(!down()->isEnabled());
     }

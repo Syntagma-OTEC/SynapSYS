@@ -50,12 +50,14 @@ EventController::EventController(
 void EventController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful,
             this, &EventController::onLoginSuccessful);
+
     // Remembered on this device, for the next login to open again. Only a
     // channel: leaving one for a conversation keeps it as the last one.
     connect(session_, &session::ClientSession::currentChannelChanged, this, [this](quint64 channelId) {
         const QString key = lastChannelKey();
         if (channelId != 0 && !key.isEmpty()) QSettings().setValue(key, QString::number(channelId));
     });
+
     connect(messageController, &MessageController::loginFailed,
             this, &EventController::onLoginFailed);
     connect(messageController, &MessageController::registerFailed,
@@ -74,6 +76,7 @@ void EventController::connectSignals() {
             this, &EventController::onUserListUpdated);
     connect(messageController, &MessageController::rolesReceived,
             this, &EventController::onRolesReceived);
+
     connect(messageController, &MessageController::roleManageResult,
             uiController, &UiController::onRoleManageResult);
     connect(messageController, &MessageController::inviteCreated,
@@ -84,9 +87,12 @@ void EventController::connectSignals() {
             uiController, &UiController::onAuditLogReceived);
     connect(messageController, &MessageController::imagesStored,
             uiController, &UiController::onImagesStored);
+
     uiController->setSession(session_);
+
     connect(messageController, &MessageController::avatarsNeeded,
             socketManager, &SocketManager::requestAvatars);
+
     connect(socketManager, &SocketManager::reconnecting,
             this, &EventController::onReconnecting);
     connect(socketManager, &SocketManager::reconnectAbandoned,
@@ -98,12 +104,14 @@ void EventController::connectSignals() {
     connect(messageController, &MessageController::motdReceived, this, [this](const QString& motd) {
         uiController->chatPage()->serverHeader()->setMessage(motd);
     });
+
     connect(messageController, &MessageController::channelMappingsReceived,
             this, &EventController::onChannelMappingsReceived);
     connect(messageController, &MessageController::channelBatchFailed,
             uiController, &UiController::onChannelBatchFailed);
     connect(messageController, &MessageController::channelsLoaded,
             this, &EventController::onChannelsLoaded);
+
     connect(messageController, &MessageController::recoverySuccessful,
             this, &EventController::onRecoverySuccessful);
     connect(messageController, &MessageController::recoveryFailed,
@@ -116,6 +124,7 @@ void EventController::connectSignals() {
             this, &EventController::onRegisterSuccessful);
     connect(socketManager, &SocketManager::serverUnreachable,
             this, &EventController::onServerUnreachable);
+
     connect(messageController, &MessageController::messageEdited,
             this, &EventController::onMessageEdited);
     connect(messageController, &MessageController::messageDeleted,
@@ -226,6 +235,7 @@ void EventController::onUpdateSuccessful(const User& received) {
         qWarning() << "Ignoring a profile update for an account other than the one logged in";
         return;
     }
+
     // Said by the page that saved it, beside its button, or by the forced
     // password page closing: no dialog of its own.
     User user = received;
@@ -314,6 +324,7 @@ void EventController::onRolesReceived(const QJsonArray& roles) {
         const model::RoleDef r = model::RoleDef::fromJson(v.toObject());
         if (r.id != 0) parsed.append(r);
     }
+
     session_->setRoles(parsed);
     uiController->getUsersTreeModel()->setRoles(parsed);
     uiController->getAdminUserModel()->setRoles(parsed);
@@ -385,11 +396,13 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     QHash<quint64, quint64> permissions;
     QHash<quint64, model::ChannelType> types;
     QHash<QString, QVector<model::Overwrite>> overwrites;
+
     auto readOverwrites = [](const QJsonArray& arr) {
         QVector<model::Overwrite> out;
         for (const QJsonValue& v : arr) if (v.isObject()) out.append(model::Overwrite::fromJson(v.toObject()));
         return out;
     };
+
     for (const auto& catVal : channelsArray) {
         const QJsonObject cat = catVal.toObject();
         const quint64 catId = cat["id"].toString().toULongLong();
@@ -405,6 +418,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
             overwrites.insert(session::ClientSession::overwriteKey(chId, false), readOverwrites(ch["overwrites"].toArray()));
         }
     }
+
     uiController->getMessageModel()->setChannelNames(channelNames);
     session_->setChannelTypes(types);
     session_->setChannelPermissions(permissions, overwrites);
@@ -507,6 +521,7 @@ void EventController::onOlderMessagesReceived(
         if (!m.deleted()) {
             uint32_t key = messageController->getChannelKey(m.channelId());
             NCCrypt crypt(key);
+
             // A message that will not decode is shown as such. Letting the
             // exception out of a slot would end the process, on every client,
             // on every login, until someone deleted the message.
@@ -516,6 +531,7 @@ void EventController::onOlderMessagesReceived(
                 m.setContent(QCoreApplication::translate("MessageController", "label.undecodableMessage"));
             }
         }
+
         decrypted.append(m);
     }
 
@@ -528,15 +544,18 @@ void EventController::onMessageEdited(
     const QString& channelId)
 {
     Q_UNUSED(channelId)
+
     // Decrypt content before displaying
     uint32_t key = messageController->getChannelKey(channelId);
     NCCrypt crypt(key);
     QString plain;
+
     try {
         plain = QString::fromStdString(crypt.msgDecrypt(newContent.toStdString()));
     } catch (const std::exception&) {
         plain = QCoreApplication::translate("MessageController", "label.undecodableMessage");
     }
+
     uiController->getMessageModel()->editMessage(messageId, plain);
 }
 

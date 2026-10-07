@@ -32,6 +32,7 @@ void revealInFolder(const QString& path) {
         QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("/org/freedesktop/FileManager1"),
         QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("ShowItems"));
     call << QStringList{ QUrl::fromLocalFile(info.absoluteFilePath()).toString() } << QString();
+
     // Not waited for on the UI thread; without a file manager to answer, the folder opens instead.
     auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 3000));
     const QString folder = info.absolutePath();

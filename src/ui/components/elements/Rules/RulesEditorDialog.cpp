@@ -51,6 +51,7 @@ RulesEditorDialog::RulesEditorDialog(const r::RulesText& current, QWidget* paren
     setObjectName(QStringLiteral("rulesEditorDialog"));
     setWindowTitle(text("dialog.rules.title"));
     setMinimumSize(600, 600);
+
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
 
@@ -59,6 +60,7 @@ RulesEditorDialog::RulesEditorDialog(const r::RulesText& current, QWidget* paren
     title_->setMaxLength(r::kMaxTitleChars);
     title_->setPlaceholderText(text("placeholder.rulesTitle"));
     root->addWidget(title_);
+
     root->addWidget(sectionLabel(text("label.rulesIntro"), this));
     intro_ = new QPlainTextEdit(current.intro, this);
     intro_->setPlaceholderText(text("placeholder.rulesIntro"));
@@ -72,6 +74,7 @@ RulesEditorDialog::RulesEditorDialog(const r::RulesText& current, QWidget* paren
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
     ruleRows_ = new QVBoxLayout(inner);
@@ -80,6 +83,7 @@ RulesEditorDialog::RulesEditorDialog(const r::RulesText& current, QWidget* paren
     ruleRows_->addStretch(1);
     scroll->setWidget(inner);
     root->addWidget(scroll, 1);
+
     add_ = new QPushButton(text("button.addRule"), this);
     add_->setProperty("class", QStringLiteral("link"));
     add_->setCursor(Qt::PointingHandCursor);
@@ -99,6 +103,7 @@ RulesEditorDialog::RulesEditorDialog(const r::RulesText& current, QWidget* paren
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     save_ = buttons->addButton(text("button.saveRules"), QDialogButtonBox::AcceptRole);
     save_->setDefault(true);
+
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(title_, &QLineEdit::textChanged, this, &RulesEditorDialog::refresh);
@@ -116,29 +121,35 @@ RulesEditorDialog::~RulesEditorDialog() {
 
 void RulesEditorDialog::addRule(const QString& title, const QString& body) {
     if (rules_.size() >= r::kMaxRules) return;
+
     auto* rule = new RuleEditor;
     rule->box = new QFrame(this);
     rule->box->setObjectName(QStringLiteral("formQuestionEditor"));
     auto* column = new QVBoxLayout(rule->box);
     column->setContentsMargins(10, 8, 10, 8);
     column->setSpacing(6);
+
     auto* top = new QHBoxLayout;
     auto* number = new QLabel(rule->box);
     number->setObjectName(QStringLiteral("rulesNumber"));
     number->setAlignment(Qt::AlignCenter);
     number->setFixedSize(26, 26);
+
     rule->title = new QLineEdit(title, rule->box);
     rule->title->setMaxLength(r::kMaxTitleChars);
     rule->title->setPlaceholderText(text("placeholder.ruleTitle"));
+
     auto* up = smallButton(QStringLiteral("↑"), text("tooltip.moveUp"), rule->box);
     auto* down = smallButton(QStringLiteral("↓"), text("tooltip.moveDown"), rule->box);
     auto* remove = smallButton(QStringLiteral("✕"), text("tooltip.removeRule"), rule->box);
+
     top->addWidget(number);
     top->addWidget(rule->title, 1);
     top->addWidget(up);
     top->addWidget(down);
     top->addWidget(remove);
     column->addLayout(top);
+
     rule->text = new QPlainTextEdit(body, rule->box);
     rule->text->setPlaceholderText(text("placeholder.ruleText"));
     rule->text->setFixedHeight(64);
@@ -155,6 +166,7 @@ void RulesEditorDialog::addRule(const QString& title, const QString& body) {
         delete rule;
         refresh();
     });
+
     ruleRows_->insertWidget(ruleRows_->count() - 1, rule->box);
     rules_.append(rule);
     refresh();
@@ -164,6 +176,7 @@ void RulesEditorDialog::move(RuleEditor* rule, int by) {
     const int at = static_cast<int>(rules_.indexOf(rule));
     const int to = at + by;
     if (at < 0 || to < 0 || to >= rules_.size()) return;
+
     rules_.move(at, to);
     ruleRows_->removeWidget(rule->box);
     ruleRows_->insertWidget(to, rule->box);
@@ -172,11 +185,13 @@ void RulesEditorDialog::move(RuleEditor* rule, int by) {
 
 void RulesEditorDialog::refresh() {
     if (!save_) return;
+
     bool any = false;
     for (int i = 0; i < rules_.size(); ++i) {
         if (auto* number = rules_[i]->box->findChild<QLabel*>(QStringLiteral("rulesNumber"))) number->setText(QString::number(i + 1));
         any = any || !rules_[i]->title->text().trimmed().isEmpty();
     }
+
     add_->setVisible(rules_.size() < r::kMaxRules);
     save_->setEnabled(!title_->text().trimmed().isEmpty() && any);
 }
@@ -185,9 +200,11 @@ r::RulesText RulesEditorDialog::words() const {
     r::RulesText t;
     t.title = title_->text().simplified().left(r::kMaxTitleChars);
     t.intro = intro_->toPlainText().trimmed().left(r::kMaxIntroChars);
+
     for (const RuleEditor* rule : rules_) {
         const QString title = rule->title->text().simplified().left(r::kMaxTitleChars);
         if (title.isEmpty()) continue;
+
         t.rules.append({ title, rule->text->toPlainText().trimmed().left(r::kMaxRuleChars) });
     }
     return t;

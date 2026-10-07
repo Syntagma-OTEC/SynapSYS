@@ -46,6 +46,7 @@ MediaUploadDialog::MediaUploadDialog(const QStringList& paths, QWidget* parent) 
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
     rows_ = new QVBoxLayout(inner);
@@ -71,20 +72,24 @@ MediaUploadDialog::MediaUploadDialog(const QStringList& paths, QWidget* parent) 
         row->box->setObjectName(QStringLiteral("formChoiceRow"));
         auto* line = new QHBoxLayout(row->box);
         line->setContentsMargins(0, 0, 0, 0);
+
         const QFileInfo info(path);
         auto* name = new QLabel(info.fileName(), row->box);
         name->setObjectName(QStringLiteral("createChannelWhere"));
         name->setTextFormat(Qt::PlainText);
         name->setFixedWidth(150);
         name->setToolTip(synapsys::ui::plainToolTip(info.fileName()));
+
         row->title = new QLineEdit(info.completeBaseName().left(media::kMaxTitleChars), row->box);
         row->title->setMaxLength(media::kMaxTitleChars);
         row->title->setPlaceholderText(text("placeholder.mediaTitle"));
+
         auto* remove = new QToolButton(row->box);
         remove->setObjectName(QStringLiteral("formRowButton"));
         remove->setText(QStringLiteral("✕"));
         remove->setToolTip(text("button.mediaRemoveFile"));
         remove->setCursor(Qt::PointingHandCursor);
+
         line->addWidget(name);
         line->addWidget(row->title, 1);
         line->addWidget(remove);
@@ -103,6 +108,7 @@ MediaUploadDialog::MediaUploadDialog(const QStringList& paths, QWidget* parent) 
 
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
     refresh();
     if (!files_.isEmpty()) files_.first()->title->setFocus();
 }

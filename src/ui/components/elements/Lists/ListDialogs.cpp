@@ -52,6 +52,7 @@ namespace {
     QIcon swatch(int index) {
         QPixmap pm(14, 14);
         pm.fill(Qt::transparent);
+
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
@@ -63,6 +64,7 @@ namespace {
     QComboBox* colourPicker(int current, QWidget* parent) {
         static const char* names[lists::kColours] = { "label.colourGrey", "label.colourBlue", "label.colourAmber", "label.colourGreen",
                                                       "label.colourRed", "label.colourViolet", "label.colourTeal", "label.colourOrange" };
+
         auto* combo = new QComboBox(parent);
         for (int i = 0; i < lists::kColours; ++i) combo->addItem(swatch(i), text(names[i]), i);
         combo->setCurrentIndex(std::clamp(current, 0, lists::kColours - 1));
@@ -95,6 +97,7 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
     // Its fields: where it goes, and what it carries.
     auto* form = new QFormLayout;
     form->setHorizontalSpacing(12);
+
     column_ = new QComboBox(this);
     for (const auto& [id, name] : choices.columns) column_->addItem(name, id);
     column_->setCurrentIndex(std::max(0, column_->findData(start.column)));
@@ -119,10 +122,12 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
     due_ = new QDateEdit(this);
     due_->setCalendarPopup(true);
     due_->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
+
     const QDate startDue = QDate::fromString(start.due, Qt::ISODate);
     hasDue_->setChecked(startDue.isValid());
     due_->setDate(startDue.isValid() ? startDue : QDate::currentDate().addDays(7));
     due_->setEnabled(startDue.isValid());
+
     dueRow->addWidget(hasDue_);
     dueRow->addWidget(due_, 1);
     form->addRow(text("label.listDue"), dueRow);
@@ -134,6 +139,7 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
     scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
     rows_ = new QVBoxLayout(inner);
@@ -146,6 +152,7 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
     addRow_ = new QPushButton(text("button.listAddEntry"), this);
     addRow_->setProperty("class", QStringLiteral("link"));
     addRow_->setCursor(Qt::PointingHandCursor);
+
     auto* addLine = new QHBoxLayout;
     addLine->addWidget(addRow_);
     addLine->addStretch(1);
@@ -163,10 +170,12 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
         addRow(QString(), false);
         checklist_.last()->words->setFocus();
     });
+
     connect(hasDue_, &QCheckBox::toggled, due_, &QDateEdit::setEnabled);
     connect(title_, &QLineEdit::textChanged, this, &ListItemDialog::refresh);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
     refresh();
     title_->setFocus();
 }
@@ -183,12 +192,14 @@ void ListItemDialog::addRow(const QString& words, bool done) {
     row->box->setObjectName(QStringLiteral("formChoiceRow"));
     auto* line = new QHBoxLayout(row->box);
     line->setContentsMargins(0, 0, 0, 0);
+
     row->done = new QCheckBox(row->box);
     row->done->setChecked(done);
     row->words = new QLineEdit(words, row->box);
     row->words->setMaxLength(lists::kMaxChecklistChars);
     row->words->setPlaceholderText(text("placeholder.listEntry"));
     QToolButton* remove = rowButton(QStringLiteral("✕"), text("button.listRemoveEntry"), row->box);
+
     line->addWidget(row->done);
     line->addWidget(row->words, 1);
     line->addWidget(remove);
@@ -217,12 +228,14 @@ ListItemDialog::Values ListItemDialog::values() const {
     Values v;
     v.title = title_->text().simplified().left(lists::kMaxTitleChars);
     v.body = body_->toPlainText().trimmed().left(lists::kMaxBodyChars);
+
     for (const Row* r : checklist_) {
         const QString words = r->words->text().simplified();
         if (words.isEmpty()) continue;
         v.checklist << words.left(lists::kMaxChecklistChars);
         v.checks << r->done->isChecked();
     }
+
     v.column = column_->currentData().toString();
     v.label = label_->currentData().toString();
     v.assignee = assignee_->currentData().toULongLong();
@@ -251,6 +264,7 @@ ListSettingsDialog::ListSettingsDialog(const lists::SettingsText& current, QWidg
         scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
         scroll->setWidgetResizable(true);
         scroll->setFrameShape(QFrame::NoFrame);
+
         auto* inner = new QWidget(scroll);
         inner->setObjectName(QStringLiteral("formBuilderInner"));
         *rows = new QVBoxLayout(inner);
@@ -260,10 +274,12 @@ ListSettingsDialog::ListSettingsDialog(const lists::SettingsText& current, QWidg
         scroll->setWidget(inner);
         root->addWidget(scroll, 1);
     };
+
     auto addButton = [&](const QString& words) {
         auto* b = new QPushButton(words, this);
         b->setProperty("class", QStringLiteral("link"));
         b->setCursor(Qt::PointingHandCursor);
+
         auto* line = new QHBoxLayout;
         line->addWidget(b);
         line->addStretch(1);
@@ -291,6 +307,7 @@ ListSettingsDialog::ListSettingsDialog(const lists::SettingsText& current, QWidg
         for (const Row* r : std::as_const(labels_)) taken << r->id;
         return taken;
     };
+
     connect(addColumn_, &QPushButton::clicked, this, [this, takenIds] {
         addRow(columns_, columnRows_, { freshId(takenIds()), QString(), int(columns_.size()) % lists::kColours }, true);
         columns_.last()->name->setFocus();
@@ -317,10 +334,12 @@ ListSettingsDialog::Row* ListSettingsDialog::addRow(QVector<Row*>& rows, QVBoxLa
     row->box->setObjectName(QStringLiteral("formChoiceRow"));
     auto* line = new QHBoxLayout(row->box);
     line->setContentsMargins(0, 0, 0, 0);
+
     row->name = new QLineEdit(entry.name, row->box);
     row->name->setMaxLength(lists::kMaxNameChars);
     row->name->setPlaceholderText(movable ? text("placeholder.listColumnName") : text("placeholder.listLabelName"));
     row->colour = colourPicker(entry.colour, row->box);
+
     line->addWidget(row->name, 1);
     line->addWidget(row->colour);
     if (movable) {
@@ -331,6 +350,7 @@ ListSettingsDialog::Row* ListSettingsDialog::addRow(QVector<Row*>& rows, QVBoxLa
         connect(up, &QToolButton::clicked, this, [this, row] { move(row, -1); });
         connect(down, &QToolButton::clicked, this, [this, row] { move(row, 1); });
     }
+
     QToolButton* remove = rowButton(QStringLiteral("✕"), text("button.listRemove"), row->box);
     line->addWidget(remove);
     into->insertWidget(into->count() - 1, row->box);
@@ -374,6 +394,7 @@ void ListSettingsDialog::refresh() {
         }
         return true;
     };
+
     save_->setEnabled(!columns_.isEmpty() && named(columns_) && named(labels_));
 }
 

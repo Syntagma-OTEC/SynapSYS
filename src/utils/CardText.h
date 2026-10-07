@@ -49,10 +49,12 @@ namespace synapsys::utils::cards {
     /** @return A message as one line: a card as what it asks, a post or an item by its title, anything else as its content. */
     inline QString summary(const synapsys::model::Message& m) {
         namespace c = synapsys::model::cards;
+
         if (m.kind() == synapsys::model::posts::kPost)
             return QCoreApplication::translate("CardText", "label.postSummary").arg(postOf(m).title);
         if (m.kind() == synapsys::model::forum::kForum)
             return QCoreApplication::translate("CardText", "label.forumSummary").arg(postOf(m).title);
+
         if (m.kind() == synapsys::model::media::kMedia) {
             const QString title = mediaOf(m).title;
             if (m.target() == QLatin1String("video"))
@@ -61,14 +63,17 @@ namespace synapsys::utils::cards {
                 return QCoreApplication::translate("CardText", "label.linkSummary").arg(title);
             return QCoreApplication::translate("CardText", "label.pictureSummary").arg(title);
         }
+
         if (m.kind() == c::kPoll) {
             const c::PollText t = c::PollText::fromJson(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.pollSummary").arg(t.question);
         }
+
         if (m.kind() == c::kForm) {
             const c::FormText t = c::FormText::fromJson(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.formSummary").arg(t.title);
         }
+
         return m.content();
     }
 }

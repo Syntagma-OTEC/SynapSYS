@@ -49,6 +49,7 @@ namespace {
         QPixmap pm(QSize(size, size) * ratio);
         pm.fill(Qt::transparent);
         pm.setDevicePixelRatio(ratio);
+
         QSvgRenderer renderer(path);
         if (renderer.isValid()) {
             QPainter p(&pm);
@@ -57,10 +58,12 @@ namespace {
             // has none of; past it they stand as large as the '#' beside them.
             const qreal over = size * 0.08;
             renderer.render(&p, QRectF(-over, -over, size + 2 * over, size + 2 * over));
+
             // The files ship their own grey; painted over so the glyph follows the theme.
             p.setCompositionMode(QPainter::CompositionMode_SourceIn);
             p.fillRect(QRectF(0, 0, size, size), colour);
         }
+
         cache.insert(key, pm);
         return pm;
     }
@@ -75,9 +78,11 @@ namespace {
         QPixmap pm(QSize(kGlyph, kGlyph) * ratio);
         pm.fill(Qt::transparent);
         pm.setDevicePixelRatio(ratio);
+
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(QPen(colour, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+
         const qreal c = kGlyph / 2.0, r = kGlyph * 0.22;
         QPolygonF v;
         // Pointing down when open, right when shut, the way file trees do.
@@ -95,9 +100,11 @@ QPixmap ChannelItemDelegate::hashGlyph(int size, const QColor& colour, qreal rat
     QPixmap pm(QSize(size, size) * ratio);
     pm.fill(Qt::transparent);
     pm.setDevicePixelRatio(ratio);
+
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(QPen(colour, std::max(1.4, size / 9.0), Qt::SolidLine, Qt::RoundCap));
+
     const qreal s = size;
     // Two leaning uprights and two bars.
     p.drawLine(QPointF(s * 0.42, s * 0.14), QPointF(s * 0.32, s * 0.86));
@@ -135,6 +142,7 @@ ChannelItemDelegate::Spine ChannelItemDelegate::measure(const QStyleOptionViewIt
     initStyleOption(&opt, channel);
     const QRect glyph = view_->style()->subElementRect(QStyle::SE_ItemViewItemDecoration, &opt, view_);
     const QRect text = view_->style()->subElementRect(QStyle::SE_ItemViewItemText, &opt, view_);
+
     // The gap as it is seen, from where the glyph's ink ends: hashGlyph() draws the '#' out to
     // 0.38 of its size right of its middle, and half its pen beyond.
     // The name starts where the style draws it: its box, in by the margin it keeps for focus.
@@ -152,6 +160,7 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
 
     const QModelIndex threadOf = isThreadRow(index) ? index.parent() : index;
     const bool hasThreads = view_->isExpanded(threadOf) && index.model()->rowCount(threadOf) > 0;
+
     if (!isThreadRow(index)) {
         QStyledItemDelegate::paint(painter, option, index);
         if (!hasThreads) return;
@@ -164,6 +173,7 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
         const Spine spine = measure(option, index);
         const qreal x = spine.x;
         spines_.insert(index.data(PersistentIdRole).toString(), spine);
+
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(QPen(lineColour(option), kLineWidth, Qt::SolidLine, Qt::FlatCap));
@@ -236,6 +246,7 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     const bool category = !index.parent().isValid();
     const bool thread = isThreadRow(index);
     const auto type = static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt());
+
     // A thread has no glyph: the line to its channel says what it is.
     if (thread) return;
 

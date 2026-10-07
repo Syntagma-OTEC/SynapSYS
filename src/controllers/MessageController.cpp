@@ -21,6 +21,7 @@ namespace {
         static const QRegularExpression shape(QStringLiteral("\\A[0-9]{1,20}\\z"));
         return shape.match(id).hasMatch();
     }
+
     /**
      * @brief Whether a decoded key or signature is exactly the length libsodium will read.
      *
@@ -90,6 +91,7 @@ void MessageController::loadChannelKeys(const QJsonArray& structure) {
     // and neither does one from the last server logged into.
     channelKeys.clear();
     threadParents_.clear();
+
     for (const auto& val : structure) {
         for (const auto& chVal : val.toObject()["channels"].toArray()) {
             const QJsonObject chObj = chVal.toObject();
@@ -101,6 +103,7 @@ void MessageController::loadChannelKeys(const QJsonArray& structure) {
             if (ok) channelKeys[chId] = key;
         }
     }
+
     // Then the threads the tree carries, each under a channel it has a key for.
     for (const auto& val : structure)
         for (const auto& chVal : val.toObject()["channels"].toArray())
@@ -110,6 +113,7 @@ void MessageController::loadChannelKeys(const QJsonArray& structure) {
 
 void MessageController::handleChannelStructure(const QJsonObject& obj) {
     if (!obj["channels"].isArray()) return;
+
     const QJsonArray structure = obj["channels"].toArray();
     loadChannelKeys(structure);
     emit channelsLoaded(structure);
@@ -123,6 +127,7 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
         displayMsg.setContent(QString());
         return displayMsg;
     }
+
     if (!displayMsg.deleted() && !hasChannelKey(displayMsg.channelId())) {
         displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
     } else if (!displayMsg.deleted()) {
@@ -134,6 +139,7 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
             displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
         }
     }
+
     return displayMsg;
 }
 
@@ -151,15 +157,18 @@ void MessageController::displayChatHistory(const QVector<Message>& messages) {
     QList<Message> decrypted;
     decrypted.reserve(messages.size());
     QSet<QString> inPage;
+
     for (const auto& msg : messages) {
         if (msg.content().isEmpty() && !msg.deleted() && msg.kind().isEmpty()) continue;
         decrypted.append(decryptForDisplay(msg));
         inPage.insert(msg.id());
     }
+
     // What arrived live while the page was on its way stays, after it,
     // unless the page has it already.
     for (const Message& live : messageModel->messages())
         if (!inPage.contains(live.id())) decrypted.append(live);
+
     messageModel->setMessages(decrypted);
     listMessages->scrollToBottom();
 }
@@ -247,6 +256,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ANSWER_TOO_LONG",    "messageBox.answerTooLong.error"},
         {"TOO_MANY_ANSWERS",   "messageBox.invalidJSON.error"},
     };
+
     auto it = kErrorKeys.find(codeOrMsg);
     if (it == kErrorKeys.end()) return codeOrMsg;
     return QApplication::translate("MessageController", it->toUtf8().constData());
@@ -264,6 +274,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 emit loginFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
                 return;
             }
+
             if (!user.username().isEmpty()) {
                 // A reconnect is a fresh session: anything asked for on the
                 // old socket was never answered and has to be askable again.
@@ -320,6 +331,7 @@ void MessageController::handleRegisterResponse(const QJsonObject& obj) {
                 emit registerFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
                 return;
             }
+
             if (!user.username().isEmpty())
                 emit registerSuccessful(user, givenId);
         }
@@ -376,6 +388,7 @@ void MessageController::handleAccountDeleteResponse(const QJsonObject& obj) {
         emit accountDeleted();
         return;
     }
+
     const QString code = obj["error"].toString("SERVER_ERROR");
     emit accountDeletionFailed(appendRetryInfo(getErrorMessage(code), code, obj));
 }
@@ -431,6 +444,7 @@ void MessageController::handleChannelHistory(const QJsonObject& obj) {
         emit channelHistoryFailed(obj["channelId"].toString());
         return;
     }
+
     if (!obj.contains("channelId") || !obj.contains("messages") || !obj["messages"].isArray()) {
         qWarning() << "Invalid channel history response";
         return;
@@ -464,6 +478,7 @@ void MessageController::handleUnreadResponse(const QJsonObject& obj) {
         qWarning() << "Unread query refused:" << obj["error"].toString();
         return;
     }
+
     emit unreadStateReceived(obj["channels"].toArray());
 }
 
@@ -577,6 +592,7 @@ void MessageController::requestPictures(const QStringList& hashes) {
         requestedAvatars.insert(hash);
         wanted << hash;
     }
+
     if (!wanted.isEmpty()) emit avatarsNeeded(wanted);
 }
 
@@ -606,6 +622,7 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
         if (++deferredAsks_[hash] > kMaxDeferredAsks) continue;
         again << hash;
     }
+
     if (!again.isEmpty()) emit avatarsNeeded(again);
 }
 
@@ -651,6 +668,7 @@ void MessageController::handleChannelResponse(const QJsonObject& obj) {
 void MessageController::handleUserManagementActionResponse(const QJsonObject& obj) {
     QString action  = obj["action"].toString();
     QString userId  = obj["userId"].toString();
+
     if (isSuccessStatus(obj)) {
         emit userManagementActionResult(true, action, userId, QString());
     } else {
@@ -723,6 +741,7 @@ void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
         emit prekeyBundleFailed(userId, "Bundle response missing signed prekey");
         return;
     }
+
     QJsonObject spkObj = obj["spk"].toObject();
     QByteArray spkPublicKey = QByteArray::fromBase64(spkObj["publicKey"].toString().toLatin1());
     QByteArray spkSignature = QByteArray::fromBase64(spkObj["signature"].toString().toLatin1());
@@ -859,6 +878,7 @@ void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
         qWarning() << "Malformed DM edit received, ignoring";
         return;
     }
+
     emit dmMessageEditReceived(fromUserId, messageId, header, ciphertext, nonce, timestampMs);
 }
 
@@ -872,6 +892,7 @@ void MessageController::handleRoleManageResponse(const QJsonObject& obj) {
         emit roleManageResult(true, action, obj["roleId"].toString(), QString());
         return;
     }
+
     const QString err = obj["error"].toString("ACTION_FAILED");
     emit roleManageResult(false, action, QString(), getErrorMessage(err));
 }
@@ -881,6 +902,7 @@ void MessageController::handleInviteCreateResponse(const QJsonObject& obj) {
         emit inviteCreated(obj["code"].toString(), obj["expiresAt"].toString());
         return;
     }
+
     emit inviteCreateFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
 }
 
@@ -900,6 +922,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     if (!doc.isNull() && !doc.isObject()) {
         qWarning() << "Received JSON payload that is not an object for magic:" << Qt::hex << magic;
     }
+
     QJsonObject obj = doc.object();
 
     switch (magic) {
@@ -915,12 +938,14 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;
     case MAGIC_MSG_EDIT_BROADCAST:          handleMessageEditBroadcast(obj); break;
     case MAGIC_MSG_DELETE_BROADCAST:        handleMessageDeleteBroadcast(obj); break;
+
     case MAGIC_PIN_SET_RESPONSE: {
         const bool ok = isSuccessStatus(obj);
         const QString error = ok ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
         emit pinAnswered(obj["messageId"].toString(), ok, error);
         break;
     }
+
     case MAGIC_PIN_BROADCAST: {
         const bool pinned = obj["pinned"].toBool();
         emit pinChanged(obj["channelId"].toString(), obj["messageId"].toString(), pinned,
@@ -928,6 +953,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
                         pinned ? QDateTime::fromString(obj["pinnedAt"].toString(), Qt::ISODate) : QDateTime());
         break;
     }
+
     case MAGIC_PIN_LIST_RESPONSE: {
         if (!isSuccessStatus(obj)) break;
         QList<Message> pins;
@@ -937,6 +963,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
                           obj.contains("total") ? obj["total"].toInt() : -1, obj["first"].toBool(true));
         break;
     }
+
     case MAGIC_THREAD_CREATE_RESPONSE:
         if (isSuccessStatus(obj)) {
             const auto thread = synapsys::model::Thread::fromJson(obj["thread"].toObject());
@@ -946,6 +973,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
             emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         }
         break;
+
     case MAGIC_THREAD_LIST_RESPONSE: {
         if (!isSuccessStatus(obj)) break;
         QVector<synapsys::model::Thread> threads;
@@ -957,6 +985,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit threadsListed(obj["channelId"].toString(), obj["byId"].toBool() ? -1 : obj["offset"].toInt(), threads, obj["more"].toBool());
         break;
     }
+
     case MAGIC_THREAD_RENAME_RESPONSE:
     case MAGIC_THREAD_DELETE_RESPONSE:
     case MAGIC_THREAD_FOLLOW_RESPONSE:
@@ -964,6 +993,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         if (!isSuccessStatus(obj))
             emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_THREAD_UPDATE:
         if (obj["op"].toString() == QLatin1String("deleted")) {
             emit threadDeleted(obj["threadId"].toString(), obj["channelId"].toString());
@@ -974,53 +1004,67 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
             emit threadChanged(thread, obj["op"].toString());
         }
         break;
+
     case MAGIC_RULES_GET_RESPONSE:
         if (isSuccessStatus(obj)) emit rulesReceived(obj);
         else emit rulesMissing();
         break;
+
     case MAGIC_RULES_SAVE_RESPONSE:
         emit rulesSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
                         : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_RULES_AGREE_RESPONSE:
         emit rulesAgreed(isSuccessStatus(obj), obj["version"].toInt(), isSuccessStatus(obj) ? QString()
                          : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_RULES_UPDATE:
         emit rulesStateReceived(obj);
         break;
+
     case MAGIC_POST_ARCHIVE_RESPONSE:
         if (isSuccessStatus(obj)) emit postArchiveReceived(obj["channelId"].toString(), obj["months"].toArray(), obj["posters"].toArray());
         break;
+
     case MAGIC_FORUM_LIST_RESPONSE:
         if (isSuccessStatus(obj)) emit forumListReceived(obj);
         else emit forumListFailed(obj["channelId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_FORUM_POST_RESPONSE:
         if (isSuccessStatus(obj)) emit forumPostReceived(obj);
         else emit forumPostFailed(obj["postId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_FORUM_SOLVE_RESPONSE:
         emit forumSolveAnswered(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
                                 : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_FORUM_TAGS_RESPONSE:
         emit forumTagsAnswered(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
                                : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_FORUM_SETTINGS_GET_RESPONSE:
         if (isSuccessStatus(obj)) emit forumSettingsReceived(obj);
         break;
+
     case MAGIC_FORUM_SETTINGS_SAVE_RESPONSE:
         emit forumSettingsSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
                                 : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_FORUM_UPDATE:
         emit forumPostChanged(obj["channelId"].toString(), obj["postId"].toString(), obj["card"].toObject());
         break;
+
     case MAGIC_FORUM_SETTINGS_UPDATE:
         emit forumSettingsChanged(obj["channelId"].toString());
         break;
+
     case MAGIC_DOCS_LIST_RESPONSE:
     case MAGIC_DOCS_PAGE_RESPONSE:
     case MAGIC_DOCS_CREATE_RESPONSE:
@@ -1034,6 +1078,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DOCS_UPDATE:
         emit docsFrame(magic, obj);
         break;
+
     case MAGIC_LIST_GET_RESPONSE:
     case MAGIC_LIST_ITEM_RESPONSE:
     case MAGIC_LIST_CREATE_RESPONSE:
@@ -1047,9 +1092,11 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_LIST_UPDATE:
         emit listFrame(magic, obj);
         break;
+
     case MAGIC_MEDIA_LIST_RESPONSE:
         emit mediaFrame(magic, obj);
         break;
+
     case MAGIC_EVENT_LIST_RESPONSE:
     case MAGIC_EVENT_GET_RESPONSE:
     case MAGIC_EVENT_CREATE_RESPONSE:
@@ -1060,6 +1107,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_EVENT_UPDATE:
         emit eventFrame(magic, obj);
         break;
+
     case MAGIC_SCHED_GET_RESPONSE:
     case MAGIC_SCHED_CREATE_RESPONSE:
     case MAGIC_SCHED_ANSWER_RESPONSE:
@@ -1069,33 +1117,40 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_SCHED_REMINDED:
         emit schedulingFrame(magic, obj);
         break;
+
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),
                                 isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_CARD_VOTE_RESPONSE:
     case MAGIC_CARD_SUBMIT_RESPONSE:
         if (isSuccessStatus(obj)) emit cardChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["card"].toObject());
         else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_CARD_CLOSE_RESPONSE:
         // How it stands now reaches everyone, this account too, as MAGIC_CARD_UPDATE.
         if (!isSuccessStatus(obj))
             emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_CARD_UPDATE:
         emit cardChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["card"].toObject());
         break;
+
     case MAGIC_CARD_MINE_RESPONSE:
         if (isSuccessStatus(obj)) emit cardMineReceived(obj["messageId"].toString(), obj["answers"]);
         else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_CARD_ANSWERS_RESPONSE:
         if (isSuccessStatus(obj))
             emit cardAnswersReceived(obj["messageId"].toString(), obj["channelId"].toString(), obj["offset"].toInt(),
                                      obj["responses"].toArray(), obj["more"].toBool(), obj["total"].toInt());
         else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_SEARCH_RESPONSE: {
         // Results in threads are sealed under their channels' keys: known before they are opened.
         const QJsonObject threads = obj["threads"].toObject();
@@ -1106,22 +1161,27 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit searchAnswered(obj);
         break;
     }
+
     case MAGIC_EXPRESSIONS_CHANGED:         emit expressionsReceived(obj["expressions"].toArray()); break;
     case MAGIC_EXPRESSION_ADD_RESPONSE:     emit expressionAnswered(QStringLiteral("add"), obj); break;
     case MAGIC_EXPRESSION_RENAME_RESPONSE:  emit expressionAnswered(QStringLiteral("rename"), obj); break;
     case MAGIC_EXPRESSION_DELETE_RESPONSE:  emit expressionAnswered(QStringLiteral("delete"), obj); break;
+
     case MAGIC_REACTION_BROADCAST:
         emit reactionChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["key"].toString(),
                              obj["userId"].toString().toULongLong(), obj["on"].toBool());
         break;
+
     case MAGIC_REACTION_SET_RESPONSE:
         if (!isSuccessStatus(obj)) emit reactionRefused(obj["error"].toString(), obj["max"].toInt());
         break;
+
     case MAGIC_SETTINGS_RESPONSE:
     case MAGIC_SETTINGS_UPDATE_RESPONSE:
         if (isSuccessStatus(obj)) emit serverSettingsReceived(obj["settings"].toObject());
         else emit serverSettingRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
     case MAGIC_SETTINGS_CHANGED:            emit limitsReceived(obj["limits"].toObject()); break;
     case MAGIC_CHANNEL_HISTORY:             handleChannelHistory(obj); break;
     case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;

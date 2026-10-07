@@ -50,6 +50,7 @@ namespace {
         QObject::connect(edit, &QPlainTextEdit::textChanged, edit, [edit, max] {
             const QString words = edit->toPlainText();
             if (words.size() <= max) return;
+
             const QSignalBlocker hold(edit);
             edit->setPlainText(words.left(max));
             edit->moveCursor(QTextCursor::End);
@@ -75,6 +76,7 @@ ForumPostDialog::ForumPostDialog(const QVector<QPair<QString, QString>>& tags, c
     setObjectName(QStringLiteral("forumPostDialog"));
     setWindowTitle(editing ? text("dialog.editForumPost.title") : text("dialog.newForumPost.title"));
     setMinimumSize(580, 520);
+
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
 
@@ -87,13 +89,17 @@ ForumPostDialog::ForumPostDialog(const QVector<QPair<QString, QString>>& tags, c
     // Its tags: chips to pick, at least one where the forum has any, five at most.
     if (hasTags_) {
         root->addWidget(sectionLabel(text("label.forumPostTags"), this));
+
         auto* chips = new QWidget(this);
         chips->setObjectName(QStringLiteral("forumPostTags"));
+
         auto* row = new QHBoxLayout(chips);
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(6);
+
         tagGroup_ = new QButtonGroup(this);
         tagGroup_->setExclusive(false);
+
         for (const auto& t : tags) {
             auto* b = new QPushButton(t.second, chips);
             b->setObjectName(QStringLiteral("forumTag"));
@@ -104,16 +110,21 @@ ForumPostDialog::ForumPostDialog(const QVector<QPair<QString, QString>>& tags, c
             tagGroup_->addButton(b);
             row->addWidget(b);
         }
+
         row->addStretch(1);
+
         connect(tagGroup_, &QButtonGroup::buttonToggled, this, [this](QAbstractButton* button, bool on) {
             // No more than a post may carry.
             if (on && this->tags().size() > f::kMaxTagsPerPost) {
                 const QSignalBlocker hold(tagGroup_);
                 button->setChecked(false);
             }
+
             refresh();
         });
+
         root->addWidget(chips);
+
         tagNote_ = noteLabel(text("label.forumPostTagsNote").arg(f::kMaxTagsPerPost), this);
         root->addWidget(tagNote_);
     }
@@ -122,6 +133,7 @@ ForumPostDialog::ForumPostDialog(const QVector<QPair<QString, QString>>& tags, c
     body_ = new QPlainTextEdit(body, this);
     body_->setPlaceholderText(text("placeholder.forumPostBody"));
     limitPlainText(body_, kMaxBodyChars);
+
     connect(body_, &QPlainTextEdit::textChanged, this, &ForumPostDialog::refresh);
     root->addWidget(body_, 1);
 
@@ -135,35 +147,45 @@ ForumPostDialog::ForumPostDialog(const QVector<QPair<QString, QString>>& tags, c
         fileRows_ = new QVBoxLayout(fileList_);
         fileRows_->setContentsMargins(0, 0, 0, 0);
         fileRows_->setSpacing(2);
+
         root->addWidget(fileList_);
+
         auto* attach = new QPushButton(text("button.attachFiles"), this);
         attach->setProperty("class", QStringLiteral("link"));
         attach->setCursor(Qt::PointingHandCursor);
+
         connect(attach, &QPushButton::clicked, this, [this] {
             QSettings settings;
             const QString start = settings.value(QStringLiteral("composer/attachDir"),
                                                  QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
             const QStringList picked = QFileDialog::getOpenFileNames(this, text("dialog.attachFiles.title"), start);
             if (picked.isEmpty()) return;
+
             settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(picked.first()).absolutePath());
+
             for (const QString& path : picked)
                 if (!files_.contains(path) && files_.size() < kMaxFiles) files_ << path;
             showFiles();
         });
+
         auto* attachRow = new QHBoxLayout;
         attachRow->addWidget(attach);
         attachRow->addStretch(1);
         root->addLayout(attachRow);
+
         showFiles();
     }
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     post_ = buttons->addButton(editing ? text("button.saveForumPost") : text("button.publishForumPost"), QDialogButtonBox::AcceptRole);
     post_->setDefault(true);
+
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(title_, &QLineEdit::textChanged, this, &ForumPostDialog::refresh);
+
     root->addWidget(buttons);
+
     refresh();
     title_->setFocus();
 }
@@ -179,6 +201,7 @@ QString ForumPostDialog::body() const {
 QStringList ForumPostDialog::tags() const {
     QStringList ids;
     if (!tagGroup_) return ids;
+
     for (QAbstractButton* b : tagGroup_->buttons())
         if (b->isChecked()) ids << b->property("tagId").toString();
     return ids;
@@ -194,26 +217,32 @@ void ForumPostDialog::refresh() {
 
 void ForumPostDialog::showFiles() {
     if (!fileRows_) return;
+
     while (QLayoutItem* item = fileRows_->takeAt(0)) {
         if (QWidget* w = item->widget()) w->deleteLater();
         delete item;
     }
+
     if (files_.isEmpty()) {
         fileRows_->addWidget(noteLabel(text("label.noFilesAttached"), fileList_));
         return;
     }
+
     for (const QString& path : std::as_const(files_)) {
         auto* row = new QWidget(fileList_);
         auto* line = new QHBoxLayout(row);
         line->setContentsMargins(0, 0, 0, 0);
         line->addWidget(noteLabel(QFileInfo(path).fileName(), row), 1);
+
         auto* drop = new QPushButton(text("button.removeFile"), row);
         drop->setProperty("class", QStringLiteral("link"));
         drop->setCursor(Qt::PointingHandCursor);
+
         connect(drop, &QPushButton::clicked, this, [this, path] {
             files_.removeAll(path);
             showFiles();
         });
+
         line->addWidget(drop);
         fileRows_->addWidget(row);
     }
@@ -225,6 +254,7 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, QWidget
     setObjectName(QStringLiteral("forumSettingsDialog"));
     setWindowTitle(text("dialog.forumSettings.title"));
     setMinimumSize(520, 560);
+
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
 
@@ -237,12 +267,15 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, QWidget
 
     root->addWidget(sectionLabel(text("label.forumTags"), this));
     root->addWidget(noteLabel(text("label.forumTagsNote"), this));
+
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
+
     tagRows_ = new QVBoxLayout(inner);
     tagRows_->setContentsMargins(0, 0, 0, 0);
     tagRows_->setSpacing(6);
@@ -253,12 +286,14 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, QWidget
     add_ = new QPushButton(text("button.addTag"), this);
     add_->setProperty("class", QStringLiteral("link"));
     add_->setCursor(Qt::PointingHandCursor);
+
     connect(add_, &QPushButton::clicked, this, [this] {
         QStringList taken;
         for (const TagRow* r : std::as_const(tags_)) taken << r->id;
         addTag(freshTagId(taken), QString());
         tags_.last()->name->setFocus();
     });
+
     auto* addRow = new QHBoxLayout;
     addRow->addWidget(add_);
     addRow->addStretch(1);
@@ -267,8 +302,10 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, QWidget
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     save_ = buttons->addButton(text("button.saveForumSettings"), QDialogButtonBox::AcceptRole);
     save_->setDefault(true);
+
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
     root->addWidget(buttons);
 
     // The tags it has, once the buttons each one's row looks at are there.
@@ -279,27 +316,35 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, QWidget
 void ForumSettingsDialog::addTag(const QString& id, const QString& name) {
     auto* row = new TagRow;
     row->id = id;
+
     row->box = new QWidget(this);
     row->box->setObjectName(QStringLiteral("formChoiceRow"));
+
     auto* line = new QHBoxLayout(row->box);
     line->setContentsMargins(0, 0, 0, 0);
+
     row->name = new QLineEdit(name, row->box);
     row->name->setMaxLength(f::kMaxTagNameChars);
     row->name->setPlaceholderText(text("placeholder.tagName"));
     line->addWidget(row->name, 1);
+
     auto* remove = new QToolButton(row->box);
     remove->setText(QStringLiteral("✕"));
     remove->setAutoRaise(true);
     remove->setCursor(Qt::PointingHandCursor);
     remove->setAccessibleName(text("button.removeTag"));
+
     line->addWidget(remove);
+
     connect(remove, &QToolButton::clicked, this, [this, row] {
         tags_.removeOne(row);
         row->box->deleteLater();
         delete row;
         refresh();
     });
+
     connect(row->name, &QLineEdit::textChanged, this, &ForumSettingsDialog::refresh);
+
     tagRows_->insertWidget(tagRows_->count() - 1, row->box);
     tags_.append(row);
     refresh();
@@ -309,20 +354,24 @@ void ForumSettingsDialog::refresh() {
     if (!add_ || !save_) return;
 
     add_->setEnabled(tags_.size() < f::kMaxTags);
+
     // Every tag named, each name once.
     QSet<QString> names;
     bool ok = true;
+
     for (const TagRow* r : std::as_const(tags_)) {
         const QString name = r->name->text().simplified().toCaseFolded();
         if (name.isEmpty() || names.contains(name)) ok = false;
         names.insert(name);
     }
+
     save_->setEnabled(ok);
 }
 
 f::SettingsText ForumSettingsDialog::settings() const {
     f::SettingsText s;
     s.guidelines = guidelines_->toPlainText().trimmed().left(f::kMaxGuidelinesChars);
+
     for (const TagRow* r : tags_) {
         const QString name = r->name->text().simplified().left(f::kMaxTagNameChars);
         if (!name.isEmpty() && f::isTagId(r->id)) s.tags.append({ r->id, name });

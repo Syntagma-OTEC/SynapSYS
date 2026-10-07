@@ -35,6 +35,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     initStyleOption(&background, index);
     background.text.clear();
     background.icon = QIcon();
+
     const QWidget* host = option.widget;
     (host ? host->style() : QApplication::style())
         ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
@@ -60,6 +61,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     QFont nameFont = option.font;
     nameFont.setWeight(QFont::Medium);
     const QFontMetrics nfm(nameFont);
+
     QFont statusFont = option.font;
     statusFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() * 0.85));
     const QFontMetrics sfm(statusFont);
@@ -136,6 +138,7 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
         pix.fill(Qt::transparent);
         QPainter p(&pix);
         p.setRenderHint(QPainter::Antialiasing);
+
         QColor placeholder = palette.text().color();
         placeholder.setAlpha(45);
         p.setBrush(placeholder);

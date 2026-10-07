@@ -32,10 +32,12 @@ AttachmentTransfer::AttachmentTransfer(SocketManager* socket, QObject* parent)
 
 QString AttachmentTransfer::upload(const QByteArray& blob, const QString& toUserId) {
     const QString ref = QStringLiteral("u%1").arg(++nextRef_);
+
     Upload u;
     u.blob = blob;
     u.size = blob.size();
     u.toUserId = toUserId;
+
     uploads_.insert(ref, u);
     uploadQueue_.append(ref);
     startUploads();
@@ -45,11 +47,13 @@ QString AttachmentTransfer::upload(const QByteArray& blob, const QString& toUser
 QString AttachmentTransfer::uploadFile(const QString& path, const QString& toUserId) {
     auto file = std::make_shared<QFile>(path);
     if (!file->open(QIODevice::ReadOnly) || file->size() <= 0) return {};
+
     const QString ref = QStringLiteral("u%1").arg(++nextRef_);
     Upload u;
     u.file = file;
     u.size = file->size();
     u.toUserId = toUserId;
+
     uploads_.insert(ref, u);
     uploadQueue_.append(ref);
     startUploads();
@@ -70,6 +74,7 @@ void AttachmentTransfer::startUploads() {
 void AttachmentTransfer::pumpUpload(const QString& ref) {
     auto it = uploads_.find(ref);
     if (it == uploads_.end()) return;
+
     while (it->nextToSend < it->chunkCount && it->nextToSend - it->acked < kUploadWindow) {
         const int index = it->nextToSend++;
         const qint64 offset = qint64(index) * it->chunkSize;
@@ -84,6 +89,7 @@ void AttachmentTransfer::pumpUpload(const QString& ref) {
         } else {
             piece = it->blob.mid(offset, it->chunkSize);
         }
+
         if (!socket_->sendRequest(MAGIC_ATTACH_CHUNK, {
                 {"attachmentId", it->attachmentId},
                 {"index", index},
@@ -98,6 +104,7 @@ void AttachmentTransfer::pumpUpload(const QString& ref) {
 void AttachmentTransfer::failUpload(const QString& ref, const QString& error) {
     auto it = uploads_.find(ref);
     if (it == uploads_.end()) return;
+
     if (!it->attachmentId.isEmpty()) refById_.remove(it->attachmentId);
     uploads_.erase(it);
     uploadQueue_.removeAll(ref);
@@ -108,10 +115,12 @@ void AttachmentTransfer::failUpload(const QString& ref, const QString& error) {
 void AttachmentTransfer::cancelUpload(const QString& ref) {
     auto it = uploads_.find(ref);
     if (it == uploads_.end()) return;
+
     if (!it->attachmentId.isEmpty()) {
         socket_->sendRequest(MAGIC_ATTACH_RELEASE, {{"attachmentId", it->attachmentId}});
         refById_.remove(it->attachmentId);
     }
+
     // One whose beginning is still unanswered is released when the answer comes.
     uploads_.erase(it);
     uploadQueue_.removeAll(ref);
@@ -130,6 +139,7 @@ bool AttachmentTransfer::isFetching(const QString& attachmentId) const {
 
 void AttachmentTransfer::fetch(const QString& attachmentId) {
     if (!isAttachmentId(attachmentId) || fetches_.contains(attachmentId)) return;
+
     // Asked again: moved to the front, it is wanted now.
     fetchQueue_.removeAll(attachmentId);
     fetchQueue_.append(attachmentId);
@@ -145,6 +155,7 @@ void AttachmentTransfer::startFetches() {
             f.maxBytes = t->maxBytes;
             targets_.erase(t);
         }
+
         f.nextToAsk = 1;
         if (!socket_->sendRequest(MAGIC_ATTACH_FETCH, {{"attachmentId", id}, {"index", 0}}))
             failFetch(id, QStringLiteral("DISCONNECTED"));
@@ -154,6 +165,7 @@ void AttachmentTransfer::startFetches() {
 void AttachmentTransfer::pumpFetch(const QString& id) {
     auto it = fetches_.find(id);
     if (it == fetches_.end()) return;
+
     while (it->nextToAsk < it->chunkCount && it->nextToAsk - it->received < kFetchWindow) {
         if (!socket_->sendRequest(MAGIC_ATTACH_FETCH, {{"attachmentId", id}, {"index", it->nextToAsk++}})) {
             failFetch(id, QStringLiteral("DISCONNECTED"));
@@ -180,10 +192,12 @@ void AttachmentTransfer::failFetch(const QString& id, const QString& error) {
 
 bool AttachmentTransfer::takeChunk(Fetch& f, int index, const QByteArray& data) {
     if (index < 0 || index >= f.chunkCount || index >= f.have.size()) return false;
+
     // Asked twice, answered twice: the first answer stands, and the second
     // does not count towards the whole, or a repeated chunk could stand in
     // for a missing one.
     if (f.have[index]) return true;
+
     if (!f.out) {
         // In memory too, no chunk is bigger than a chunk, and all of them
         // together are no more than the size that was promised.
@@ -194,6 +208,7 @@ bool AttachmentTransfer::takeChunk(Fetch& f, int index, const QByteArray& data) 
         f.bytes += data.size();
         return true;
     }
+
     // On disk, each chunk at its place: every one but the last is full-sized,
     // and the last makes up the size, so nothing lands anywhere it was not promised.
     const qint64 expected = index < f.chunkCount - 1 ? kMaxChunkBytes : f.size - qint64(f.chunkCount - 1) * kMaxChunkBytes;
@@ -209,17 +224,20 @@ void AttachmentTransfer::reset() {
     const QStringList refs = uploads_.keys();
     const QStringList active = fetches_.keys();
     const QVector<QString> queued = fetchQueue_;
+
     for (Fetch& f : fetches_) {
         if (!f.out) continue;
         f.out->close();
         f.out->remove();
     }
+
     uploads_.clear();
     uploadQueue_.clear();
     refById_.clear();
     fetches_.clear();
     fetchQueue_.clear();
     targets_.clear();
+
     for (const QString& ref : refs) emit uploadFailed(ref, QStringLiteral("DISCONNECTED"));
     for (const QString& id : active) emit fetchFailed(id, QStringLiteral("DISCONNECTED"));
     for (const QString& id : queued) emit fetchFailed(id, QStringLiteral("DISCONNECTED"));
@@ -237,14 +255,17 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (isAttachmentId(id)) release(id);
             return;
         }
+
         // The id names files on this disk from here on, so it has to be
         // shaped like one before it is believed.
         if (!error.isEmpty() || !isAttachmentId(id)) return failUpload(ref, error.isEmpty() ? QStringLiteral("SERVER_ERROR") : error);
+
         it->attachmentId = id;
         it->chunkSize = obj["chunkSize"].toInt();
         it->chunkCount = obj["chunkCount"].toInt();
         if (it->chunkSize <= 0 || qint64(it->chunkCount) * it->chunkSize < it->size)
             return failUpload(ref, QStringLiteral("SERVER_ERROR"));
+
         refById_.insert(id, ref);
         pumpUpload(ref);
         return;
@@ -259,6 +280,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
         it->acked = std::max(it->acked, obj["index"].toInt() + 1);
         const qint64 total = it->size;
         emit uploadProgress(ref, std::min<qint64>(qint64(it->acked) * it->chunkSize, total), total);
+
         if (obj["stored"].toBool()) {
             const QString id = it->attachmentId;
             refById_.remove(id);
@@ -267,6 +289,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
             startUploads();
             return;
         }
+
         pumpUpload(ref);
         return;
     }
@@ -296,9 +319,11 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
                 startFetches();
                 return;
             }
+
             it->chunkCount = count;
             it->size = size;
             it->have = QVector<bool>(count, false);
+
             if (toDisk) {
                 synapsys::utils::makePrivateDir(QFileInfo(it->path).absolutePath());
                 it->out = std::make_shared<QFile>(it->path);
@@ -312,11 +337,13 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
                 it->chunks.resize(count);
             }
         }
+
         if (!takeChunk(*it, index, QByteArray::fromBase64(obj["data"].toString().toLatin1()))) {
             failFetch(id, QStringLiteral("SERVER_ERROR"));
             startFetches();
             return;
         }
+
         emit fetchProgress(id, it->bytes, it->size);
 
         if (it->received == it->chunkCount && it->out) {
@@ -327,6 +354,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
             startFetches();
             return;
         }
+
         if (it->received == it->chunkCount) {
             QByteArray blob;
             blob.reserve(it->size);
@@ -336,6 +364,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
             startFetches();
             return;
         }
+
         pumpFetch(id);
     }
 }

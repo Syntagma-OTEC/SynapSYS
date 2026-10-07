@@ -29,10 +29,12 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     heading_ = new QLabel(this);
     heading_->setObjectName("loginHeading");
     heading_->setAlignment(Qt::AlignCenter);
+
     subtitle_ = synapsys::ui::plainLabel(new QLabel(this));
     subtitle_->setObjectName("loginSubtitle");
     subtitle_->setAlignment(Qt::AlignCenter);
     subtitle_->setWordWrap(true);
+
     v->addWidget(heading_);
     v->addWidget(subtitle_);
     v->addSpacing(16);
@@ -40,6 +42,7 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     // The method: one chip each, the fields below following the choice.
     auto* chips = new QHBoxLayout;
     chips->setSpacing(6);
+
     byCode_ = new QPushButton(this);
     byPhrase_ = new QPushButton(this);
     methods_ = new QButtonGroup(this);
@@ -49,6 +52,7 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
         chip->setCursor(Qt::PointingHandCursor);
         chips->addWidget(chip, 1);
     }
+
     methods_->addButton(byCode_, kByCode);
     methods_->addButton(byPhrase_, kByPhrase);
     byCode_->setChecked(true);
@@ -60,12 +64,14 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     v->addWidget(accountLabel_);
     v->addWidget(account_);
     accountLabel_->setBuddy(account_);
+
     accountError_ = synapsys::ui::plainLabel(new QLabel(this));
     accountError_->setObjectName("fieldError");
     accountError_->setWordWrap(true);
     accountError_->hide();
     v->addWidget(accountError_);
     v->addSpacing(10);
+
     // Typing again is fixing it; the error goes until the next try.
     connect(account_, &QLineEdit::textEdited, accountError_, &QWidget::hide);
 
@@ -76,29 +82,35 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     auto* methodLayout = new QVBoxLayout(methodFields_);
     methodLayout->setContentsMargins(0, 0, 0, 0);
     methodLayout->setSpacing(0);
+
     auto* codePage = new QWidget(methodFields_);
     codePage->setObjectName("recoveryBackupCode");
     auto* codeLayout = new QVBoxLayout(codePage);
     codeLayout->setContentsMargins(0, 0, 0, 0);
     codeLayout->setSpacing(6);
+
     code_ = new QLineEdit(codePage);
     codeLabel_ = fieldLabel(QString(), codePage);
     addField(codeLayout, codeLabel_, code_);
+
     auto* phrasePage = new QWidget(methodFields_);
     phrasePage->setObjectName("recoverySeedPhrase");
     auto* phraseLayout = new QVBoxLayout(phrasePage);
     phraseLayout->setContentsMargins(0, 0, 0, 0);
     phraseLayout->setSpacing(6);
+
     phrase_ = new QTextEdit(phrasePage);
     phrase_->setAcceptRichText(false);
     phrase_->setTabChangesFocus(true);
     phrase_->setFixedHeight(76);
     phraseLabel_ = fieldLabel(QString(), phrasePage);
     addField(phraseLayout, phraseLabel_, phrase_);
+
     methodLayout->addWidget(codePage);
     methodLayout->addWidget(phrasePage);
     phrasePage->hide();
     v->addWidget(methodFields_);
+
     connect(methods_, &QButtonGroup::idClicked, this, [codePage, phrasePage](int id) {
         codePage->setVisible(id == kByCode);
         phrasePage->setVisible(id == kByPhrase);
@@ -108,8 +120,10 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     newPassword_->setEchoMode(QLineEdit::Password);
     confirm_ = new QLineEdit(this);
     confirm_->setEchoMode(QLineEdit::Password);
+
     newPasswordLabel_ = fieldLabel(QString(), this);
     confirmLabel_ = fieldLabel(QString(), this);
+
     addField(v, newPasswordLabel_, newPassword_);
     addField(v, confirmLabel_, confirm_);
     v->addSpacing(6);
@@ -119,6 +133,7 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     submit_->setDefault(true);
     v->addWidget(submit_);
     v->addSpacing(8);
+
     back_ = linkButton(QString(), this);
     v->addWidget(back_, 0, Qt::AlignHCenter);
 
@@ -126,6 +141,7 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     for (QLineEdit* field : { account_, code_, newPassword_, confirm_ })
         connect(field, &QLineEdit::returnPressed, this, &RecoveryForm::submit);
     connect(back_, &QPushButton::clicked, this, &RecoveryForm::cancelled);
+
     retranslate();
 }
 
@@ -164,6 +180,7 @@ void RecoveryForm::submit() {
         warn(tr("label.missingFieldsTitle"), tr("errorMsg.missingFields"));
         return;
     }
+
     // Checked here, beside the field: the server would only refuse it, and
     // the id also names files on this machine once the account is back.
     if (!synapsys::network::LocalVault::isAccountId(accountId)) {
@@ -172,20 +189,24 @@ void RecoveryForm::submit() {
         account_->setFocus(Qt::OtherFocusReason);
         return;
     }
+
     accountError_->hide();
     if (newPassword != confirmed) {
         warn(tr("label.passwordMismatchTitle"), tr("errorMsg.passwordMismatch"));
         return;
     }
+
     if (byCode) {
         emit backupCodeRecoveryRequested(accountId, code, newPassword);
         return;
     }
+
     const QStringList words = phraseRaw.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
     if (!synapsys::crypto::validateMnemonic(words)) {
         warn(tr("label.invalidPhraseTitle"), tr("errorMsg.invalidPhrase"));
         return;
     }
+
     // What it costs, said once more before it is spent: this device's direct
     // messages for the account go, whatever else happens.
     synapsys::ui::askToConfirm(this, tr("label.seedPhraseConfirmTitle"), tr("label.seedPhraseConfirmBody"),
@@ -199,15 +220,19 @@ void RecoveryForm::retranslate() {
     subtitle_->setText(serverName_.isEmpty() ? tr("label.noServerChosen") : tr("label.infoText"));
     byCode_->setText(tr("label.tabBackupCode"));
     byPhrase_->setText(tr("label.tabSeedPhrase"));
+
     accountLabel_->setText(tr("label.accountIdInput"));
     if (accountError_->isVisibleTo(this)) accountError_->setText(tr("errorMsg.invalidAccountId"));
     account_->setPlaceholderText(tr("placeholder.accountId"));
+
     codeLabel_->setText(tr("label.backupCodeInput"));
     code_->setPlaceholderText(tr("placeholder.backupCode"));
     phraseLabel_->setText(tr("label.seedPhraseInput"));
     phrase_->setPlaceholderText(tr("placeholder.seedPhrase"));
+
     newPasswordLabel_->setText(tr("label.newPasswordInput"));
     confirmLabel_->setText(tr("label.confirmPasswordInput"));
+
     submit_->setText(tr("label.recoverButton"));
     back_->setText(tr("button.backToSignIn"));
 }

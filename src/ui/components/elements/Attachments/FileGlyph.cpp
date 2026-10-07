@@ -25,7 +25,9 @@ QColor accentFor(const QString& fileName) {
                                          "WAV", "M4A", "AAC" };
     static const QSet<QString> code = { "C", "H", "CPP", "HPP", "PY", "JS", "TS", "JSON", "XML", "HTML", "CSS",
                                         "SH", "RS", "GO", "JAVA", "KT", "LUA", "SQL", "YML", "YAML", "TOML", "INI" };
+
     const QString ext = QFileInfo(fileName).suffix().toUpper();
+
     if (archives.contains(ext))  return QColor(0xba, 0x75, 0x17);
     if (documents.contains(ext)) return QColor(0x37, 0x8a, 0xdd);
     if (media.contains(ext))     return QColor(0xd4, 0x53, 0x7e);
@@ -70,17 +72,21 @@ void paint(QPainter* painter, const QRectF& box, const QString& fileName, const 
     painter->setPen(Qt::NoPen);
     painter->setBrush(accentFor(fileName));
     painter->drawRect(band.adjusted(w * 0.08, 0, -w * 0.08, 0));
+
     if (!ext.isEmpty()) {
         QFont f = QGuiApplication::font();
         f.setBold(true);
         f.setPixelSize(std::max(6, int(band.height() * 0.72)));
+
         // Shrunk until it fits: a four letter extension on a small page.
         while (f.pixelSize() > 6 && QFontMetricsF(f).horizontalAdvance(ext) > band.width() * 0.8)
             f.setPixelSize(f.pixelSize() - 1);
+
         painter->setFont(f);
         painter->setPen(Qt::white);
         painter->drawText(band, Qt::AlignCenter, ext);
     }
+
     painter->restore();
 }
 
@@ -88,6 +94,7 @@ QPixmap pixmap(const QString& fileName, const QSize& size, qreal dpr, const QCol
     QPixmap pm(size * dpr);
     pm.setDevicePixelRatio(dpr);
     pm.fill(Qt::transparent);
+
     QPainter p(&pm);
     paint(&p, QRectF(QPointF(0, 0), QSizeF(size)).adjusted(1, 1, -1, -1), fileName, paper, ink);
     return pm;
@@ -100,6 +107,7 @@ QString sizeText(qint64 bytes) {
 QString durationText(qint64 ms) {
     const qint64 total = std::max<qint64>(0, ms / 1000);
     const qint64 h = total / 3600, m = (total / 60) % 60, s = total % 60;
+
     if (h > 0) return QStringLiteral("%1:%2:%3").arg(h).arg(m, 2, 10, QLatin1Char('0')).arg(s, 2, 10, QLatin1Char('0'));
     return QStringLiteral("%1:%2").arg(m).arg(s, 2, 10, QLatin1Char('0'));
 }

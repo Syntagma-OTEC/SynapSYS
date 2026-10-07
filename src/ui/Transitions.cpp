@@ -24,6 +24,7 @@ namespace synapsys::ui {
         auto* opacity = new QGraphicsOpacityEffect(cover);
         opacity->setOpacity(1.0);
         cover->setGraphicsEffect(opacity);
+
         auto* fade = new QPropertyAnimation(opacity, "opacity", cover);
         fade->setDuration(ms_);
         fade->setStartValue(1.0);

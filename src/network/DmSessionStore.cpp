@@ -77,10 +77,12 @@ QStringList DmSessionStore::peers(const QString& ownAccountId) {
     const QString prefix = QStringLiteral("dm_session_") + ownAccountId + QLatin1Char('_');
     QStringList out;
     const QDir dir(LocalVault::dataDir());
+
     for (const QString& name : dir.entryList({ prefix + QStringLiteral("*.json") }, QDir::Files)) {
         const QString peer = name.mid(prefix.size(), name.size() - prefix.size() - 5);
         if (!peer.isEmpty() && exists(ownAccountId, peer)) out << peer;
     }
+
     return out;
 }
 

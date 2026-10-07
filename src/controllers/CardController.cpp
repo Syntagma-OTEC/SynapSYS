@@ -47,6 +47,7 @@ void CardController::connectSignals() {
         connect(list.delegate, &UiMessageDelegate::formFillClicked, this, &CardController::fill);
         connect(list.delegate, &UiMessageDelegate::formAnswersClicked, this, &CardController::readAnswers);
     }
+
     connect(uiController_, &UiController::cardCloseRequested, this, &CardController::close);
     connect(uiController_, &UiController::cardAnswersRequested, this, &CardController::readAnswers);
 
@@ -66,10 +67,12 @@ void CardController::connectSignals() {
     // A form to fill in, once what this account answered before is here.
     connect(messageController_, &MessageController::cardMineReceived, this, [this](const QString& messageId, const QJsonValue& given) {
         if (filling_.messageId.isEmpty() || messageId != filling_.messageId) return;
+
         const Card card = std::exchange(filling_, Card());
         bool ok = false;
         const cards::FormSpec spec = cards::FormSpec::fromJson(card.state, &ok);
         if (!ok) return;
+
         // Written answers opened to change; the rest as they were.
         QJsonArray opened;
         for (const QJsonValue& v : given.toArray()) {
@@ -77,6 +80,7 @@ void CardController::connectSignals() {
             if (a.contains(QStringLiteral("text"))) a[QStringLiteral("text")] = open(card.channelId, a["text"].toString());
             opened.append(a);
         }
+
         auto* dialog = new FormFillDialog(cards::FormText::fromJson(card.words), spec, opened);
         connect(dialog, &QDialog::accepted, this, [this, dialog, card] {
             QJsonArray answers;
@@ -89,8 +93,10 @@ void CardController::connectSignals() {
                 }
                 answers.append(a);
             }
+
             send(MAGIC_CARD_SUBMIT, QJsonObject{ {"messageId", card.messageId}, {"answers", answers} });
         });
+
         synapsys::ui::Overlay::open(dialog, window_);
     });
 
@@ -98,10 +104,13 @@ void CardController::connectSignals() {
     connect(messageController_, &MessageController::cardAnswersReceived, this,
             [this](const QString& messageId, const QString& channelId, int offset, const QJsonArray& responses, bool more, int total) {
         if (!answers_ || messageId != reading_.messageId || offset != answersShown_) return;
+
         answersAsked_ = false;
         answersMore_ = more;
+
         UiMessageModel* names = uiController_->getMessageModel();
         QVector<FormAnswersDialog::Response> rows;
+
         for (const QJsonValue& v : responses) {
             const QJsonObject r = v.toObject();
             QJsonArray opened;
@@ -110,10 +119,12 @@ void CardController::connectSignals() {
                 if (answer.contains(QStringLiteral("text"))) answer[QStringLiteral("text")] = open(channelId, answer["text"].toString());
                 opened.append(answer);
             }
+
             const QDateTime at = QDateTime::fromString(r["at"].toString(), Qt::ISODateWithMs);
             const QString name = names->nameForUserId(r["userId"].toString().toULongLong());
             rows.append({ name, names->avatarForName(name), DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
         }
+
         answersShown_ += static_cast<int>(responses.size());
         answers_->addResponses(rows, total);
     });
@@ -126,6 +137,7 @@ CardController::Card CardController::cardAt(const QModelIndex& index) {
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
     const int row = model ? model->rowForMessageId(index.data(UiMessageModel::MessageIdRole).toString()) : -1;
     if (row < 0) return c;
+
     c.messageId = index.data(UiMessageModel::MessageIdRole).toString();
     c.channelId = model->messages().at(row).channelId();
     c.kind = card["kind"].toString();
@@ -155,19 +167,23 @@ void CardController::send(quint32 magic, const QJsonObject& request) {
 
 void CardController::start(const QString& kind, quint64 channelId) {
     if (channelId == 0 || !session_->canIn(channelId, model::SendMessages) || !cards::isCardKind(kind)) return;
+
     const QString channel = QString::number(channelId);
     auto post = [this, channel, kind](const QJsonObject& words, const QJsonObject& spec, qint64 closesIn) {
         const QString content = seal(channel, QString::fromUtf8(QJsonDocument(words).toJson(QJsonDocument::Compact)));
         if (content.isEmpty()) return;
+
         // Sealed, a character can take two places: a message's worth at most, as the server counts it.
         if (content.size() > kMaxSealedContent) {
             prompts_->warn(text("messageBox.cardFailed.title"),
                            QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
             return;
         }
+
         send(MAGIC_CARD_CREATE, QJsonObject{ {"channelId", channel}, {"kind", kind}, {"content", content},
                                              {"spec", spec}, {"closesIn", static_cast<double>(closesIn)} });
     };
+
     if (kind == cards::kPoll) {
         auto* dialog = new PollDialog;
         connect(dialog, &QDialog::accepted, this, [dialog, post] { post(dialog->words().toJson(), dialog->spec().toJson(), dialog->closesIn()); });
@@ -183,9 +199,11 @@ void CardController::vote(const QModelIndex& index, int option) {
     const Card card = cardAt(index);
     if (card.kind != cards::kPoll || cards::isClosed(card.state, QDateTime::currentDateTimeUtc())) return;
     if (option < 0 || option >= card.state["options"].toInt()) return;
+
     // One pick: another replaces it, the same takes it back. Several: each toggles.
     QVector<int> mine;
     for (const QJsonValue& v : card.state["mine"].toArray()) mine.append(v.toInt(-1));
+
     QVector<int> picks;
     if (card.state["multiple"].toBool()) {
         picks = mine;
@@ -194,6 +212,7 @@ void CardController::vote(const QModelIndex& index, int option) {
     } else if (!(mine.size() == 1 && mine.first() == option)) {
         picks = { option };
     }
+
     QJsonArray chosen;
     for (int i : picks) chosen.append(i);
     send(MAGIC_CARD_VOTE, QJsonObject{ {"messageId", card.messageId}, {"picks", chosen} });
@@ -206,6 +225,7 @@ void CardController::fill(const QModelIndex& index) {
         prompts_->warn(text("messageBox.cardFailed.title"), text("messageBox.cannotAnswer.body"));
         return;
     }
+
     filling_ = card;
     send(MAGIC_CARD_MINE, QJsonObject{ {"messageId", card.messageId} });
 }
@@ -216,10 +236,12 @@ void CardController::readAnswers(const QModelIndex& index) {
     bool ok = false;
     const cards::FormSpec spec = cards::FormSpec::fromJson(card.state, &ok);
     if (!ok) return;
+
     reading_ = card;
     answersShown_ = 0;
     answersMore_ = false;
     answersAsked_ = false;
+
     auto* dialog = new FormAnswersDialog(cards::FormText::fromJson(card.words), spec);
     answers_ = dialog;
     connect(dialog, &FormAnswersDialog::moreWanted, this, [this] { if (answersMore_) requestAnswers(); });
@@ -236,6 +258,7 @@ void CardController::requestAnswers() {
 void CardController::close(const QModelIndex& index) {
     const Card card = cardAt(index);
     if (card.messageId.isEmpty()) return;
+
     const bool poll = card.kind == cards::kPoll;
     synapsys::ui::askToConfirm(window_, poll ? text("label.closePollTitle") : text("label.closeFormTitle"),
                                poll ? text("label.closePollBody") : text("label.closeFormBody"),

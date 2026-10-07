@@ -62,11 +62,14 @@ namespace {
      */
     QString who(const QJsonObject& person, bool subject) {
         if (person["console"].toBool()) return subject ? tr("label.auditConsoleActor") : tr("label.auditConsole");
+
         // Someone this reader may not be told of, such as whose message went
         // in a channel they cannot see.
         if (person["hidden"].toBool()) return subject ? tr("label.auditSomeone") : tr("label.auditSomeoneObject");
+
         const QString name = clean(person["name"].toString());
         if (!name.isEmpty()) return name;
+
         // An account deleted with its metadata keeps a few digits of a random
         // alias, so that what it did still reads as one account. Shown only
         // if it is that and nothing else.
@@ -89,11 +92,13 @@ namespace {
      */
     QString place(const QJsonObject& ref, bool category, bool markDeleted = true) {
         if (ref["hidden"].toBool()) return category ? tr("label.auditHiddenCategory") : tr("label.auditHiddenChannel");
+
         const QString name = clean(ref["name"].toString());
         if (name.isEmpty()) {
             if (!markDeleted) return category ? tr("label.auditSomeCategory") : tr("label.auditSomeChannel");
             return category ? tr("label.auditDeletedCategory") : tr("label.auditDeletedChannel");
         }
+
         const QString named = category ? tr("label.auditCategoryNamed").arg(name) : QStringLiteral("#") + name;
         return ref["deleted"].toBool() && markDeleted ? tr("label.auditDeletedNamed").arg(named) : named;
     }
@@ -149,17 +154,21 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     // The filters: what kind of action, and who did it.
     auto* filters = new QHBoxLayout;
     filters->setSpacing(8);
+
     groupLabel_ = new QLabel(this);
     group_ = new QComboBox(this);
     group_->setObjectName("auditGroup");
+
     actorLabel_ = new QLabel(this);
     actor_ = new QComboBox(this);
     actor_->setObjectName("auditActor");
     actor_->setMinimumContentsLength(14);
     actor_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+
     refresh_ = new QPushButton(this);
     refresh_->setObjectName("auditRefresh");
     refresh_->setProperty("class", "secondary");
+
     filters->addWidget(groupLabel_);
     filters->addWidget(group_);
     filters->addSpacing(8);
@@ -174,6 +183,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     rows_ = new QVBoxLayout(list);
     rows_->setContentsMargins(6, 6, 6, 6);
     rows_->setSpacing(4);
+
     status_ = new QLabel(list);
     status_->setObjectName("memberNote");
     status_->setAlignment(Qt::AlignCenter);
@@ -190,6 +200,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
 
     for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions" })
         group_->addItem(QString(), QString::fromLatin1(group));
+
     retranslate();
     fillActors();
 
@@ -197,6 +208,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     connect(actor_, &QComboBox::currentIndexChanged, this, &AuditLogSection::reload);
     connect(refresh_, &QPushButton::clicked, this, &AuditLogSection::reload);
     connect(more_, &QPushButton::clicked, this, &AuditLogSection::loadMore);
+
     if (members_) {
         connect(members_, &QAbstractItemModel::modelReset, this, &AuditLogSection::fillActors);
         connect(members_, &QAbstractItemModel::rowsInserted, this, &AuditLogSection::fillActors);
@@ -216,6 +228,7 @@ void AuditLogSection::reload() {
 
 void AuditLogSection::loadMore() {
     if (entries_.isEmpty() || !pending_.isEmpty() || entries_.size() >= kMaxEntries) return;
+
     // Paged by the id of the oldest entry shown; without one there is no
     // "older than" to ask for, and asking for nothing would start again.
     const QString before = entries_.last()["id"].toString();
@@ -229,12 +242,15 @@ void AuditLogSection::request(const QString& before) {
     pending_ = QStringLiteral("audit-%1").arg(++requests_);
     pendingAppends_ = !before.isEmpty();
     failed_ = false;
+
     QJsonObject query{ {"ref", pending_}, {"limit", kPageSize} };
     const QString group = group_->currentData().toString();
     const QString actor = actor_->currentData().toString();
+
     if (!group.isEmpty()) query["group"] = group;
     if (!actor.isEmpty()) query["actorId"] = actor;
     if (!before.isEmpty()) query["before"] = before;
+
     more_->setEnabled(false);
     updateStatus();
     emit requestAuditLog(query);
@@ -258,6 +274,7 @@ void AuditLogSection::onPage(const QJsonObject& response) {
     }
 
     if (!append) entries_.clear();
+
     // No more than a page was asked for, and no more than kMaxEntries are
     // kept: a server sending more is not given the memory, or the widgets.
     // An entry without a string id cannot be paged from and is left out.
@@ -269,6 +286,7 @@ void AuditLogSection::onPage(const QJsonObject& response) {
         if (!e["id"].isString() || e["id"].toString().isEmpty()) continue;
         page.append(e);
     }
+
     entries_ += page;
     if (append) for (const QJsonObject& e : page) addRow(e);
     else rebuildRows();
@@ -286,6 +304,7 @@ void AuditLogSection::rebuildRows() {
         if (QWidget* w = item->widget()) delete w;
         delete item;
     }
+
     for (const QJsonObject& e : entries_) addRow(e);
 }
 
@@ -303,13 +322,16 @@ void AuditLogSection::addRow(const QJsonObject& entry) {
     what->setTextFormat(Qt::PlainText);
     what->setWordWrap(true);
     what->setText(summary(entry));
+
     auto* when = new QLabel(row);
     when->setObjectName("auditTime");
     when->setTextFormat(Qt::PlainText);
+
     const QDateTime at = QDateTime::fromString(entry["at"].toString(), Qt::ISODateWithMs).toLocalTime();
     if (at.isValid())
         when->setText(QStringLiteral("%1 %2").arg(DateTimeFormat::instance().formatDate(at.date()),
                                                   DateTimeFormat::instance().formatTime(at.time())));
+
     top->addWidget(what, 1);
     top->addWidget(when, 0, Qt::AlignTop);
     v->addLayout(top);
@@ -333,6 +355,7 @@ void AuditLogSection::updateStatus() {
     else if (entries_.isEmpty())
         text = group_->currentIndex() > 0 || actor_->currentIndex() > 0 ? tr("label.auditNothingMatches")
                                                                          : tr("label.auditNothingYet");
+
     status_->setText(text);
     status_->setVisible(!text.isEmpty());
 }
@@ -340,6 +363,7 @@ void AuditLogSection::updateStatus() {
 void AuditLogSection::fillActors() {
     const QString chosen = actor_->currentData().toString();
     QList<QPair<QString, QString>> people;
+
     if (members_) {
         for (int r = 0; r < members_->rowCount(); ++r) {
             const QModelIndex i = members_->index(r, 0);
@@ -367,10 +391,12 @@ void AuditLogSection::retranslate() {
     actorLabel_->setText(tr("label.auditFilterActor"));
     refresh_->setText(tr("button.auditRefresh"));
     more_->setText(tr("button.auditLoadMore"));
+
     const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
                              "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
                              "label.auditGroupSettings", "label.auditGroupExpressions" };
     for (int i = 0; i < group_->count() && i < 8; ++i) group_->setItemText(i, tr(groups[i]));
+
     if (actor_->count() >= 2) {
         actor_->setItemText(0, tr("label.auditAnyone"));
         actor_->setItemText(1, tr("label.auditConsole"));
@@ -425,8 +451,10 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "settings.update",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
+
     const QString key = QStringLiteral("audit.") + action;
     const QString text = tr(key.toLatin1().constData());
+
     // Every name goes in at once, so one that looks like %2 stays as it is.
     if (text.contains(QLatin1String("%2"))) return text.arg(actor, target(entry));
     if (text.contains(QLatin1String("%1"))) return text.arg(actor);
@@ -445,6 +473,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
             lines << tr("audit.detail.renamed").arg(clean(d["from"].toString()), clean(d["to"].toString()));
     } else if (action == QLatin1String("channel.create")) {
         if (d.contains("inCategory")) lines << tr("audit.detail.category").arg(bare(d["inCategory"].toObject(), true));
+
         // Its kind, where it is not the plain text channel every entry before kinds was.
         const QString type = d["type"].toString();
         if (type == QLatin1String("voice"))          lines << tr("audit.detail.channelType").arg(tr("audit.type.voice"));

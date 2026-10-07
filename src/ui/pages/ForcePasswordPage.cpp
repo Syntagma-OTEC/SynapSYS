@@ -31,9 +31,11 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
         e->setEchoMode(QLineEdit::Password);
         connect(e, &QLineEdit::returnPressed, this, &ForcePasswordPage::submit);
     }
+
     currentLabel_ = fieldLabel(QString(), body());
     newLabel_ = fieldLabel(QString(), body());
     confirmLabel_ = fieldLabel(QString(), body());
+
     addField(v, currentLabel_, currentPassword_);
     addField(v, newLabel_, newPassword_);
     addField(v, confirmLabel_, confirmPassword_);
@@ -49,6 +51,7 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     submit_->setObjectName("loginPrimary");
     v->addWidget(submit_);
     v->addSpacing(8);
+
     disconnect_ = linkButton(QString(), body());
     v->addWidget(disconnect_, 0, Qt::AlignHCenter);
     v->addStretch(1);
@@ -57,11 +60,13 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     connect(disconnect_, &QPushButton::clicked, this, [this] {
         if (!pending_) emit abandoned();
     });
+
     retranslate();
 }
 
 void ForcePasswordPage::submit() {
     if (pending_) return;
+
     // Exactly as typed, as the login takes it.
     const QString current = currentPassword_->text();
     const QString next    = newPassword_->text();
@@ -87,6 +92,7 @@ void ForcePasswordPage::submit() {
         status_->setText(tr("errorMsg.credentialUnavailable"));
         return;
     }
+
     const QString oldSecret   = QString::fromStdString(storageSecretFor(current.toStdString()));
     const QString newSecret   = QString::fromStdString(storageSecretFor(next.toStdString()));
 

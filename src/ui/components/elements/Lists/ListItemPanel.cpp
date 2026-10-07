@@ -120,12 +120,14 @@ namespace {
         pm.fill(Qt::transparent);
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing, true);
+
         const qreal middle = fm.ascent() - fm.capHeight() / 2.0;
         QPainterPath mark;
         mark.moveTo(markWidth / 2.0, middle - markHeight / 2.0);
         mark.lineTo(markWidth, middle + markHeight / 2.0);
         mark.lineTo(0, middle + markHeight / 2.0);
         mark.closeSubpath();
+
         p.setPen(Qt::NoPen);
         p.setBrush(colour);
         p.drawPath(mark);
@@ -147,6 +149,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
@@ -156,6 +159,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->viewport()->setAutoFillBackground(false);
+
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("sidePanelInner"));
     auto* column = new QVBoxLayout(inner);
@@ -173,6 +177,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
     close->setText(QStringLiteral("✕"));
     close->setToolTip(text("tooltip.listCloseItem"));
     close->setCursor(Qt::PointingHandCursor);
+
     head->addWidget(title_, 1, Qt::AlignTop);
     head->addWidget(close, 0, Qt::AlignTop);
     column->addLayout(head);
@@ -188,6 +193,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
         fields->addWidget(plainLabel(text(key), "sidePanelMuted", inner), row, 0, Qt::AlignVCenter);
         fields->addWidget(field, row, 1);
     };
+
     status_ = new QComboBox(inner);
     assignee_ = new QComboBox(inner);
     due_ = new QPushButton(inner);
@@ -197,6 +203,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
     votes_ = new QPushButton(inner);
     votes_->setObjectName(QStringLiteral("listField"));
     votes_->setCursor(Qt::PointingHandCursor);
+
     // As wide as the panel lets them be, a long name shortened rather than the panel widened.
     for (QComboBox* combo : { status_, assignee_, label_ }) {
         combo->setObjectName(QStringLiteral("listFieldCombo"));
@@ -204,6 +211,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
         combo->setMinimumContentsLength(6);
         combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     }
+
     addField("label.listStatus", status_);
     addField("label.listAssignee", assignee_);
     addField("label.listDue", due_);
@@ -243,6 +251,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
     activityScroll_->setFrameShape(QFrame::NoFrame);
     activityScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     activityScroll_->viewport()->setAutoFillBackground(false);
+
     auto* activityInner = new QWidget(activityScroll_);
     activityInner->setObjectName(QStringLiteral("sidePanelSection"));
     activityRows_ = new QVBoxLayout(activityInner);
@@ -288,6 +297,7 @@ void ListItemPanel::setData(const Data& data) {
         status_->setCurrentIndex(std::max(0, status_->findData(data.column)));
         status_->setEnabled(data.mayChange);
     }
+
     {
         const QSignalBlocker hold(assignee_);
         assignee_->clear();
@@ -301,6 +311,7 @@ void ListItemPanel::setData(const Data& data) {
         assignee_->setCurrentIndex(std::max(0, assignee_->findData(QVariant::fromValue<quint64>(data.assignee))));
         assignee_->setEnabled(data.mayChange);
     }
+
     {
         const QSignalBlocker hold(label_);
         label_->clear();
@@ -309,8 +320,10 @@ void ListItemPanel::setData(const Data& data) {
         label_->setCurrentIndex(std::max(0, label_->findData(data.label)));
         label_->setEnabled(data.mayChange && !data.labels.isEmpty());
     }
+
     due_->setText(dueText(data.due));
     due_->setEnabled(data.mayChange);
+
     votes_->setText(data.voted ? text("label.listVotesYou").arg(data.votes) : text("label.listVotesCount").arg(data.votes));
     {
         // In the colour of its words: the accent once this account has voted.
@@ -320,6 +333,7 @@ void ListItemPanel::setData(const Data& data) {
         votes_->setIcon(voteIcon(votes_->font(), colour.isValid() ? colour : palette().text().color(), devicePixelRatioF(), &size));
         votes_->setIconSize(size);
     }
+
     votes_->setProperty("on", data.voted);
     votes_->setEnabled(data.mayVote);
 
@@ -337,6 +351,7 @@ void ListItemPanel::setData(const Data& data) {
         connect(box, &QCheckBox::toggled, this, [this, i](bool on) { emit checkToggled(i, on); });
         checklistRows_->addWidget(box);
     }
+
     checklist_->setVisible(!data.checklist.isEmpty());
 
     // What happened to it.
@@ -345,6 +360,7 @@ void ListItemPanel::setData(const Data& data) {
     activityScroll_->setVisible(!data.activity.isEmpty());
     activityScroll_->verticalScrollBar()->setValue(0);
     activityScroll_->updateGeometry();
+
     comments_->setText(data.comments > 1 ? text("button.listComments").arg(data.comments)
                        : data.comments == 1 ? text("button.listCommentOne") : text("button.listComment"));
     comments_->setVisible(data.comments > 0 || data.mayComment);
@@ -357,11 +373,14 @@ void ListItemPanel::pickDue() {
     QMenu menu(this);
     auto* calendar = new QCalendarWidget(&menu);
     calendar->setGridVisible(false);
+
     const QDate current = QDate::fromString(data_.due, Qt::ISODate);
     if (current.isValid()) calendar->setSelectedDate(current);
+
     auto* holder = new QWidgetAction(&menu);
     holder->setDefaultWidget(calendar);
     menu.addAction(holder);
+
     QAction* none = menu.addAction(text("action.listNoDue"));
     none->setEnabled(!data_.due.isEmpty());
 

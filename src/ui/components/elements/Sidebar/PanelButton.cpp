@@ -21,6 +21,7 @@ namespace {
     QPixmap glyph(const QString& resource, const QColor& colour, qreal ratio) {
         QPixmap pm(QSize(kGlyph, kGlyph) * ratio);
         pm.fill(Qt::transparent);
+
         {
             QPainter painter(&pm);
             QSvgRenderer renderer(resource);
@@ -28,6 +29,7 @@ namespace {
             painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
             painter.fillRect(pm.rect(), colour);
         }
+
         pm.setDevicePixelRatio(ratio);
         return pm;
     }
@@ -39,6 +41,7 @@ PanelButton::PanelButton(const QString& svg, const QString& hoverRole, QWidget* 
     setFixedSize(kButton, kButton);
     setIconSize(QSize(kGlyph, kGlyph));
     setCursor(Qt::PointingHandCursor);
+
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             this, &PanelButton::refreshIcon);
     refreshIcon();

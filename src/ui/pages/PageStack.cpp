@@ -21,6 +21,7 @@ void PageStack::setBase(QWidget* base) {
 
 void PageStack::open(Page* page) {
     if (!page) return;
+
     if (find(page->key())) {
         page->deleteLater();
         raise(page->key());
@@ -41,6 +42,7 @@ void PageStack::open(Page* page) {
 bool PageStack::raise(const QString& key) {
     Page* page = find(key);
     if (!page) return false;
+
     if (page != top()) {
         for (int i = 0; i < entries_.size(); ++i) {
             if (entries_[i].page == page) {
@@ -48,6 +50,7 @@ bool PageStack::raise(const QString& key) {
                 break;
             }
         }
+
         showTop();
         focusInto(page);
         emit topChanged(page);
@@ -71,6 +74,7 @@ bool PageStack::close(Page* page, bool force) {
     int index = -1;
     for (int i = 0; i < entries_.size(); ++i)
         if (entries_[i].page == page) { index = i; break; }
+
     if (index < 0) return false;
     if (!force && !page->canClose()) return false;
 
@@ -104,6 +108,7 @@ void PageStack::closeAll(Scope scope) {
 void PageStack::showTop() {
     QWidget* next = top() ? static_cast<QWidget*>(top()) : base_.data();
     if (!next || next == host_->currentWidget()) return;
+
     // The old page fades into the new one rather than being cut to it.
     CrossFade fade(host_);
     host_->setCurrentWidget(next);
@@ -115,6 +120,7 @@ void PageStack::forget(QObject* gone) {
     const auto isGone = [gone](const Entry& e) { return e.page.isNull() || e.identity == gone; };
     const bool wasTop = !entries_.isEmpty() && isGone(entries_.last());
     entries_.removeIf(isGone);
+
     showTop();
     if (wasTop) {
         if (Page* now = top()) focusInto(now);
@@ -127,6 +133,7 @@ void PageStack::focusInto(Page* page) {
         chosen->setFocus(Qt::OtherFocusReason);
         return;
     }
+
     // The first control in tab order, as Tab would reach it.
     QWidget* w = page;
     for (int guard = 0; guard < 10000; ++guard) {
@@ -137,5 +144,6 @@ void PageStack::focusInto(Page* page) {
             return;
         }
     }
+
     page->setFocus(Qt::OtherFocusReason);
 }

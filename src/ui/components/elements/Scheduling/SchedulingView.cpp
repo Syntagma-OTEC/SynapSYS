@@ -72,6 +72,7 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
+
         const int columns = int(view_->days_.size());
         const int rows = int(view_->times_.size());
         if (columns == 0 || rows == 0) return;
@@ -133,10 +134,12 @@ protected:
                     QColor fill = free ? themed("accent") : themed("bg-elevated");
                     if (free) fill.setAlphaF(0.85);
                     p.fillPath(shape, fill);
+
                     if (!free) {
                         p.setPen(QPen(themed("border"), 1));
                         p.drawPath(shape);
                     }
+
                     if (slot == hovered_ && view_->editable_) {
                         p.setPen(QPen(themed("text-bright"), 1));
                         p.setBrush(Qt::NoBrush);
@@ -153,6 +156,7 @@ protected:
         // Pressing on a free half hour clears; on any other, marks. Dragging does the same to each it passes.
         const int slot = slotAt(event->position().toPoint());
         if (slot < 0) return;
+
         painting_ = true;
         paintFree_ = !sc::isSet(view_->mine_, slot);
         changed_ = false;
@@ -166,6 +170,7 @@ protected:
             hovered_ = slot;
             update();
         }
+
         if (painting_) {
             paintSlot(slot);
             return;
@@ -254,6 +259,7 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
+
         const QFont small = sized(font(), 12);
         const QFontMetrics fm(small);
         p.setFont(small);
@@ -306,6 +312,7 @@ SchedulingView::SchedulingView(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(16, 14, 16, 8);
 
@@ -319,14 +326,17 @@ SchedulingView::SchedulingView(QWidget* parent) : QWidget(parent) {
     auto* column = new QVBoxLayout(gridPage_);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(4);
+
     scroll_ = new QScrollArea(gridPage_);
     scroll_->setObjectName(QStringLiteral("schedulingScroll"));
     scroll_->setWidgetResizable(true);
     scroll_->setFrameShape(QFrame::NoFrame);
     scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     grid_ = new AvailabilityGrid(this);
     scroll_->setWidget(grid_);
     column->addWidget(scroll_, 1);
+
     legend_ = new AvailabilityLegend(this);
     column->addWidget(legend_);
     pages_->addWidget(gridPage_);
@@ -348,6 +358,7 @@ void SchedulingView::setPoll(const QVector<sc::Run>& runs) {
     QVector<QDateTime> starts;
     starts.reserve(total);
     for (int i = 0; i < total; ++i) starts.append(QDateTime::fromMSecsSinceEpoch(sc::slotStart(runs, i)));
+
     days_.clear();
     times_.clear();
     for (const QDateTime& at : std::as_const(starts)) {
@@ -369,6 +380,7 @@ void SchedulingView::setPoll(const QVector<sc::Run>& runs) {
     answered_ = 0;
     mine_ = QByteArray(sc::bitmapBytes(total), '\0');
     best_ = sc::Best{};
+
     grid_->refresh();
     legend_->update();
 }
@@ -382,6 +394,7 @@ void SchedulingView::setCounts(const QVector<int>& counts, int answered) {
 
 void SchedulingView::setMine(const QByteArray& bitmap) {
     if (bitmap.size() != sc::bitmapBytes(sc::slotCount(runs_))) return;
+
     mine_ = bitmap;
     grid_->update();
 }

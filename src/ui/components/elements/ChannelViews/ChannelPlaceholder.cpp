@@ -53,8 +53,10 @@ void ChannelPlaceholder::setType(synapsys::model::ChannelType type) {
 
 void ChannelPlaceholder::refresh() {
     using synapsys::model::ChannelType;
+
     QColor muted = palette().text().color();
     muted.setAlpha(165);
+
     glyph_->setPixmap(ChannelItemDelegate::typeGlyph(type_, kGlyph, muted, devicePixelRatioF()));
     heading_->setText(type_ == ChannelType::Streaming ? tr("label.streamingComingLater") : tr("label.voiceComingLater"));
     body_->setText(tr("label.placeholderChannelKept"));

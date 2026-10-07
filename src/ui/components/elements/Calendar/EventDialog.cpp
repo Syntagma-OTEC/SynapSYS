@@ -74,6 +74,7 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
         edit->setDisplayFormat(format.datePattern());
         return edit;
     };
+
     auto timeEdit = [this, &format](const QTime& time) {
         auto* edit = new QTimeEdit(time, this);
         edit->setDisplayFormat(format.timePattern());
@@ -113,9 +114,11 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
         { events::Repeat::Monthly, "label.repeatMonthly" } };
     for (const auto& [r, key] : repeats) repeat_->addItem(text(key), static_cast<int>(r));
     repeat_->setCurrentIndex(std::max(0, repeat_->findData(static_cast<int>(start.repeat))));
+
     hasUntil_ = new QCheckBox(text("label.eventUntil"), this);
     hasUntil_->setChecked(start.until.isValid());
     until_ = dateEdit(start.until.isValid() ? start.until : start.start.date().addMonths(3));
+
     repeatRow->addWidget(repeat_, 1);
     repeatRow->addWidget(hasUntil_);
     repeatRow->addWidget(until_);
@@ -136,9 +139,11 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     placeChannel_->addItem(text("label.eventNoChannel"), QVariant::fromValue<quint64>(0));
     for (const auto& [id, name] : choices.places) placeChannel_->addItem(QStringLiteral("#") + name, QVariant::fromValue<quint64>(id));
     placeChannel_->setCurrentIndex(std::max(0, placeChannel_->findData(QVariant::fromValue<quint64>(start.placeChannelId))));
+
     place_ = new QLineEdit(start.place, this);
     place_->setMaxLength(events::kMaxPlaceChars);
     place_->setPlaceholderText(text("placeholder.eventPlace"));
+
     placeRow->addWidget(placeChannel_);
     placeRow->addWidget(place_, 1);
     form->addRow(text("label.eventPlace"), placeRow);
@@ -155,12 +160,15 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     auto* questionsRow = new QHBoxLayout;
     questions_ = new QLabel(this);
     questions_->setObjectName(QStringLiteral("createChannelWhere"));
+
     editQuestions_ = new QPushButton(this);
     editQuestions_->setProperty("class", QStringLiteral("link"));
     editQuestions_->setCursor(Qt::PointingHandCursor);
+
     removeQuestions_ = new QPushButton(text("button.eventRemoveQuestions"), this);
     removeQuestions_->setProperty("class", QStringLiteral("link"));
     removeQuestions_->setCursor(Qt::PointingHandCursor);
+
     questionsRow->addWidget(questions_, 1);
     questionsRow->addWidget(editQuestions_);
     questionsRow->addWidget(removeQuestions_);
@@ -198,11 +206,13 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
         });
         synapsys::ui::Overlay::open(builder, window());
     });
+
     connect(removeQuestions_, &QPushButton::clicked, this, [this] {
         words_ = cards::FormText{};
         spec_ = cards::FormSpec{};
         showQuestions();
     });
+
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
@@ -224,6 +234,7 @@ void EventDialog::refresh() {
     const bool allDay = allDay_->isChecked();
     startTime_->setVisible(!allDay);
     endTime_->setVisible(!allDay);
+
     const bool repeats = repeat_->currentData().toInt() != static_cast<int>(events::Repeat::None);
     hasUntil_->setVisible(repeats);
     until_->setVisible(repeats && hasUntil_->isChecked());
@@ -234,6 +245,7 @@ void EventDialog::refresh() {
     if (v.end <= v.start) problem = text("label.eventEndsFirst");
     else if (v.start.msecsTo(v.end) > events::kMaxDurationMs) problem = text("label.eventTooLong");
     else if (repeats && hasUntil_->isChecked() && until_->date() < date_->date()) problem = text("label.eventUntilFirst");
+
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     save_->setEnabled(problem.isEmpty() && !title_->text().simplified().isEmpty());
@@ -246,6 +258,7 @@ EventDialog::Values EventDialog::values() const {
     v.place = place_->text().simplified().left(events::kMaxPlaceChars);
     v.placeChannelId = placeChannel_->currentData().toULongLong();
     v.allDay = allDay_->isChecked();
+
     if (v.allDay) {
         v.start = QDateTime(date_->date(), QTime(0, 0));
         v.end = QDateTime(endDate_->date().addDays(1), QTime(0, 0));
@@ -253,8 +266,10 @@ EventDialog::Values EventDialog::values() const {
         v.start = QDateTime(date_->date(), startTime_->time());
         v.end = QDateTime(endDate_->date(), endTime_->time());
     }
+
     v.repeat = static_cast<events::Repeat>(repeat_->currentData().toInt());
     if (v.repeat != events::Repeat::None && hasUntil_->isChecked()) v.until = until_->date();
+
     v.colour = colour_->currentData().toInt();
     v.questions = words_;
     v.spec = spec_;

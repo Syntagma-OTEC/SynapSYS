@@ -122,12 +122,14 @@ QByteArray DmHandshakeService::dh(const QByteArray& privateKey, const QByteArray
         ) != 0) {
         throw std::runtime_error("X3DH: Diffie-Hellman computation failed (invalid public key?)");
     }
+
     return shared;
 }
 
 QByteArray DmHandshakeService::publicKeyOf(const QByteArray& privateKey) {
     if (privateKey.size() != crypto_scalarmult_SCALARBYTES)
         throw std::runtime_error("X3DH: key of the wrong length");
+
     QByteArray pub(crypto_scalarmult_BYTES, 0);
     crypto_scalarmult_base(reinterpret_cast<unsigned char*>(pub.data()),
                            reinterpret_cast<const unsigned char*>(privateKey.constData()));

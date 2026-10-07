@@ -72,6 +72,7 @@ QString ServerManager::defaultPath() {
 void ServerManager::load() {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) return;
+
     QJsonArray arr = QJsonDocument::fromJson(f.readAll()).array();
     for (const auto& v : arr) {
         QJsonObject o = v.toObject();
@@ -97,6 +98,7 @@ void ServerManager::save() const {
         o["icon"] = s.iconBase64;
         arr.append(o);
     }
+
     // Whole or not at all, and the owner's alone.
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) return;

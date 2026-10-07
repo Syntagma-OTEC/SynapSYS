@@ -49,9 +49,11 @@ public:
         : QWidget(parent), onJump_(std::move(onJump)) {
         setObjectName(QStringLiteral("newMessagesBar"));
         setCursor(Qt::PointingHandCursor);
+
         auto* row = new QHBoxLayout(this);
         row->setContentsMargins(12, 0, 4, 0);
         row->setSpacing(6);
+
         label_ = new QLabel(this);
         jump_ = new QLabel(this);
         dismiss_ = new QToolButton(this);
@@ -60,10 +62,12 @@ public:
         dismiss_->setCursor(Qt::ArrowCursor);
         for (QWidget* w : std::initializer_list<QWidget*>{ label_, jump_, dismiss_ })
             w->setStyleSheet(QStringLiteral("color: white; background: transparent; border: none; font-weight: bold;"));
+
         row->addWidget(label_);
         row->addStretch(1);
         row->addWidget(jump_);
         row->addWidget(dismiss_);
+
         QObject::connect(dismiss_, &QToolButton::clicked, this, [onDismiss = std::move(onDismiss)] { onDismiss(); });
         retranslate();
         hide();
@@ -81,6 +85,7 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
         p.setBrush(synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger")));
+
         // Square along the top edge of the list, round below.
         const QRectF r = rect();
         p.drawRoundedRect(r.adjusted(0, -6, 0, 0), 6, 6);
@@ -109,11 +114,14 @@ public:
     PresentBar(QWidget* parent, std::function<void()> onClick) : QWidget(parent), onClick_(std::move(onClick)) {
         setObjectName(QStringLiteral("presentBar"));
         setCursor(Qt::PointingHandCursor);
+
         auto* row = new QHBoxLayout(this);
         row->setContentsMargins(12, 0, 12, 0);
         row->setSpacing(6);
+
         label_ = new QLabel(this);
         jump_ = new QLabel(this);
+
         row->addWidget(label_);
         row->addStretch(1);
         row->addWidget(jump_);
@@ -162,6 +170,7 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     // end, and left a gap under it at the bottom of the list.
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     verticalScrollBar()->setSingleStep(kScrollStep);
+
     // Everything in it wraps to its width: it never scrolls sideways. Left to come as needed, a row
     // a pixel too wide in a narrow window brought a bar that took height, and with it the other bar.
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -174,6 +183,7 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
         if (detached_ && !pinning_ && value >= bar->maximum() && bar->maximum() > 0) emit newerWanted();
         updateNewMessagesBar();
     });
+
     // Something above grew or shrank, or a message came: still at the bottom.
     connect(bar, &QScrollBar::rangeChanged, this, [this, bar](int, int maximum) {
         if (!pinned_) return;
@@ -181,6 +191,7 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
         bar->setValue(maximum);
         pinning_ = false;
     });
+
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             viewport(), qOverload<>(&QWidget::update));
 
@@ -197,8 +208,10 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
 
 void UiMessageView::setDetached(bool detached) {
     if (detached == detached_) return;
+
     detached_ = detached;
     pinned_ = !detached;
+
     presentBar_->setVisible(detached);
     // Room under the last message for the bar, so it never covers it.
     setViewportMargins(0, viewportMargins().top(), viewportMargins().right(), bottomGap());
@@ -227,6 +240,7 @@ int UiMessageView::scrollGutter() const {
 
 void UiMessageView::placePresentBar() {
     if (!detached_) return;
+
     const QRect area = viewport()->geometry();
     presentBar_->setGeometry(area.left() + 8, area.bottom() + 1 + bottomGap() - PresentBar::kHeight - 4,
                              area.width() - 16, PresentBar::kHeight);
@@ -237,6 +251,7 @@ void UiMessageView::setModel(QAbstractItemModel* model) {
     if (this->model()) disconnect(this->model(), nullptr, this, nullptr);
     QListView::setModel(model);
     if (!model) return;
+
     // After the view has laid the change out, so the line's row is where it will be drawn.
     auto later = [this] { QMetaObject::invokeMethod(this, &UiMessageView::updateNewMessagesBar, Qt::QueuedConnection); };
     connect(model, &QAbstractItemModel::modelReset, this, later);
@@ -249,11 +264,13 @@ void UiMessageView::setModel(QAbstractItemModel* model) {
 void UiMessageView::jumpToNewMessages() {
     auto* m = qobject_cast<UiMessageModel*>(model());
     if (!m || !m->hasNewMessages()) return;
+
     const int row = m->newMessagesRow();
     if (row < 0) {
         if (m->newMessagesAbove()) emit newMessagesAboveWanted();
         return;
     }
+
     scrollTo(m->index(row), QAbstractItemView::PositionAtTop);
     updateNewMessagesBar();
 }
@@ -266,11 +283,13 @@ void UiMessageView::updateNewMessagesBar() {
         // The line runs along the top of its row: out of view once that is above the list.
         show = row < 0 ? m->newMessagesAbove() : visualRect(m->index(row)).top() < 0;
     }
+
     if (show) {
         const QRect area = viewport()->geometry();
         newBar_->setGeometry(area.left(), area.top(), area.width(), 26);
         newBar_->raise();
     }
+
     newBar_->setVisible(show);
 }
 
@@ -280,6 +299,7 @@ void UiMessageView::setChannelName(const QString& channelName, synapsys::model::
     startReached_ = false;
     welcomeLine_ = int(QRandomGenerator::global()->bounded(UiMessageDelegate::kWelcomeLines));
     pinned_ = true;
+
     if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->setWelcome(QString(), 0);
     scheduleDelayedItemsLayout();
     viewport()->update();
@@ -287,6 +307,7 @@ void UiMessageView::setChannelName(const QString& channelName, synapsys::model::
 
 void UiMessageView::historyStartReached() {
     if (startReached_ || channelName_.isEmpty()) return;
+
     startReached_ = true;
     if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->setWelcome(channelName_, welcomeLine_, channelType_);
     // The first message is taller now, by the welcome above it.
@@ -296,6 +317,7 @@ void UiMessageView::historyStartReached() {
 
 void UiMessageView::historyStartUnknown() {
     if (!startReached_) return;
+
     startReached_ = false;
     if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->setWelcome(QString(), 0);
     scheduleDelayedItemsLayout();
@@ -308,6 +330,7 @@ bool UiMessageView::isWelcomeShown() const {
 
 void UiMessageView::resizeEvent(QResizeEvent* event) {
     QListView::resizeEvent(event);
+
     // Laying the list out moves the scroll bar and the margins, which resizes
     // the view again; done there and then, that comes straight back here, as
     // deep as the stack goes. Once the layout under way is over, then.
@@ -318,6 +341,7 @@ void UiMessageView::resizeEvent(QResizeEvent* event) {
         doItemsLayout();
         layingOut_ = false;
     }
+
     updateNewMessagesBar();
     placePresentBar();
 }
@@ -326,6 +350,7 @@ void UiMessageView::updateGeometries() {
     const bool outer = !layingOut_;
     layingOut_ = true;
     QListView::updateGeometries();
+
     if (adjustingMargin_) {
         layingOut_ = !outer;
         return;
@@ -338,6 +363,7 @@ void UiMessageView::updateGeometries() {
         const int available = maximumViewportSize().height() + viewportMargins().top();
         spare = std::max(0, available - contentsSize().height());
     }
+
     const int gutter = scrollGutter();
     if (spare != viewportMargins().top() || gutter != viewportMargins().right()) {
         adjustingMargin_ = true;
@@ -347,11 +373,13 @@ void UiMessageView::updateGeometries() {
         if (newBar_) updateNewMessagesBar();
         if (presentBar_) placePresentBar();
     }
+
     layingOut_ = !outer;
 }
 
 void UiMessageView::dataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight, const QList<int>& roles) {
     QListView::dataChanged(topLeft, bottomRight, roles);
+
     // A preview, an edit or a deletion changes the height; laid out again
     // once, however many of them came at the same time.
     if (changesHeight(roles)) scheduleDelayedItemsLayout();
@@ -359,10 +387,12 @@ void UiMessageView::dataChanged(const QModelIndex& topLeft, const QModelIndex& b
 
 void UiMessageView::paintEvent(QPaintEvent* event) {
     QListView::paintEvent(event);
+
     // With messages, the first one carries it; without, it stands alone at the bottom.
     if (!isWelcomeShown() || !model() || model()->rowCount() > 0) return;
     auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate());
     if (!delegate) return;
+
     QPainter p(viewport());
     const int height = UiMessageDelegate::welcomeHeight(font());
     delegate->paintWelcome(&p, QRect(0, viewport()->height() - height, viewport()->width(), height), font());
@@ -370,6 +400,7 @@ void UiMessageView::paintEvent(QPaintEvent* event) {
 
 void UiMessageView::changeEvent(QEvent* event) {
     QListView::changeEvent(event);
+
     if (event->type() == QEvent::LanguageChange) {
         newBar_->retranslate();
         presentBar_->retranslate();

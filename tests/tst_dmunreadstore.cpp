@@ -24,10 +24,12 @@ class TestDmUnreadStore : public QObject {
     static synapsys::crypto::DmRatchet::State freshRatchetState() {
         QByteArray secret(32, '\0');
         randombytes_buf(secret.data(), 32);
+
         QByteArray spkPub(crypto_scalarmult_BYTES, '\0'), spkPriv(crypto_scalarmult_SCALARBYTES, '\0');
         randombytes_buf(spkPriv.data(), static_cast<size_t>(spkPriv.size()));
         crypto_scalarmult_base(reinterpret_cast<unsigned char*>(spkPub.data()),
                                reinterpret_cast<const unsigned char*>(spkPriv.constData()));
+
         return synapsys::crypto::DmRatchet::initiator(secret, spkPub);
     }
 
@@ -50,6 +52,7 @@ private slots:
     void countsSurviveARestart() {
         const QByteArray key = randomKey();
         DmUnreadStore::save(kAccount, key, { {"11", 3}, {"12", 0}, {"13", 120} });
+
         const QHash<QString, int> back = DmUnreadStore::load(kAccount, key);
         QCOMPARE(back.value("11"), 3);
         QCOMPARE(back.value("13"), 120);
@@ -75,6 +78,7 @@ private slots:
     void purgingTheAccountRemovesTheCounts() {
         DmUnreadStore::save(kAccount, randomKey(), { {"11", 1} });
         QVERIFY(QFile::exists(unreadPath()));
+
         LocalVault::purge(kAccount);
         QVERIFY2(!QFile::exists(unreadPath()), "the counts outlived the account's other local data");
     }
@@ -82,8 +86,10 @@ private slots:
     void storedSessionsAreListedByPeer() {
         const QByteArray key = randomKey();
         QVERIFY(DmSessionStore::peers(kAccount).isEmpty());
+
         DmSessionStore::store(kAccount, QStringLiteral("555"), key, freshRatchetState(), false);
         DmSessionStore::store(kAccount, QStringLiteral("777"), key, freshRatchetState(), true);
+
         QStringList peers = DmSessionStore::peers(kAccount);
         peers.sort();
         QCOMPARE(peers, (QStringList{ "555", "777" }));

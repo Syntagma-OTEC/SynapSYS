@@ -49,6 +49,7 @@ private slots:
     void aRecordIsStampedWithWhenItCame() {
         const qint64 before = QDateTime::currentMSecsSinceEpoch();
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("hello"), 42));
+
         const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved.size(), 1);
         QCOMPARE(saved.first().timestampMs, qint64(42));      // the sender's clock, kept as it was
@@ -69,6 +70,7 @@ private slots:
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("question"), now));
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("answer"), now - 600000));
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("thanks"), now + 1));
+
         const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved.size(), 3);
         QCOMPARE(saved[0].plaintext, QStringLiteral("question"));
@@ -81,8 +83,10 @@ private slots:
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("a"), 1));
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("b"), 2));
         const qint64 b = DmHistoryStore::load(kAccount, kPeer, key_)[1].arrivedAtMs;
+
         QVERIFY(DmHistoryStore::editMessage(kAccount, kPeer, key_, kPeer, QStringLiteral("b"), QStringLiteral("b, edited")));
         QVERIFY(DmHistoryStore::deleteMessageRecord(kAccount, kPeer, key_, kPeer, QStringLiteral("a")));
+
         const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved.size(), 1);
         QCOMPARE(saved.first().plaintext, QStringLiteral("b, edited"));
@@ -92,12 +96,14 @@ private slots:
     void aPinIsKeptWithItsMessageEitherSides() {
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("theirs"), 1));
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("mine"), 2));
+
         // Either side's, by whoever pinned it.
         QVERIFY(DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("theirs"), 1000, QStringLiteral("1")));
         QVERIFY(DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("mine"), 2000, kPeer));
         // Already pinned, or not there: nothing to do.
         QVERIFY(!DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("mine"), 3000, kPeer));
         QVERIFY(!DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("nowhere"), 3000, kPeer));
+
         auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved[0].pinnedAtMs, qint64(1000));
         QCOMPARE(saved[0].pinnedBy, QStringLiteral("1"));
@@ -108,6 +114,7 @@ private slots:
         saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved[0].pinnedAtMs, qint64(0));
         QVERIFY(saved[0].pinnedBy.isEmpty());
+
         // An edit keeps the pin.
         QVERIFY(DmHistoryStore::editMessage(kAccount, kPeer, key_, QStringLiteral("1"), QStringLiteral("mine"), QStringLiteral("mine, edited")));
         QCOMPARE(DmHistoryStore::load(kAccount, kPeer, key_)[1].pinnedAtMs, qint64(2000));
@@ -115,21 +122,26 @@ private slots:
 
     void reactionsAreKeptWithTheirMessage() {
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("theirs"), 1));
+
         bool found = false;
         QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("👍"), 1, true, 20, &found));
         QVERIFY(found);
         QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("👍"), 2, true, 20));
         QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("c:7"), 2, true, 20));
+
         // Again is nothing; somewhere else is not there.
         QVERIFY(!DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("👍"), 2, true, 20));
         QVERIFY(!DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("nowhere"), QStringLiteral("👍"), 2, true, 20, &found));
         QVERIFY(!found);
+
         // One kind too many is refused.
         QVERIFY(!DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("🎉"), 2, true, 2));
+
         auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved[0].reactions.size(), 2);
         QCOMPARE(saved[0].reactions[0].key, QStringLiteral("👍"));
         QCOMPARE(saved[0].reactions[0].users, (QVector<quint64>{ 1, 2 }));
+
         // The last one out takes the kind with it; an edit keeps the rest.
         QVERIFY(DmHistoryStore::setReaction(kAccount, kPeer, key_, QStringLiteral("theirs"), QStringLiteral("c:7"), 2, false, 20));
         QVERIFY(DmHistoryStore::editMessage(kAccount, kPeer, key_, kPeer, QStringLiteral("theirs"), QStringLiteral("edited")));
@@ -142,6 +154,7 @@ private slots:
         const QByteArray plain = R"([{"from":"7512758584732555081","to":"1","text":"old","ts":"7","edited":false,"id":"old"}])";
         LocalVault::writeJsonAtomically(LocalVault::accountFile(QStringLiteral("dm_history_"), kAccount, kPeer),
                                         LocalVault::seal(key_, plain));
+
         const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved.size(), 1);
         QCOMPARE(saved.first().arrivedAtMs, qint64(0));

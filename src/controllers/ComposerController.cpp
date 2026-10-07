@@ -70,10 +70,12 @@ ComposerController::ComposerController(
     Q_ASSERT(prompts_);
     Q_ASSERT(channelController_);
     Q_ASSERT(dmMessageController_);
+
     attachments_ = new ComposerAttachments(input_, attachmentTransfer, prompts_, this);
     gifs_ = gifService;
     gifSend_ = new ComposerAttachments(nullptr, attachmentTransfer, prompts_, this);
     previewImage_ = new ComposerAttachments(nullptr, attachmentTransfer, nullptr, this);
+
     previewFetcher_ = new network::LinkPreviewFetcher(this);
     previewDebounce_ = new QTimer(this);
     previewDebounce_->setSingleShot(true);
@@ -93,6 +95,7 @@ void ComposerController::pickAttachments() {
     QSettings settings;
     const QString start = settings.value(QStringLiteral("composer/attachDir"),
         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
+
     // Anything at all; images and videos are told apart once they are picked.
     const QStringList paths = QFileDialog::getOpenFileNames(input_->window(),
         QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.title"), start,
@@ -101,7 +104,9 @@ void ComposerController::pickAttachments() {
             + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif);;")
             + QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.filterVideos")
             + QStringLiteral(" (*.mp4 *.m4v *.mov *.webm *.mkv *.avi *.ogv)"));
+
     if (paths.isEmpty()) return;
+
     settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(paths.first()).absolutePath());
     attachments_->addFiles(paths, dmPeer());
     input_->setFocus();
@@ -118,10 +123,12 @@ namespace {
             p.setRenderHint(QPainter::Antialiasing, true);
             QSvgRenderer renderer(svg);
             renderer.render(&p, QRectF(0, 0, pm.width(), pm.height()));
+
             // The files ship their own grey; painted over so the glyph follows the theme.
             p.setCompositionMode(QPainter::CompositionMode_SourceIn);
             p.fillRect(pm.rect(), synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")));
         }
+
         pm.setDevicePixelRatio(ratio);
         return QIcon(pm);
     }
@@ -131,15 +138,22 @@ void ComposerController::attachClicked() {
     // Where this composer may write in a channel that holds messages, or a thread of one.
     const bool writes = inChannel() && session_->canIn(channelId(), synapsys::model::SendMessages)
                      && (session_->threadParent(channelId()) != 0 || synapsys::model::takesChat(session_->channelType(channelId())));
+
     // Threads branch off a channel's own list, not off a thread.
     const bool threads = writes && main_ && threadStarter_ && session_->threadParent(channelId()) == 0;
     const bool cards = writes && cardStarter_;
-    if (!threads && !cards) { pickAttachments(); return; }
+
+    if (!threads && !cards) {
+        pickAttachments();
+        return;
+    }
+
     QMenu menu(input_);
     menu.setObjectName(QStringLiteral("composerMenu"));
     const qreal ratio = input_->devicePixelRatioF();
     menu.addAction(menuIcon(QStringLiteral(":/icons/assets/upload.svg"), ratio),
                    QCoreApplication::translate("ComposerController", "menu.uploadFile"), this, &ComposerController::pickAttachments);
+
     if (cards) {
         const quint64 where = channelId();
         menu.addAction(menuIcon(QStringLiteral(":/icons/assets/poll.svg"), ratio),
@@ -149,9 +163,11 @@ void ComposerController::attachClicked() {
                        QCoreApplication::translate("ComposerController", "menu.createForm"), this,
                        [this, where] { cardStarter_(synapsys::model::cards::kForm, where); });
     }
+
     if (threads)
         menu.addAction(menuIcon(QStringLiteral(":/icons/assets/thread.svg"), ratio),
                        QCoreApplication::translate("ComposerController", "menu.startThread"), this, [this] { threadStarter_(); });
+
     QWidget* anchor = input_->attachButton();
     // Above the button, as the composer sits at the foot of the window.
     const QPoint at = anchor->mapToGlobal(QPoint(0, 0)) - QPoint(0, menu.sizeHint().height() + 4);
@@ -163,6 +179,7 @@ void ComposerController::connectSignals() {
     // signals are reachable without a cast.
     connect(input_, &DynQTextEdit::enterPressed,
             this, &ComposerController::sendMessage);
+
     // Escape and the banner's close button end whichever mode is showing: an
     // edit throws its text away, a reply keeps what has been typed.
     auto endMode = [this] {
@@ -173,6 +190,7 @@ void ComposerController::connectSignals() {
     connect(input_, &DynQTextEdit::bannerDismissed, this, endMode);
 
     input_->setMentionCandidateProvider([this] { return mentionCandidates(); });
+
     // Channels can be linked from a DM as well: both people are on this server.
     input_->setChannelCandidateProvider([this] {
         QStringList names;
@@ -183,6 +201,7 @@ void ComposerController::connectSignals() {
         names.removeDuplicates();
         return names;
     });
+
     input_->setMentionAvatarProvider([this](const QString& name) {
         UsersTreeModel* users = uiController_->getUsersTreeModel();
         for (int cat = 0; cat < users->rowCount(); ++cat) {
@@ -221,10 +240,13 @@ void ComposerController::connectSignals() {
         if (!previewLink_.isEmpty()) dismissedLinks_.insert(previewLink_);
         clearLinkPreview(true);
     });
+
     connect(previewFetcher_, &network::LinkPreviewFetcher::ready, this,
             [this](const QString& link, const MessageMarkup::LinkPreview& preview, const QByteArray& image) {
         if (link != previewLink_) return;
+
         preview_ = preview;
+
         // A picture is an attachment, which a channel may not allow; the card goes without it there.
         const bool mayAttach = !dmPeer().isEmpty()
             || session_->canIn(channelId(), synapsys::model::AttachFiles);
@@ -234,15 +256,18 @@ void ComposerController::connectSignals() {
     connect(previewFetcher_, &network::LinkPreviewFetcher::failed, this, [this](const QString& link) {
         if (link == previewLink_) clearLinkPreview(true);
     });
+
     connect(previewImage_, &ComposerAttachments::imagePrepared, this, &ComposerController::showLinkPreview);
     connect(gifSend_, &ComposerAttachments::allUploaded, this, &ComposerController::sendQueuedGifs);
     connect(gifSend_, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
         gifSend_->clear();
         prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.gifNotSent.title"), error);
     });
+
     connect(gifs_, &network::GifService::fullReady, this, [this](const QString& id, const QByteArray& file) {
         const auto it = gifsToSend_.constFind(id);
         if (it == gifsToSend_.constEnd()) return;
+
         const QString name = it.value();
         gifsToSend_.remove(id);
         gifSend_->addData(file, name, dmPeer());
@@ -263,13 +288,16 @@ void ComposerController::connectSignals() {
             this, [this](const QString& glyph) {
                 if (uiController_->emojiTarget() == input_) input_->insertEmoji(glyph);
             });
+
     // A sticker goes at once, a message of its own; whatever was typed stays.
     connect(uiController_, &UiController::stickerSelected, this, [this](quint64 id) {
         if (uiController_->emojiTarget() == input_) sendSticker(id);
     });
+
     // One of the server's shows as its picture, is sent by name and arrives by id.
     connect(uiController_, &UiController::customEmojiSelected, this, [this](quint64 id) {
             if (uiController_->emojiTarget() != input_) return;
+
             if (const auto e = synapsys::utils::ExpressionCatalog::instance().byId(id)) {
                 input_->insertCustomEmoji(e->id, e->name);
                 input_->setFocus();
@@ -305,6 +333,7 @@ void ComposerController::connectSignals() {
         connect(session_, &session::ClientSession::currentChannelChanged, this, &ComposerController::swapDraft);
         connect(session_, &session::ClientSession::currentDmPeerChanged, this, &ComposerController::swapDraft);
     }
+
     connect(session_, &session::ClientSession::cleared, this, [this] {
         drafts_.clear();
         draftKey_.clear();
@@ -339,11 +368,13 @@ void ComposerController::swapDraft() {
 
     // An edit belongs to its message, not to the place: it is dropped, not kept.
     if (isEditingMessage_) cancelMessageEdit();
+
     const QString written = input_->typedText();
     if (!draftKey_.isEmpty()) {
         if (written.trimmed().isEmpty()) drafts_.remove(draftKey_);
         else                             drafts_.insert(draftKey_, written);
     }
+
     draftKey_ = key;
     const QString draft = key.isEmpty() ? QString() : drafts_.take(key);
     if (draft != written) input_->setTextQuietly(draft);
@@ -351,6 +382,7 @@ void ComposerController::swapDraft() {
 
 void ComposerController::editLastOwnMessage() {
     if (isEditingMessage_ || !attachments_->isEmpty() || !input_->isEnabled()) return;
+
     const quint64 me = static_cast<quint64>(session_->user().userId());
     UiMessageModel* model = model_;
     for (int row = model->rowCount() - 1; row >= 0; --row) {
@@ -359,6 +391,7 @@ void ComposerController::editLastOwnMessage() {
         if (id.isEmpty() || index.data(UiMessageModel::DividerRole).toBool()) continue;
         if (index.data(UiMessageModel::UserIdRole).toULongLong() != me) continue;
         if (index.data(UiMessageModel::DeletedRole).toBool() || index.data(UiMessageModel::CardRole).isValid()) continue;
+
         view_->scrollTo(index, QAbstractItemView::EnsureVisible);
         beginMessageEdit(index);
         return;
@@ -390,12 +423,14 @@ QStringList ComposerController::mentionCandidates() const {
 
     if (session_->canIn(channelId(), synapsys::model::MentionEveryone))
         names = QStringList{ QStringLiteral("everyone"), QStringLiteral("here") } + names;
+
     return names;
 }
 
 QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
     QVector<QPair<QString, quint64>> out;
     if (!inChannel()) return out;
+
     const bool any = session_->canIn(channelId(), synapsys::model::MentionEveryone);
     for (const synapsys::model::RoleDef& r : session_->roles()) {
         if (r.isEveryone()) continue;
@@ -437,6 +472,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
         return idByName.value(name.toLower(), 0);
     }, session_->canIn(channelId(), synapsys::model::MentionEveryone));
     const QString encoded = MessageMarkup::encodeRoleMentions(people, mentionableRoles());
+
     return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments,
             MessageMarkup::withFiles(files, MessageMarkup::withLinkPreview(preview, encoded))),
                                     replyPing);
@@ -444,6 +480,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
 
 bool ComposerController::previewsAllowedHere() const {
     if (!utils::LinkPreviewPrefs::enabled() || isEditingMessage_) return false;
+
     // The fetch itself tells the site the link is being shared; an ephemeral
     // conversation is meant to leave no such trace.
     const QString peer = dmPeer();
@@ -473,11 +510,13 @@ void ComposerController::clearLinkPreview(bool releaseImage) {
 
 void ComposerController::showLinkPreview() {
     if (previewLink_.isEmpty()) return;
+
     if (!preview_.isValid()) {
         input_->setLinkPreview(QUrl(previewLink_).host(),
                                           QCoreApplication::translate("ComposerController", "label.fetchingLinkPreview"), QPixmap());
         return;
     }
+
     input_->setLinkPreview(preview_.site, preview_.title.isEmpty() ? preview_.description : preview_.title,
                                       previewImage_->firstThumb());
 }
@@ -485,11 +524,14 @@ void ComposerController::showLinkPreview() {
 MessageMarkup::LinkPreview ComposerController::previewForSend(const QString& typed, MessageMarkup::Attachment* image) const {
     // Only while it still belongs to the text: a link edited away takes its card with it.
     if (!preview_.isValid() || MessageMarkup::firstPreviewableLink(typed) != preview_.url) return {};
+
     // Never at the message's expense: the server refuses one that is too long
     // once encrypted, which can double it, so a long link's card steps aside.
     const int token = static_cast<int>(MessageMarkup::withLinkPreview(preview_, QString()).size());
     if (token > 1500 || token + typed.size() > 3800) return {};
+
     MessageMarkup::LinkPreview out = preview_;
+
     // Its picture if it is up, and there is room for one more image.
     const auto ready = previewImage_->attachments();
     if (image && previewImage_->allReady() && ready.size() == 1
@@ -497,6 +539,7 @@ MessageMarkup::LinkPreview ComposerController::previewForSend(const QString& typ
         *image = ready.first();
         out.imageId = image->id;
     }
+
     return out;
 }
 
@@ -516,6 +559,7 @@ void ComposerController::sendMessage() {
     if (isEditingMessage_) {
         // Its images and files stay, so an edit may take the text away and leave only them.
         if (typed.isEmpty() && editingAttachments_.isEmpty() && editingFiles_.isEmpty()) return;
+
         // The preview stays while its link does; gone with it, its picture goes too.
         QVector<MessageMarkup::Attachment> images = editingAttachments_;
         MessageMarkup::LinkPreview preview = editingPreview_;
@@ -523,6 +567,7 @@ void ComposerController::sendMessage() {
             images.removeIf([&preview](const MessageMarkup::Attachment& a) { return a.id == preview.imageId; });
             preview = {};
         }
+
         const QString content = composeOutgoing(typed, editingReplyRef_, editingReplyPing_, images, editingFiles_, preview);
         if (!dmPeer().isEmpty())
             dmMessageController_->sendDmMessageEdit(dmPeer(), editingMessageId_, content);
@@ -553,9 +598,12 @@ void ComposerController::sendMessage() {
     const MessageMarkup::LinkPreview preview = previewForSend(typed, &previewPicture);
     QVector<MessageMarkup::Attachment> images = attachments_->attachments();
     if (!preview.imageId.isEmpty()) images.append(previewPicture);
+
     const QString content = composeOutgoing(typed, replyingToId_,
         input_->replyMentionEnabled() ? replyingToAuthor_ : 0, images, attachments_->files(), preview);
+
     if (!deliver(content, attachments_, preview.imageId.isEmpty() ? nullptr : previewImage_)) return;
+
     // Answering is having read what came before.
     model_->clearNewMessagesLine();
     // A picture that did not go with it is given back.
@@ -593,10 +641,12 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
 
     QStringList ids = images->attachmentIds();
     if (previewImage) ids += previewImage->attachmentIds();
+
     socketManager_->sendMessage(
         Message(session_->user().username(), content, QString::number(channelId())),
         ids
     );
+
     images->commitSent(false, true);
     if (previewImage) previewImage->commitSent(false, true);
     return true;
@@ -614,6 +664,7 @@ void ComposerController::openGifPicker(QWidget* anchor) {
 
 void ComposerController::sendGif(const GifPicker::Choice& choice) {
     if (!socketManager_->isConnected()) return;
+
     // Sent as a reply when one is being written, and
     // the reply is done with; whatever was typed stays.
     if (gifSend_->isEmpty() && gifsToSend_.isEmpty()) {
@@ -621,11 +672,13 @@ void ComposerController::sendGif(const GifPicker::Choice& choice) {
         gifReplyPing_ = input_->replyMentionEnabled() ? replyingToAuthor_ : 0;
         cancelReply();
     }
+
     if (choice.favorite) {
         const QByteArray file = network::GifFavorites::instance().file(choice.key);
         if (!file.isEmpty()) gifSend_->addData(file, choice.name, dmPeer());
         return;
     }
+
     gifsToSend_.insert(choice.key, choice.name);
     gifs_->fetchFull(choice.key);
 }
@@ -633,11 +686,14 @@ void ComposerController::sendGif(const GifPicker::Choice& choice) {
 void ComposerController::sendSticker(quint64 id) {
     const auto sticker = synapsys::utils::ExpressionCatalog::instance().byId(id);
     if (!sticker || sticker->kind != synapsys::model::expressions::Kind::Sticker || !socketManager_->isConnected()) return;
+
     const QString content = synapsys::model::expressions::stickerToken(sticker->id, sticker->name);
+
     if (!dmPeer().isEmpty()) {
         dmMessageController_->sendDmMessage(dmPeer(), content);
         return;
     }
+
     if (channelId() == 0 || !channelController_->canEncryptFor(QString::number(channelId()))) return;
     socketManager_->sendMessage(Message(session_->user().username(), content, QString::number(channelId())), {});
 }
@@ -652,6 +708,7 @@ void ComposerController::sendQueuedGifs() {
 void ComposerController::confirmAndDeleteMessage(const QModelIndex& index) {
     // Each list's own composer answers for it.
     if (index.model() != model_) return;
+
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
     if (!prompts_->confirm(
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
@@ -692,6 +749,7 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     editingFiles_ = MessageMarkup::files(raw);
     editingPreview_ = MessageMarkup::linkPreview(raw);
     clearLinkPreview(true);
+
     // An edit changes the text; images come with new messages.
     input_->setAttachmentsEnabled(false);
     UiMessageModel* model = model_;
@@ -721,6 +779,7 @@ void ComposerController::cancelMessageEdit() {
 
     input_->clear();
     input_->setEditingIndicatorVisible(false);
+
     // Back to what the channel allows, not unconditionally on: a DM always
     // takes images, a channel only with the permission.
     const bool dm = !dmPeer().isEmpty();
@@ -747,6 +806,7 @@ void ComposerController::beginReply(const QModelIndex& index) {
 
 void ComposerController::cancelReply() {
     if (replyingToId_.isEmpty()) return;
+
     replyingToId_.clear();
     replyingToAuthor_ = 0;
     input_->setReplyIndicator(QString());
@@ -770,6 +830,7 @@ void ComposerController::toggleTask(const QModelIndex& index, int taskIndex) {
 void ComposerController::resetComposerMode() {
     cancelMessageEdit();
     cancelReply();
+
     // Uploaded for the conversation being left, and only fetchable there.
     sendWhenReady_ = false;
     attachments_->clear();

@@ -37,6 +37,7 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
 {
     // The product's name, in every language.
     setWindowTitle(QStringLiteral("SynapSYS"));
+
     eventController->connectSignals();
     appController->connectSignals();
 }

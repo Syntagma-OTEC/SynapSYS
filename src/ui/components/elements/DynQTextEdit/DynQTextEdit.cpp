@@ -75,12 +75,14 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     attachButton_->setAutoRaise(true);
     attachButton_->setFocusPolicy(Qt::NoFocus);
     attachButton_->setCursor(Qt::PointingHandCursor);
+
     // No tooltip: it opens a menu that says what each choice does.
     attachButton_->setAccessibleName(tr("tooltip.attachImage"));
     attachButton_->setFixedSize(buttonSize, buttonSize);
     attachButton_->setIconSize(QSize(kGlyphSize, kGlyphSize));
     attachButton_->setStyleSheet(emojiButton->styleSheet().replace(QLatin1String("QPushButton"), QLatin1String("QToolButton")));
     attachButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/attach.svg")));
+
     connect(attachButton_, &QToolButton::clicked, this, &DynQTextEdit::attachButtonClicked);
 
     tray_ = new AttachmentTray(this);
@@ -95,10 +97,11 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     gifButton_->setIconSize(QSize(buttonSize, 20));
     gifButton_->setStyleSheet(attachButton_->styleSheet());
     applyGifIcon();
+
     connect(gifButton_, &QToolButton::clicked, this, [this] { emit gifButtonClicked(this); });
 
-        // Names whom a reply goes to: shown as text, never as markup.
-        editBanner = synapsys::ui::plainLabel(new QLabel(this));
+    // Names whom a reply goes to: shown as text, never as markup.
+    editBanner = synapsys::ui::plainLabel(new QLabel(this));
     editBanner->setText(tr("label.editingIndicatorText"));
     editBanner->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     editBanner->setObjectName("editBanner");
@@ -113,27 +116,34 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     bannerClose->setCursor(Qt::PointingHandCursor);
     // Coloured by the theme (QToolButton#bannerClose), like the banner it sits on.
     bannerClose->hide();
+
     connect(bannerClose, &QToolButton::clicked, this, &DynQTextEdit::bannerDismissed);
 
     // The link preview card: what the message will show for its link, removable.
     previewBar_ = new QFrame(this);
     previewBar_->setObjectName("linkPreviewBar");
     previewBar_->setAttribute(Qt::WA_StyledBackground, true);
+
     auto* previewRow = new QHBoxLayout(previewBar_);
     previewRow->setContentsMargins(10, 4, 4, 4);
     previewRow->setSpacing(8);
+
     previewThumb_ = new QLabel(previewBar_);
     previewThumb_->setFixedSize(kLinkPreviewHeight - 10, kLinkPreviewHeight - 10);
     previewThumb_->setScaledContents(true);
+
     auto* previewText = new QVBoxLayout;
     previewText->setSpacing(0);
+
     // What a web page says about itself: shown as text, never as markup.
     previewSite_ = synapsys::ui::plainLabel(new QLabel(previewBar_));
     previewSite_->setObjectName("linkPreviewSite");
     previewTitle_ = synapsys::ui::plainLabel(new QLabel(previewBar_));
     previewTitle_->setObjectName("linkPreviewTitle");
+
     previewText->addWidget(previewSite_);
     previewText->addWidget(previewTitle_);
+
     previewClose_ = new QToolButton(previewBar_);
     previewClose_->setObjectName("linkPreviewClose");
     previewClose_->setText(QStringLiteral("\u2715"));
@@ -141,6 +151,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     previewClose_->setAutoRaise(true);
     previewClose_->setFocusPolicy(Qt::NoFocus);
     previewClose_->setCursor(Qt::PointingHandCursor);
+
     previewRow->addWidget(previewThumb_);
     previewRow->addLayout(previewText, 1);
     previewRow->addWidget(previewClose_, 0, Qt::AlignTop);
@@ -156,6 +167,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     replyMentionToggle->setCursor(Qt::PointingHandCursor);
     replyMentionToggle->setToolTip(tr("tooltip.replyMention"));
     replyMentionToggle->hide();
+
     auto updateToggleText = [this] {
         replyMentionToggle->setText(replyMentionToggle->isChecked() ? tr("label.replyMentionOn")
                                                                     : tr("label.replyMentionOff"));
@@ -173,12 +185,15 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     applyHighlighterColours();
 
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::checkForShortcodeCompletion);
+
     // The server's emoji, shown as they are typed; an animated one moves.
     MessageDocument::registerCustomEmoji(document());
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::framesAdvanced,
             viewport(), [this] { if (isVisible()) viewport()->update(); });
+
     connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::updateMentionPopup);
     connect(this, &QTextEdit::cursorPositionChanged, this, &DynQTextEdit::updateMentionPopup);
+
     // Avatars decode off the UI thread; an open list picks them up as they arrive.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] {
         if (mentionPopup_ && mentionPopup_->isVisible() && mentionTrigger_ == QLatin1Char('@')) updateMentionPopup();
@@ -195,6 +210,7 @@ QSize DynQTextEdit::sizeHint() const {
     const int h = document()->size().height() + 12 + banner;
     return QSize(width(), qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
+
 void DynQTextEdit::resizeEvent(QResizeEvent* e) {
     QTextEdit::resizeEvent(e);
     layoutOverlays();
@@ -216,6 +232,7 @@ void DynQTextEdit::setLinkPreview(const QString& site, const QString& title, con
     previewTitle_->setToolTip(synapsys::ui::plainToolTip(title));
     previewThumb_->setPixmap(thumb);
     previewThumb_->setVisible(!thumb.isNull());
+
     previewShown_ = true;
     previewBar_->show();
     layoutOverlays();
@@ -225,6 +242,7 @@ void DynQTextEdit::setLinkPreview(const QString& site, const QString& title, con
 
 void DynQTextEdit::clearLinkPreview() {
     if (!previewShown_) return;
+
     previewShown_ = false;
     previewBar_->hide();
     layoutOverlays();
@@ -255,12 +273,14 @@ void DynQTextEdit::layoutOverlays() {
 
     emojiButton->move(inner.right() - emojiButton->width() - kEmojiGap + 1,
                       areaTop + qMax(0, (band - emojiButton->height()) / 2));
+
     attachButton_->move(inner.left() + kEmojiGap, areaTop + qMax(0, (band - attachButton_->height()) / 2));
     gifButton_->move(emojiButton->x() - gifButton_->width() - kEmojiGap,
                      areaTop + qMax(0, (band - gifButton_->height()) / 2));
 
     tray_->setVisible(trayShown());
     if (trayShown()) tray_->setGeometry(1, bannerTop + 1, width() - 2, AttachmentTray::kHeight - 1);
+
     if (previewShown_) {
         previewBar_->setGeometry(1, trayBottom + 1, width() - 2, kLinkPreviewHeight - 1);
         // Elided to what is left beside the picture and the close button.
@@ -283,13 +303,16 @@ void DynQTextEdit::layoutOverlays() {
         }
     }
 }
+
 void DynQTextEdit::setTextQuietly(const QString& text) {
     settingQuietly_ = true;
     setPlainText(text);
     showCustomEmoji();
+
     QTextCursor cursor = textCursor();
     cursor.movePosition(QTextCursor::End);
     setTextCursor(cursor);
+
     settingQuietly_ = false;
 }
 
@@ -326,11 +349,13 @@ void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
         e->accept();
         return;
     }
+
     if (e->key() == Qt::Key_Escape) {
         emit escapePressed();
         e->accept();
         return;
     }
+
     if (e->key() == Qt::Key_Up && e->modifiers() == Qt::NoModifier && document()->isEmpty()) {
         emit editLastRequested();
         e->accept();
@@ -382,6 +407,7 @@ void DynQTextEdit::insertCustomEmojiAt(QTextCursor cursor, quint64 id, const QSt
     QTextCharFormat format = MessageDocument::customEmojiFormat(previousFormat, id, font());
     format.setProperty(kTypedNameProperty, name);
     cursor.insertText(QString(QChar::ObjectReplacementCharacter), format);
+
     setTextCursor(cursor);
     setCurrentCharFormat(previousFormat);
 }
@@ -395,6 +421,7 @@ QString DynQTextEdit::textBetween(int from, int to) const {
     for (QTextBlock block = document()->findBlock(from); block.isValid() && block.position() <= to; block = block.next()) {
         // The break between two paragraphs, where it is in the range.
         if (block.position() > from) out += QLatin1Char('\n');
+
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             const QTextFragment fragment = it.fragment();
             const int start = std::max(from, fragment.position());
@@ -409,6 +436,7 @@ QString DynQTextEdit::textBetween(int from, int to) const {
             }
         }
     }
+
     out.replace(QChar::Nbsp, QLatin1Char(' '));
     return out;
 }
@@ -422,6 +450,7 @@ void DynQTextEdit::showCustomEmoji() {
     static const QRegularExpression named(QStringLiteral(":([A-Za-z0-9_]{2,32}):"));
     const auto& catalog = synapsys::utils::ExpressionCatalog::instance();
     const QString text = document()->toPlainText();
+
     QVector<QRegularExpressionMatch> found;
     for (auto it = named.globalMatch(text); it.hasNext();) found.append(it.next());
     if (found.isEmpty()) return;
@@ -431,6 +460,7 @@ void DynQTextEdit::showCustomEmoji() {
     const QTextCursor kept = textCursor();
     const int keptPosition = kept.position();
     int shift = 0;
+
     // From the end, so the positions before each stay where they were.
     for (int i = static_cast<int>(found.size()) - 1; i >= 0; --i) {
         const auto& m = found[i];
@@ -439,11 +469,14 @@ void DynQTextEdit::showCustomEmoji() {
         QTextCursor c(document());
         c.setPosition(static_cast<int>(m.capturedStart(0)));
         c.setPosition(static_cast<int>(m.capturedEnd(0)), QTextCursor::KeepAnchor);
+
         QTextCharFormat format = MessageDocument::customEmojiFormat(c.charFormat(), e->id, font());
         format.setProperty(kTypedNameProperty, e->name);
         c.insertText(QString(QChar::ObjectReplacementCharacter), format);
+
         if (m.capturedEnd(0) <= keptPosition) shift += static_cast<int>(m.capturedLength(0)) - 1;
     }
+
     QTextCursor cursor = textCursor();
     cursor.setPosition(std::max(0, keptPosition - shift));
     setTextCursor(cursor);
@@ -562,6 +595,7 @@ QWidget* DynQTextEdit::attachButton() const {
 
 void DynQTextEdit::setAttachmentsEnabled(bool enabled) {
     if (attachButton_->isHidden() == !enabled) return;
+
     attachButton_->setVisible(enabled);
     layoutOverlays();
 }
@@ -570,10 +604,12 @@ QIcon DynQTextEdit::glyphIcon(const QString& resource) const {
     const qreal ratio = devicePixelRatioF();
     QPixmap pm(QSize(kGlyphSize, kGlyphSize) * ratio);
     pm.fill(Qt::transparent);
+
     {
         QPainter painter(&pm);
         QSvgRenderer renderer(resource);
         renderer.render(&painter, QRectF(0, 0, pm.width(), pm.height()));
+
         // The glyph in the text colour, softened, so it sits with the theme.
         painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
         QColor tint = palette().text().color();
@@ -590,16 +626,19 @@ void DynQTextEdit::applyGifIcon() {
     QPixmap pm(size * ratio);
     pm.fill(Qt::transparent);
     pm.setDevicePixelRatio(ratio);
+
     {
         QPainter painter(&pm);
         painter.setRenderHint(QPainter::Antialiasing, true);
         QColor ink = palette().text().color();
         ink.setAlpha(170);
+
         // Solid, with the letters cut out, like the other glyphs beside it.
         const QRectF badge = QRectF(0, 0, size.width(), size.height()).adjusted(2, 3, -2, -3);
         painter.setPen(Qt::NoPen);
         painter.setBrush(ink);
         painter.drawRoundedRect(badge, 4, 4);
+
         QFont f = font();
         f.setBold(true);
         f.setPixelSize(int(badge.height() * 0.66));
@@ -627,8 +666,10 @@ void DynQTextEdit::insertFromMimeData(const QMimeData* source) {
             return;
         }
     }
+
     if (source->hasImage()) {
         if (attachButton_->isHidden()) return;
+
         // The file itself when there is one, so nothing is re-encoded on the way.
         for (const char* type : { "image/png", "image/jpeg", "image/webp", "image/gif" }) {
             const QByteArray bytes = source->data(QLatin1String(type));
@@ -638,8 +679,10 @@ void DynQTextEdit::insertFromMimeData(const QMimeData* source) {
                 return;
             }
         }
+
         const QImage image = qvariant_cast<QImage>(source->imageData());
         if (image.isNull()) return;
+
         QByteArray png;
         QBuffer buffer(&png);
         buffer.open(QIODevice::WriteOnly);
@@ -647,6 +690,7 @@ void DynQTextEdit::insertFromMimeData(const QMimeData* source) {
         emit imageDataOffered(png, tr("label.pastedImageName") + QStringLiteral(".png"));
         return;
     }
+
     // Plain text only, the way the composer has always taken it; the
     // server's emoji in it shown as they would be typed.
     if (source->hasText()) {
@@ -724,9 +768,11 @@ void DynQTextEdit::updateMentionPopup() {
 
     const QString previous = mentionPopup_->currentItem() ? mentionPopup_->currentItem()->text() : QString();
     mentionPopup_->clear();
+
     QColor muted = palette().text().color();
     muted.setAlpha(150);
     const QPixmap hash = ChannelItemDelegate::hashGlyph(20, muted, devicePixelRatioF());
+
     for (const QString& name : matches) {
         auto* item = new QListWidgetItem(name, mentionPopup_);
         if (trigger == QLatin1Char('#')) item->setIcon(QIcon(hash));
@@ -735,6 +781,7 @@ void DynQTextEdit::updateMentionPopup() {
             if (!avatar.isNull()) item->setIcon(QIcon(avatar));
         }
     }
+
     const int keep = matches.indexOf(previous);
     mentionPopup_->setCurrentRow(keep >= 0 ? keep : 0);
 
@@ -748,9 +795,11 @@ void DynQTextEdit::updateMentionPopup() {
 
 void DynQTextEdit::positionMentionPopup() {
     if (!mentionPopup_) return;
+
     const int rowHeight = mentionPopup_->count() > 0 ? mentionPopup_->sizeHintForRow(0) : fontMetrics().height() + 8;
     const int rows = std::max(1, mentionPopup_->count());
     const QSize size(240, rows * rowHeight + 4);
+
     const QPoint topLeft = mapTo(window(), QPoint(0, 0));
     mentionPopup_->setGeometry(topLeft.x(), topLeft.y() - size.height() - 2, size.width(), size.height());
 }
@@ -763,6 +812,7 @@ void DynQTextEdit::acceptMention() {
     cursor.setPosition(mentionStart_);
     cursor.setPosition(textCursor().position(), QTextCursor::KeepAnchor);
     cursor.insertText(mentionTrigger_ + name + QLatin1Char(' '), normalCharFormat());
+
     setTextCursor(cursor);
     hideMentionPopup();
 }

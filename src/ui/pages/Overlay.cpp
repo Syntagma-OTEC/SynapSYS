@@ -96,6 +96,7 @@ namespace synapsys::ui {
             if (!now) return;
             QPointer<Overlay> top = Overlay::topmost(now->window());
             if (!top || top->holds(now)) return;
+
             // Not from inside the focus change itself.
             QMetaObject::invokeMethod(this, [top] {
                 if (top && !top->finishing_ && !top->holds(QApplication::focusWidget())) top->focusFirst();
@@ -117,6 +118,7 @@ Overlay* Overlay::open(QWidget* content, QWidget* over, const OverlayOptions& op
 
 Overlay* Overlay::topmost(QWidget* window) {
     if (!window) return nullptr;
+
     const QObjectList& children = window->children();
     // Children are kept in stacking order, the one raised last at the end.
     for (auto it = children.crbegin(); it != children.crend(); ++it) {
@@ -144,9 +146,11 @@ Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& option
     // Inside the rounded corners, which square content would paint over.
     cardLayout->setContentsMargins(kCardPadding, kCardPadding, kCardPadding, kCardPadding);
     cardLayout->setSpacing(0);
+
     title_ = new QLabel(card_);
     title_->setObjectName("overlayTitle");
     title_->setWordWrap(true);
+
     // Titles and message boxes can carry names and text from a server or a
     // peer; as markup they could show links and formatting nobody wrote here.
     title_->setTextFormat(Qt::PlainText);
@@ -193,6 +197,7 @@ Overlay::~Overlay() {
         finishing_ = true;
         OverlayGuard::instance().remove();
     }
+
     if (content_) disconnect(content_, nullptr, this, nullptr);
 }
 
@@ -204,6 +209,7 @@ void Overlay::dismiss() {
 
 void Overlay::finish() {
     if (finishing_) return;
+
     finishing_ = true;
     OverlayGuard::instance().remove();
     if (window_) window_->removeEventFilter(this);
@@ -213,6 +219,7 @@ void Overlay::finish() {
     else if (Overlay* below = topmost(window_)) below->focusFirst();
 
     emit closed();
+
     // Later, not now: a dialog hides before it emits finished(), and its
     // result has to reach whoever is waiting for it.
     deleteLater();
@@ -250,6 +257,7 @@ bool Overlay::focusNextPrevChild(bool next) {
     QWidget* start = QApplication::focusWidget();
     if (!holds(start)) start = card_;
     QWidget* w = start;
+
     for (int guard = 0; guard < 10000; ++guard) {
         w = next ? w->nextInFocusChain() : w->previousInFocusChain();
         if (!w || w == start) break;
@@ -258,6 +266,7 @@ bool Overlay::focusNextPrevChild(bool next) {
             return true;
         }
     }
+
     // Nothing else in the card to go to: it stays where it is.
     return true;
 }
@@ -265,10 +274,12 @@ bool Overlay::focusNextPrevChild(bool next) {
 void Overlay::focusFirst() {
     QWidget* focus = QApplication::focusWidget();
     if (focus && card_->isAncestorOf(focus)) return;
+
     if (initialFocus_ && card_->isAncestorOf(initialFocus_) && tabbable(initialFocus_, card_)) {
         initialFocus_->setFocus(Qt::OtherFocusReason);
         return;
     }
+
     QWidget* w = card_;
     for (int guard = 0; guard < 10000; ++guard) {
         w = w->nextInFocusChain();
@@ -278,6 +289,7 @@ void Overlay::focusFirst() {
             return;
         }
     }
+
     setFocus(Qt::OtherFocusReason);
 }
 

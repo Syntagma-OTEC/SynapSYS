@@ -13,14 +13,17 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
 
     auto* bodyLayout = new QVBoxLayout(body());
     bodyLayout->setContentsMargins(0, 0, 0, 0);
+
     auto* scroll = new QScrollArea(body());
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* content = new QWidget;
     auto* v = new QVBoxLayout(content);
     v->setContentsMargins(0, 0, 14, 0);
     v->setSpacing(12);
+
     scroll->setWidget(content);
     bodyLayout->addWidget(scroll);
 
@@ -36,8 +39,10 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
         auto* row = new QHBoxLayout(card);
         row->setContentsMargins(18, 14, 18, 14);
         row->setSpacing(16);
+
         auto* text = new QVBoxLayout;
         text->setSpacing(4);
+
         rows_[i].heading = new QLabel(card);
         rows_[i].heading->setObjectName("recoveryCardHeading");
         rows_[i].info = new QLabel(card);
@@ -45,8 +50,10 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
         rows_[i].info->setWordWrap(true);
         text->addWidget(rows_[i].heading);
         text->addWidget(rows_[i].info);
+
         rows_[i].go = new QPushButton(card);
         rows_[i].go->setMinimumWidth(140);
+
         row->addLayout(text, 1);
         row->addWidget(rows_[i].go, 0, Qt::AlignVCenter);
         v->addWidget(card);
@@ -63,6 +70,7 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
     operator_ = new QLabel(content);
     operator_->setObjectName("memberNote");
     operator_->setWordWrap(true);
+
     v->addSpacing(4);
     v->addWidget(operator_);
 
@@ -71,6 +79,7 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
     done_->setObjectName("loginPrimary");
     actions->addStretch(1);
     actions->addWidget(done_);
+
     v->addSpacing(6);
     v->addLayout(actions);
     v->addStretch(1);
@@ -82,18 +91,23 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
 void OwnerWelcomePage::retranslate() {
     setTitle(tr("label.ownerWelcomeTitle"));
     intro_->setText(tr("label.ownerWelcomeIntro"));
+
     rows_[0].heading->setText(tr("label.ownerStepInvitesTitle"));
     rows_[0].info->setText(tr("label.ownerStepInvitesInfo"));
     rows_[0].go->setText(tr("button.ownerStepInvites"));
+
     rows_[1].heading->setText(tr("label.ownerStepChannelsTitle"));
     rows_[1].info->setText(tr("label.ownerStepChannelsInfo"));
     rows_[1].go->setText(tr("button.ownerStepChannels"));
+
     rows_[2].heading->setText(tr("label.ownerStepRolesTitle"));
     rows_[2].info->setText(tr("label.ownerStepRolesInfo"));
     rows_[2].go->setText(tr("button.ownerStepRoles"));
+
     rows_[3].heading->setText(tr("label.ownerStepProfileTitle"));
     rows_[3].info->setText(tr("label.ownerStepProfileInfo"));
     rows_[3].go->setText(tr("button.ownerStepProfile"));
+
     operator_->setText(tr("label.ownerOperatorNote"));
     done_->setText(tr("button.ownerWelcomeDone"));
 }

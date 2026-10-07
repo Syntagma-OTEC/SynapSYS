@@ -52,20 +52,24 @@ protected:
     void paintEvent(QPaintEvent* event) override {
         QWidget::paintEvent(event);
         if (name_.isEmpty()) return;
+
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
+
         const auto& colors = synapsys::theme::ThemeColors::instance();
         QColor muted = palette().text().color();
         muted.setAlpha(150);
 
         const QRect glyph(kPad, (height() - kGlyph) / 2, kGlyph, kGlyph);
         p.drawPixmap(glyph, ChannelItemDelegate::threadGlyph(kGlyph, muted, devicePixelRatioF()));
+
         const int x = glyph.right() + 9;
         const int width = std::max(0, (buttons ? buttons->x() : this->width()) - x - 6);
 
         QFont nameFont = font();
         nameFont.setWeight(QFont::DemiBold);
         const QFontMetrics nfm(nameFont);
+
         QFont small = font();
         small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.5));
         const QFontMetrics sfm(small);
@@ -103,13 +107,16 @@ ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
     row->setContentsMargins(kPad, 0, 8, 0);
     row->setSpacing(2);
     row->addStretch(1);
+
     menu_ = new PanelButton(QStringLiteral(":/icons/assets/more.svg"), QStringLiteral("text-bright"), header_);
     menu_->setObjectName(QStringLiteral("threadPanelMenu"));
     close_ = new PanelButton(QStringLiteral(":/icons/assets/close.svg"), QStringLiteral("text-bright"), header_);
     close_->setObjectName(QStringLiteral("threadPanelClose"));
+
     row->addWidget(menu_);
     row->addWidget(close_);
     header_->buttons = menu_;
+
     connect(menu_, &QToolButton::clicked, this, &ThreadPanel::menuRequested);
     connect(close_, &QToolButton::clicked, this, &ThreadPanel::closeRequested);
     column->addWidget(header_);
@@ -146,5 +153,6 @@ void ThreadPanel::changeEvent(QEvent* event) {
         close_->setAccessibleName(close_->toolTip());
         header_->update();
     }
+
     if (event) QWidget::changeEvent(event);
 }

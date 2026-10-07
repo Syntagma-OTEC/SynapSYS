@@ -49,8 +49,10 @@ namespace {
         doc->setDefaultFont(style.font);
         doc->setDocumentMargin(0);
         doc->setIndentWidth(20);
+
         QTextOption opt = doc->defaultTextOption();
         opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+
         QFont mono(QStringLiteral("monospace"));
         mono.setStyleHint(QFont::Monospace);
         mono.setPointSizeF(style.font.pointSizeF() * 0.87);
@@ -69,6 +71,7 @@ namespace {
     /** @brief Whether a position in the document is inside code, where markup stays literal. */
     bool codeAt(QTextDocument* doc, int pos) {
         if (isCodeBlock(doc->findBlock(pos))) return true;
+
         QTextCursor c(doc);
         c.setPosition(pos + 1);
         return isCode(c.charFormat());
@@ -98,6 +101,7 @@ namespace {
         for (int i = images.size() - 1; i >= 0; --i) {
             const QString url = images[i].format.toImageFormat().name();
             const QString alt = images[i].format.stringProperty(QTextFormat::ImageAltText);
+
             QTextCharFormat link;
             link.setAnchor(true);
             link.setAnchorHref(url);
@@ -176,7 +180,6 @@ namespace {
                 blockChar.merge(mono);
                 whole.setBlockCharFormat(blockChar);
             }
-
         }
 
         // Links in the theme's colour; code a size down from the text, the
@@ -226,10 +229,12 @@ namespace {
                     cf.setBottomPadding(kCellPadY);
                     cf.setLeftPadding(kCellPadX);
                     cf.setRightPadding(kCellPadX);
+
                     // Centred, so a cell of only code, which sets a shorter
                     // line, still lines up with the rest of its row.
                     cf.setVerticalAlignment(QTextCharFormat::AlignMiddle);
                     cell.setFormat(cf);
+
                     if (row > 0) continue;
                     QTextCursor cc = cell.firstCursorPosition();
                     cc.setPosition(cell.lastCursorPosition().position(), QTextCursor::KeepAnchor);
@@ -253,6 +258,7 @@ namespace {
         QString language;
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
             if (!isCodeBlock(b)) continue;
+
             const QString lang = b.blockFormat().stringProperty(QTextFormat::BlockCodeLanguage);
             const QTextBlock prev = b.previous();
             if (!runs.isEmpty() && prev.isValid() && isCodeBlock(prev) && prev.blockNumber() == runs.last().last
@@ -275,6 +281,7 @@ namespace {
             if (runs.last().last == doc->blockCount() - 1) frame.setBottomMargin(kCodePad);
             doc->rootFrame()->setFrameFormat(frame);
         }
+
         for (const BlockRun& run : runs) {
             QTextBlock first = doc->findBlockByNumber(run.first);
             // Margins sit outside the block's rectangle, and neighbours'
@@ -283,6 +290,7 @@ namespace {
             QTextBlockFormat f = first.blockFormat();
             f.setTopMargin(kCodeMargin);
             QTextCursor(first).setBlockFormat(f);
+
             QTextBlock last = doc->findBlockByNumber(run.last);
             QTextBlockFormat l = last.blockFormat();
             l.setBottomMargin(kCodeMargin);
@@ -324,6 +332,7 @@ namespace {
                 QTextCharFormat f;
                 f.setForeground(tokenColour(token.kind, style.dark));
                 if (token.kind == CodeHighlighter::Kind::Comment) f.setFontItalic(true);
+
                 QTextCursor c(doc);
                 c.setPosition(first.position() + token.start);
                 c.setPosition(first.position() + token.start + token.length, QTextCursor::KeepAnchor);
@@ -406,6 +415,7 @@ namespace {
     void shrinkQuoteSeparators(QTextDocument* doc) {
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
             if (b.text() != QString(QChar(0x200B))) continue;
+
             QTextBlockFormat bf = b.blockFormat();
             bf.setTopMargin(0);
             bf.setBottomMargin(0);
@@ -419,6 +429,7 @@ namespace {
         QTextCharFormat spaced;
         spaced.setFontLetterSpacingType(QFont::AbsoluteSpacing);
         spaced.setFontLetterSpacing(kInlinePad);
+
         auto widen = [doc, &spaced](int pos) {
             if (pos < 0 || doc->characterAt(pos) == QChar::ParagraphSeparator) return;
             QTextCursor c(doc);
@@ -426,6 +437,7 @@ namespace {
             c.setPosition(pos + 1, QTextCursor::KeepAnchor);
             c.mergeCharFormat(spaced);
         };
+
         for (const Spoiler& r : runs) {
             if (r.start > doc->findBlock(r.start).position()) widen(r.start - 1);
             widen(r.end - 1);
@@ -465,6 +477,7 @@ namespace {
                 p->drawLine(QPointF(cx, r.top() + r.height() * 0.45), QPointF(cx, r.bottom() - r.height() * 0.25));
                 p->drawPoint(QPointF(cx, r.top() + r.height() * 0.28));
                 break;
+
             case Alert::Tip: {
                 const QRectF bulb(r.left() + r.width() * 0.18, r.top(), r.width() * 0.64, r.height() * 0.62);
                 p->drawArc(bulb, -30 * 16, 240 * 16);
@@ -473,6 +486,7 @@ namespace {
                 p->drawLine(QPointF(cx - r.width() * 0.1, r.bottom()), QPointF(cx + r.width() * 0.1, r.bottom()));
                 break;
             }
+
             case Alert::Important: {
                 const QRectF body(r.left(), r.top(), r.width(), r.height() * 0.78);
                 QPainterPath bubble;
@@ -482,6 +496,7 @@ namespace {
                 bang(body.top() + body.height() * 0.22, body.top() + body.height() * 0.5);
                 break;
             }
+
             case Alert::Warning: {
                 QPainterPath tri;
                 tri.moveTo(cx, r.top());
@@ -492,6 +507,7 @@ namespace {
                 bang(r.top() + r.height() * 0.38, r.top() + r.height() * 0.6);
                 break;
             }
+
             case Alert::Caution: {
                 QPolygonF oct;
                 for (int i = 0; i < 8; ++i) {
@@ -616,8 +632,10 @@ namespace {
             const int size = qRound(format.doubleProperty(kEmojiSizeProperty));
             const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
             if (!customEmoji().picture) return;
+
             const QPixmap pm = customEmoji().picture(format.property(kEmojiIdProperty).toULongLong(), size, ratio);
             if (pm.isNull()) return;   // its picture is on its way
+
             const QSizeF shown = QSizeF(pm.size() / pm.devicePixelRatio()).scaled(QSizeF(size, size), Qt::KeepAspectRatio);
             // From the object's top down, past its bottom by what hangs below the baseline.
             painter->drawPixmap(QRectF(QPointF(rect.left() + 1 + (size - shown.width()) / 2, rect.top() + (size - shown.height()) / 2),
@@ -689,10 +707,12 @@ namespace {
         QString out;
         int last = 0, count = 0;
         QString rest;
+
         for (auto it = synapsys::model::expressions::emojiTokenPattern().globalMatch(body); it.hasNext();) {
             const auto m = it.next();
             out += QStringView(body).mid(last, m.capturedStart(0) - last);
             rest += QStringView(body).mid(last, m.capturedStart(0) - last);
+
             const quint64 id = m.captured(1).toULongLong();
             if (knownEmoji(id)) {
                 out += kEmojiOpen + m.captured(1) + kEmojiClose;
@@ -703,8 +723,10 @@ namespace {
             }
             last = static_cast<int>(m.capturedEnd(0));
         }
+
         out += QStringView(body).mid(last);
         rest += QStringView(body).mid(last);
+
         if (onlyEmoji) {
             // Written emoji count too: "🎉 :party:" is all emoji.
             int written = 0;
@@ -735,6 +757,7 @@ namespace {
         f.setObjectType(kEmojiObjectType);
         f.setProperty(kEmojiIdProperty, id);
         f.setProperty(kEmojiSizeProperty, size);
+
         // Set in a written emoji's font, so it hangs below the baseline
         // as far as one does and its line is as tall; its middle where
         // a written emoji's is, and nothing cut off below.
@@ -753,6 +776,7 @@ namespace {
             const QString text = b.text();
             QVector<QRegularExpressionMatch> found;
             for (auto it = placeholder.globalMatch(text); it.hasNext();) found.append(it.next());
+
             for (int i = static_cast<int>(found.size()) - 1; i >= 0; --i) {
                 const auto& m = found[i];
                 QTextCursor c(doc);
@@ -763,6 +787,7 @@ namespace {
                 any = true;
             }
         }
+
         if (any) emojiHandler(doc);
     }
 
@@ -790,6 +815,7 @@ namespace {
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
             if (!isCodeBlock(b) || b.blockFormat().stringProperty(QTextFormat::BlockCodeLanguage).compare(QLatin1String("math"), Qt::CaseInsensitive) != 0)
                 continue;
+
             const QTextBlock prev = b.previous();
             if (!runs.isEmpty() && prev.isValid() && prev.blockNumber() == runs.last().last) runs.last().last = b.blockNumber();
             else runs.append({ b.blockNumber(), b.blockNumber() });
@@ -801,6 +827,7 @@ namespace {
             const QTextBlock last = doc->findBlockByNumber(runs[r].last);
             QStringList lines;
             for (QTextBlock b = first; b.isValid() && b.blockNumber() <= runs[r].last; b = b.next()) lines << b.text();
+
             const MathFormula::Handle formula = MathFormula::render(lines.join(QLatin1Char('\n')), mathPixelSize(style), style.text, true);
             if (!formula) continue;
 
@@ -817,6 +844,7 @@ namespace {
             bf.setTopMargin(6);
             bf.setBottomMargin(6);
             c.setBlockFormat(bf);
+
             QTextCharFormat plain;
             plain.setFont(style.font);
             c.setBlockCharFormat(plain);
@@ -848,9 +876,11 @@ namespace {
 
             MathObject* handler = mathHandler(doc);
             handler->formulas.append(formula);
+
             c.setPosition(r.start - 1);
             const QTextCharFormat around = [&] { QTextCursor a(doc); a.setPosition(r.start); return a.charFormat(); }();
             c.setPosition(r.end + 1, QTextCursor::KeepAnchor);
+
             QTextCharFormat base = around;
             base.clearProperty(QTextFormat::FontFixedPitch);
             base.clearProperty(QTextFormat::FontFamilies);
@@ -920,6 +950,7 @@ namespace {
                     shown = QLatin1Char('@') + (broadcast ? target : (nameForId ? nameForId(target.toULongLong()) : target));
                     if (!broadcast || allowEveryone) f.merge(mention);
                 }
+
                 c.insertText(shown, f);
                 from = m.capturedStart(0) + shown.size();
             }
@@ -943,6 +974,7 @@ namespace {
         const auto spans = fragments(doc, [](const QTextBlock&, QTextCharFormat& cf) {
             return cf.boolProperty(kMentionProperty);
         });
+
         // One pill per mention, even two side by side, which share a run of
         // formatting: each starts at its own '@' or '#'.
         for (const auto& sp : spans) {
@@ -954,6 +986,7 @@ namespace {
                 else if (ranges.isEmpty() || ranges.last().end != p) ranges.append({ p, p + 1 });
             }
         }
+
         padRuns(doc, ranges);
         return ranges;
     }
@@ -1046,16 +1079,19 @@ namespace {
         auto textRect = [&](const QTextTableCell& cell, bool last) {
             return layout->blockBoundingRect((last ? cell.lastCursorPosition() : cell.firstCursorPosition()).block());
         };
+
         QVector<qreal> rowTop, colLeft;
         for (int row = 0; row < rows; ++row) {
             qreal top = textRect(table->cellAt(row, 0), false).top();
             for (int col = 1; col < cols; ++col) top = std::min(top, textRect(table->cellAt(row, col), false).top());
             rowTop.append(top - kCellPadY);
         }
+
         for (int col = 0; col < cols; ++col) colLeft.append(textRect(table->cellAt(0, col), false).left() - kCellPadX);
         qreal bottom = rowTop.last();
         for (int col = 0; col < cols; ++col) bottom = std::max(bottom, textRect(table->cellAt(rows - 1, col), true).bottom() + kCellPadY);
         rowTop.append(bottom);
+
         const QTextTableFormat tf = table->format();
         const qreal width = layout->frameBoundingRect(table).width() - tf.leftMargin() - tf.rightMargin();
 
@@ -1098,19 +1134,25 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
 
     replaceImages(built.doc.get(), style);
     styleBlocks(built.doc.get(), style);
+
     // Before anything records positions: a title is shorter than its marker.
     built.alerts = styleAlerts(built.doc.get(), style);
     shrinkQuoteSeparators(built.doc.get());
+
     // Before code is measured and pilled: a formula is neither.
     renderMathBlocks(built.doc.get(), style);
     renderInlineMath(built.doc.get(), style);
+
     styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel, roles);
     built.spoilers = extractSpoilers(built.doc.get());
+
     built.codeBlocks = codeRuns(built.doc.get());
     padCodeRuns(built.doc.get(), built.codeBlocks);
     highlightCode(built.doc.get(), built.codeBlocks, style);
+
     enlargeEmoji(built.doc.get(), style, onlyEmoji);
     styleCustomEmoji(built.doc.get(), style, onlyEmoji);
+
     built.inlineCode = inlineCodeRanges(built.doc.get());
     built.mentions = mentionRanges(built.doc.get());
     built.mentionColours = mentionColours(built.doc.get(), built.mentions);
@@ -1131,6 +1173,7 @@ Built buildPlain(const QString& text, const Style& style, int width) {
 void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const Style& style, const QSet<int>& revealed,
            const QVector<QAbstractTextDocumentLayout::Selection>& selections) {
     if (!built.doc) return;
+
     painter->save();
     painter->translate(topLeft);
 
@@ -1192,6 +1235,7 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
                              size, size), colour);
         for (int n = run.first; n <= run.last; ++n) alertBlocks.insert(n);
     }
+
     for (QTextBlock b = built.doc->begin(); b.isValid(); b = b.next()) {
         if (b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) <= 0 || alertBlocks.contains(b.blockNumber())) continue;
         const QRectF r = layout->blockBoundingRect(b);
@@ -1220,12 +1264,14 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
             }
         }
     }
+
     painter->restore();
 }
 
 Link linkAt(const Built& built, const QPointF& pos) {
     Link link;
     if (!built.doc) return link;
+
     link.href = built.doc->documentLayout()->anchorAt(pos);
     if (link.href.isEmpty()) return link;
 
@@ -1287,12 +1333,14 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
                      const NameForId& nameForRole) {
     // Laid out only to strip the syntax; its fonts never matter.
     SafeDocument doc;
+
     // A sticker is said by its name; the server's emoji by theirs.
     const QString body = MessageMarkup::body(text);
     if (const auto sticker = synapsys::model::expressions::stickerTokenPattern().match(body); sticker.hasMatch()) {
         const QString said = QCoreApplication::translate("MessageDocument", "label.stickerExcerpt").arg(sticker.captured(2));
         return maxChars > 0 && said.size() > maxChars ? said.left(maxChars) + QChar(0x2026) : said;
     }
+
     QString named;
     int last = 0;
     for (auto it = synapsys::model::expressions::emojiTokenPattern().globalMatch(body); it.hasNext();) {
@@ -1302,6 +1350,7 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
         last = static_cast<int>(m.capturedEnd(0));
     }
     named += QStringView(body).mid(last);
+
     doc.setMarkdown(MessageMarkup::withHardLineBreaks(named), kFeatures);
     QString plain = doc.toPlainText();
     plain.remove(QChar::ObjectReplacementCharacter);

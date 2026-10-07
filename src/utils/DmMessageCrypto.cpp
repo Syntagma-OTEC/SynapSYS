@@ -31,6 +31,7 @@ DmMessageCrypto::Encrypted DmMessageCrypto::encrypt(const QByteArray& messageKey
         reinterpret_cast<const unsigned char*>(messageKey.constData())
     );
     result.ciphertext.resize(static_cast<int>(cipherLen));
+
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
     return result;
 }
@@ -54,6 +55,7 @@ QString DmMessageCrypto::decrypt(const QByteArray& messageKey, const QByteArray&
         ) != 0) {
         throw std::runtime_error("Failed to decrypt DM message: wrong message key, tampered ciphertext, or altered header");
     }
+
     plain.resize(static_cast<int>(plainLen));
     const QString text = QString::fromUtf8(plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));

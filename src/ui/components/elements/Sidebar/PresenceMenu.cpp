@@ -45,6 +45,7 @@ QIcon icon(Presence presence, int size, qreal dpr) {
     QPixmap pixmap(QSize(size, size) * dpr);
     pixmap.setDevicePixelRatio(dpr);
     pixmap.fill(Qt::transparent);
+
     QPainter p(&pixmap);
     p.setRenderHint(QPainter::Antialiasing);
     const qreal d = size * 0.7;
@@ -57,6 +58,7 @@ void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std
     menu.setObjectName(QStringLiteral("presenceMenu"));
     menu.setToolTipsVisible(true);
     const qreal dpr = parent ? parent->devicePixelRatioF() : 1.0;
+
     for (Presence p : { Presence::Online, Presence::Idle, Presence::DoNotDisturb, Presence::Invisible }) {
         QAction* action = menu.addAction(icon(p, 16, dpr), label(p));
         action->setToolTip(description(p));
@@ -64,6 +66,7 @@ void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std
         action->setChecked(p == current);
         action->setData(static_cast<int>(p));
     }
+
     QAction* picked = menu.exec(globalPos);
     if (picked && chosen) chosen(synapsys::model::presenceFromStored(picked->data().toInt()));
 }

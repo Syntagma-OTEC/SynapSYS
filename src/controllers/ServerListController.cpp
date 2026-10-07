@@ -78,6 +78,7 @@ void ServerListController::connectSignals() {
                 network::PostHandshakeAction::None
             );
         });
+
         // Not a login's: there is none yet.
         ui::OverlayOptions options;
         options.scope = ui::Scope::App;
@@ -200,6 +201,7 @@ void ServerListController::onServerSelectionChanged(const QModelIndex& current, 
         if (!lastSelectedServerId_.isEmpty()) {
             restoreServerSelection();
         }
+
         if (!ui_->serverListView->currentIndex().isValid()) emit serverSelected(QString());
         return;
     }

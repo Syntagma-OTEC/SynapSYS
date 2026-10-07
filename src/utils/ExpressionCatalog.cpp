@@ -43,8 +43,10 @@ void ExpressionCatalog::setAll(const QJsonArray& expressions) {
         fresh.append(*e);
         hashes.insert(e->hash);
     }
+
     all_ = fresh;
     ++generation_;
+
     // Pictures nobody names any more are let go.
     for (auto it = stills_.begin(); it != stills_.end();) it = hashes.contains(it.key()) ? std::next(it) : stills_.erase(it);
     for (auto it = visible_.begin(); it != visible_.end();) it = hashes.contains(it.key()) ? std::next(it) : visible_.erase(it);
@@ -53,8 +55,10 @@ void ExpressionCatalog::setAll(const QJsonArray& expressions) {
         delete it->movie;
         it = movies_.erase(it);
     }
+
     scaled_.clear();
     emit changed();
+
     const QStringList missing = missingPictures();
     if (!missing.isEmpty()) emit picturesNeeded(missing);
     emit framesAdvanced();
@@ -98,6 +102,7 @@ QString ExpressionCatalog::withTokens(const QString& typed) const {
     for (int i = 0; i < pieces.size(); i += 2) {
         QString out;
         int last = 0;
+
         for (auto it = named.globalMatch(pieces[i]); it.hasNext();) {
             const auto m = it.next();
             out += QStringView(pieces[i]).mid(last, m.capturedStart(0) - last);
@@ -144,6 +149,7 @@ QImage ExpressionCatalog::frameOf(const Expression& e) {
                 if (!sweep_->isActive()) sweep_->start();
             }
         }
+
         if (it != movies_.end()) {
             it->lastShownMs = now();
             it->movie->start();
@@ -151,10 +157,13 @@ QImage ExpressionCatalog::frameOf(const Expression& e) {
             if (!frame.isNull()) return frame;
         }
     }
+
     auto still = stills_.constFind(e.hash);
     if (still != stills_.constEnd()) return *still;
+
     const QString base64 = AvatarStore::instance().get(e.hash);
     if (base64.isEmpty()) return {};
+
     // The first frame, for a still or for an animation that cannot run now.
     const QImage image = AvatarCache::decodeUntrusted(QByteArray::fromBase64(base64.toLatin1()));
     if (!image.isNull()) stills_.insert(e.hash, image);
@@ -164,6 +173,7 @@ QImage ExpressionCatalog::frameOf(const Expression& e) {
 QRect ExpressionCatalog::visibleRect(const Expression& e, const QImage& frame) {
     if (e.animated) return frame.rect();
     if (auto it = visible_.constFind(e.hash); it != visible_.constEnd()) return *it;
+
     // The rows and columns with anything showing in them; all of it if none has.
     const QImage argb = frame.convertToFormat(QImage::Format_ARGB32);
     int top = argb.height(), bottom = -1, left = argb.width(), right = -1;
@@ -175,6 +185,7 @@ QRect ExpressionCatalog::visibleRect(const Expression& e, const QImage& frame) {
             left = std::min(left, x); right = std::max(right, x);
         }
     }
+
     const QRect visible = bottom < 0 ? argb.rect() : QRect(QPoint(left, top), QPoint(right, bottom));
     visible_.insert(e.hash, visible);
     return visible;
@@ -183,6 +194,7 @@ QRect ExpressionCatalog::visibleRect(const Expression& e, const QImage& frame) {
 QSize ExpressionCatalog::visibleSize(quint64 id) {
     const auto e = byId(id);
     if (!e) return {};
+
     const QImage frame = frameOf(*e);
     return frame.isNull() ? QSize() : visibleRect(*e, frame).size();
 }
@@ -193,12 +205,14 @@ QPixmap ExpressionCatalog::picture(quint64 id, int edge, qreal ratio, bool trimm
     QImage frame = frameOf(*e);
     if (frame.isNull()) return {};
     if (trimmed) frame = frame.copy(visibleRect(*e, frame));
+
     const bool moving = movies_.contains(e->hash);
     const QString key = e->hash + QLatin1Char('|') + QString::number(edge) + QLatin1Char('|') + QString::number(ratio)
                       + (trimmed ? QStringLiteral("|t") : QString());
     if (!moving) {
         if (auto it = scaled_.constFind(key); it != scaled_.constEnd()) return *it;
     }
+
     const QSize target = QSize(edge, edge) * ratio;
     QPixmap pm = QPixmap::fromImage(frame.size().width() > target.width() || frame.size().height() > target.height()
                                         ? frame.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation)
@@ -215,6 +229,7 @@ void ExpressionCatalog::sweep() {
         delete it->movie;
         it = movies_.erase(it);
     }
+
     if (movies_.isEmpty()) sweep_->stop();
 }
 

@@ -38,6 +38,7 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     : Page(key, scope, parent) {
     // Settings are worked in, so they take the whole window, the list down its left edge.
     setFullWidth(true);
+
     nav_ = new QWidget;
     nav_->setObjectName("pageNav");
     nav_->setFixedWidth(kNavWidth);
@@ -52,6 +53,7 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
 
     auto* bodyLayout = new QVBoxLayout(body());
     bodyLayout->setContentsMargins(0, 0, 0, 0);
+
     stack_ = new QStackedWidget(body());
     stack_->setObjectName("pageSections");
     bodyLayout->addWidget(stack_);
@@ -61,6 +63,7 @@ int SettingsPage::addHeading(const QString& text) {
     // A heading can be a server's own name: shown as it is, never as markup.
     auto* heading = synapsys::ui::plainLabel(new QLabel(text, nav_));
     heading->setObjectName("navHeading");
+
     // Space above every heading but a first one.
     if (navLayout_->count() > 0) navLayout_->addSpacing(14);
     navLayout_->addWidget(heading);
@@ -75,6 +78,7 @@ int SettingsPage::addSection(QWidget* content, const QString& title) {
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
     auto* holder = new QWidget;
     auto* holderLayout = new QVBoxLayout(holder);
     holderLayout->setContentsMargins(0, 0, kScrollBarRoom, 0);
@@ -87,6 +91,7 @@ int SettingsPage::addSection(QWidget* content, const QString& title) {
     entry->setCheckable(true);
     entries_->addButton(entry, section);
     navLayout_->addWidget(entry);
+
     sections_.append(entry);
     titles_.append(title);
     listed_.append(true);
@@ -100,6 +105,7 @@ void SettingsPage::addSeparator() {
     line->setObjectName("navSeparator");
     line->setFrameShape(QFrame::HLine);
     line->setFixedHeight(1);
+
     navLayout_->addSpacing(8);
     navLayout_->addWidget(line);
     navLayout_->addSpacing(8);
@@ -118,6 +124,7 @@ void SettingsPage::setHeadingText(int heading, const QString& text) {
 
 void SettingsPage::setSectionTitle(int section, const QString& title) {
     if (section < 0 || section >= sections_.size()) return;
+
     titles_[section] = title;
     sections_[section]->setText(title);
     if (section == current_) setTitle(title);
@@ -125,9 +132,11 @@ void SettingsPage::setSectionTitle(int section, const QString& title) {
 
 void SettingsPage::setSectionVisible(int section, bool visible) {
     if (section < 0 || section >= sections_.size() || listed_[section] == visible) return;
+
     listed_[section] = visible;
     sections_[section]->setVisible(visible);
     if (visible || section != current_) return;
+
     for (int other = 0; other < sections_.size(); ++other) {
         if (listed_[other]) {
             setCurrentSection(other);
@@ -146,9 +155,11 @@ bool SettingsPage::hasVisibleSection() const {
 
 void SettingsPage::setCurrentSection(int section) {
     if (section < 0 || section >= sections_.size() || !listed_[section]) return;
+
     sections_[section]->setChecked(true);
     setTitle(titles_[section]);
     if (section == current_) return;
+
     current_ = section;
     stack_->setCurrentIndex(section);
     emit currentSectionChanged(section);

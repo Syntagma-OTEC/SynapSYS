@@ -162,6 +162,7 @@ void ListController::connectSignals() {
     connect(panel_, &ListItemPanel::checkToggled, this, [this](int index, bool done) {
         send(MAGIC_LIST_CHECK, QJsonObject{ {"itemId", open_}, {"index", index}, {"done", done} });
     });
+
     connect(panel_, &ListItemPanel::commentsRequested, this, &ListController::openComments);
     connect(panel_, &ListItemPanel::editRequested, this, &ListController::editItem);
     connect(panel_, &ListItemPanel::deleteRequested, this, [this] {
@@ -497,17 +498,20 @@ void ListController::refreshPictures() {
             if (!picture.isEmpty()) pictures.insert(name, picture);
         }
     }
+
     for (const QString& name : std::as_const(wanted)) {
         if (pictures.contains(name)) continue;
 
         const QString picture = uiController_->getMessageModel()->avatarForName(name);
         if (!picture.isEmpty()) pictures.insert(name, picture);
     }
+
     page_->listView()->setPictures(pictures);
 }
 
 void ListController::refreshPanel() {
     if (!page_ || !listOpen()) return;
+
     const quint64 channel = session_->currentChannelId();
 
     // An item open: it, beside the board.
@@ -541,6 +545,7 @@ void ListController::refreshPanel() {
             for (const auto& c : cols) if (c.id == id) return c.name;
             return id;
         };
+
         for (const lists::Activity& a : std::as_const(openActivity_)) {
             const QString who = nameOf(a.by);
             const QString when = agoText(a.atMs);

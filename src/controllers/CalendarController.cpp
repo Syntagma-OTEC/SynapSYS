@@ -329,6 +329,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!ok && obj["channelId"].toString() == channel_ && calendarOpen()) page_->calendarView()->showMessage(error);
             break;
         }
+
         case MAGIC_EVENT_GET_RESPONSE: {
             const QJsonObject event = obj["event"].toObject();
             if (!ok) {
@@ -338,6 +339,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 prompts_->warn(text("messageBox.calendarFailed.title"), error);
                 break;
             }
+
             const events::EventInfo info = events::EventInfo::fromJson(event);
             const QString id = QString::number(info.id);
             if (id != open_.eventId || obj["occurrence"].toInteger() != open_.occurrence) break;
@@ -350,10 +352,12 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             open_.content = obj["content"].toString();
             open_.going.clear();
             for (const QJsonValue& v : obj["going"].toArray()) open_.going.append(v.toString());
+
             const QJsonObject counts = obj["counts"].toObject();
             open_.counts[0] = counts["going"].toInt();
             open_.counts[1] = counts["maybe"].toInt();
             open_.counts[2] = counts["cant"].toInt();
+
             const QJsonObject mine = obj["mine"].toObject();
             open_.mine = mine["status"].toString();
             open_.myAnswers = mine["answers"].toArray();
@@ -368,11 +372,13 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             refreshPanel();
             break;
         }
+
         case MAGIC_EVENT_CREATE_RESPONSE:
         case MAGIC_EVENT_EDIT_RESPONSE:
         case MAGIC_EVENT_DELETE_RESPONSE:
             if (!ok) prompts_->warn(text("messageBox.calendarFailed.title"), error);
             break;
+
         case MAGIC_EVENT_RSVP_RESPONSE:
             if (!ok) {
                 prompts_->warn(text("messageBox.calendarFailed.title"), error);
@@ -382,12 +388,14 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (obj["eventId"].toString() == open_.eventId && obj["occurrence"].toInteger() == open_.occurrence)
                 send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", open_.eventId}, {"occurrence", open_.occurrence} });
             break;
+
         case MAGIC_EVENT_ANSWERS_RESPONSE: {
             if (!answersDialog_) break;
             if (!ok) {
                 prompts_->warn(text("messageBox.calendarFailed.title"), error);
                 break;
             }
+
             if (obj["eventId"].toString() != open_.eventId || obj["occurrence"].toInteger() != open_.occurrence
                 || obj["offset"].toInt() != answersOffset_)
                 break;
@@ -413,11 +421,13 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 rows.append({ name, names->avatarForName(name),
                               text(key) + QStringLiteral(" · ") + DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
             }
+
             answersOffset_ += int(responses.size());
             answersMore_ = answersOffset_ < obj["total"].toInt();
             answersDialog_->addResponses(rows, obj["total"].toInt());
             break;
         }
+
         case MAGIC_EVENT_UPDATE:
             applyUpdate(obj);
             break;
@@ -435,16 +445,19 @@ void CalendarController::showSpan(const QJsonObject& answer) {
     counts_.clear();
     mine_.clear();
     if (open) events_.insert(open_.eventId, *open);
+
     for (const QJsonValue& v : answer["events"].toArray()) {
         const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
         if (info.id == 0 || QString::number(info.channelId) != channel_ || info.endMs < info.startMs) continue;
         events_.insert(QString::number(info.id), Event{ info, unseal(info.title) });
     }
+
     for (const QJsonValue& v : answer["rsvps"].toArray()) {
         const QJsonObject c = v.toObject();
         counts_.insert(occurrenceKey(c["eventId"].toString(), c["occurrence"].toInteger()),
                        { c["going"].toInt(), c["maybe"].toInt(), c["cant"].toInt() });
     }
+
     for (const QJsonValue& v : answer["mine"].toArray()) {
         const QJsonObject m = v.toObject();
         mine_.insert(occurrenceKey(m["eventId"].toString(), m["occurrence"].toInteger()), m["status"].toString());
@@ -880,6 +893,7 @@ void CalendarController::editOpen() {
     const events::EventInfo info = it->info;
     const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
     const QTimeZone zone = zoneOf(info);
+
     EventDialog::Values was;
     was.title = it->title;
     was.description = words.description;
@@ -896,6 +910,7 @@ void CalendarController::editOpen() {
     was.repeat = info.repeat;
     if (info.untilMs > 0) was.until = QDateTime::fromMSecsSinceEpoch(info.untilMs, zone).date();
     was.colour = info.colour;
+
     bool specOk = false;
     was.spec = cards::FormSpec::fromJson(info.spec, &specOk);
     if (!specOk) was.spec = cards::FormSpec{};
@@ -911,8 +926,10 @@ void CalendarController::editOpen() {
             prompts_->warn(text("messageBox.calendarFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
         }
+
         send(MAGIC_EVENT_EDIT, request);
     });
+
     synapsys::ui::Overlay::open(dialog, page_->window());
 }
 

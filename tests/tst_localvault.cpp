@@ -121,6 +121,7 @@ void TestLocalVault::init() {
 void TestLocalVault::wipeAccountFiles() {
     QDir dir(LocalVault::dataDir());
     if (!dir.exists()) return;
+
     for (const QString& name : dir.entryList({QStringLiteral("dm_*")}, QDir::Files))
         QFile::remove(dir.absoluteFilePath(name));
 }
@@ -131,8 +132,10 @@ void TestLocalVault::anAccountIdThatCouldBeAPathIsRefused() {
     QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QStringLiteral("../etc"), kSecret, kServer));
     QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QStringLiteral("a/b"), kSecret, kServer));
     QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QString(), kSecret, kServer));
+
     QVERIFY(LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF")));
     QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF.json")));
+
     // Nothing that a path, a name filter or a folder walk could take apart.
     QVERIFY(!LocalVault::isAccountId(QStringLiteral("*")));
     QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDE?")));
@@ -147,12 +150,14 @@ void TestLocalVault::purgeTouchesNothingOutsideTheDataDirectory() {
     // out to it: the purge removes nothing, wherever the id points.
     const QString data = LocalVault::dataDir();
     QDir().mkpath(data + QStringLiteral("/attachments/dm"));
+
     const QString outside = QFileInfo(data).absolutePath() + QStringLiteral("/purge-target");
     QDir().mkpath(outside);
     QFile marker(outside + QStringLiteral("/keep.txt"));
     QVERIFY(marker.open(QIODevice::WriteOnly));
     marker.write("still here");
     marker.close();
+
     const QString climbing = QStringLiteral("../../") + QFileInfo(outside).fileName();
     QCOMPARE(LocalVault::purge(climbing), 0);
     QCOMPARE(LocalVault::purge(QStringLiteral("*")), 0);
@@ -293,6 +298,7 @@ void TestLocalVault::aVaultRecordsTheServerItBelongsTo() {
     QCOMPARE(LocalVault::boundServer(kAccount), tagA);
     QCOMPARE(LocalVault::unlock(kAccount, kSecret, LocalVault::serverTag(serverB)).reset, false);
     QCOMPARE(LocalVault::boundServer(kAccount), tagA);
+
     // No vault, no server.
     QVERIFY(LocalVault::boundServer(QStringLiteral("00000000000000000000000000000000")).isEmpty());
 }
@@ -302,6 +308,7 @@ void TestLocalVault::aCurrentBackupCodeOpensItsWrapHoweverItIsTyped() {
     // verifiers: case, spaces and dashes aside, O as 0, I and L as 1.
     const QString shown = QStringLiteral("7K2M-Q9XB-41TZ");
     const QString canonical = LocalVault::backupCodeSecret(shown);
+
     QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7k2m q9xb 41tz")), canonical);
     QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7K2MQ9XB4ITZ")), canonical);
     QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7K2M-Q9XB-4LTZ")), canonical);
@@ -312,6 +319,7 @@ void TestLocalVault::aCurrentBackupCodeOpensItsWrapHoweverItIsTyped() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
     QStringList codes = synapsys::auth::newBackupCodes();
     LocalVault::setBackupCodeWraps(kAccount, masterKey, codes);
+
     LocalVault::recoverWithBackupCode(kAccount, codes.at(5).toLower().remove(u'-'), kSecret2);
     QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).masterKey, masterKey);
     QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), synapsys::auth::kBackupCodeCount - 1);

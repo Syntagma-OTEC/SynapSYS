@@ -67,16 +67,19 @@ ChannelPermissionsDialog::ChannelPermissionsDialog(synapsys::session::ClientSess
 
     QVector<RoleDef> roles = session_->roles();
     std::sort(roles.begin(), roles.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
+
     // The theme pads list rows in QSS, which the default delegate does not
     // count in its size hint, so the height is set here or the rows overlap.
     const int rowHeight = list_->fontMetrics().height() + 14;
     for (const RoleDef& r : roles) {
         // Overwrites never touch the owner or an administrator, so there is nothing to set for them.
         if (r.isOwner()) continue;
+
         auto* item = new QListWidgetItem(r.name, list_);
         item->setData(kRoleIdRole, QString::number(r.id));
         item->setSizeHint(QSize(0, rowHeight));
         if (r.color) item->setForeground(QColor::fromRgb(r.color));
+
         // Scrolled, for a category's every permission.
         QWidget* page = buildPage(r);
         auto* scroll = new QScrollArea(pages);
@@ -88,10 +91,12 @@ ChannelPermissionsDialog::ChannelPermissionsDialog(synapsys::session::ClientSess
         pages_.insert(r.id, scroll);
         pages->addWidget(scroll);
     }
+
     connect(list_, &QListWidget::currentItemChanged, this, [this, pages](QListWidgetItem* current, QListWidgetItem*) {
         if (!current) return;
         if (QWidget* page = pages_.value(current->data(kRoleIdRole).toULongLong())) pages->setCurrentWidget(page);
     });
+
     if (list_->count() > 0) list_->setCurrentRow(0);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -119,8 +124,10 @@ QWidget* ChannelPermissionsDialog::buildPage(const RoleDef& role) {
     grid->addWidget(new QLabel(tr("label.deny"), page), 0, 1, Qt::AlignCenter);
     grid->addWidget(new QLabel(tr("label.inherit"), page), 0, 2, Qt::AlignCenter);
     grid->addWidget(new QLabel(tr("label.allow"), page), 0, 3, Qt::AlignCenter);
+
     int row = 1;
     bool contentHeading = false;
+
     for (Permission p : allPermissions()) {
         if (!(kChannelPermissions & p) || !(shown_ & p)) continue;
 
@@ -131,9 +138,11 @@ QWidget* ChannelPermissionsDialog::buildPage(const RoleDef& role) {
             grid->addWidget(heading, row++, 0, 1, 4);
             contentHeading = true;
         }
+
         grid->addWidget(new QLabel(permissionLabel(p), page), row, 0);
         auto* group = new QButtonGroup(page);
         group->setExclusive(true);
+
         for (int state : { Deny, Inherit, Allow }) {
             auto* b = new QPushButton(page);
             b->setCheckable(true);
@@ -145,15 +154,18 @@ QWidget* ChannelPermissionsDialog::buildPage(const RoleDef& role) {
             b->setCursor(Qt::PointingHandCursor);
             group->addButton(b, state);
             grid->addWidget(b, row, 1 + state, Qt::AlignCenter);
+
             // Allowing is granting: only what the actor holds, unless it is already allowed.
             const bool mayAllow = hasPermission(mine, Administrator) || (mine & p) || (existing.allow & p);
             b->setEnabled(editable && (state != Allow || mayAllow));
         }
+
         const int current = (existing.allow & p) ? Allow : (existing.deny & p) ? Deny : Inherit;
         group->button(current)->setChecked(true);
         switches_[role.id].insert(p, group);
         ++row;
     }
+
     v->addLayout(grid);
     v->addStretch(1);
     return page;
@@ -164,6 +176,7 @@ void ChannelPermissionsDialog::read(quint64 roleId, quint64& allow, quint64& den
     const Overwrite before = original_.value(roleId);
     allow = before.allow & ~shown_;
     deny = before.deny & ~shown_;
+
     const auto groups = switches_.value(roleId);
     for (auto it = groups.constBegin(); it != groups.constEnd(); ++it) {
         const int state = it.value()->checkedId();
@@ -174,11 +187,13 @@ void ChannelPermissionsDialog::read(quint64 roleId, quint64& allow, quint64& den
 
 QVector<ChannelPermissionsDialog::Change> ChannelPermissionsDialog::changes() const {
     QVector<Change> out;
+
     for (auto it = switches_.constBegin(); it != switches_.constEnd(); ++it) {
         quint64 allow = 0, deny = 0;
         read(it.key(), allow, deny);
         const Overwrite before = original_.value(it.key());
         if (before.allow == allow && before.deny == deny) continue;
+
         Change c;
         c.roleId = it.key();
         c.cleared = allow == 0 && deny == 0;
@@ -186,5 +201,6 @@ QVector<ChannelPermissionsDialog::Change> ChannelPermissionsDialog::changes() co
         c.deny = deny;
         out.append(c);
     }
+
     return out;
 }

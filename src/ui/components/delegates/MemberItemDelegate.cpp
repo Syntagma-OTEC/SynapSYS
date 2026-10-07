@@ -59,6 +59,7 @@ QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& av
         p.setPen(Qt::NoPen);
         p.setBrush(hue);
         p.drawEllipse(QRectF(0, 0, size, size));
+
         QFont f = QApplication::font();
         f.setBold(true);
         f.setPixelSize(size * 2 / 5);
@@ -74,6 +75,7 @@ QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& av
         p.setBrush(presence);
         p.drawEllipse(r.adjusted(1, 1, -1, -1));
     }
+
     return out;
 }
 
@@ -126,6 +128,7 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const int pillH = pfm.height() + 4;
     const QRect pill(row.right() - 10 - pillW, row.center().y() - pillH / 2, pillW, pillH);
     const Pill colours = pillFor(roleColour, pal);
+
     painter->setPen(Qt::NoPen);
     painter->setBrush(colours.fill);
     painter->drawRoundedRect(pill, pillH / 2.0, pillH / 2.0);
@@ -143,6 +146,7 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     QColor nameColour = text;
     if (banned) nameColour.setAlpha(130);
     const QString shownName = nfm.elidedText(name, Qt::ElideRight, std::max(0, textW - (self ? 40 : 0)));
+
     painter->setFont(nameFont);
     painter->setPen(nameColour);
     const int nameY = row.top() + row.height() / 2 - 2;

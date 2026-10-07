@@ -30,12 +30,14 @@ QByteArray AttachmentCrypto::open(const QByteArray& blob, const QByteArray& key)
     const auto* nonce = reinterpret_cast<const unsigned char*>(blob.constData());
     QByteArray plain(blob.size() - kOverhead, Qt::Uninitialized);
     unsigned long long written = 0;
+
     if (crypto_aead_xchacha20poly1305_ietf_decrypt(
             reinterpret_cast<unsigned char*>(plain.data()), &written, nullptr,
             nonce + crypto_aead_xchacha20poly1305_ietf_NPUBBYTES,
             static_cast<unsigned long long>(blob.size() - crypto_aead_xchacha20poly1305_ietf_NPUBBYTES),
             nullptr, 0, nonce, reinterpret_cast<const unsigned char*>(key.constData())) != 0)
         return {};
+
     plain.resize(static_cast<qsizetype>(written));
     return plain;
 }

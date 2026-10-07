@@ -8,8 +8,10 @@ namespace ImagePrep = synapsys::utils::ImagePrep;
 
 bool PictureMovie::playable(const QByteArray& gif) {
     if (ImagePrep::sniff(gif) != QLatin1String("gif")) return false;
+
     const QSize canvas = ImagePrep::imageSize(gif, QStringLiteral("gif"));
     if (!canvas.isValid() || canvas.width() > kMaxCanvas || canvas.height() > kMaxCanvas) return false;
+
     // decode() holds the frame count and the pixels against the animation
     // limits, and refuses the whole of one that is over them.
     return ImagePrep::isAnimated(gif, QStringLiteral("gif"))
@@ -20,6 +22,7 @@ PictureMovie::PictureMovie(const QByteArray& gif, QObject* parent)
     : QObject(parent), bytes_(gif) {
     buffer_.setData(bytes_);
     buffer_.open(QIODevice::ReadOnly);
+
     movie_ = new QMovie(&buffer_, "gif", this);
     // Pinned to the one decoder, and nothing kept: frames are made as they show.
     movie_->setCacheMode(QMovie::CacheNone);

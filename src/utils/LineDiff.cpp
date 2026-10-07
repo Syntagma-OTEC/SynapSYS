@@ -35,6 +35,7 @@ namespace {
                     ++r.aLo;
                     ++r.bLo;
                 }
+
                 int tail = 0;
                 while (r.aLo < r.aHi - tail && r.bLo < r.bHi - tail && a_[r.aHi - 1 - tail] == b_[r.bHi - 1 - tail]) ++tail;
 
@@ -54,9 +55,11 @@ namespace {
                     emitRewrite(middle);
                     continue;
                 }
+
                 todo.push_back(Range{ x, middle.aHi, y, middle.bHi });
                 todo.push_back(Range{ middle.aLo, x, middle.bLo, y });
             }
+
             return std::move(ops_);
         }
 
@@ -92,7 +95,10 @@ namespace {
                     int x1 = (k1 == -d || (k1 != d && forward[size_t(i - 1)] < forward[size_t(i + 1)]))
                            ? forward[size_t(i + 1)] : forward[size_t(i - 1)] + 1;
                     int y1 = x1 - k1;
-                    while (x1 < n && y1 < m && a_[size_t(r.aLo + x1)] == b_[size_t(r.bLo + y1)]) { ++x1; ++y1; }
+                    while (x1 < n && y1 < m && a_[size_t(r.aLo + x1)] == b_[size_t(r.bLo + y1)]) {
+                        ++x1;
+                        ++y1;
+                    }
                     forward[size_t(i)] = x1;
 
                     if (x1 > n) {
@@ -114,7 +120,10 @@ namespace {
                     int x2 = (k2 == -d || (k2 != d && backward[size_t(i - 1)] < backward[size_t(i + 1)]))
                            ? backward[size_t(i + 1)] : backward[size_t(i - 1)] + 1;
                     int y2 = x2 - k2;
-                    while (x2 < n && y2 < m && a_[size_t(r.aLo + n - x2 - 1)] == b_[size_t(r.bLo + m - y2 - 1)]) { ++x2; ++y2; }
+                    while (x2 < n && y2 < m && a_[size_t(r.aLo + n - x2 - 1)] == b_[size_t(r.bLo + m - y2 - 1)]) {
+                        ++x2;
+                        ++y2;
+                    }
                     backward[size_t(i)] = x2;
 
                     if (x2 > n) {
@@ -135,6 +144,7 @@ namespace {
                     }
                 }
             }
+
             return false;
         }
 

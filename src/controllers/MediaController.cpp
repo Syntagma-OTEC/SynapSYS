@@ -194,6 +194,7 @@ void MediaController::connectSignals() {
             r->users.removeAll(userId);
             if (r->users.isEmpty()) reactions.erase(r);
         }
+
         it->setReactions(reactions);
         page_->mediaView()->updateItem(itemFrom(*it));
     });
@@ -237,6 +238,7 @@ void MediaController::connectSignals() {
             linkPicture_->addData(image, QStringLiteral("preview"), QString());
             if (!linkPicture_->isEmpty()) return;   // its picture goes up first
         }
+
         sendItem(link_->channelId, QStringLiteral("link"), link_->title, markup::withLinkPreview(link_->preview, QString()), {});
         link_.reset();
         refreshStatus();
@@ -259,6 +261,7 @@ void MediaController::connectSignals() {
             linkPicture_->clear();
             return;
         }
+
         const QVector<Attachment> pictures = linkPicture_->attachments();
         const QStringList ids = linkPicture_->attachmentIds();
         if (!pictures.isEmpty()) link_->preview.imageId = pictures.first().id;
@@ -400,7 +403,10 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     if (sealed.target() == QLatin1String("video")) {
         item.kind = MediaView::Kind::Video;
         for (const FileAttachment& f : markup::files(words.body))
-            if (f.kind == FileAttachment::Kind::Video) { item.video = f; break; }
+            if (f.kind == FileAttachment::Kind::Video) {
+                item.video = f;
+                break;
+            }
         for (const Attachment& a : pictures)
             if (a.id == item.video.posterId) item.picture = a;
         meta << text("label.mediaUploadedBy").arg(by);
@@ -503,6 +509,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
             });
         });
     }
+
     if (own || manage) {
         menu.addAction(text("action.mediaDelete"), this, [this, itemId] {
             const QString channelId = channel_;
@@ -511,6 +518,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
             });
         });
     }
+
     if (menu.isEmpty()) return;
     menu.exec(at);
 }

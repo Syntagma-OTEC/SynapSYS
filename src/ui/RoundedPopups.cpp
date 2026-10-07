@@ -15,6 +15,7 @@ bool RoundedPopups::isRoundedPopup(const QObject* object) {
     const auto* widget = qobject_cast<const QWidget*>(object);
     if (!widget || !widget->isWindow()) return false;
     if (qobject_cast<const QMenu*>(widget)) return true;
+
     // Qt's own, without a public class: the tooltip and a combo box's list.
     return widget->inherits("QTipLabel") || widget->inherits("QComboBoxPrivateContainer");
 }
@@ -27,5 +28,6 @@ bool RoundedPopups::eventFilter(QObject* watched, QEvent* event) {
         if (!widget->testAttribute(Qt::WA_TranslucentBackground) && !widget->testAttribute(Qt::WA_WState_Created))
             widget->setAttribute(Qt::WA_TranslucentBackground);
     }
+
     return QObject::eventFilter(watched, event);
 }

@@ -67,10 +67,12 @@ AvailabilityPollDialog::AvailabilityPollDialog(bool replacing, QWidget* parent) 
     firstDay_->setDisplayFormat(DateTimeFormat::instance().datePattern());
     firstDay_->setMinimumDate(QDate::currentDate());
     firstDay_->setMaximumDate(QDate::currentDate().addDays(365));
+
     days_ = new QSpinBox(this);
     days_->setRange(1, sc::kMaxDays);
     days_->setValue(start.days);
     days_->setSuffix(text("label.pollDaysSuffix"));
+
     daysRow->addWidget(firstDay_, 1);
     daysRow->addWidget(days_);
     form->addRow(text("label.pollDays"), daysRow);

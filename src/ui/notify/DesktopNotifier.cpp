@@ -33,11 +33,13 @@ DesktopNotifier::DesktopNotifier(QWidget* window, QObject* parent)
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered(QString::fromLatin1(kService)).value()) {
         dbus_ = true;
+
         // Asked once: a service that reads markup would otherwise render
         // whatever tags a message carried, links and images included.
         QDBusMessage ask = QDBusMessage::createMethodCall(kService, kPath, kInterface, QStringLiteral("GetCapabilities"));
         const QDBusReply<QStringList> caps = bus.call(ask, QDBus::Block, 2000);
         bodyMarkup_ = caps.isValid() && caps.value().contains(QStringLiteral("body-markup"));
+
         bus.connect(kService, kPath, kInterface, QStringLiteral("ActionInvoked"), this, SLOT(onActionInvoked(uint,QString)));
         bus.connect(kService, kPath, kInterface, QStringLiteral("NotificationClosed"), this, SLOT(onNotificationClosed(uint,uint)));
     }
@@ -47,6 +49,7 @@ DesktopNotifier::DesktopNotifier(QWidget* window, QObject* parent)
 void DesktopNotifier::notify(const QString& key, const QString& title, const QString& body) {
     if (dbus_) notifyDbus(key, title, body);
     else if (QSystemTrayIcon::isSystemTrayAvailable() && QSystemTrayIcon::supportsMessages()) notifyTray(key, title, body);
+
     // Whatever else happened, the taskbar says something is waiting.
     if (window_) QApplication::alert(window_);
 }
@@ -57,6 +60,7 @@ void DesktopNotifier::notifyDbus(const QString& key, const QString& title, const
     QVariantMap hints;
     hints.insert(QStringLiteral("desktop-entry"), QStringLiteral("synapsys"));
     hints.insert(QStringLiteral("category"), QStringLiteral("im.received"));
+
     call << QStringLiteral("SynapSYS")
          << idForKey_.value(key, 0u)
          << appIcon()
@@ -65,6 +69,7 @@ void DesktopNotifier::notifyDbus(const QString& key, const QString& title, const
          << QStringList{ QStringLiteral("default"), QCoreApplication::translate("DesktopNotifier", "label.notificationOpen") }
          << hints
          << -1;
+
     auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key](QDBusPendingCallWatcher* w) {
         const QDBusPendingReply<uint> reply = *w;
@@ -93,6 +98,7 @@ QString DesktopNotifier::appIcon() {
         QSaveFile out(path);
         if (!out.open(QIODevice::WriteOnly) || out.write(png) != png.size() || !out.commit()) return appIcon_;
     }
+
     appIcon_ = QUrl::fromLocalFile(path).toString();
     return appIcon_;
 }
@@ -106,6 +112,7 @@ void DesktopNotifier::notifyTray(const QString& key, const QString& title, const
             if (reason == QSystemTrayIcon::Trigger && !lastTrayKey_.isEmpty()) emit activated(lastTrayKey_);
         });
     }
+
     // A balloon needs its icon shown; it stays, as tray icons do on Windows.
     tray_->show();
     lastTrayKey_ = key;
@@ -114,6 +121,7 @@ void DesktopNotifier::notifyTray(const QString& key, const QString& title, const
 
 void DesktopNotifier::onActionInvoked(uint id, const QString& action) {
     Q_UNUSED(action)
+
     // Only ours: the signal is broadcast for every application's notifications.
     const QString key = idForKey_.key(id);
     if (!key.isEmpty()) emit activated(key);

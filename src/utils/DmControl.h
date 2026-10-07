@@ -128,6 +128,7 @@ namespace synapsys::utils::DmControl {
         if (plaintext.startsWith(reactPrefix())) { on = true; rest = plaintext.mid(reactPrefix().size()); }
         else if (plaintext.startsWith(unreactPrefix())) { on = false; rest = plaintext.mid(unreactPrefix().size()); }
         else return false;
+
         const qsizetype nl = rest.indexOf(QLatin1Char('\n'));
         if (nl <= 0) return false;
         messageId = rest.left(nl);
@@ -184,16 +185,19 @@ namespace synapsys::utils::DmControl {
      */
     inline Kind parse(const QString& plaintext) {
         if (!plaintext.startsWith(kLead)) return Kind::None;
+
         for (Kind k : { Kind::RequestOn, Kind::RequestOff, Kind::SetOn, Kind::SetOff,
                         Kind::DeclinedOn, Kind::DeclinedOff, Kind::Exported, Kind::End })
             if (plaintext == encode(k)) return k;
         if (!deleteTarget(plaintext).isEmpty()) return Kind::Delete;
         if (!pinTarget(plaintext).isEmpty()) return plaintext.startsWith(pinPrefix()) ? Kind::Pin : Kind::Unpin;
+
         {
             QString id, key;
             bool on = false;
             if (parseReaction(plaintext, id, key, on)) return on ? Kind::React : Kind::Unreact;
         }
+
         QString id, text;
         if (parseEdit(plaintext, id, text)) return Kind::Edit;
         return Kind::None;

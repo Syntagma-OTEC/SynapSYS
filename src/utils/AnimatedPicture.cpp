@@ -18,6 +18,7 @@ bool isAnimation(const QByteArray& bytes) {
 Result make(const QByteArray& source, const QRectF& crop, const QSize& size, qint64 maxBytes) {
     Result result;
     result.bytes = 0;
+
     const QString type = ImagePrep::sniff(source);
     if (source.size() > kMaxSourceBytes || size.isEmpty() || !isAnimation(source)) {
         result.error = Error::Unreadable;
@@ -37,6 +38,7 @@ Result make(const QByteArray& source, const QRectF& crop, const QSize& size, qin
         result.error = Error::TooManyFrames;
         return result;
     }
+
     const int loops = reader.loopCount();
 
     QVector<GifEncoder::Frame> frames;
@@ -45,12 +47,14 @@ Result make(const QByteArray& source, const QRectF& crop, const QSize& size, qin
     while (frames.size() < count) {
         const QImage frame = reader.read();
         if (frame.isNull()) break;
+
         const QRect clipped = area.intersected(frame.rect());
         if (clipped.isEmpty()) { result.error = Error::Unreadable; return result; }
         frames.append({ frame.copy(clipped).scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                             .convertToFormat(QImage::Format_ARGB32),
                         reader.nextImageDelay() });
     }
+
     if (frames.size() < 2) { result.error = Error::Unreadable; return result; }
 
     // Fewer colours first cost the gradients, and only if the file has to shrink.
@@ -60,6 +64,7 @@ Result make(const QByteArray& source, const QRectF& crop, const QSize& size, qin
         result.bytes = result.gif.size();
         if (result.bytes <= maxBytes) return result;
     }
+
     result.gif.clear();
     result.error = Error::TooLarge;
     return result;

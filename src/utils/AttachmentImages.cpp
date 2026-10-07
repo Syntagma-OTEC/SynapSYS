@@ -94,6 +94,7 @@ void AttachmentImages::setTransfer(network::AttachmentTransfer* transfer) {
     if (transfer_) disconnect(transfer_, nullptr, this, nullptr);
     transfer_ = transfer;
     if (!transfer_) return;
+
     connect(transfer_, &network::AttachmentTransfer::fetchFinished, this, &AttachmentImages::onFetched);
     connect(transfer_, &network::AttachmentTransfer::fetchFailed, this, &AttachmentImages::onFetchFailed);
 }
@@ -124,6 +125,7 @@ QString AttachmentImages::pathFor(const QString& id, bool dm) const {
 AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QSize& size, bool dm) {
     Frame frame;
     if (a.id.isEmpty() || size.isEmpty()) return frame;
+
     // Another key already opened this id: this token is not that file.
     if (foreignKey(a)) {
         frame.state = State::Failed;
@@ -137,6 +139,7 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
             it->size = size;
             it->movie->setScaledSize(size * pixelRatio());
         }
+
         QPixmap pm = it->movie->currentPixmap();
         if (!pm.isNull()) {
             pm.setDevicePixelRatio(pixelRatio());
@@ -184,10 +187,12 @@ void AttachmentImages::load(const Attachment& a) {
     connect(watcher, &QFutureWatcher<QByteArray>::finished, this, [this, watcher, a]() {
         const QByteArray blob = watcher->result();
         watcher->deleteLater();
+
         if (!blob.isEmpty()) {
             open(a, blob, false);
             return;
         }
+
         if (transfer_ && waiting_.count(a.id) < kMaxWaitingPerId) {
             waiting_.insert(a.id, a);
             transfer_->fetch(a.id);
@@ -203,6 +208,7 @@ void AttachmentImages::load(const Attachment& a) {
         // round, is still the same sealed blob; either place will do.
         for (const QString& p : { path, cachePath }) {
             if (p.isEmpty()) continue;
+
             QFile f(p);
             if (f.open(QIODevice::ReadOnly)) return f.readAll();
         }
@@ -220,12 +226,14 @@ void AttachmentImages::onFetched(const QString& id, const QByteArray& blob) {
 void AttachmentImages::onFetchFailed(const QString& id, const QString& error) {
     const QList<Attachment> waiting = waiting_.values(id);
     waiting_.remove(id);
+
     bool any = false;
     for (const Attachment& a : waiting) {
         if (!loading_.remove(slotOf(a))) continue;
         fail(a, error != QLatin1String("DISCONNECTED"));
         any = true;
     }
+
     if (any) emit changed(id);
 }
 
@@ -286,6 +294,7 @@ void AttachmentImages::open(const Attachment& a, const QByteArray& blob, bool fr
 void AttachmentImages::decode(const Attachment& a, const QSize& size) {
     const QString key = pixKey(a.id, size);
     if (decoding_.contains(key)) return;
+
     QByteArray* file = files_.object(a.id);
     if (!file) return;
     decoding_.insert(key);
@@ -296,6 +305,7 @@ void AttachmentImages::decode(const Attachment& a, const QSize& size) {
         QImage img = watcher->result();
         watcher->deleteLater();
         decoding_.remove(key);
+
         if (img.isNull()) {
             fail(a, true);
         } else {
@@ -305,11 +315,13 @@ void AttachmentImages::decode(const Attachment& a, const QSize& size) {
         }
         emit changed(a.id);
     });
+
     const QByteArray bytes = *file;
     const QString type = a.type;
     const QSize bound = size * ratio;
     watcher->setFuture(QtConcurrent::run([bytes, type, bound]() {
         QImage img = ImagePrep::decode(bytes, type, bound);
+
         // Exactly the size asked for: the caller crops a covering image itself.
         if (!img.isNull() && img.size() != bound)
             img = img.scaled(bound, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
@@ -336,6 +348,7 @@ AttachmentImages::Movie& AttachmentImages::startMovie(const Attachment& a, const
     const QSize drawn = size * pixelRatio();
     const qint64 cost = file.size() + 4 * (qint64(std::max(0, full.width())) * std::max(0, full.height())
                                            + qint64(drawn.width()) * drawn.height());
+
     while (!movies_.isEmpty() && (movies_.size() >= kMaxMovies || movieBytes_ + cost > kMaxMovieBytes)) {
         dropMovie(std::min_element(movies_.begin(), movies_.end(),
             [](const Movie& x, const Movie& y) { return x.lastShownMs < y.lastShownMs; }));
@@ -345,14 +358,17 @@ AttachmentImages::Movie& AttachmentImages::startMovie(const Attachment& a, const
     m.cost = cost;
     movieBytes_ += cost;
     m.bytes = file;
+
     m.buffer = new QBuffer(this);
     m.buffer->setData(m.bytes);
     m.buffer->open(QIODevice::ReadOnly);
+
     m.movie = new QMovie(m.buffer, a.type.toLatin1(), this);
     m.movie->setCacheMode(QMovie::CacheNone);
     m.movie->setScaledSize(size * pixelRatio());
     m.size = size;
     m.lastShownMs = QDateTime::currentMSecsSinceEpoch();
+
     const QString id = a.id;
     connect(m.movie, &QMovie::frameChanged, this, [this, id] { emit changed(id); });
     m.movie->start();
@@ -365,8 +381,10 @@ void AttachmentImages::sweepMovies() {
     QStringList idle;
     for (auto it = movies_.cbegin(); it != movies_.cend(); ++it)
         if (now - it->lastShownMs > kMovieIdleMs) idle << it.key();
+
     for (const QString& id : idle)
         if (auto it = movies_.find(id); it != movies_.end()) dropMovie(it);
+
     if (movies_.isEmpty()) sweep_.stop();
 }
 
@@ -395,10 +413,12 @@ void AttachmentImages::forget(const QVector<Attachment>& attachments, bool relea
         // Only the copies of the file this message's key opens: a message
         // naming someone else's id cannot take that file away.
         if (foreignKey(a)) continue;
+
         if (release && transfer_) transfer_->release(a.id);
         files_.remove(a.id);
         verifiedKey_.remove(a.id);
         if (auto it = movies_.find(a.id); it != movies_.end()) dropMovie(it);
+
         const QString path = pathFor(a.id, true);
         if (!path.isEmpty()) QFile::remove(path);
     }
@@ -409,8 +429,10 @@ void AttachmentImages::clear() {
         m.movie->deleteLater();
         m.buffer->deleteLater();
     }
+
     movies_.clear();
     movieBytes_ = 0;
+
     files_.clear();
     pixmaps_.clear();
     verifiedKey_.clear();
@@ -443,6 +465,7 @@ void AttachmentImages::pruneCache() {
         QFileInfoList files = QDir(dir).entryInfoList(QDir::Files, QDir::Time | QDir::Reversed);
         qint64 total = 0;
         for (const QFileInfo& f : files) total += f.size();
+
         for (const QFileInfo& f : files) {
             if (total <= kCacheBytes) break;
             total -= f.size();

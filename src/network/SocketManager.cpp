@@ -104,6 +104,7 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
     // A password changed in this session is what a retry logs back in with.
     connect(messageController, &MessageController::updateSuccessful, this, [this](const User&) {
         if (pendingNewCredential_.isEmpty()) return;
+
         wipe(sessionPasswordHash_);
         sessionPasswordHash_ = pendingNewCredential_;
         pendingNewCredential_.clear();
@@ -156,11 +157,13 @@ void SocketManager::beginConnection(
         delete secureLayer;
         secureLayer = nullptr;
     }
+
     sessionReady = false;
     keyAgreed_ = false;
     handshakeCompleted = false;
     rxBuffer.clear();
     clientNonce.clear();
+
     currentServerId = serverId;
     currentHost = host;
     currentPort = port;
@@ -220,6 +223,7 @@ void SocketManager::beginConnection(
                 emit serverUnreachable("The server did not complete the handshake.");
                 return;
             }
+
             QJsonDocument doc = QJsonDocument::fromJson(rxBuffer);
             if (!doc.isNull() && doc.isObject()) {
                 auto obj = doc.object();
@@ -253,6 +257,7 @@ void SocketManager::beginConnection(
                         disconnectFromServer();
                         return;
                     }
+
                     pendingServerEphemeralPub = serverPub;
                     keyAgreed_ = true;
                     rxBuffer.clear();
@@ -281,6 +286,7 @@ void SocketManager::beginConnection(
                 emit serverUnreachable("The server did not complete the handshake.");
                 return;
             }
+
             SecureRequest req;
             int consumed = 0;
             if (!SecureRequest::deserializeAt(rxBuffer, 0, req, consumed)) {
@@ -290,6 +296,7 @@ void SocketManager::beginConnection(
                 }
                 return;
             }
+
             QByteArray plain;
             try {
                 plain = secureLayer->openFrame(req);
@@ -299,7 +306,9 @@ void SocketManager::beginConnection(
                 disconnectFromServer();
                 return;
             }
+
             rxBuffer.remove(0, consumed);
+
             // The one frame that may come before the server is trusted is the
             // one that says who it is, and only once.
             if (req.header.magic != MAGIC_SERVER_INFO || !pendingServerIdentityKey.isEmpty()) {
@@ -308,6 +317,7 @@ void SocketManager::beginConnection(
                 disconnectFromServer();
                 return;
             }
+
             onServerInfo(plain);
             return;
         }
@@ -336,6 +346,7 @@ void SocketManager::beginConnection(
                     onLoginSalt(plain);
                     continue;
                 }
+
                 if (req.header.magic == MAGIC_LOGIN_RESPONSE) {
                     // The salt the session derives its credential with, for
                     // the password checks made later. A remembered login or a
@@ -355,6 +366,7 @@ void SocketManager::beginConnection(
                         qWarning() << "Ignoring a recovery challenge nobody asked for";
                         continue;
                     }
+
                     awaitingRecoveryChallenge_ = false;
                     QJsonDocument doc = QJsonDocument::fromJson(plain);
                     if (doc.isObject() && doc.object().contains("challenge")) {
@@ -387,6 +399,7 @@ void SocketManager::beginConnection(
                             queueFrame(MAGIC_RECOVERY_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
                             continue;
                         }
+
                         pendingRecoveryPhrase.clear();
                         wipe(pendingRecoveryNewPassword);
 
@@ -402,6 +415,7 @@ void SocketManager::beginConnection(
                     }
                     continue;
                 }
+
                 if (!queueFrame(req.header.magic, plain)) {
                     qWarning() << "Dropping the connection - too many frames waiting to be handled";
                     rxBuffer.clear();
@@ -423,11 +437,13 @@ void SocketManager::beginConnection(
 
     connect(socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
         abandonIdentityQuestion();
+
         if (reconnectArmed_) {
             qDebug() << "Reconnect attempt failed:" << socket->errorString();
             scheduleReconnect();
             return;
         }
+
         emit serverUnreachable("Failed to connect. Server is unreachable.");
         messageController->processMessage(
             ("Failed to connect. Server unreachable: " + socket->errorString()).toUtf8(),
@@ -439,17 +455,20 @@ void SocketManager::beginConnection(
         qDebug() << "Socket disconnected";
         abandonIdentityQuestion();
         emit connectionEnded();
+
         // What came before the drop is handled before it, in the order it came:
         // a frame that says why the server is closing is not lost to the
         // teardown that follows. Not from inside a drain already waiting on
         // the user; that one ends with the connection's frames dropped.
         if (!draining_) drainPendingFrames();
         if (!socket) return;
+
         if (reconnectArmed_) {
             // Not MAGIC_LOGOUT, which would send the UI back to the login screen.
             scheduleReconnect();
             return;
         }
+
         messageController->processMessage(
             QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
             MAGIC_LOGOUT
@@ -571,6 +590,7 @@ void SocketManager::finishHandshake() {
                     wipe(pendingBackupNewPassword);
                     break;
                 }
+
                 obj["verifier"] = verifier;
                 const QString newSalt = synapsys::auth::newLoginSalt();
                 obj["newPassword"] = synapsys::auth::loginCredential(pendingBackupNewPassword, newSalt, currentServerIdentityKey());
@@ -579,10 +599,12 @@ void SocketManager::finishHandshake() {
                 qWarning() << "Backup-code recovery could not be prepared:" << e.what();
                 obj = QJsonObject();
             }
+
             if (!obj.isEmpty())
                 sendSecureRequest(MAGIC_BACKUP_RECOVERY, QJsonDocument(obj).toJson(QJsonDocument::Compact));
             else
                 queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"));
+
             pendingBackupAccountId.clear();
             wipe(pendingBackupCode);
             wipe(pendingBackupNewPassword);
@@ -605,6 +627,7 @@ void SocketManager::finishHandshake() {
     }
 
     pendingAction = PostHandshakeAction::None;
+
     // The name and the credential stay until the login is answered: the
     // salt round trip comes first, and the session keeps both for a retry.
 }
@@ -618,6 +641,7 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
         err["error"] = code;
         queueFrame(MAGIC_LOGIN_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
     };
+
     if (pendingPassword_.isEmpty() || pendingUsername.isEmpty()) { wipe(pendingPassword_); return; }
     if (!synapsys::auth::isLoginSalt(salt)) return fail(answer.value("error").toString(QStringLiteral("SERVER_ERROR")));
 
@@ -630,6 +654,7 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
         qWarning() << "The login credential could not be derived:" << e.what();
         return fail(QStringLiteral("SERVER_ERROR"));
     }
+
     login["password"] = pendingCredential_;
     wipe(pendingPassword_);
     sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
@@ -663,11 +688,13 @@ QString SocketManager::credentialFor(const QString& password) const {
 
 void SocketManager::onLoginSucceeded() {
     if (!pendingUsername.isEmpty()) sessionUsername_ = pendingUsername;
+
     if (!pendingCredential_.isEmpty()) {
         wipe(sessionPasswordHash_);
         sessionPasswordHash_ = pendingCredential_;
         pendingCredential_.clear();
     }
+
     if (!pendingLoginSalt_.isEmpty()) sessionLoginSalt_ = pendingLoginSalt_;
     pendingLoginSalt_.clear();
     pendingUsername.clear();
@@ -753,6 +780,7 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
     // A late answer: the connection that asked is gone, or it was about
     // another server. It must not end the connection that is up now.
     if (pendingServerIdentityKey.isEmpty() || serverId != currentServerId) return false;
+
     if (!trust || !isConnected()) {
         disconnectFromServer();
         pendingServerEphemeralPub.clear();
@@ -770,6 +798,7 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
 
 void SocketManager::abandonIdentityQuestion() {
     if (pendingServerIdentityKey.isEmpty()) return;
+
     pendingServerEphemeralPub.clear();
     pendingServerIdentityKey.clear();
     pendingServerName.clear();
@@ -783,15 +812,18 @@ void SocketManager::disconnectFromServer() {
 
 void SocketManager::teardownSocket() {
     loggedIn_ = false;
+
     // Whatever was waiting on this connection will not be answered on it.
     wipePendingSecrets();
     abandonIdentityQuestion();
     awaitingRecoveryChallenge_ = false;
+
     // Whatever the old connection sent and nobody has handled yet is its own,
     // and is not handed on once it has ended.
     ++connectionGeneration_;
     pendingFrames_.clear();
     pendingFrameBytes_ = 0;
+
     if (socket) {
         emit connectionEnded();
         // Disconnected first, or closing the socket re-enters the handler that
@@ -802,6 +834,7 @@ void SocketManager::teardownSocket() {
         socket->deleteLater();
         socket = nullptr;
     }
+
     rxBuffer.clear();
 }
 
@@ -815,15 +848,18 @@ void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody
         messageController->processMessage("ERROR: Not connected to the server", MAGIC_ERROR);
         return;
     }
+
     if (!sessionReady) {
         qWarning() << "sendSecureRequest called before session key is ready";
         return;
     }
+
     QJsonDocument doc = QJsonDocument::fromJson(plainBody);
     if (!doc.isObject()) {
         qWarning() << "Invalid JSON payload";
         return;
     }
+
     secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), magic, 0, doc.object());
 }
 
@@ -834,6 +870,7 @@ bool SocketManager::sendRequest(quint32 magic, const QJsonObject& body) {
 
 void SocketManager::sendLogin(const QString& username, const QString& credential) {
     if (!isConnected()) return;
+
     QJsonObject obj;
     obj["username"] = username;
     obj["password"] = credential;
@@ -854,6 +891,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
         QByteArray recoveryKey, recoverySalt;
         bool ok = false;
     };
+
     const QByteArray serverKey = currentServerIdentityKey();
     const quint64 generation = connectionGeneration_;
     auto* watcher = new QFutureWatcher<Prepared>(this);
@@ -861,22 +899,26 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
         // Taken, not copied: wiping it then wipes the only copy.
         Prepared p = watcher->future().takeResult();
         watcher->deleteLater();
+
         auto forget = [&p] {
             wipe(p.credential);
             for (QString& code : p.codes) wipe(code);
             p.codes.clear();
             p.mnemonic.clear();
         };
+
         if (!p.ok) {
             forget();
             messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
             return;
         }
+
         // The connection it was made for has gone: nothing is sent on another.
         if (generation != connectionGeneration_ || !isConnected()) {
             forget();
             return;
         }
+
         wipePendingBackupCodes();
         pendingBackupCodes_ = p.codes;
         pendingMnemonic = p.mnemonic;
@@ -922,10 +964,12 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
 
 void SocketManager::sendMessage(const Message& msg, const QStringList& attachmentIds) {
     if (!isConnected() || msg.content().isEmpty()) return;
+
     if (!messageController->hasChannelKey(msg.channelId())) {
         qWarning() << "Not sending to channel" << msg.channelId() << "- its key is not known";
         return;
     }
+
     uint32_t key = messageController->getChannelKey(msg.channelId());
     NCCrypt crypt(key);
     Message wireMsg(
@@ -933,6 +977,7 @@ void SocketManager::sendMessage(const Message& msg, const QStringList& attachmen
         QString::fromStdString(crypt.msgEncrypt(msg.content().toStdString())),
         msg.channelId()
     );
+
     // Which roles it names, in the clear: the server decides which of them
     // may ping and stamps that on the message, as it does for @everyone.
     wireMsg.setMentionRoles(synapsys::utils::MessageMarkup::mentionedRoles(synapsys::utils::MessageMarkup::body(msg.content())));
@@ -949,11 +994,13 @@ void SocketManager::sendUpdateProfile(
     const std::optional<QString>& customStatus)
 {
     if (!isConnected()) return;
+
     // Kept until the server says yes: then it is what a retry logs in with.
     if (!newHash.isEmpty()) {
         wipe(pendingNewCredential_);
         pendingNewCredential_ = newHash;
     }
+
     QJsonObject obj;
     obj["userId"]   = userId;
     obj["username"] = username;
@@ -961,6 +1008,7 @@ void SocketManager::sendUpdateProfile(
     obj["new"]      = newHash;
     obj["email"]    = email;
     obj["avatar"]   = base64Image;
+
     // Absent means untouched: the server only writes the bio when the key is there.
     if (bio) obj["bio"] = *bio;
     if (customStatus) obj["customStatus"] = *customStatus;
@@ -971,6 +1019,7 @@ void SocketManager::sendUpdateProfile(
 
 void SocketManager::sendBackupCodeRegenerate(const QString& currentHash) {
     if (!isConnected()) return;
+
     QJsonObject obj;
     obj["current"] = currentHash;
     try {
@@ -984,11 +1033,13 @@ void SocketManager::sendBackupCodeRegenerate(const QString& currentHash) {
             QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_BACKUP_REGENERATE_RESPONSE);
         return;
     }
+
     sendSecureRequest(MAGIC_BACKUP_REGENERATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata) {
     if (!isConnected()) return;
+
     QJsonObject obj;
     obj["current"]        = currentHash;
     obj["removeMessages"] = removeMessages;
@@ -1053,6 +1104,7 @@ void SocketManager::drainPendingFrames() {
     while (!pendingFrames_.isEmpty()) {
         const PendingFrame frame = pendingFrames_.takeFirst();
         pendingFrameBytes_ -= frame.body.size();
+
         // Left from a connection that has ended while a handler waited.
         if (frame.generation != connectionGeneration_) continue;
         messageController->processMessage(frame.body, frame.magic);
@@ -1092,6 +1144,7 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
 
 void SocketManager::sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId) {
     if (!isConnected()) return;
+
     QJsonObject obj;
     obj["action"] = action;
     obj["userId"] = userId;
@@ -1217,6 +1270,7 @@ void SocketManager::sendDmMessage(const QString& toUserId, const QByteArray& cip
                                   qint64 timestampMs, const crypto::DmRatchet::Header& header)
 {
     if (!isConnected() || !sessionReady) return;
+
     QJsonObject obj;
     obj["toUserId"]   = toUserId;
     obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
@@ -1243,6 +1297,7 @@ void SocketManager::sendPresence(const QJsonObject& fields) {
 void SocketManager::sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
                                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral) {
     if (!isConnected()) return;
+
     QJsonObject obj;
     obj["toUserId"]           = toUserId;
     obj["ephemeralPublicKey"] = QString::fromLatin1(ephemeralPublicKey.toBase64());
@@ -1278,6 +1333,7 @@ void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& me
                                       const crypto::DmRatchet::Header& header)
 {
     if (!isConnected() || !sessionReady) return;
+
     QJsonObject obj;
     obj["toUserId"] = toUserId;
     obj["messageId"]  = messageId;

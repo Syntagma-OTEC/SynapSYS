@@ -142,6 +142,7 @@ void TestBip39::derivationIsStable() {
 void TestBip39::saltSeparatesAccounts() {
     QByteArray otherSalt = kSalt;
     otherSalt[0] = 'T';
+
     QByteArray pubA, privA, pubB, privB;
     deriveKeypairFromMnemonic(kPhrase, kSalt,     pubA, privA);
     deriveKeypairFromMnemonic(kPhrase, otherSalt, pubB, privB);

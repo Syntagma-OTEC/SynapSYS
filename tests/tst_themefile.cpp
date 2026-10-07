@@ -33,6 +33,7 @@ private slots:
             "# another comment\n"
             "[Other]\n"
             "bg-panel=#ffffff\n");
+
         QCOMPARE(f.name, QStringLiteral("Night Shift"));
         QCOMPARE(f.colors.size(), 2);
         QCOMPARE(f.colors.value("bg-base"), QStringLiteral("#0f1115"));
@@ -48,6 +49,7 @@ private slots:
             "bg-base=@Variant(\\0\\0\\0\\x43\\x1\\xff\\xff)\n"
             "accent=@ByteArray(#ff0000)\n"
             "link=#d32f2f\n");
+
         QVERIFY(f.name.isEmpty());
         QVERIFY(!f.colors.contains("bg-base"));
         QVERIFY(!f.colors.contains("accent"));
@@ -75,12 +77,14 @@ private slots:
     void aFileTooLargeIsNotRead() {
         QTemporaryDir dir;
         const QString path = dir.filePath("huge.ini");
+
         QFile f(path);
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.write("[Theme]\nName=Huge\n[Colors]\nbg-base=#000000\n");
         f.write(QByteArray(ThemeManager::kMaxThemeFileBytes, ';'));
         f.close();
         QVERIFY(f.size() > ThemeManager::kMaxThemeFileBytes);
+
         const ThemeFile huge = ThemeManager::readThemeFile(path);
         QVERIFY(huge.name.isEmpty());
         QVERIFY(huge.colors.isEmpty());
@@ -91,6 +95,7 @@ private slots:
         QVERIFY(g.open(QIODevice::WriteOnly));
         g.write("[Theme]\nName=Fits\n[Colors]\nbg-base=#000000\n");
         g.close();
+
         QCOMPARE(ThemeManager::readThemeFile(fits).name, QStringLiteral("Fits"));
         QVERIFY(ThemeManager::readThemeFile(dir.filePath("missing.ini")).colors.isEmpty());
     }

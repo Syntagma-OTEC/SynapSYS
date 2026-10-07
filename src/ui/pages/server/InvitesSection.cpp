@@ -69,8 +69,10 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     // How long it lasts, and the button that asks for it.
     auto* create = card(tr("label.inviteValidFor"), this);
     auto* createLayout = static_cast<QVBoxLayout*>(create->layout());
+
     auto* chips = new QHBoxLayout;
     chips->setSpacing(6);
+
     lengths_ = new QButtonGroup(this);
     const QList<QPair<int, QString>> lengths = {
         {1, tr("button.invite1Hour")},   {24, tr("button.invite1Day")},   {72, tr("button.invite3Days")},
@@ -84,15 +86,19 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
         lengths_->addButton(chip, hours);
         chips->addWidget(chip);
     }
+
     lengths_->button(72)->setChecked(true);
+
     hours_ = new QSpinBox(create);
     hours_->setRange(1, 720);
     hours_->setValue(72);
     hours_->setSuffix(tr("label.hoursSuffix"));
     hours_->setVisible(false);
+
     chips->addWidget(hours_);
     chips->addStretch(1);
     createLayout->addLayout(chips);
+
     connect(lengths_, &QButtonGroup::idClicked, this, [this](int id) {
         hours_->setVisible(id == kCustom);
         if (id == kCustom) hours_->setFocus();
@@ -102,16 +108,19 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     create_ = new QPushButton(tr("dialog.invite.create.button"), create);
     create_->setProperty("class", "primary");
     createLayout->addWidget(create_, 0, Qt::AlignLeft);
+
     connect(create_, &QPushButton::clicked, this, [this] {
         create_->setEnabled(false);
         emit requestInvite(hours());
     });
+
     v->addWidget(create);
 
     // The newest code, large, or a line saying there is none yet.
     auto* latest = card(tr("label.inviteLatest"), this);
     latest_ = new QStackedWidget(latest);
     latest_->setObjectName("inviteLatest");
+
     auto* empty = new QLabel(tr("label.inviteEmpty"), latest_);
     empty->setObjectName("memberNote");
     empty->setWordWrap(true);
@@ -122,23 +131,29 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     auto* shownLayout = new QVBoxLayout(shown);
     shownLayout->setContentsMargins(0, 0, 0, 0);
     shownLayout->setSpacing(8);
+
     auto* codeRow = new QHBoxLayout;
     codeRow->setSpacing(10);
+
     // The code is the server's text: shown as it is, never as markup.
     code_ = synapsys::ui::plainLabel(new QLabel(shown));
     code_->setObjectName("inviteCode");
     code_->setFont(monospace(1.6));
     code_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     code_->setAlignment(Qt::AlignCenter);
+
     copy_ = new QPushButton(tr("button.copy"), shown);
     copy_->setProperty("class", "secondary");
     connect(copy_, &QPushButton::clicked, this, [this] { copy(copy_, code_->text()); });
+
     codeRow->addWidget(code_, 1);
     codeRow->addWidget(copy_);
     shownLayout->addLayout(codeRow);
+
     expires_ = synapsys::ui::plainLabel(new QLabel(shown));
     expires_->setObjectName("memberNote");
     shownLayout->addWidget(expires_);
+
     latest_->addWidget(shown);
     static_cast<QVBoxLayout*>(latest->layout())->addWidget(latest_);
     v->addWidget(latest);
@@ -163,11 +178,13 @@ void InvitesSection::onInviteCreated(const QString& code, const QString& expires
 
     code_->setText(code);
     copy_->setText(tr("button.copy"));
+
     const QDateTime when = QDateTime::fromString(expiresAt, Qt::ISODate);
     expires_->setText(when.isValid()
         ? tr("label.inviteExpires").arg(DateTimeFormat::instance().formatDate(when.toLocalTime().date()),
                                         DateTimeFormat::instance().formatTime(when.toLocalTime().time()))
         : QString());
+
     latest_->setCurrentIndex(1);
     copy_->setFocus();
 }
@@ -189,15 +206,19 @@ void InvitesSection::addEarlier(const QString& code, const QString& expires) {
     auto* h = new QHBoxLayout(row);
     h->setContentsMargins(10, 6, 6, 6);
     h->setSpacing(10);
+
     auto* codeLabel = synapsys::ui::plainLabel(new QLabel(code, row));
     codeLabel->setObjectName("inviteRowCode");
     codeLabel->setFont(monospace(1.0));
     codeLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
     auto* expiresLabel = synapsys::ui::plainLabel(new QLabel(expires, row));
     expiresLabel->setObjectName("memberNote");
+
     auto* copy = new QPushButton(tr("button.copy"), row);
     copy->setProperty("class", "chip");
     connect(copy, &QPushButton::clicked, this, [this, copy, code] { this->copy(copy, code); });
+
     h->addWidget(codeLabel);
     h->addWidget(expiresLabel, 1);
     h->addWidget(copy);

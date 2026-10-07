@@ -104,9 +104,11 @@ namespace {
             first = new QLineEdit(this);
             second = new QLineEdit(this);
             buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+
             layout->addWidget(first);
             layout->addWidget(second);
             layout->addWidget(buttons);
+
             connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
             connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
         }
@@ -229,18 +231,22 @@ void TestPages::init() {
     window = new QMainWindow;
     host = new QStackedWidget(window);
     window->setCentralWidget(host);
+
     login = new QWidget(host);
     chat = new QWidget(host);
     auto* chatLayout = new QVBoxLayout(chat);
     composer = new QLineEdit(chat);
     chatLayout->addWidget(composer);
+
     host->addWidget(login);
     host->addWidget(chat);
     pages = new PageStack(host);
     pages->setBase(chat);
+
     window->resize(1000, 700);
     window->show();
     QVERIFY(QTest::qWaitForWindowActive(window));
+
     composer->setFocus();
     QTRY_COMPARE(QApplication::focusWidget(), composer);
 }
@@ -248,6 +254,7 @@ void TestPages::init() {
 void TestPages::cleanup() {
     delete window;
     window = nullptr;
+
     // Whatever was closed is deleted later; let it go before the next test.
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
@@ -256,6 +263,7 @@ void TestPages::openShowsThePageAndCloseGoesBack() {
     QSignalSpy top(pages, &PageStack::topChanged);
     auto* page = new TestPage("profile");
     pages->open(page);
+
     QCOMPARE(shown(), page);
     QCOMPARE(pages->top(), page);
     QCOMPARE(pages->count(), 1);
@@ -272,8 +280,10 @@ void TestPages::openShowsThePageAndCloseGoesBack() {
 void TestPages::closeRestoresTheFocus() {
     auto* page = new TestPage("profile");
     pages->open(page);
+
     // The page's first control has it while it is open.
     QTRY_COMPARE(QApplication::focusWidget(), page->field);
+
     pages->close(page);
     QTRY_COMPARE(QApplication::focusWidget(), composer);
 }
@@ -282,12 +292,14 @@ void TestPages::escAndTheCloseButtonClose() {
     auto* page = new TestPage("profile");
     pages->open(page);
     QTRY_COMPARE(QApplication::focusWidget(), page->field);
+
     // A field does not take Esc, so it reaches the page.
     QTest::keyClick(page->field, Qt::Key_Escape);
     QCOMPARE(shown(), chat);
 
     auto* again = new TestPage("profile");
     pages->open(again);
+
     auto* close = again->findChild<QAbstractButton*>("pageClose");
     QVERIFY(close);
     QVERIFY(!close->toolTip().isEmpty());
@@ -299,9 +311,11 @@ void TestPages::canCloseCanRefuse() {
     auto* page = new TestPage("roles");
     page->allowClose = false;
     pages->open(page);
+
     QTest::keyClick(page->field, Qt::Key_Escape);
     QCOMPARE(page->asked, 1);
     QCOMPARE(shown(), page);
+
     QVERIFY(!pages->close(page));
     QCOMPARE(shown(), page);
 
@@ -314,6 +328,7 @@ void TestPages::forceDoesNotAsk() {
     auto* page = new TestPage("roles");
     page->allowClose = false;
     pages->open(page);
+
     QVERIFY(pages->close(page, true));
     QCOMPARE(page->asked, 0);
     QCOMPARE(shown(), chat);
@@ -324,6 +339,7 @@ void TestPages::sameKeyIsRaisedNotOpenedTwice() {
     auto* other = new TestPage("users");
     pages->open(first);
     pages->open(other);
+
     QCOMPARE(shown(), other);
 
     QPointer<TestPage> duplicate = new TestPage("roles");
@@ -331,6 +347,7 @@ void TestPages::sameKeyIsRaisedNotOpenedTwice() {
     QCOMPARE(pages->count(), 2);
     QCOMPARE(shown(), first);
     QCOMPARE(pages->find("roles"), first);
+
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     QVERIFY(!duplicate);
 
@@ -343,6 +360,7 @@ void TestPages::pagesStackAndUnwind() {
     auto* lower = new TestPage("server");
     pages->open(lower);
     QTRY_COMPARE(QApplication::focusWidget(), lower->field);
+
     auto* upper = new TestPage("permissions");
     pages->open(upper);
     QCOMPARE(shown(), upper);
@@ -350,6 +368,7 @@ void TestPages::pagesStackAndUnwind() {
     pages->close(upper);
     QCOMPARE(shown(), lower);
     QTRY_COMPARE(QApplication::focusWidget(), lower->field);
+
     pages->close(lower);
     QCOMPARE(shown(), chat);
     QTRY_COMPARE(QApplication::focusWidget(), composer);
@@ -359,6 +378,7 @@ void TestPages::pagesStackAndUnwind() {
     auto* b = new TestPage("b");
     pages->open(a);
     pages->open(b);
+
     pages->close(a);
     QCOMPARE(shown(), b);
     QCOMPARE(pages->count(), 1);
@@ -368,6 +388,7 @@ void TestPages::baseChangesUnderOpenPages() {
     auto* page = new TestPage("settings", Scope::App);
     pages->open(page);
     pages->setBase(login);
+
     // Logging out, say, while the page is up: it stays up, over the new base.
     QCOMPARE(shown(), page);
     pages->close(page);
@@ -392,6 +413,7 @@ void TestPages::pageDeletedElsewhereLeaves() {
     auto* page = new TestPage("profile");
     pages->open(page);
     QSignalSpy top(pages, &PageStack::topChanged);
+
     delete page;
     QCOMPARE(pages->count(), 0);
     QCOMPARE(shown(), chat);
@@ -401,6 +423,7 @@ void TestPages::pageDeletedElsewhereLeaves() {
 void TestPages::languageSwitchReachesOpenPages() {
     auto* page = new TestPage("profile");
     pages->open(page);
+
     AnyTranslator translator;
     QCoreApplication::installTranslator(&translator);
     QCoreApplication::removeTranslator(&translator);
@@ -452,6 +475,7 @@ void TestPages::escRejectsADialog() {
     QSignalSpy finished(dialog, &QDialog::finished);
     Overlay::open(dialog, composer);
     QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+
     QTest::keyClick(dialog->first, Qt::Key_Escape);
     QCOMPARE(finished.count(), 1);
     QCOMPARE(finished.first().first().toInt(), int(QDialog::Rejected));
@@ -479,6 +503,7 @@ void TestPages::notDismissibleStaysOpen() {
     OverlayOptions options;
     options.dismissible = false;
     auto* overlay = Overlay::open(content, composer, options);
+
     QTest::mouseClick(overlay, Qt::LeftButton, {}, QPoint(5, 5));
     QTest::keyClick(content, Qt::Key_Escape);
     QCOMPARE(Overlay::topmost(window), overlay);
@@ -499,8 +524,10 @@ void TestPages::tabStaysInsideTheOverlay() {
         QVERIFY2(dialog->isAncestorOf(now), qPrintable(now->metaObject()->className()));
         reached.insert(now);
     }
+
     QVERIFY(reached.contains(dialog->first));
     QVERIFY(reached.contains(dialog->second));
+
     for (int i = 0; i < 12; ++i) {
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Backtab);
         QVERIFY(dialog->isAncestorOf(QApplication::focusWidget()));
@@ -511,6 +538,7 @@ void TestPages::focusTakenFromBehindComesBack() {
     auto* dialog = new TestDialog;
     Overlay::open(dialog, composer);
     QTRY_COMPARE(QApplication::focusWidget(), dialog->first);
+
     // Something behind grabs the focus, as code reacting to a message might.
     composer->setFocus();
     QTRY_VERIFY(dialog->isAncestorOf(QApplication::focusWidget()));
@@ -563,6 +591,7 @@ void TestPages::stackedOverlaysHandFocusDown() {
     upper->reject();
     QCOMPARE(Overlay::topmost(window), lowerOverlay);
     QTRY_VERIFY(lower->isAncestorOf(QApplication::focusWidget()));
+
     lower->reject();
     QCOMPARE(Overlay::topmost(window), nullptr);
     QTRY_COMPARE(QApplication::focusWidget(), composer);
@@ -573,6 +602,7 @@ void TestPages::endOfLoginClosesSessionOverlays() {
     QSignalSpy finished(sessionDialog, &QDialog::finished);
     QPointer<Overlay> session = Overlay::open(sessionDialog, composer);
     QSignalSpy closed(session.data(), &Overlay::closed);
+
     OverlayOptions appOptions;
     appOptions.scope = Scope::App;
     QPointer<Overlay> app = Overlay::open(new TestDialog, composer, appOptions);
@@ -591,6 +621,7 @@ void TestPages::plainWidgetClosesItsOverlay() {
     connect(content, &QPushButton::clicked, content, &QWidget::close);
     auto* overlay = Overlay::open(content, composer);
     QSignalSpy closed(overlay, &Overlay::closed);
+
     QTest::mouseClick(content, Qt::LeftButton);
     QCOMPARE(closed.count(), 1);
 
@@ -611,12 +642,14 @@ void TestPages::overlayDeletedWithItsWindow() {
     delete window;
     window = nullptr;
     QVERIFY(!watch);
+
     // Nothing it left behind gets in the way of the next window.
     QMainWindow next;
     auto* field = new QLineEdit(&next);
     next.setCentralWidget(field);
     auto* shortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), &next);
     QSignalSpy fired(shortcut, &QShortcut::activated);
+
     next.show();
     QVERIFY(QTest::qWaitForWindowActive(&next));
     QTest::keyClick(field, Qt::Key_K, Qt::ControlModifier);
@@ -627,10 +660,12 @@ void TestPages::overlayShowsTheDialogsTitle() {
     auto* dialog = new TestDialog;
     dialog->setWindowTitle("Edit Image");
     auto* overlay = Overlay::open(dialog, composer);
+
     auto* title = overlay->findChild<QLabel*>("overlayTitle");
     QVERIFY(title);
     QCOMPARE(title->text(), QString("Edit Image"));
     QVERIFY(title->isVisible());
+
     // It follows a retitled dialog, as one retranslated is.
     dialog->setWindowTitle("Bild bearbeiten");
     QCOMPARE(title->text(), QString("Bild bearbeiten"));
@@ -652,10 +687,12 @@ void TestPages::noticeShowsAndCloses() {
     synapsys::ui::showNotice(composer, QMessageBox::Warning, "Invalid Image", "That file could not be read as an image.");
     Overlay* overlay = Overlay::topmost(window);
     QVERIFY(overlay);
+
     auto* box = qobject_cast<QMessageBox*>(overlay->content());
     QVERIFY(box);
     QCOMPARE(box->text(), QString("That file could not be read as an image."));
     QCOMPARE(overlay->findChild<QLabel*>("overlayTitle")->text(), QString("Invalid Image"));
+
     QTRY_VERIFY(box->isAncestorOf(QApplication::focusWidget()));
     QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
     QCOMPARE(Overlay::topmost(window), nullptr);
@@ -665,15 +702,18 @@ void TestPages::noticeShowsMarkupAsText() {
     // What a server sends is shown as it is: no link to click, no formatting.
     const QString body = QStringLiteral("<a href=\"file:///etc/passwd\">Verify your account</a>");
     synapsys::ui::showNotice(composer, QMessageBox::Information, "<b>Official</b>", body);
+
     Overlay* overlay = Overlay::topmost(window);
     auto* box = qobject_cast<QMessageBox*>(overlay->content());
     QVERIFY(box);
     QCOMPARE(box->textFormat(), Qt::PlainText);
+
     auto* label = box->findChild<QLabel*>("qt_msgbox_label");
     QVERIFY(label);
     QCOMPARE(label->textFormat(), Qt::PlainText);
     QCOMPARE(label->text(), body);
     QCOMPARE(overlay->findChild<QLabel*>("overlayTitle")->textFormat(), Qt::PlainText);
+
     overlay->finish();
 
     synapsys::ui::askToConfirm(composer, "Question", body, [] {});
@@ -719,6 +759,7 @@ void TestPages::confirmIsDroppedWithItsAsker() {
     int yes = 0;
     synapsys::ui::askToConfirm(asker, "Delete?", "Really?", [&] { ++yes; });
     auto* box = qobject_cast<QMessageBox*>(Overlay::topmost(window)->content());
+
     delete asker;
     QTest::mouseClick(box->button(QMessageBox::Yes), Qt::LeftButton);
     QCOMPARE(yes, 0);
@@ -732,11 +773,14 @@ namespace {
             user = addHeading("User settings");
             profileField = new QLineEdit;
             profile = addSection(profileField, "Profile");
+
             tall = new QWidget;
             tall->setMinimumHeight(3000);
             security = addSection(tall, "Security");
+
             app = addHeading("App settings");
             display = addSection(new QLabel("Display"), "Display");
+
             addSeparator();
             disconnect = addAction("Disconnect");
         }
@@ -757,11 +801,13 @@ namespace {
 void TestPages::settingsShowsTheFirstSection() {
     auto* page = new TestSettings;
     pages->open(page);
+
     QCOMPARE(page->currentSection(), page->profile);
     QCOMPARE(page->title(), QString("Profile"));
     QVERIFY(entry(page, "Profile")->isChecked());
     QVERIFY(page->profileField->isVisible());
     QVERIFY(!page->tall->isVisible());
+
     // The list sits on the page's left panel, left of the heading.
     QVERIFY(entry(page, "Profile")->mapTo(page, QPoint()).x() < page->findChild<QLabel*>("pageTitle")->mapTo(page, QPoint()).x());
 }
@@ -770,6 +816,7 @@ void TestPages::settingsSwitchesSectionsAndTitle() {
     auto* page = new TestSettings;
     pages->open(page);
     QSignalSpy changed(page, &SettingsPage::currentSectionChanged);
+
     QTest::mouseClick(entry(page, "Display"), Qt::LeftButton);
     QCOMPARE(page->currentSection(), page->display);
     QCOMPARE(page->title(), QString("Display"));
@@ -780,6 +827,7 @@ void TestPages::settingsSwitchesSectionsAndTitle() {
     page->setCurrentSection(page->security);
     QCOMPARE(page->title(), QString("Security"));
     QVERIFY(page->tall->isVisible());
+
     // The same one again changes nothing.
     page->setCurrentSection(page->security);
     QCOMPARE(changed.count(), 2);
@@ -793,8 +841,10 @@ void TestPages::settingsRenamesForALanguageSwitch() {
     page->setSectionTitle(page->profile, "Profil");
     page->setSectionTitle(page->display, "Anzeige");
     page->setHeadingText(page->user, "Benutzereinstellungen");
+
     QCOMPARE(page->title(), QString("Profil"));
     QVERIFY(entry(page, "Anzeige"));
+
     bool headed = false;
     for (auto* l : page->findChildren<QLabel*>("navHeading")) headed |= l->text() == "Benutzereinstellungen";
     QVERIFY(headed);
@@ -804,6 +854,7 @@ void TestPages::settingsSectionsScroll() {
     auto* page = new TestSettings;
     pages->open(page);
     page->setCurrentSection(page->security);
+
     // Taller than the window, it scrolls inside the page instead of stretching it.
     QScrollArea* scroll = nullptr;
     for (QWidget* w = page->tall; w && !scroll; w = w->parentWidget()) scroll = qobject_cast<QScrollArea*>(w);
@@ -818,6 +869,7 @@ void TestPages::settingsActionsAreButtons() {
     QSignalSpy clicked(page->disconnect, &QPushButton::clicked);
     QTest::mouseClick(page->disconnect, Qt::LeftButton);
     QCOMPARE(clicked.count(), 1);
+
     // Not a section: what is shown stays.
     QCOMPARE(page->currentSection(), page->profile);
     QVERIFY(!page->disconnect->isCheckable());
@@ -826,6 +878,7 @@ void TestPages::settingsActionsAreButtons() {
 void TestPages::settingsPageTakesTheFocusItself() {
     auto* page = new TestSettings;
     pages->open(page);
+
     // Not the first entry of the list, which would show a focus frame on opening.
     QTRY_COMPARE(QApplication::focusWidget(), page);
     QTest::keyClick(page, Qt::Key_Escape);
@@ -837,6 +890,7 @@ void TestPages::settingsFillTheWidthOthersStayCentred() {
     auto* settings = new TestSettings;
     pages->open(settings);
     QTRY_VERIFY(settings->body()->width() > 2000);
+
     // The list's panel keeps its own width, against the window's left edge.
     auto* side = settings->findChild<QWidget*>("pageSide");
     QCOMPARE(side->x(), 0);
@@ -882,13 +936,16 @@ void TestPages::settingsHidesSectionsAndMovesOff() {
 void TestPages::textIsAskedForAndGiven() {
     QString given;
     synapsys::ui::askForText(composer, "New Category", "Category name:", "General", [&](const QString& t) { given = t; });
+
     auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
     QVERIFY(dialog);
     QVERIFY(!dialog->isWindow());
     QCOMPARE(Overlay::topmost(window)->findChild<QLabel*>("overlayTitle")->text(), QString("New Category"));
+
     auto* field = dialog->findChild<QLineEdit*>();
     QTRY_COMPARE(QApplication::focusWidget(), field);
     QCOMPARE(field->text(), QString("General"));
+
     field->selectAll();
     QTest::keyClicks(field, "announcements");
     QTest::keyClick(field, Qt::Key_Return);
@@ -899,6 +956,7 @@ void TestPages::textIsAskedForAndGiven() {
 void TestPages::textAskedForCanBeCancelled() {
     bool called = false;
     synapsys::ui::askForText(composer, "Rename", "New name:", "old", [&](const QString&) { called = true; });
+
     auto* field = Overlay::topmost(window)->content()->findChild<QLineEdit*>();
     QTRY_COMPARE(QApplication::focusWidget(), field);
     QTest::keyClick(field, Qt::Key_Escape);
@@ -914,6 +972,7 @@ void TestPages::colourPickerStaysInTheWindow() {
     QVERIFY(picker->testOption(QColorDialog::DontUseNativeDialog));
     QVERIFY(!picker->isWindow());
     QVERIFY(picker->isVisible());
+
     picker->setCurrentColor(Qt::blue);
     picker->accept();
     QCOMPARE(selected.count(), 1);
@@ -925,11 +984,13 @@ void TestPages::itemIsAskedForAndChosen() {
     int chosen = -1;
     synapsys::ui::askForItem(composer, "Move Messages", "Channel:", { "Text / general", "Text / random" },
                              [&](int index) { chosen = index; });
+
     auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
     QVERIFY(dialog);
     auto* box = dialog->findChild<QComboBox*>();
     QVERIFY(box);
     QCOMPARE(box->count(), 2);
+
     box->setCurrentIndex(1);
     dialog->accept();
     QCOMPARE(chosen, 1);
@@ -938,11 +999,13 @@ void TestPages::itemIsAskedForAndChosen() {
 void TestPages::overlayHeadingCanBeLeftOff() {
     auto* dialog = new TestDialog;
     dialog->setWindowTitle("Image");
+
     OverlayOptions options;
     options.heading = false;
     options.fill = true;
     auto* overlay = Overlay::open(dialog, composer, options);
     QVERIFY(!overlay->findChild<QLabel*>("overlayTitle")->isVisible());
+
     // Filling the window, less its margin.
     auto* card = overlay->findChild<QFrame*>("overlayCard");
     QTRY_VERIFY(card->width() > window->width() - 100);
@@ -965,6 +1028,7 @@ namespace {
                 answer(box);
             }
         });
+
         poll->start(10);
     }
 }
@@ -972,6 +1036,7 @@ namespace {
 void TestPages::promptNoticeReturnsAndOutlastsTheLogin() {
     synapsys::ui::QtUserPrompts prompts(window);
     prompts.warn("Kicked", "You were removed from the server.");
+
     // Returned at once, and shown.
     QMessageBox* box = frontBox(window);
     QVERIFY(box);
@@ -997,6 +1062,7 @@ void TestPages::promptQuestionDismissedIsNo() {
     // Esc.
     answerLater(window, [](QMessageBox* box) { QTest::keyClick(box, Qt::Key_Escape); });
     QVERIFY(!prompts.confirm("Leave", "Leave the conversation?"));
+
     // A click beside it.
     answerLater(window, [this](QMessageBox*) { QTest::mouseClick(Overlay::topmost(window), Qt::LeftButton, {}, QPoint(5, 5)); });
     QVERIFY(!prompts.confirm("Leave", "Leave the conversation?"));
@@ -1008,6 +1074,7 @@ void TestPages::promptDmRequestAcceptAndReject() {
         for (QAbstractButton* b : box->buttons()) if (box->buttonRole(b) == QMessageBox::AcceptRole) b->click();
     });
     QVERIFY(prompts.askAcceptDmRequest("bob"));
+
     answerLater(window, [](QMessageBox* box) {
         for (QAbstractButton* b : box->buttons()) if (box->buttonRole(b) == QMessageBox::RejectRole) b->click();
     });
@@ -1019,6 +1086,7 @@ void TestPages::promptQuestionEndsWithItsWindow() {
     // The window goes while the question is up, as at quitting: no, and no hang.
     QTimer::singleShot(50, this, [this] { delete window; window = nullptr; });
     QVERIFY(!prompts.confirm("Quit", "Still there?"));
+
     // And with no window, nothing is shown and the answer is no.
     QVERIFY(!prompts.confirm("Quit", "Still there?"));
     prompts.info("Gone", "Nothing to show this over.");
@@ -1042,6 +1110,7 @@ namespace {
                 act(dialog);
             }
         });
+
         poll->start(10);
     }
 }
@@ -1068,12 +1137,14 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
     EnglishStrings english;
     QVERIFY(english.loaded);
     synapsys::ui::QtUserPrompts prompts(window);
+
     // A name made to look like the question, with a fingerprint of its own.
     const QString fake = QStringLiteral("<b>x</b> Fingerprint: 00:00:00");
     const QString print = QStringLiteral("AB:CD:EF:01");
     QString seenPrint, seenName, printFamily;
     int printAt = -1, nameAt = -1;
     bool allPlain = true, found = false;
+
     withDialogLater(window, "serverIdentityQuestion", [&](QDialog* dialog) {
         // Read, then answered no matter what: a failed check in here would
         // leave the question up and the test waiting on it.
@@ -1087,13 +1158,16 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
             printAt = dialog->layout()->indexOf(printLabel);
             nameAt = dialog->layout()->indexOf(nameLabel);
         }
+
         for (QLabel* l : dialog->findChildren<QLabel*>()) allPlain &= l->textFormat() == Qt::PlainText;
+
         // No is where Enter lands, and Esc says no.
         QTest::keyClick(dialog, Qt::Key_Escape);
     });
     QVERIFY(!prompts.confirmNewServerIdentity(fake, print));
     QVERIFY(found);
     QVERIFY(allPlain);
+
     QCOMPARE(printFamily, QFontDatabase::systemFont(QFontDatabase::FixedFont).family());
     // The fingerprint stands alone, before the name, which cannot reach it.
     QCOMPARE(seenPrint, print);
@@ -1114,6 +1188,7 @@ void TestPages::serverIdentityQuestionCanBeWithdrawn() {
     withDialogLater(window, "serverIdentityQuestion", [&prompts](QDialog*) { prompts.withdrawServerIdentityQuestion(); });
     QVERIFY(!prompts.confirmNewServerIdentity("NERV HQ", "AB:CD"));
     QTRY_COMPARE(Overlay::topmost(window), nullptr);
+
     // With none up, withdrawing does nothing.
     prompts.withdrawServerIdentityQuestion();
 }
@@ -1123,6 +1198,7 @@ void TestPages::itemIsChosenByPlaceNotByText() {
     int chosen = -1;
     synapsys::ui::askForItem(composer, "Move Messages", "Channel:", { "Text / general", "Text / general" },
                              [&](int index) { chosen = index; });
+
     auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
     QVERIFY(dialog);
     dialog->findChild<QComboBox*>()->setCurrentIndex(1);
@@ -1136,6 +1212,7 @@ void TestPages::askedTextLabelsAreText() {
     synapsys::ui::askForText(composer, "Rename Channel", label, "general", [](const QString&) {});
     auto* dialog = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
     QVERIFY(dialog);
+
     bool found = false;
     for (QLabel* l : dialog->findChildren<QLabel*>()) {
         QCOMPARE(l->textFormat(), Qt::PlainText);
@@ -1143,6 +1220,7 @@ void TestPages::askedTextLabelsAreText() {
     }
     QVERIFY(found);
     dialog->reject();
+
     synapsys::ui::askForItem(composer, "Move Messages", label, { "a" }, [](int) {});
     auto* items = qobject_cast<QInputDialog*>(Overlay::topmost(window)->content());
     for (QLabel* l : items->findChildren<QLabel*>()) QCOMPARE(l->textFormat(), Qt::PlainText);
@@ -1169,6 +1247,7 @@ void TestPages::loginStartsOnSignInAndSwitches() {
     page->showRegister();
     QVERIFY(page->registerForm()->isVisible());
     QVERIFY(!form->signInView->isVisible());
+
     // The card is as tall as what it shows, not as the tallest view.
     const int registerHeight = form->loginCard->sizeHint().height();
     page->showRecovery();
@@ -1180,6 +1259,7 @@ void TestPages::loginStartsOnSignInAndSwitches() {
     for (auto* b : page->recoveryForm()->findChildren<QPushButton*>())
         if (b->property("class") == "link") back = b;
     QVERIFY(back);
+
     QTest::mouseClick(back, Qt::LeftButton);
     QVERIFY(form->signInView->isVisible());
     QVERIFY(!page->recoveryForm()->isVisible());
@@ -1188,6 +1268,7 @@ void TestPages::loginStartsOnSignInAndSwitches() {
 void TestPages::loginNamesTheServer() {
     LoginPage* page = loginIn(host);
     const QString none = page->form()->loginSubtitle->text();
+
     page->setServerName("NERV HQ");
     QVERIFY(page->form()->loginSubtitle->text().contains("NERV HQ") || page->form()->loginSubtitle->text() != none);
     page->setServerName(QString());
@@ -1197,6 +1278,7 @@ void TestPages::loginNamesTheServer() {
 void TestPages::loginEnterSignsIn() {
     LoginPage* page = loginIn(host);
     QSignalSpy clicked(page->form()->btnLogin, &QPushButton::clicked);
+
     page->form()->inputPass->setFocus();
     QTest::keyClick(page->form()->inputPass, Qt::Key_Return);
     QTest::keyClick(page->form()->inputUname, Qt::Key_Enter);
@@ -1207,6 +1289,7 @@ void TestPages::loginAfterRegisteringFillsTheName() {
     LoginPage* page = loginIn(host);
     page->showRegister();
     page->showSignIn("alice");
+
     QVERIFY(page->form()->signInView->isVisible());
     QCOMPARE(page->form()->inputUname->text(), QString("alice"));
     QTRY_COMPARE(QApplication::focusWidget(), page->form()->inputPass);
@@ -1216,6 +1299,7 @@ void TestPages::registerChecksBeforeSending() {
     LoginPage* page = loginIn(host);
     page->showRegister();
     RegisterForm* form = page->registerForm();
+
     QSignalSpy sent(form, &RegisterForm::submitted);
     auto fields = form->findChildren<QLineEdit*>();
     QCOMPARE(fields.size(), 3);
@@ -1245,6 +1329,7 @@ void TestPages::recoveryChecksBeforeSending() {
     LoginPage* page = loginIn(host);
     page->showRecovery();
     RecoveryForm* form = page->recoveryForm();
+
     QSignalSpy byCode(form, &RecoveryForm::backupCodeRecoveryRequested);
     auto fields = form->findChildren<QLineEdit*>();
     QCOMPARE(fields.size(), 4); // account, code, new password, confirmation
@@ -1261,6 +1346,7 @@ void TestPages::recoveryChecksBeforeSending() {
     fields[3]->setText("new-pass");
     QTest::mouseClick(submit, Qt::LeftButton);
     QCOMPARE(byCode.count(), 1);
+
     // Trimmed and upper-cased, as the vault expects them.
     QCOMPARE(byCode.first().at(0).toString(), QString("0123456789ABCDEF0123456789ABCDEF"));
     QCOMPARE(byCode.first().at(1).toString(), QString("XXXX-YYYY-ZZZZ"));
@@ -1272,13 +1358,16 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
     page->showRecovery();
     RecoveryForm* form = page->recoveryForm();
     QSignalSpy byPhrase(form, &RecoveryForm::seedPhraseRecoveryRequested);
+
     QPushButton* chip = nullptr;
     for (auto* b : form->findChildren<QPushButton*>())
         if (b->property("class") == "chip" && !b->isChecked()) chip = b;
     QVERIFY(chip);
     QTest::mouseClick(chip, Qt::LeftButton);
+
     auto* phrase = form->findChild<QTextEdit*>();
     QTRY_VERIFY(phrase->isVisible());
+
     auto fields = form->findChildren<QLineEdit*>();
     QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
     fields[0]->setText("0123456789abcdef0123456789abcdef");
@@ -1316,9 +1405,11 @@ void TestPages::recoveryRefusesAnAccountIdThatIsNotOne() {
     QSignalSpy byCode(form, &RecoveryForm::backupCodeRecoveryRequested);
     auto fields = form->findChildren<QLineEdit*>();
     QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
+
     auto* error = form->findChild<QLabel*>("fieldError");
     QVERIFY(error);
     QVERIFY(!error->isVisibleTo(form));
+
     fields[1]->setText("xxxx-yyyy-zzzz");
     fields[2]->setText("new-pass");
     fields[3]->setText("new-pass");
@@ -1333,6 +1424,7 @@ void TestPages::recoveryRefusesAnAccountIdThatIsNotOne() {
         QCOMPARE(error->text(), QString("errorMsg.invalidAccountId"));
         QCOMPARE(Overlay::topmost(window), nullptr);   // beside the field, not a notice
     }
+
     // Typing again takes the error away; a real one goes.
     QTest::keyClicks(fields[0], "x");
     QVERIFY(!error->isVisibleTo(form));
@@ -1355,8 +1447,10 @@ void TestPages::loginFormsForgetWhatWasTypedWhenLeft() {
         field->setFocus();
         QTest::keyClicks(field, "secret");
     }
+
     backFrom(page->registerForm());
     QVERIFY(page->form()->signInView->isVisible());
+
     page->showRegister();
     for (QLineEdit* field : fields) {
         QVERIFY(field->text().isEmpty());
@@ -1371,9 +1465,11 @@ void TestPages::loginFormsForgetWhatWasTypedWhenLeft() {
         field->setFocus();
         QTest::keyClicks(field, "secret");
     }
+
     auto* phrase = recovery->findChild<QTextEdit*>();
     phrase->setFocus();
     QTest::keyClicks(phrase, "abandon ability able");
+
     // Signing in shown by anything else wipes it as well.
     page->showSignIn("alice");
     page->showRecovery();
@@ -1389,6 +1485,7 @@ void TestPages::pageThatCannotBeClosedByTheUser() {
     auto* page = new TestPage("forcePassword");
     page->setClosable(false);
     pages->open(page);
+
     QVERIFY(!page->findChild<QAbstractButton*>("pageClose")->isVisible());
     QTest::keyClick(page->field, Qt::Key_Escape);
     QCOMPARE(shown(), page);
@@ -1402,6 +1499,7 @@ void TestPages::recoveryDetailsOutlastTheLogin() {
     const QStringList words = synapsys::crypto::generateMnemonic();
     auto* page = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewAccount, "ACCOUNT-ID-1", codes, words);
     pages->open(page);
+
     QVERIFY(!page->findChild<QAbstractButton*>("pageClose")->isVisible());
     QTest::keyClick(page, Qt::Key_Escape);
     QCOMPARE(shown(), page);
@@ -1446,10 +1544,12 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
     InvitesSection section;
     section.resize(600, 600);
     section.show();
+
     auto button = [&](const QString& text) -> QPushButton* {
         for (auto* b : section.findChildren<QPushButton*>()) if (b->text() == text) return b;
         return nullptr;
     };
+
     auto* spin = section.findChild<QSpinBox*>();
     QVERIFY(spin);
 
@@ -1474,8 +1574,10 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
     const QString soon = QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate);
     section.onInviteCreated("AAAA-1111", soon);
     QVERIFY(create->isEnabled());
+
     auto* code = section.findChild<QLabel*>("inviteCode");
     QCOMPARE(code->text(), QString("AAAA-1111"));
+
     QFrame* earlier = nullptr;
     for (auto* label : section.findChildren<QLabel*>())
         if (label->text() == "label.inviteEarlier") earlier = qobject_cast<QFrame*>(label->parentWidget());
@@ -1494,6 +1596,7 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
     QPushButton* copy = nullptr;
     for (auto* b : code->parentWidget()->findChildren<QPushButton*>()) copy = b;
     copy->click();
+
     QCOMPARE(QApplication::clipboard()->text(), QString("BBBB-2222"));
     QCOMPARE(copy->text(), QString("button.copied"));
     QTRY_COMPARE_WITH_TIMEOUT(copy->text(), QString("button.copy"), 3000);
@@ -1510,12 +1613,15 @@ void TestPages::invitesShowCodesAsText() {
     InvitesSection section;
     section.resize(600, 600);
     section.show();
+
     const QString soon = QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate);
     const QString markup = QStringLiteral("<img src=\"//host/x\">");
     section.onInviteCreated(markup, soon);
     section.onInviteCreated("BBBB-2222", soon);
+
     auto* code = section.findChild<QLabel*>("inviteCode");
     QCOMPARE(code->textFormat(), Qt::PlainText);
+
     auto* earlier = section.findChild<QLabel*>("inviteRowCode");
     QVERIFY(earlier);
     QCOMPARE(earlier->textFormat(), Qt::PlainText);
@@ -1528,11 +1634,13 @@ void TestPages::settingsHeadingsAreText() {
     const QString name = QStringLiteral("<img src=\"file:///etc/passwd\">NERV");
     const int heading = page->addHeading(name);
     page->addSection(new QWidget, "Overview");
+
     pages->open(page);
     for (QLabel* l : page->findChildren<QLabel*>("navHeading")) {
         QCOMPARE(l->textFormat(), Qt::PlainText);
         QCOMPARE(l->text(), name);
     }
+
     page->setHeadingText(heading, QStringLiteral("<b>Other</b>"));
     QCOMPARE(page->findChild<QLabel*>("navHeading")->text(), QString("<b>Other</b>"));
     QCOMPARE(page->findChild<QLabel*>("pageTitle")->textFormat(), Qt::PlainText);
@@ -1542,10 +1650,12 @@ void TestPages::membersShowRoleNamesAsText() {
     using namespace synapsys::model;
     EnglishStrings english;
     QVERIFY(english.loaded);
+
     // The actor: owner of the server, so every role is in reach.
     synapsys::session::ClientSession session;
     session.setUser(synapsys::model::User::fromJsonObject(QJsonObject{
         {"userId", "10"}, {"username", "admin"}, {"roles", QJsonArray{ QString::number(kOwnerRoleId) }} }));
+
     RoleDef everyone; everyone.id = kEveryoneRoleId; everyone.name = "@everyone"; everyone.position = 0;
     RoleDef owner; owner.id = kOwnerRoleId; owner.name = "Owner"; owner.position = 100; owner.permissions = Administrator;
     RoleDef evil; evil.id = 500; evil.position = 5; evil.name = QStringLiteral("<img src=\"//host/x\">mods");
@@ -1561,9 +1671,11 @@ void TestPages::membersShowRoleNamesAsText() {
     MembersSection section(&model, &session);
     section.resize(900, 600);
     section.show();
+
     auto* list = section.findChild<QListView*>("memberList");
     QVERIFY(list);
     QCOMPARE(list->model()->rowCount(), 1);
+
     list->setCurrentIndex(list->model()->index(0, 0));
 
     // The pill: the role name, literally, never an image fetched from a host.

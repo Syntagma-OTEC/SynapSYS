@@ -50,6 +50,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
 bool ServerSettingsPage::updatePermissions() {
     // The same permissions the server checks for what each section sends.
     const bool in = session_ && session_->isAuthenticated();
+
     setSectionVisible(channelsSection_, in && (session_->can(ManageChannels) || session_->can(ManagePermissions)));
     setSectionVisible(rolesSection_, in && session_->can(ManageRoles));
     setSectionVisible(membersSection_, in && (session_->can(KickMembers) || session_->can(BanMembers)
@@ -77,11 +78,13 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::Limits:   index = limitsSection_;   break;
         case Section::Expressions: index = expressionsSection_; break;
     }
+
     if (index >= 0 && isSectionVisible(index)) setCurrentSection(index);
 }
 
 bool ServerSettingsPage::canClose() {
     if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges())) return true;
+
     synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {
         leaveConfirmed_ = true;
         requestClose();

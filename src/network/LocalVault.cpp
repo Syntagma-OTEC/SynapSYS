@@ -42,6 +42,7 @@ namespace {
 LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret,
                                         const QString& serverTag) {
     if (!isAccountId(accountId)) throw std::invalid_argument("LocalVault: account id is not shaped like one");
+
     Unlocked result;
     const QString path = vaultPathFor(accountId);
 
@@ -130,6 +131,7 @@ void LocalVault::setBackupCodeWraps(const QString& accountId,
         if (v.toObject()["type"].toString() != QLatin1String(kWrapBackup))
             kept.push_back(v);
     }
+
     for (const QString& code : codes) {
         const QString secret = backupCodeSecret(code);
         if (secret.isEmpty()) continue;
@@ -163,6 +165,7 @@ void LocalVault::recoverWithBackupCode(const QString& accountId,
     const QString secret = backupCodeSecret(code);
     if (secret.isEmpty())
         throw std::runtime_error("That is not a backup code");
+
     int usedIndex = -1;
     QByteArray masterKey = openWrapOfType(vault, kWrapBackup, secret, &usedIndex);
     if (masterKey.size() != crypto_secretbox_KEYBYTES)
@@ -183,11 +186,14 @@ int LocalVault::purge(const QString& accountId) {
     // The id comes from the server. One that is not shaped like an id
     // names nothing here, and nothing is removed for it.
     if (!isAccountId(accountId)) return 0;
+
     int removed = 0;
     for (const QString& f : storeFilesFor(accountId)) {
         if (QFile::remove(f)) ++removed;
     }
+
     if (QFile::remove(vaultPathFor(accountId))) ++removed;
+
     // Kept apart in folders of their own, and as unreadable without the
     // master key as the rest: DM images, whose keys were in the history,
     // and GIF favourites, sealed under the key itself.
@@ -195,6 +201,7 @@ int LocalVault::purge(const QString& accountId) {
         QDir dir(accountFolder(sub, accountId));
         if (insideDataDir(dir) && dir.exists() && dir.removeRecursively()) ++removed;
     }
+
     return removed;
 }
 
@@ -211,7 +218,9 @@ int LocalVault::setAside(const QString& accountId) {
     // still find it.
     const QString suffix = QStringLiteral(".unreadable-")
                          + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
+
     if (!isAccountId(accountId)) return 0;
+
     int moved = 0;
     QStringList files = storeFilesFor(accountId);
     files << vaultPathFor(accountId);
@@ -220,12 +229,14 @@ int LocalVault::setAside(const QString& accountId) {
         if (QFile::rename(f, f + suffix)) ++moved;
         else qWarning() << "LocalVault: could not set aside" << f;
     }
+
     for (const QString& sub : { QStringLiteral("attachments/dm"), QStringLiteral("gifs") }) {
         const QString dir = accountFolder(sub, accountId);
         if (!insideDataDir(QDir(dir)) || !QDir(dir).exists()) continue;
         if (QDir().rename(dir, dir + suffix)) ++moved;
         else qWarning() << "LocalVault: could not set aside" << dir;
     }
+
     return moved;
 }
 
@@ -235,6 +246,7 @@ bool LocalVault::exists(const QString& accountId) {
 
 QString LocalVault::serverTag(const QByteArray& serverIdentityKey) {
     if (serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES) return {};
+
     static const QByteArray tag("synapsys-vault-server-v1", 25);   // with its terminating zero
     unsigned char out[16];
     crypto_generichash_state state;
@@ -248,6 +260,7 @@ QString LocalVault::serverTag(const QByteArray& serverIdentityKey) {
 
 QString LocalVault::boundServer(const QString& accountId) {
     if (!isAccountId(accountId) || !exists(accountId)) return {};
+
     static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
     const QString tag = readJson(vaultPathFor(accountId)).value("server").toString();
     return shape.match(tag).hasMatch() ? tag : QString();
@@ -423,9 +436,11 @@ QByteArray LocalVault::openWrapOfType(const QJsonObject& vault, const char* type
             if (indexOut) *indexOut = i;
             return masterKey;
         }
+
         if (!masterKey.isEmpty())
             sodium_memzero(masterKey.data(), static_cast<size_t>(masterKey.size()));
     }
+
     return QByteArray();
 }
 
@@ -439,6 +454,7 @@ void LocalVault::replacePasswordWrap(QJsonObject& vault, const QByteArray& maste
         if (v.toObject()["type"].toString() != QLatin1String(kWrapPassword))
             kept.push_back(v);
     }
+
     kept.push_back(makeWrap(masterKey, newSecret, kWrapPassword));
 
     vault["version"] = kVaultVersion;

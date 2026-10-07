@@ -95,6 +95,7 @@ public:
     explicit MediaPictureStage(QWidget* parent) : QWidget(parent) {
         setMinimumHeight(120);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+
         QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {
             if (id == picture_.id) update();
         });
@@ -132,6 +133,7 @@ protected:
                 drawn = true;
             }
         }
+
         if (!drawn && !playMark_) {
             const int glyph = 40;
             p.drawPixmap(QRect((width() - glyph) / 2, (height() - glyph) / 2, glyph, glyph),
@@ -149,6 +151,7 @@ protected:
                 p.setBrush(shade);
                 p.drawEllipse(circle);
             }
+
             const int glyph = 56;
             p.drawPixmap(QRect((width() - glyph) / 2 + 3, (height() - glyph) / 2, glyph, glyph),
                          UiMessageDelegate::tintedIcon(kPlayIcon, glyph, themed(drawn ? "text-bright" : "text-faint")));
@@ -230,6 +233,7 @@ public:
         small.setPixelSize(11);
         const QFontMetrics sm(small);
         painter->setFont(small);
+
         if (item->kind == MediaView::Kind::Video && item->video.durationMs > 0) {
             const QString length = FileGlyph::durationText(item->video.durationMs);
             const QRect badge(tile.right() - sm.horizontalAdvance(length) - 14, tile.top() + 6, sm.horizontalAdvance(length) + 8, sm.height() + 2);
@@ -241,6 +245,7 @@ public:
             painter->setPen(themed("text-bright"));
             painter->drawText(badge, Qt::AlignCenter, length);
         }
+
         if (item->kind == MediaView::Kind::Link && drawn) {
             const QRect badge(tile.right() - 26, tile.top() + 6, 20, 20);
             QColor shade = themed("bg-base");
@@ -294,6 +299,7 @@ public:
         setMovement(QListView::Static);
         setUniformItemSizes(true);
         setSpacing(0);
+
         if (strip) {
             setViewMode(QListView::ListMode);
             setFlow(QListView::LeftToRight);
@@ -308,6 +314,7 @@ public:
             setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
         }
+
         QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, viewport(), qOverload<>(&QWidget::update));
     }
 
@@ -329,6 +336,7 @@ public:
             cell_ = QSize(width, int((width - kTileGap) * 0.75) + kTileGap);
             setGridSize(cell_);
         }
+
         for (int i = 0; i < count(); ++i) item(i)->setSizeHint(cell_);
     }
 
@@ -395,9 +403,11 @@ protected:
             p.setPen(QPen(chip.mine ? themed("accent") : themed(over ? "border-hover" : "border"), 1));
             p.setBrush(fill);
             p.drawRoundedRect(edge, kChipHeight / 2.0, kChipHeight / 2.0);
+
             const qreal middle = QRectF(chip.rect).center().y();
             UiMessageDelegate::paintReactionEmoji(&p, QRect(chip.rect.left() + 8, qRound(middle - kChipEmoji / 2.0), kChipEmoji, kChipEmoji),
                                                   chip.key, ratio);
+
             p.setFont(count);
             p.setPen(themed(chip.mine ? "text-bright" : "text-primary"));
             p.drawText(QPointF(chip.rect.left() + 8 + kChipEmoji + 5, middle + QFontMetricsF(count).capHeight() / 2),
@@ -455,11 +465,13 @@ private:
             chip.key = r.key;
             chip.count = int(r.users.size());
             chip.mine = me_ != 0 && r.users.contains(me_);
+
             const int width = 8 + kChipEmoji + 5 + fm.horizontalAdvance(QString::number(chip.count)) + 9;
             chip.rect = QRect(x, 1, width, kChipHeight);
             chips_.append(chip);
             x += width + 6;
         }
+
         if (canReact_) {
             Chip add;
             add.rect = QRect(x, 1, 34, kChipHeight);
@@ -479,6 +491,7 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(12, 12, 12, 12);
 
@@ -502,6 +515,7 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     auto* tabRow = new QHBoxLayout(tabs);
     tabRow->setContentsMargins(3, 3, 3, 3);
     tabRow->setSpacing(2);
+
     filters_ = new QButtonGroup(this);
     filters_->setExclusive(true);
     const char* names[] = { "tab.mediaAll", "tab.mediaPictures", "tab.mediaVideos", "tab.mediaLinks" };
@@ -513,9 +527,11 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
         filters_->addButton(tab, i);
         tabRow->addWidget(tab);
     }
+
     filters_->button(0)->setChecked(true);
     head->addWidget(tabs);
     head->addStretch(1);
+
     status_ = plainLabel(QString(), "mediaStatus", gallery_);
     status_->hide();
     head->addWidget(status_);
@@ -526,6 +542,7 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     grid_ = new MediaTileList(false, galleryBody_);
     grid_->setItemDelegate(new MediaTileDelegate(lookup, nullptr, kTileGap, grid_));
     galleryBody_->addWidget(grid_);
+
     message_ = plainLabel(QString(), "mediaMessage", galleryBody_);
     message_->setAlignment(Qt::AlignCenter);
     message_->setWordWrap(true);
@@ -543,6 +560,7 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     auto* bar = new QHBoxLayout;
     bar->setSpacing(10);
     auto* back = outlinedButton(text("button.mediaGallery"), kBackIcon, viewer_);
+
     auto* words = new QVBoxLayout;
     words->setSpacing(0);
     title_ = plainLabel(QString(), "mediaTitle", viewer_);
@@ -550,12 +568,14 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     for (QLabel* l : { title_, meta_ }) l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     words->addWidget(title_);
     words->addWidget(meta_);
+
     menu_ = new QPushButton(viewer_);
     menu_->setObjectName(QStringLiteral("mediaMenu"));
     menu_->setCursor(Qt::PointingHandCursor);
     menu_->setToolTip(text("tooltip.mediaMenu"));
     menu_->setIcon(QIcon(UiMessageDelegate::tintedIcon(kMoreIcon, 16, themed("text-muted"))));
     menu_->setIconSize(QSize(16, 16));
+
     popOut_ = outlinedButton(text("button.mediaPopOut"), kExternalIcon, viewer_);
     bar->addWidget(back);
     bar->addLayout(words, 1);
@@ -597,8 +617,10 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     auto* poppedColumn = new QVBoxLayout(poppedPage_);
     poppedColumn->setAlignment(Qt::AlignCenter);
     poppedColumn->setSpacing(10);
+
     auto* poppedWords = plainLabel(text("label.mediaPoppedOut"), "mediaMessage", poppedPage_);
     poppedWords->setAlignment(Qt::AlignCenter);
+
     auto* bringBack = outlinedButton(text("button.mediaBringBack"), QString(), poppedPage_);
     poppedColumn->addWidget(poppedWords);
     poppedColumn->addWidget(bringBack, 0, Qt::AlignHCenter);
@@ -610,6 +632,7 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     auto* linkColumn = new QVBoxLayout(linkCard_);
     linkColumn->setContentsMargins(16, 16, 16, 16);
     linkColumn->setSpacing(8);
+
     linkPicture_ = new MediaPictureStage(linkCard_);
     linkSite_ = plainLabel(QString(), "mediaMeta", linkCard_);
     linkTitle_ = plainLabel(QString(), "mediaLinkTitle", linkCard_);
@@ -618,6 +641,7 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     auto* openLink = new QPushButton(text("button.mediaOpenLink"), linkCard_);
     openLink->setCursor(Qt::PointingHandCursor);
     openLink->setIcon(QIcon(UiMessageDelegate::tintedIcon(kExternalIcon, 15, Qt::white)));
+
     // Its picture taking the room; without one, its words in the middle.
     linkColumn->addStretch(1);
     linkColumn->addWidget(linkPicture_, 6);
@@ -652,9 +676,11 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     });
     connect(grid_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { emit itemActivated(item->data(kIdRole).toString()); });
     connect(strip_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { emit itemActivated(item->data(kIdRole).toString()); });
+
     connect(back, &QPushButton::clicked, this, &MediaView::backRequested);
     connect(popOut_, &QPushButton::clicked, this, &MediaView::popOut);
     connect(bringBack, &QPushButton::clicked, this, &MediaView::bringBack);
+
     connect(menu_, &QPushButton::clicked, this, [this] {
         if (!open_.isEmpty()) emit menuRequested(open_, menu_->mapToGlobal(QPoint(0, menu_->height())));
     });
@@ -662,6 +688,7 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
         const Item* item = itemById(open_);
         if (item && !item->link.url.isEmpty()) emit linkOpenRequested(item->link.url, item->link.title);
     });
+
     linkPicture_->onClick = [openLink] { openLink->click(); };
     connect(comments_, &QPushButton::clicked, this, [this] { if (!open_.isEmpty()) emit commentsRequested(open_); });
     reactions_->onToggle = [this](const QString& key, bool on) { if (!open_.isEmpty()) emit reactionToggled(open_, key, on); };
@@ -699,6 +726,7 @@ void MediaView::setItems(const QVector<Item>& items, bool more) {
         }
         list->relayout();
     }
+
     grid_->verticalScrollBar()->setValue(scrolled);
     strip_->horizontalScrollBar()->setValue(across);
 
@@ -844,6 +872,7 @@ void MediaView::bringBack() {
         showOpen();
         return;
     }
+
     dropPlayer();
     player_ = coming;
     coming->setParent(playerPage_);
