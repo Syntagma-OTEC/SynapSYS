@@ -55,7 +55,9 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     const model::Message opened = messageController_->decryptForDisplay(message);
     // A post mentions whoever its body does: an announcement's, a forum post's.
     plaintext = message.kind() == synapsys::model::posts::kPost || message.kind() == synapsys::model::forum::kForum
-              ? synapsys::utils::cards::postOf(opened).body : opened.content();
+              ? synapsys::utils::cards::postOf(opened).body
+              : message.kind() == synapsys::model::media::kMedia ? synapsys::utils::cards::mediaOf(opened).title
+              : opened.content();
     if (MessageMarkup::replyPing(plaintext) == me) return Reason::Reply;
     if (MessageMarkup::mentions(plaintext, me))    return Reason::Mention;
 

@@ -89,18 +89,36 @@ void ReactionController::send(const QString& messageId, const QString& key, bool
 
 void ReactionController::openPicker(const QModelIndex& index, const QRect& anchor) {
     if (!index.isValid()) return;
+
+    // Kept as a persistent index: the list may change while the picker is open.
+    const QPersistentModelIndex message(index);
+    pick(anchor, [this, message](const QString& key) {
+        if (message.isValid()) toggle(message, key);
+    });
+}
+
+void ReactionController::sendToChannel(const QString& messageId, const QString& key, bool on) {
+    if (messageId.isEmpty() || !ex::isReactionKey(key) || !socketManager_->isConnected()) return;
+    socketManager_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
+        {"messageId", messageId}, {"key", key}, {"on", on} }).toJson(QJsonDocument::Compact));
+}
+
+void ReactionController::pick(const QRect& anchor, std::function<void(const QString&)> chosen) {
     if (!picker_) {
         picker_ = new EmojiPicker(window_);
         picker_->setWindowFlags(Qt::Popup);
         uiController_->followServerIdentity(picker_);
-        auto chosen = [this](const QString& key) {
+        auto picked = [this](const QString& key) {
             picker_->hide();
-            if (pickingFor_.isValid()) toggle(pickingFor_, key);
+            // Taken first: what it calls may open the picker again.
+            const auto then = std::move(chosen_);
+            chosen_ = nullptr;
+            if (then) then(key);
         };
-        connect(picker_, &EmojiPicker::emojiSelected, this, chosen);
-        connect(picker_, &EmojiPicker::customEmojiSelected, this, [chosen](quint64 id) { chosen(ex::customReactionKey(id)); });
+        connect(picker_, &EmojiPicker::emojiSelected, this, picked);
+        connect(picker_, &EmojiPicker::customEmojiSelected, this, [picked](quint64 id) { picked(ex::customReactionKey(id)); });
     }
-    pickingFor_ = index;
+    chosen_ = std::move(chosen);
     picker_->adjustSize();
     // Above where it was asked from, flush with its left edge; kept on the screen.
     QPoint at(anchor.left(), anchor.top() - picker_->height() - 4);

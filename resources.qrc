@@ -35,6 +35,11 @@
         <file>assets/pin.svg</file>
         <file>assets/search.svg</file>
         <file>assets/thread.svg</file>
+        <file>assets/media/play.svg</file>
+        <file>assets/media/external.svg</file>
+        <file>assets/media/back.svg</file>
+        <file>assets/media/picture.svg</file>
+        <file>assets/media/fullscreen.svg</file>
         <file>assets/docs-tools/bold.svg</file>
         <file>assets/docs-tools/italic.svg</file>
         <file>assets/docs-tools/heading.svg</file>

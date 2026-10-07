@@ -210,10 +210,13 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
         return *markupCache_.insert(key, m);
     }
     // A forum post's body is a message's markup: pictures, files and all, under its title.
-    const QString source = msg.kind() == synapsys::model::forum::kForum ? synapsys::utils::cards::postOf(msg).body : msg.content();
+    // A media item's is what it shows, under its title, which stands for its words.
+    const bool item = msg.kind() == synapsys::model::media::kMedia;
+    const QString source = msg.kind() == synapsys::model::forum::kForum ? synapsys::utils::cards::postOf(msg).body
+                         : item ? synapsys::utils::cards::mediaOf(msg).body : msg.content();
     m.replyRef = MessageMarkup::replyRef(source);
     m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(source) == ownUserId_;
-    m.body = MessageMarkup::body(source);
+    m.body = item ? synapsys::utils::cards::mediaOf(msg).title : MessageMarkup::body(source);
     m.attachments = MessageMarkup::attachments(source);
     // The preview's picture is drawn in its card, not among the images.
     m.preview = MessageMarkup::linkPreview(source);

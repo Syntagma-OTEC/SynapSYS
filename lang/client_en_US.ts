@@ -2437,6 +2437,14 @@ Open it in your mail app?</translation>
             <source>label.markedSolution</source>
             <translation>MARKED AS THE SOLUTION</translation>
         </message>
+        <message>
+            <source>tooltip.startThread</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>tooltip.openThread</source>
+            <translation>Open thread</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3957,6 +3965,10 @@ Open it in your mail app?</translation>
             <source>audit.detail.listShape</source>
             <translation>%1 columns, %2 labels</translation>
         </message>
+        <message>
+            <source>audit.type.media</source>
+            <translation>Media</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4601,6 +4613,14 @@ Open it in your mail app?</translation>
             <source>label.typeListDescription</source>
             <translation>Boards and checklists for tracking work</translation>
         </message>
+        <message>
+            <source>label.typeMedia</source>
+            <translation>Media</translation>
+        </message>
+        <message>
+            <source>label.typeMediaDescription</source>
+            <translation>Pictures, videos and links in a gallery</translation>
+        </message>
     </context>
     <context>
         <name>ThreadPanel</name>
@@ -4720,6 +4740,18 @@ Open it in your mail app?</translation>
         <message>
             <source>label.forumSummary</source>
             <translation>Forum post: %1</translation>
+        </message>
+        <message>
+            <source>label.pictureSummary</source>
+            <translation>Picture: %1</translation>
+        </message>
+        <message>
+            <source>label.videoSummary</source>
+            <translation>Video: %1</translation>
+        </message>
+        <message>
+            <source>label.linkSummary</source>
+            <translation>Link: %1</translation>
         </message>
     </context>
     <context>
@@ -6032,6 +6064,10 @@ Open it in your mail app?</translation>
             <source>tooltip.listCloseItem</source>
             <translation>Close the item</translation>
         </message>
+        <message>
+            <source>button.listCommentOne</source>
+            <translation>1 comment</translation>
+        </message>
     </context>
     <context>
         <name>ListDialogs</name>
@@ -6337,6 +6373,218 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.listFailed.title</source>
             <translation>List</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaView</name>
+        <message>
+            <source>tab.mediaAll</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>tab.mediaPictures</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>tab.mediaVideos</source>
+            <translation>Videos</translation>
+        </message>
+        <message>
+            <source>tab.mediaLinks</source>
+            <translation>Links</translation>
+        </message>
+        <message>
+            <source>button.mediaGallery</source>
+            <translation>Gallery</translation>
+        </message>
+        <message>
+            <source>button.mediaPopOut</source>
+            <translation>Pop out</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaMenu</source>
+            <translation>More</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPlay</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>label.mediaPoppedOut</source>
+            <translation>Playing in its own window.</translation>
+        </message>
+        <message>
+            <source>button.mediaBringBack</source>
+            <translation>Bring it back</translation>
+        </message>
+        <message>
+            <source>button.mediaOpenLink</source>
+            <translation>Open in browser</translation>
+        </message>
+        <message>
+            <source>button.mediaComments</source>
+            <translation>%1 comments</translation>
+        </message>
+        <message>
+            <source>button.mediaComment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>button.mediaCommentOne</source>
+            <translation>1 comment</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaDialogs</name>
+        <message>
+            <source>dialog.mediaUpload.title</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>label.mediaUploadTitles</source>
+            <translation>Titles</translation>
+        </message>
+        <message>
+            <source>placeholder.mediaTitle</source>
+            <translation>A title</translation>
+        </message>
+        <message>
+            <source>button.mediaRemoveFile</source>
+            <translation>Leave out</translation>
+        </message>
+        <message>
+            <source>button.mediaUpload</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>button.mediaUploadCount</source>
+            <translation>Upload %1</translation>
+        </message>
+        <message>
+            <source>dialog.mediaLink.title</source>
+            <translation>Add link</translation>
+        </message>
+        <message>
+            <source>label.mediaLink</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>label.mediaLinkTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.mediaLinkTitle</source>
+            <translation>The page&apos;s own title</translation>
+        </message>
+        <message>
+            <source>label.mediaLinkHint</source>
+            <translation>Its preview is fetched once, by you, now. Those who see it never contact the site until they open it.</translation>
+        </message>
+        <message>
+            <source>button.mediaAddLink</source>
+            <translation>Add link</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaController</name>
+        <message>
+            <source>button.mediaUpload</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>button.mediaAddLink</source>
+            <translation>Add link</translation>
+        </message>
+        <message>
+            <source>label.mediaLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.mediaEmpty</source>
+            <translation>Nothing here yet. Upload pictures and videos, or add links.</translation>
+        </message>
+        <message>
+            <source>label.mediaEmptyFilter</source>
+            <translation>Nothing of this kind yet.</translation>
+        </message>
+        <message>
+            <source>label.mediaUntitled</source>
+            <translation>Untitled</translation>
+        </message>
+        <message>
+            <source>label.mediaUploadedBy</source>
+            <translation>uploaded by %1</translation>
+        </message>
+        <message>
+            <source>label.mediaAddedBy</source>
+            <translation>added by %1</translation>
+        </message>
+        <message>
+            <source>action.mediaRename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>dialog.mediaRename.title</source>
+            <translation>Rename item</translation>
+        </message>
+        <message>
+            <source>label.mediaTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>action.mediaDelete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>dialog.mediaDelete.title</source>
+            <translation>Delete this item?</translation>
+        </message>
+        <message>
+            <source>label.mediaDeleteBody</source>
+            <translation>It goes from the gallery for everyone, with its comments.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFailed.title</source>
+            <translation>Could not add to the gallery</translation>
+        </message>
+        <message>
+            <source>dialog.mediaPick.title</source>
+            <translation>Upload pictures and videos</translation>
+        </message>
+        <message>
+            <source>dialog.mediaPick.filter</source>
+            <translation>Pictures and videos</translation>
+        </message>
+        <message>
+            <source>label.mediaNotMedia</source>
+            <translation>%1 is not a picture or a video the gallery can show.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaBusy.title</source>
+            <translation>One moment</translation>
+        </message>
+        <message>
+            <source>label.mediaLinkBusy</source>
+            <translation>A link is still being added.</translation>
+        </message>
+        <message>
+            <source>label.mediaUploading</source>
+            <translation>Uploading %1 of %2…</translation>
+        </message>
+        <message>
+            <source>label.mediaAddingLink</source>
+            <translation>Adding the link…</translation>
+        </message>
+    </context>
+    <context>
+        <name>InlineVideo</name>
+        <message>
+            <source>tooltip.videoPopOut</source>
+            <translation>Pop out</translation>
+        </message>
+        <message>
+            <source>tooltip.videoClose</source>
+            <translation>Stop and close</translation>
         </message>
     </context>
 </TS>

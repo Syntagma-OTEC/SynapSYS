@@ -129,6 +129,14 @@ namespace synapsys::controller {
         void commentOn(const QModelIndex& index);
 
         /**
+         * @brief Opens a message's comments by its id: its thread, or one started now, named @p title.
+         * @param messageId The message, in the open channel.
+         * @param threadId Its thread; empty if it has none yet.
+         * @param title What a new thread is called.
+         */
+        void commentOnMessage(const QString& messageId, const QString& threadId, const QString& title);
+
+        /**
          * @brief Opens a forum post's replies in the middle, with the post at their top.
          * @param thread Its thread.
          * @param post Its message, as the server sent it.

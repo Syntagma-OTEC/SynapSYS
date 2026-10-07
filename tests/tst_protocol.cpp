@@ -2611,6 +2611,146 @@ private slots:
         QCOMPARE(server_.mongoCount("list_settings", QStringLiteral("{_id: NumberLong('%1')}").arg(roadmap)), 0);
     }
 
+    void mediaItemsFillAGalleryByKindAndTakeTheirCommentsWithThem() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Showcase"}, {"client_id", "temp-mc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "showcase"}, {"client_id", "temp-mm"}, {"category_id", "temp-mc"},
+                                {"channel_type", "media"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chat"}, {"client_id", "temp-mt"}, {"category_id", "temp-mc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-mc").toString(), showcase = ids.value("temp-mm").toString(),
+                      chat = ids.value("temp-mt").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, showcase);
+        auto seal = [key](const QString& title) {
+            return QString::fromStdString(NCCrypt(key).msgEncrypt(QStringLiteral("{\"title\":\"%1\",\"body\":\"\"}").arg(title).toStdString()));
+        };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // An item, by anyone who may post: what it is in clear, as many files as its kind carries.
+        auto post = [&](ProtocolClient& c, const QString& channel, const QString& kind, const QStringList& files, Frame* answer) {
+            QJsonObject request{ {"content", seal(kind)}, {"channelId", channel}, {"kind", "media"},
+                                 {"attachments", QJsonArray::fromStringList(files)} };
+            if (!kind.isEmpty()) request["media"] = kind;
+            c.send(MAGIC_CHAT_SEND, request);
+            return c.await(MAGIC_ERROR, answer, 1500);
+        };
+        QString error;
+        auto upload = [&](const QByteArray& bytes) {
+            const QString id = uploadBlob(a, bytes, QString(), &error);
+            return id;
+        };
+
+        QVERIFY(post(a, showcase, QString(), {}, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QVERIFY(post(a, showcase, QStringLiteral("picture"), {}, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
+        const QString loose = upload(QByteArray(900, 'x'));
+        QVERIFY2(!loose.isEmpty(), qPrintable(error));
+        QVERIFY(post(a, chat, QStringLiteral("picture"), { loose }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_CHAT_SEND, { {"content", seal("plain")}, {"channelId", showcase} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // A picture, a video with its poster, and a link; each reaching whoever sees the channel.
+        QVERIFY(!post(a, showcase, QStringLiteral("picture"), { loose }, &f));
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QJsonObject message = f.payload.value("message").toObject();
+        QCOMPARE(message.value("kind").toString(), QStringLiteral("media"));
+        QCOMPARE(message.value("target").toString(), QStringLiteral("picture"));
+        const QString picture = message.value("id").toString();
+        QByteArray fetched = fetchBlob(b, loose, &error);
+        QVERIFY2(fetched == QByteArray(900, 'x'), qPrintable(error));
+
+        const QString video = upload(QByteArray(700, 'v'));
+        const QString poster = upload(QByteArray(300, 'p'));
+        QVERIFY(!video.isEmpty() && !poster.isEmpty());
+        QVERIFY(post(a, showcase, QStringLiteral("video"), { video, poster, upload(QByteArray(10, 'z')) }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
+        QVERIFY(!post(a, showcase, QStringLiteral("video"), { video, poster }, &f));
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QVERIFY(!post(a, showcase, QStringLiteral("link"), {}, &f));
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString link = f.payload.value("message").toObject().value("id").toString();
+
+        // The gallery: newest first, all of it or one kind, a page from an item on.
+        auto gallery = [&](const QJsonObject& request, QStringList* kinds) {
+            b.send(MAGIC_MEDIA_LIST, request);
+            if (!b.await(MAGIC_MEDIA_LIST_RESPONSE, &f)) return false;
+            kinds->clear();
+            for (const QJsonValue& v : f.payload.value("items").toArray()) kinds->append(v.toObject().value("target").toString());
+            return true;
+        };
+        QStringList kinds;
+        QVERIFY(gallery({ {"channelId", showcase}, {"filter", "all"} }, &kinds));
+        QCOMPARE(kinds, QStringList({ "link", "video", "picture" }));
+        QCOMPARE(f.payload.value("more").toBool(), false);
+        QVERIFY(gallery({ {"channelId", showcase}, {"filter", "video"} }, &kinds));
+        QCOMPARE(kinds, QStringList({ "video" }));
+        QVERIFY(gallery({ {"channelId", showcase}, {"filter", "all"}, {"before", link} }, &kinds));
+        QCOMPARE(kinds, QStringList({ "video", "picture" }));
+        QVERIFY(gallery({ {"channelId", showcase}, {"filter", "sticker"} }, &kinds));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QVERIFY(gallery({ {"channelId", chat}, {"filter", "all"} }, &kinds));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // Comments: a thread started from an item, never from nothing, kept out of the channel tree.
+        b.send(MAGIC_THREAD_CREATE, { {"channelId", showcase}, {"name", "Loose talk"} });
+        QVERIFY(b.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.send(MAGIC_THREAD_CREATE, { {"channelId", showcase}, {"name", "Comments"}, {"messageId", picture} });
+        QVERIFY(b.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        const QString thread = f.payload.value("thread").toObject().value("id").toString();
+        QVERIFY(!thread.isEmpty());
+        {
+            ProtocolClient again;
+            Frame login;
+            QVERIFY(this->login(again, userB_, passB_, &login));
+            bool listed = false;
+            for (const QJsonValue& cat : login.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == showcase) listed = !ch.toObject().value("threads").toArray().isEmpty();
+            QVERIFY2(!listed, "a media item's comments were in the channel list");
+        }
+
+        // Deleted by its maker, comments and all.
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+        a.send(MAGIC_MSG_DELETE, { {"messageId", picture}, {"channelId", showcase} });
+        bool threadGone = false;
+        for (int i = 0; i < 6 && !threadGone && b.await(MAGIC_THREAD_UPDATE, &f); ++i)
+            threadGone = f.payload.value("op").toString() == QLatin1String("deleted") && f.payload.value("threadId").toString() == thread;
+        QVERIFY2(threadGone, "a deleted item left its comments behind");
+        b.collect(300);
+        QVERIFY(gallery({ {"channelId", showcase}, {"filter", "all"} }, &kinds));
+        QCOMPARE(kinds, QStringList({ "link", "video" }));
+    }
+
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
 
     void chatMessageReachesTheOtherClient() {

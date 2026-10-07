@@ -11,6 +11,7 @@
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
 #include "src/ui/components/elements/Lists/ListView.h"
+#include "src/ui/components/elements/Media/MediaView.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
@@ -54,6 +55,7 @@ void ChatPage::buildMiddle() {
     forumView_ = new ForumView(this);
     docsView_ = new DocsView(this);
     listView_ = new ListView(this);
+    mediaView_ = new MediaView(this);
 
     middlePages_ = new QStackedWidget(this);
     middlePages_->setObjectName(QStringLiteral("middlePages"));
@@ -63,6 +65,7 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(forumView_);
     middlePages_->addWidget(docsView_);
     middlePages_->addWidget(listView_);
+    middlePages_->addWidget(mediaView_);
 
     middle->addWidget(channelBar_);
     middle->addWidget(middlePages_, 1);
@@ -81,6 +84,11 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     if (type == ChannelType::Forum) {
         middlePages_->setCurrentWidget(threadInMiddle_ && threadShown_ ? static_cast<QWidget*>(threadPanel_)
                                                                        : static_cast<QWidget*>(forumView_));
+        return;
+    }
+    // A media channel's items are messages, shown as its gallery instead.
+    if (type == ChannelType::Media) {
+        middlePages_->setCurrentWidget(mediaView_);
         return;
     }
     if (synapsys::model::holdsMessages(type)) {

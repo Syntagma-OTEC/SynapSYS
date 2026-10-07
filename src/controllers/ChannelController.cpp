@@ -259,6 +259,7 @@ void ChannelController::applyChannelPermissions() {
     if (channel == 0) {
         delegate->setCanManageMessages(false);
         delegate->setCanPinMessages(false);
+        delegate->setCanStartThreads(false);
         return;
     }
     const bool send = session_->canIn(channel, SendMessages);
@@ -274,6 +275,9 @@ void ChannelController::applyChannelPermissions() {
         edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
     delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));
     delegate->setCanPinMessages(session_->canIn(channel, PinMessages));
+    // A thread starts from a text channel's message, by one who may write there.
+    delegate->setCanStartThreads(send && session_->threadParent(channel) == 0
+                                 && session_->channelType(channel) == synapsys::model::ChannelType::Text);
     ui_->listMessages->viewport()->update();
 }
 
@@ -290,6 +294,7 @@ void ChannelController::resetToNoChannelState() {
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageMessages(false);
     dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanPinMessages(false);
+    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanStartThreads(false);
     ui_->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInputNoChannel.text")
     );

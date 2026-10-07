@@ -360,6 +360,10 @@ void AppController::connectSignals() {
     listController_ = new ListController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                          threadController_, notificationController_, prompts_, this);
     listController_->connectSignals();
+    mediaController_ = new MediaController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                           attachmentTransfer_, threadController_, reactionController_, prompts_, this);
+    mediaController_->connectSignals();
+    connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
     rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            prompts_, this);
     rulesController_->connectSignals();

@@ -30,6 +30,7 @@ class SidebarSwitch;
 class ThreadPanel;
 class DocsView;
 class ListView;
+class MediaView;
 class ForumView;
 class RulesView;
 
@@ -88,6 +89,9 @@ public:
 
     /** @return A list's items, in the middle while it is open. */
     ListView* listView() const { return listView_; }
+
+    /** @return A media channel's gallery and viewer, in the middle while it is open. */
+    MediaView* mediaView() const { return mediaView_; }
 
     /**
      * @brief Shows the open thread in the middle, in place of what its channel shows there, or puts it
@@ -200,6 +204,7 @@ private:
     ForumView*      forumView_     = nullptr;
     DocsView*       docsView_      = nullptr;
     ListView*       listView_      = nullptr;
+    MediaView*      mediaView_     = nullptr;
     ChannelBar*     channelBar_    = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;

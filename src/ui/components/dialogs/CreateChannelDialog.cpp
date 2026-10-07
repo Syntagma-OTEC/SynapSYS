@@ -45,6 +45,7 @@ namespace {
             case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForum");
             case ChannelType::Docs:      return CreateChannelDialog::tr("label.typeDocs");
             case ChannelType::List:      return CreateChannelDialog::tr("label.typeList");
+            case ChannelType::Media:     return CreateChannelDialog::tr("label.typeMedia");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRules");
             default:                     return CreateChannelDialog::tr("label.typeText");
         }
@@ -58,6 +59,7 @@ namespace {
             case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForumDescription");
             case ChannelType::Docs:      return CreateChannelDialog::tr("label.typeDocsDescription");
             case ChannelType::List:      return CreateChannelDialog::tr("label.typeListDescription");
+            case ChannelType::Media:     return CreateChannelDialog::tr("label.typeMediaDescription");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRulesDescription");
             default:                     return CreateChannelDialog::tr("label.typeTextDescription");
         }

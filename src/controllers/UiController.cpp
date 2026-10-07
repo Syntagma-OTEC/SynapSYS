@@ -6,7 +6,7 @@
 #include "src/utils/AttachmentImages.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/RevealInFolder.h"
-#include "src/ui/components/dialogs/VideoPlayerDialog.h"
+#include "src/controllers/InlineVideo.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/network/GifFavorites.h"
 #include "src/utils/AvatarCache.h"
@@ -115,6 +115,12 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
 
     // Choosing messages to delete or move together is the channel's list's alone.
     if (main) connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
+    // The hover bar's thread button: the message's thread, or one started from it, as its menu has them.
+    connect(msgDelegate, &UiMessageDelegate::threadRequested, this, [this](const QModelIndex& index) {
+        const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
+        if (!thread.isEmpty()) emit threadOpenRequested(thread);
+        else emit threadCreateRequested(index);
+    });
     // The channel's composer opens the emoji picker from setupUiComponents(); any other from here.
     if (!main && composer) connect(composer, &DynQTextEdit::emojiButtonClicked, this, &UiController::handleEmojiButton);
     connect(msgDelegate, &UiMessageDelegate::linkActivated, this, &UiController::openMessageLink);
@@ -155,7 +161,7 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
             view, [view] { view->doItemsLayout(); view->viewport()->update(); });
 
     // A file's card: saved where the user says, shown in its folder once it
-    // is there, never opened; a video plays in its own window.
+    // is there, never opened; a video plays in its card.
     connect(msgDelegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
         emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(),
                                  !index.data(UiMessageModel::PinnedRole).toBool());
@@ -685,14 +691,18 @@ void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) 
     const MessageList* list = listFor(index.model());
     if (!list) return;
     auto* delegate = static_cast<UiMessageDelegate*>(list->view->itemDelegate());
-    auto* player = new VideoPlayerDialog(files[fileIndex],
-                                         fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
-                                         delegate->isDmContext(), mainWindow);
-    player->show();
+
+    // Right where it is, in its card; one at a time.
+    if (!inlineVideo_) inlineVideo_ = new InlineVideo(mainWindow, this);
+    inlineVideo_->play(list->view, index, fileIndex, files[fileIndex],
+                       fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
+                       delegate->isDmContext());
 }
 
 void UiController::setBulkSelectModeActive(bool active) {
     bulkModeActive_ = active;
+    // Choosing messages is no time for a video in a card.
+    if (active && inlineVideo_) inlineVideo_->stop();
     bulkSelectedIds_.clear();
     auto* delegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
     delegate->setBulkModeActive(active);

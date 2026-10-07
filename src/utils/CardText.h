@@ -13,6 +13,7 @@
 
 #include "src/model/Card.h"
 #include "src/model/Forum.h"
+#include "src/model/Media.h"
 #include "src/model/Post.h"
 #include "src/model/Message.h"
 
@@ -38,13 +39,28 @@ namespace synapsys::utils::cards {
         return synapsys::model::posts::PostText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
     }
 
-    /** @return A message as one line: a card as what it asks, a post by its title, anything else as its content. */
+    /** @return A media item's title and the markup of what it shows, as its decrypted content holds them; empty for anything else. */
+    inline synapsys::model::media::MediaText mediaOf(const synapsys::model::Message& m) {
+        if (m.kind() != synapsys::model::media::kMedia || m.deleted()) return {};
+        const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
+        return synapsys::model::media::MediaText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
+    }
+
+    /** @return A message as one line: a card as what it asks, a post or an item by its title, anything else as its content. */
     inline QString summary(const synapsys::model::Message& m) {
         namespace c = synapsys::model::cards;
         if (m.kind() == synapsys::model::posts::kPost)
             return QCoreApplication::translate("CardText", "label.postSummary").arg(postOf(m).title);
         if (m.kind() == synapsys::model::forum::kForum)
             return QCoreApplication::translate("CardText", "label.forumSummary").arg(postOf(m).title);
+        if (m.kind() == synapsys::model::media::kMedia) {
+            const QString title = mediaOf(m).title;
+            if (m.target() == QLatin1String("video"))
+                return QCoreApplication::translate("CardText", "label.videoSummary").arg(title);
+            if (m.target() == QLatin1String("link"))
+                return QCoreApplication::translate("CardText", "label.linkSummary").arg(title);
+            return QCoreApplication::translate("CardText", "label.pictureSummary").arg(title);
+        }
         if (m.kind() == c::kPoll) {
             const c::PollText t = c::PollText::fromJson(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.pollSummary").arg(t.question);

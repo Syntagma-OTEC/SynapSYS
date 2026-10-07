@@ -1,4 +1,5 @@
 #include "UiMessageDelegate.h"
+#include "src/ui/components/elements/Attachments/VideoPlayer.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/model/Expressions.h"
 #include "src/utils/ExpressionCatalog.h"
@@ -41,7 +42,7 @@ static const int BAR_PAD     = 4;
 static const int ICON_SIZE   = 18;
 static const int REPLY_STRIP = 20;   // the preview line itself
 static const int REPLY_SPACE = 28;   // what a reply reserves above its header, gap included
-static const int MAX_ACTIONS = 5;
+static const int MAX_ACTIONS = 6;
 static const int DAY_SEPARATOR = 34;
 static const int NEW_MESSAGES_LINE = 20;
 static const int IMAGE_GAP     = 6;    // between a message's text and its images
@@ -102,7 +103,7 @@ static const QLatin1String kThreadIcon(":/icons/assets/thread.svg");
 // The mention yellow: a warm wash that reads in both themes.
 static const QColor kMentionWash(250, 168, 26);
 
-enum Action { ReplyAction = 0, ReactAction = 1, PinAction = 2, EditAction = 3, DeleteAction = 4 };
+enum Action { ReplyAction = 0, ReactAction = 1, ThreadAction = 2, PinAction = 3, EditAction = 4, DeleteAction = 5 };
 
 // --- Helpers ---
 
@@ -137,6 +138,12 @@ bool UiMessageDelegate::canReact(const QModelIndex& index) const {
     return canReply(index);
 }
 
+bool UiMessageDelegate::canThread(const QModelIndex& index) const {
+    // Not in a conversation, nor in a thread: threads do not branch.
+    if (!canReply(index) || isDmContext_) return false;
+    return canStartThreads_ || !index.data(UiMessageModel::ThreadIdRole).toString().isEmpty();
+}
+
 bool UiMessageDelegate::canPin(const QModelIndex& index) const {
     if (!canReply(index)) return false;
     // Both people in a conversation may pin; in a channel, those it allows.
@@ -144,9 +151,10 @@ bool UiMessageDelegate::canPin(const QModelIndex& index) const {
 }
 
 int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
-    // Right to left: reply, react, pin, edit, delete. A missing action takes no
-    // slot, so the pill never has a gap in it.
-    const bool offered[MAX_ACTIONS] = { canReply(index), canReact(index), canPin(index), canEdit(index), canDelete(index) };
+    // Right to left: reply, react, thread, pin, edit, delete. A missing action
+    // takes no slot, so the pill never has a gap in it.
+    const bool offered[MAX_ACTIONS] = { canReply(index), canReact(index), canThread(index), canPin(index), canEdit(index),
+                                        canDelete(index) };
     if (!offered[action]) return -1;
     int slot = 0;
     for (int a = 0; a < action; ++a)
@@ -183,6 +191,11 @@ QRect UiMessageDelegate::reactButtonRect(const QRect& r, const QModelIndex& inde
     return slot < 0 ? QRect() : actionSlotRect(barAnchor(r, index), slot);
 }
 
+QRect UiMessageDelegate::threadButtonRect(const QRect& r, const QModelIndex& index) const {
+    const int slot = slotFor(index, ThreadAction);
+    return slot < 0 ? QRect() : actionSlotRect(barAnchor(r, index), slot);
+}
+
 QRect UiMessageDelegate::pinButtonRect(const QRect& r, const QModelIndex& index) const {
     const int slot = slotFor(index, PinAction);
     return slot < 0 ? QRect() : actionSlotRect(barAnchor(r, index), slot);
@@ -205,8 +218,8 @@ QRect UiMessageDelegate::barAnchor(const QRect& r, const QModelIndex& index) con
 
 QRect UiMessageDelegate::actionBarRect(const QRect& row, const QModelIndex& index) const {
     const QRect r = barAnchor(row, index);
-    const int buttons = (canReply(index) ? 1 : 0) + (canReact(index) ? 1 : 0) + (canPin(index) ? 1 : 0)
-                      + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
+    const int buttons = (canReply(index) ? 1 : 0) + (canReact(index) ? 1 : 0) + (canThread(index) ? 1 : 0)
+                      + (canPin(index) ? 1 : 0) + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
     if (buttons == 0) return {};
 
     // A message that follows on from the one above is one line high: the bar shrinks to fit it.
@@ -583,6 +596,8 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             action = index.data(UiMessageModel::PinnedRole).toBool() ? tr("tooltip.unpinMessage") : tr("tooltip.pinMessage");
         else if (editButtonRect(option.rect, index).contains(at))   action = tr("tooltip.editMessage");
         else if (reactButtonRect(option.rect, index).contains(at))  action = tr("tooltip.addReaction");
+        else if (threadButtonRect(option.rect, index).contains(at))
+            action = index.data(UiMessageModel::ThreadIdRole).toString().isEmpty() ? tr("tooltip.startThread") : tr("tooltip.openThread");
         else if (deleteButtonRect(option.rect, index).contains(at)) action = tr("tooltip.deleteMessage");
         if (!action.isEmpty()) {
             QToolTip::showText(event->globalPos(), action, view);
@@ -1050,8 +1065,14 @@ QVector<UiMessageDelegate::FileCard> UiMessageDelegate::fileCards(const QStyleOp
             if (shown.width() > natural.width()) shown = natural;
             shown = shown.expandedTo(QSize(VIDEO_MIN_W, 1)).boundedTo(QSize(width, VIDEO_MAX_H));
             c.poster = QRect(0, y, shown.width(), shown.height());
-            c.card = QRect(0, y, shown.width(), shown.height() + VIDEO_CAPTION);
-            c.action = QRect(c.card.right() - FILE_ACTION - 4, c.poster.bottom() + (VIDEO_CAPTION - FILE_ACTION) / 2 + 1,
+
+            // Playing here: its controls under its picture, the caption under them.
+            const bool playing = i == inlineFile_ && !inlineMessage_.isEmpty()
+                              && index.data(UiMessageModel::MessageIdRole).toString() == inlineMessage_;
+            const int controls = playing ? VideoPlayer::kCompactControlsHeight : 0;
+            if (playing) c.player = QRect(0, y, shown.width(), shown.height() + controls);
+            c.card = QRect(0, y, shown.width(), shown.height() + controls + VIDEO_CAPTION);
+            c.action = QRect(c.card.right() - FILE_ACTION - 4, c.poster.bottom() + controls + (VIDEO_CAPTION - FILE_ACTION) / 2 + 1,
                              FILE_ACTION, FILE_ACTION);
         } else {
             c.card = QRect(0, y, width, FILE_CARD_H);
@@ -1093,8 +1114,15 @@ QVector<UiMessageDelegate::FileCard> UiMessageDelegate::fileCardsOnScreen(const 
         c.card.translate(origin);
         c.poster.translate(origin);
         c.action.translate(origin);
+        if (!c.player.isNull()) c.player.translate(origin);
     }
     return cards;
+}
+
+QRect UiMessageDelegate::inlineVideoRect(const QRect& itemRect, const QModelIndex& index) const {
+    if (inlineMessage_.isEmpty() || index.data(UiMessageModel::MessageIdRole).toString() != inlineMessage_) return {};
+    const QVector<FileCard> cards = fileCardsOnScreen(itemRect, index);
+    return inlineFile_ >= 0 && inlineFile_ < cards.size() ? cards[inlineFile_].player : QRect();
 }
 
 void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
@@ -1182,7 +1210,8 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
                                   option.palette.highlight());
             }
             painter->restore();
-            textArea = QRect(card.left() + 10, poster.bottom() + 1, action.left() - card.left() - 16, VIDEO_CAPTION);
+            const int captionTop = cards[i].player.isNull() ? poster.bottom() : cards[i].player.translated(origin).bottom();
+            textArea = QRect(card.left() + 10, captionTop + 1, action.left() - card.left() - 16, VIDEO_CAPTION);
         } else {
             const QRectF glyph(card.left() + 10, card.top() + 9, 32, card.height() - 18);
             FileGlyph::paint(painter, glyph, f.name, colors.color(QStringLiteral("bg-panel")), text);
@@ -1698,6 +1727,7 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
         drawBtn(editButtonRect(rect, index),   kPencilIcon, false);
         drawBtn(pinButtonRect(rect, index),    kPinIcon,    false,
                 index.data(UiMessageModel::PinnedRole).toBool());
+        drawBtn(threadButtonRect(rect, index), kThreadIcon, false);
         drawBtn(reactButtonRect(rect, index),  kReactIcon,  false);
         drawBtn(replyButtonRect(rect, index),  kReplyIcon,  false);
 
@@ -2860,6 +2890,10 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
             if (pinButtonRect(option.rect, index).contains(me->pos())) {
                 emit pinRequested(index);
+                return true;
+            }
+            if (threadButtonRect(option.rect, index).contains(me->pos())) {
+                emit threadRequested(index);
                 return true;
             }
             auto* view = qobject_cast<const QAbstractItemView*>(option.widget);

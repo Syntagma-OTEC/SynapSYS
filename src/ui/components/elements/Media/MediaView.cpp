@@ -1,0 +1,895 @@
+#include "MediaView.h"
+
+#include "src/theme/ThemeColors.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/dialogs/ImageViewerDialog.h"
+#include "src/ui/components/dialogs/VideoPlayerDialog.h"
+#include "src/ui/components/elements/Attachments/FileGlyph.h"
+#include "src/ui/components/elements/Attachments/VideoPlayer.h"
+#include "src/utils/AttachmentImages.h"
+
+#include <QButtonGroup>
+#include <QCoreApplication>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPushButton>
+#include <QResizeEvent>
+#include <QScrollBar>
+#include <QStackedWidget>
+#include <QStyledItemDelegate>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <functional>
+
+using synapsys::utils::AttachmentImages;
+using synapsys::utils::MessageMarkup::Attachment;
+
+namespace {
+    QString text(const char* key) { return QCoreApplication::translate("MediaView", key); }
+
+    constexpr int kIdRole = Qt::UserRole + 1;
+
+    /** @brief The gallery's tiles: never narrower than this, and as tall as a picture four by three. */
+    constexpr int kTileMinWidth = 170;
+    constexpr int kTileGap = 10;
+
+    /** @brief The strip's tiles, under the viewer: sharing its width, within these. */
+    constexpr int kStripTileMinWidth = 110;
+    constexpr int kStripTileWidth = 220;
+    constexpr int kStripHeight = 92;
+
+    /** @brief A reaction's chip, as messages have them. */
+    constexpr int kChipHeight = 24;
+    constexpr int kChipEmoji = 16;
+
+    const QLatin1String kPlayIcon(":/icons/assets/media/play.svg");
+    const QLatin1String kExternalIcon(":/icons/assets/media/external.svg");
+    const QLatin1String kBackIcon(":/icons/assets/media/back.svg");
+    const QLatin1String kPictureIcon(":/icons/assets/media/picture.svg");
+    const QLatin1String kReactIcon(":/icons/assets/emoji.svg");
+    const QLatin1String kMoreIcon(":/icons/assets/more.svg");
+
+    QColor themed(const char* role, const QColor& fallback = QColor(Qt::gray)) {
+        const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
+        return c.isValid() ? c : fallback;
+    }
+
+    QPushButton* outlinedButton(const QString& words, const QString& icon, QWidget* parent) {
+        auto* b = new QPushButton(words, parent);
+        b->setObjectName(QStringLiteral("mediaOutlined"));
+        b->setCursor(Qt::PointingHandCursor);
+        if (!icon.isEmpty()) {
+            b->setIcon(QIcon(UiMessageDelegate::tintedIcon(icon, 15, themed("text-primary"))));
+            b->setIconSize(QSize(15, 15));
+        }
+        return b;
+    }
+
+    QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
+        auto* l = new QLabel(words, parent);
+        l->setObjectName(QString::fromLatin1(objectName));
+        l->setTextFormat(Qt::PlainText);
+        return l;
+    }
+
+    /** @return The size a picture of @p a is drawn at to fill @p box, cut to it, or to fit inside it whole. */
+    QSize pictureSize(const Attachment& a, const QSize& box, bool fill) {
+        const QSize natural(std::max(1, a.width), std::max(1, a.height));
+        return natural.scaled(box, fill ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    }
+}
+
+/**
+ * @class MediaPictureStage
+ * @brief One picture, shown whole in the room it has, on the stage's dark ground.
+ */
+class MediaPictureStage : public QWidget {
+public:
+    explicit MediaPictureStage(QWidget* parent) : QWidget(parent) {
+        setMinimumHeight(120);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {
+            if (id == picture_.id) update();
+        });
+    }
+
+    void setPicture(const Attachment& picture) {
+        picture_ = picture;
+        update();
+    }
+
+    /** @brief A play mark over the picture, for a video's poster. */
+    void setPlayMark(bool on) { playMark_ = on; update(); }
+
+    std::function<void()> onClick;
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+        QPainterPath ground;
+        ground.addRoundedRect(QRectF(rect()), 8, 8);
+        p.fillPath(ground, themed("bg-base"));
+        p.setClipPath(ground);
+
+        // The picture whole, in the middle; a glyph while it comes, or if it cannot.
+        bool drawn = false;
+        if (!picture_.id.isEmpty()) {
+            const QSize shown = pictureSize(picture_, size(), false);
+            const auto frame = AttachmentImages::instance().frameFor(picture_, shown, false);
+            if (frame.state == AttachmentImages::State::Ready && !frame.pixmap.isNull()) {
+                const QRect at(QPoint((width() - shown.width()) / 2, (height() - shown.height()) / 2), shown);
+                p.drawPixmap(at, frame.pixmap);
+                drawn = true;
+            }
+        }
+        if (!drawn && !playMark_) {
+            const int glyph = 40;
+            p.drawPixmap(QRect((width() - glyph) / 2, (height() - glyph) / 2, glyph, glyph),
+                         UiMessageDelegate::tintedIcon(kPictureIcon, glyph, themed("text-faint")));
+        }
+
+        // A video's: the board's play mark, on a dark disc where there is a poster under it.
+        if (playMark_) {
+            const int disc = 76;
+            const QRectF circle((width() - disc) / 2.0, (height() - disc) / 2.0, disc, disc);
+            if (drawn) {
+                QColor shade = themed("bg-base");
+                shade.setAlpha(170);
+                p.setPen(Qt::NoPen);
+                p.setBrush(shade);
+                p.drawEllipse(circle);
+            }
+            const int glyph = 56;
+            p.drawPixmap(QRect((width() - glyph) / 2 + 3, (height() - glyph) / 2, glyph, glyph),
+                         UiMessageDelegate::tintedIcon(kPlayIcon, glyph, themed(drawn ? "text-bright" : "text-faint")));
+        }
+    }
+
+    void mouseReleaseEvent(QMouseEvent* event) override {
+        if (event->button() == Qt::LeftButton && rect().contains(event->position().toPoint()) && onClick) {
+            // Later: what it does may take this widget away.
+            QMetaObject::invokeMethod(this, [this] { if (onClick) onClick(); }, Qt::QueuedConnection);
+        }
+    }
+
+    void enterEvent(QEnterEvent*) override { if (onClick) setCursor(Qt::PointingHandCursor); }
+
+private:
+    Attachment picture_;
+    bool playMark_ = false;
+};
+
+/**
+ * @class MediaTileDelegate
+ * @brief Draws an item as a tile: its picture filling it, its title along its foot, a mark for what it is.
+ */
+class MediaTileDelegate : public QStyledItemDelegate {
+public:
+    using Lookup = std::function<const MediaView::Item*(const QString&)>;
+
+    MediaTileDelegate(Lookup lookup, const QString* current, int gap, QObject* parent)
+        : QStyledItemDelegate(parent), lookup_(std::move(lookup)), current_(current), gap_(gap) {}
+
+    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        const MediaView::Item* item = lookup_(index.data(kIdRole).toString());
+        if (!item) return;
+
+        const QRect tile = option.rect.adjusted(0, 0, -gap_, -gap_);
+        const bool current = current_ && item->id == *current_;
+        const bool pointed = option.state & QStyle::State_MouseOver;
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+        QPainterPath shape;
+        shape.addRoundedRect(QRectF(tile).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+        painter->fillPath(shape, themed("bg-elevated"));
+        painter->setClipPath(shape);
+
+        // Its picture, filling the tile and cut to it.
+        bool drawn = false;
+        if (!item->picture.id.isEmpty()) {
+            const QSize cover = pictureSize(item->picture, tile.size(), true);
+            const auto frame = AttachmentImages::instance().frameFor(item->picture, cover, false);
+            if (frame.state == AttachmentImages::State::Ready && !frame.pixmap.isNull()) {
+                painter->drawPixmap(QRect(tile.center() - QPoint(cover.width() / 2, cover.height() / 2), cover), frame.pixmap);
+                drawn = true;
+            }
+        }
+
+        // What it is: a video's play mark always; a picture's or a link's glyph where it has no picture to show.
+        const int glyph = 20;
+        const QRect middle(tile.center().x() - glyph / 2, tile.center().y() - glyph / 2 - 8, glyph, glyph);
+        if (item->kind == MediaView::Kind::Video) {
+            if (drawn) {
+                QColor shade = themed("bg-base");
+                shade.setAlpha(170);
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(shade);
+                painter->drawEllipse(QRectF(middle).adjusted(-9, -9, 9, 9));
+            }
+            painter->drawPixmap(middle.translated(1, 0), UiMessageDelegate::tintedIcon(kPlayIcon, glyph, themed(drawn ? "text-bright" : "text-faint")));
+        } else if (!drawn) {
+            painter->drawPixmap(middle, UiMessageDelegate::tintedIcon(item->kind == MediaView::Kind::Link ? kExternalIcon : kPictureIcon,
+                                                                     glyph, themed("text-faint")));
+        }
+
+        // A video's length, and a link's mark, in a corner.
+        QFont small = option.font;
+        small.setPixelSize(11);
+        const QFontMetrics sm(small);
+        painter->setFont(small);
+        if (item->kind == MediaView::Kind::Video && item->video.durationMs > 0) {
+            const QString length = FileGlyph::durationText(item->video.durationMs);
+            const QRect badge(tile.right() - sm.horizontalAdvance(length) - 14, tile.top() + 6, sm.horizontalAdvance(length) + 8, sm.height() + 2);
+            QColor shade = themed("bg-base");
+            shade.setAlpha(200);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(shade);
+            painter->drawRoundedRect(badge, 4, 4);
+            painter->setPen(themed("text-bright"));
+            painter->drawText(badge, Qt::AlignCenter, length);
+        }
+        if (item->kind == MediaView::Kind::Link && drawn) {
+            const QRect badge(tile.right() - 26, tile.top() + 6, 20, 20);
+            QColor shade = themed("bg-base");
+            shade.setAlpha(200);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(shade);
+            painter->drawRoundedRect(badge, 4, 4);
+            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), UiMessageDelegate::tintedIcon(kExternalIcon, 14, themed("text-bright")));
+        }
+
+        // Its title, along its foot.
+        const int bar = sm.height() + 8;
+        const QRect foot(tile.left(), tile.bottom() - bar + 1, tile.width(), bar);
+        QColor shade = themed("bg-base");
+        shade.setAlpha(205);
+        painter->fillRect(foot, shade);
+        painter->setPen(themed("text-primary"));
+        painter->drawText(foot.adjusted(6, 0, -6, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                          sm.elidedText(item->title, Qt::ElideRight, foot.width() - 12));
+
+        // Its edge: the accent for the one open, lighter for the one pointed at.
+        painter->setClipping(false);
+        painter->setBrush(Qt::NoBrush);
+        if (current) {
+            painter->setPen(QPen(themed("accent"), 2));
+            painter->drawRoundedRect(QRectF(tile).adjusted(1, 1, -1, -1), 6, 6);
+        } else {
+            painter->setPen(QPen(themed(pointed ? "border-hover" : "border"), 1));
+            painter->drawRoundedRect(QRectF(tile).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+        }
+        painter->restore();
+    }
+
+private:
+    Lookup lookup_;
+    const QString* current_;
+    int gap_;
+};
+
+/**
+ * @class MediaTileList
+ * @brief Tiles: a grid filling its width, or a strip scrolled across.
+ */
+class MediaTileList : public QListWidget {
+public:
+    MediaTileList(bool strip, QWidget* parent) : QListWidget(parent), strip_(strip) {
+        setObjectName(strip ? QStringLiteral("mediaStrip") : QStringLiteral("mediaGrid"));
+        setFrameShape(QFrame::NoFrame);
+        setSelectionMode(QAbstractItemView::NoSelection);
+        setMouseTracking(true);
+        setMovement(QListView::Static);
+        setUniformItemSizes(true);
+        setSpacing(0);
+        if (strip) {
+            setViewMode(QListView::ListMode);
+            setFlow(QListView::LeftToRight);
+            setWrapping(false);
+            setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+            setFixedHeight(kStripHeight + 12);
+        } else {
+            setViewMode(QListView::IconMode);
+            setResizeMode(QListView::Adjust);
+            setWrapping(true);
+            setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        }
+        QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, viewport(), qOverload<>(&QWidget::update));
+    }
+
+    /** @return The size of one cell: a tile and the gap after it. */
+    QSize cell() const { return cell_; }
+
+    /** @brief Works out the cell for the width it has now, and sizes every item to it. */
+    void relayout() {
+        if (strip_) {
+            // As the board has it: the tiles sharing the width, scrolled across only when there are too many to.
+            const int across = std::max(1, viewport()->width());
+            const int share = across / std::max(1, count());
+            const int width = share >= kStripTileMinWidth ? std::min(share, kStripTileWidth) : kStripTileWidth;
+            cell_ = QSize(width, kStripHeight);
+        } else {
+            const int across = std::max(1, viewport()->width());
+            const int columns = std::max(1, (across + kTileGap) / (kTileMinWidth + kTileGap));
+            const int width = std::max(80, across / columns);
+            cell_ = QSize(width, int((width - kTileGap) * 0.75) + kTileGap);
+            setGridSize(cell_);
+        }
+        for (int i = 0; i < count(); ++i) item(i)->setSizeHint(cell_);
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QListWidget::resizeEvent(event);
+        if (event->size().width() != event->oldSize().width()) relayout();
+    }
+
+private:
+    bool strip_;
+    QSize cell_;
+};
+
+/**
+ * @class MediaReactions
+ * @brief An item's reactions as chips, as messages have them, and the chip that adds one.
+ */
+class MediaReactions : public QWidget {
+public:
+    explicit MediaReactions(QWidget* parent) : QWidget(parent) {
+        setObjectName(QStringLiteral("mediaReactions"));
+        setMouseTracking(true);
+        setFixedHeight(kChipHeight + 2);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    void setReactions(const QVector<synapsys::model::Reaction>& reactions, quint64 me, bool canReact) {
+        reactions_ = reactions;
+        me_ = me;
+        canReact_ = canReact;
+        layoutChips();
+        update();
+    }
+
+    std::function<void(const QString& key, bool on)> onToggle;
+    std::function<void(const QRect& anchor)> onAdd;
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const qreal ratio = devicePixelRatioF();
+        QFont count = font();
+        count.setBold(true);
+
+        for (const Chip& chip : std::as_const(chips_)) {
+            const bool over = chip.rect.contains(pointer_);
+            const QRectF edge = QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5);
+            if (chip.key.isEmpty()) {
+                p.setPen(QPen(themed(over ? "border-hover" : "border"), 1));
+                p.setBrush(themed("bg-elevated"));
+                p.drawRoundedRect(edge, kChipHeight / 2.0, kChipHeight / 2.0);
+                QColor tint = themed("text-primary");
+                tint.setAlpha(over ? 255 : 165);
+                const int icon = kChipEmoji - 2;
+                p.drawPixmap(QRect(chip.rect.center() - QPoint(icon / 2 - 1, icon / 2 - 1), QSize(icon, icon)),
+                             UiMessageDelegate::tintedIcon(kReactIcon, icon, tint));
+                continue;
+            }
+
+            QColor fill = chip.mine ? themed("accent") : themed("bg-elevated");
+            if (chip.mine) fill.setAlpha(55);
+            p.setPen(QPen(chip.mine ? themed("accent") : themed(over ? "border-hover" : "border"), 1));
+            p.setBrush(fill);
+            p.drawRoundedRect(edge, kChipHeight / 2.0, kChipHeight / 2.0);
+            const qreal middle = QRectF(chip.rect).center().y();
+            UiMessageDelegate::paintReactionEmoji(&p, QRect(chip.rect.left() + 8, qRound(middle - kChipEmoji / 2.0), kChipEmoji, kChipEmoji),
+                                                  chip.key, ratio);
+            p.setFont(count);
+            p.setPen(themed(chip.mine ? "text-bright" : "text-primary"));
+            p.drawText(QPointF(chip.rect.left() + 8 + kChipEmoji + 5, middle + QFontMetricsF(count).capHeight() / 2),
+                       QString::number(chip.count));
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent* event) override {
+        pointer_ = event->position().toPoint();
+        const bool overChip = std::any_of(chips_.cbegin(), chips_.cend(), [this](const Chip& c) { return c.rect.contains(pointer_); });
+        setCursor(overChip && canReact_ ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        update();
+    }
+
+    void leaveEvent(QEvent*) override {
+        pointer_ = QPoint(-1, -1);
+        update();
+    }
+
+    void mouseReleaseEvent(QMouseEvent* event) override {
+        if (event->button() != Qt::LeftButton || !canReact_) return;
+
+        const QPoint at = event->position().toPoint();
+        for (const Chip& chip : std::as_const(chips_)) {
+            if (!chip.rect.contains(at)) continue;
+
+            if (chip.key.isEmpty()) {
+                if (onAdd) onAdd(QRect(mapToGlobal(chip.rect.topLeft()), chip.rect.size()));
+            } else if (onToggle) {
+                onToggle(chip.key, !chip.mine);
+            }
+            return;
+        }
+    }
+
+private:
+    struct Chip {
+        QString key;    ///< Empty for the chip that adds one.
+        int count = 0;
+        bool mine = false;
+        QRect rect;
+    };
+
+    void layoutChips() {
+        chips_.clear();
+        QFont count = font();
+        count.setBold(true);
+        const QFontMetrics fm(count);
+
+        int x = 0;
+        for (const synapsys::model::Reaction& r : std::as_const(reactions_)) {
+            if (r.users.isEmpty()) continue;
+
+            Chip chip;
+            chip.key = r.key;
+            chip.count = int(r.users.size());
+            chip.mine = me_ != 0 && r.users.contains(me_);
+            const int width = 8 + kChipEmoji + 5 + fm.horizontalAdvance(QString::number(chip.count)) + 9;
+            chip.rect = QRect(x, 1, width, kChipHeight);
+            chips_.append(chip);
+            x += width + 6;
+        }
+        if (canReact_) {
+            Chip add;
+            add.rect = QRect(x, 1, 34, kChipHeight);
+            chips_.append(add);
+        }
+    }
+
+    QVector<synapsys::model::Reaction> reactions_;
+    QVector<Chip> chips_;
+    quint64 me_ = 0;
+    bool canReact_ = false;
+    QPoint pointer_{ -1, -1 };
+};
+
+MediaView::MediaView(QWidget* parent) : QWidget(parent) {
+    setObjectName(QStringLiteral("mediaView"));
+    setAttribute(Qt::WA_StyledBackground, true);
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(12, 12, 12, 12);
+
+    pages_ = new QStackedWidget(this);
+    pages_->setObjectName(QStringLiteral("mediaPages"));
+    outer->addWidget(pages_);
+
+    auto lookup = [this](const QString& id) { return itemById(id); };
+
+    // --- The gallery: its filters over its tiles. ---
+    gallery_ = new QWidget(pages_);
+    gallery_->setObjectName(QStringLiteral("mediaPage"));
+    auto* galleryColumn = new QVBoxLayout(gallery_);
+    galleryColumn->setContentsMargins(0, 0, 0, 0);
+    galleryColumn->setSpacing(10);
+
+    auto* head = new QHBoxLayout;
+    head->setSpacing(10);
+    auto* tabs = new QWidget(gallery_);
+    tabs->setObjectName(QStringLiteral("channelBarTabs"));
+    auto* tabRow = new QHBoxLayout(tabs);
+    tabRow->setContentsMargins(3, 3, 3, 3);
+    tabRow->setSpacing(2);
+    filters_ = new QButtonGroup(this);
+    filters_->setExclusive(true);
+    const char* names[] = { "tab.mediaAll", "tab.mediaPictures", "tab.mediaVideos", "tab.mediaLinks" };
+    for (int i = 0; i < 4; ++i) {
+        auto* tab = new QPushButton(text(names[i]), tabs);
+        tab->setObjectName(QStringLiteral("channelBarTab"));
+        tab->setCheckable(true);
+        tab->setCursor(Qt::PointingHandCursor);
+        filters_->addButton(tab, i);
+        tabRow->addWidget(tab);
+    }
+    filters_->button(0)->setChecked(true);
+    head->addWidget(tabs);
+    head->addStretch(1);
+    status_ = plainLabel(QString(), "mediaStatus", gallery_);
+    status_->hide();
+    head->addWidget(status_);
+    galleryColumn->addLayout(head);
+
+    galleryBody_ = new QStackedWidget(gallery_);
+    galleryBody_->setObjectName(QStringLiteral("mediaPages"));
+    grid_ = new MediaTileList(false, galleryBody_);
+    grid_->setItemDelegate(new MediaTileDelegate(lookup, nullptr, kTileGap, grid_));
+    galleryBody_->addWidget(grid_);
+    message_ = plainLabel(QString(), "mediaMessage", galleryBody_);
+    message_->setAlignment(Qt::AlignCenter);
+    message_->setWordWrap(true);
+    galleryBody_->addWidget(message_);
+    galleryColumn->addWidget(galleryBody_, 1);
+    pages_->addWidget(gallery_);
+
+    // --- The viewer: as the board has it. ---
+    viewer_ = new QWidget(pages_);
+    viewer_->setObjectName(QStringLiteral("mediaPage"));
+    auto* viewerColumn = new QVBoxLayout(viewer_);
+    viewerColumn->setContentsMargins(0, 0, 0, 0);
+    viewerColumn->setSpacing(10);
+
+    auto* bar = new QHBoxLayout;
+    bar->setSpacing(10);
+    auto* back = outlinedButton(text("button.mediaGallery"), kBackIcon, viewer_);
+    auto* words = new QVBoxLayout;
+    words->setSpacing(0);
+    title_ = plainLabel(QString(), "mediaTitle", viewer_);
+    meta_ = plainLabel(QString(), "mediaMeta", viewer_);
+    for (QLabel* l : { title_, meta_ }) l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    words->addWidget(title_);
+    words->addWidget(meta_);
+    menu_ = new QPushButton(viewer_);
+    menu_->setObjectName(QStringLiteral("mediaMenu"));
+    menu_->setCursor(Qt::PointingHandCursor);
+    menu_->setToolTip(text("tooltip.mediaMenu"));
+    menu_->setIcon(QIcon(UiMessageDelegate::tintedIcon(kMoreIcon, 16, themed("text-muted"))));
+    menu_->setIconSize(QSize(16, 16));
+    popOut_ = outlinedButton(text("button.mediaPopOut"), kExternalIcon, viewer_);
+    bar->addWidget(back);
+    bar->addLayout(words, 1);
+    bar->addWidget(menu_);
+    bar->addWidget(popOut_);
+    viewerColumn->addLayout(bar);
+
+    stage_ = new QStackedWidget(viewer_);
+    stage_->setObjectName(QStringLiteral("mediaPages"));
+
+    picture_ = new MediaPictureStage(stage_);
+    picture_->onClick = [this] {
+        const Item* item = itemById(open_);
+        if (item && !item->picture.id.isEmpty())
+            (new ImageViewerDialog({ item->picture }, 0, window()))->show();
+    };
+    stage_->addWidget(picture_);
+
+    poster_ = new QWidget(stage_);
+    auto* posterColumn = new QVBoxLayout(poster_);
+    posterColumn->setContentsMargins(0, 0, 0, 0);
+    posterPicture_ = new MediaPictureStage(poster_);
+    posterPicture_->setPlayMark(true);
+    posterPicture_->setToolTip(text("tooltip.mediaPlay"));
+    posterPicture_->onClick = [this] { play(); };
+    posterColumn->addWidget(posterPicture_);
+    stage_->addWidget(poster_);
+
+    // The player's own controls lie on the panel, as the board has them; only its picture is dark.
+    playerPage_ = new QWidget(stage_);
+    playerPage_->setObjectName(QStringLiteral("mediaPage"));
+    auto* playerColumn = new QVBoxLayout(playerPage_);
+    playerColumn->setContentsMargins(0, 0, 0, 0);
+    stage_->addWidget(playerPage_);
+
+    poppedPage_ = new QWidget(stage_);
+    poppedPage_->setObjectName(QStringLiteral("mediaPopped"));
+    poppedPage_->setAttribute(Qt::WA_StyledBackground, true);
+    auto* poppedColumn = new QVBoxLayout(poppedPage_);
+    poppedColumn->setAlignment(Qt::AlignCenter);
+    poppedColumn->setSpacing(10);
+    auto* poppedWords = plainLabel(text("label.mediaPoppedOut"), "mediaMessage", poppedPage_);
+    poppedWords->setAlignment(Qt::AlignCenter);
+    auto* bringBack = outlinedButton(text("button.mediaBringBack"), QString(), poppedPage_);
+    poppedColumn->addWidget(poppedWords);
+    poppedColumn->addWidget(bringBack, 0, Qt::AlignHCenter);
+    stage_->addWidget(poppedPage_);
+
+    linkCard_ = new QWidget(stage_);
+    linkCard_->setObjectName(QStringLiteral("mediaLinkCard"));
+    linkCard_->setAttribute(Qt::WA_StyledBackground, true);
+    auto* linkColumn = new QVBoxLayout(linkCard_);
+    linkColumn->setContentsMargins(16, 16, 16, 16);
+    linkColumn->setSpacing(8);
+    linkPicture_ = new MediaPictureStage(linkCard_);
+    linkSite_ = plainLabel(QString(), "mediaMeta", linkCard_);
+    linkTitle_ = plainLabel(QString(), "mediaLinkTitle", linkCard_);
+    linkDescription_ = plainLabel(QString(), "mediaLinkText", linkCard_);
+    for (QLabel* l : { linkTitle_, linkDescription_ }) l->setWordWrap(true);
+    auto* openLink = new QPushButton(text("button.mediaOpenLink"), linkCard_);
+    openLink->setCursor(Qt::PointingHandCursor);
+    openLink->setIcon(QIcon(UiMessageDelegate::tintedIcon(kExternalIcon, 15, Qt::white)));
+    // Its picture taking the room; without one, its words in the middle.
+    linkColumn->addStretch(1);
+    linkColumn->addWidget(linkPicture_, 6);
+    linkColumn->addWidget(linkSite_);
+    linkColumn->addWidget(linkTitle_);
+    linkColumn->addWidget(linkDescription_);
+    linkColumn->addWidget(openLink, 0, Qt::AlignLeft);
+    linkColumn->addStretch(1);
+    for (QLabel* l : { linkSite_, linkTitle_, linkDescription_ }) l->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    stage_->addWidget(linkCard_);
+    viewerColumn->addWidget(stage_, 1);
+
+    auto* foot = new QHBoxLayout;
+    foot->setSpacing(10);
+    reactions_ = new MediaReactions(viewer_);
+    comments_ = new QPushButton(viewer_);
+    comments_->setObjectName(QStringLiteral("sidePanelLink"));
+    comments_->setCursor(Qt::PointingHandCursor);
+    foot->addWidget(reactions_, 1);
+    foot->addWidget(comments_);
+    viewerColumn->addLayout(foot);
+
+    strip_ = new MediaTileList(true, viewer_);
+    strip_->setItemDelegate(new MediaTileDelegate(lookup, &open_, 8, strip_));
+    viewerColumn->addWidget(strip_);
+    pages_->addWidget(viewer_);
+
+    // What is asked for here goes to the controller.
+    connect(filters_, &QButtonGroup::idClicked, this, &MediaView::filterChanged);
+    connect(grid_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
+        if (more_ && value >= grid_->verticalScrollBar()->maximum() - grid_->cell().height()) emit moreWanted();
+    });
+    connect(grid_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { emit itemActivated(item->data(kIdRole).toString()); });
+    connect(strip_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { emit itemActivated(item->data(kIdRole).toString()); });
+    connect(back, &QPushButton::clicked, this, &MediaView::backRequested);
+    connect(popOut_, &QPushButton::clicked, this, &MediaView::popOut);
+    connect(bringBack, &QPushButton::clicked, this, &MediaView::bringBack);
+    connect(menu_, &QPushButton::clicked, this, [this] {
+        if (!open_.isEmpty()) emit menuRequested(open_, menu_->mapToGlobal(QPoint(0, menu_->height())));
+    });
+    connect(openLink, &QPushButton::clicked, this, [this] {
+        const Item* item = itemById(open_);
+        if (item && !item->link.url.isEmpty()) emit linkOpenRequested(item->link.url, item->link.title);
+    });
+    linkPicture_->onClick = [openLink] { openLink->click(); };
+    connect(comments_, &QPushButton::clicked, this, [this] { if (!open_.isEmpty()) emit commentsRequested(open_); });
+    reactions_->onToggle = [this](const QString& key, bool on) { if (!open_.isEmpty()) emit reactionToggled(open_, key, on); };
+    reactions_->onAdd = [this](const QRect& anchor) { if (!open_.isEmpty()) emit reactionPickerRequested(open_, anchor); };
+
+    showMessage(QString());
+}
+
+MediaView::~MediaView() {
+    // A player here goes with the view; one popped out keeps playing in its window.
+    dropPlayer();
+}
+
+const MediaView::Item* MediaView::itemById(const QString& id) const {
+    const auto it = rows_.constFind(id);
+    return it == rows_.constEnd() ? nullptr : &items_[*it];
+}
+
+void MediaView::setItems(const QVector<Item>& items, bool more) {
+    items_ = items;
+    more_ = more;
+    rows_.clear();
+    for (int i = 0; i < items_.size(); ++i) rows_.insert(items_[i].id, i);
+
+    // The tiles, kept where they were scrolled to.
+    const int scrolled = grid_->verticalScrollBar()->value();
+    const int across = strip_->horizontalScrollBar()->value();
+    for (MediaTileList* list : { grid_, strip_ }) {
+        list->clear();
+        for (const Item& item : std::as_const(items_)) {
+            auto* tile = new QListWidgetItem(list);
+            tile->setData(kIdRole, item.id);
+            // Somebody else's words: never taken for markup.
+            tile->setToolTip(synapsys::ui::plainToolTip(item.title));
+        }
+        list->relayout();
+    }
+    grid_->verticalScrollBar()->setValue(scrolled);
+    strip_->horizontalScrollBar()->setValue(across);
+
+    // The one open, gone: back to the gallery.
+    if (!open_.isEmpty() && !rows_.contains(open_) && pages_->currentWidget() == viewer_) showGallery();
+    else if (!open_.isEmpty()) showOpen();
+}
+
+void MediaView::updateItem(const Item& item) {
+    const auto it = rows_.constFind(item.id);
+    if (it == rows_.constEnd()) return;
+
+    items_[*it] = item;
+    refreshTiles();
+    if (item.id == open_ && pages_->currentWidget() == viewer_) showOpen();
+}
+
+void MediaView::refreshTiles() {
+    grid_->viewport()->update();
+    strip_->viewport()->update();
+}
+
+void MediaView::showGallery() {
+    dropPlayer();
+    open_.clear();
+    pages_->setCurrentWidget(gallery_);
+    refreshTiles();
+}
+
+void MediaView::openItem(const QString& itemId) {
+    if (!rows_.contains(itemId)) return;
+
+    if (itemId != open_) dropPlayer();
+    open_ = itemId;
+    pages_->setCurrentWidget(viewer_);
+    showOpen();
+
+    // The strip at the one open.
+    if (QListWidgetItem* tile = strip_->item(rows_.value(itemId))) strip_->scrollToItem(tile, QAbstractItemView::PositionAtCenter);
+    refreshTiles();
+}
+
+void MediaView::showOpen() {
+    const Item* item = itemById(open_);
+    if (!item) return;
+
+    title_->setText(item->title);
+    meta_->setText(item->meta);
+    menu_->setVisible(item->mayChange);
+    popOut_->setVisible(item->kind == Kind::Video);
+    popOut_->setEnabled(!(popped_ && poppedId_ == item->id));
+
+    switch (item->kind) {
+        case Kind::Picture:
+            picture_->setPicture(item->picture);
+            stage_->setCurrentWidget(picture_);
+            break;
+
+        case Kind::Video:
+            // Playing here, playing in its window, or its poster until it is played.
+            if (player_ && player_->video().id == item->video.id) {
+                stage_->setCurrentWidget(playerPage_);
+            } else if (popped_ && poppedId_ == item->id) {
+                stage_->setCurrentWidget(poppedPage_);
+            } else {
+                posterPicture_->setPicture(item->picture);
+                stage_->setCurrentWidget(poster_);
+            }
+            break;
+
+        case Kind::Link:
+            linkPicture_->setPicture(item->picture);
+            linkPicture_->setVisible(!item->picture.id.isEmpty());
+            linkSite_->setText(item->link.site);
+            linkTitle_->setText(item->link.title);
+            linkDescription_->setText(item->link.description);
+            linkDescription_->setVisible(!item->link.description.isEmpty());
+            stage_->setCurrentWidget(linkCard_);
+            break;
+    }
+
+    reactions_->setReactions(item->reactions, me_, canReact_);
+    comments_->setText(item->comments > 1 ? text("button.mediaComments").arg(item->comments)
+                       : item->comments == 1 ? text("button.mediaCommentOne") : text("button.mediaComment"));
+    comments_->setVisible(item->comments > 0 || !item->threadId.isEmpty() || canReact_);
+}
+
+void MediaView::play() {
+    const Item* item = itemById(open_);
+    if (!item || item->kind != Kind::Video || item->video.id.isEmpty()) return;
+
+    dropPlayer();
+    player_ = new VideoPlayer(item->video, item->picture, false, playerPage_);
+    playerPage_->layout()->addWidget(player_);
+    stage_->setCurrentWidget(playerPage_);
+    player_->setFocus();
+}
+
+void MediaView::popOut() {
+    const Item* item = itemById(open_);
+    if (!item || item->kind != Kind::Video) return;
+
+    // Not playing yet: it starts in its window.
+    if (!player_) {
+        if (popped_) popped_->close();
+        popped_ = new VideoPlayerDialog(item->video, item->picture, false, window());
+        poppedId_ = item->id;
+        popped_->show();
+        watchPopped();
+        popOut_->setEnabled(false);
+        stage_->setCurrentWidget(poppedPage_);
+        return;
+    }
+
+    // The player itself moves, still playing, into a window of its own.
+    VideoPlayer* moving = player_;
+    player_ = nullptr;
+    playerPage_->layout()->removeWidget(moving);
+    if (popped_) popped_->close();
+    popped_ = new VideoPlayerDialog(moving, item->title, window());
+    poppedId_ = item->id;
+    popped_->show();
+    watchPopped();
+    popOut_->setEnabled(false);
+    stage_->setCurrentWidget(poppedPage_);
+}
+
+void MediaView::watchPopped() {
+    // Its window closed: the item shows its poster again, to play here.
+    connect(popped_, &QObject::destroyed, this, [this, id = poppedId_] {
+        if (poppedId_ == id) poppedId_.clear();
+        if (open_ == id && pages_->currentWidget() == viewer_) showOpen();
+    });
+}
+
+void MediaView::bringBack() {
+    if (!popped_ || poppedId_ != open_) return;
+
+    VideoPlayer* coming = popped_->takePlayer();
+    popped_ = nullptr;
+    poppedId_.clear();
+    if (!coming) {
+        showOpen();
+        return;
+    }
+    dropPlayer();
+    player_ = coming;
+    coming->setParent(playerPage_);
+    playerPage_->layout()->addWidget(coming);
+    coming->show();
+    stage_->setCurrentWidget(playerPage_);
+    popOut_->setEnabled(true);
+}
+
+void MediaView::dropPlayer() {
+    if (!player_) return;
+
+    // Later, not now: this can run from a click inside it.
+    VideoPlayer* going = player_;
+    player_ = nullptr;
+    playerPage_->layout()->removeWidget(going);
+    going->pause();
+    going->hide();
+    going->deleteLater();
+}
+
+void MediaView::showMessage(const QString& words) {
+    message_->setText(words);
+    galleryBody_->setCurrentWidget(words.isEmpty() ? static_cast<QWidget*>(grid_) : static_cast<QWidget*>(message_));
+}
+
+void MediaView::setFilter(int filter) {
+    if (QAbstractButton* tab = filters_->button(std::clamp(filter, 0, 3))) tab->setChecked(true);
+}
+
+void MediaView::setStatus(const QString& words) {
+    status_->setText(words);
+    status_->setVisible(!words.isEmpty());
+}
+
+void MediaView::setCanReact(bool canReact) {
+    canReact_ = canReact;
+    if (!open_.isEmpty() && pages_->currentWidget() == viewer_) showOpen();
+}
+
+void MediaView::clear() {
+    dropPlayer();
+    if (popped_) popped_->close();
+    popped_ = nullptr;
+    poppedId_.clear();
+    open_.clear();
+    items_.clear();
+    rows_.clear();
+    grid_->clear();
+    strip_->clear();
+    pages_->setCurrentWidget(gallery_);
+}

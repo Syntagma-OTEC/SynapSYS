@@ -76,6 +76,15 @@ public:
     void setCanPinMessages(bool can) { canPinMessages_ = can; }
 
     /**
+     * @brief Records whether threads start from messages in the list shown: a text channel's, to one who may write.
+     *
+     * A message that has a thread offers it either way.
+     *
+     * @param can true if the hover bar offers to start one.
+     */
+    void setCanStartThreads(bool can) { canStartThreads_ = can; }
+
+    /**
      * @brief Draws a forum post's thread: its opening post under its tags and title,
      *        with how many replies under it, and the reply that solved it marked.
      */
@@ -174,6 +183,33 @@ public:
     void setCheckedIds(const QSet<QString>* checkedIds) { checkedIds_ = checkedIds; }
 
     /**
+     * @brief Makes room in a video's card for it playing there, or for none.
+     * @param messageId The message; empty for none.
+     * @param fileIndex Which of its files.
+     */
+    void setInlineVideo(const QString& messageId, int fileIndex) { inlineMessage_ = messageId; inlineFile_ = fileIndex; }
+
+    /**
+     * @brief Where the video playing in a message's card goes, on screen.
+     * @param itemRect The row.
+     * @param index The message.
+     * @return Its picture and its controls; null if none plays there, or the row is not laid out.
+     */
+    QRect inlineVideoRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Draws one reaction's emoji, written or the server's, into @p box. */
+    static void paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio);
+
+    /**
+     * @brief An SVG recoloured to @p colour, cached per size and colour.
+     * @param path Resource path of the SVG.
+     * @param size Edge length in logical pixels.
+     * @param colour Colour to paint it in.
+     * @return The recoloured pixmap.
+     */
+    static QPixmap tintedIcon(const QString& path, int size, const QColor& colour);
+
+    /**
      * @brief Briefly highlights one message, after a jump to it.
      * @param messageId The message to highlight, empty to stop.
      */
@@ -221,6 +257,12 @@ public:
      * @param index The message to reply to.
      */
     void replyRequested(const QModelIndex& index);
+
+    /**
+     * @brief The thread button was clicked: the message's thread to open, or one to start from it.
+     * @param index The message.
+     */
+    void threadRequested(const QModelIndex& index);
 
     /**
      * @brief The pin button was clicked.
@@ -364,6 +406,7 @@ private:
 
     /** @brief Whether the channel shown allows this account to pin. */
     bool        canPinMessages_ = false;
+    bool        canStartThreads_ = false;
 
     /** @brief The row the cursor is over. */
     QModelIndex hoveredIndex_;
@@ -552,6 +595,7 @@ private:
         QRect card;    ///< The whole card.
         QRect poster;  ///< A video's picture, which plays it; null for a file.
         QRect action;  ///< The Save As or Show in Folder button.
+        QRect player;  ///< A video playing here: its picture and its controls; null otherwise.
     };
 
     /**
@@ -716,6 +760,12 @@ private:
      */
     QRect reactButtonRect(const QRect& itemRect, const QModelIndex& index) const;
 
+    /** @return Where the thread button is in a row; null when it offers none. */
+    QRect threadButtonRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @return Whether the hover bar offers a message's thread: to open, or to start. */
+    bool canThread(const QModelIndex& index) const;
+
     /** @brief One reaction under a message, or the chip that adds one. */
     struct ReactionChip {
         QRect   rect;           ///< Where it is drawn.
@@ -877,9 +927,6 @@ private:
     /** @brief Paints a sticker message: the sticker, or where it was. */
     void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
-    /** @brief Draws one reaction's emoji, written or the server's, into @p box. */
-    static void paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio);
-
     /**
      * @brief Where a reply's preview of its parent sits.
      * @param itemRect The row's rectangle.
@@ -947,15 +994,6 @@ private:
     QRect actionSlotRect(const QRect& itemRect, int slotFromRight) const;
 
     /**
-     * @brief An SVG recoloured to @p colour, cached per size and colour.
-     * @param path Resource path of the SVG.
-     * @param size Edge length in logical pixels.
-     * @param colour Colour to paint it in.
-     * @return The recoloured pixmap.
-     */
-    static QPixmap tintedIcon(const QString& path, int size, const QColor& colour);
-
-    /**
      * @brief Whether the logged-in account may edit a message.
      * @param index The message to check.
      * @return true only for their own messages.
@@ -974,6 +1012,10 @@ private:
 
     /** @brief True while messages are being chosen. */
     bool bulkModeActive_ = false;
+
+    /** @brief The video playing in a message's card, if one is. */
+    QString inlineMessage_;
+    int inlineFile_ = -1;
 
     /** @brief The ticked messages, owned by UiController. */
     const QSet<QString>* checkedIds_ = nullptr;

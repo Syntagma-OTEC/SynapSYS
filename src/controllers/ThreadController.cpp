@@ -297,8 +297,10 @@ void ThreadController::connectSignals() {
     auto placeChanged = [this] {
         const quint64 channel = session_->currentChannelId();
         const bool inChannel = session_->currentDmPeerId().isEmpty() && channel != 0;
-        page_->threadsButton()->setEnabled(inChannel && model::holdsMessages(session_->channelType(channel))
-                                           && session_->channelType(channel) != model::ChannelType::Forum);
+        // A forum's posts and a media channel's items keep their threads with them, not in a list.
+        const model::ChannelType type = session_->channelType(channel);
+        page_->threadsButton()->setEnabled(inChannel && model::holdsMessages(type) && type != model::ChannelType::Forum
+                                           && type != model::ChannelType::Media);
         if (list_) list_->hide();
         // A thread stays open only beside its own channel.
         if (open_ != 0 && (!inChannel || channel != openParentId())) close();
@@ -390,9 +392,11 @@ void ThreadController::syncTreeRow(const Thread& thread) {
     if (!channel) return;
     const QString id = QString::number(thread.id);
     const quint64 me = static_cast<quint64>(session_->user().userId());
-    // A forum's posts are found in the forum: their threads are never in the tree.
-    const bool forum = session_->channelType(thread.channelId) == model::ChannelType::Forum;
-    const bool shown = !forum && (thread.id == open_ || thread.shownTo(me, QDateTime::currentDateTimeUtc()));
+    // A forum's posts, a list's items and a media channel's are found where they are: their threads
+    // are never in the tree, as the server leaves them out of it too.
+    const model::ChannelType type = session_->channelType(thread.channelId);
+    const bool apart = type == model::ChannelType::Forum || type == model::ChannelType::List || type == model::ChannelType::Media;
+    const bool shown = !apart && (thread.id == open_ || thread.shownTo(me, QDateTime::currentDateTimeUtc()));
 
     int at = -1;
     for (int r = 0; r < channel->rowCount(); ++r)
@@ -650,15 +654,21 @@ void ThreadController::startFromMessage(const QModelIndex& index) {
 
 void ThreadController::commentOn(const QModelIndex& index) {
     if (!index.isValid() || index.model() != uiController_->getMessageModel()) return;
-    const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
-    if (!thread.isEmpty()) { open(thread); return; }
+    commentOnMessage(index.data(UiMessageModel::MessageIdRole).toString(), index.data(UiMessageModel::ThreadIdRole).toString(),
+                     index.data(UiMessageModel::PostTitleRole).toString());
+}
+
+void ThreadController::commentOnMessage(const QString& messageId, const QString& threadId, const QString& title) {
+    if (!threadId.isEmpty()) { open(threadId); return; }
+
     const quint64 channel = session_->currentChannelId();
-    if (channel == 0 || !session_->canIn(channel, model::SendMessages)) return;
-    const QString title = cleanThreadName(index.data(UiMessageModel::PostTitleRole).toString());
+    if (messageId.isEmpty() || channel == 0 || !session_->canIn(channel, model::SendMessages)) return;
+
     // Started, it opens by itself once the server says so.
+    const QString name = cleanThreadName(title);
     send(MAGIC_THREAD_CREATE, QJsonObject{ {"channelId", QString::number(channel)},
-                                           {"name", title.isEmpty() ? text("label.commentsName") : title},
-                                           {"messageId", index.data(UiMessageModel::MessageIdRole).toString()} });
+                                           {"name", name.isEmpty() ? text("label.commentsName") : name},
+                                           {"messageId", messageId} });
 }
 
 void ThreadController::startNew() {

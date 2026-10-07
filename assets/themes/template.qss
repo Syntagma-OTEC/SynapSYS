@@ -1614,6 +1614,124 @@ QPushButton#channelBarTab:checked {
     font-weight: 600;
 }
 
+/* A media channel: its gallery, or one item in the viewer, on a panel. */
+QWidget#mediaView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the media panel lies on the panel itself. */
+QStackedWidget#mediaPages,
+QWidget#mediaPage,
+QWidget#mediaReactions,
+QListWidget#mediaGrid,
+QListWidget#mediaStrip {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget#mediaGrid::item,
+QListWidget#mediaGrid::item:hover,
+QListWidget#mediaStrip::item,
+QListWidget#mediaStrip::item:hover {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+QLabel#mediaTitle {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#mediaMeta,
+QLabel#mediaStatus {
+    color: @text-muted@;
+    font-size: 12px;
+    background: transparent;
+}
+
+QLabel#mediaMessage {
+    color: @text-muted@;
+    background: transparent;
+}
+
+/* "Gallery" and "Pop out": outlined, as the bar's second button is. */
+QPushButton#mediaOutlined {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 4px 10px;
+}
+
+QPushButton#mediaOutlined:hover {
+    border-color: @border-hover@;
+    background-color: @hover-surface@;
+}
+
+QPushButton#mediaOutlined:disabled {
+    color: @text-disabled@;
+}
+
+QPushButton#mediaMenu {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 6px;
+}
+
+QPushButton#mediaMenu:hover {
+    background-color: @hover-surface@;
+}
+
+/* A link's card, and where a popped-out video was, on the stage's ground. */
+QWidget#mediaLinkCard,
+QWidget#mediaPopped {
+    background-color: @bg-base@;
+    border-radius: 8px;
+}
+
+QLabel#mediaLinkTitle {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#mediaLinkText {
+    color: @text-primary@;
+    background: transparent;
+}
+
+/* A player lies on whatever it is in: its controls and their words have no ground of their own. */
+QWidget#videoPlayerWidget,
+QWidget#videoPlayerWidget > QLabel,
+QWidget#videoPlayerWidget > QSlider {
+    background: transparent;
+}
+
+/* A player's icon buttons, where it plays in a message's card. */
+QPushButton#videoControl {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 0;
+}
+
+QPushButton#videoControl:hover {
+    background-color: @hover-surface@;
+}
+
+QPushButton#videoControl:disabled {
+    background: transparent;
+}
+
 /* A list: its board on a panel, a column for each of its columns. */
 QWidget#listView {
     background-color: @bg-panel@;

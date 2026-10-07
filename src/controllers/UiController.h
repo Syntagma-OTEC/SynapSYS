@@ -60,6 +60,9 @@ namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class Page; class PageStack; }
 
 namespace synapsys::controller {
+
+    class InlineVideo;
+
     /**
      * @class UiController
      * @brief Manages UI initialization, state transitions, and UI-related models.
@@ -554,6 +557,9 @@ namespace synapsys::controller {
 
         /** @brief Every list of messages bound, the channel's first. */
         QVector<MessageList> lists_;
+
+        /** @brief A video playing in its message's card, in whichever list. */
+        InlineVideo* inlineVideo_ = nullptr;
 
         /** @brief Messages picked while choosing messages. */
         QSet<QString> bulkSelectedIds_;

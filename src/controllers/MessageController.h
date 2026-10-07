@@ -394,6 +394,9 @@ namespace synapsys::controller {
         /** @brief Anything about lists: an answer or a change, as the server sent it (MAGIC_LIST_*). */
         void listFrame(quint32 magic, const QJsonObject& obj);
 
+        /** @brief A media channel's gallery, as the server sent a page of it (MAGIC_MEDIA_*). */
+        void mediaFrame(quint32 magic, const QJsonObject& obj);
+
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.

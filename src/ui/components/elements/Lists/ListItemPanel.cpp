@@ -342,7 +342,8 @@ void ListItemPanel::setData(const Data& data) {
     activityScroll_->setVisible(!data.activity.isEmpty());
     activityScroll_->verticalScrollBar()->setValue(0);
     activityScroll_->updateGeometry();
-    comments_->setText(data.comments > 0 ? text("button.listComments").arg(data.comments) : text("button.listComment"));
+    comments_->setText(data.comments > 1 ? text("button.listComments").arg(data.comments)
+                       : data.comments == 1 ? text("button.listCommentOne") : text("button.listComment"));
     comments_->setVisible(data.comments > 0 || data.mayComment);
 
     edit_->setVisible(data.mayChange);

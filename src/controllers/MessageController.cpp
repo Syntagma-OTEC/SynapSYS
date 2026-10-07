@@ -1041,6 +1041,9 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_LIST_UPDATE:
         emit listFrame(magic, obj);
         break;
+    case MAGIC_MEDIA_LIST_RESPONSE:
+        emit mediaFrame(magic, obj);
+        break;
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),
                                 isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
