@@ -45,6 +45,9 @@ public:
      */
     void setThread(const QString& name, const QString& channelName, int followers);
 
+    /** @brief Shows the header with the thread's name and buttons, or not: in the middle, the channel's bar says. */
+    void setHeaderVisible(bool visible);
+
 signals:
     /** @brief The cross was clicked. */
     void closeRequested();

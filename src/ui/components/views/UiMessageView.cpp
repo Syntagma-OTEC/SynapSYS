@@ -33,6 +33,7 @@ namespace {
             UiMessageModel::ReplyRefRole, UiMessageModel::DaySeparatorRole, UiMessageModel::AttachmentsRole,
             UiMessageModel::FilesRole, UiMessageModel::PostersRole, UiMessageModel::ContinuationRole,
             UiMessageModel::NewMessagesRole, UiMessageModel::ThreadIdRole, UiMessageModel::CardRole,
+            UiMessageModel::ForumStateRole,
         };
         return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(), [](int role) { return sized.contains(role); });
     }
@@ -201,6 +202,12 @@ void UiMessageView::setDetached(bool detached) {
     placePresentBar();
 }
 
+void UiMessageView::setTopAligned(bool top) {
+    if (top == topAligned_) return;
+    topAligned_ = top;
+    scheduleDelayedItemsLayout();
+}
+
 int UiMessageView::bottomGap() const {
     return kBottomGap + (detached_ ? PresentBar::kHeight + 8 : 0);
 }
@@ -323,7 +330,7 @@ void UiMessageView::updateGeometries() {
     // As much room above as the messages leave, so they sit against the bottom,
     // and the scroll bar's room on the right whether it shows or not.
     int spare = 0;
-    if (model() && model()->rowCount() > 0) {
+    if (!topAligned_ && model() && model()->rowCount() > 0) {
         const int available = maximumViewportSize().height() + viewportMargins().top();
         spare = std::max(0, available - contentsSize().height());
     }

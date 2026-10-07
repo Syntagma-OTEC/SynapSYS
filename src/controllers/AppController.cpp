@@ -344,6 +344,15 @@ void AppController::connectSignals() {
                                                          session_, channelController_, threadController_, composerController_,
                                                          attachmentTransfer_, prompts_, this);
     announcementController_->connectSignals();
+    forumController_ = new ForumController(uiController->chatPage(), uiController, messageController, socketManager,
+                                           session_, threadController_, composerController_, attachmentTransfer_, prompts_, this);
+    forumController_->connectSignals();
+    connect(channelController_, &ChannelController::forumPostRequested, forumController_, &ForumController::openPost);
+    // Replies to the forum posts this account follows are told of.
+    notificationController_->setFollowedForumThreads([this](quint64 threadId) {
+        const synapsys::model::Thread t = threadController_->knownThread(threadId);
+        return t.followers.contains(static_cast<quint64>(session_->user().userId())) ? t.name : QString();
+    });
     rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            prompts_, this);
     rulesController_->connectSignals();

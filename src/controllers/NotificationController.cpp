@@ -1,5 +1,8 @@
 #include "NotificationController.h"
+
 #include "src/controllers/AnnouncementController.h"
+#include "src/model/ChannelType.h"
+#include "src/model/Forum.h"
 #include "src/utils/CardText.h"
 
 #include "src/controllers/MessageController.h"
@@ -50,8 +53,9 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
 
     const model::Message opened = messageController_->decryptForDisplay(message);
-    // A post mentions whoever its body does.
-    plaintext = message.kind() == synapsys::model::posts::kPost ? synapsys::utils::cards::postOf(opened).body : opened.content();
+    // A post mentions whoever its body does: an announcement's, a forum post's.
+    plaintext = message.kind() == synapsys::model::posts::kPost || message.kind() == synapsys::model::forum::kForum
+              ? synapsys::utils::cards::postOf(opened).body : opened.content();
     if (MessageMarkup::replyPing(plaintext) == me) return Reason::Reply;
     if (MessageMarkup::mentions(plaintext, me))    return Reason::Mention;
 
@@ -97,12 +101,25 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
                           shown.isEmpty() ? QCoreApplication::translate("NotificationController", "label.notificationPostBody") : shown);
         return;
     }
-    if (reason == Reason::None) return;
-
     UiMessageModel* model = uiController_->getMessageModel();
     // Said in a thread: named, and opened, by its channel.
     const quint64 thread = message.channelId().toULongLong();
     const quint64 parent = session_->threadParent(thread);
+    // A reply to a forum post this account follows tells of itself, mentioning it or not.
+    if (reason == Reason::None) {
+        const QString followed = parent != 0 && session_->channelType(parent) == model::ChannelType::Forum && followed_
+                               ? followed_(thread) : QString();
+        if (followed.isEmpty()) return;
+        QString body;
+        if (Prefs::showText())
+            body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->nameForUserId(id); },
+                                                 kExcerptLength, [model](quint64 id) { return model->nameForChannelId(id); },
+                                                 [model](quint64 id) { return model->nameForRoleId(id); });
+        notifier_->notify(kChannelKey + QString::number(parent),
+                          QCoreApplication::translate("NotificationController", "label.notificationForumReply").arg(message.username(), followed),
+                          body.trimmed().isEmpty() ? QCoreApplication::translate("NotificationController", "label.notificationForumReplyBody") : body);
+        return;
+    }
     const QString place = parent != 0 ? QString::number(parent) : message.channelId();
     const QString channel = model->nameForChannelId(place.toULongLong());
     const QString title = channel.isEmpty()

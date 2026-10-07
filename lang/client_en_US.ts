@@ -1544,6 +1544,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.noRules.error</source>
             <translation>This server has no rules.</translation>
         </message>
+        <message>
+            <source>messageBox.tagsRequired.error</source>
+            <translation>Pick at least one tag.</translation>
+        </message>
+        <message>
+            <source>messageBox.tagUnknown.error</source>
+            <translation>This forum no longer has one of those tags.</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotFound.error</source>
+            <translation>That post is gone.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2349,6 +2361,26 @@ Open it in your mail app?</translation>
             <source>label.postOneComment</source>
             <translation>1 comment</translation>
         </message>
+        <message>
+            <source>label.forumSolved</source>
+            <translation>SOLVED</translation>
+        </message>
+        <message>
+            <source>label.forumNoReplies</source>
+            <translation>No replies yet</translation>
+        </message>
+        <message>
+            <source>label.forumOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.forumReplies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.markedSolution</source>
+            <translation>MARKED AS THE SOLUTION</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3085,6 +3117,14 @@ Open it in your mail app?</translation>
             <source>label.notificationPostBody</source>
             <translation>A new post</translation>
         </message>
+        <message>
+            <source>label.notificationForumReply</source>
+            <translation>%1 replied in “%2”</translation>
+        </message>
+        <message>
+            <source>label.notificationForumReplyBody</source>
+            <translation>A new reply</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -3817,6 +3857,18 @@ Open it in your mail app?</translation>
             <source>audit.type.rules</source>
             <translation>Rules</translation>
         </message>
+        <message>
+            <source>audit.channel.forum</source>
+            <translation>%1 changed the guidelines and tags of %2</translation>
+        </message>
+        <message>
+            <source>audit.type.forum</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumTags</source>
+            <translation>Tags: %1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4437,6 +4489,14 @@ Open it in your mail app?</translation>
             <source>label.typeRulesDescription</source>
             <translation>The rules members agree to</translation>
         </message>
+        <message>
+            <source>label.typeForum</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>label.typeForumDescription</source>
+            <translation>Questions with replies, tags and solutions</translation>
+        </message>
     </context>
     <context>
         <name>ThreadPanel</name>
@@ -4534,6 +4594,10 @@ Open it in your mail app?</translation>
             <source>label.commentsName</source>
             <translation>Comments</translation>
         </message>
+        <message>
+            <source>placeholder.replyToPost</source>
+            <translation>Reply to this post</translation>
+        </message>
     </context>
     <context>
         <name>CardText</name>
@@ -4548,6 +4612,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.postSummary</source>
             <translation>Post: %1</translation>
+        </message>
+        <message>
+            <source>label.forumSummary</source>
+            <translation>Forum post: %1</translation>
         </message>
     </context>
     <context>
@@ -5077,6 +5145,307 @@ Open it in your mail app?</translation>
         <message>
             <source>button.layoutLast</source>
             <translation>Image last</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForumView</name>
+        <message>
+            <source>placeholder.searchPosts</source>
+            <translation>Search posts</translation>
+        </message>
+        <message>
+            <source>button.allTags</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <source>button.sortBy</source>
+            <translation>Sort: %1</translation>
+        </message>
+        <message>
+            <source>menu.sortActivity</source>
+            <translation>latest activity</translation>
+        </message>
+        <message>
+            <source>menu.sortNewest</source>
+            <translation>newest</translation>
+        </message>
+        <message>
+            <source>menu.sortUnanswered</source>
+            <translation>unanswered</translation>
+        </message>
+        <message>
+            <source>label.solved</source>
+            <translation>SOLVED</translation>
+        </message>
+        <message>
+            <source>label.noReplies</source>
+            <translation>No replies</translation>
+        </message>
+        <message>
+            <source>label.oneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.replies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.pinned</source>
+            <translation>pinned</translation>
+        </message>
+        <message>
+            <source>label.justNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.minutesAgo</source>
+            <translation>%1 min ago</translation>
+        </message>
+        <message>
+            <source>label.hoursAgo</source>
+            <translation>%1 h ago</translation>
+        </message>
+        <message>
+            <source>label.yesterday</source>
+            <translation>yesterday</translation>
+        </message>
+        <message>
+            <source>label.daysAgo</source>
+            <translation>%1 days ago</translation>
+        </message>
+        <message>
+            <source>label.noPostsYet</source>
+            <translation>No posts yet. Start one with “New post”.</translation>
+        </message>
+        <message>
+            <source>label.nothingMatches</source>
+            <translation>No posts match.</translation>
+        </message>
+        <message>
+            <source>label.loadingPosts</source>
+            <translation>Loading posts…</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForumDialogs</name>
+        <message>
+            <source>dialog.newForumPost.title</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>dialog.editForumPost.title</source>
+            <translation>Edit post</translation>
+        </message>
+        <message>
+            <source>label.forumPostTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.forumPostTitle</source>
+            <translation>What is it about?</translation>
+        </message>
+        <message>
+            <source>label.forumPostTags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.forumPostTagsNote</source>
+            <translation>Pick at least one, at most %1.</translation>
+        </message>
+        <message>
+            <source>label.forumPostBody</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>placeholder.forumPostBody</source>
+            <translation>Describe it. Markdown and mentions work as in messages.</translation>
+        </message>
+        <message>
+            <source>label.forumPostFiles</source>
+            <translation>Pictures and files</translation>
+        </message>
+        <message>
+            <source>label.forumPostFilesKept</source>
+            <translation>The post keeps the pictures and files it has.</translation>
+        </message>
+        <message>
+            <source>button.attachFiles</source>
+            <translation>Attach files…</translation>
+        </message>
+        <message>
+            <source>dialog.attachFiles.title</source>
+            <translation>Attach files</translation>
+        </message>
+        <message>
+            <source>label.noFilesAttached</source>
+            <translation>Nothing attached</translation>
+        </message>
+        <message>
+            <source>button.removeFile</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.publishForumPost</source>
+            <translation>Post</translation>
+        </message>
+        <message>
+            <source>button.saveForumPost</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.forumSettings.title</source>
+            <translation>Guidelines and tags</translation>
+        </message>
+        <message>
+            <source>label.forumGuidelines</source>
+            <translation>Guidelines</translation>
+        </message>
+        <message>
+            <source>placeholder.forumGuidelines</source>
+            <translation>How to post here, shown beside the list</translation>
+        </message>
+        <message>
+            <source>label.forumTags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.forumTagsNote</source>
+            <translation>Every post needs at least one of them. A tag removed comes off every post.</translation>
+        </message>
+        <message>
+            <source>placeholder.tagName</source>
+            <translation>Tag name</translation>
+        </message>
+        <message>
+            <source>button.addTag</source>
+            <translation>Add tag</translation>
+        </message>
+        <message>
+            <source>button.removeTag</source>
+            <translation>Remove tag</translation>
+        </message>
+        <message>
+            <source>button.saveForumSettings</source>
+            <translation>Save</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForumController</name>
+        <message>
+            <source>button.newForumPost</source>
+            <translation>New post</translation>
+        </message>
+        <message>
+            <source>messageBox.forumFailed.title</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>messageBox.forumSettingsTooLong.body</source>
+            <translation>The guidelines and tags are too long. Shorten them and try again.</translation>
+        </message>
+        <message>
+            <source>label.guidelines</source>
+            <translation>Guidelines</translation>
+        </message>
+        <message>
+            <source>label.noGuidelines</source>
+            <translation>No guidelines yet.</translation>
+        </message>
+        <message>
+            <source>label.tags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.noTags</source>
+            <translation>No tags. Posts need none.</translation>
+        </message>
+        <message>
+            <source>label.tagsHint</source>
+            <translation>Set by moderators; a post needs at least one.</translation>
+        </message>
+        <message>
+            <source>button.editForumSettings</source>
+            <translation>Edit guidelines and tags</translation>
+        </message>
+        <message>
+            <source>label.thisForum</source>
+            <translation>This forum</translation>
+        </message>
+        <message>
+            <source>label.forumCounts</source>
+            <translation>%1 posts · %2 solved</translation>
+        </message>
+        <message>
+            <source>label.forumStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.solvedBy</source>
+            <translation>Solved by %1</translation>
+        </message>
+        <message>
+            <source>button.reopen</source>
+            <translation>Reopen</translation>
+        </message>
+        <message>
+            <source>label.forumOpen</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>label.markSolutionHint</source>
+            <translation>Mark the reply that solved it from its menu.</translation>
+        </message>
+        <message>
+            <source>label.followingCount</source>
+            <translation>Following · %1</translation>
+        </message>
+        <message>
+            <source>button.follow</source>
+            <translation>Follow</translation>
+        </message>
+        <message>
+            <source>button.following</source>
+            <translation>Following</translation>
+        </message>
+        <message>
+            <source>label.followersHint</source>
+            <translation>Followers are told about new replies.</translation>
+        </message>
+        <message>
+            <source>label.inThisPost</source>
+            <translation>In this post</translation>
+        </message>
+        <message>
+            <source>menu.openPost</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>menu.pinPost</source>
+            <translation>Pin to the top</translation>
+        </message>
+        <message>
+            <source>menu.unpinPost</source>
+            <translation>Unpin</translation>
+        </message>
+        <message>
+            <source>menu.deletePost</source>
+            <translation>Delete post</translation>
+        </message>
+        <message>
+            <source>label.deletePostTitle</source>
+            <translation>Delete post</translation>
+        </message>
+        <message>
+            <source>label.deletePostBody</source>
+            <translation>Delete “%1” and all of its replies? This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>menu.markSolution</source>
+            <translation>Mark as the solution</translation>
+        </message>
+        <message>
+            <source>menu.unmarkSolution</source>
+            <translation>No longer the solution</translation>
         </message>
     </context>
 </TS>

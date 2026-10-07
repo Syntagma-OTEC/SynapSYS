@@ -81,6 +81,15 @@ namespace synapsys::controller {
         /** @return The open thread; 0 for none. */
         quint64 openThreadId() const { return open_; }
 
+        /** @return Whether the thread open is a forum post's, in the middle. */
+        bool forumOpen() const { return open_ != 0 && forum_; }
+
+        /** @return The forum post open, as known; empty while none is. */
+        const synapsys::model::Message& forumPost() const { return lead_; }
+
+        /** @return What is known of the thread with @p id; an empty one for none. */
+        synapsys::model::Thread knownThread(quint64 id) const { return threads_.value(id); }
+
         /** @return The channel the open thread belongs to; 0 for none. */
         quint64 openParentId() const;
 
@@ -119,6 +128,24 @@ namespace synapsys::controller {
          */
         void commentOn(const QModelIndex& index);
 
+        /**
+         * @brief Opens a forum post's replies in the middle, with the post at their top.
+         * @param thread Its thread.
+         * @param post Its message, as the server sent it.
+         */
+        void openForumPost(const synapsys::model::Thread& thread, const synapsys::model::Message& post);
+
+        /** @brief The forum post open, as it stands now: its words, its tags, its solution. */
+        void updateForumPost(const synapsys::model::Message& post);
+
+    signals:
+        /** @brief A thread opened, or the one open closed. */
+        void openChanged();
+
+        /** @brief A forum thread opened without its post: it is wanted, by its message's id. */
+        void forumPostWanted(const QString& postId);
+
+
     private:
         /** @brief Takes in the threads the tree carries, and puts them under their channels. */
         void onTreeLoaded(const QJsonArray& tree);
@@ -153,6 +180,9 @@ namespace synapsys::controller {
         /** @brief Scrolls to the message a jump looks for, or pages back for it. */
         void continueJump();
 
+        /** @brief Puts a forum post at the top of its replies, once the first of them are in. */
+        void showLead();
+
         /** @brief Opens the open thread's menu: follow, rename, delete. */
         void showMenu();
 
@@ -186,6 +216,10 @@ namespace synapsys::controller {
 
         /** @brief The open thread; 0 for none. */
         quint64 open_ = 0;
+        /** @brief Whether the thread open is a forum post's, and the post; whether its first reply is in. */
+        bool forum_ = false;
+        synapsys::model::Message lead_;
+        bool startReached_ = false;
 
         /** @brief Whether older history may be left, and whether a page of it is on its way. */
         bool hasOlder_ = false;

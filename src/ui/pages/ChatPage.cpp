@@ -9,6 +9,7 @@
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
+#include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
@@ -48,12 +49,14 @@ void ChatPage::buildMiddle() {
     }
     placeholder_ = new ChannelPlaceholder(this);
     rulesView_ = new RulesView(this);
+    forumView_ = new ForumView(this);
 
     middlePages_ = new QStackedWidget(this);
     middlePages_->setObjectName(QStringLiteral("middlePages"));
     middlePages_->addWidget(messagesPage_);
     middlePages_->addWidget(placeholder_);
     middlePages_->addWidget(rulesView_);
+    middlePages_->addWidget(forumView_);
 
     middle->addWidget(channelBar_);
     middle->addWidget(middlePages_, 1);
@@ -68,6 +71,12 @@ void ChatPage::showMessages() {
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     using synapsys::model::ChannelType;
     // An announcements channel is read here and written in from "New post": no composer.
+    // A forum lists its posts; one opened shows its replies there instead.
+    if (type == ChannelType::Forum) {
+        middlePages_->setCurrentWidget(threadInMiddle_ && threadShown_ ? static_cast<QWidget*>(threadPanel_)
+                                                                       : static_cast<QWidget*>(forumView_));
+        return;
+    }
     if (synapsys::model::holdsMessages(type)) {
         showMessages();
         if (type == ChannelType::Announcements) {
@@ -129,15 +138,38 @@ void ChatPage::showRight(QWidget* page) {
 
 void ChatPage::showSearch(bool shown) {
     showRight(shown ? static_cast<QWidget*>(searchPanel_)
-                    : threadShown_ ? static_cast<QWidget*>(threadPanel_)
+                    : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
                     : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
 void ChatPage::showThread(bool shown) {
     threadShown_ = shown;
+    // In the middle: in place of the forum's list, the side panel staying beside it.
+    if (threadInMiddle_) {
+        // Closed, the list comes back only if the thread was what showed: not over another channel opened since.
+        if (shown) middlePages_->setCurrentWidget(threadPanel_);
+        else if (middlePages_->currentWidget() == threadPanel_) middlePages_->setCurrentWidget(forumView_);
+        return;
+    }
     // Opened, it comes over the search; closed, the search stays if it is up.
     if (shown) showRight(threadPanel_);
     else if (!isSearchShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+}
+
+void ChatPage::setThreadInMiddle(bool middle) {
+    if (middle == threadInMiddle_) return;
+    threadInMiddle_ = middle;
+    // The same panel, moved: its list, its composer and all that is bound to them go with it.
+    if (middle) {
+        if (rightPages_->currentWidget() == threadPanel_) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+        rightPages_->removeWidget(threadPanel_);
+        middlePages_->addWidget(threadPanel_);
+    } else {
+        if (middlePages_->currentWidget() == threadPanel_) middlePages_->setCurrentWidget(forumView_);
+        middlePages_->removeWidget(threadPanel_);
+        rightPages_->addWidget(threadPanel_);
+    }
+    threadPanel_->setHeaderVisible(!middle);
 }
 
 void ChatPage::addSidePanel(QWidget* panel) {
@@ -149,8 +181,8 @@ void ChatPage::addSidePanel(QWidget* panel) {
 void ChatPage::setSidePanel(QWidget* panel) {
     if (panel == sidePanel_) return;
     sidePanel_ = panel;
-    // Under the search and a thread, when either is up.
-    if (!isSearchShown() && !threadShown_) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    // Under the search and a thread beside the channel, when either is up.
+    if (!isSearchShown() && !(threadShown_ && !threadInMiddle_)) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
 bool ChatPage::isSearchShown() const {

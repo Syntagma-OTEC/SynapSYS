@@ -233,7 +233,7 @@ private slots:
         auto* dialog = section_->window()->findChild<CreateChannelDialog*>();
         QVERIFY(dialog);
         QVERIFY(dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Voice)));
-        QVERIFY(!dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Forum)));
+        QVERIFY(!dialog->findChild<QButtonGroup*>()->button(static_cast<int>(synapsys::model::ChannelType::Calendar)));
         QVERIFY(create("talk", synapsys::model::ChannelType::Voice));
         QCOMPARE(channel(0, 2).data(ChannelTypeRole).toInt(), static_cast<int>(synapsys::model::ChannelType::Voice));
 

@@ -209,12 +209,14 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
         m.mentionsMe = ownUserId_ != 0 && MessageMarkup::mentionedUsers(m.body).contains(ownUserId_);
         return *markupCache_.insert(key, m);
     }
-    m.replyRef = MessageMarkup::replyRef(msg.content());
-    m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(msg.content()) == ownUserId_;
-    m.body = MessageMarkup::body(msg.content());
-    m.attachments = MessageMarkup::attachments(msg.content());
+    // A forum post's body is a message's markup: pictures, files and all, under its title.
+    const QString source = msg.kind() == synapsys::model::forum::kForum ? synapsys::utils::cards::postOf(msg).body : msg.content();
+    m.replyRef = MessageMarkup::replyRef(source);
+    m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(source) == ownUserId_;
+    m.body = MessageMarkup::body(source);
+    m.attachments = MessageMarkup::attachments(source);
     // The preview's picture is drawn in its card, not among the images.
-    m.preview = MessageMarkup::linkPreview(msg.content());
+    m.preview = MessageMarkup::linkPreview(source);
     if (m.preview.isValid() && !m.preview.imageId.isEmpty()) {
         for (int i = 0; i < m.attachments.size(); ++i) {
             if (m.attachments[i].id != m.preview.imageId) continue;
@@ -223,7 +225,7 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
         }
     }
     // A video's poster likewise, in the video's card.
-    m.files = MessageMarkup::files(msg.content());
+    m.files = MessageMarkup::files(source);
     for (const MessageMarkup::FileAttachment& f : m.files) {
         MessageMarkup::Attachment poster;
         for (int i = 0; !f.posterId.isEmpty() && i < m.attachments.size(); ++i) {
@@ -388,9 +390,13 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         // A card as what it asks: what is copied, quoted and searched for.
         return synapsys::utils::cards::summary(msg);
     case PostTitleRole:
-        // Invalid for anything that is not a post, so a post with no title is still one.
-        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        // Invalid for anything that is not a post, so a post with no title is still one: an announcement's, or a forum's.
+        if ((msg.kind() != synapsys::model::posts::kPost && msg.kind() != synapsys::model::forum::kForum) || msg.deleted())
+            return QVariant();
         return synapsys::utils::cards::postOf(msg).title;
+    case ForumStateRole:
+        if (msg.kind() != synapsys::model::forum::kForum || msg.deleted()) return QVariant();
+        return QVariant::fromValue(msg.card());
     case PostCoverRole: {
         if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
         const auto& cover = markupFor(msg).previewImage;
@@ -468,7 +474,8 @@ bool UiMessageModel::continuesPrevious(int row) const {
     const Message& above = m_messages[row - 1];
     if (isDivider(msg) || isDivider(above)) return false;
     // A post stands on its own, and so does what follows one.
-    if (msg.kind() == synapsys::model::posts::kPost || above.kind() == synapsys::model::posts::kPost) return false;
+    if (msg.kind() == synapsys::model::posts::kPost || above.kind() == synapsys::model::posts::kPost
+        || msg.kind() == synapsys::model::forum::kForum || above.kind() == synapsys::model::forum::kForum) return false;
     // A pinned one always shows its name, and that it is pinned beside it.
     if (msg.pinned()) return false;
     // The line between them starts it again.
@@ -697,6 +704,16 @@ bool UiMessageModel::setCard(const QString& messageId, const QJsonObject& state)
     m_messages[row].setCard(next);
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {CardRole});
+    return true;
+}
+
+bool UiMessageModel::setForumState(const QString& messageId, const QJsonObject& state) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || m_messages[row].kind() != synapsys::model::forum::kForum || state.isEmpty()) return false;
+    if (m_messages[row].card() == state) return true;
+    m_messages[row].setCard(state);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ForumStateRole});
     return true;
 }
 

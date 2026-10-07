@@ -28,6 +28,7 @@ class SelfPanel;
 class ServerHeader;
 class SidebarSwitch;
 class ThreadPanel;
+class ForumView;
 class RulesView;
 
 namespace Ui {
@@ -76,6 +77,18 @@ public:
 
     /** @return The rules channel's page, in the middle while it is open. */
     RulesView* rulesView() const { return rulesView_; }
+
+    /** @return A forum's list of posts, in the middle while it is open. */
+    ForumView* forumView() const { return forumView_; }
+
+    /**
+     * @brief Shows the open thread in the middle, in place of what its channel shows there, or puts it
+     *        back beside it. A forum post's replies are read where its list was.
+     */
+    void setThreadInMiddle(bool middle);
+
+    /** @return Whether an open thread shows in the middle. */
+    bool isThreadInMiddle() const { return threadInMiddle_; }
 
     /**
      * @brief Puts a panel of the open channel's in the members list's place, or the list back.
@@ -175,6 +188,8 @@ private:
     SearchPanel*    searchPanel_   = nullptr;
     ThreadPanel*    threadPanel_   = nullptr;
     bool            threadShown_   = false;
+    bool            threadInMiddle_ = false;
+    ForumView*      forumView_     = nullptr;
     ChannelBar*     channelBar_    = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;

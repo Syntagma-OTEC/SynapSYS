@@ -507,6 +507,11 @@ void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attac
     else favorites.add(file, gif.name, QSize(gif.width, gif.height));
 }
 
+void UiController::setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend) {
+    for (MessageList& list : lists_)
+        if (list.view == view) list.extendMenu = std::move(extend);
+}
+
 void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) {
     const MessageList* list = listFor(view);
     if (!list) return;
@@ -623,6 +628,8 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             }
             menu.addSeparator();
         }
+
+        if (list->extendMenu && !deleted && !divider) list->extendMenu(menu, index);
 
         if (manages) {
             menu.addSeparator();

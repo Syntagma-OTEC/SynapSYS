@@ -358,6 +358,36 @@ namespace synapsys::controller {
          */
         void postArchiveReceived(const QString& channelId, const QJsonArray& months, const QJsonArray& posters);
 
+        /** @brief A page of a forum's posts: the whole answer, its posts as messages with their state. */
+        void forumListReceived(const QJsonObject& page);
+
+        /** @brief A forum's list could not be had. */
+        void forumListFailed(const QString& channelId, const QString& error);
+
+        /** @brief One forum post: its message, its thread, who wrote in it. */
+        void forumPostReceived(const QJsonObject& answer);
+
+        /** @brief A forum post could not be had; it is gone, or hidden. */
+        void forumPostFailed(const QString& postId, const QString& error);
+
+        /** @brief How marking a solution, or reopening, went. */
+        void forumSolveAnswered(bool ok, const QString& error);
+
+        /** @brief How changing a post's tags went. */
+        void forumTagsAnswered(bool ok, const QString& error);
+
+        /** @brief A forum's guidelines and tags, sealed, and how many posts it has. */
+        void forumSettingsReceived(const QJsonObject& settings);
+
+        /** @brief How saving a forum's guidelines and tags went. */
+        void forumSettingsSaved(bool ok, const QString& error);
+
+        /** @brief How a forum post now stands. */
+        void forumPostChanged(const QString& channelId, const QString& postId, const QJsonObject& state);
+
+        /** @brief A forum's guidelines or tags changed: ask again. */
+        void forumSettingsChanged(const QString& channelId);
+
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.

@@ -1221,7 +1221,7 @@ private slots:
 
         // A kind that cannot be made yet, a name that is no kind, the wrong
         // shape: the whole batch is refused, its category with it.
-        for (const QJsonValue& bad : { QJsonValue(QStringLiteral("forum")), QJsonValue(QStringLiteral("bogus")),
+        for (const QJsonValue& bad : { QJsonValue(QStringLiteral("calendar")), QJsonValue(QStringLiteral("bogus")),
                                        QJsonValue(3), QJsonValue(QString()) }) {
             QJsonArray ops;
             ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Kinds refused"}, {"client_id", "temp-kr"} });
@@ -1934,6 +1934,227 @@ private slots:
         a.send(MAGIC_CHAT_SEND, { {"content", seal(talkKey, "free again")}, {"channelId", talk} });
         QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
         QCOMPARE(server_.mongoCount("rules", QStringLiteral("{}")), 0);
+    }
+
+    // --- Forums (0x11) ---
+    void forumPostsAreTaggedSolvedListedAndTakeTheirRepliesWithThem() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Support"}, {"client_id", "temp-fc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "help"}, {"client_id", "temp-fh"}, {"category_id", "temp-fc"},
+                                {"channel_type", "forum"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chat"}, {"client_id", "temp-ft"}, {"category_id", "temp-fc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-fc").toString(), help = ids.value("temp-fh").toString(),
+                      chat = ids.value("temp-ft").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, help);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // Its guidelines and tags, set by those who manage its channels.
+        const QString settings = seal(QStringLiteral("{\"guidelines\":\"One question per post.\",\"tags\":[{\"id\":\"setup\",\"name\":\"Setup\"},{\"id\":\"bug\",\"name\":\"Bug\"}]}"));
+        a.send(MAGIC_FORUM_SETTINGS_SAVE, { {"channelId", help}, {"content", settings}, {"tagIds", QJsonArray{ "setup", "bug" }} });
+        QVERIFY(a.await(MAGIC_FORUM_SETTINGS_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_FORUM_SETTINGS_SAVE, { {"channelId", help}, {"content", settings}, {"tagIds", QJsonArray{ "setup", "Bad!" }} });
+        QVERIFY(owner.await(MAGIC_FORUM_SETTINGS_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        owner.send(MAGIC_FORUM_SETTINGS_SAVE, { {"channelId", help}, {"content", settings}, {"tagIds", QJsonArray{ "setup", "bug" }} });
+        QVERIFY(a.await(MAGIC_FORUM_SETTINGS_UPDATE, &f));
+        QCOMPARE(f.payload.value("channelId").toString(), help);
+        a.send(MAGIC_FORUM_SETTINGS_GET, { {"channelId", help} });
+        QVERIFY(a.await(MAGIC_FORUM_SETTINGS_GET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("tagIds").toArray(), (QJsonArray{ "setup", "bug" }));
+        QCOMPARE(f.payload.value("content").toString(), settings);
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // A post: tags the forum has, at least one; never plain words or a thread of its own.
+        auto post = [&](ProtocolClient& c, const QString& title, const QString& body, const QJsonArray& tags) {
+            c.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("{\"title\":\"%1\",\"body\":\"%2\"}").arg(title, body))},
+                                      {"channelId", help}, {"kind", "forum"}, {"tags", tags}, {"threadName", title} });
+        };
+        post(a, "Help", "Please", QJsonArray{});
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TAGS_REQUIRED"));
+        post(a, "Help", "Please", QJsonArray{ "server" });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TAG_UNKNOWN"));
+        a.send(MAGIC_CHAT_SEND, { {"content", seal("just chatting")}, {"channelId", help} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_CHAT_SEND, { {"content", seal("{\"title\":\"x\",\"body\":\"y\"}")}, {"channelId", chat}, {"kind", "forum"},
+                                  {"tags", QJsonArray{}}, {"threadName", "x"} });
+        QVERIFY(a.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_THREAD_CREATE, { {"channelId", help}, {"name", "Loose"} });
+        QVERIFY(a.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        post(a, "Server will not start", "It stops at once, setup went fine", QJsonArray{ "setup" });
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QJsonObject message = f.payload.value("message").toObject();
+        QCOMPARE(message.value("kind").toString(), QStringLiteral("forum"));
+        const QString first = message.value("id").toString();
+        const QString firstThread = message.value("card").toObject().value("threadId").toString();
+        QVERIFY(!firstThread.isEmpty());
+        QCOMPARE(message.value("card").toObject().value("tags").toArray(), (QJsonArray{ "setup" }));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+        // Its thread is found in the forum, not in anybody's channel list, its author's either.
+        {
+            ProtocolClient again;
+            Frame login;
+            QVERIFY(this->login(again, userA_, passA_, &login));
+            QVERIFY(login.payload.value("channels").isArray());
+            bool listed = false;
+            for (const QJsonValue& cat : login.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == help) listed = !ch.toObject().value("threads").toArray().isEmpty();
+            QVERIFY2(!listed, "a forum post's thread was in the channel list");
+        }
+        post(owner, "Read this first", "How to ask", QJsonArray{ "setup" });
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString guide = f.payload.value("message").toObject().value("id").toString();
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // A reply counts, and makes it active; the unanswered order leaves it out then.
+        owner.send(MAGIC_CHAT_SEND, { {"content", seal("Set the shared env key.")}, {"channelId", firstThread} });
+        QVERIFY(a.await(MAGIC_FORUM_UPDATE, &f));
+        QCOMPARE(f.payload.value("postId").toString(), first);
+        QCOMPARE(f.payload.value("card").toObject().value("replies").toInt(), 1);
+        a.collect(300);
+        a.send(MAGIC_FORUM_LIST, { {"channelId", help}, {"sort", "activity"} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        QJsonArray posts = f.payload.value("posts").toArray();
+        QCOMPARE(posts.size(), 2);
+        QCOMPARE(posts.at(0).toObject().value("id").toString(), first);
+        QCOMPARE(f.payload.value("total").toInt(), 2);
+        a.send(MAGIC_FORUM_LIST, { {"channelId", help}, {"sort", "unanswered"} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        posts = f.payload.value("posts").toArray();
+        QCOMPARE(posts.size(), 1);
+        QCOMPARE(posts.at(0).toObject().value("id").toString(), guide);
+        a.send(MAGIC_FORUM_LIST, { {"channelId", help}, {"tag", "bug"} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("posts").toArray().size(), 0);
+        a.send(MAGIC_FORUM_LIST, { {"channelId", chat} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // Found by its words; pinned, at the head of every order.
+        a.send(MAGIC_FORUM_LIST, { {"channelId", help}, {"query", "start"} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        posts = f.payload.value("posts").toArray();
+        QCOMPARE(posts.size(), 1);
+        QCOMPARE(posts.at(0).toObject().value("id").toString(), first);
+        owner.send(MAGIC_PIN_SET, { {"messageId", guide}, {"pinned", true} });
+        QVERIFY(owner.await(MAGIC_PIN_SET_RESPONSE, &f));
+        a.collect(300);
+        a.send(MAGIC_FORUM_LIST, { {"channelId", help}, {"sort", "activity"} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("posts").toArray().at(0).toObject().value("id").toString(), guide);
+        QVERIFY(f.payload.value("posts").toArray().at(0).toObject().value("card").toObject().value("pinned").toBool());
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // Solved by a reply to it, marked by its author; not by somebody else, nor with the post itself.
+        Frame details;
+        b.send(MAGIC_FORUM_POST, { {"postId", first} });
+        QVERIFY(b.await(MAGIC_FORUM_POST_RESPONSE, &details));
+        QCOMPARE(details.payload.value("post").toObject().value("id").toString(), first);
+        QCOMPARE(details.payload.value("thread").toObject().value("id").toString(), firstThread);
+        QCOMPARE(details.payload.value("participants").toArray().size(), 2);
+        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", firstThread} });
+        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
+        const QString reply = f.payload.value("messages").toArray().last().toObject().value("id").toString();
+        QVERIFY(!reply.isEmpty());
+        b.send(MAGIC_FORUM_SOLVE, { {"postId", first}, {"solutionId", reply} });
+        QVERIFY(b.await(MAGIC_FORUM_SOLVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_FORUM_SOLVE, { {"postId", first}, {"solutionId", first} });
+        QVERIFY(a.await(MAGIC_FORUM_SOLVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MESSAGE_NOT_FOUND"));
+        a.send(MAGIC_FORUM_SOLVE, { {"postId", first}, {"solutionId", reply} });
+        QVERIFY(a.await(MAGIC_FORUM_SOLVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(b.await(MAGIC_FORUM_UPDATE, &f));
+        QCOMPARE(f.payload.value("card").toObject().value("solutionId").toString(), reply);
+        QCOMPARE(f.payload.value("card").toObject().value("solvedBy").toString(), ownerId_);
+        a.send(MAGIC_FORUM_LIST, { {"channelId", help} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("solved").toInt(), 1);
+
+        // Its tags, changed by its author, to ones the forum has.
+        a.send(MAGIC_FORUM_TAGS, { {"postId", first}, {"tags", QJsonArray{ "bug", "nope" }} });
+        QVERIFY(a.await(MAGIC_FORUM_TAGS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TAG_UNKNOWN"));
+        a.send(MAGIC_FORUM_TAGS, { {"postId", first}, {"tags", QJsonArray{ "bug" }} });
+        QVERIFY(a.await(MAGIC_FORUM_TAGS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // The reply that solved it, deleted: open again, one reply fewer.
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", reply}, {"channelId", firstThread} });
+        bool reopened = false;
+        for (int i = 0; i < 4 && !reopened; ++i) {
+            if (!a.await(MAGIC_FORUM_UPDATE, &f)) break;
+            const QJsonObject card = f.payload.value("card").toObject();
+            reopened = !card.contains("solutionId") && card.value("replies").toInt() == 0;
+        }
+        QVERIFY2(reopened, "the post stayed solved after its solution was deleted");
+
+        // A tag the forum drops comes off its posts.
+        owner.send(MAGIC_FORUM_SETTINGS_SAVE, { {"channelId", help}, {"content", settings}, {"tagIds", QJsonArray{ "setup" }} });
+        QVERIFY(owner.await(MAGIC_FORUM_SETTINGS_SAVE_RESPONSE, &f));
+        a.send(MAGIC_FORUM_POST, { {"postId", first} });
+        QVERIFY(a.await(MAGIC_FORUM_POST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("post").toObject().value("card").toObject().value("tags").toArray().size(), 0);
+
+        // Nothing moved in among the posts.
+        owner.send(MAGIC_CHAT_SEND, { {"content", seal("said in chat")}, {"channelId", chat} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString said = f.payload.value("message").toObject().value("id").toString();
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", help}, {"items", QJsonArray{
+            QJsonObject{ {"messageId", said}, {"content", seal("said in chat")} } }} });
+        QVERIFY(owner.await(MAGIC_MSG_BULK_MOVE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // The post deleted: its replies' thread goes with it, and the list forgets it.
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+        a.send(MAGIC_MSG_DELETE, { {"messageId", first}, {"channelId", help} });
+        bool threadGone = false;
+        for (int i = 0; i < 4 && !threadGone; ++i) {
+            if (!b.await(MAGIC_THREAD_UPDATE, &f)) break;
+            threadGone = f.payload.value("op").toString() == QLatin1String("deleted")
+                      && f.payload.value("threadId").toString() == firstThread;
+        }
+        QVERIFY2(threadGone, "a deleted post left its thread behind");
+        a.send(MAGIC_FORUM_LIST, { {"channelId", help} });
+        QVERIFY(a.await(MAGIC_FORUM_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("posts").toArray().size(), 1);
+        QCOMPARE(f.payload.value("total").toInt(), 1);
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---

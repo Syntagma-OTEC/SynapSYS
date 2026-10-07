@@ -30,6 +30,12 @@ class UiMessageView : public QListView {
     Q_OBJECT
 public:
     /**
+     * @brief Reads from the top, as a page does, rather than holding a short list against the bottom
+     *        as a conversation does: a forum post with its replies.
+     */
+    void setTopAligned(bool top);
+
+    /**
      * @brief Builds the view, scrolling by the pixel and held to the bottom.
      * @param parent Parent widget.
      */
@@ -125,6 +131,9 @@ private:
 
     /** @brief Set while the list lays itself out; a resize that comes of it waits until that is over. */
     bool layingOut_ = false;
+
+    /** @brief See setTopAligned(). */
+    bool topAligned_ = false;
 
     /** @brief See setChannelName(). */
     QString channelName_;

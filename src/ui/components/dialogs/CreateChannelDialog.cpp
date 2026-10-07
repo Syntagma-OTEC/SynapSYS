@@ -31,6 +31,7 @@ namespace {
             case ChannelType::Voice:     return CreateChannelDialog::tr("label.typeVoice");
             case ChannelType::Streaming: return CreateChannelDialog::tr("label.typeStreaming");
             case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncements");
+            case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForum");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRules");
             default:                     return CreateChannelDialog::tr("label.typeText");
         }
@@ -41,6 +42,7 @@ namespace {
             case ChannelType::Voice:     return CreateChannelDialog::tr("label.typeVoiceDescription");
             case ChannelType::Streaming: return CreateChannelDialog::tr("label.typeStreamingDescription");
             case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncementsDescription");
+            case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForumDescription");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRulesDescription");
             default:                     return CreateChannelDialog::tr("label.typeTextDescription");
         }

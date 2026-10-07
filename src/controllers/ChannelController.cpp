@@ -511,6 +511,13 @@ void ChannelController::jumpToReplyParent(const QModelIndex& index) {
 
 void ChannelController::jumpToMessage(const QString& messageId) {
     if (messageId.isEmpty()) return;
+    // A forum's messages are its posts, read where its list is: the post opens.
+    const quint64 open = session_->currentChannelId();
+    if (session_->currentDmPeerId().isEmpty() && open != 0 && session_->threadParent(open) == 0
+        && session_->channelType(open) == model::ChannelType::Forum) {
+        emit forumPostRequested(messageId);
+        return;
+    }
     const int row = uiController_->getMessageModel()->rowForMessageId(messageId);
     if (row >= 0) { scrollToAndFlash(row); return; }
     // A conversation's history is all here already; a channel's comes in around it.

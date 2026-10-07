@@ -14,6 +14,7 @@
 #pragma once
 
 #include <QObject>
+#include <functional>
 #include <QString>
 
 #include "src/model/Message.h"
@@ -48,6 +49,12 @@ namespace synapsys::controller {
 
         /** @brief Connects to the message controller. Call once. */
         void connectSignals();
+
+        /**
+         * @brief Where it learns which forum posts this account follows.
+         * @param followed Given a thread's id: its name, if it is a forum post's this account follows; empty otherwise.
+         */
+        void setFollowedForumThreads(std::function<QString(quint64)> followed) { followed_ = std::move(followed); }
 
     public slots:
         /**
@@ -84,6 +91,9 @@ namespace synapsys::controller {
         void onActivated(const QString& key);
 
     private:
+        /** @brief See setFollowedForumThreads(). */
+        std::function<QString(quint64)> followed_;
+
         /** @return Whether the account chose Do Not Disturb, which holds every notification. */
         bool held() const;
 

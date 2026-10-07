@@ -1221,6 +1221,113 @@ QToolButton#postLayoutButton:disabled {
     color: @text-disabled@;
 }
 
+/* A forum: its list of posts on a panel, searched, filtered by tag and ordered. */
+QFrame#forumView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#forumView QWidget#forumTags,
+QFrame#forumView QStackedWidget {
+    background: transparent;
+}
+
+QListView#forumList {
+    background: transparent;
+    border: none;
+}
+
+QListView#forumList::item,
+QListView#forumList::item:hover,
+QListView#forumList::item:selected {
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+QLabel#forumNote {
+    color: @text-muted@;
+    background: transparent;
+}
+
+QLineEdit#forumSearch {
+    background-color: @bg-elevated@;
+    padding: 6px 8px;
+}
+
+QLineEdit#forumSearch:focus {
+    padding: 5px 7px;
+}
+
+QPushButton#forumTag {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 13px;
+    color: @text-muted@;
+    padding: 4px 12px;
+    min-height: 16px;
+}
+
+QPushButton#forumTag:hover {
+    border-color: @border-hover@;
+    color: @text-primary@;
+}
+
+QPushButton#forumTag:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+    color: @text-bright@;
+}
+
+QToolButton#forumSort {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 4px 8px;
+}
+
+QToolButton#forumSort:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QToolButton#forumSort::menu-indicator {
+    image: none;
+    width: 0;
+}
+
+QWidget#forumPostTags,
+QWidget#forumPostFiles {
+    background: transparent;
+}
+
+/* Beside a forum post: whether it is solved, and following it. */
+QLabel#sidePanelSolved {
+    color: @status-online@;
+    background: transparent;
+}
+
+QPushButton#sidePanelButton {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 5px 12px;
+}
+
+QPushButton#sidePanelButton:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#sidePanelButton[on="true"] {
+    background-color: @hover-surface@;
+    border: none;
+    color: @text-bright@;
+    padding: 6px 13px;
+}
+
 /* The rules page: a heading, then each rule on a numbered card. */
 QWidget#rulesView,
 QWidget#rulesPage,

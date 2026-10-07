@@ -77,7 +77,8 @@ public:
         CardRole,                           ///< A poll or a form, as a QJsonObject {kind, words, state}; empty for any other message.
         PostTitleRole,                      ///< A post's title; invalid for any other message. Its body is BodyRole.
         PostCoverRole,                      ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
-        PostLayoutRole                      ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
+        PostLayoutRole,                     ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
+        ForumStateRole                      ///< A forum post's state as the server keeps it (model::forum::PostState), as a QJsonObject; invalid for anything else.
     };
 
     /**
@@ -387,6 +388,12 @@ public:
      * @return Whether the card is in the model.
      */
     bool setCard(const QString& messageId, const QJsonObject& state);
+
+    /**
+     * @brief Gives a forum post its state as it stands now: its tags, replies, solution.
+     * @return Whether the post is here.
+     */
+    bool setForumState(const QString& messageId, const QJsonObject& state);
 
     /** @return The message the line runs above, empty for none or none loaded yet. */
     QString newMessagesLineId() const { return newMessagesId_; }

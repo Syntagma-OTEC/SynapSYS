@@ -220,6 +220,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"RULES_CHANGED",      "messageBox.rulesChanged.error"},
         {"RULES_EXISTS",       "messageBox.rulesExists.error"},
         {"NO_RULES",           "messageBox.noRules.error"},
+        {"TAGS_REQUIRED",      "messageBox.tagsRequired.error"},
+        {"TAG_UNKNOWN",        "messageBox.tagUnknown.error"},
+        {"POST_NOT_FOUND",     "messageBox.postNotFound.error"},
         {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
         {"ANSWER_TOO_LONG",    "messageBox.answerTooLong.error"},
         {"TOO_MANY_ANSWERS",   "messageBox.invalidJSON.error"},
@@ -968,6 +971,35 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     case MAGIC_POST_ARCHIVE_RESPONSE:
         if (isSuccessStatus(obj)) emit postArchiveReceived(obj["channelId"].toString(), obj["months"].toArray(), obj["posters"].toArray());
+        break;
+    case MAGIC_FORUM_LIST_RESPONSE:
+        if (isSuccessStatus(obj)) emit forumListReceived(obj);
+        else emit forumListFailed(obj["channelId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_FORUM_POST_RESPONSE:
+        if (isSuccessStatus(obj)) emit forumPostReceived(obj);
+        else emit forumPostFailed(obj["postId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_FORUM_SOLVE_RESPONSE:
+        emit forumSolveAnswered(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                                : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_FORUM_TAGS_RESPONSE:
+        emit forumTagsAnswered(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                               : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_FORUM_SETTINGS_GET_RESPONSE:
+        if (isSuccessStatus(obj)) emit forumSettingsReceived(obj);
+        break;
+    case MAGIC_FORUM_SETTINGS_SAVE_RESPONSE:
+        emit forumSettingsSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                                : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+    case MAGIC_FORUM_UPDATE:
+        emit forumPostChanged(obj["channelId"].toString(), obj["postId"].toString(), obj["card"].toObject());
+        break;
+    case MAGIC_FORUM_SETTINGS_UPDATE:
+        emit forumSettingsChanged(obj["channelId"].toString());
         break;
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),

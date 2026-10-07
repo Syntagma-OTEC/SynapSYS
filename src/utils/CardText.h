@@ -12,6 +12,7 @@
 #pragma once
 
 #include "src/model/Card.h"
+#include "src/model/Forum.h"
 #include "src/model/Post.h"
 #include "src/model/Message.h"
 
@@ -31,7 +32,8 @@ namespace synapsys::utils::cards {
 
     /** @return A post's words, as its decrypted content holds them; empty for anything else. */
     inline synapsys::model::posts::PostText postOf(const synapsys::model::Message& m) {
-        if (m.kind() != synapsys::model::posts::kPost || m.deleted()) return {};
+        // An announcement's and a forum post's words are the same shape.
+        if ((m.kind() != synapsys::model::posts::kPost && m.kind() != synapsys::model::forum::kForum) || m.deleted()) return {};
         const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
         return synapsys::model::posts::PostText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
     }
@@ -41,6 +43,8 @@ namespace synapsys::utils::cards {
         namespace c = synapsys::model::cards;
         if (m.kind() == synapsys::model::posts::kPost)
             return QCoreApplication::translate("CardText", "label.postSummary").arg(postOf(m).title);
+        if (m.kind() == synapsys::model::forum::kForum)
+            return QCoreApplication::translate("CardText", "label.forumSummary").arg(postOf(m).title);
         if (m.kind() == c::kPoll) {
             const c::PollText t = c::PollText::fromJson(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.pollSummary").arg(t.question);

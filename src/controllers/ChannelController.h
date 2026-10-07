@@ -149,6 +149,9 @@ public:
 public slots:
 
 signals:
+    /** @brief A message of the open forum was asked for: its post, to open. */
+    void forumPostRequested(const QString& postId);
+
     /** @brief Ask the composer to cancel any in-progress message edit. */
     void composerResetRequested();
 

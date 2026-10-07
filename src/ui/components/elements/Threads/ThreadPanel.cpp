@@ -134,6 +134,10 @@ void ThreadPanel::setThread(const QString& name, const QString& channelName, int
     header_->set(name, channelName, followers);
 }
 
+void ThreadPanel::setHeaderVisible(bool visible) {
+    header_->setVisible(visible);
+}
+
 void ThreadPanel::changeEvent(QEvent* event) {
     if (!event || event->type() == QEvent::LanguageChange) {
         menu_->setToolTip(QCoreApplication::translate("ThreadPanel", "tooltip.threadMenu"));

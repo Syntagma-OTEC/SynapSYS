@@ -71,6 +71,8 @@ static const int REACTIONS_GAP = 6;    // between a message and its reactions
 static const int THREAD_CHIP_H   = 34; // the thread a message started, under it
 static const int THREAD_CHIP_W   = 360;
 static const int THREAD_CHIP_GAP = 6;  // above it
+static const int FORUM_TAG_H    = 20;  // a forum post's tags, and SOLVED, over its title
+static const int FORUM_REPLIES  = 34;  // the line under its opening post that says how many replies
 static const int POST_FOLD      = 280; // a post's body, shown up to here until opened
 static const int POST_FOLD_SLACK = 48; // folded only when that much more would be hidden
 static const int POST_MARGIN_X  = 16;  // a post's card, in from the list's sides
@@ -383,8 +385,11 @@ bool UiMessageDelegate::continues(const QModelIndex& index) const {
 
 int UiMessageDelegate::bandsAboveHeight(const QModelIndex& index) const {
     const int welcome = showsWelcome(index) ? welcomeHeight(lastFont_) : 0;
-    return welcome + (index.data(UiMessageModel::DaySeparatorRole).toString().isEmpty() ? 0 : DAY_SEPARATOR)
-                   + (index.data(UiMessageModel::NewMessagesRole).toBool() ? NEW_MESSAGES_LINE : 0);
+    // A forum post's title heads its thread, not the day it was posted.
+    const bool day = !index.data(UiMessageModel::DaySeparatorRole).toString().isEmpty() && !isForumOpening(index);
+    return welcome + (day ? DAY_SEPARATOR : 0)
+                   + (index.data(UiMessageModel::NewMessagesRole).toBool() ? NEW_MESSAGES_LINE : 0)
+                   + forumHeadHeight(index, lastFont_, lastRowWidth_);
 }
 
 bool UiMessageDelegate::showsWelcome(const QModelIndex& index) const {
@@ -478,6 +483,7 @@ QString UiMessageDelegate::welcomeLine() const {
 QStyleOptionViewItem UiMessageDelegate::bodyOption(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     QStyleOptionViewItem body = option;
     body.rect.setTop(option.rect.top() + bandsAboveHeight(index));
+    body.rect.setBottom(option.rect.bottom() - bandsBelowHeight(index));
     return body;
 }
 
@@ -1405,20 +1411,30 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 {
     // Top down: the welcome over the first message, the day, the new-messages line, the message.
     lastFont_ = option.font;
+    if (option.rect.width() > 0) lastRowWidth_ = option.rect.width();
     QStyleOptionViewItem band = option;
     if (showsWelcome(index)) {
         paintWelcome(painter, QRect(option.rect.left(), option.rect.top(), option.rect.width(), welcomeHeight(option.font)),
                      option.font);
         band.rect.setTop(option.rect.top() + welcomeHeight(option.font));
     }
-    const QString day = index.data(UiMessageModel::DaySeparatorRole).toString();
+    const QString day = isForumOpening(index) ? QString() : index.data(UiMessageModel::DaySeparatorRole).toString();
     if (!day.isEmpty()) {
         paintDaySeparator(painter, band, day);
         band.rect.setTop(band.rect.top() + DAY_SEPARATOR);
     }
-    if (index.data(UiMessageModel::NewMessagesRole).toBool())
+    if (index.data(UiMessageModel::NewMessagesRole).toBool()) {
         paintNewMessagesLine(painter, QRect(band.rect.left(), band.rect.top(), band.rect.width(), NEW_MESSAGES_LINE));
+        band.rect.setTop(band.rect.top() + NEW_MESSAGES_LINE);
+    }
+    // A forum post's tags and title over it, and how many replies under it.
+    if (isForumOpening(index))
+        paintForumHead(painter, QRect(band.rect.left(), band.rect.top(), band.rect.width(),
+                                      forumHeadHeight(index, option.font, option.rect.width())), index, option.font);
     paintMessage(painter, bodyOption(option, index), index);
+    if (const int below = bandsBelowHeight(index); below > 0)
+        paintRepliesBand(painter, QRect(option.rect.left(), option.rect.bottom() + 1 - below, option.rect.width(), below), index,
+                         option.font);
 }
 
 void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewItem& option,
@@ -1513,6 +1529,19 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
 
+    // The reply that solved a forum post, marked out from the rest.
+    if (isForumSolution(index)) {
+        QColor green = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online"));
+        QColor fill = green;
+        fill.setAlpha(26);
+        green.setAlpha(110);
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(QPen(green, 1));
+        painter->setBrush(fill);
+        painter->drawRoundedRect(QRectF(rect.adjusted(4, 1, -4, -1)).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+        painter->setRenderHint(QPainter::Antialiasing, false);
+    }
+
     // The theme's own hover surface under the row being pointed at, so the
     // hover actions do not float over nothing; as see-through as the panels.
     if (index == hoveredIndex_ && !bulkModeActive_) {
@@ -1571,8 +1600,17 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             painter->drawText(afterX, headerBaselineY, tr("label.editedIndicator"));
             afterX += smallMetrics.horizontalAdvance(tr("label.editedIndicator")) + usernameTimestampGap;
         }
-        if (index.data(UiMessageModel::PinnedRole).toBool() && !isDeleted)
+        if (index.data(UiMessageModel::PinnedRole).toBool() && !isDeleted) {
             painter->drawText(afterX, headerBaselineY, tr("label.pinnedIndicator"));
+            afterX += smallMetrics.horizontalAdvance(tr("label.pinnedIndicator")) + usernameTimestampGap;
+        }
+        if (isForumSolution(index)) {
+            QFont mark = smallFont;
+            mark.setBold(true);
+            painter->setFont(mark);
+            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online")));
+            painter->drawText(afterX, headerBaselineY, tr("label.markedSolution"));
+        }
     }
 
     if (layout && layout->cardHeight > 0)
@@ -1895,6 +1933,8 @@ QRect UiMessageDelegate::threadChipRect(const QStyleOptionViewItem& option, cons
     // A post's is the link at its foot, there before the first comment too.
     if (isPostCard(index))
         return layout ? postGeometry(option.rect, index, option.font, layout).comments.adjusted(-4, -3, 4, 3) : QRect();
+    // A forum post's thread is what is open: no chip leads to it.
+    if (isForumOpening(index)) return {};
     if (!layout || index.data(UiMessageModel::DeletedRole).toBool()
         || index.data(UiMessageModel::ThreadIdRole).toString().isEmpty())
         return {};
@@ -1968,9 +2008,133 @@ bool UiMessageDelegate::isPost(const QModelIndex& index) {
     return index.data(UiMessageModel::PostTitleRole).isValid();
 }
 
-bool UiMessageDelegate::isPostCard(const QModelIndex& index) {
-    // A deleted post is a tombstone like any other message's.
-    return index.isValid() && isPost(index) && !index.data(UiMessageModel::DeletedRole).toBool();
+bool UiMessageDelegate::isPostCard(const QModelIndex& index) const {
+    // A deleted post is a tombstone like any other message's; a forum thread's opening post is a message under a title.
+    return index.isValid() && isPost(index) && !index.data(UiMessageModel::DeletedRole).toBool() && !isForumOpening(index);
+}
+
+// --- Forum threads ---
+
+namespace {
+    QFont forumTitleFont(const QFont& font) {
+        QFont f = font;
+        f.setBold(true);
+        f.setPointSizeF(font.pointSizeF() * 1.5);
+        return f;
+    }
+
+    QFont forumTagFont(const QFont& font) {
+        QFont f = font;
+        f.setPointSizeF(std::max(7.0, font.pointSizeF() - 2.5));
+        return f;
+    }
+
+    /** @brief A forum's side of the content, as message rows are inset. */
+    constexpr int kForumInset = 16;
+}
+
+bool UiMessageDelegate::isForumOpening(const QModelIndex& index) const {
+    return forumMode_ && index.isValid() && index.data(UiMessageModel::ForumStateRole).isValid();
+}
+
+bool UiMessageDelegate::isForumSolution(const QModelIndex& index) const {
+    return forumMode_ && !forumSolutionId_.isEmpty() && index.isValid() && !index.data(UiMessageModel::DeletedRole).toBool()
+        && index.data(UiMessageModel::MessageIdRole).toString() == forumSolutionId_;
+}
+
+int UiMessageDelegate::forumHeadHeight(const QModelIndex& index, const QFont& font, int width) const {
+    if (!isForumOpening(index)) return 0;
+    const QJsonObject state = index.data(UiMessageModel::ForumStateRole).toJsonObject();
+    const bool chips = !state["tags"].toArray().isEmpty() || state.contains(QStringLiteral("solutionId"));
+    const int across = std::max(80, width - leftOffset() - 2 * kForumInset);
+    const QString title = index.data(UiMessageModel::PostTitleRole).toString();
+    const int titleHeight = title.isEmpty() ? 0
+        : QFontMetrics(forumTitleFont(font)).boundingRect(QRect(0, 0, across, 100000), Qt::TextWordWrap, title).height();
+    return 14 + (chips ? FORUM_TAG_H + 8 : 0) + titleHeight + 4;
+}
+
+void UiMessageDelegate::paintForumHead(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const {
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QJsonObject state = index.data(UiMessageModel::ForumStateRole).toJsonObject();
+    const int left = band.left() + leftOffset() + kForumInset;
+    const int across = std::max(80, band.width() - leftOffset() - 2 * kForumInset);
+    int y = band.top() + 14;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // Its tags, then whether it is solved.
+    const QFont tagFont = forumTagFont(font);
+    const QFontMetrics tm(tagFont);
+    const QJsonArray tags = state["tags"].toArray();
+    const bool solved = state.contains(QStringLiteral("solutionId"));
+    if (!tags.isEmpty() || solved) {
+        int x = left;
+        painter->setFont(tagFont);
+        for (const QJsonValue& v : tags) {
+            const QString name = forumTagName_ ? forumTagName_(v.toString()) : QString();
+            if (name.isEmpty()) continue;
+            const QRect chip(x, y, tm.horizontalAdvance(name) + 16, FORUM_TAG_H);
+            painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
+            painter->setBrush(Qt::NoBrush);
+            painter->drawRoundedRect(QRectF(chip).adjusted(0.5, 0.5, -0.5, -0.5), FORUM_TAG_H / 2.0, FORUM_TAG_H / 2.0);
+            painter->setPen(colors.color(QStringLiteral("text-muted")));
+            painter->drawText(chip, Qt::AlignCenter, name);
+            x = chip.right() + 7;
+        }
+        if (solved) {
+            QFont badgeFont = tagFont;
+            badgeFont.setBold(true);
+            const QString words = tr("label.forumSolved");
+            const QRect badge(x, y, QFontMetrics(badgeFont).horizontalAdvance(words) + 14, FORUM_TAG_H);
+            QColor green = colors.color(QStringLiteral("status-online"));
+            QColor fill = green;
+            fill.setAlpha(40);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(fill);
+            painter->drawRoundedRect(badge, 4, 4);
+            painter->setFont(badgeFont);
+            painter->setPen(green);
+            painter->drawText(badge, Qt::AlignCenter, words);
+        }
+        y += FORUM_TAG_H + 8;
+    }
+
+    // Its title, as large as a page's.
+    const QString title = index.data(UiMessageModel::PostTitleRole).toString();
+    if (!title.isEmpty()) {
+        const QFont titleFont = forumTitleFont(font);
+        const QRect box = QFontMetrics(titleFont).boundingRect(QRect(left, y, across, 100000), Qt::TextWordWrap, title);
+        painter->setFont(titleFont);
+        painter->setPen(colors.color(QStringLiteral("text-bright")));
+        painter->drawText(QRect(left, y, across, box.height()), Qt::TextWordWrap | Qt::AlignLeft | Qt::AlignTop, title);
+    }
+    painter->restore();
+}
+
+int UiMessageDelegate::bandsBelowHeight(const QModelIndex& index) const {
+    return isForumOpening(index) ? FORUM_REPLIES : 0;
+}
+
+void UiMessageDelegate::paintRepliesBand(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const {
+    const int replies = index.data(UiMessageModel::ForumStateRole).toJsonObject()["replies"].toInt();
+    const QString words = replies == 0 ? tr("label.forumNoReplies")
+                        : replies == 1 ? tr("label.forumOneReply") : tr("label.forumReplies").arg(replies);
+    QFont f = font;
+    f.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.5));
+    const QFontMetrics fm(f);
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QRect r = band.adjusted(leftOffset() + kForumInset, 0, -kForumInset, 0);
+    const int y = r.center().y();
+    const int textWidth = fm.horizontalAdvance(words);
+    const int textLeft = r.center().x() - textWidth / 2;
+    painter->save();
+    painter->setPen(colors.color(QStringLiteral("border")));
+    if (textLeft - 12 > r.left()) painter->drawLine(r.left(), y, textLeft - 12, y);
+    if (textLeft + textWidth + 12 < r.right()) painter->drawLine(textLeft + textWidth + 12, y, r.right(), y);
+    painter->setFont(f);
+    painter->setPen(colors.color(QStringLiteral("text-muted")));
+    painter->drawText(r, Qt::AlignCenter, words);
+    painter->restore();
 }
 
 namespace {
@@ -2602,10 +2766,11 @@ void UiMessageDelegate::paintSticker(QPainter* painter, const QStyleOptionViewIt
 QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
                                    const QModelIndex& index) const
 {
-    // The bands above it are measured in the list's font.
+    // The bands above it are measured in the list's font, at its width.
     lastFont_ = option.font;
+    if (option.rect.width() > 0) lastRowWidth_ = option.rect.width();
     const QSize body = messageSizeHint(option, index);
-    return QSize(body.width(), body.height() + bandsAboveHeight(index));
+    return QSize(body.width(), body.height() + bandsAboveHeight(index) + bandsBelowHeight(index));
 }
 
 QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,

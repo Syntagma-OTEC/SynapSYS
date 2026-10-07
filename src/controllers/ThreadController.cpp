@@ -5,6 +5,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/ChannelType.h"
+#include "src/model/Forum.h"
 #include "src/model/Role.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
@@ -48,6 +49,13 @@ namespace {
 
     /** @brief The most thread ids asked about in one request, as the server takes them. */
     constexpr int kLookupBatch = synapsys::model::kThreadPageSize;
+
+    /** @return The thread a forum post's replies are in: as its message says, or its state. */
+    QString threadOfPost(const synapsys::model::Message& post) {
+        if (!post.threadId().isEmpty()) return post.threadId();
+        const quint64 id = synapsys::model::forum::PostState::fromJson(post.card()).threadId;
+        return id != 0 ? QString::number(id) : QString();
+    }
 
     /** @return A thread's name as it may be sent: one line, trimmed, no longer than a name may be. */
     QString cleanThreadName(QString name) {
@@ -170,7 +178,11 @@ void ThreadController::connectSignals() {
         model_->setMessages(page);
         hasOlder_ = hasMore;
         loadingOlder_ = false;
-        panel_->view()->scrollToBottom();
+        startReached_ = !hasMore;
+        showLead();
+        // A forum post is read from its question down; a conversation from its newest.
+        if (forum_) panel_->view()->scrollToTop();
+        else panel_->view()->scrollToBottom();
         continueJump();
     });
     connect(messageController_, &MessageController::olderMessagesReceived, this,
@@ -179,6 +191,8 @@ void ThreadController::connectSignals() {
         loadingOlder_ = false;
         hasOlder_ = hasMore;
         model_->prependMessages(forDisplay(messages));
+        startReached_ = !hasMore;
+        showLead();
         continueJump();
     });
     connect(messageController_, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
@@ -192,6 +206,16 @@ void ThreadController::connectSignals() {
     });
     connect(messageController_, &MessageController::messageEdited, this,
             [this](const QString& messageId, const QString& content, const QString& channelId) {
+        // A forum post's own words, changed: at the top of its replies, and as known.
+        if (forumOpen() && messageId == lead_.id() && channelId == lead_.channelId()) {
+            lead_.setContent(content);
+            lead_.setEdited(true);
+            synapsys::model::Message sealed;
+            sealed.setChannelId(channelId);
+            sealed.setContent(content);
+            model_->editMessage(messageId, messageController_->decryptForDisplay(sealed).content());
+            return;
+        }
         if (open_ == 0 || channelId != QString::number(open_)) return;
         synapsys::model::Message sealed;
         sealed.setChannelId(channelId);
@@ -200,11 +224,15 @@ void ThreadController::connectSignals() {
     });
     connect(messageController_, &MessageController::messageDeleted, this,
             [this](const QString& messageId, const QString& channelId, bool) {
+        // A forum post deleted takes its replies with it.
+        if (forumOpen() && messageId == lead_.id()) { close(); return; }
         if (open_ != 0 && channelId == QString::number(open_)) model_->deleteMessage(messageId);
     });
     connect(messageController_, &MessageController::reactionChanged, this,
             [this](const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on) {
-        if (open_ != 0 && channelId == QString::number(open_)) model_->setReaction(messageId, key, userId, on);
+        const bool lead = forumOpen() && messageId == lead_.id() && channelId == lead_.channelId();
+        if (lead) lead_.setReaction(key, userId, on);
+        if (lead || (open_ != 0 && channelId == QString::number(open_))) model_->setReaction(messageId, key, userId, on);
     });
     connect(panel_->view()->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
         if (value == panel_->view()->verticalScrollBar()->minimum()) requestHistory(true);
@@ -269,7 +297,8 @@ void ThreadController::connectSignals() {
     auto placeChanged = [this] {
         const quint64 channel = session_->currentChannelId();
         const bool inChannel = session_->currentDmPeerId().isEmpty() && channel != 0;
-        page_->threadsButton()->setEnabled(inChannel && model::holdsMessages(session_->channelType(channel)));
+        page_->threadsButton()->setEnabled(inChannel && model::holdsMessages(session_->channelType(channel))
+                                           && session_->channelType(channel) != model::ChannelType::Forum);
         if (list_) list_->hide();
         // A thread stays open only beside its own channel.
         if (open_ != 0 && (!inChannel || channel != openParentId())) close();
@@ -361,7 +390,9 @@ void ThreadController::syncTreeRow(const Thread& thread) {
     if (!channel) return;
     const QString id = QString::number(thread.id);
     const quint64 me = static_cast<quint64>(session_->user().userId());
-    const bool shown = thread.id == open_ || thread.shownTo(me, QDateTime::currentDateTimeUtc());
+    // A forum's posts are found in the forum: their threads are never in the tree.
+    const bool forum = session_->channelType(thread.channelId) == model::ChannelType::Forum;
+    const bool shown = !forum && (thread.id == open_ || thread.shownTo(me, QDateTime::currentDateTimeUtc()));
 
     int at = -1;
     for (int r = 0; r < channel->rowCount(); ++r)
@@ -434,21 +465,63 @@ void ThreadController::open(const QString& threadId) {
         panel_->input()->setFocus();
         return;
     }
+    // A forum post's post, kept across the close of whatever was open before.
+    const synapsys::model::Message lead = lead_;
     close();
     open_ = id;
+    forum_ = session_->channelType(thread.channelId) == model::ChannelType::Forum;
+    lead_ = forum_ && threadOfPost(lead) == threadId ? lead : synapsys::model::Message();
+    startReached_ = false;
     jumpTo_.clear();
     requestedRefs_.clear();
     syncTreeRow(thread);
     model_->clear();
     hasOlder_ = false;
     loadingOlder_ = false;
-    page_->form()->channelTree->setActiveThreadId(id);
+    page_->form()->channelTree->setActiveThreadId(forum_ ? 0 : id);
+    page_->setThreadInMiddle(forum_);
+    panel_->view()->setTopAligned(forum_);
+    delegate_->setForumThread(forum_);
+    const quint64 solution = forum_ ? synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId : 0;
+    delegate_->setForumSolution(solution != 0 ? QString::number(solution) : QString());
     refreshHeader();
     applyPermissions();
     if (composer_) composer_->placeChanged();
     page_->showThread(true);
     requestHistory(false);
     panel_->input()->setFocus();
+    emit openChanged();
+    // Opened from elsewhere, as from a search: its post is asked for.
+    if (forum_ && lead_.id().isEmpty() && thread.starterMessageId != 0) emit forumPostWanted(QString::number(thread.starterMessageId));
+}
+
+void ThreadController::openForumPost(const Thread& thread, const synapsys::model::Message& post) {
+    if (threadOfPost(post) != QString::number(thread.id)) return;
+    lead_ = post;
+    if (!remember(thread)) return;
+    if (open_ == thread.id) {
+        updateForumPost(post);
+        page_->showThread(true);
+        return;
+    }
+    open(QString::number(thread.id));
+}
+
+void ThreadController::updateForumPost(const synapsys::model::Message& post) {
+    if (!forumOpen() || threadOfPost(post) != QString::number(open_)) return;
+    const bool first = lead_.id().isEmpty();
+    lead_ = post;
+    const auto state = synapsys::model::forum::PostState::fromJson(post.card());
+    delegate_->setForumSolution(state.solutionId != 0 ? QString::number(state.solutionId) : QString());
+    if (first) showLead();
+    else model_->setForumState(post.id(), post.card());
+    panel_->view()->viewport()->update();
+}
+
+void ThreadController::showLead() {
+    if (!forumOpen() || lead_.id().isEmpty() || !startReached_) return;
+    if (model_->rowForMessageId(lead_.id()) >= 0) return;
+    model_->prependMessages({ messageController_->decryptForDisplay(lead_) });
 }
 
 void ThreadController::openAt(const Thread& thread, const QString& messageId) {
@@ -464,6 +537,11 @@ void ThreadController::close() {
     if (open_ == 0) return;
     const Thread was = threads_.value(open_);
     open_ = 0;
+    forum_ = false;
+    lead_ = synapsys::model::Message();
+    startReached_ = false;
+    delegate_->setForumThread(false);
+    delegate_->setForumSolution(QString());
     jumpTo_.clear();
     model_->clear();
     hasOlder_ = false;
@@ -474,6 +552,7 @@ void ThreadController::close() {
     page_->showThread(false);
     // Open, it was shown whatever its age: now as the tree shows it to everyone.
     if (was.id != 0) syncTreeRow(was);
+    emit openChanged();
 }
 
 void ThreadController::refreshHeader() {
@@ -496,8 +575,8 @@ void ThreadController::applyPermissions() {
         panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
             .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
     else
-        panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController",
-            write ? "placeholder.threadInput.text" : "placeholder.messageInputReadOnly.text"));
+        panel_->input()->setPlaceholderText(forum_ && write ? text("placeholder.replyToPost")
+            : QCoreApplication::translate("AppController", write ? "placeholder.threadInput.text" : "placeholder.messageInputReadOnly.text"));
     panel_->input()->setAttachmentsEnabled(write && session_->canIn(channel, model::AttachFiles));
     delegate_->setCanManageMessages(session_->canIn(channel, model::ManageMessages));
     delegate_->setDmContext(false);

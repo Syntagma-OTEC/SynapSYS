@@ -35,13 +35,28 @@ public:
     void clear();
 
     /**
+     * @brief Shows a place inside the open channel after its name, as "help / A post",
+     *        the name leading back; empty for the channel itself.
+     */
+    void setTrail(const QString& place);
+
+    /** @return The place shown after the channel's name; empty for none. */
+    QString trail() const { return trail_; }
+
+    /**
      * @return The button at the bar's right end for what the open channel offers, as "New post";
      *         hidden until a controller gives it words.
      */
     QPushButton* actionButton() const { return action_; }
 
+signals:
+    /** @brief The channel's name before a trail was clicked: back to the channel. */
+    void backRequested();
+
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
 
 private:
     enum class Shows { Nothing, Channel, Conversation };
@@ -49,5 +64,8 @@ private:
     Shows shows_ = Shows::Nothing;
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;
     QString name_;
+    QString trail_;
+    /** @brief Where the way back is, as last painted. */
+    QRect back_;
     QPushButton* action_ = nullptr;
 };

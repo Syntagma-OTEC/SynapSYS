@@ -181,6 +181,12 @@ namespace synapsys::controller {
         void bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                              std::function<quint64()> channel, bool main = false);
 
+        /**
+         * @brief Lets something else add to a bound list's message menu.
+         * @param extend Given the menu and the message it is for, before the actions for moderators.
+         */
+        void setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend);
+
         /** @return The composer the emoji picker was last opened from, where what it picks goes. */
         DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
 
@@ -532,6 +538,8 @@ namespace synapsys::controller {
             DynQTextEdit*            composer = nullptr;
             std::function<quint64()> channel;
             bool                     main = false;
+            /** @brief What else its menu offers for a message, as a forum post's replies offer "Mark as solution". */
+            std::function<void(QMenu&, const QModelIndex&)> extendMenu;
         };
 
         /** @return The list whose view or model @p viewOrModel is; null for none. */

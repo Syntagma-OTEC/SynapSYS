@@ -74,6 +74,18 @@ public:
     void setCanPinMessages(bool can) { canPinMessages_ = can; }
 
     /**
+     * @brief Draws a forum post's thread: its opening post under its tags and title,
+     *        with how many replies under it, and the reply that solved it marked.
+     */
+    void setForumThread(bool forum) { forumMode_ = forum; }
+
+    /** @brief The reply that solved the forum post shown; empty while it is open. */
+    void setForumSolution(const QString& messageId) { forumSolutionId_ = messageId; }
+
+    /** @brief Where a forum's tags get their names, by id. */
+    void setForumTagNames(std::function<QString(const QString&)> names) { forumTagName_ = std::move(names); }
+
+    /**
      * @brief Records which row the cursor is over.
      * @param index The row being hovered.
      */
@@ -752,8 +764,34 @@ private:
     /** @return Whether a row is an announcement post. */
     static bool isPost(const QModelIndex& index);
 
-    /** @return Whether a row is a post drawn as its card: one that is not deleted. */
-    static bool isPostCard(const QModelIndex& index);
+    /** @return Whether a row is a post drawn as its card: one that is not deleted, nor a forum thread's opening post. */
+    bool isPostCard(const QModelIndex& index) const;
+
+    /** @return Whether a row is the opening post of the forum thread shown. */
+    bool isForumOpening(const QModelIndex& index) const;
+
+    /** @return Whether a row is the reply that solved the forum post shown. */
+    bool isForumSolution(const QModelIndex& index) const;
+
+    /** @return How tall a forum post's tags and title are, over it, at @p width across. */
+    int forumHeadHeight(const QModelIndex& index, const QFont& font, int width) const;
+
+    /** @brief Paints a forum post's tags, whether it is solved, and its title. */
+    void paintForumHead(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;
+
+    /** @return The bands under a row's message: how many replies, under a forum thread's opening post. */
+    int bandsBelowHeight(const QModelIndex& index) const;
+
+    /** @brief Paints the line under a forum thread's opening post that says how many replies it has. */
+    void paintRepliesBand(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;
+
+    /** @brief See setForumThread(), setForumSolution(), setForumTagNames(). */
+    bool forumMode_ = false;
+    QString forumSolutionId_;
+    std::function<QString(const QString&)> forumTagName_;
+
+    /** @brief The width the rows were last laid out at, for what wraps in the bands over a message. */
+    mutable int lastRowWidth_ = 0;
 
     /** @return A post's card in its row, below its bands: inset from the list's sides, a gap above and below. */
     QRect postCard(const QRect& row) const;
