@@ -18,6 +18,7 @@
  */
 
 #include <QtTest>
+#include "src/model/Events.h"
 #include <functional>
 #include <QBuffer>
 #include <QRegularExpression>
@@ -1239,7 +1240,7 @@ private slots:
 
         // A kind that cannot be made yet, a name that is no kind, the wrong
         // shape: the whole batch is refused, its category with it.
-        for (const QJsonValue& bad : { QJsonValue(QStringLiteral("calendar")), QJsonValue(QStringLiteral("bogus")),
+        for (const QJsonValue& bad : { QJsonValue(QStringLiteral("scheduling")), QJsonValue(QStringLiteral("bogus")),
                                        QJsonValue(3), QJsonValue(QString()) }) {
             QJsonArray ops;
             ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Kinds refused"}, {"client_id", "temp-kr"} });
@@ -2633,6 +2634,179 @@ private slots:
         QVERIFY(f.payload.value("success").toBool());
         QCOMPARE(server_.mongoCount("list_items", QStringLiteral("{channelId: NumberLong('%1')}").arg(roadmap)), 0);
         QCOMPARE(server_.mongoCount("list_settings", QStringLiteral("{_id: NumberLong('%1')}").arg(roadmap)), 0);
+    }
+
+    void calendarEventsRepeatInTheirZoneAndAreAnsweredPerOccurrence() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+        namespace ev = synapsys::model::events;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Happenings"}, {"client_id", "temp-ec"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "events"}, {"client_id", "temp-ee"}, {"category_id", "temp-ec"},
+                                {"channel_type", "calendar"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "lounge"}, {"client_id", "temp-el"}, {"category_id", "temp-ec"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-ec").toString(), calendar = ids.value("temp-ee").toString(),
+                      lounge = ids.value("temp-el").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, calendar);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // A weekly game night at 19:00 in Berlin, from Tuesday 6 October 2026, asking one thing of whoever comes.
+        const QTimeZone berlin("Europe/Berlin");
+        const qint64 start = QDateTime(QDate(2026, 10, 6), QTime(19, 0), berlin).toMSecsSinceEpoch();
+        const qint64 hours3 = 3ll * 3600 * 1000;
+        const QJsonObject spec{ {"questions", QJsonArray{ QJsonObject{ {"type", "short"}, {"required", true} } }} };
+        auto event = [&](const QJsonObject& extra) {
+            QJsonObject o{ {"channelId", calendar}, {"title", seal("Game night")}, {"content", seal("{\"description\":\"Co-op\"}")},
+                           {"start", start}, {"end", start + hours3}, {"allDay", false}, {"repeat", "weekly"},
+                           {"zone", "Europe/Berlin"}, {"colour", 4}, {"spec", spec} };
+            for (auto it = extra.begin(); it != extra.end(); ++it) o[it.key()] = it.value();
+            return o;
+        };
+        auto create = [&](ProtocolClient& c, const QJsonObject& request, Frame* answer) {
+            c.send(MAGIC_EVENT_CREATE, request);
+            return c.await(MAGIC_EVENT_CREATE_RESPONSE, answer);
+        };
+
+        // Nobody's to add until it is given.
+        QVERIFY(create(a, event({}), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(everyoneAlso(owner, CreateEvents));
+        EveryoneBack everyoneBack{ *this, owner };
+
+        // Only what an event can be.
+        for (const QJsonObject& bad : { event({ {"end", start - 1} }), event({ {"end", start + ev::kMaxDurationMs + 1} }),
+                                        event({ {"zone", "Mars/Olympus"} }), event({ {"repeat", "hourly"} }),
+                                        event({ {"repeat", "none"}, {"until", start + hours3} }), event({ {"until", start - 1} }),
+                                        event({ {"colour", 9} }), event({ {"start", 1.5} }), event({ {"title", ""} }),
+                                        event({ {"spec", QJsonObject{ {"questions", QJsonArray{}} }} }) }) {
+            QVERIFY(create(a, bad, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        }
+        QVERIFY(create(a, event({ {"placeChannelId", "123456"} }), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PLACE_NOT_FOUND"));
+        QVERIFY(create(a, event({ {"channelId", lounge} }), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        QVERIFY(create(a, event({ {"placeChannelId", lounge} }), &f));
+        QCOMPARE(f.status, quint32(0));
+        const QString id = f.payload.value("eventId").toString();
+        QVERIFY(b.await(MAGIC_EVENT_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("event"));
+        QCOMPARE(f.payload.value("event").toObject().value("id").toString(), id);
+
+        // October as a month view asks for it: four of its weeks there, the last after the clocks change and still at 19:00.
+        const qint64 from = QDateTime(QDate(2026, 9, 28), QTime(0, 0), berlin).toMSecsSinceEpoch();
+        const qint64 to = QDateTime(QDate(2026, 11, 2), QTime(0, 0), berlin).toMSecsSinceEpoch();
+        b.send(MAGIC_EVENT_LIST, { {"channelId", calendar}, {"from", from}, {"to", to} });
+        QVERIFY(b.await(MAGIC_EVENT_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("events").toArray().size(), 1);
+        const ev::EventInfo info = ev::EventInfo::fromJson(f.payload.value("events").toArray().first().toObject());
+        const QVector<qint64> nights = ev::occurrences(info, from, to);
+        QCOMPARE(nights.size(), 4);
+        const qint64 afterChange = QDateTime(QDate(2026, 10, 27), QTime(19, 0), berlin).toMSecsSinceEpoch();
+        QCOMPARE(nights.last(), afterChange);
+        QCOMPARE(afterChange - nights[2], 7ll * 24 * 3600 * 1000 + 3600 * 1000);
+        b.send(MAGIC_EVENT_LIST, { {"channelId", calendar}, {"from", from}, {"to", from + ev::kMaxRangeMs + 1} });
+        QVERIFY(b.await(MAGIC_EVENT_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        b.send(MAGIC_EVENT_LIST, { {"channelId", lounge}, {"from", from}, {"to", to} });
+        QVERIFY(b.await(MAGIC_EVENT_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // Answered per night: that one is a night of it, and what it asks is answered.
+        auto rsvp = [&](ProtocolClient& c, qint64 at, const QString& status, const QJsonArray& answers, Frame* answer) {
+            QJsonObject request{ {"eventId", id}, {"occurrence", at}, {"status", status} };
+            if (!answers.isEmpty()) request["answers"] = answers;
+            c.send(MAGIC_EVENT_RSVP, request);
+            return c.await(MAGIC_EVENT_RSVP_RESPONSE, answer);
+        };
+        const QJsonArray said{ QJsonObject{ {"q", 0}, {"text", seal("Factory builder")} } };
+        QVERIFY(rsvp(b, afterChange, "going", {}, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ANSWER_REQUIRED"));
+        QVERIFY(rsvp(b, afterChange + 3600 * 1000, "going", said, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("EVENT_NOT_FOUND"));
+        QVERIFY(rsvp(b, afterChange, "cant", said, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        a.collect(300); a.forget();
+        QVERIFY(rsvp(b, afterChange, "going", said, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(a.await(MAGIC_EVENT_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("rsvp"));
+        QCOMPARE(f.payload.value("going").toInt(), 1);
+        QCOMPARE(f.payload.value("occurrence").toInteger(), afterChange);
+
+        // Who said what, and their own answer back; the answers themselves are the organiser's.
+        b.send(MAGIC_EVENT_GET, { {"eventId", id}, {"occurrence", afterChange} });
+        QVERIFY(b.await(MAGIC_EVENT_GET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("going").toArray(), (QJsonArray{ idB_ }));
+        QCOMPARE(f.payload.value("mine").toObject().value("status").toString(), QStringLiteral("going"));
+        QCOMPARE(f.payload.value("mayReadAnswers").toBool(), false);
+        b.send(MAGIC_EVENT_GET, { {"eventId", id}, {"occurrence", nights[2]} });
+        QVERIFY(b.await(MAGIC_EVENT_GET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("counts").toObject().value("going").toInt(), 0);
+        b.send(MAGIC_EVENT_ANSWERS, { {"eventId", id}, {"occurrence", afterChange} });
+        QVERIFY(b.await(MAGIC_EVENT_ANSWERS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_EVENT_ANSWERS, { {"eventId", id}, {"occurrence", afterChange} });
+        QVERIFY(a.await(MAGIC_EVENT_ANSWERS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("total").toInt(), 1);
+        QCOMPARE(f.payload.value("responses").toArray().first().toObject().value("answers").toArray(), said);
+
+        // Changed by its organiser or whoever manages events; not by somebody it is nothing to.
+        QJsonObject moved = event({ {"start", start + 3600 * 1000}, {"end", start + 3600 * 1000 + hours3} });
+        moved.remove("channelId");
+        moved["eventId"] = id;
+        b.send(MAGIC_EVENT_EDIT, moved);
+        QVERIFY(b.await(MAGIC_EVENT_EDIT_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_EVENT_EDIT, moved);
+        QVERIFY(owner.await(MAGIC_EVENT_EDIT_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(auditPage(owner, { {"action", "event.edit"} }, &f));
+        QVERIFY(!aboutTarget(f, calendar).isEmpty());
+
+        // Cancelled by its organiser, and what was said about it with it.
+        b.send(MAGIC_EVENT_DELETE, { {"eventId", id} });
+        QVERIFY(b.await(MAGIC_EVENT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.collect(300); b.forget();
+        a.send(MAGIC_EVENT_DELETE, { {"eventId", id} });
+        QVERIFY(a.await(MAGIC_EVENT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(b.await(MAGIC_EVENT_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("deleted"));
+        QCOMPARE(server_.mongoCount("event_rsvps", QStringLiteral("{eventId: NumberLong('%1')}").arg(id)), 0);
+
+        // The calendar gone, its events go too.
+        QVERIFY(create(a, event({}), &f));
+        QCOMPARE(f.status, quint32(0));
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", calendar} } }, &f));
+        QVERIFY(f.payload.value("success").toBool());
+        QCOMPARE(server_.mongoCount("events", QStringLiteral("{channelId: NumberLong('%1')}").arg(calendar)), 0);
     }
 
     void mediaItemsFillAGalleryByKindAndTakeTheirCommentsWithThem() {

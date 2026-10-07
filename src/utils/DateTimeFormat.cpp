@@ -75,6 +75,14 @@ QString DateTimeFormat::formatTime(const QTime& time) const {
     return time.toString(QStringLiteral("HH:mm"));
 }
 
+QString DateTimeFormat::datePattern() const {
+    return dateKey(dateStyle_);
+}
+
+QString DateTimeFormat::timePattern() const {
+    return timeStyle_ == TimeStyle::TwelveHour ? QStringLiteral("h:mm AP") : QStringLiteral("HH:mm");
+}
+
 QString DateTimeFormat::messageTimestamp(const QDateTime& when) const {
     const QDate today = QDate::currentDate();
     const QDate day = when.date();

@@ -421,6 +421,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "invite.create", "invite.revoke",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
         "message.page_delete", "message.item_delete",
+        "event.edit", "event.delete",
         "settings.update",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
@@ -454,6 +455,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (type == QLatin1String("docs"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.docs"));
         else if (type == QLatin1String("list"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.list"));
         else if (type == QLatin1String("media"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.media"));
+        else if (type == QLatin1String("calendar"))  lines << tr("audit.detail.channelType").arg(tr("audit.type.calendar"));
         else if (!type.isEmpty() && type != QLatin1String("text")) lines << tr("audit.detail.channelType").arg(clean(type));
     } else if (action == QLatin1String("channel.forum")) {
         lines << tr("audit.detail.forumTags").arg(d["tags"].toInt());

@@ -271,6 +271,9 @@ public:
     /** @brief Records the kind of each channel, as the tree said. */
     void setChannelTypes(const QHash<quint64, model::ChannelType>& types) { channelTypes_ = types; }
 
+    /** @return The server's channels this account sees, threads aside, in no particular order. */
+    QList<quint64> channelIds() const { return channelTypes_.keys(); }
+
     /** @brief Where the server's rules stand, and this account with them. */
     struct RulesState {
         quint64 channel = 0;   ///< The rules channel; 0 for none.

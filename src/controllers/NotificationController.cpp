@@ -162,6 +162,12 @@ void NotificationController::onItemAssigned(const QString& channelId, const QStr
                       itemTitle);
 }
 
+void NotificationController::onEventStarting(const QString& channelId, const QString& title, const QString& when) {
+    if (!Prefs::enabled() || held()) return;
+    notifier_->notify(kChannelKey + channelId, QCoreApplication::translate("NotificationController", "label.notificationEventStarting").arg(title),
+                      when);
+}
+
 void NotificationController::onActivated(const QString& key) {
     if (key.startsWith(kChannelKey))  emit openChannelRequested(key.mid(kChannelKey.size()));
     else if (key.startsWith(kDmKey))  emit openDirectMessageRequested(key.mid(kDmKey.size()));

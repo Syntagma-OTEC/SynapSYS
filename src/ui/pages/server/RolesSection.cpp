@@ -12,6 +12,7 @@
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QScrollArea>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -118,7 +119,14 @@ QWidget* RolesSection::buildEditorPane() {
     readOnly_->setWordWrap(true);
     v->addWidget(readOnly_);
 
-    editor_ = new QWidget(frame);
+    // Scrolled when the window is short, so its permissions keep their size instead of being squeezed.
+    editorScroll_ = new QScrollArea(frame);
+    editorScroll_->setObjectName(QStringLiteral("sidePanelScroll"));
+    editorScroll_->setWidgetResizable(true);
+    editorScroll_->setFrameShape(QFrame::NoFrame);
+    editorScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    editor_ = new QWidget(editorScroll_);
+    editor_->setObjectName(QStringLiteral("sidePanelInner"));
     auto* ev = new QVBoxLayout(editor_);
     ev->setContentsMargins(0, 0, 0, 0);
 
@@ -196,7 +204,8 @@ QWidget* RolesSection::buildEditorPane() {
     connect(btnRevert_, &QPushButton::clicked, this, &RolesSection::showSelected);
     connect(btnSave_, &QPushButton::clicked, this, &RolesSection::save);
 
-    v->addWidget(editor_, 1);
+    editorScroll_->setWidget(editor_);
+    v->addWidget(editorScroll_, 1);
     return frame;
 }
 
@@ -256,7 +265,7 @@ void RolesSection::showSelected() {
     const auto role = selected();
     filling_ = true;
     dirty_ = false;
-    editor_->setVisible(role.has_value());
+    editorScroll_->setVisible(role.has_value());
     if (role) {
         name_->setText(role->name);
         color_ = role->color;

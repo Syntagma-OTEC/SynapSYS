@@ -16,7 +16,9 @@
 #include <QVector>
 #include <QWidget>
 
+class QLabel;
 class QPushButton;
+class QSpacerItem;
 
 /**
  * @class ChannelBar
@@ -69,6 +71,12 @@ public:
      */
     void setPath(const QStringList& places);
 
+    /**
+     * @brief Offers stepping through the open channel by a span after its name, as "‹ October 2026 › Today";
+     *        empty for none.
+     */
+    void setNavigator(const QString& span);
+
 signals:
     /** @brief The channel's name before a trail was clicked: back to the channel. */
     void backRequested();
@@ -78,6 +86,11 @@ signals:
 
     /** @brief A view was picked, by its index. */
     void tabClicked(int index);
+
+    /** @brief The navigator's "‹", "›" and "Today". */
+    void navigatePrevious();
+    void navigateNext();
+    void navigateToday();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -101,4 +114,15 @@ private:
     QStringList tabNames_;
     QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;
+
+    /** @brief The navigator, after the name and a line, and the room the name takes before it. */
+    QWidget* navigator_ = nullptr;
+    QLabel* span_ = nullptr;
+    QSpacerItem* nameRoom_ = nullptr;
+
+    /** @brief How wide the name is drawn while a navigator follows it. */
+    int nameWidth() const;
+
+    /** @brief Makes room for the name before the navigator, as wide as it is now. */
+    void placeNavigator();
 };

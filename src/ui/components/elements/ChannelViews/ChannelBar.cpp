@@ -7,6 +7,7 @@
 #include <QButtonGroup>
 #include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -16,6 +17,10 @@
 namespace {
     constexpr int kPad   = 14;
     constexpr int kGlyph = 18;
+
+    /** @brief The name's widest while a navigator follows it, and the gap either side of the line between them. */
+    constexpr int kNavigatedName = 200;
+    constexpr int kSeparatorGap = 10;
 }
 
 ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
@@ -26,6 +31,42 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(kPad, 0, 8, 0);
+
+    // A navigator, after the name painted under where it is left room.
+    nameRoom_ = new QSpacerItem(0, 0, QSizePolicy::Fixed, QSizePolicy::Minimum);
+    row->addSpacerItem(nameRoom_);
+    navigator_ = new QWidget(this);
+    navigator_->setObjectName(QStringLiteral("channelBarNavigator"));
+    auto* nav = new QHBoxLayout(navigator_);
+    nav->setContentsMargins(0, 0, 0, 0);
+    nav->setSpacing(4);
+    auto navButton = [this](const QString& glyph, const char* tip) {
+        auto* b = new QPushButton(glyph, navigator_);
+        b->setObjectName(QStringLiteral("channelBarStep"));
+        b->setCursor(Qt::PointingHandCursor);
+        b->setToolTip(QCoreApplication::translate("ChannelBar", tip));
+        b->setFocusPolicy(Qt::NoFocus);
+        return b;
+    };
+    auto* previous = navButton(QStringLiteral("‹"), "tooltip.navigatePrevious");
+    span_ = new QLabel(navigator_);
+    span_->setObjectName(QStringLiteral("channelBarSpan"));
+    span_->setTextFormat(Qt::PlainText);
+    auto* next = navButton(QStringLiteral("›"), "tooltip.navigateNext");
+    auto* today = new QPushButton(QCoreApplication::translate("ChannelBar", "button.navigateToday"), navigator_);
+    today->setObjectName(QStringLiteral("channelBarToday"));
+    today->setCursor(Qt::PointingHandCursor);
+    today->setFocusPolicy(Qt::NoFocus);
+    nav->addWidget(previous);
+    nav->addWidget(span_);
+    nav->addWidget(next);
+    nav->addSpacing(4);
+    nav->addWidget(today);
+    connect(previous, &QPushButton::clicked, this, &ChannelBar::navigatePrevious);
+    connect(next, &QPushButton::clicked, this, &ChannelBar::navigateNext);
+    connect(today, &QPushButton::clicked, this, &ChannelBar::navigateToday);
+    navigator_->hide();
+    row->addWidget(navigator_, 0, Qt::AlignVCenter);
     row->addStretch(1);
     // Views of the channel to switch between, as a row of tabs.
     tabs_ = new QWidget(this);
@@ -62,6 +103,7 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
     path_.clear();
     pathBoxes_.clear();
     setTabs({}, -1);
+    setNavigator(QString());
     setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
@@ -73,6 +115,7 @@ void ChannelBar::setConversation(const QString& peerName) {
     path_.clear();
     pathBoxes_.clear();
     setTabs({}, -1);
+    setNavigator(QString());
     setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
@@ -84,6 +127,7 @@ void ChannelBar::clear() {
     path_.clear();
     pathBoxes_.clear();
     setTabs({}, -1);
+    setNavigator(QString());
     setToolTip(QString());
     update();
 }
@@ -118,6 +162,27 @@ void ChannelBar::setTabs(const QStringList& names, int current) {
     if (QAbstractButton* picked = tabGroup_->button(current)) picked->setChecked(true);
     tabs_->setVisible(!names.isEmpty());
     update();
+}
+
+void ChannelBar::setNavigator(const QString& span) {
+    span_->setText(span);
+    navigator_->setVisible(!span.isEmpty() && shows_ == Shows::Channel);
+    placeNavigator();
+    update();
+}
+
+int ChannelBar::nameWidth() const {
+    QFont nameFont = font();
+    nameFont.setWeight(QFont::DemiBold);
+    const QFontMetrics fm(nameFont);
+    return fm.horizontalAdvance(fm.elidedText(name_, Qt::ElideRight, kNavigatedName));
+}
+
+void ChannelBar::placeNavigator() {
+    // The glyph, the name, and a line between gaps, before it.
+    const int room = navigator_->isVisible() ? kGlyph + 9 + nameWidth() + 2 * kSeparatorGap + 1 : 0;
+    nameRoom_->changeSize(room, 0, QSizePolicy::Fixed, QSizePolicy::Minimum);
+    if (layout()) layout()->invalidate();
 }
 
 int ChannelBar::currentTab() const {
@@ -231,8 +296,17 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const int right = tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
                     : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
     const int width = std::max(0, right - x);
-    const QString name = fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() ? width : std::min(width, 200));
+    const bool navigated = navigator_->isVisible();
+    const QString name = fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated ? width : std::min(width, kNavigatedName));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
+
+    // A line between the name and the navigator.
+    if (navigated) {
+        const int line = x + fm.horizontalAdvance(name) + kSeparatorGap;
+        QColor faint = muted;
+        faint.setAlpha(70);
+        p.fillRect(QRect(line, (height() - 20) / 2, 1, 20), faint);
+    }
     if (path_.isEmpty() || shows_ != Shows::Channel) return;
 
     // Where in the channel: each place smaller, the ones before the last leading back to them.

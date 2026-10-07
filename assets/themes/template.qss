@@ -392,7 +392,8 @@ QDoubleSpinBox::down-button:hover {
 }
 
 /* A date: a field like a combo box, its calendar dropping down. */
-QDateEdit {
+QDateEdit,
+QTimeEdit {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -400,16 +401,19 @@ QDateEdit {
     min-height: 20px;
 }
 
-QDateEdit:hover {
+QDateEdit:hover,
+QTimeEdit:hover {
     border: 1px solid @border-hover@;
 }
 
-QDateEdit:focus {
+QDateEdit:focus,
+QTimeEdit:focus {
     border: 2px solid @accent@;
     padding: 5px 9px;
 }
 
-QDateEdit:disabled {
+QDateEdit:disabled,
+QTimeEdit:disabled {
     color: @text-disabled@;
     border: 1px solid @border-subtle@;
 }
@@ -454,6 +458,29 @@ QCalendarWidget QAbstractItemView {
 
 QCalendarWidget QAbstractItemView:disabled {
     color: @text-disabled@;
+}
+
+/* The days are a table: none of a table's frame or roomy cells, or "10" and the weekdays do not fit. */
+QCalendarWidget QTableView {
+    border: none;
+    border-radius: 0;
+}
+
+QCalendarWidget QTableView::item {
+    padding: 0;
+}
+
+QCalendarWidget QToolButton#qt_calendar_prevmonth,
+QCalendarWidget QToolButton#qt_calendar_nextmonth {
+    padding: 4px;
+}
+
+QCalendarWidget QToolButton#qt_calendar_prevmonth {
+    qproperty-icon: url(:/icons/assets/chevron-left.svg);
+}
+
+QCalendarWidget QToolButton#qt_calendar_nextmonth {
+    qproperty-icon: url(:/icons/assets/chevron-right.svg);
 }
 
 /* =====================
@@ -1878,6 +1905,148 @@ QPushButton#listField:disabled {
 
 QPushButton#sidePanelLink[danger="true"] {
     color: @accent@;
+}
+
+/* The bar's navigator in a calendar: "‹ October 2026 › Today". */
+QWidget#channelBarNavigator,
+QLabel#channelBarSpan {
+    background: transparent;
+}
+
+QLabel#channelBarSpan {
+    color: @text-bright@;
+    font-weight: 600;
+    padding: 0 4px;
+}
+
+QPushButton#channelBarStep {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    font-size: 16px;
+    padding: 0 6px;
+}
+
+QPushButton#channelBarStep:hover {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+}
+
+QPushButton#channelBarToday {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    padding: 2px 10px;
+}
+
+QPushButton#channelBarToday:hover {
+    border-color: @border-hover@;
+    color: @text-bright@;
+}
+
+/* A calendar: its month, week or agenda on a panel. */
+QWidget#calendarView {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* Everything inside the calendar's panel lies on the panel itself. */
+QStackedWidget#calendarPages,
+QWidget#calendarPage,
+QScrollArea#calendarScroll,
+QScrollArea#calendarScroll > QWidget#qt_scrollarea_viewport {
+    background: transparent;
+    border: none;
+}
+
+QWidget#calendarMonth,
+QWidget#calendarWeekHeader,
+QWidget#calendarWeek,
+QWidget#calendarAgenda,
+QWidget#eventPeople {
+    background: transparent;
+}
+
+QLabel#calendarMessage {
+    color: @text-faint@;
+    background: transparent;
+}
+
+/* An event open beside it: when, what, and the three answers. */
+QLabel#eventWhen {
+    background: transparent;
+    color: @link@;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QLabel#eventTitle {
+    background: transparent;
+    color: @text-bright@;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+QPushButton#eventRsvp {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    color: @text-primary@;
+    font-size: 13px;
+    min-height: 30px;
+    padding: 0 4px;
+}
+
+QPushButton#eventRsvp:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#eventRsvp:disabled {
+    color: @text-disabled@;
+}
+
+QPushButton#eventRsvp[answer="going"][on="true"] {
+    border: 2px solid @status-online@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QPushButton#eventRsvp[answer="maybe"][on="true"] {
+    border: 2px solid @status-idle@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QPushButton#eventRsvp[answer="cant"][on="true"] {
+    border: 2px solid @danger@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QWidget#eventAnswers {
+    background-color: @bg-elevated@;
+    border-radius: 8px;
+}
+
+QWidget#eventAnswers QLabel {
+    background: transparent;
+}
+
+QPushButton#eventFootLink {
+    background: transparent;
+    border: none;
+    color: @text-muted@;
+    font-size: 13px;
+    padding: 1px 0;
+    text-align: left;
+}
+
+QPushButton#eventFootLink:hover {
+    color: @text-primary@;
+    text-decoration: underline;
 }
 
 /* The rules page: a heading, then each rule on a numbered card. */

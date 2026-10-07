@@ -78,6 +78,14 @@ class FormBuilderDialog : public QDialog {
     Q_OBJECT
 public:
     explicit FormBuilderDialog(QWidget* parent = nullptr);
+
+    /**
+     * @brief Questions alone, as an event asks whoever comes: no title, description or closing; these to start from.
+     * @param words Their labels and choices; none to start from one empty question.
+     * @param spec Their kinds and whether each must be answered.
+     */
+    FormBuilderDialog(const synapsys::model::cards::FormText& words, const synapsys::model::cards::FormSpec& spec,
+                      QWidget* parent = nullptr);
     ~FormBuilderDialog() override;
 
     /** @return Its words: title, description, each question's label and choices. */
@@ -105,8 +113,22 @@ private:
         QStringList filledChoices() const;
     };
 
-    /** @brief Adds a question, a short answer to start with. */
-    void addQuestion();
+    /** @brief Builds the dialog; with @p questionsOnly, the questions alone. */
+    void build(bool questionsOnly);
+
+    /** @brief A question as it starts: its words, kind, whether it must be answered, and its choices. */
+    struct Preset {
+        QString label;
+        synapsys::model::cards::QuestionType type = synapsys::model::cards::QuestionType::Short;
+        bool required = false;
+        QStringList choices;
+    };
+
+    /** @brief Adds a question, a short answer to start with, or as @p preset has it. */
+    void addQuestion(const Preset* preset = nullptr);
+
+    /** @brief The questions alone are written: nothing needs a title. */
+    bool questionsOnly_ = false;
 
     /** @brief Offers posting once everything is filled in, and says when it is too long to send. */
     void refresh();

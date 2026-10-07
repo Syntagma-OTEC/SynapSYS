@@ -26,6 +26,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QScrollArea;
 class QToolButton;
 class QWidget;
 
@@ -85,6 +86,7 @@ private:
     QPushButton* btnDelete_  = nullptr;
 
     QWidget*     editor_      = nullptr;
+    QScrollArea* editorScroll_ = nullptr;
     QLabel*      readOnly_    = nullptr;
     QLineEdit*   name_        = nullptr;
     QPushButton* colorButton_ = nullptr;

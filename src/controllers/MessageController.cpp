@@ -235,6 +235,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"LABEL_NOT_FOUND",    "messageBox.labelNotFound.error"},
         {"ASSIGNEE_INVALID",   "messageBox.assigneeInvalid.error"},
         {"ITEM_LIMIT",         "messageBox.itemLimit.error"},
+        {"EVENT_NOT_FOUND",    "messageBox.eventNotFound.error"},
+        {"EVENT_LIMIT",        "messageBox.eventLimit.error"},
+        {"PLACE_NOT_FOUND",    "messageBox.placeNotFound.error"},
         {"VERSION_CHANGED",    "messageBox.pageVersionChanged.error"},
         {"VERSION_NOT_FOUND",  "messageBox.pageVersionNotFound.error"},
         {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
@@ -1043,6 +1046,16 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     case MAGIC_MEDIA_LIST_RESPONSE:
         emit mediaFrame(magic, obj);
+        break;
+    case MAGIC_EVENT_LIST_RESPONSE:
+    case MAGIC_EVENT_GET_RESPONSE:
+    case MAGIC_EVENT_CREATE_RESPONSE:
+    case MAGIC_EVENT_EDIT_RESPONSE:
+    case MAGIC_EVENT_DELETE_RESPONSE:
+    case MAGIC_EVENT_RSVP_RESPONSE:
+    case MAGIC_EVENT_ANSWERS_RESPONSE:
+    case MAGIC_EVENT_UPDATE:
+        emit eventFrame(magic, obj);
         break;
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),

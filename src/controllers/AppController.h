@@ -41,6 +41,7 @@
 #include "src/controllers/DocsController.h"
 #include "src/controllers/ForumController.h"
 #include "src/controllers/ListController.h"
+#include "src/controllers/CalendarController.h"
 #include "src/controllers/MediaController.h"
 #include "src/controllers/RulesController.h"
 #include "src/network/AttachmentTransfer.h"
@@ -226,6 +227,7 @@ private:
     DocsController*         docsController_         = nullptr;
     ListController*         listController_         = nullptr;
     MediaController*        mediaController_        = nullptr;
+    CalendarController*     calendarController_     = nullptr;
     RulesController*        rulesController_        = nullptr;
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */

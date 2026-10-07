@@ -11,6 +11,7 @@
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
 #include "src/ui/components/elements/Lists/ListView.h"
+#include "src/ui/components/elements/Calendar/CalendarView.h"
 #include "src/ui/components/elements/Media/MediaView.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"
@@ -56,6 +57,7 @@ void ChatPage::buildMiddle() {
     docsView_ = new DocsView(this);
     listView_ = new ListView(this);
     mediaView_ = new MediaView(this);
+    calendarView_ = new CalendarView(this);
 
     middlePages_ = new QStackedWidget(this);
     middlePages_->setObjectName(QStringLiteral("middlePages"));
@@ -66,6 +68,7 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(docsView_);
     middlePages_->addWidget(listView_);
     middlePages_->addWidget(mediaView_);
+    middlePages_->addWidget(calendarView_);
 
     middle->addWidget(channelBar_);
     middle->addWidget(middlePages_, 1);
@@ -102,6 +105,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     if (type == ChannelType::Rules) { middlePages_->setCurrentWidget(rulesView_); return; }
     if (type == ChannelType::Docs) { middlePages_->setCurrentWidget(docsView_); return; }
     if (type == ChannelType::List) { middlePages_->setCurrentWidget(listView_); return; }
+    if (type == ChannelType::Calendar) { middlePages_->setCurrentWidget(calendarView_); return; }
     placeholder_->setType(type);
     middlePages_->setCurrentWidget(placeholder_);
 }

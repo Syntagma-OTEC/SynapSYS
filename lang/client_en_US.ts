@@ -1612,6 +1612,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.itemLimit.error</source>
             <translation>This list has as many items as it can hold.</translation>
         </message>
+        <message>
+            <source>messageBox.eventNotFound.error</source>
+            <translation>That event is no longer there.</translation>
+        </message>
+        <message>
+            <source>messageBox.eventLimit.error</source>
+            <translation>This calendar holds as many events as it can. Cancel some first.</translation>
+        </message>
+        <message>
+            <source>messageBox.placeNotFound.error</source>
+            <translation>That channel is no longer there.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3297,6 +3309,10 @@ Open it in your mail app?</translation>
             <source>label.notificationAssigned</source>
             <translation>Assigned to you</translation>
         </message>
+        <message>
+            <source>label.notificationEventStarting</source>
+            <translation>Coming up: %1</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -4073,6 +4089,18 @@ Open it in your mail app?</translation>
             <source>audit.type.media</source>
             <translation>Media</translation>
         </message>
+        <message>
+            <source>audit.type.calendar</source>
+            <translation>Calendar</translation>
+        </message>
+        <message>
+            <source>audit.event.edit</source>
+            <translation>%1 changed an event in %2</translation>
+        </message>
+        <message>
+            <source>audit.event.delete</source>
+            <translation>%1 cancelled an event in %2</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4725,6 +4753,14 @@ Open it in your mail app?</translation>
             <source>label.typeMediaDescription</source>
             <translation>Pictures, videos and links in a gallery</translation>
         </message>
+        <message>
+            <source>label.typeCalendar</source>
+            <translation>Calendar</translation>
+        </message>
+        <message>
+            <source>label.typeCalendarDescription</source>
+            <translation>Events, who&apos;s going, and reminders</translation>
+        </message>
     </context>
     <context>
         <name>ThreadPanel</name>
@@ -5106,6 +5142,14 @@ Open it in your mail app?</translation>
         <message>
             <source>label.noAnswer</source>
             <translation>No answer</translation>
+        </message>
+        <message>
+            <source>dialog.eventQuestions.title</source>
+            <translation>Questions for those coming</translation>
+        </message>
+        <message>
+            <source>button.eventQuestionsDone</source>
+            <translation>Done</translation>
         </message>
     </context>
     <context>
@@ -6689,6 +6733,337 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.videoClose</source>
             <translation>Stop and close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelBar</name>
+        <message>
+            <source>tooltip.navigatePrevious</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>tooltip.navigateNext</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>button.navigateToday</source>
+            <translation>Today</translation>
+        </message>
+    </context>
+    <context>
+        <name>CalendarView</name>
+        <message>
+            <source>label.calendarMore</source>
+            <translation>+%1 more</translation>
+        </message>
+        <message>
+            <source>label.calendarAllDay</source>
+            <translation>All day</translation>
+        </message>
+        <message>
+            <source>label.calendarGoingCount</source>
+            <translation>%1 going</translation>
+        </message>
+        <message>
+            <source>label.calendarNothingComing</source>
+            <translation>Nothing coming up.</translation>
+        </message>
+    </context>
+    <context>
+        <name>EventPanel</name>
+        <message>
+            <source>tooltip.eventClose</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>label.eventYourAnswers</source>
+            <translation>YOUR ANSWERS</translation>
+        </message>
+        <message>
+            <source>button.eventChangeAnswers</source>
+            <translation>Change answers</translation>
+        </message>
+        <message>
+            <source>label.eventGoingHeading</source>
+            <translation>GOING</translation>
+        </message>
+        <message>
+            <source>button.eventExport</source>
+            <translation>Export to my calendar</translation>
+        </message>
+        <message>
+            <source>button.eventReadAnswers</source>
+            <translation>Read answers</translation>
+        </message>
+        <message>
+            <source>button.eventEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>button.eventDelete</source>
+            <translation>Cancel event</translation>
+        </message>
+        <message>
+            <source>label.eventLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>button.eventGoing</source>
+            <translation>Going · %1</translation>
+        </message>
+        <message>
+            <source>button.eventMaybe</source>
+            <translation>Maybe · %1</translation>
+        </message>
+        <message>
+            <source>button.eventCant</source>
+            <translation>Can&apos;t · %1</translation>
+        </message>
+        <message>
+            <source>label.eventNoAnswer</source>
+            <translation>No answer</translation>
+        </message>
+    </context>
+    <context>
+        <name>EventDialog</name>
+        <message>
+            <source>dialog.editEvent.title</source>
+            <translation>Edit event</translation>
+        </message>
+        <message>
+            <source>dialog.newEvent.title</source>
+            <translation>New event</translation>
+        </message>
+        <message>
+            <source>label.eventTitle</source>
+            <translation>Title</translation>
+        </message>
+        <message>
+            <source>placeholder.eventTitle</source>
+            <translation>What&apos;s happening?</translation>
+        </message>
+        <message>
+            <source>label.eventAllDay</source>
+            <translation>All day</translation>
+        </message>
+        <message>
+            <source>label.eventStarts</source>
+            <translation>Starts</translation>
+        </message>
+        <message>
+            <source>label.eventEnds</source>
+            <translation>Ends</translation>
+        </message>
+        <message>
+            <source>label.repeatNone</source>
+            <translation>Doesn&apos;t repeat</translation>
+        </message>
+        <message>
+            <source>label.repeatDaily</source>
+            <translation>Every day</translation>
+        </message>
+        <message>
+            <source>label.repeatWeekly</source>
+            <translation>Every week</translation>
+        </message>
+        <message>
+            <source>label.repeatBiweekly</source>
+            <translation>Every two weeks</translation>
+        </message>
+        <message>
+            <source>label.repeatMonthly</source>
+            <translation>Every month</translation>
+        </message>
+        <message>
+            <source>label.eventUntil</source>
+            <translation>Until</translation>
+        </message>
+        <message>
+            <source>label.eventRepeats</source>
+            <translation>Repeats</translation>
+        </message>
+        <message>
+            <source>label.eventColour</source>
+            <translation>Colour</translation>
+        </message>
+        <message>
+            <source>label.eventNoChannel</source>
+            <translation>No channel</translation>
+        </message>
+        <message>
+            <source>placeholder.eventPlace</source>
+            <translation>Or somewhere else, in words</translation>
+        </message>
+        <message>
+            <source>label.eventPlace</source>
+            <translation>Where</translation>
+        </message>
+        <message>
+            <source>label.eventDescription</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <source>placeholder.eventDescription</source>
+            <translation>What it&apos;s about, what to bring…</translation>
+        </message>
+        <message>
+            <source>label.eventQuestions</source>
+            <translation>Questions for those coming</translation>
+        </message>
+        <message>
+            <source>button.eventRemoveQuestions</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.eventSave</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.eventCreate</source>
+            <translation>Create event</translation>
+        </message>
+        <message>
+            <source>label.eventNoQuestions</source>
+            <translation>None: answering is just going, maybe or can&apos;t.</translation>
+        </message>
+        <message>
+            <source>label.eventQuestionCount</source>
+            <translation>%1 question(s), asked when someone says they&apos;re going</translation>
+        </message>
+        <message>
+            <source>button.eventAddQuestions</source>
+            <translation>Add questions</translation>
+        </message>
+        <message>
+            <source>button.eventChangeQuestions</source>
+            <translation>Change questions</translation>
+        </message>
+        <message>
+            <source>label.eventEndsFirst</source>
+            <translation>It ends before it starts.</translation>
+        </message>
+        <message>
+            <source>label.eventTooLong</source>
+            <translation>An event lasts two weeks at most.</translation>
+        </message>
+        <message>
+            <source>label.eventUntilFirst</source>
+            <translation>It stops repeating before it starts.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CalendarController</name>
+        <message>
+            <source>tab.calendarMonth</source>
+            <translation>Month</translation>
+        </message>
+        <message>
+            <source>tab.calendarWeek</source>
+            <translation>Week</translation>
+        </message>
+        <message>
+            <source>tab.calendarAgenda</source>
+            <translation>Agenda</translation>
+        </message>
+        <message>
+            <source>button.calendarNewEvent</source>
+            <translation>New event</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarFailed.title</source>
+            <translation>Calendar</translation>
+        </message>
+        <message>
+            <source>label.calendarBy</source>
+            <translation>by %1</translation>
+        </message>
+        <message>
+            <source>label.calendarIn</source>
+            <translation>in %1</translation>
+        </message>
+        <message>
+            <source>label.calendarAt</source>
+            <translation>at %1</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsDaily</source>
+            <translation>repeats daily</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsWeekly</source>
+            <translation>repeats weekly</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsBiweekly</source>
+            <translation>repeats every two weeks</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsMonthly</source>
+            <translation>repeats monthly</translation>
+        </message>
+        <message>
+            <source>label.calendarSaidGoing</source>
+            <translation>Going</translation>
+        </message>
+        <message>
+            <source>label.calendarSaidMaybe</source>
+            <translation>Maybe</translation>
+        </message>
+        <message>
+            <source>label.calendarSaidCant</source>
+            <translation>Can&apos;t</translation>
+        </message>
+        <message>
+            <source>dialog.calendarDelete.title</source>
+            <translation>Cancel event</translation>
+        </message>
+        <message>
+            <source>label.calendarDeleteBody</source>
+            <translation>Cancel “%1”? It is removed for everyone, with everyone&apos;s answers.</translation>
+        </message>
+        <message>
+            <source>label.calendarDeleteSeries</source>
+            <translation>Cancel “%1”? Every time it repeats is removed for everyone, with everyone&apos;s answers.</translation>
+        </message>
+        <message>
+            <source>dialog.calendarExport.title</source>
+            <translation>Export event</translation>
+        </message>
+        <message>
+            <source>dialog.calendarExport.filter</source>
+            <translation>Calendar files</translation>
+        </message>
+        <message>
+            <source>label.calendarExportFailed</source>
+            <translation>The file could not be saved: %1</translation>
+        </message>
+        <message>
+            <source>action.calendarNoReminder</source>
+            <translation>No reminder</translation>
+        </message>
+        <message>
+            <source>label.calendarNoReminder</source>
+            <translation>No reminder</translation>
+        </message>
+        <message>
+            <source>label.calendarReminder15</source>
+            <translation>Reminder 15 minutes before</translation>
+        </message>
+        <message>
+            <source>label.calendarReminder60</source>
+            <translation>Reminder 1 hour before</translation>
+        </message>
+        <message>
+            <source>label.calendarReminder1440</source>
+            <translation>Reminder 1 day before</translation>
+        </message>
+        <message>
+            <source>label.calendarSomeone</source>
+            <translation>Someone</translation>
+        </message>
+        <message>
+            <source>label.calendarUnreadable</source>
+            <translation>(unreadable)</translation>
         </message>
     </context>
 </TS>

@@ -364,6 +364,9 @@ void AppController::connectSignals() {
                                            attachmentTransfer_, threadController_, reactionController_, prompts_, this);
     mediaController_->connectSignals();
     connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
+    calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                                 notificationController_, prompts_, this);
+    calendarController_->connectSignals();
     rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            prompts_, this);
     rulesController_->connectSignals();

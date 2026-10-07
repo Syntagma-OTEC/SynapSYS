@@ -223,8 +223,33 @@ QStringList FormBuilderDialog::QuestionEditor::filledChoices() const {
 }
 
 FormBuilderDialog::FormBuilderDialog(QWidget* parent) : QDialog(parent) {
+    build(false);
+    addQuestion();
+    refresh();
+    title_->setFocus();
+}
+
+FormBuilderDialog::FormBuilderDialog(const c::FormText& words, const c::FormSpec& spec, QWidget* parent) : QDialog(parent) {
+    build(true);
+
+    // The questions as they were, or one to begin with.
+    for (int i = 0; i < spec.questions.size() && i < words.questions.size(); ++i) {
+        Preset p;
+        p.label = words.questions[i].label;
+        p.type = spec.questions[i].type;
+        p.required = spec.questions[i].required;
+        p.choices = words.questions[i].choices;
+        addQuestion(&p);
+    }
+    if (questions_.isEmpty()) addQuestion();
+    refresh();
+    questions_.first()->label->setFocus();
+}
+
+void FormBuilderDialog::build(bool questionsOnly) {
+    questionsOnly_ = questionsOnly;
     setObjectName(QStringLiteral("formBuilderDialog"));
-    setWindowTitle(text("dialog.form.title"));
+    setWindowTitle(questionsOnly ? text("dialog.eventQuestions.title") : text("dialog.form.title"));
     setMinimumSize(560, 560);
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
@@ -288,16 +313,20 @@ FormBuilderDialog::FormBuilderDialog(QWidget* parent) : QDialog(parent) {
     connect(description_, &QPlainTextEdit::textChanged, this, &FormBuilderDialog::refresh);
     root->addWidget(buttons);
 
-    addQuestion();
-    refresh();
-    title_->setFocus();
+    // Asked of whoever comes to an event: what the questions are, and nothing else.
+    if (questionsOnly) {
+        for (QWidget* w : std::initializer_list<QWidget*>{ title_, description_, closes_ }) w->hide();
+        for (QLabel* l : findChildren<QLabel*>(QStringLiteral("createChannelSection")))
+            if (l->text() != text("label.formQuestions")) l->hide();
+        post_->setText(text("button.eventQuestionsDone"));
+    }
 }
 
 FormBuilderDialog::~FormBuilderDialog() {
     qDeleteAll(questions_);
 }
 
-void FormBuilderDialog::addQuestion() {
+void FormBuilderDialog::addQuestion(const Preset* preset) {
     if (questions_.size() >= c::kMaxFormQuestions) return;
     auto* q = new QuestionEditor;
     q->box = new QFrame(this);
@@ -358,8 +387,14 @@ void FormBuilderDialog::addQuestion() {
         refresh();
     };
     connect(q->addChoice, &QPushButton::clicked, this, [addChoice] { addChoice(QString()); });
-    addChoice(QString());
-    addChoice(QString());
+    addChoice(preset ? preset->choices.value(0) : QString());
+    addChoice(preset ? preset->choices.value(1) : QString());
+    if (preset) {
+        q->label->setText(preset->label);
+        q->type->setCurrentIndex(std::max(0, q->type->findData(static_cast<int>(preset->type))));
+        q->required->setChecked(preset->required);
+        for (int i = 2; i < preset->choices.size(); ++i) addChoice(preset->choices[i]);
+    }
 
     connect(q->type, &QComboBox::currentIndexChanged, this, &FormBuilderDialog::refresh);
     connect(q->label, &QLineEdit::textChanged, this, &FormBuilderDialog::refresh);
@@ -378,7 +413,7 @@ void FormBuilderDialog::addQuestion() {
 
 void FormBuilderDialog::refresh() {
     if (!post_) return;
-    bool complete = !title_->text().trimmed().isEmpty() && !questions_.isEmpty();
+    bool complete = (questionsOnly_ || !title_->text().trimmed().isEmpty()) && !questions_.isEmpty();
     for (QuestionEditor* q : std::as_const(questions_)) {
         const bool choices = c::hasChoices(q->currentType());
         q->choicesBox->setVisible(choices);
