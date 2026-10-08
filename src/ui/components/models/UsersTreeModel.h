@@ -100,6 +100,13 @@ public:
      */
     QColor colorFor(const QVector<quint64>& held) const;
 
+    /**
+     * @brief Finds a member's row.
+     * @param userId The member.
+     * @return Their row, or an invalid index for someone not in the roster.
+     */
+    QModelIndex indexOfUser(quint64 userId) const;
+
 signals:
     /** @brief The tree was rebuilt, so views should restore their expansion state. */
     void treeRebuilt();

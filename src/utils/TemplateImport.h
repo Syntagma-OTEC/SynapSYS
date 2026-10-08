@@ -101,6 +101,9 @@ namespace synapsys::templates {
         QString nativeRef;      ///< In a SynapSYS template: the reference its overwrites name it by.
         bool renamed = false;   ///< Its name was taken here, so it got a number.
         bool include = true;
+        bool divider = false;   ///< In a SynapSYS template: a divider.
+        bool dividerLike = false; ///< From another app: a role drawn as a divider; see model::looksLikeDivider().
+        QString dividerName;    ///< The name it takes if it becomes a divider: free here, like name.
     };
 
     /** @brief A category or channel of the template. */
@@ -146,6 +149,9 @@ namespace synapsys::templates {
 
         /** @return How many roles are included. */
         int includedRoles() const;
+
+        /** @return How many roles are drawn as dividers; see DraftRole::dividerLike. */
+        int dividerLikeRoles() const;
     };
 
     /** @brief What read() made of a template. */
@@ -171,6 +177,7 @@ namespace synapsys::templates {
         model::tmpl::Mode mode = model::tmpl::Mode::Add;
         bool useEveryone = false;     ///< Whether @everyone takes the template's permissions.
         quint64 currentEveryone = 0;  ///< @everyone's permissions here now.
+        bool dividers = true;         ///< Whether roles drawn as dividers become dividers.
     };
 
     /**

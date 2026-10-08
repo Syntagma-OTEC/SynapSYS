@@ -519,11 +519,13 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         }
     } else if (action == QLatin1String("role.create")) {
         const quint64 granted = bits(d["permissions"]);
-        if (granted) addPermissions(lines, "audit.detail.permissions", granted);
+        if (d["divider"].toBool()) lines << tr("audit.detail.aDivider");
+        else if (granted) addPermissions(lines, "audit.detail.permissions", granted);
         else lines << tr("audit.detail.noPermissions");
     } else if (action == QLatin1String("role.update")) {
         const QJsonObject name = d["name"].toObject();
         if (!name.isEmpty()) lines << tr("audit.detail.renamed").arg(clean(name["from"].toString()), clean(name["to"].toString()));
+        if (d["divider"].toBool()) lines << tr("audit.detail.nowDivider").arg(d["holders"].toInt());
         const QJsonObject perms = d["permissions"].toObject();
         addPermissions(lines, "audit.detail.permissionsGiven", bits(perms["added"]));
         addPermissions(lines, "audit.detail.permissionsTaken", bits(perms["removed"]));

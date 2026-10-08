@@ -5,6 +5,8 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/components/elements/MemberCard/RolePicker.h"
+#include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/elements/Sidebar/PresenceMenu.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
@@ -19,6 +21,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 
 using namespace synapsys::model;
 
@@ -83,72 +86,6 @@ namespace {
         if (widest) *widest = int(std::ceil(most));
         return lines.join(QLatin1Char('\n'));
     }
-
-    /**
-     * @class RoleChip
-     * @brief One role on a card: a dot of its colour and its name, on a quiet chip.
-     */
-    class RoleChip : public QWidget {
-    public:
-        RoleChip(const QString& name, const QColor& colour, QWidget* parent)
-            : QWidget(parent), name_(name), colour_(colour) {
-            // Named, so the theme can leave it unfilled: a plain widget gets
-            // the page's square background, which showed at the rounded corners.
-            setObjectName("memberCardRole");
-
-            QFont f = font();
-            f.setPixelSize(12);
-            f.setWeight(QFont::Medium);
-            setFont(f);
-            setToolTip(QStringLiteral("<p>%1</p>").arg(name.toHtmlEscaped()));
-        }
-
-        QSize sizeHint() const override {
-            const QFontMetrics fm(font());
-            // A pixel or two over the advance: text measured to the exact width can still be cut.
-            return { std::min(kMaxWidth, 8 + kDotSize + 5 + fm.horizontalAdvance(name_) + 2 + 9), fm.height() + 8 };
-        }
-
-        QSize minimumSizeHint() const override { return sizeHint(); }
-
-    protected:
-        void changeEvent(QEvent* event) override {
-            // The theme's font lands at polish, after the chip was first measured.
-            if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange) updateGeometry();
-            QWidget::changeEvent(event);
-        }
-
-        void paintEvent(QPaintEvent*) override {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing, true);
-
-            const QColor text = palette().text().color();
-            // Mixed from the card it sits on.
-            const QColor base = synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel"));
-            const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-            p.setPen(QPen(mix(base, text, 0.14), 1));
-            p.setBrush(mix(base, text, 0.06));
-            p.drawRoundedRect(r, 6, 6);
-
-            // A role without a colour of its own shows the one every name has.
-            const QColor dot = colour_.isValid() ? colour_ : mix(base, text, 0.55);
-            const QRectF dotRect(8, (height() - kDotSize) / 2.0, kDotSize, kDotSize);
-            p.setPen(Qt::NoPen);
-            p.setBrush(dot);
-            p.drawEllipse(dotRect);
-
-            p.setPen(text);
-            const QRect textRect(int(dotRect.right()) + 5, 0, width() - int(dotRect.right()) - 5 - 9, height());
-            p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
-                       QFontMetrics(font()).elidedText(name_, Qt::ElideRight, textRect.width()));
-        }
-
-    private:
-        static constexpr int kDotSize  = 10;
-        static constexpr int kMaxWidth = MemberCardView::kWidth - 2 * kPad;
-        QString name_;
-        QColor colour_;
-    };
 }
 
 MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidget* parent)
@@ -201,9 +138,12 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     bio_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(bio_);
 
+    // The roles: a group to each divider, each group a heading over chips that wrap.
     pills_ = new QWidget(this);
     pills_->setObjectName("memberCardPills");
-    new FlowLayout(pills_, 6);
+    auto* groups = new QVBoxLayout(pills_);
+    groups->setContentsMargins(0, 0, 0, 0);
+    groups->setSpacing(8);
     v->addWidget(pills_);
 
     since_ = new QLabel(this);
@@ -256,23 +196,140 @@ QColor MemberCardView::roleColour() const {
 }
 
 void MemberCardView::rebuildPills() {
-    QLayout* flow = pills_->layout();
-    while (QLayoutItem* item = flow->takeAt(0)) {
-        delete item->widget();
+    // Taken out at once and deleted later: this may run from a click on one of them.
+    QLayout* groups = pills_->layout();
+    while (QLayoutItem* item = groups->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
         delete item;
     }
 
-    QVector<RoleDef> held;
-    for (const RoleDef& r : session_->roles())
-        if (!r.isEveryone() && (info_.roles.contains(r.id) || (r.isOwner() && info_.roles.contains(kOwnerRoleId)))) held.append(r);
-    std::sort(held.begin(), held.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
+    QVector<RoleDef> roles = session_->roles();
+    std::sort(roles.begin(), roles.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
 
-    for (const RoleDef& r : held)
-        flow->addWidget(new RoleChip(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), pills_));
+    // Each divider heads the roles below it, down to the next one; the
+    // roles above the first divider have no heading.
+    struct Group {
+        QString heading;
+        QVector<RoleDef> roles;
+    };
+    QVector<Group> all{ Group{} };
+    QVector<quint64> offered;
 
-    pills_->setVisible(!held.isEmpty());
-    flow->invalidate();
+    const bool mayChange = actionsEnabled_ && info_.userId != 0 && session_->mayChangeRolesOf(info_.userId, info_.roles);
+    for (const RoleDef& r : roles) {
+        if (r.divider) {
+            all.append(Group{ r.name, {} });
+            continue;
+        }
+        if (r.isEveryone()) continue;
+
+        if (info_.roles.contains(r.id)) all.last().roles.append(r);
+        else if (mayChange && session_->mayGive(r)) offered.append(r.id);
+    }
+    all.erase(std::remove_if(all.begin(), all.end(), [](const Group& g) { return g.roles.isEmpty(); }), all.end());
+
+    // Folded, the first group shows and the rest are counted.
+    int hidden = 0;
+    for (int i = 1; i < all.size(); ++i) hidden += all.at(i).roles.size();
+    const int shown = expanded_ || hidden == 0 ? int(all.size()) : std::min<int>(1, int(all.size()));
+
+    const quint64 member = info_.userId;
+    QWidget* lastFlow = nullptr;
+
+    for (int i = 0; i < shown; ++i) {
+        const Group& group = all.at(i);
+        if (!group.heading.isEmpty()) groups->addWidget(RolePill::dividerHeading(group.heading, pills_));
+
+        auto* flow = new QWidget(pills_);
+        flow->setObjectName("memberCardPills");
+        new FlowLayout(flow, 6);
+
+        for (const RoleDef& r : group.roles) {
+            std::function<void()> remove;
+            if (mayChange && session_->mayTake(r)) {
+                const quint64 roleId = r.id;
+                remove = [this, member, roleId] { emit roleRemoveRequested(member, roleId); };
+            }
+            flow->layout()->addWidget(new RolePill(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), remove, flow));
+        }
+
+        groups->addWidget(flow);
+        lastFlow = flow;
+    }
+
+    // "+N" or "Show less", and the "+", after the last chip shown.
+    const bool fold = hidden > 0;
+    const bool add = mayChange && !offered.isEmpty();
+    if ((fold || add) && !lastFlow) {
+        lastFlow = new QWidget(pills_);
+        lastFlow->setObjectName("memberCardPills");
+        new FlowLayout(lastFlow, 6);
+        groups->addWidget(lastFlow);
+    }
+
+    if (fold) {
+        auto* more = new QPushButton(expanded_ ? tr("button.showFewerRoles") : tr("button.moreRoles").arg(hidden), lastFlow);
+        more->setObjectName("memberCardMore");
+        more->setCursor(Qt::PointingHandCursor);
+        connect(more, &QPushButton::clicked, this, [this] {
+            expanded_ = !expanded_;
+            rebuildPills();
+        });
+        lastFlow->layout()->addWidget(more);
+    }
+
+    if (add) {
+        auto* plus = new QPushButton(QStringLiteral("+"), lastFlow);
+        plus->setObjectName("memberCardAdd");
+        plus->setCursor(Qt::PointingHandCursor);
+        plus->setToolTip(tr("tooltip.addRole"));
+        plus->setAccessibleName(tr("tooltip.addRole"));
+        connect(plus, &QPushButton::clicked, this, [this, plus] { openPicker(plus); });
+        lastFlow->layout()->addWidget(plus);
+    }
+
+    pills_->setVisible(groups->count() > 0);
+    fitToContents();
+}
+
+void MemberCardView::fitToContents() {
+    // Measured now, not at the next event, and the window sized to it: a
+    // window grows with what is in it by itself, but never shrinks.
+    pills_->layout()->activate();
+    layout()->activate();
     adjustSize();
+
+    QWidget* top = window();
+    if (top == this) return;
+
+    if (top->layout()) top->layout()->activate();
+    top->adjustSize();
+}
+
+void MemberCardView::openPicker(QWidget* anchor) {
+    if (!picker_) {
+        picker_ = new RolePicker(this);
+        connect(picker_, &RolePicker::picked, this, [this](quint64 roleId) { emit roleAddRequested(info_.userId, roleId); });
+    }
+
+    // Worked out again on each opening: roles and rights may have changed since the card was filled.
+    QVector<quint64> offered;
+    if (info_.userId != 0 && session_->mayChangeRolesOf(info_.userId, info_.roles))
+        for (const RoleDef& r : session_->roles())
+            if (!r.isEveryone() && !info_.roles.contains(r.id) && session_->mayGive(r)) offered.append(r.id);
+
+    picker_->popUp(session_->roles(), offered, QRect(anchor->mapToGlobal(QPoint(0, 0)), anchor->size()));
+}
+
+void MemberCardView::setRoles(const QVector<quint64>& roles) {
+    if (roles == info_.roles) return;
+
+    info_.roles = roles;
+    rebuildPills();
+    update();
 }
 
 void MemberCardView::replaceMovie(PictureMovie*& movie, const QByteArray& gif) {
@@ -314,9 +371,17 @@ void MemberCardView::hideEvent(QHideEvent* event) {
     QFrame::hideEvent(event);
     if (bannerMovie_) bannerMovie_->stop();
     if (avatarMovie_) avatarMovie_->stop();
+
+    // Closed open, it opens again folded.
+    if (expanded_) {
+        expanded_ = false;
+        rebuildPills();
+    }
 }
 
 void MemberCardView::setInfo(const Info& info) {
+    // Every card opens folded.
+    expanded_ = false;
     info_ = info;
 
     name_->setText(info_.username);
@@ -415,6 +480,7 @@ void MemberCardView::layoutStatus() {
 void MemberCardView::setActionsEnabled(bool enabled) {
     actionsEnabled_ = enabled;
     updateButtons();
+    rebuildPills();
 }
 
 void MemberCardView::updateButtons() {

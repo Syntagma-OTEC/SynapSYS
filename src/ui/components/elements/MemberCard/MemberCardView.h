@@ -6,7 +6,12 @@
  * Laid out as a profile card: the banner across the top,
  * the avatar straddling its lower edge with the presence dot set into it,
  * the member's custom status in a thought bubble beside the avatar, then the
- * name, the bio, and the roles as chips that wrap.
+ * name, the bio, and the roles as chips that wrap, each group under the
+ * divider above it. The first group shows; "+N" opens the rest.
+ *
+ * Someone who may change the member's roles sees an X on each one they may
+ * take away and a "+" that lists the ones they may give, by the rules the
+ * server applies: the card offers nothing the server would refuse.
  *
  * A plain widget, so it can float beside the members list as a popup or
  * sit inside the user settings as a live preview of one's own card.
@@ -27,6 +32,7 @@ namespace synapsys::session { class ClientSession; }
 class QLabel;
 class QPushButton;
 class QWidget;
+class RolePicker;
 
 /**
  * @class MemberCardView
@@ -91,6 +97,12 @@ public:
     void setAvatarOverride(const QPixmap& avatar, const QByteArray& gif = {});
 
     /**
+     * @brief Changes the roles shown, when the member's change while the card is open.
+     * @param roles The roles they hold now.
+     */
+    void setRoles(const QVector<quint64>& roles);
+
+    /**
      * @brief Changes the name shown, for a preview of a rename.
      * @param username The name.
      */
@@ -138,6 +150,20 @@ signals:
      */
     void presenceChosen(synapsys::model::Presence presence);
 
+    /**
+     * @brief The user asked to give the member a role.
+     * @param userId The member.
+     * @param roleId The role.
+     */
+    void roleAddRequested(quint64 userId, quint64 roleId);
+
+    /**
+     * @brief The user asked to take a role from the member.
+     * @param userId The member.
+     * @param roleId The role.
+     */
+    void roleRemoveRequested(quint64 userId, quint64 roleId);
+
 protected:
     /** @brief Paints the banner, the avatar over it and the status bubble. */
     void paintEvent(QPaintEvent* event) override;
@@ -145,7 +171,7 @@ protected:
     /** @brief Plays the card's animations while it is on screen, and only then. */
     void showEvent(QShowEvent* event) override;
 
-    /** @brief Pauses them. */
+    /** @brief Pauses them, and folds the roles for the next time. */
     void hideEvent(QHideEvent* event) override;
 
 private:
@@ -194,8 +220,20 @@ private:
     /** @brief Brings one's own card's mark and presence button up to date with the session. */
     void refreshOwnPresence();
 
-    /** @brief Rebuilds the role chips for info_. */
+    /** @brief Whether every group of roles shows, or only the first. */
+    bool expanded_ = false;
+
+    /** @brief The list the "+" opens; made the first time. */
+    RolePicker* picker_ = nullptr;
+
+    /** @brief Rebuilds the role chips for info_, grouped under their dividers. */
     void rebuildPills();
+
+    /** @brief Opens the list of roles that may be given, under the "+". */
+    void openPicker(QWidget* anchor);
+
+    /** @brief Sizes the card, and the popup it sits in, to what it shows now, smaller as well as larger. */
+    void fitToContents();
 
     /** @brief Shows the button the info and the flag call for, if any. */
     void updateButtons();

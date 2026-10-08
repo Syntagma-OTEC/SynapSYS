@@ -185,6 +185,9 @@ private:
     QLabel* rolesHint_ = nullptr;
     QVBoxLayout* roleRows_ = nullptr;
     QCheckBox* everyone_ = nullptr;
+
+    /** @brief Whether roles drawn as dividers become dividers; shown only when there are some. */
+    QCheckBox* dividers_ = nullptr;
     QLabel* everyoneHint_ = nullptr;
     QLabel* notesHeading_ = nullptr;
     QVBoxLayout* notes_ = nullptr;

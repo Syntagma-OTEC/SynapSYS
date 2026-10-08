@@ -23,6 +23,16 @@ void UsersTreeModel::setRoles(const QVector<RoleDef>& roles) {
     rebuild();
 }
 
+QModelIndex UsersTreeModel::indexOfUser(quint64 userId) const {
+    // A member is under one group only; a few hundred rows at most, walked once.
+    for (int g = 0; g < rowCount(); ++g) {
+        const QStandardItem* group = item(g);
+        for (int r = 0; r < group->rowCount(); ++r)
+            if (group->child(r)->data(UserIdRole).toULongLong() == userId) return group->child(r)->index();
+    }
+    return {};
+}
+
 QColor UsersTreeModel::colorFor(const QVector<quint64>& held) const {
     const bool owner = held.contains(kOwnerRoleId);
     int bestPosition = -1;

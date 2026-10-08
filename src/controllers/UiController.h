@@ -541,6 +541,13 @@ namespace synapsys::controller {
          */
         void showOwnCard(const QRect& anchor);
 
+        /**
+         * @brief Takes a role from a member, as their card asked; asks first when it is one's own way to manage roles.
+         * @param userId The member.
+         * @param roleId The role.
+         */
+        void removeRoleFromCard(quint64 userId, quint64 roleId);
+
         /** @brief Model backing the server settings' Members section. */
         AdminUserModel* adminUserModel = nullptr;
 
@@ -601,6 +608,20 @@ namespace synapsys::controller {
          * @param rowRect Where the row is on screen.
          */
         void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
+
+        /**
+         * @brief Opens a member's card beside what was clicked in a conversation.
+         * @param userId The member.
+         * @param anchor What was clicked, on screen.
+         */
+        void showCardFor(quint64 userId, const QRect& anchor);
+
+        /**
+         * @brief What a member's card shows, from their row in the roster.
+         * @param index The row.
+         * @return The card's contents.
+         */
+        MemberCard::Info cardInfoFor(const QModelIndex& index) const;
 
         /**
          * @brief Asks where to save a file from a message, then saves it there.

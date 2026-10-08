@@ -1652,6 +1652,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.tooSoon.error</source>
             <translation>Not yet: that can be done again later.</translation>
         </message>
+        <message>
+            <source>messageBox.roleDivider.error</source>
+            <translation>A divider can&apos;t be given to anyone, and holds no permissions.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleHasPermissions.error</source>
+            <translation>Only a role that gives nothing can become a divider. Take away its permissions, here and in channels, first.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2189,6 +2197,14 @@ Open it in your mail app?</translation>
         <message>
             <source>contextAction.editPost.text</source>
             <translation>Edit post</translation>
+        </message>
+        <message>
+            <source>messageBox.removeOwnRole.title</source>
+            <translation>Remove your own role?</translation>
+        </message>
+        <message>
+            <source>messageBox.removeOwnRole.body</source>
+            <translation>Removing %1 may take away your right to manage roles. If it does, only someone above you can give it back.</translation>
         </message>
     </context>
     <context>
@@ -3145,6 +3161,50 @@ Open it in your mail app?</translation>
             <source>tooltip.permissionManageEvents</source>
             <translation>Change and cancel other people&apos;s events and polls.</translation>
         </message>
+        <message>
+            <source>label.looksLikeDivider</source>
+            <translation>looks like a divider</translation>
+        </message>
+        <message>
+            <source>dialog.roles.createDivider.button</source>
+            <translation>Create divider</translation>
+        </message>
+        <message>
+            <source>tooltip.createDivider</source>
+            <translation>A heading for the roles below it on member cards</translation>
+        </message>
+        <message>
+            <source>button.turnIntoDivider</source>
+            <translation>Turn into divider</translation>
+        </message>
+        <message>
+            <source>label.dividerAbout</source>
+            <translation>A divider heads the roles below it, down to the next divider, on member cards. It holds no permissions and no colour, and nobody can be given it.</translation>
+        </message>
+        <message>
+            <source>label.dividerSuggestion</source>
+            <translation>&quot;%1&quot; looks like a divider: it has no permissions and its name is mostly lines. Turn it into a divider named &quot;%2&quot;? Its members stop holding it; they lose nothing else.</translation>
+        </message>
+        <message>
+            <source>label.dividerOnCards</source>
+            <translation>ON MEMBER CARDS</translation>
+        </message>
+        <message>
+            <source>label.dividerNothingUnder</source>
+            <translation>No roles under it yet. Move roles below it to group them under it.</translation>
+        </message>
+        <message>
+            <source>label.newDividerName</source>
+            <translation>New divider</translation>
+        </message>
+        <message>
+            <source>messageBox.turnIntoDivider.title</source>
+            <translation>Turn into a divider?</translation>
+        </message>
+        <message>
+            <source>messageBox.turnIntoDivider.body</source>
+            <translation>&quot;%1&quot; becomes the divider &quot;%2&quot;, and everyone who holds it stops holding it. Giving it back would mean making the role again.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -3289,6 +3349,22 @@ Open it in your mail app?</translation>
         <message>
             <source>button.editProfile</source>
             <translation>Edit Profile</translation>
+        </message>
+        <message>
+            <source>tooltip.removeRole</source>
+            <translation>Remove %1</translation>
+        </message>
+        <message>
+            <source>button.moreRoles</source>
+            <translation>+%1</translation>
+        </message>
+        <message>
+            <source>button.showFewerRoles</source>
+            <translation>Show less</translation>
+        </message>
+        <message>
+            <source>tooltip.addRole</source>
+            <translation>Add a role</translation>
         </message>
     </context>
     <context>
@@ -4168,6 +4244,14 @@ Open it in your mail app?</translation>
         <message>
             <source>audit.detail.templateEveryone</source>
             <translation>@everyone&apos;s permissions changed</translation>
+        </message>
+        <message>
+            <source>audit.detail.aDivider</source>
+            <translation>A divider</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowDivider</source>
+            <translation>Turned into a divider; %1 members stopped holding it</translation>
         </message>
     </context>
     <context>
@@ -7772,6 +7856,18 @@ Open it in your mail app?</translation>
             <source>label.templateErrorUnreachable</source>
             <translation>The template service couldn&apos;t be reached. Check your connection, or paste the template&apos;s JSON instead.</translation>
         </message>
+        <message>
+            <source>label.templateChipDivider</source>
+            <translation>divider</translation>
+        </message>
+        <message>
+            <source>label.templateChipDividerLike</source>
+            <translation>becomes the divider &quot;%1&quot;</translation>
+        </message>
+        <message>
+            <source>button.templateDividers</source>
+            <translation>Turn the %1 roles drawn as dividers into dividers</translation>
+        </message>
     </context>
     <context>
         <name>TemplateImportController</name>
@@ -7826,6 +7922,25 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.templateExportFailed.error</source>
             <translation>The template couldn&apos;t be saved: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolePicker</name>
+        <message>
+            <source>placeholder.findRole</source>
+            <translation>Find a role</translation>
+        </message>
+        <message>
+            <source>label.rolePickerNote</source>
+            <translation>Only roles you can give are listed.</translation>
+        </message>
+        <message>
+            <source>label.rolePickerNoMatch</source>
+            <translation>No role matches.</translation>
+        </message>
+        <message>
+            <source>label.rolePickerNothing</source>
+            <translation>There&apos;s no role you can give this member.</translation>
         </message>
     </context>
 </TS>

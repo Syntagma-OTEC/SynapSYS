@@ -218,6 +218,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"INVALID_NAME",       "messageBox.roleNameInvalid.error"},
         {"INVALID_PERMISSIONS","messageBox.rolePermissionsInvalid.error"},
         {"BUILTIN",            "messageBox.roleBuiltin.error"},
+        {"DIVIDER",            "messageBox.roleDivider.error"},
+        {"HAS_PERMISSIONS",    "messageBox.roleHasPermissions.error"},
         {"CANNOT_TARGET_SELF", "messageBox.cannotTargetSelf.error"},
         {"OWNER_CANNOT_DELETE","messageBox.ownerCannotDelete.error"},
         {"UNKNOWN_ACTION",     "messageBox.actionFailed.error"},

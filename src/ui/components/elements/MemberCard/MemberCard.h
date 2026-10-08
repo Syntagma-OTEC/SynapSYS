@@ -27,8 +27,9 @@ public:
 
     /** @brief Where the card opens relative to what was clicked. */
     enum class Placement {
-        LeftOf, ///< To its left, level with it: a row of the members list.
-        Above   ///< Above it, left edges aligned: the profile panel under the channels.
+        LeftOf,  ///< To its left, level with it: a row of the members list.
+        RightOf, ///< To its right, level with it: an author's name or picture in a conversation.
+        Above    ///< Above it, left edges aligned: the profile panel under the channels.
     };
 
     /**
@@ -49,6 +50,15 @@ public:
     /** @brief Re-reads the banner from the store; for when a fetch lands. */
     void refreshImages() { view_->refreshImages(); }
 
+    /** @return The member shown, 0 for none. */
+    quint64 userId() const { return view_->info().userId; }
+
+    /**
+     * @brief Changes the roles shown, when the member's change while the card is open.
+     * @param roles The roles they hold now.
+     */
+    void setRoles(const QVector<quint64>& roles) { view_->setRoles(roles); }
+
 signals:
     /**
      * @brief The user asked to message this member.
@@ -65,6 +75,12 @@ signals:
      * @param presence The choice.
      */
     void presenceChosen(synapsys::model::Presence presence);
+
+    /** @brief See MemberCardView::roleAddRequested(). */
+    void roleAddRequested(quint64 userId, quint64 roleId);
+
+    /** @brief See MemberCardView::roleRemoveRequested(). */
+    void roleRemoveRequested(quint64 userId, quint64 roleId);
 
 private:
     /** @brief The card itself. */

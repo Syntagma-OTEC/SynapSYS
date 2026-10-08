@@ -433,7 +433,8 @@ QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
 
     const bool any = session_->canIn(channelId(), synapsys::model::MentionEveryone);
     for (const synapsys::model::RoleDef& r : session_->roles()) {
-        if (r.isEveryone()) continue;
+        // Nobody holds a divider, so naming one would reach nobody.
+        if (r.isEveryone() || r.divider) continue;
         if (r.mentionable || any) out.append({ r.name, r.id });
     }
     return out;

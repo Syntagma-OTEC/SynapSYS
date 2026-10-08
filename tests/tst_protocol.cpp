@@ -4924,6 +4924,96 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
     }
 
+    void dividersHeadRolesAndHoldNothing() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, b;
+        Frame f, login;
+        QVERIFY(loginOwner(owner, &login));
+        QVERIFY(this->login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &b }) { c->collect(300); c->forget(); }
+
+        const auto roleIn = [](const Frame& list, const QString& id) {
+            for (const QJsonValue& v : list.payload.value("roles").toArray())
+                if (v.toObject().value("id").toString() == id) return RoleDef::fromJson(v.toObject());
+            return RoleDef{};
+        };
+        const auto refused = [&](ProtocolClient& c, quint32 answer, const char* code) {
+            Frame r;
+            return c.await(answer, &r) && r.status != 0 && r.payload.value("error").toString() == QLatin1String(code);
+        };
+
+        // Made with a name only: whatever else is asked for, a divider gives nothing.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", "create"}, {"name", "Ranks"}, {"divider", true},
+                                        {"permissions", QString::number(Administrator)}, {"color", 0xff0000}, {"hoist", true} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString dividerId = f.payload.value("roleId").toString();
+
+        Frame list;
+        QVERIFY(b.await(MAGIC_ROLE_LIST, &list));
+        RoleDef divider = roleIn(list, dividerId);
+        QVERIFY(divider.divider);
+        QCOMPARE(divider.permissions, quint64(0));
+        QCOMPARE(divider.color, quint32(0));
+        QVERIFY(!divider.hoist);
+        for (ProtocolClient* c : { &owner, &b }) { c->collect(300); c->forget(); }
+
+        // Nobody can be given one, and no channel can say anything about it.
+        owner.send(MAGIC_USER_MGMT_ACTION, { {"action", "add_role"}, {"userId", idB_}, {"roleId", dividerId} });
+        QVERIFY(refused(owner, MAGIC_USER_MGMT_ACTION_RESPONSE, "DIVIDER"));
+
+        const QString category = login.payload.value("channels").toArray().first().toObject().value("id").toString();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", category}, {"kind", "category"},
+                                                   {"roleId", dividerId}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QVERIFY(!f.payload.value("success").toBool());
+        owner.collect(300); owner.forget();
+
+        // Renamed, it takes the name and nothing else.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", "update"}, {"roleId", dividerId}, {"name", "Rank"},
+                                        {"permissions", QString::number(Administrator)}, {"color", 0x00ff00} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(owner.await(MAGIC_ROLE_LIST, &list));
+        divider = roleIn(list, dividerId);
+        QCOMPARE(divider.name, QStringLiteral("Rank"));
+        QCOMPARE(divider.permissions, quint64(0));
+        QCOMPARE(divider.color, quint32(0));
+        owner.collect(300); owner.forget();
+
+        // A role drawn as one becomes one: its holders stop holding it, and it keeps its place.
+        const QString drawnName = QStringLiteral("-----| ABOUT |-----");
+        const QString drawn = makeRole(owner, drawnName, 0);
+        QVERIFY(!drawn.isEmpty());
+        QString why;
+        QVERIFY2(changeRole(idB_, drawnName, true, &why), qPrintable(why));
+        owner.collect(300); owner.forget();
+
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", "to_divider"}, {"roleId", drawn}, {"name", "About"} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(owner.await(MAGIC_ROLE_LIST, &list));
+        QVERIFY(roleIn(list, drawn).divider);
+        QCOMPARE(roleIn(list, drawn).name, QStringLiteral("About"));
+
+        ProtocolClient again;
+        QVERIFY(this->login(again, userB_, passB_, &f));
+        QVERIFY(!f.payload.value("user").toObject().value("roles").toArray().contains(QJsonValue(drawn)));
+
+        // But not a role that gives something, and never for someone without the right.
+        const QString staff = makeRole(owner, QStringLiteral("== Staff =="), KickMembers);
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", "to_divider"}, {"roleId", staff}, {"name", "Staff"} });
+        QVERIFY(refused(owner, MAGIC_ROLE_MANAGE_RESPONSE, "HAS_PERMISSIONS"));
+
+        b.collect(300); b.forget();
+        b.send(MAGIC_ROLE_MANAGE, { {"action", "create"}, {"name", "Sneaky"}, {"divider", true} });
+        QVERIFY(refused(b, MAGIC_ROLE_MANAGE_RESPONSE, "FORBIDDEN"));
+
+        dropRoles(owner, { dividerId, drawn, staff });
+    }
+
     void aHiddenChannelIsNeitherListedNorHeard() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

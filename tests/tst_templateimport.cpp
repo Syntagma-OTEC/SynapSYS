@@ -610,6 +610,65 @@ private slots:
         QVERIFY(less.channels[1].overwrites.isEmpty());
     }
 
+    void rolesDrawnAsDividersBecomeDividers() {
+        Source s;
+        s.roles = { { 1, "Member", kSend }, { 2, "-----| ABOUT |-----", 0 }, { 3, "──| Ranks |──", 0 },
+                    { 4, "== Pings ==", 0 }, { 5, "About", 0 } };
+
+        // One that a channel names gives something there: it stays a role.
+        s.channels = { { 9, 0, 0, 0, "general", { { 4, kView, 0 } } } };
+        const templates::Draft d = draftOf(s.json(), { QStringLiteral("RANKS") });
+
+        QCOMPARE(d.dividerLikeRoles(), 2);
+        QVERIFY(!d.roles[0].dividerLike);
+        QVERIFY(d.roles[1].dividerLike);
+        QVERIFY(d.roles[2].dividerLike);
+        QVERIFY(!d.roles[3].dividerLike);
+
+        // Each name free, of this server's and of the template's other roles.
+        QCOMPARE(d.roles[1].dividerName, QStringLiteral("ABOUT 2"));
+        QCOMPARE(d.roles[2].dividerName, QStringLiteral("Ranks 2"));
+
+        const tmpl::Plan plan = templates::plan(d, { tmpl::Mode::Add, false, 0 });
+        QVERIFY(plan.roles[1].divider);
+        QCOMPARE(plan.roles[1].name, QStringLiteral("ABOUT 2"));
+        QCOMPARE(plan.roles[1].permissions, quint64(0));
+        QCOMPARE(plan.roles[1].color, quint32(0));
+        QVERIFY(!plan.roles[1].hoist);
+        QVERIFY(!plan.roles[3].divider);
+        QVERIFY(tmpl::Plan::fromJson(plan.toJson()));
+
+        // Unticked, they stay roles under their own names.
+        templates::Options keep{ tmpl::Mode::Add, false, 0 };
+        keep.dividers = false;
+        const tmpl::Plan asRoles = templates::plan(d, keep);
+        QVERIFY(!asRoles.roles[1].divider);
+        QCOMPARE(asRoles.roles[1].name, d.roles[1].name);
+    }
+
+    void aSavedDividerComesBackAsOne() {
+        templates::ServerShape shape;
+        shape.name = QStringLiteral("Home");
+
+        RoleDef mod;
+        mod.id = 41; mod.name = "Mod"; mod.position = 2; mod.permissions = KickMembers;
+        RoleDef ranks;
+        ranks.id = 42; ranks.name = "Ranks"; ranks.position = 3; ranks.divider = true;
+        shape.roles = { everyoneRole(), ownerRole(), ranks, mod };
+
+        const auto result = templates::read(templates::exportTemplate(shape), { "Owner" }, "General");
+        QVERIFY(result.draft);
+        QCOMPARE(result.draft->roles.size(), 2);
+        QVERIFY(!result.draft->roles[0].divider);
+        QVERIFY(result.draft->roles[1].divider);
+
+        const tmpl::Plan plan = templates::plan(*result.draft, { tmpl::Mode::Add, false, 0 });
+        QVERIFY(plan.roles[1].divider);
+        QCOMPARE(plan.roles[1].name, QStringLiteral("Ranks"));
+        QCOMPARE(plan.roles[1].permissions, quint64(0));
+        QVERIFY(tmpl::Plan::fromJson(plan.toJson()));
+    }
+
     void aSavedTemplateIsCheckedAsStrictlyAsAPlan() {
         QJsonObject saved = QJsonDocument::fromJson(templates::exportTemplate({})).object();
         QVERIFY(templates::read(QJsonDocument(saved).toJson(), {}, "G").draft);

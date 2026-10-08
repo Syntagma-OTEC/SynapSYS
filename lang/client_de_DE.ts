@@ -1652,6 +1652,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.tooSoon.error</source>
             <translation>Noch nicht: Das geht später wieder.</translation>
         </message>
+        <message>
+            <source>messageBox.roleDivider.error</source>
+            <translation>Ein Trenner kann niemandem gegeben werden und hat keine Berechtigungen.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleHasPermissions.error</source>
+            <translation>Nur eine Rolle, die nichts gewährt, kann zum Trenner werden. Nimm ihr zuerst ihre Berechtigungen, auch die in Kanälen.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2189,6 +2197,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>contextAction.editPost.text</source>
             <translation>Beitrag bearbeiten</translation>
+        </message>
+        <message>
+            <source>messageBox.removeOwnRole.title</source>
+            <translation>Eigene Rolle entfernen?</translation>
+        </message>
+        <message>
+            <source>messageBox.removeOwnRole.body</source>
+            <translation>Ohne %1 darfst du vielleicht keine Rollen mehr verwalten. Dann kann sie dir nur jemand über dir zurückgeben.</translation>
         </message>
     </context>
     <context>
@@ -3145,6 +3161,50 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.permissionManageEvents</source>
             <translation>Termine und Umfragen anderer ändern und absagen.</translation>
         </message>
+        <message>
+            <source>label.looksLikeDivider</source>
+            <translation>sieht wie ein Trenner aus</translation>
+        </message>
+        <message>
+            <source>dialog.roles.createDivider.button</source>
+            <translation>Trenner erstellen</translation>
+        </message>
+        <message>
+            <source>tooltip.createDivider</source>
+            <translation>Eine Überschrift für die Rollen darunter auf Mitgliederkarten</translation>
+        </message>
+        <message>
+            <source>button.turnIntoDivider</source>
+            <translation>In Trenner umwandeln</translation>
+        </message>
+        <message>
+            <source>label.dividerAbout</source>
+            <translation>Ein Trenner steht auf Mitgliederkarten über den Rollen darunter, bis zum nächsten Trenner. Er hat keine Berechtigungen und keine Farbe, und niemand kann ihn bekommen.</translation>
+        </message>
+        <message>
+            <source>label.dividerSuggestion</source>
+            <translation>„%1“ sieht wie ein Trenner aus: Sie hat keine Berechtigungen, und ihr Name besteht vor allem aus Linien. In einen Trenner namens „%2“ umwandeln? Ihre Mitglieder verlieren sie, sonst nichts.</translation>
+        </message>
+        <message>
+            <source>label.dividerOnCards</source>
+            <translation>AUF MITGLIEDERKARTEN</translation>
+        </message>
+        <message>
+            <source>label.dividerNothingUnder</source>
+            <translation>Noch keine Rollen darunter. Verschiebe Rollen darunter, um sie dort zu gruppieren.</translation>
+        </message>
+        <message>
+            <source>label.newDividerName</source>
+            <translation>Neuer Trenner</translation>
+        </message>
+        <message>
+            <source>messageBox.turnIntoDivider.title</source>
+            <translation>In einen Trenner umwandeln?</translation>
+        </message>
+        <message>
+            <source>messageBox.turnIntoDivider.body</source>
+            <translation>„%1“ wird zum Trenner „%2“, und alle, die sie haben, verlieren sie. Zurück ginge es nur, indem man die Rolle neu anlegt.</translation>
+        </message>
     </context>
     <context>
         <name>ChannelPermissionsDialog</name>
@@ -3289,6 +3349,22 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.editProfile</source>
             <translation>Profil bearbeiten</translation>
+        </message>
+        <message>
+            <source>tooltip.removeRole</source>
+            <translation>%1 entfernen</translation>
+        </message>
+        <message>
+            <source>button.moreRoles</source>
+            <translation>+%1</translation>
+        </message>
+        <message>
+            <source>button.showFewerRoles</source>
+            <translation>Weniger anzeigen</translation>
+        </message>
+        <message>
+            <source>tooltip.addRole</source>
+            <translation>Rolle hinzufügen</translation>
         </message>
     </context>
     <context>
@@ -4168,6 +4244,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.templateEveryone</source>
             <translation>Berechtigungen von @everyone geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.aDivider</source>
+            <translation>Ein Trenner</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowDivider</source>
+            <translation>In einen Trenner umgewandelt; %1 Mitglieder haben sie nicht mehr</translation>
         </message>
     </context>
     <context>
@@ -7772,6 +7856,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.templateErrorUnreachable</source>
             <translation>Der Vorlagendienst war nicht erreichbar. Prüfe deine Verbindung oder füge stattdessen das JSON der Vorlage ein.</translation>
         </message>
+        <message>
+            <source>label.templateChipDivider</source>
+            <translation>Trenner</translation>
+        </message>
+        <message>
+            <source>label.templateChipDividerLike</source>
+            <translation>wird zum Trenner „%1“</translation>
+        </message>
+        <message>
+            <source>button.templateDividers</source>
+            <translation>Die %1 als Trenner gezeichneten Rollen in Trenner umwandeln</translation>
+        </message>
     </context>
     <context>
         <name>TemplateImportController</name>
@@ -7826,6 +7922,25 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.templateExportFailed.error</source>
             <translation>Die Vorlage konnte nicht gespeichert werden: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolePicker</name>
+        <message>
+            <source>placeholder.findRole</source>
+            <translation>Rolle suchen</translation>
+        </message>
+        <message>
+            <source>label.rolePickerNote</source>
+            <translation>Hier stehen nur Rollen, die du vergeben darfst.</translation>
+        </message>
+        <message>
+            <source>label.rolePickerNoMatch</source>
+            <translation>Keine Rolle passt.</translation>
+        </message>
+        <message>
+            <source>label.rolePickerNothing</source>
+            <translation>Es gibt keine Rolle, die du diesem Mitglied geben darfst.</translation>
         </message>
     </context>
 </TS>

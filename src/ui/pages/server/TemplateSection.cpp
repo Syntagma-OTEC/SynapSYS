@@ -345,9 +345,14 @@ QWidget* TemplateSection::buildPreview() {
     everyoneHint_->setContentsMargins(26, 0, 0, 0);
     rolesLayout->addWidget(everyone_);
     rolesLayout->addWidget(everyoneHint_);
+
+    dividers_ = new QCheckBox(roles);
+    dividers_->setChecked(true);
+    rolesLayout->addWidget(dividers_);
     right->addWidget(roles);
 
     connect(everyone_, &QCheckBox::toggled, this, &TemplateSection::refresh);
+    connect(dividers_, &QCheckBox::toggled, this, &TemplateSection::refresh);
 
     QLabel* unusedHint = nullptr;
     QFrame* notes = card(notesHeading_, unusedHint, page);
@@ -700,6 +705,8 @@ void TemplateSection::fillPreview() {
 
         if (templates::rolePermissions(draft_, role) & Administrator) h->addWidget(chip(tr("label.templateChipAdministrator"), "danger", row));
         if (role.renamed) h->addWidget(chip(tr("label.templateChipRenamed").arg(role.sourceName), "warn", row));
+        if (role.divider) h->addWidget(chip(tr("label.templateChipDivider"), "muted", row));
+        if (role.dividerLike) h->addWidget(chip(tr("label.templateChipDividerLike").arg(role.dividerName), "muted", row));
         if (role.hoist) h->addWidget(chip(tr("label.templateChipHoist"), "muted", row));
         h->addStretch(1);
 
@@ -715,6 +722,12 @@ void TemplateSection::fillPreview() {
     const bool replacing = replace_->isChecked();
     everyone_->setChecked(replacing);
     everyone_->setEnabled(!replacing);
+
+    // Offered only when the template draws dividers with roles.
+    const int dividerLike = draft_.dividerLikeRoles();
+    dividers_->setText(tr("button.templateDividers").arg(dividerLike));
+    dividers_->setChecked(true);
+    dividers_->setVisible(dividerLike > 0);
 
     filling_ = false;
     refresh();
@@ -732,6 +745,7 @@ templates::Options TemplateSection::options() const {
     templates::Options o;
     o.mode = replace_->isChecked() ? tmpl::Mode::Replace : tmpl::Mode::Add;
     o.useEveryone = everyone_->isChecked();
+    o.dividers = dividers_->isChecked();
     const auto current = session_->role(kEveryoneRoleId);
     o.currentEveryone = current ? current->permissions : kEveryoneDefault;
     return o;

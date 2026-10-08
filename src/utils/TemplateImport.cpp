@@ -202,6 +202,44 @@ namespace {
         }
     }
 
+    /**
+     * @brief Finds the roles drawn as dividers and gives each the name it would have as one.
+     *
+     * Only roles that give nothing, here or in any channel: becoming a
+     * divider then takes nothing from anyone. Each name is free among this
+     * server's, the template's other roles' and each other's.
+     */
+    void findDividers(QVector<DraftRole>& roles, const QVector<DraftItem>& items, const QStringList& takenRoleNames, int& shortened) {
+        QSet<quint64> named;
+        for (const DraftItem& item : items)
+            for (const SourceOverwrite& w : item.overwrites) named.insert(w.role);
+
+        for (DraftRole& role : roles) {
+            RoleDef shape;
+            shape.name = role.sourceName;
+            role.dividerLike = role.sourceBits == 0 && !named.contains(role.sourceId) && looksLikeDivider(shape);
+        }
+
+        QSet<QString> taken;
+        for (const QString& name : takenRoleNames) taken.insert(name.toCaseFolded());
+        for (const DraftRole& role : std::as_const(roles))
+            if (!role.dividerLike) taken.insert(role.name.toCaseFolded());
+
+        for (DraftRole& role : roles) {
+            if (!role.dividerLike) continue;
+
+            const QString name = cleaned(dividerNameFrom(role.sourceName), kRoleNameMaxLength, shortened);
+            QString candidate = name;
+            for (int n = 2; taken.contains(candidate.toCaseFolded()); ++n) {
+                const QString suffix = QLatin1Char(' ') + QString::number(n);
+                candidate = name.left(kRoleNameMaxLength - suffix.size()).trimmed() + suffix;
+            }
+
+            role.dividerName = candidate;
+            taken.insert(candidate.toCaseFolded());
+        }
+    }
+
     /** @brief Gives each category a name of its own: of those that stay, and of each other. */
     void freeCategoryNames(QVector<DraftItem>& items, const QStringList& takenCategoryNames) {
         QSet<QString> taken(takenCategoryNames.cbegin(), takenCategoryNames.cend());
@@ -266,6 +304,7 @@ namespace {
             role.mentionable = r.mentionable;
             role.nativeBits = r.permissions;
             role.nativeRef = r.ref;
+            role.divider = r.divider;
             d.roles.append(role);
         }
         freeRoleNames(d.roles, takenRoleNames, d.shortenedNames);
@@ -324,6 +363,10 @@ int Draft::includedCategories() const {
     for (int i = 0; i < items.size(); ++i)
         if (items[i].isCategory() && included(*this, i)) ++n;
     return n;
+}
+
+int Draft::dividerLikeRoles() const {
+    return static_cast<int>(std::count_if(roles.cbegin(), roles.cend(), [](const DraftRole& r) { return r.dividerLike; }));
 }
 
 int Draft::includedRoles() const {
@@ -522,6 +565,9 @@ ReadResult read(const QByteArray& json, const QStringList& takenRoleNames, const
     // A category's name is its own on the server.
     freeCategoryNames(d.items, takenCategoryNames);
 
+    // Roles drawn as dividers, which can become real ones.
+    findDividers(d.roles, d.items, takenRoleNames, d.shortenedNames);
+
     // Pinning used to come with managing messages; a template that never mentions it is from then.
     d.pinKnown = (d.everyoneBits & bit::Pin) != 0;
     for (const DraftRole& r : std::as_const(d.roles)) d.pinKnown = d.pinKnown || (r.sourceBits & bit::Pin);
@@ -581,6 +627,13 @@ namespace {
         for (int i = 0; i < d.roles.size(); ++i) {
             const DraftRole& r = d.roles[i];
             if (!r.include) continue;
+
+            // A divider is only its name, and no overwrite may name it.
+            if (r.divider) {
+                p.roles.append({ roleRef(i), r.name, 0, false, false, 0, true });
+                continue;
+            }
+
             p.roles.append({ roleRef(i), r.name, r.color, r.hoist, r.mentionable, r.nativeBits & kAllPermissions });
             refOf.insert(r.nativeRef, roleRef(i));
         }
@@ -625,6 +678,12 @@ tmpl::Plan plan(const Draft& d, const Options& options) {
     for (int i = 0; i < d.roles.size(); ++i) {
         const DraftRole& r = d.roles[i];
         if (!r.include) continue;
+
+        // A role drawn as a divider becomes one: no overwrite names it, and it gives nothing.
+        if (r.dividerLike && options.dividers) {
+            p.roles.append({ roleRef(i), r.dividerName, 0, false, false, 0, true });
+            continue;
+        }
 
         tmpl::PlanRole role;
         role.ref = roleRef(i);
@@ -816,6 +875,11 @@ QByteArray exportTemplate(const ServerShape& shape) {
     QHash<quint64, QString> refOf{ { kEveryoneRoleId, tmpl::everyoneRef() } };
     for (int i = 0; i < roles.size(); ++i) {
         const RoleDef& r = roles[i];
+        if (r.divider) {
+            plan.roles.append({ roleRef(i), r.name, 0, false, false, 0, true });
+            continue;
+        }
+
         plan.roles.append({ roleRef(i), r.name, r.color & 0xFFFFFF, r.hoist, r.mentionable, r.permissions & kAllPermissions });
         refOf.insert(r.id, roleRef(i));
     }

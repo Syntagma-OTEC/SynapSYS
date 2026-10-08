@@ -370,6 +370,42 @@ public:
      */
     bool canManage(const model::RoleDef& role) const { return model::canManageRole(topPosition(), isOwner(), role); }
 
+    /**
+     * @brief Whether the logged-in account may give or take a member's roles at all.
+     *
+     * As the server decides it: Manage Roles, and a top role above the
+     * member's, unless the member is the account itself.
+     *
+     * @param userId The member.
+     * @param theirRoles The roles they hold.
+     * @return true if some of their roles may change.
+     */
+    bool mayChangeRolesOf(quint64 userId, const QVector<quint64>& theirRoles) const {
+        if (!can(model::ManageRoles)) return false;
+        return static_cast<qint64>(userId) == user_.userId() || outranks(theirRoles);
+    }
+
+    /**
+     * @brief Whether the logged-in account may take a role from a member whose roles it may change.
+     * @param role The role.
+     * @return true for a role that can be held and is below the account's top.
+     */
+    bool mayTake(const model::RoleDef& role) const { return model::isAssignable(role) && canManage(role); }
+
+    /**
+     * @brief Whether the logged-in account may give a role to a member whose roles it may change.
+     *
+     * Only roles it may take, and only ones whose permissions it holds
+     * itself. What the role's overwrites allow in channels is the server's
+     * to check: the tree carries only the channels this account sees.
+     *
+     * @param role The role.
+     * @return true if the server would let it be given.
+     */
+    bool mayGive(const model::RoleDef& role) const {
+        return mayTake(role) && model::canGrant(serverPermissions(), role.permissions);
+    }
+
     // --- DM ephemeral conversation state ---------------------------------------
 
     /**

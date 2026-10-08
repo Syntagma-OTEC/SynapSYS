@@ -8,6 +8,10 @@
  * rules the server enforces: a role above the actor's own top is read-only,
  * the owner role always is, @everyone keeps its name and only ever changes
  * permissions, and a permission the actor does not hold cannot be handed out.
+ *
+ * Dividers sit among the roles as headings: a divider has only a name, and
+ * the editor shows how it heads the roles below it on member cards. A role
+ * made to look like one, before there were dividers, can be turned into one.
  */
 
 #pragma once
@@ -22,6 +26,9 @@
 namespace synapsys::session { class ClientSession; }
 
 class QCheckBox;
+class QFormLayout;
+class QFrame;
+class QGroupBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -83,6 +90,7 @@ private:
     QToolButton* btnUp_      = nullptr;
     QToolButton* btnDown_    = nullptr;
     QPushButton* btnCreate_  = nullptr;
+    QPushButton* btnDivider_ = nullptr;
     QPushButton* btnDelete_  = nullptr;
 
     QWidget*     editor_      = nullptr;
@@ -92,7 +100,19 @@ private:
     QPushButton* colorButton_ = nullptr;
     QCheckBox*   hoist_       = nullptr;
     QCheckBox*   mentionable_ = nullptr;
+    QFormLayout* form_        = nullptr;
     QHash<quint64, QCheckBox*> permissionBoxes_;
+    QVector<QGroupBox*> permissionGroups_;
+
+    /** @brief What a divider is, over its editor. */
+    QLabel*      dividerAbout_   = nullptr;
+
+    /** @brief How the selected divider heads its roles on a card. */
+    QFrame*      dividerPreview_ = nullptr;
+
+    /** @brief The offer to turn a role that looks like a divider into one. */
+    QFrame*      suggestion_     = nullptr;
+    QLabel*      suggestionText_ = nullptr;
     QPushButton* btnSave_     = nullptr;
     QPushButton* btnRevert_   = nullptr;
 
@@ -131,8 +151,17 @@ private:
     /** @brief Sends the editor's contents as an update. */
     void save();
 
-    /** @brief Sends a new role with the default name. */
-    void create();
+    /**
+     * @brief Sends a new role, or a new divider, under the first free default name.
+     * @param divider true for a divider.
+     */
+    void create(bool divider);
+
+    /** @brief Refills the preview of the selected divider. */
+    void fillDividerPreview();
+
+    /** @brief Asks, then sends the selected role's turning into a divider. */
+    void turnIntoDivider();
 
     /** @brief Asks, then sends a delete of the selected role. */
     void removeSelected();

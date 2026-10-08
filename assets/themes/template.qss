@@ -1178,6 +1178,94 @@ QLabel#memberCardStatus {
     color: @text-primary@;
 }
 
+/* A divider's heading over the roles below it, on a card and in the roles settings. */
+QWidget#memberCardDividerRow {
+    background: transparent;
+}
+
+QLabel#memberCardDivider {
+    color: @text-muted@;
+    background: transparent;
+}
+
+QFrame#memberCardDividerLine {
+    background: @border@;
+    border: none;
+}
+
+/* "+N" and "Show less", and the "+" that gives a role: round, like the chips beside them. */
+QPushButton#memberCardMore,
+QPushButton#memberCardAdd {
+    background: transparent;
+    color: @text-primary@;
+    border: 1px solid @border@;
+    border-radius: 11px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QPushButton#memberCardAdd {
+    min-width: 20px;
+    max-width: 20px;
+    padding: 0;
+    font-size: 14px;
+}
+
+QPushButton#memberCardMore:hover,
+QPushButton#memberCardAdd:hover {
+    background: @hover-surface@;
+    border-color: @border-hover@;
+}
+
+/* The list of roles a card's "+" opens: it paints its own rounded panel. */
+QFrame#rolePicker,
+QListWidget#rolePickerList {
+    background: transparent;
+    border: none;
+}
+
+QLabel#rolePickerNote,
+QLabel#rolePickerEmpty {
+    background: transparent;
+    color: @text-faint@;
+    font-size: 11px;
+    padding: 0 4px;
+}
+
+QLabel#rolePickerEmpty {
+    color: @text-muted@;
+    font-size: 12px;
+    padding: 6px 4px;
+}
+
+/* Roles settings: the offer to turn a role drawn as a divider into one, and a divider's preview. */
+QFrame#dividerSuggestion {
+    background: @hover-surface@;
+    border: 1px solid @status-idle@;
+    border-radius: 8px;
+}
+
+QLabel#dividerSuggestionText {
+    background: transparent;
+    color: @text-primary@;
+}
+
+QFrame#dividerPreview {
+    background: @bg-base@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#dividerPreviewTitle {
+    background: transparent;
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 600;
+}
+
 /* Left column: the server's name and the tabs choosing channels or
    conversations above it, and the logged-in account at its foot, framed
    like the lists between them. */

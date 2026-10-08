@@ -72,8 +72,9 @@ ChannelPermissionsDialog::ChannelPermissionsDialog(synapsys::session::ClientSess
     // count in its size hint, so the height is set here or the rows overlap.
     const int rowHeight = list_->fontMetrics().height() + 14;
     for (const RoleDef& r : roles) {
-        // Overwrites never touch the owner or an administrator, so there is nothing to set for them.
-        if (r.isOwner()) continue;
+        // Overwrites never touch the owner or an administrator, so there is nothing to set for them;
+        // nor a divider, which nobody holds.
+        if (r.isOwner() || r.divider) continue;
 
         auto* item = new QListWidgetItem(r.name, list_);
         item->setData(kRoleIdRole, QString::number(r.id));

@@ -283,6 +283,13 @@ public:
     void replyPreviewClicked(const QModelIndex& index);
 
     /**
+     * @brief The author's name or picture was clicked: their card should open.
+     * @param index The message.
+     * @param anchor What was clicked, in global coordinates.
+     */
+    void authorClicked(const QModelIndex& index, const QRect& anchor);
+
+    /**
      * @brief The notice of a pin was clicked.
      * @param messageId The message it says was pinned.
      */
@@ -941,6 +948,16 @@ private:
      * @return The strip's rectangle, null if the message is not a reply.
      */
     QRect replyStripRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /**
+     * @brief Where a message shows who wrote it: the name over its first line, and the picture beside it.
+     * @param body The message's rectangle, without the bands above and below it; see bodyOption().
+     * @param index The message.
+     * @param font The view's font.
+     * @param picture Set to where the picture is; may be null.
+     * @return Where the name is; empty for a row that shows neither.
+     */
+    QRect authorNameRect(const QRect& body, const QModelIndex& index, const QFont& font, QRect* picture = nullptr) const;
 
     /**
      * @brief Paints a reply's preview of its parent.

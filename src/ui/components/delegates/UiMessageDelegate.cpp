@@ -213,6 +213,38 @@ QRect UiMessageDelegate::replyStripRect(const QRect& r, const QModelIndex& index
     return QRect(textX, r.top() + padding - 2, availableContentWidth(r, index), REPLY_STRIP);
 }
 
+QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& index, const QFont& font, QRect* picture) const {
+    if (picture) *picture = QRect();
+
+    // Only a message with its own header: not a line across the list, a post's
+    // card, one following on from the same author, or one with nobody behind it.
+    if (index.data(UiMessageModel::DividerRole).toBool() || isPostCard(index) || continues(index)) return {};
+    if (index.data(UiMessageModel::UserIdRole).toString().toULongLong() == 0) return {};
+
+    // As paintMessage() lays them out.
+    constexpr int padding       = 8;
+    constexpr int avatarSize    = 40;
+    constexpr int avatarSpacing = 12;
+
+    QFont bold = font;
+    bold.setBold(true);
+    const QFontMetrics boldMetrics(bold);
+
+    const int replyHeight = replyStripRect(body, index).isNull() ? 0 : REPLY_SPACE;
+    const int textX = body.left() + kMessageInset + padding + avatarSize + avatarSpacing;
+    const int baseline = body.top() + padding + replyHeight + boldMetrics.capHeight();
+
+    if (picture) {
+        const int head = std::max(avatarSize, boldMetrics.height() + QFontMetrics(font).height());
+        const int band = std::min(body.height() - replyHeight, 2 * padding + head);
+        *picture = QRect(body.left() + kMessageInset + padding, body.top() + replyHeight + std::max(0, (band - avatarSize) / 2),
+                         avatarSize, avatarSize);
+    }
+
+    const QString name = index.data(UiMessageModel::UsernameRole).toString();
+    return QRect(textX, baseline - boldMetrics.ascent(), boldMetrics.horizontalAdvance(name), boldMetrics.height());
+}
+
 QRect UiMessageDelegate::barAnchor(const QRect& r, const QModelIndex& index) const {
     // A post's, inside its card's top corner; anything else's, on the row's.
     if (!isPostCard(index)) return r;
@@ -592,6 +624,12 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (threadChipOnScreen(itemRect, index).contains(pos)) return true;
     if (cardHitAt(itemRect, index, pos).kind != CardHit::None) return true;
     if (readAllOnScreen(itemRect, index).contains(pos)) return true;
+
+    QRect picture;
+    if (authorNameRect(option.rect.adjusted(0, 0, 0, -bandsBelowHeight(index)), index, lastFont_, &picture).contains(pos)
+        || picture.contains(pos))
+        return true;
+
     for (const FileCard& c : fileCardsOnScreen(itemRect, index))
         if (c.action.contains(pos) || c.poster.contains(pos)) return true;
     if (previewCardRect(itemRect, index).contains(pos)) return true;
@@ -3136,6 +3174,14 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
 
             if (replyStripRect(option.rect, index).contains(me->pos())) {
                 emit replyPreviewClicked(index);
+                return true;
+            }
+
+            // Who wrote it: their card, beside what was clicked.
+            QRect picture;
+            const QRect name = authorNameRect(option.rect, index, option.font, &picture);
+            if (name.contains(me->pos()) || picture.contains(me->pos())) {
+                emit authorClicked(index, globalRect(name.contains(me->pos()) ? name : picture));
                 return true;
             }
 

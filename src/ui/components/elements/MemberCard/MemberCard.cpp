@@ -21,6 +21,8 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
         hide();
     });
     connect(view_, &MemberCardView::presenceChosen, this, &MemberCard::presenceChosen);
+    connect(view_, &MemberCardView::roleAddRequested, this, &MemberCard::roleAddRequested);
+    connect(view_, &MemberCardView::roleRemoveRequested, this, &MemberCard::roleRemoveRequested);
     connect(view_, &MemberCardView::editProfileRequested, this, [this] {
         emit editProfileRequested();
         hide();
@@ -31,11 +33,14 @@ void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placem
     view_->setInfo(info);
     adjustSize();
 
-    // To the left of a members row, level with it; or above the profile
-    // panel. Kept on screen either way.
-    QPoint pos = placement == Placement::LeftOf
-        ? QPoint(anchor.left() - width() - 8, anchor.top() - MemberCardView::kBannerHeight / 2)
-        : QPoint(anchor.left(), anchor.top() - height() - 8);
+    // To the left of a members row, level with it; to the right of a name in
+    // a conversation; or above the profile panel. Kept on screen each way.
+    QPoint pos;
+    switch (placement) {
+        case Placement::LeftOf:  pos = QPoint(anchor.left() - width() - 8, anchor.top() - MemberCardView::kBannerHeight / 2); break;
+        case Placement::RightOf: pos = QPoint(anchor.right() + 8, anchor.top() - MemberCardView::kBannerHeight / 2); break;
+        case Placement::Above:   pos = QPoint(anchor.left(), anchor.top() - height() - 8); break;
+    }
 
     if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
         const QRect avail = screen->availableGeometry();

@@ -429,7 +429,11 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
     if (!menuOpen) addRoleMenu_->clear();
 
     const QPalette pal = palette();
-    const bool mayManage = session_->can(ManageRoles);
+
+    // As the server decides it: Manage Roles, and a rank above the member's
+    // unless they are oneself; then each role by its own place and permissions.
+    const bool mayManage = session_->mayChangeRolesOf(static_cast<quint64>(e.userId), e.roles);
+    const QString whyNot = !session_->can(ManageRoles) ? tr("reason.noPermission") : tr("reason.outranked");
 
     // Held roles, highest first; the owner role is shown but never removable.
     QVector<RoleDef> held;
@@ -439,14 +443,15 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
 
     for (const RoleDef& r : held) {
         const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(r.color ? QColor::fromRgb(r.color) : QColor(), pal);
-        const bool removable = mayManage && session_->canManage(r);
+        const bool removable = mayManage && session_->mayTake(r);
         const QString label = synapsys::ui::literalMnemonic(r.name);
 
         auto* chip = new QPushButton(removable ? label + QStringLiteral("  \u2715") : label, roleChips_);
         chip->setFlat(true);
         chip->setCursor(removable ? Qt::PointingHandCursor : Qt::ArrowCursor);
         chip->setEnabled(removable);
-        chip->setToolTip(removable ? synapsys::ui::plainToolTip(tr("tooltip.removeRole").arg(r.name)) : tr("reason.roleAboveYou"));
+        chip->setToolTip(removable ? synapsys::ui::plainToolTip(tr("tooltip.removeRole").arg(r.name))
+                                   : mayManage ? tr("reason.roleAboveYou") : whyNot);
         chip->setStyleSheet(QStringLiteral("QPushButton { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
                                            " padding: 2px 10px; font-weight: bold; border: none; }"
                                            "QPushButton:disabled { color: %5; }")
@@ -465,11 +470,11 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
     }
     chips->addStretch(1);
 
-    // What may be handed out: below the actor's top, not the owner role, not already held.
-    if (!menuOpen) {
+    // What may be handed out: roles that can be held, below the actor's top,
+    // with no permission the actor lacks, and not already held.
+    if (!menuOpen && mayManage) {
         for (const RoleDef& r : session_->roles()) {
-            if (r.isEveryone() || r.isOwner() || e.roles.contains(r.id)) continue;
-            if (!session_->canManage(r)) continue;
+            if (e.roles.contains(r.id) || !session_->mayGive(r)) continue;
 
             QAction* add = addRoleMenu_->addAction(synapsys::ui::literalMnemonic(r.name));
             const QString roleId = QString::number(r.id);
@@ -478,7 +483,7 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
     }
 
     btnAddRole_->setEnabled(mayManage && !addRoleMenu_->isEmpty());
-    btnAddRole_->setToolTip(mayManage ? (addRoleMenu_->isEmpty() ? tr("reason.noRolesToGive") : QString()) : tr("reason.noPermission"));
+    btnAddRole_->setToolTip(mayManage ? (addRoleMenu_->isEmpty() ? tr("reason.noRolesToGive") : QString()) : whyNot);
 }
 
 void MembersSection::refreshDetail() {

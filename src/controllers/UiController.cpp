@@ -93,6 +93,11 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     lists_.append({ view, model, composer, std::move(channel), main, {} });
     auto msgDelegate = new UiMessageDelegate(view);
 
+    // An author's name or picture opens their card beside it.
+    connect(msgDelegate, &UiMessageDelegate::authorClicked, this, [this](const QModelIndex& index, const QRect& anchor) {
+        showCardFor(index.data(UiMessageModel::UserIdRole).toString().toULongLong(), anchor);
+    });
+
     view->setModel(model);
     view->setItemDelegate(msgDelegate);
 
@@ -331,9 +336,45 @@ MemberCard* UiController::memberCard() {
         connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
         connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
+
+        connect(memberCard_, &MemberCard::roleAddRequested, this, [this](quint64 userId, quint64 roleId) {
+            emit requestUserManagementAction(QStringLiteral("add_role"), QString::number(userId), QString::number(roleId));
+        });
+        connect(memberCard_, &MemberCard::roleRemoveRequested, this, &UiController::removeRoleFromCard);
+
+        // The card follows the member's roles while it is open: what was just
+        // given or taken shows as soon as the server says so.
+        connect(usersTreeModel, &UsersTreeModel::treeRebuilt, memberCard_, [this] {
+            if (!memberCard_->isVisible()) return;
+            const QModelIndex row = usersTreeModel->indexOfUser(memberCard_->userId());
+            if (row.isValid()) memberCard_->setRoles(row.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>());
+        });
     }
 
     return memberCard_;
+}
+
+void UiController::removeRoleFromCard(quint64 userId, quint64 roleId) {
+    const auto role = session_ ? session_->role(roleId) : std::nullopt;
+    if (!role) return;
+
+    auto send = [this, userId, roleId] {
+        emit requestUserManagementAction(QStringLiteral("remove_role"), QString::number(userId), QString::number(roleId));
+    };
+
+    // Taking from oneself the role that lets one give roles back is asked about first:
+    // nobody below can undo it.
+    const bool self = static_cast<qint64>(userId) == session_->user().userId();
+    if (!self || !(role->permissions & (model::ManageRoles | model::Administrator))) {
+        send();
+        return;
+    }
+
+    memberCard_->hide();
+    synapsys::ui::askToConfirm(mainWindow,
+        QCoreApplication::translate("UiController", "messageBox.removeOwnRole.title"),
+        QCoreApplication::translate("UiController", "messageBox.removeOwnRole.body").arg(role->name),
+        send);
 }
 
 void UiController::showOwnCard(const QRect& anchor) {
@@ -483,7 +524,20 @@ void UiController::onImagesStored() {
 
 void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {
     if (!session_) return;
+    memberCard()->showFor(cardInfoFor(index), rowRect);
+}
 
+void UiController::showCardFor(quint64 userId, const QRect& anchor) {
+    if (!session_) return;
+
+    // Only someone the roster knows: an account since deleted has no card.
+    const QModelIndex row = usersTreeModel->indexOfUser(userId);
+    if (!row.isValid()) return;
+
+    memberCard()->showFor(cardInfoFor(row), anchor, MemberCard::Placement::RightOf);
+}
+
+MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
     MemberCard::Info info;
     info.userId       = index.data(UsersTreeModel::UserIdRole).toULongLong();
     info.username     = index.data(UsersTreeModel::UsernameRole).toString();
@@ -496,8 +550,7 @@ void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRec
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     info.mark   = UsersTreeModel::markFor(status);
     info.banned = status == UsersTreeModel::UserStatus::Banned;
-
-    memberCard()->showFor(info, rowRect);
+    return info;
 }
 
 QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
