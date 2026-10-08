@@ -507,6 +507,44 @@ void MessageController::handleUserListUpdate(const QJsonObject& obj) {
     emitResolvedUserList();
 }
 
+void MessageController::handleUserListDelta(const QJsonObject& obj) {
+    if (lastUserList.isEmpty()) return;
+
+    // Every account the change names leaves its old place first.
+    QSet<QString> replaced;
+    for (const QJsonValue& v : obj["removed"].toArray()) {
+        const QString id = v.toString();
+        if (!id.isEmpty()) replaced.insert(id);
+    }
+
+    QVector<QJsonObject> changed;
+    for (const QJsonValue& v : obj["changed"].toArray()) {
+        const QJsonObject entry = v.toObject();
+        const QString id = entry["userId"].toString();
+        if (id.isEmpty()) continue;
+        replaced.insert(id);
+        changed.append(entry);
+    }
+    if (replaced.isEmpty()) return;
+
+    QJsonArray active, inactive;
+    for (const QJsonValue& v : lastUserList["activeUsers"].toArray())
+        if (!replaced.contains(v.toObject()["userId"].toString())) active.append(v);
+    for (const QJsonValue& v : lastUserList["inactiveUsers"].toArray())
+        if (!replaced.contains(v.toObject()["userId"].toString())) inactive.append(v);
+
+    // Then the new entry goes where it says it belongs.
+    for (QJsonObject entry : changed) {
+        const bool online = entry["online"].toBool();
+        entry.remove("online");
+        (online ? active : inactive).append(entry);
+    }
+
+    lastUserList["activeUsers"]   = active;
+    lastUserList["inactiveUsers"] = inactive;
+    emitResolvedUserList();
+}
+
 void MessageController::emitResolvedUserList() {
     QJsonObject resolved = lastUserList;
     QSet<QString> unheld;
@@ -1194,9 +1232,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
     case MAGIC_CHANNEL_STRUCTURE:           handleChannelStructure(obj); break;
     case MAGIC_MSG_LOOKUP_RESPONSE:         handleLookupResponse(obj); break;
-    // Who comes and goes shows in the members list, from the roster.
-    case MAGIC_USER_STATUS_UPDATE:          break;
     case MAGIC_USER_LIST_UPDATE:            handleUserListUpdate(obj); break;
+    case MAGIC_USER_LIST_DELTA:             handleUserListDelta(obj); break;
     case MAGIC_AVATAR_RESPONSE:             handleAvatarResponse(obj); break;
     case MAGIC_CHANNEL_RESPONSE:            handleChannelResponse(obj); break;
     case MAGIC_USER_MGMT_ACTION_RESPONSE:   handleUserManagementActionResponse(obj); break;

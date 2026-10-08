@@ -910,6 +910,18 @@ namespace synapsys::controller {
         void handleUserListUpdate(const QJsonObject& obj);
 
         /**
+         * @brief Applies what changed in the roster since the last one.
+         *
+         * Each changed entry replaces the account's old one, among the
+         * connected or the rest as it says; a removed account leaves. Before
+         * the first full roster of a connection there is nothing to change,
+         * and the full one that follows carries it all.
+         *
+         * @param obj The parsed MAGIC_USER_LIST_DELTA.
+         */
+        void handleUserListDelta(const QJsonObject& obj);
+
+        /**
          * @brief Stores the avatar images the server sent back.
          * @param obj The parsed payload.
          */

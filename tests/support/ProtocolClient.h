@@ -24,7 +24,9 @@
 #include <QCryptographicHash>
 #include <QElapsedTimer>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QSet>
 #include <QTcpSocket>
 #include <QThread>
 
@@ -76,6 +78,8 @@ namespace synapsys::test {
 
     private:
         bool tryOpen(quint16 port, QString* error) {
+            // A new connection's roster is the one it is sent.
+            roster_ = QJsonObject();
             if (!source_.isNull() && !socket_.bind(source_)) {
                 *error = QStringLiteral("bind failed: %1").arg(socket_.errorString());
                 return false;
@@ -249,6 +253,28 @@ namespace synapsys::test {
         bool connected() const { return socket_.state() == QAbstractSocket::ConnectedState; }
 
         /**
+         * @brief The roster as the client would hold it: the last full one, every change since applied.
+         *
+         * Kept whatever forget() drops; empty until the first full roster.
+         */
+        QJsonObject roster() const { return roster_; }
+
+        /** @brief Moved on by every roster or change folded into roster(). */
+        int rosterVersion() const { return rosterVersion_; }
+
+        /**
+         * @brief Waits until the roster, as the client would hold it, changes.
+         * @return false if nothing came within @p timeoutMs.
+         */
+        bool awaitRosterChange(int timeoutMs = 8000) {
+            const int before = rosterVersion_;
+            QElapsedTimer clock;
+            clock.start();
+            while (rosterVersion_ == before && clock.elapsed() < timeoutMs) pump(50);
+            return rosterVersion_ != before;
+        }
+
+        /**
          * @brief Pins the kernel's receive buffer for this socket.
          *
          * For the case that plays a peer which has stopped reading. Left to
@@ -320,6 +346,36 @@ namespace synapsys::test {
                        reinterpret_cast<const unsigned char*>(identityKey_.constData())) == 0;
         }
 
+        /** @brief Keeps roster_ as the client does: a full roster replaces it, a change is applied to it. */
+        void foldRoster(const Frame& frame) {
+            if (frame.magic == MAGIC_USER_LIST_UPDATE) {
+                roster_ = frame.payload;
+                ++rosterVersion_;
+                return;
+            }
+            if (frame.magic != MAGIC_USER_LIST_DELTA || roster_.isEmpty()) return;
+
+            QSet<QString> replaced;
+            for (const QJsonValue& v : frame.payload.value("removed").toArray()) replaced.insert(v.toString());
+            for (const QJsonValue& v : frame.payload.value("changed").toArray()) replaced.insert(v.toObject().value("userId").toString());
+
+            QJsonArray active, inactive;
+            for (const QJsonValue& v : roster_.value("activeUsers").toArray())
+                if (!replaced.contains(v.toObject().value("userId").toString())) active.append(v);
+            for (const QJsonValue& v : roster_.value("inactiveUsers").toArray())
+                if (!replaced.contains(v.toObject().value("userId").toString())) inactive.append(v);
+            for (const QJsonValue& v : frame.payload.value("changed").toArray()) {
+                QJsonObject entry = v.toObject();
+                const bool online = entry.value("online").toBool();
+                entry.remove("online");
+                (online ? active : inactive).append(entry);
+            }
+
+            roster_["activeUsers"] = active;
+            roster_["inactiveUsers"] = inactive;
+            ++rosterVersion_;
+        }
+
         /** @brief Reads whatever is waiting and decodes every whole frame in it. */
         bool pump(int waitMs) {
             socket_.waitForReadyRead(waitMs);
@@ -342,6 +398,7 @@ namespace synapsys::test {
                     // Kept with an empty payload rather than dropped: a frame
                     // that will not decrypt is itself worth failing a test on.
                 }
+                foldRoster(frame);
                 received_.append(frame);
                 gotAny = true;
             }
@@ -351,6 +408,8 @@ namespace synapsys::test {
 
         QTcpSocket socket_;
         QHostAddress source_;
+        QJsonObject roster_;
+        int rosterVersion_ = 0;
         network::SecureLayer layer_;
         QByteArray nonce_;
         QByteArray serverPub_;

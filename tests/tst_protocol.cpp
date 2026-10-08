@@ -481,13 +481,16 @@ private:
                                  Frame* out, int timeoutMs = 8000) {
         QElapsedTimer clock;
         clock.start();
-        while (clock.elapsed() < timeoutMs) {
-            Frame roster;
-            if (!watcher.await(MAGIC_USER_LIST_UPDATE, &roster, int(timeoutMs - clock.elapsed()))) return false;
-            if (out) *out = roster;
-            if (shows(roster.payload)) return true;
+        for (;;) {
+            // The roster as the client holds it: the full one, with every change since.
+            const QJsonObject roster = watcher.roster();
+            if (!roster.isEmpty() && shows(roster)) {
+                if (out) { out->magic = MAGIC_USER_LIST_UPDATE; out->payload = roster; }
+                return true;
+            }
+            const int left = int(timeoutMs - clock.elapsed());
+            if (left <= 0 || !watcher.awaitRosterChange(left)) return false;
         }
-        return false;
     }
 
     /** @return The roster entry of the connected account @p userId, empty if it is not listed online. */
@@ -503,18 +506,22 @@ private:
      */
     static bool awaitRosterShowing(ProtocolClient& watcher, const QString& name, const QString& wanted,
                                    Frame* last = nullptr, int timeoutMs = 6000) {
-        QElapsedTimer clock;
-        clock.start();
-        while (clock.elapsed() < timeoutMs) {
-            Frame roster;
-            if (!watcher.await(MAGIC_USER_LIST_UPDATE, &roster, int(timeoutMs - clock.elapsed()))) return false;
-            if (last) *last = roster;
+        return awaitRosterWhere(watcher, [&](const QJsonObject& roster) {
             QString shown;
-            for (const QJsonValue& v : roster.payload.value("activeUsers").toArray())
+            for (const QJsonValue& v : roster.value("activeUsers").toArray())
                 if (v.toObject().value("username").toString() == name) shown = v.toObject().value("presence").toString();
-            for (const QJsonValue& v : roster.payload.value("inactiveUsers").toArray())
+            for (const QJsonValue& v : roster.value("inactiveUsers").toArray())
                 if (v.toObject().value("username").toString() == name) shown = QStringLiteral("offline");
-            if (shown == wanted) return true;
+            return shown == wanted;
+        }, last, timeoutMs);
+    }
+
+    /** @return Whether any roster change among @p frames names @p name. */
+    static bool changeNames(const QVector<Frame>& frames, const QString& name) {
+        for (const Frame& fr : frames) {
+            if (fr.magic != MAGIC_USER_LIST_DELTA) continue;
+            for (const QJsonValue& v : fr.payload.value("changed").toArray())
+                if (v.toObject().value("username").toString().startsWith(name)) return true;
         }
         return false;
     }
@@ -801,7 +808,7 @@ private slots:
         QVERIFY(user.contains("avatarHash"));
     }
 
-    // --- The message of the day, MAGIC_USER_LIST_UPDATE, MAGIC_USER_STATUS_UPDATE ---
+    // --- The message of the day, MAGIC_USER_LIST_UPDATE, MAGIC_USER_LIST_DELTA ---
 
     void loginCarriesTheMotdAndIsFollowedByTheRoster() {
         REQUIRE_SERVER();
@@ -834,23 +841,34 @@ private slots:
         QVERIFY2(sawSelf, "the roster did not list the user who just logged in");
     }
 
-    void aSecondLoginIsAnnouncedToTheFirst() {
+    void aSecondLoginReachesTheFirstAsAChange() {
         REQUIRE_SERVER();
 
         ProtocolClient a;
         Frame ignored;
         QVERIFY(login(a, userA_, passA_, &ignored));
-        a.collect(400);
+        QVERIFY(a.awaitRosterChange());
+        a.collect(1500);
         a.forget();
 
         ProtocolClient b;
         QVERIFY(login(b, userB_, passB_, &ignored));
 
-        // MAGIC_USER_STATUS_UPDATE, and a fresh roster carrying both of them.
-        Frame status;
-        QVERIFY2(a.await(MAGIC_USER_STATUS_UPDATE, &status), "the first client was never told about the second");
-        QCOMPARE(status.payload.value("event").toString(), QStringLiteral("login"));
-        QCOMPARE(status.payload.value("username").toString(), userB_);
+        // Not a whole roster, and not an announcement of its own: the one
+        // entry that changed, listed among the connected.
+        Frame change;
+        QVERIFY2(a.await(MAGIC_USER_LIST_DELTA, &change), "the first client was never told about the second");
+        bool online = false;
+        for (const QJsonValue& v : change.payload.value("changed").toArray())
+            if (v.toObject().value("username").toString() == userB_) online = v.toObject().value("online").toBool();
+        QVERIFY2(online, "the change did not list the second account among the connected");
+        QVERIFY(!a.sawAny(MAGIC_USER_LIST_UPDATE));
+        QVERIFY(!a.sawAny(MAGIC_USER_STATUS_UPDATE));
+        QVERIFY(awaitRosterShowing(a, userB_, QStringLiteral("online")));
+
+        // And the way back.
+        b.close();
+        QVERIFY2(awaitRosterShowing(a, userB_, QStringLiteral("offline")), "the second account's leaving never reached the first");
     }
 
     // --- MAGIC_AVATAR_REQUEST / MAGIC_AVATAR_RESPONSE ---
@@ -4192,6 +4210,52 @@ private slots:
 
     // --- MAGIC_CHANNEL_UNREAD_QUERY / MAGIC_MSG_LOOKUP ---
 
+    void accountChangesReachHistoryAndTheRosterAtOnce() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("named"), &name, &pass, &id));
+
+        ProtocolClient watcher, x;
+        Frame f;
+        QVERIFY(login(watcher, userB_, passB_, &f));
+        QVERIFY(login(x, name, pass, &f));
+        QVERIFY(awaitRosterShowing(watcher, name, QStringLiteral("online")));
+        x.collect(400); x.forget();
+
+        x.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("said before the rename")}, {"channelId", channelId_} });
+        QVERIFY(x.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString said = f.payload.value("message").toObject().value("id").toString();
+
+        // Renamed: history and the roster both say the new name straight away,
+        // read from memory that the rename kept up.
+        const QString renamed = name + QStringLiteral("_r");
+        x.send(MAGIC_UPDATE, { {"username", renamed} });
+        QVERIFY(x.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        watcher.collect(200); watcher.forget();
+        watcher.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 100} });
+        QVERIFY(watcher.await(MAGIC_CHANNEL_HISTORY, &f));
+        QString shownAs;
+        for (const QJsonValue& v : f.payload.value("messages").toArray())
+            if (v.toObject().value("id").toString() == said) shownAs = v.toObject().value("username").toString();
+        QCOMPARE(shownAs, renamed);
+        QVERIFY(awaitRosterShowing(watcher, renamed, QStringLiteral("online")));
+
+        // Deleted: it leaves the roster altogether.
+        x.send(MAGIC_ACCOUNT_DELETE, { {"current", pass} });
+        QVERIFY(x.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(awaitRosterWhere(watcher, [&](const QJsonObject& r) {
+                     for (const char* key : { "activeUsers", "inactiveUsers" })
+                         for (const QJsonValue& v : r.value(QLatin1String(key)).toArray())
+                             if (v.toObject().value("userId").toString() == id) return false;
+                     return true;
+                 }, nullptr), "a deleted account stayed in the roster");
+    }
+
     void unreadQueryReturnsWhatCameAfterThePosition() {
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
@@ -4644,8 +4708,8 @@ private slots:
         // Bob becomes staff and is told so on his live connection.
         QString why;
         QVERIFY2(changeRole(idB_, QStringLiteral("Staff"), true, &why), qPrintable(why));
-        Frame roster;
-        QVERIFY(b.await(MAGIC_USER_LIST_UPDATE, &roster));
+        QVERIFY(awaitRosterWhere(b, [&](const QJsonObject& r) { return activeEntry(r, idB_).value("roles").toArray().contains(staffId); },
+                                 nullptr));
         b.collect(300); b.forget();
 
         // Staff may create roles, but only out of what staff holds.
@@ -6963,7 +7027,8 @@ private slots:
         c.send(MAGIC_PRESENCE_SET, { {"choice", "online"}, {"away", 1} });
         c.send(MAGIC_PRESENCE_SET, {});
         const auto after = watcher.collect(1500);
-        for (const Frame& fr : after) QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE, "a malformed presence sent a roster");
+        for (const Frame& fr : after)
+            QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE && fr.magic != MAGIC_USER_LIST_DELTA, "a malformed presence sent a roster");
         QVERIFY(!c.sawAny(MAGIC_PRESENCE_CHOICE));
 
         // Kept for the next login.
@@ -7007,11 +7072,9 @@ private slots:
             watcher.collect(1500);
         }
 
-        // Gone without a word, and back without one: no announcement, and no roster at all.
+        // Gone without a word, and back without one: nothing said of it at all.
         auto quiet = watcher.collect(2000);
-        for (const Frame& fr : quiet)
-            QVERIFY2(!(fr.magic == MAGIC_USER_STATUS_UPDATE && fr.payload.value("username").toString().startsWith(name)),
-                     "an invisible account's logout was announced");
+        QVERIFY2(!changeNames(quiet, name), "an invisible account's logout was announced");
 
         ProtocolClient back;
         QVERIFY(login(back, name, pass, &f));
@@ -7021,10 +7084,8 @@ private slots:
         QVERIFY2(back.await(MAGIC_USER_LIST_UPDATE, &own), "an invisible login got no roster of its own");
 
         quiet = watcher.collect(2000);
-        for (const Frame& fr : quiet) {
-            QVERIFY2(fr.magic != MAGIC_USER_STATUS_UPDATE, "an invisible account's login was announced");
-            QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE, "an invisible login sent everyone a roster");
-        }
+        QVERIFY2(!changeNames(quiet, name), "an invisible account's login was announced");
+        for (const Frame& fr : quiet) QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE, "an invisible login sent everyone a roster");
 
         // Shown again the moment it chooses to be.
         back.send(MAGIC_PRESENCE_SET, { {"choice", "online"} });
@@ -8637,29 +8698,29 @@ private slots:
         QCOMPARE(done, kLogins);
         for (auto& c : crowd) c->collect(100);
 
-        // A roster reads every account and goes to every connection, and each
-        // of these logins used to send one of its own.
+        // A change goes to every connection, and each of these logins used to
+        // send one of its own; now the changes of a burst fold into a few.
         int rosters = 0;
-        QJsonObject last;
         QStringList sizes;
         for (const Frame& f : observer.collect(2500)) {
-            if (f.magic != MAGIC_USER_LIST_UPDATE) continue;
+            QVERIFY2(f.magic != MAGIC_USER_LIST_UPDATE, "a connection with a roster was sent all of it again");
+            if (f.magic != MAGIC_USER_LIST_DELTA) continue;
             ++rosters;
-            last = f.payload;
-            sizes << QString::number(f.payload.value("activeUsers").toArray().size());
+            sizes << QString::number(f.payload.value("changed").toArray().size());
         }
+        const QJsonObject last = observer.roster();
 
-        qInfo().noquote() << QStringLiteral("%1 logins in a row sent %2 roster(s), listing %3 accounts")
+        qInfo().noquote() << QStringLiteral("%1 logins in a row sent %2 change(s), carrying %3 entries")
                                  .arg(kLogins).arg(rosters).arg(sizes.join(QStringLiteral(", ")));
         QVERIFY2(rosters >= 1, "nobody was told about a burst of logins");
         QVERIFY2(rosters < kLogins, qPrintable(QStringLiteral("%1 logins sent %2 rosters").arg(kLogins).arg(rosters)));
 
-        // Folded, not dropped: the last one has the account that logged in,
-        // once, however many sessions it has.
+        // Folded, not dropped: the roster as the observer holds it has the
+        // account that logged in, once, however many sessions it has.
         int listed = 0;
         for (const QJsonValue& v : last.value("activeUsers").toArray())
             if (v.toObject().value("username").toString() == userB_) ++listed;
-        QVERIFY2(listed == 1, qPrintable(QStringLiteral("the last roster after the burst listed the account %1 times").arg(listed)));
+        QVERIFY2(listed == 1, qPrintable(QStringLiteral("the roster after the burst listed the account %1 times").arg(listed)));
     }
 
     /**
