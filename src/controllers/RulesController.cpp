@@ -65,6 +65,8 @@ void RulesController::connectSignals() {
     connect(session_, &session::ClientSession::currentChannelChanged, this, later);
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
     connect(session_, &session::ClientSession::permissionsChanged, this, later);
+    // Every login, a reconnect too, asks afresh: nothing said while away arrived.
+    connect(messageController_, &MessageController::loginSuccessful, this, [this] { askedFor_ = 0; });
     connect(session_, &session::ClientSession::cleared, this, [this] {
         words_ = rules::RulesText{};
         shownVersion_ = 0;
@@ -145,6 +147,7 @@ void RulesController::placeChanged() {
     const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
 
     if (!rulesOpen()) {
+        askedFor_ = 0;
         if (mine) {
             action->hide();
             action->setProperty("owner", QVariant());
@@ -158,6 +161,10 @@ void RulesController::placeChanged() {
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.editRules"));
     action->setVisible(mayEdit);
+
+    // Asked once per opening; a change to them is told, and asked for then.
+    if (askedFor_ == session_->currentChannelId()) return;
+    askedFor_ = session_->currentChannelId();
 
     if (shownVersion_ == 0) page_->rulesView()->setLoading();
     send(MAGIC_RULES_GET, {});

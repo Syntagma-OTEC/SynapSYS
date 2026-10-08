@@ -83,7 +83,9 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
     // Only what the server sends: a conversation's history is on this device.
     connect(session_, &session::ClientSession::currentChannelChanged, this, [this](quint64 channelId) {
         awaitedChannel_ = channelId;
-        if (channelId == 0 || !socketManager_->isConnected()) {
+        // Only a channel shown as its messages waits for a page of them.
+        if (channelId == 0 || !socketManager_->isConnected()
+            || !synapsys::model::listsMessages(session_->channelType(channelId))) {
             awaitedChannel_ = 0;
             historyTimeout_->stop();
             if (history_) history_->stop();
@@ -106,7 +108,8 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
             [historyAnswered](const QString& channelId, const QVector<synapsys::model::Message>&, bool) { historyAnswered(channelId); });
     connect(messageController_, &MessageController::olderMessagesReceived, this,
             [historyAnswered](const QString& channelId, const QVector<synapsys::model::Message>&, bool) { historyAnswered(channelId); });
-    connect(messageController_, &MessageController::channelHistoryFailed, this, historyAnswered);
+    connect(messageController_, &MessageController::channelHistoryFailed, this,
+            [historyAnswered](const QString& channelId, const QString&, int) { historyAnswered(channelId); });
 }
 
 void LoadingController::finishSessionIfLoaded() {

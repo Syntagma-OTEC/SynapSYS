@@ -103,11 +103,31 @@ void ChannelController::connectSignals() {
         this, &ChannelController::handleBulkMoveMessages);
     connect(messageController_, &MessageController::bulkMessagesChanged,
     this, [this](const QString& channelId) {
-        if (!channelId.isEmpty() && channelId.toULongLong() == session_->currentChannelId()) {
-            uiController_->getMessageModel()->clear();
-            loadMessagesForChannel(session_->currentChannelId());
-        }
+        const quint64 open = session_->currentChannelId();
+        if (channelId.isEmpty() || channelId.toULongLong() != open) return;
+        // A forum's or a gallery's own requests follow the change.
+        if (!model::listsMessages(session_->channelType(open))) return;
+
+        uiController_->getMessageModel()->clear();
+        loadMessagesForChannel(open);
     });
+
+    // A page refused leaves nothing stuck: paging may ask again, and a first
+    // page refused for the moment is asked for again once it may be.
+    connect(messageController_, &MessageController::channelHistoryFailed, this,
+        [this](const QString& channelId, const QString& error, int retryAfterSeconds) {
+            if (!isOpenChannel(channelId)) return;
+
+            loadingOlder_ = false;
+            loadingNewer_ = false;
+            if (error != QLatin1String("RATE_LIMITED") || !uiController_->getMessageModel()->messages().isEmpty()) return;
+
+            const quint64 channel = channelId.toULongLong();
+            QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this, channel] {
+                if (session_->currentChannelId() != channel || !uiController_->getMessageModel()->messages().isEmpty()) return;
+                loadMessagesForChannel(channel);
+            });
+        });
 
     // Whenever messages land, some of them may answer parents that are not
     // loaded. Coalesced, so a history page costs one lookup and not fifty.
@@ -260,9 +280,9 @@ void ChannelController::onChannelSelected(
     ui_->listMessages->setChannelName(item->text(), type);
     emit composerResetRequested();
 
-    // A channel without messages shows its own page, and has no history to fetch.
+    // A channel not shown as its messages shows its own page, which asks for what it shows.
     uiController_->chatPage()->showChannelView(type);
-    if (!model::holdsMessages(type)) return;
+    if (!model::listsMessages(type)) return;
     loadMessagesForChannel(newId);
 }
 
@@ -346,6 +366,9 @@ void ChannelController::loadMessagesForChannel(uint64_t channelId) {
     loadingNewer_ = false;
 
     if (!socketManager_->isConnected()) return;
+
+    // Opened a moment ago and kept up since: nothing to ask.
+    if (messageController_->replayCachedHistory(QString::number(channelId))) return;
 
     QJsonObject req;
     req["channelId"] = QString::number(channelId);

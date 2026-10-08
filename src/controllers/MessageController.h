@@ -117,6 +117,20 @@ namespace synapsys::controller {
          * @param channelId The channel to look up.
          * @return true if it arrived with the channel tree.
          */
+        /**
+         * @brief Hands out a recently opened channel's newest page from memory, as if the server had sent it.
+         *
+         * Emits channelHistoryReceived() once control is back in the event
+         * loop, exactly as an answer would arrive, and sends nothing. What is
+         * kept is what the server sent, with every message that came since;
+         * anything else said about the channel drops it, and it is asked for
+         * again. See noteForHistoryCache().
+         *
+         * @param channelId The channel.
+         * @return false when it is not kept, and has to be asked for.
+         */
+        bool replayCachedHistory(const QString& channelId);
+
         bool hasChannelKey(const QString& channelId) const {
             return channelKeys.contains(channelId) || channelKeys.contains(threadParents_.value(channelId));
         }
@@ -516,8 +530,23 @@ namespace synapsys::controller {
         /**
          * @brief The server refused a channel's history.
          * @param channelId The channel asked for.
+         * @param error The refusal's code, such as RATE_LIMITED.
+         * @param retryAfterSeconds When a request may be made again, for a refusal that passes; 0 otherwise.
          */
-        void channelHistoryFailed(const QString& channelId);
+        void channelHistoryFailed(const QString& channelId, const QString& error, int retryAfterSeconds);
+
+        /**
+         * @brief A request was refused for the moment only: asked too often.
+         *
+         * For the requests whose views wait on their answers: thread lists,
+         * pins and unread queries. The refusal names the channel it was about
+         * when the request did.
+         *
+         * @param responseMagic The answer the refusal came as.
+         * @param channelId The channel the request named, or empty.
+         * @param retryAfterSeconds How long until it may be asked again.
+         */
+        void requestRefusedForNow(quint32 responseMagic, const QString& channelId, int retryAfterSeconds);
 
         /**
          * @brief The roster changed.
@@ -1088,6 +1117,39 @@ namespace synapsys::controller {
 
         /** @brief Whether the open channel shows a stretch of the past; see setDetached(). */
         bool detached_ = false;
+
+        /** @brief A recently opened channel's newest page as the server sent it, and what came since. */
+        struct CachedHistory {
+            QVector<Message> messages;
+            bool    hasMore = false;
+            quint64 used = 0;          ///< When it was last stored or handed out, as a count of uses.
+        };
+
+        /** @brief Recently opened channels' newest pages; see replayCachedHistory(). In memory only. */
+        QHash<QString, CachedHistory> historyCache_;
+
+        /** @brief Counts stores and hand-outs, to know which channel was used longest ago. */
+        quint64 historyUses_ = 0;
+
+        /** @brief Most channels kept, and most messages kept for each. */
+        static constexpr int kCachedChannels = 8;
+        static constexpr int kCachedMessages = 200;
+
+        /** @brief Keeps a channel's newest page, making room by forgetting the one used longest ago. */
+        void cacheHistory(const QString& channelId, const QVector<Message>& page, bool hasMore);
+
+        /**
+         * @brief Drops what a frame from the server may have made stale.
+         *
+         * A chat message joins its channel's page in handleChatMessage().
+         * Anything else said to everyone may change messages a page holds
+         * (an edit, a deletion, a reaction, a pin, a thread, a card, a move):
+         * the channel it names is dropped, and every channel when it names
+         * none. Only the kinds that never touch messages, settings, emoji,
+         * rules, docs, lists, calendars, scheduling and announcements from
+         * the server, are let pass. A new tree drops the channels it lost.
+         */
+        void noteForHistoryCache(quint32 magic, const QJsonObject& obj);
 
         /** @brief What arrived live for the open channel while detached. */
         QVector<Message> held_;

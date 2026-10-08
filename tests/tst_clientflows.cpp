@@ -114,6 +114,68 @@ private slots:
                 });
     }
 
+    void historyCacheFollowsWhatTheServerSays() {
+        // No server: frames handed in as they would arrive, to a controller of its own.
+        UiMessageModel model;
+        QListView view;
+        MessageController controller(&model, &view);
+        MessageController* messages = &controller;
+
+        auto frame = [messages](quint32 magic, const QJsonObject& body) {
+            messages->processMessage(QJsonDocument(body).toJson(QJsonDocument::Compact), magic);
+        };
+        auto message = [](const char* id, const char* channel) {
+            return QJsonObject{ {"id", id}, {"channelId", channel}, {"userId", "7"}, {"username", "someone"},
+                                {"content", "x"}, {"timestamp", "2026-10-08T10:00:00.000Z"} };
+        };
+        auto replayed = [messages](const QString& channel) -> QStringList {
+            QSignalSpy page(messages, &MessageController::channelHistoryReceived);
+            if (!messages->replayCachedHistory(channel)) return { QStringLiteral("none") };
+            if (!page.wait(2000)) return { QStringLiteral("nothing came") };
+            QStringList ids;
+            for (const auto& m : page.first().at(1).value<QVector<synapsys::model::Message>>()) ids << m.id();
+            return ids;
+        };
+
+        // A first page is kept, and what is said in its channel joins it.
+        frame(MAGIC_CHANNEL_HISTORY, { {"channelId", "5"}, {"messages", QJsonArray{ message("100", "5") }}, {"hasMore", false} });
+        QCOMPARE(replayed("5"), QStringList{ "100" });
+        frame(MAGIC_CHAT_MESSAGE, { {"message", message("101", "5")} });
+        frame(MAGIC_CHAT_MESSAGE, { {"message", message("101", "5")} });
+        QCOMPARE(replayed("5"), (QStringList{ "100", "101" }));
+
+        // A page that is not the newest is not kept.
+        frame(MAGIC_CHANNEL_HISTORY, { {"channelId", "6"}, {"before", "500"}, {"messages", QJsonArray{ message("400", "6") }} });
+        QCOMPARE(replayed("6"), QStringList{ "none" });
+
+        // An edit in the channel drops it; one elsewhere, or news of a doc, does not.
+        frame(MAGIC_CHANNEL_HISTORY, { {"channelId", "6"}, {"messages", QJsonArray{ message("600", "6") }}, {"hasMore", true} });
+        frame(MAGIC_MSG_EDIT_BROADCAST, { {"channelId", "6"}, {"messageId", "600"}, {"content", "y"} });
+        QCOMPARE(replayed("6"), QStringList{ "none" });
+        QCOMPARE(replayed("5"), (QStringList{ "100", "101" }));
+        frame(MAGIC_DOCS_UPDATE, { {"channelId", "5"}, {"change", "page"} });
+        QCOMPARE(replayed("5"), (QStringList{ "100", "101" }));
+
+        // A thread's news drops the channel it is in.
+        frame(MAGIC_THREAD_UPDATE, { {"op", "updated"}, {"thread", QJsonObject{ {"id", "900"}, {"channelId", "5"} }} });
+        QCOMPARE(replayed("5"), QStringList{ "none" });
+
+        // Something said to everyone that names no channel drops them all.
+        frame(MAGIC_CHANNEL_HISTORY, { {"channelId", "5"}, {"messages", QJsonArray{ message("100", "5") }}, {"hasMore", false} });
+        frame(MAGIC_MSG_BULK_DELETE_BROADCAST, {});
+        QCOMPARE(replayed("5"), QStringList{ "none" });
+
+        // A tree without the channel drops it; one with it keeps it.
+        frame(MAGIC_CHANNEL_HISTORY, { {"channelId", "5"}, {"messages", QJsonArray{ message("100", "5") }}, {"hasMore", false} });
+        const auto tree = [](const char* channel) {
+            return QJsonObject{ {"channels", QJsonArray{ QJsonObject{ {"id", "1"}, {"channels", QJsonArray{ QJsonObject{ {"id", channel} } }} } }} };
+        };
+        frame(MAGIC_CHANNEL_STRUCTURE, tree("5"));
+        QCOMPARE(replayed("5"), QStringList{ "100" });
+        frame(MAGIC_CHANNEL_STRUCTURE, tree("8"));
+        QCOMPARE(replayed("5"), QStringList{ "none" });
+    }
+
     void cleanupTestCase() {
         if (socket_) socket_->disconnectFromServer();
         delete view_;

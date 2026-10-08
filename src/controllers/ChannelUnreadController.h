@@ -179,6 +179,21 @@ namespace synapsys::controller {
          */
         QSet<QString> asked_;
 
+        /** @brief Channels asked about and not answered yet: asked again if the query is refused for the moment. */
+        QSet<QString> unanswered_;
+
+        /**
+         * @brief The newest message of each channel, as far as this client knows.
+         *
+         * From unread answers and what arrives live. What a forum or a media
+         * channel is read up to when it is looked at, as neither fills the
+         * message list.
+         */
+        QHash<QString, QString> newest_;
+
+        /** @brief Asks about @p channels, two hundred at a time, from where each was read up to. */
+        void askUnread(const QStringList& channels);
+
         /** @brief This account's positions, open while logged in. */
         std::unique_ptr<network::ReadStateStore> store_;
 

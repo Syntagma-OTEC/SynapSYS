@@ -4256,6 +4256,44 @@ private slots:
                  }, nullptr), "a deleted account stayed in the roster");
     }
 
+    void aSpentBudgetNamesTheRequestAndRefillsSoon() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        // An account of its own: spending a budget is per account.
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("budget"), &name, &pass, &id));
+        ProtocolClient c;
+        QVERIFY(loginAs(c, name, pass));
+
+        // Asked for far faster than anyone reads, until one is refused.
+        QJsonObject refusal;
+        for (int i = 0; i < 600 && refusal.isEmpty(); ++i) {
+            c.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 1} });
+            if (i % 50 == 49)
+                for (const Frame& fr : c.collect(50))
+                    if (fr.magic == MAGIC_CHANNEL_HISTORY && fr.payload.value("error").toString() == QLatin1String("RATE_LIMITED"))
+                        refusal = fr.payload;
+        }
+        for (const Frame& fr : c.collect(1500))
+            if (refusal.isEmpty() && fr.magic == MAGIC_CHANNEL_HISTORY && fr.payload.value("error").toString() == QLatin1String("RATE_LIMITED"))
+                refusal = fr.payload;
+        QVERIFY2(!refusal.isEmpty(), "six hundred history pages at once were never refused");
+
+        // It says which request it refuses, and how soon to ask again: the
+        // next one back, not a window's worth.
+        QCOMPARE(refusal.value("channelId").toString(), channelId_);
+        const int wait = refusal.value("retryAfterSeconds").toInt();
+        QVERIFY2(wait >= 1 && wait <= 2, qPrintable(QString::number(wait)));
+
+        QTest::qWait(wait * 1000 + 300);
+        c.forget();
+        c.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 1} });
+        Frame f;
+        QVERIFY(c.await(MAGIC_CHANNEL_HISTORY, &f));
+        QVERIFY2(!f.payload.contains("error"), qPrintable(f.payload.value("error").toString()));
+    }
+
     void unreadQueryReturnsWhatCameAfterThePosition() {
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
