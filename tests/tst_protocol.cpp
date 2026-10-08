@@ -4294,6 +4294,65 @@ private slots:
         QVERIFY2(!f.payload.contains("error"), qPrintable(f.payload.value("error").toString()));
     }
 
+    void aRoleTakenAwayStopsTheNextMessageAtOnce() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        // A channel only a role sees.
+        const QString roleId = makeRole(owner, QStringLiteral("Insiders"), 0);
+        QVERIFY(!roleId.isEmpty());
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Inside"}, {"client_id", "temp-in"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "inner"}, {"client_id", "temp-inc"}, {"category_id", "temp-in"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-inc"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-inc"}, {"kind", "channel"},
+                         {"roleId", roleId}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString category = f.payload.value("mappings").toObject().value("temp-in").toString();
+        const QString inner = f.payload.value("mappings").toObject().value("temp-inc").toString();
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, inner);
+
+        QString why;
+        ProtocolClient b;
+        QVERIFY(login(b, userB_, passB_, &f));
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), true, &why), qPrintable(why));
+        for (ProtocolClient* c : { &owner, &b }) { c->collect(600); c->forget(); }
+
+        auto say = [&](const char* text) {
+            owner.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(text))}, {"channelId", inner} });
+            QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        };
+
+        // Holding the role, it is heard.
+        say("while inside");
+        QVERIFY2(b.await(MAGIC_CHAT_MESSAGE, &f), "a member holding the role was not sent the message");
+
+        // The role taken away, the very next message is not: nothing remembered from before counts.
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), false, &why), qPrintable(why));
+        b.forget();
+        say("once outside");
+        for (const Frame& fr : b.collect(1000))
+            QVERIFY2(fr.magic != MAGIC_CHAT_MESSAGE, "a member was sent a message in a channel they no longer see");
+
+        // And given back, the next one is.
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), true, &why), qPrintable(why));
+        b.forget();
+        say("inside again");
+        QVERIFY2(b.await(MAGIC_CHAT_MESSAGE, &f), "a member given the role back was not sent the message");
+
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), false, &why), qPrintable(why));
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+    }
+
     void unreadQueryReturnsWhatCameAfterThePosition() {
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
@@ -4620,12 +4679,17 @@ private slots:
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
 
-        ProtocolClient a, b;
+        ProtocolClient a, b, elsewhere;
         Frame ignored;
         QVERIFY(login(a, userA_, passA_, &ignored));
         QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(400); a.forget();
-        b.collect(400); b.forget();
+        QVERIFY(login(elsewhere, userB_, passB_, &ignored));
+
+        // Typing reaches the sessions showing the channel, and no other.
+        a.send(MAGIC_VIEWING, { {"channelId", channelId_} });
+        b.send(MAGIC_VIEWING, { {"channelId", channelId_} });
+        elsewhere.send(MAGIC_VIEWING, { {"channelId", "0"} });
+        for (ProtocolClient* c : { &a, &b, &elsewhere }) { c->collect(400); c->forget(); }
 
         a.send(MAGIC_TYPING_START, { {"channelId", channelId_} });
 
@@ -4635,6 +4699,8 @@ private slots:
 
         a.collect(300);
         QVERIFY2(!a.sawAny(MAGIC_TYPING_INDICATOR), "the sender was told about their own typing");
+        elsewhere.collect(300);
+        QVERIFY2(!elsewhere.sawAny(MAGIC_TYPING_INDICATOR), "typing reached a session showing another channel");
 
         a.send(MAGIC_TYPING_STOP, { {"channelId", channelId_} });
         Frame stop;
@@ -5568,13 +5634,21 @@ private slots:
         const QString quiet = f.payload.value("mappings").toObject().value("temp-zqc").toString();
         owner.collect(300); owner.forget();
 
-        // A member who may send messages but not see the channel types into it: nobody hears.
+        // A member who may send messages but not see the channel types into it: nobody hears,
+        // not even the owner showing it.
+        owner.send(MAGIC_VIEWING, { {"channelId", quiet} });
         ProtocolClient b;
         QVERIFY(this->login(b, userB_, passB_, &f));
         b.collect(300); b.forget();
         b.send(MAGIC_TYPING_START, { {"channelId", quiet} });
         for (const Frame& heard : owner.collect(800))
             QVERIFY2(heard.magic != MAGIC_TYPING_INDICATOR, "a member's typing reached a channel they cannot see");
+
+        // Nor does saying it shows the channel make it hear what is typed there.
+        b.send(MAGIC_VIEWING, { {"channelId", quiet} });
+        owner.send(MAGIC_TYPING_START, { {"channelId", quiet} });
+        for (const Frame& heard : b.collect(800))
+            QVERIFY2(heard.magic != MAGIC_TYPING_INDICATOR, "typing reached a member who cannot see the channel");
 
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", quietCat} } }, &f));
     }

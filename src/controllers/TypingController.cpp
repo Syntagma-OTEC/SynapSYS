@@ -33,6 +33,23 @@ void TypingController::connectSignals() {
     // Leaving a channel ends typing in it at once, not when the idle timer would have.
     connect(session_, &session::ClientSession::currentChannelChanged, this, &TypingController::stopTyping);
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, &TypingController::stopTyping);
+
+    // Where typing is shown, the server is told, so typing elsewhere is not sent here.
+    connect(session_, &session::ClientSession::currentChannelChanged, this, &TypingController::sayWhatIsShown);
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, &TypingController::sayWhatIsShown);
+    // A new connection knows nothing of what the last one showed.
+    connect(messageController_, &MessageController::loginSuccessful, this, [this] {
+        saidViewing_ = 0;
+        sayWhatIsShown();
+    });
+}
+
+void TypingController::sayWhatIsShown() {
+    const quint64 shown = session_->currentDmPeerId().isEmpty() ? session_->currentChannelId() : 0;
+    if (shown == saidViewing_) return;
+
+    saidViewing_ = shown;
+    socketManager_->sendViewing(shown);
 }
 
 void TypingController::stopTyping() {

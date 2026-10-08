@@ -93,6 +93,17 @@ namespace synapsys::controller {
         /** @brief Ends the active broadcast, if any, in the channel it began in. */
         void stopTyping();
 
+        /**
+         * @brief Tells the server which channel is shown, if it changed.
+         *
+         * The server sends typing notices only to sessions that show their
+         * channel, and this is the only channel typing is shown for.
+         */
+        void sayWhatIsShown();
+
+        /** @brief The channel last said to be shown; see sayWhatIsShown(). */
+        quint64 saidViewing_ = 0;
+
         /** @brief Sends the stop broadcast once typing pauses. */
         QTimer* typingIdleTimer_ = nullptr;
 

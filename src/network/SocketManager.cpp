@@ -1254,6 +1254,12 @@ void SocketManager::sendTypingStatus(const QString& channelId, bool isTyping) {
     sendSecureRequest(isTyping ? MAGIC_TYPING_START : MAGIC_TYPING_STOP, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendViewing(quint64 channelId) {
+    if (!isConnected() || !sessionReady) return;
+    sendSecureRequest(MAGIC_VIEWING, QJsonDocument(QJsonObject{ {"channelId", QString::number(channelId)} })
+                                         .toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::uploadDmPublicKey(const QString& publicKeyHex) {
     if (!isConnected() || !sessionReady) return;
     QJsonObject obj;

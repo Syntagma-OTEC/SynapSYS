@@ -306,6 +306,12 @@ namespace synapsys::network {
         void sendTypingStatus(const QString& channelId, bool isTyping);
 
         /**
+         * @brief Tells the server which channel this session shows, for the typing notices sent there.
+         * @param channelId The channel, or 0 for none: a conversation, or nothing open.
+         */
+        void sendViewing(quint64 channelId);
+
+        /**
          * @brief Uploads this account's DM public key.
          * @param publicKeyHex The X25519 public key, hex encoded.
          */
