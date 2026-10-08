@@ -1,4 +1,5 @@
 #include "SchedulingPanel.h"
+#include "src/ui/PlainText.h"
 
 #include "src/theme/WallpaperSurface.h"
 
@@ -131,10 +132,11 @@ void SchedulingPanel::setData(const Data& data) {
         rows->addWidget(plainLabel(data.best[i].detail, "schedulingBestDetail", card));
 
         if (first && !data.createEvent.isEmpty()) {
-            auto* create = new QPushButton(data.createEvent, card);
+            // It names the calendar channel, whose name is anyone's text.
+            auto* create = new QPushButton(synapsys::ui::literalMnemonic(data.createEvent), card);
             create->setObjectName(QStringLiteral("schedulingCreateEvent"));
             create->setCursor(Qt::PointingHandCursor);
-            create->setToolTip(data.createEvent);
+            create->setToolTip(synapsys::ui::plainToolTip(data.createEvent));
             create->setMinimumWidth(0);
             create->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             rows->addSpacing(4);

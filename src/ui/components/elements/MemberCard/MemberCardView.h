@@ -49,7 +49,8 @@ public:
      */
     struct Info {
         quint64          userId = 0;   ///< The member.
-        QString          username;     ///< Their display name.
+        QString          username;     ///< Their username.
+        QString          displayName;  ///< The name they chose to be shown by; empty for none.
         QString          avatarBase64; ///< Their avatar, or empty.
         QString          bannerHash;   ///< The hash naming their banner, or empty.
         QString          bio;          ///< Their bio, or empty.
@@ -103,10 +104,16 @@ public:
     void setRoles(const QVector<quint64>& roles);
 
     /**
-     * @brief Changes the name shown, for a preview of a rename.
+     * @brief Changes the username shown, for a preview of a rename.
      * @param username The name.
      */
     void setUsername(const QString& username);
+
+    /**
+     * @brief Changes the display name shown, for a preview while it is typed.
+     * @param displayName The name; empty to show the username in its place.
+     */
+    void setDisplayName(const QString& displayName);
 
     /**
      * @brief Changes the bio shown, for a preview while it is typed.
@@ -208,6 +215,12 @@ private:
 
     QLabel*      status_    = nullptr;
     QLabel*      name_      = nullptr;
+
+    /** @brief The username, under a display name; hidden without one. */
+    QLabel*      handle_    = nullptr;
+
+    /** @brief Shows the display name, or the username in its place, and the username under a display name. */
+    void showNames();
     QWidget*     pills_     = nullptr;
     QLabel*      since_     = nullptr;
     QLabel*      bio_       = nullptr;

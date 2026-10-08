@@ -21,7 +21,8 @@
 struct AdminUserEntry {
     qint64      userId = 0;      ///< The account's identifier.
     QString     accountId;       ///< Its user-facing account id; empty when redacted.
-    QString     username;        ///< Its display name.
+    QString     username;        ///< Its username.
+    QString     displayName;     ///< The name it chose to be shown by; empty for none.
     QString     avatar;          ///< Its avatar as base64, once fetched; empty otherwise.
     QVector<quint64> roles;      ///< The roles it holds, by id.
     QDateTime   createdAt;       ///< When it was created.
@@ -36,7 +37,7 @@ struct AdminUserEntry {
 class AdminUserModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    /** @brief Data roles; DisplayRole is the name. */
+    /** @brief Data roles; DisplayRole is the name it is shown by. */
     enum ExtraRoles {
         UserIdRole = Qt::UserRole + 1, ///< The account's identifier.
         AccountIdRole,                 ///< Its user-facing account id.
@@ -47,7 +48,8 @@ public:
         AvatarRole,                    ///< Its avatar as base64, or empty.
         RankRole,                      ///< Its highest role's position, higher outranks lower.
         RoleColorRole,                 ///< Its highest coloured role's colour, invalid for none.
-        RoleIdsRole                    ///< The roles it holds, as a QVector<quint64>.
+        RoleIdsRole,                   ///< The roles it holds, as a QVector<quint64>.
+        UsernameRole                   ///< Its username, which its picture is found by.
     };
 
     /**

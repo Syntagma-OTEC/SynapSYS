@@ -1058,6 +1058,72 @@ private slots:
         QVERIFY(updated.payload.value("user").toObject().value("customStatus").toString().isEmpty());
     }
 
+    void profileUpdateCarriesADisplayName() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame updated;
+        QVERIFY(login(a, userA_, passA_, &updated));
+        QVERIFY(login(b, userB_, passB_, &updated));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        // One line, nothing invisible: breaks become spaces, a zero-width space goes.
+        a.send(MAGIC_UPDATE, { {"displayName", QStringLiteral("  Alice \n of  the\u200B Lab  ")} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QCOMPARE(updated.payload.value("user").toObject().value("displayName").toString(), QStringLiteral("Alice of the Lab"));
+
+        Frame roster;
+        QVERIFY2(awaitRosterWhere(b, [&](const QJsonObject& r) {
+                     return activeEntry(r, idA_).value("displayName").toString() == QLatin1String("Alice of the Lab");
+                 }, &roster), "Bob was never sent a roster with Alice's display name");
+
+        // Kept sealed, like the username beside it.
+        QString why;
+        const auto rows = server_.query(QStringLiteral("SELECT display_name FROM users WHERE user_id = %1").arg(idA_.toULongLong()), &why);
+        QVERIFY2(!rows.isEmpty(), qPrintable(why));
+        const QString stored = rows.first().value(0).toString();
+        QVERIFY(!stored.isEmpty());
+        QVERIFY2(!stored.contains(QStringLiteral("Alice")), "the display name is stored in the clear");
+
+        // Never another member's username, whatever the script, case or spacing; one's own is fine.
+        const QString lookAlike = QStringLiteral("B\u041EB ") + userB_.mid(3);
+        a.send(MAGIC_UPDATE, { {"displayName", lookAlike} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("DISPLAY_NAME_TAKEN"));
+
+        a.send(MAGIC_UPDATE, { {"displayName", userA_.toUpper()} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+
+        // Never what a mention of everyone reads as; never too long; always text.
+        for (const QString& name : { QStringLiteral("@everyone"), QStringLiteral("H E R E"), QStringLiteral("...") }) {
+            a.send(MAGIC_UPDATE, { {"displayName", name} });
+            QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+            QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("DISPLAY_NAME_INVALID"));
+        }
+
+        a.send(MAGIC_UPDATE, { {"displayName", QString(synapsys::model::User::kDisplayNameMaxLength + 1, QLatin1Char('x'))} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("DISPLAY_NAME_TOO_LONG"));
+
+        a.send(MAGIC_UPDATE, { {"displayName", 42} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // Without the key it stays; empty clears it.
+        a.send(MAGIC_UPDATE, { {"bio", QStringLiteral("unrelated")} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("user").toObject().value("displayName").toString(), userA_.toUpper());
+
+        a.send(MAGIC_UPDATE, { {"displayName", QString()}, {"bio", QString()} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QVERIFY(updated.payload.value("user").toObject().value("displayName").toString().isEmpty());
+        QVERIFY(server_.query(QStringLiteral("SELECT 1 FROM users WHERE user_id = %1 AND display_name IS NULL").arg(idA_.toULongLong()), &why).size() == 1);
+    }
+
     void profileUpdateRefusesAnOversizedAvatar() {
         REQUIRE_SERVER();
 

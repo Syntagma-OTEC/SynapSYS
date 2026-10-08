@@ -476,34 +476,28 @@ void ListController::refreshView() {
 void ListController::refreshPictures() {
     if (!page_ || !listOpen()) return;
 
-    QSet<QString> wanted;
+    QSet<quint64> wanted;
     for (const Item& item : std::as_const(items_))
-        if (item.info.assignee != 0) wanted.insert(nameOf(item.info.assignee));
+        if (item.info.assignee != 0) wanted.insert(item.info.assignee);
     if (wanted.isEmpty()) {
         page_->listView()->setPictures({});
         return;
     }
 
-    // One pass over the member list for all of them.
+    // Found by the account, shown under the name the card shows.
     QHash<QString, QString> pictures;
     UsersTreeModel* users = uiController_->getUsersTreeModel();
-    for (int group = 0; users && group < users->rowCount() && pictures.size() < wanted.size(); ++group) {
-        const QStandardItem* category = users->item(group);
-        for (int row = 0; category && row < category->rowCount(); ++row) {
-            const QStandardItem* user = category->child(row);
-            const QString name = user->data(UsersTreeModel::UsernameRole).toString();
-            if (!wanted.contains(name) || pictures.contains(name)) continue;
+    for (const quint64 assignee : std::as_const(wanted)) {
+        const QString shown = nameOf(assignee);
+        if (pictures.contains(shown)) continue;
 
-            const QString picture = user->data(UsersTreeModel::AvatarBase64Role).toString();
-            if (!picture.isEmpty()) pictures.insert(name, picture);
+        const QModelIndex row = users ? users->indexOfUser(assignee) : QModelIndex();
+        QString picture = row.isValid() ? row.data(UsersTreeModel::AvatarBase64Role).toString() : QString();
+        if (picture.isEmpty()) {
+            UiMessageModel* messages = uiController_->getMessageModel();
+            picture = messages->avatarForName(messages->usernameForUserId(assignee));
         }
-    }
-
-    for (const QString& name : std::as_const(wanted)) {
-        if (pictures.contains(name)) continue;
-
-        const QString picture = uiController_->getMessageModel()->avatarForName(name);
-        if (!picture.isEmpty()) pictures.insert(name, picture);
+        if (!picture.isEmpty()) pictures.insert(shown, picture);
     }
 
     page_->listView()->setPictures(pictures);
@@ -575,7 +569,7 @@ void ListController::refreshPanel() {
     for (const auto& c : columns()) {
         int count = 0;
         for (const Item& item : std::as_const(items_)) count += item.info.column == c.id ? 1 : 0;
-        names << QStringLiteral("%1 · %2").arg(c.name).arg(count);
+        names << QStringLiteral("%1 · %2").arg(c.name, QString::number(count));
     }
     columnsSection->addWidget(plainLabel(names.join(QLatin1Char('\n')), "sidePanelText", summary_));
 

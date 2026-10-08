@@ -1,4 +1,5 @@
 #include "SearchPanel.h"
+#include "src/ui/PlainText.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -260,7 +261,8 @@ SearchPanel::SearchPanel(QWidget* parent) : QWidget(parent) {
     top->addWidget(close_);
     column->addLayout(top);
 
-    summary_ = new QLabel(this);
+    // What was searched for, names and words in it included: plain text.
+    summary_ = synapsys::ui::plainLabel(new QLabel(this));
     summary_->setObjectName(QStringLiteral("searchPanelSummary"));
     summary_->setContentsMargins(6, 0, 6, 0);
     column->addWidget(summary_);
@@ -289,7 +291,7 @@ SearchPanel::SearchPanel(QWidget* parent) : QWidget(parent) {
     // Rows wrap their text, so a new width lays them out again.
     resultList_->setResizeMode(QListView::Adjust);
 
-    message_ = new QLabel(stack_);
+    message_ = synapsys::ui::plainLabel(new QLabel(stack_));
     message_->setObjectName(QStringLiteral("searchPanelMessage"));
     message_->setWordWrap(true);
     message_->setAlignment(Qt::AlignLeft | Qt::AlignTop);

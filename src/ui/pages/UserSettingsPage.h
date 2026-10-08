@@ -211,6 +211,11 @@ private:
     QLabel*         statusLabel_ = nullptr;
     QLineEdit*      statusEdit_ = nullptr;
 
+    /** @brief The name shown instead of the username, and what it is for. */
+    QLabel*         displayNameLabel_ = nullptr;
+    QLineEdit*      displayNameEdit_ = nullptr;
+    QLabel*         displayNameNote_ = nullptr;
+
     /** @brief The headings and sections of the list, by number. */
     int userHeading_       = -1;
     int appHeading_        = -1;

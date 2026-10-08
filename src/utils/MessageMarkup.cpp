@@ -451,7 +451,11 @@ Rendered render(const QString& body, const NameForId& nameForId, const NameForId
             bool ok = false;
             mention.userId = target.toULongLong(&ok);
             if (!ok || mention.userId == 0) continue;
-            shown = QLatin1Char('@') + (nameForId ? nameForId(mention.userId) : QString());
+
+            // Someone with no name to give stays a token, as it was sent.
+            const QString name = nameForId ? nameForId(mention.userId) : QString();
+            if (name.isEmpty()) continue;
+            shown = QLatin1Char('@') + name;
         }
 
         r.text += body.mid(last, m.capturedStart(0) - last);

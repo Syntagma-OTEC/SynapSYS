@@ -951,6 +951,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>errorMsg.animatedTooLong</source>
             <translation>Diese Animation hat zu viele Einzelbilder. Versuch es mit einer kürzeren.</translation>
         </message>
+        <message>
+            <source>label.displayName</source>
+            <translation>Anzeigename</translation>
+        </message>
+        <message>
+            <source>label.displayNameNote</source>
+            <translation>Wird auf dem ganzen Server statt deines Benutzernamens angezeigt. Leer lassen, um deinen Benutzernamen zu zeigen. Dein Benutzername bleibt auf deiner Karte, damit man weiß, wer du bist.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1659,6 +1667,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.roleHasPermissions.error</source>
             <translation>Nur eine Rolle, die nichts gewährt, kann zum Trenner werden. Nimm ihr zuerst ihre Berechtigungen, auch die in Kanälen.</translation>
+        </message>
+        <message>
+            <source>messageBox.displayNameTooLong.error</source>
+            <translation>Ein Anzeigename darf höchstens 32 Zeichen lang sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.displayNameTaken.error</source>
+            <translation>Dieser Anzeigename sieht aus wie der Benutzername eines anderen Mitglieds. Wähle einen, den niemand mit ihm verwechseln kann.</translation>
+        </message>
+        <message>
+            <source>messageBox.displayNameInvalid.error</source>
+            <translation>Dieser Anzeigename geht nicht: Er läse sich wie eine Erwähnung aller oder zeigt nichts an.</translation>
         </message>
     </context>
     <context>
@@ -7941,6 +7961,21 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.rolePickerNothing</source>
             <translation>Es gibt keine Rolle, die du diesem Mitglied geben darfst.</translation>
+        </message>
+    </context>
+    <context>
+        <name>TypingController</name>
+        <message>
+            <source>label.oneTyping</source>
+            <translation>%1 schreibt …</translation>
+        </message>
+        <message>
+            <source>label.twoTyping</source>
+            <translation>%1 und %2 schreiben …</translation>
+        </message>
+        <message>
+            <source>label.severalTyping</source>
+            <translation>Mehrere schreiben …</translation>
         </message>
     </context>
 </TS>

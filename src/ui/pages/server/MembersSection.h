@@ -78,6 +78,7 @@ private:
 
     QLabel*      avatar_        = nullptr;
     QLabel*      name_          = nullptr;
+    QLabel*      handle_        = nullptr;
     QLabel*      rolePill_      = nullptr;
     QLabel*      joined_        = nullptr;
     QLabel*      status_        = nullptr;

@@ -104,10 +104,16 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
         if (id != 0) held.append(id);
     }
 
-    auto* item = new QStandardItem(username);
+    // Shown by the name they chose, known by their username.
+    const QString displayName = u["displayName"].toString();
+    const QString shown = displayName.isEmpty() ? username : displayName;
+
+    auto* item = new QStandardItem(shown);
     item->setEditable(false);
     item->setSelectable(false);
     item->setData(username, UsernameRole);
+    item->setData(displayName, DisplayNameRole);
+    item->setData(shown, ShownNameRole);
     item->setData(u["profilePicture"].toString(), AvatarBase64Role);
     item->setData(u["avatarHash"].toString(), AvatarHashRole);
     item->setData(static_cast<int>(status), StatusRole);
@@ -138,6 +144,9 @@ void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
 
         const int sa = rank(a), sb = rank(b);
         if (sa != sb) return sa < sb;
+        // In the order names are read, then by username where two are shown alike.
+        const int shown = a->data(ShownNameRole).toString().compare(b->data(ShownNameRole).toString(), Qt::CaseInsensitive);
+        if (shown != 0) return shown < 0;
         return a->data(UsernameRole).toString().compare(b->data(UsernameRole).toString(), Qt::CaseInsensitive) < 0;
     });
 

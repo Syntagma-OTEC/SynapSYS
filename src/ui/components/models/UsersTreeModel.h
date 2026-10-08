@@ -27,7 +27,7 @@ class UsersTreeModel : public QStandardItemModel {
 public:
     /** @brief Data roles carried by each user row. */
     enum UserDataRoles {
-        UsernameRole = Qt::UserRole + 1, ///< The user's display name.
+        UsernameRole = Qt::UserRole + 1, ///< The user's username: what they are known by, never shown in their place.
         AvatarBase64Role,                ///< Their avatar, once it has been fetched.
         AvatarHashRole,                  ///< The content hash naming that avatar.
         StatusRole,                      ///< Their presence, as a UserStatus.
@@ -39,6 +39,8 @@ public:
         BannerHashRole,                  ///< The hash naming their banner, empty for none.
         CreatedAtRole,                   ///< When they joined, as a QDateTime.
         CustomStatusRole,                ///< The line they chose to show under their name, empty for none.
+        DisplayNameRole,                 ///< The name they chose to be shown by, empty for none.
+        ShownNameRole,                   ///< What they are shown as: their display name, or their username without one.
     };
 
     /** @brief How a user is shown in the tree. */
@@ -106,6 +108,16 @@ public:
      * @return Their row, or an invalid index for someone not in the roster.
      */
     QModelIndex indexOfUser(quint64 userId) const;
+
+    /**
+     * @brief What a member is shown as.
+     * @param userId The member.
+     * @return Their display name, else their username; empty for someone not in the roster.
+     */
+    QString shownNameOf(quint64 userId) const {
+        const QModelIndex row = indexOfUser(userId);
+        return row.isValid() ? row.data(ShownNameRole).toString() : QString();
+    }
 
 signals:
     /** @brief The tree was rebuilt, so views should restore their expansion state. */

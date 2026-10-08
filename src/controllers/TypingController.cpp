@@ -5,6 +5,8 @@
 #include "src/controllers/MessageController.h"
 #include "ui_chatPage.h"
 
+#include <QCoreApplication>
+
 namespace synapsys::controller {
 
 TypingController::TypingController(
@@ -91,17 +93,19 @@ void TypingController::onInputTextChanged() {
     typingIdleTimer_->start(3000); // stop broadcasting "typing" after 3s of no keystrokes
 }
 
-void TypingController::onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping) {
+void TypingController::onTypingStatusChanged(const QString& channelId, const QString& username, const QString& shownName, bool isTyping) {
     if (channelId.toULongLong() != session_->currentChannelId()) return; // only care about the active channel
     if (username == session_->user().username()) return; // ignore self, defensive
 
     if (isTyping) {
+        shownNames_.insert(username, shownName.isEmpty() ? username : shownName);
         if (!remoteTypingTimers_.contains(username)) {
             auto* t = new QTimer(this);
             t->setSingleShot(true);
             connect(t, &QTimer::timeout, this, [this, username]() {
                 if (auto* timer = remoteTypingTimers_.take(username))
                     timer->deleteLater();
+                shownNames_.remove(username);
                 updateTypingIndicatorLabel();
             });
             remoteTypingTimers_.insert(username, t);
@@ -113,24 +117,27 @@ void TypingController::onTypingStatusChanged(const QString& channelId, const QSt
             timer->stop();
             timer->deleteLater();
         }
+        shownNames_.remove(username);
     }
 
     updateTypingIndicatorLabel();
 }
 
 void TypingController::updateTypingIndicatorLabel() {
-    QStringList names = remoteTypingTimers_.keys();
-    names.sort();
+    QStringList names;
+    for (const QString& username : remoteTypingTimers_.keys()) names << shownNames_.value(username, username);
+    names.sort(Qt::CaseInsensitive);
 
+    // One call to arg() each: a name with "%1" in it stays a name.
     QString text;
     if (names.isEmpty()) {
         // leave empty
     } else if (names.size() == 1) {
-        text = QString("%1 is typing...").arg(names[0]);
+        text = QCoreApplication::translate("TypingController", "label.oneTyping").arg(names[0]);
     } else if (names.size() == 2) {
-        text = QString("%1 and %2 are typing...").arg(names[0], names[1]);
+        text = QCoreApplication::translate("TypingController", "label.twoTyping").arg(names[0], names[1]);
     } else {
-        text = QString("Several people are typing...");
+        text = QCoreApplication::translate("TypingController", "label.severalTyping");
     }
 
     ui_->lblTypingIndicator->setText(text);
@@ -144,6 +151,7 @@ void TypingController::clearTypingIndicators() {
     }
 
     remoteTypingTimers_.clear();
+    shownNames_.clear();
     updateTypingIndicatorLabel();
 }
 

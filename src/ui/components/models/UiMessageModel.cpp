@@ -68,7 +68,7 @@ const QString& UiMessageModel::deletedAccountAvatar() {
     return avatar;
 }
 
-QString UiMessageModel::displayNameFor(const Message& msg) const {
+QString UiMessageModel::usernameFor(const Message& msg) const {
     if (isFromDeletedAccount(msg)) return tr("label.deletedUser");
     // Fall back to the stored name for anything predating user ids, and for
     // system messages that have no author.
@@ -76,15 +76,26 @@ QString UiMessageModel::displayNameFor(const Message& msg) const {
     return currentNameByUserId_.value(msg.userId(), msg.username());
 }
 
-void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) {
+QString UiMessageModel::shownNameFor(const Message& msg) const {
+    if (isFromDeletedAccount(msg) || msg.userId() == 0) return usernameFor(msg);
+    return displayNameByUserId_.value(msg.userId(), usernameFor(msg));
+}
+
+void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId) {
     // The member list is every account there is, so it replaces what was
     // known: an id that has left it belongs to a deleted account.
     QHash<quint64, QString> names;
     for (auto it = namesByUserId.constBegin(); it != namesByUserId.constEnd(); ++it)
         if (it.key() != 0 && !it.value().isEmpty()) names.insert(it.key(), it.value());
 
-    const bool changed = !rosterKnown_ || names != currentNameByUserId_;
+    // Only for accounts there are.
+    QHash<quint64, QString> shown;
+    for (auto it = displayNamesByUserId.constBegin(); it != displayNamesByUserId.constEnd(); ++it)
+        if (names.contains(it.key()) && !it.value().isEmpty()) shown.insert(it.key(), it.value());
+
+    const bool changed = !rosterKnown_ || names != currentNameByUserId_ || shown != displayNameByUserId_;
     currentNameByUserId_ = names;
+    displayNameByUserId_ = shown;
     rosterKnown_ = true;
     if (changed) emit contextChanged();
 
@@ -93,7 +104,7 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId) 
     // Mentions and reply previews name people too, so they are redone with the rest.
     markupCache_.clear();
     emit dataChanged(index(0), index(rowCount() - 1),
-                     {UsernameRole, ProfilePictureRole, BodyRole, ReplyPreviewRole});
+                     {UsernameRole, ShownNameRole, ProfilePictureRole, BodyRole, ReplyPreviewRole});
 }
 
 void UiMessageModel::setUserRoles(const QHash<quint64, QVector<quint64>>& rolesByUserId) {
@@ -153,7 +164,7 @@ void UiMessageModel::followContextOf(UiMessageModel* source) {
         for (auto it = source->profilePictureCache.constBegin(); it != source->profilePictureCache.constEnd(); ++it)
             avatars.insert(it.key(), it.value());
         setProfilePictureCache(avatars);
-        if (source->rosterKnown_) setUserNames(source->currentNameByUserId_);
+        if (source->rosterKnown_) setUserNames(source->currentNameByUserId_, source->displayNameByUserId_);
         setUserRoles(source->rolesByUserId_);
         setRoles(source->roles_);
         setChannelNames(source->channelNames_);
@@ -166,7 +177,7 @@ void UiMessageModel::followContextOf(UiMessageModel* source) {
 }
 
 QString UiMessageModel::nameForUserId(quint64 userId) const {
-    const QString name = currentNameByUserId_.value(userId);
+    const QString name = displayNameByUserId_.value(userId, currentNameByUserId_.value(userId));
     if (!name.isEmpty()) return name;
 
     const bool deleted = userId == static_cast<quint64>(synapsys::model::User::kDeletedUserId) || rosterKnown_;
@@ -293,14 +304,14 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
         return preview;
     }
 
-    const QString author = displayNameFor(*parent);
+    const QString author = shownNameFor(*parent);
     preview["state"]   = QStringLiteral("ready");
     preview["author"]  = author;
     preview["excerpt"] = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(*parent),
                                                 [this](quint64 id) { return nameForUserId(id); }, 120,
                                                 [this](quint64 id) { return nameForChannelId(id); },
                                                 [this](quint64 id) { return nameForRoleId(id); });
-    preview["avatar"]  = isFromDeletedAccount(*parent) ? deletedAccountAvatar() : profilePictureCache.value(author);
+    preview["avatar"]  = isFromDeletedAccount(*parent) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(*parent));
 
     // Moved apart, by a bulk move of either one: say where the parent is now.
     if (!parent->channelId().isEmpty() && !replyChannelId.isEmpty() && parent->channelId() != replyChannelId) {
@@ -403,12 +414,13 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     const Message &msg = m_messages[index.row()];
     switch(role) {
-    case UsernameRole: return displayNameFor(msg);
+    case UsernameRole: return usernameFor(msg);
+    case ShownNameRole: return shownNameFor(msg);
 
     case ContentRole:
         // A channel's notice has no text of its own: it says who did what.
         if (msg.kind() == QLatin1String("pin") && msg.content().isEmpty())
-            return tr("label.pinNotice").arg(displayNameFor(msg));
+            return tr("label.pinNotice").arg(shownNameFor(msg));
         // A card as what it asks: what is copied, quoted and searched for.
         return synapsys::utils::cards::summary(msg);
 
@@ -467,7 +479,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     }
 
     case ProfilePictureRole:
-        return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(displayNameFor(msg), QString());
+        return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(msg), QString());
 
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
@@ -518,7 +530,7 @@ bool UiMessageModel::continuesPrevious(int row) const {
     if (msg.pinned()) return false;
     // The line between them starts it again.
     if (!newMessagesId_.isEmpty() && msg.id() == newMessagesId_) return false;
-    if (msg.userId() != above.userId() || displayNameFor(msg) != displayNameFor(above)) return false;
+    if (msg.userId() != above.userId() || usernameFor(msg) != usernameFor(above)) return false;
     if (!markupFor(msg).replyRef.isEmpty()) return false;
 
     const qint64 gap = above.timestamp().secsTo(msg.timestamp());

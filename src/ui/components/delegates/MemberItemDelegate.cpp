@@ -112,7 +112,8 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const QColor roleColour = index.data(AdminUserModel::RoleColorRole).value<QColor>();
 
     const QColor presence = banned ? QColor(0xe2, 0x4b, 0x4a) : online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
-    const QPixmap avatar = avatarFor(name, index.data(AdminUserModel::AvatarRole).toString(), kAvatar,
+    const QString username = index.data(AdminUserModel::UsernameRole).toString();
+    const QPixmap avatar = avatarFor(username, index.data(AdminUserModel::AvatarRole).toString(), kAvatar,
                                      presence, pal.base().color());
     const int ax = row.left() + 8;
     painter->drawPixmap(QRect(ax, row.center().y() - kAvatar / 2, kAvatar, kAvatar), avatar);

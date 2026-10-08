@@ -399,6 +399,13 @@ private:
     QString usernameForUserId(const QString& userId) const;
 
     /**
+     * @brief What a user id is shown as, where only showing is asked.
+     * @param userId The user to name.
+     * @return Their display name, else as usernameForUserId().
+     */
+    QString shownNameForUserId(const QString& userId) const;
+
+    /**
      * @brief The conversation-list preview for a message.
      * @param plaintext The message text, markup included.
      * @return One line, reply header removed and mentions named.

@@ -1,4 +1,5 @@
 #include "ListItemPanel.h"
+#include "src/ui/PlainText.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -345,7 +346,7 @@ void ListItemPanel::setData(const Data& data) {
     const int done = int(std::count(data.checks.begin(), data.checks.end(), true));
     checklistHeading_->setText(text("label.listChecklistCount").arg(done).arg(data.checklist.size()));
     for (int i = 0; i < data.checklist.size(); ++i) {
-        auto* box = new QCheckBox(data.checklist[i], checklist_);
+        auto* box = new QCheckBox(synapsys::ui::literalMnemonic(data.checklist[i]), checklist_);
         box->setChecked(i < data.checks.size() && data.checks[i]);
         box->setEnabled(data.mayChange);
         connect(box, &QCheckBox::toggled, this, [this, i](bool on) { emit checkToggled(i, on); });

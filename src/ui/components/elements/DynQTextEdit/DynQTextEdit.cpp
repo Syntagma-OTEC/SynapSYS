@@ -28,8 +28,56 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QUrl>
+#include <QStyledItemDelegate>
+
+#include <algorithm>
 
 namespace {
+    /**
+     * @class MentionRowDelegate
+     * @brief A member the @ autocomplete offers: the name they are shown by, then their username, quieter.
+     *
+     * Rows with no display name are drawn as any list row.
+     */
+    class MentionRowDelegate : public QStyledItemDelegate {
+    public:
+        using QStyledItemDelegate::QStyledItemDelegate;
+
+        void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            const QString label = index.data(Qt::UserRole + 1).toString();
+            if (label.isEmpty()) {
+                QStyledItemDelegate::paint(p, option, index);
+                return;
+            }
+
+            // The row's background and the picture as the theme draws them; the two names on top.
+            QStyleOptionViewItem row = option;
+            initStyleOption(&row, index);
+            row.text.clear();
+            QStyle* style = option.widget ? option.widget->style() : QApplication::style();
+            style->drawControl(QStyle::CE_ItemViewItem, &row, p, option.widget);
+
+            const QRect text = style->subElementRect(QStyle::SE_ItemViewItemText, &row, option.widget);
+            const QFontMetrics fm(row.font);
+            const QColor pen = row.palette.color(row.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
+            const QString shown = fm.elidedText(label, Qt::ElideRight, text.width() * 2 / 3);
+
+            p->save();
+            p->setFont(row.font);
+            p->setPen(pen);
+            p->drawText(text, Qt::AlignLeft | Qt::AlignVCenter, shown);
+
+            QColor muted = pen;
+            muted.setAlphaF(0.6);
+            const int x = text.left() + fm.horizontalAdvance(shown) + 10;
+            const QString username = index.data(Qt::UserRole).toString();
+            p->setPen(muted);
+            p->drawText(QRect(x, text.top(), std::max(0, text.right() - x), text.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                        fm.elidedText(username, Qt::ElideRight, std::max(0, text.right() - x)));
+            p->restore();
+        }
+    };
+
     /** @brief The :name: a picture of the server's emoji stands for, kept on its character. */
     constexpr int kTypedNameProperty = QTextFormat::UserProperty + 20;
 }
@@ -578,6 +626,10 @@ void DynQTextEdit::setMentionAvatarProvider(std::function<QPixmap(const QString&
     mentionAvatar_ = std::move(provider);
 }
 
+void DynQTextEdit::setMentionLabelProvider(std::function<QString(const QString&)> provider) {
+    mentionLabel_ = std::move(provider);
+}
+
 bool DynQTextEdit::focusNextPrevChild(bool next) {
     if (mentionPopup_ && mentionPopup_->isVisible()) return false;
     return QTextEdit::focusNextPrevChild(next);
@@ -747,13 +799,31 @@ void DynQTextEdit::updateMentionPopup() {
         return;
     }
 
+    // A member is found by their username, or by any word of the name they are shown by.
     const QString typed = m.captured(1);
+    const auto labelOf = [this, trigger](const QString& name) {
+        return trigger == QLatin1Char('@') && mentionLabel_ ? mentionLabel_(name) : QString();
+    };
+    const auto found = [&typed](const QString& name, const QString& label) {
+        if (name.startsWith(typed, Qt::CaseInsensitive)) return true;
+
+        // Words are whatever letters and digits stand together.
+        static const QRegularExpression between(QStringLiteral("[^\\p{L}\\p{N}]+"));
+        for (const QString& word : label.split(between, Qt::SkipEmptyParts))
+            if (word.startsWith(typed, Qt::CaseInsensitive)) return true;
+        return false;
+    };
+
     QStringList matches;
     for (const QString& name : candidates)
-        if (name.startsWith(typed, Qt::CaseInsensitive)) matches << name;
+        if (found(name, labelOf(name))) matches << name;
     if (matches.isEmpty()) { hideMentionPopup(); return; }
 
-    matches.sort(Qt::CaseInsensitive);
+    // In the order they are read: by the name shown.
+    std::sort(matches.begin(), matches.end(), [&labelOf](const QString& a, const QString& b) {
+        const QString la = labelOf(a), lb = labelOf(b);
+        return (la.isEmpty() ? a : la).compare(lb.isEmpty() ? b : lb, Qt::CaseInsensitive) < 0;
+    });
     if (matches.size() > 8) matches = matches.mid(0, 8);
 
     if (!mentionPopup_) {
@@ -763,10 +833,11 @@ void DynQTextEdit::updateMentionPopup() {
         mentionPopup_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         mentionPopup_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         mentionPopup_->setIconSize(QSize(20, 20));
+        mentionPopup_->setItemDelegate(new MentionRowDelegate(mentionPopup_));
         connect(mentionPopup_, &QListWidget::itemClicked, this, [this] { acceptMention(); });
     }
 
-    const QString previous = mentionPopup_->currentItem() ? mentionPopup_->currentItem()->text() : QString();
+    const QString previous = mentionPopup_->currentItem() ? mentionPopup_->currentItem()->data(Qt::UserRole).toString() : QString();
     mentionPopup_->clear();
 
     QColor muted = palette().text().color();
@@ -774,7 +845,11 @@ void DynQTextEdit::updateMentionPopup() {
     const QPixmap hash = ChannelItemDelegate::hashGlyph(20, muted, devicePixelRatioF());
 
     for (const QString& name : matches) {
-        auto* item = new QListWidgetItem(name, mentionPopup_);
+        // The name it is shown by first, then the username a mention writes, quieter.
+        const QString label = labelOf(name);
+        auto* item = new QListWidgetItem(label.isEmpty() ? name : label + QStringLiteral("   ") + name, mentionPopup_);
+        item->setData(Qt::UserRole, name);
+        item->setData(Qt::UserRole + 1, label);
         if (trigger == QLatin1Char('#')) item->setIcon(QIcon(hash));
         else if (mentionAvatar_) {
             const QPixmap avatar = mentionAvatar_(name);
@@ -798,7 +873,10 @@ void DynQTextEdit::positionMentionPopup() {
 
     const int rowHeight = mentionPopup_->count() > 0 ? mentionPopup_->sizeHintForRow(0) : fontMetrics().height() + 8;
     const int rows = std::max(1, mentionPopup_->count());
-    const QSize size(240, rows * rowHeight + 4);
+
+    // Wide enough for a display name and the username after it, within the composer.
+    const int widest = mentionPopup_->count() > 0 ? mentionPopup_->sizeHintForColumn(0) + 12 : 0;
+    const QSize size(std::clamp(widest, 240, std::max(240, width())), rows * rowHeight + 4);
 
     const QPoint topLeft = mapTo(window(), QPoint(0, 0));
     mentionPopup_->setGeometry(topLeft.x(), topLeft.y() - size.height() - 2, size.width(), size.height());
@@ -807,7 +885,7 @@ void DynQTextEdit::positionMentionPopup() {
 void DynQTextEdit::acceptMention() {
     if (!mentionPopup_ || !mentionPopup_->currentItem() || mentionStart_ < 0) { hideMentionPopup(); return; }
 
-    const QString name = mentionPopup_->currentItem()->text();
+    const QString name = mentionPopup_->currentItem()->data(Qt::UserRole).toString();
     QTextCursor cursor = textCursor();
     cursor.setPosition(mentionStart_);
     cursor.setPosition(textCursor().position(), QTextCursor::KeepAnchor);

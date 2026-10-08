@@ -951,6 +951,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>errorMsg.animatedTooLong</source>
             <translation>That animation has too many frames. Try a shorter one.</translation>
         </message>
+        <message>
+            <source>label.displayName</source>
+            <translation>Display name</translation>
+        </message>
+        <message>
+            <source>label.displayNameNote</source>
+            <translation>Shown instead of your username across the server. Leave it empty to show your username. Your username stays on your card, so people can tell who you are.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1659,6 +1667,18 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.roleHasPermissions.error</source>
             <translation>Only a role that gives nothing can become a divider. Take away its permissions, here and in channels, first.</translation>
+        </message>
+        <message>
+            <source>messageBox.displayNameTooLong.error</source>
+            <translation>A display name can be at most 32 characters long.</translation>
+        </message>
+        <message>
+            <source>messageBox.displayNameTaken.error</source>
+            <translation>That display name looks like another member&apos;s username. Choose one nobody could take for them.</translation>
+        </message>
+        <message>
+            <source>messageBox.displayNameInvalid.error</source>
+            <translation>That display name can&apos;t be used: it would read like a mention of everyone, or has nothing to show.</translation>
         </message>
     </context>
     <context>
@@ -7941,6 +7961,21 @@ Open it in your mail app?</translation>
         <message>
             <source>label.rolePickerNothing</source>
             <translation>There&apos;s no role you can give this member.</translation>
+        </message>
+    </context>
+    <context>
+        <name>TypingController</name>
+        <message>
+            <source>label.oneTyping</source>
+            <translation>%1 is typing...</translation>
+        </message>
+        <message>
+            <source>label.twoTyping</source>
+            <translation>%1 and %2 are typing...</translation>
+        </message>
+        <message>
+            <source>label.severalTyping</source>
+            <translation>Several people are typing...</translation>
         </message>
     </context>
 </TS>

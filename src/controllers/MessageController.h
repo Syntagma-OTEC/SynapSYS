@@ -706,9 +706,10 @@ namespace synapsys::controller {
          * @brief Another user started or stopped typing.
          * @param channelId The channel they are typing in.
          * @param username Who is typing.
+         * @param shownName What they are shown as.
          * @param isTyping true when they started, false when they stopped.
          */
-        void typingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
+        void typingStatusChanged(const QString& channelId, const QString& username, const QString& shownName, bool isTyping);
 
         /**
          * @brief A prekey bundle arrived.

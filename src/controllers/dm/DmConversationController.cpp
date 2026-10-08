@@ -97,7 +97,7 @@ bool DmConversationController::ensureRow(const QString& peerUserId) {
         return false;
     }
 
-    onConversationUpsertRequested(peerUserId, usernameForUserId(peerUserId),
+    onConversationUpsertRequested(peerUserId, shownNameForUserId(peerUserId),
                                   DmConversationsModel::SessionState::Active, ephemeral);
     return true;
 }
@@ -142,6 +142,13 @@ QString DmConversationController::usernameForUserId(const QString& userId) const
     }
 
     return userId;
+}
+
+QString DmConversationController::shownNameForUserId(const QString& userId) const {
+    // For what is only shown: lists, the bar above a conversation, its events.
+    // Questions about who someone is name them by username, which nobody else can wear.
+    const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
+    return shown.isEmpty() ? usernameForUserId(userId) : shown;
 }
 
 DmConversationController::PeerPresence DmConversationController::presenceForUserId(const QString& userId) const {
@@ -248,7 +255,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     // A conversation is not a channel, and has no welcome.
     ui_->listMessages->setChannelName(QString());
-    uiController_->chatPage()->channelBar()->setConversation(usernameForUserId(peerUserId));
+    uiController_->chatPage()->channelBar()->setConversation(shownNameForUserId(peerUserId));
     uiController_->chatPage()->showMessages();
 
     ui_->channelTree->clearSelection();
@@ -364,7 +371,7 @@ void DmConversationController::onDmSessionEstablished(const QString& peerUserId,
     // so it is still there when the conversation is opened again.
     if (ephemeral) {
         const Message notice = DmMessageController::divider(
-            DmMessageController::eventText(DmMessageController::Event::SessionEphemeral, false, usernameForUserId(peerUserId)),
+            DmMessageController::eventText(DmMessageController::Event::SessionEphemeral, false, shownNameForUserId(peerUserId)),
             QDateTime::currentDateTime());
         session_->appendEphemeralMessage(peerUserId, notice);
         if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->addMessage(notice);

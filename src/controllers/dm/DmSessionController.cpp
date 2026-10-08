@@ -63,7 +63,7 @@ void DmSessionController::restoreConversations() {
             continue;
         }
 
-        emit conversationUpsertRequested(peer, usernameForUserId(peer), DmConversationsModel::SessionState::Active, ephemeral);
+        emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Active, ephemeral);
         refreshVerifiedBadge(peer);
     }
 }
@@ -149,6 +149,13 @@ QString DmSessionController::usernameForUserId(const QString& userId) const {
     return userId;
 }
 
+QString DmSessionController::shownNameForUserId(const QString& userId) const {
+    // For what is only shown: lists, the bar above a conversation, its events.
+    // Questions about who someone is name them by username, which nobody else can wear.
+    const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
+    return shown.isEmpty() ? usernameForUserId(userId) : shown;
+}
+
 void DmSessionController::requestStartDm(const QString& userId, const QString& username) {
     Q_UNUSED(username)
 
@@ -169,7 +176,7 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
         return;
     }
 
-    QString displayName = usernameForUserId(targetUserId);
+    QString displayName = shownNameForUserId(targetUserId);
     emit conversationUpsertRequested(targetUserId, displayName, DmConversationsModel::SessionState::Pending, ephemeral);
     refreshVerifiedBadge(targetUserId);
 
@@ -460,7 +467,7 @@ void DmSessionController::onDmIdentityReceived(
             keyStore_->consumeOneTimePrekey(p.opkKeyId);
         }
 
-        QString displayName = usernameForUserId(userId);
+        QString displayName = shownNameForUserId(userId);
         emit conversationUpsertRequested(userId, displayName, DmConversationsModel::SessionState::Active, p.ephemeral);
         refreshVerifiedBadge(userId);
         emit dmSessionEstablished(userId, p.ephemeral);

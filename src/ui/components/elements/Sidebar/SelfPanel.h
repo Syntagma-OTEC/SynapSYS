@@ -96,7 +96,12 @@ private:
     /** @brief Opens the user settings. */
     QToolButton* settings_ = nullptr;
 
+    /** @brief The account's username, which its picture is found by. */
     QString name_;
+
+    /** @brief What the account is shown as: its display name, or its username. */
+    QString shown_;
+
     QString avatar_;
     QString status_;
     synapsys::model::Presence presence_ = synapsys::model::Presence::Online;

@@ -108,6 +108,16 @@ public:
     void setMentionAvatarProvider(std::function<QPixmap(const QString&)> provider);
 
     /**
+     * @brief Supplies the name each username is shown by, when it is another.
+     *
+     * The @ autocomplete then shows both, and finds a member by either; what
+     * it writes is still the username, which is what a mention is sent as.
+     *
+     * @param provider Returns a username's display name, or empty for none.
+     */
+    void setMentionLabelProvider(std::function<QString(const QString&)> provider);
+
+    /**
      * @brief The row of images waiting to be sent, above the text.
      * @return The tray, owned by the composer.
      */
@@ -377,6 +387,9 @@ private:
 
     /** @brief See setMentionAvatarProvider(). */
     std::function<QPixmap(const QString&)> mentionAvatar_;
+
+    /** @brief See setMentionLabelProvider(). */
+    std::function<QString(const QString&)> mentionLabel_;
 
     /** @brief Supplies the names to offer; see setMentionCandidateProvider(). */
     std::function<QStringList()> mentionCandidates_;

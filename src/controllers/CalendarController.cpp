@@ -413,12 +413,14 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 }
 
                 // Who, and what they said beside when.
-                const QString name = nameOf(r["userId"].toString().toULongLong());
+                const quint64 userId = r["userId"].toString().toULongLong();
+                const QString name = nameOf(userId);
                 const QDateTime at = QDateTime::fromMSecsSinceEpoch(r["at"].toInteger());
                 const QString status = r["status"].toString();
                 const char* key = status == QLatin1String("going") ? "label.calendarSaidGoing"
                                 : status == QLatin1String("maybe") ? "label.calendarSaidMaybe" : "label.calendarSaidCant";
-                rows.append({ name, names->avatarForName(name),
+                // Pictures are found by username: a display name is anyone's to choose.
+                rows.append({ name, names->avatarForName(names->usernameForUserId(userId)),
                               text(key) + QStringLiteral(" · ") + DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
             }
 
@@ -667,7 +669,7 @@ void CalendarController::refreshPanel() {
         if (d.people.size() == kPeopleShown) break;
         const quint64 userId = id.toULongLong();
         const QString name = nameOf(userId);
-        d.people.append({ name, personColour(userId), names->avatarForName(name) });
+        d.people.append({ name, personColour(userId), names->avatarForName(names->usernameForUserId(userId)) });
     }
     d.moreGoing = std::max(0, open_.counts[0] - int(d.people.size()));
 

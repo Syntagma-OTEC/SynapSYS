@@ -588,7 +588,7 @@ void ForumController::editPost(const QModelIndex& index) {
 
     // As it would have been typed: names for the tokens.
     const QString typed = MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(words.body)),
-        [names](quint64 id) { return names->nameForUserId(id); },
+        [names](quint64 id) { return names->usernameForUserId(id); },
         [names](quint64 id) { return names->nameForChannelId(id); },
         [names](quint64 id) { return names->nameForRoleId(id); });
 

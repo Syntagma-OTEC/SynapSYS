@@ -42,7 +42,7 @@ public:
      * @brief Roles for accessing message data.
      */
     enum Roles {
-        UsernameRole = Qt::UserRole + 1,    ///< Display name of the sender.
+        UsernameRole = Qt::UserRole + 1,    ///< The sender's username, as it is now: what they are known by, never shown in their place.
         ContentRole,                        ///< The message text.
         TimestampRole,                      ///< When it was sent, formatted.
         ProfilePictureRole,                 ///< The sender's avatar as base64.
@@ -78,7 +78,8 @@ public:
         PostTitleRole,                      ///< A post's title; invalid for any other message. Its body is BodyRole.
         PostCoverRole,                      ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
         PostLayoutRole,                     ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
-        ForumStateRole                      ///< A forum post's state as the server keeps it (model::forum::PostState), as a QJsonObject; invalid for anything else.
+        ForumStateRole,                     ///< A forum post's state as the server keeps it (model::forum::PostState), as a QJsonObject; invalid for anything else.
+        ShownNameRole                       ///< What the sender is shown as: their display name, or their username without one.
     };
 
     /**
@@ -117,15 +118,16 @@ public:
 
 
     /**
-     * @brief Supplies the current display name for each user id.
+     * @brief Supplies the current username, and display name, for each user id.
      *
      * Messages store the name their author had when they sent them, so
      * resolving through the user id is what makes a rename update the whole
      * loaded history at once, avatars included.
      *
-     * @param namesByUserId Current display name per user id.
+     * @param namesByUserId Current username per user id.
+     * @param displayNamesByUserId Display name per user id, for those who chose one.
      */
-    void setUserNames(const QHash<quint64, QString>& namesByUserId);
+    void setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId = {});
 
     /**
      * @brief Records which roles each user holds, from the roster, for the author colour.
@@ -177,9 +179,9 @@ public:
     void followContextOf(UiMessageModel* source);
 
     /**
-     * @brief The name to show for an account in a mention.
+     * @brief The name to show for an account: in a mention, a list, a notification.
      * @param userId The account.
-     * @return Its current name, or a placeholder if it is unknown.
+     * @return Its display name, else its username, or a placeholder if it is unknown.
      */
     QString nameForUserId(quint64 userId) const;
 
@@ -193,8 +195,15 @@ public:
      */
     QString nameForChannelId(quint64 channelId) const;
 
-    /** @return Every account's current name, by id, as the roster gave them. */
+    /** @return Every account's current username, by id, as the roster gave them. */
     const QHash<quint64, QString>& userNames() const { return currentNameByUserId_; }
+
+    /**
+     * @brief The username of an account, for what has to name it exactly.
+     * @param userId The account.
+     * @return Its username, or empty for one the roster does not hold.
+     */
+    QString usernameForUserId(quint64 userId) const { return currentNameByUserId_.value(userId); }
 
     /** @return Every channel's name, by id, as the tree gave them. */
     const QHash<QString, QString>& channelNames() const { return channelNames_; }
@@ -428,8 +437,11 @@ private:
     /** @brief The role list; see setRoles(). */
     QVector<synapsys::model::RoleDef> roles_;
 
-    /** @brief Current display name per user id; see setUserNames(). */
+    /** @brief Current username per user id; see setUserNames(). */
     QHash<quint64, QString> currentNameByUserId_;
+
+    /** @brief Current display name per user id, for those who chose one; see setUserNames(). */
+    QHash<quint64, QString> displayNameByUserId_;
 
     /** @brief The logged-in account; see setOwnUserId(). */
     quint64 ownUserId_ = 0;
@@ -493,12 +505,19 @@ private:
     void notifyReplyPreviewsChanged();
 
     /**
-     * @brief The name to show for one message.
+     * @brief The username behind one message, for avatars and for knowing whose it is.
      * @param msg The message to name the author of.
-     * @return The author's current name, the stored one if the member list
+     * @return The author's current username, the stored one if the member list
      *         has not arrived yet, or "Deleted User".
      */
-    QString displayNameFor(const Message& msg) const;
+    QString usernameFor(const Message& msg) const;
+
+    /**
+     * @brief The name one message is shown under.
+     * @param msg The message to name the author of.
+     * @return The author's display name, else as usernameFor().
+     */
+    QString shownNameFor(const Message& msg) const;
 
     /**
      * @brief Whether a message follows on from the one above it, shown without its name and picture again.

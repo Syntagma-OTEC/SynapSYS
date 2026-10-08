@@ -10,6 +10,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QHash>
 #include <QMap>
 #include <QTimer>
 
@@ -64,9 +65,10 @@ namespace synapsys::controller {
          * @brief Shows or hides one other user's typing indicator.
          * @param channelId The channel they are typing in.
          * @param username Who is typing.
+         * @param shownName What they are shown as.
          * @param isTyping true when they started, false when they stopped.
          */
-        void onTypingStatusChanged(const QString& channelId, const QString& username, bool isTyping);
+        void onTypingStatusChanged(const QString& channelId, const QString& username, const QString& shownName, bool isTyping);
 
         /** @brief Clears every remote typing indicator. */
         void clearTypingIndicators();
@@ -109,6 +111,9 @@ namespace synapsys::controller {
 
         /** @brief Per-username timer that expires a stale remote indicator. */
         QMap<QString, QTimer*> remoteTypingTimers_;
+
+        /** @brief What each username typing is shown as, as last said. */
+        QHash<QString, QString> shownNames_;
 
         /** @brief Rewrites the indicator label from the live timers. */
         void updateTypingIndicatorLabel();

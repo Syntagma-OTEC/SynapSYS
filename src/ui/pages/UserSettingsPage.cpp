@@ -146,6 +146,8 @@ void UserSettingsPage::retranslate() {
     bioCounter_->setText(tr("label.bioCounter").arg(bioEdit_->toPlainText().size()).arg(User::kBioMaxLength));
     statusLabel_->setText(tr("label.customStatus"));
     statusEdit_->setPlaceholderText(tr("placeholder.customStatus"));
+    displayNameLabel_->setText(tr("label.displayName"));
+    displayNameNote_->setText(tr("label.displayNameNote"));
 
     setHeadingText(userHeading_, tr("label.navUserSettings"));
     setHeadingText(appHeading_, tr("label.navAppSettings"));
@@ -205,6 +207,7 @@ void UserSettingsPage::seedPreview() {
     MemberCardView::Info info;
     info.userId       = static_cast<quint64>(currentUser.userId());
     info.username     = currentUser.username();
+    info.displayName  = currentUser.displayName();
     info.avatarBase64 = currentUser.profilePicture();
     info.bannerHash   = currentUser.bannerHash();
     info.bio          = currentUser.bio();
@@ -230,6 +233,31 @@ void UserSettingsPage::addMemberCardRows() {
     preview_ = new MemberCardView(session_, this);
     ui->previewColumn->addWidget(preview_, 0, Qt::AlignTop);
     ui->previewColumn->addStretch(1);
+
+    // The name shown instead of the username, above it: the first thing anyone sees.
+    displayNameLabel_ = new QLabel(tr("label.displayName"), this);
+    displayNameEdit_ = new QLineEdit(this);
+    displayNameEdit_->setPlaceholderText(currentUser.username());
+    displayNameEdit_->setMaxLength(User::kDisplayNameMaxLength);
+    displayNameEdit_->setClearButtonEnabled(true);
+    displayNameEdit_->setText(currentUser.displayName());
+
+    displayNameNote_ = new QLabel(tr("label.displayNameNote"), this);
+    displayNameNote_->setObjectName("memberNote");
+    displayNameNote_->setWordWrap(true);
+
+    auto* displayNameField = new QWidget(this);
+    displayNameField->setObjectName("displayNameField");
+    auto* displayNameColumn = new QVBoxLayout(displayNameField);
+    displayNameColumn->setContentsMargins(0, 0, 0, 0);
+    displayNameColumn->setSpacing(4);
+    displayNameColumn->addWidget(displayNameEdit_);
+    displayNameColumn->addWidget(displayNameNote_);
+    ui->formIdentity->insertRow(0, displayNameLabel_, displayNameField);
+
+    connect(displayNameEdit_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (preview_) preview_->setDisplayName(text.simplified());
+    });
 
     // The one line shown under the name everywhere a member is listed.
     statusLabel_ = new QLabel(tr("label.customStatus"), this);
@@ -804,6 +832,9 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
     const QString status = statusEdit_->text().simplified();
     const std::optional<QString> statusChange =
         status != currentUser.customStatus() ? std::optional<QString>(status) : std::nullopt;
+    const QString displayName = displayNameEdit_->text().simplified();
+    const std::optional<QString> displayNameChange =
+        displayName != currentUser.displayName() ? std::optional<QString>(displayName) : std::nullopt;
 
     pendingSave_ = PendingSave::Profile;
     socketManager.sendUpdateProfile(
@@ -814,7 +845,8 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
         bioChange,
         bannerBase64,
         bannerCleared_,
-        statusChange
+        statusChange,
+        displayNameChange
     );
 }
 

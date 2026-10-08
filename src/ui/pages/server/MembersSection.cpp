@@ -72,7 +72,9 @@ protected:
     bool filterAcceptsRow(int row, const QModelIndex& parent) const override {
         const QModelIndex index = sourceModel()->index(row, 0, parent);
         if (!passes(index, filter_)) return false;
-        return search_.isEmpty() || index.data(Qt::DisplayRole).toString().contains(search_, Qt::CaseInsensitive);
+        // By the name shown or the username: either is how someone is looked for.
+        return search_.isEmpty() || index.data(Qt::DisplayRole).toString().contains(search_, Qt::CaseInsensitive)
+            || index.data(AdminUserModel::UsernameRole).toString().contains(search_, Qt::CaseInsensitive);
     }
 
     // Staff first, then who is online, banned last, and by name within that.
@@ -242,11 +244,16 @@ QWidget* MembersSection::buildDetailPane() {
     nameFont.setBold(true);
     name_->setFont(nameFont);
 
+    // The username under a display name, as on a member card.
+    handle_ = synapsys::ui::plainLabel(new QLabel(page));
+    handle_->setObjectName("memberCardHandle");
+
     rolePill_ = synapsys::ui::plainLabel(new QLabel(page));
     rolePill_->setObjectName("memberRolePill");
 
     nameCol->addStretch(1);
     nameCol->addWidget(name_);
+    nameCol->addWidget(handle_);
     nameCol->addWidget(rolePill_, 0, Qt::AlignLeft);
     nameCol->addStretch(1);
     header->addLayout(nameCol, 1);
@@ -495,7 +502,10 @@ void MembersSection::refreshDetail() {
     const QColor presence = e->banned ? QColor(0xe2, 0x4b, 0x4a) : e->online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
     avatar_->setPixmap(MemberItemDelegate::avatarFor(e->username, e->avatar, 64, presence, pal.window().color()));
 
-    name_->setText(e->username + (e->userId == currentUserId_ ? QStringLiteral("  ") + tr("label.you") : QString()));
+    const QString shown = e->displayName.isEmpty() ? e->username : e->displayName;
+    name_->setText(shown + (e->userId == currentUserId_ ? QStringLiteral("  ") + tr("label.you") : QString()));
+    handle_->setText(e->username);
+    handle_->setVisible(!e->displayName.isEmpty());
 
     const RoleDef top = model_->topRoleOf(e->roles);
     const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(model_->colorFor(e->roles), pal);

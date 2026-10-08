@@ -9,7 +9,8 @@ QVariant AdminUserModel::data(const QModelIndex &index, int role) const {
     const AdminUserEntry& e = entries_.at(index.row());
 
     switch (role) {
-        case Qt::DisplayRole:  return e.username;
+        case Qt::DisplayRole:  return e.displayName.isEmpty() ? e.username : e.displayName;
+        case UsernameRole:     return e.username;
         case UserIdRole:       return e.userId;
         case AccountIdRole:    return e.accountId;
         case TopRoleNameRole:  return topRoleOf(e.roles).name;
@@ -66,6 +67,7 @@ void AdminUserModel::updateFromJson(const QJsonObject& obj) {
             e.userId    = u["userId"].toString().toLongLong();
             e.accountId = u["accountId"].toString(); // absent (redacted) → empty
             e.username  = u["username"].toString();
+            e.displayName = u["displayName"].toString();
             e.avatar    = u["profilePicture"].toString();
 
             for (const QJsonValue& r : u["roles"].toArray()) {

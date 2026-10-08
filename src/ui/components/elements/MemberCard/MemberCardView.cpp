@@ -129,7 +129,18 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     nameFont.setPointSizeF(nameFont.pointSizeF() * 1.4);
     nameFont.setBold(true);
     name_->setFont(nameFont);
-    v->addWidget(name_);
+
+    // The username under a display name: the one name nobody else can have.
+    handle_ = new QLabel(this);
+    handle_->setObjectName("memberCardHandle");
+    handle_->setTextFormat(Qt::PlainText);
+    handle_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
+    auto* names = new QVBoxLayout;
+    names->setSpacing(0);
+    names->addWidget(name_);
+    names->addWidget(handle_);
+    v->addLayout(names);
 
     bio_ = new QLabel(this);
     bio_->setObjectName("memberCardBio");
@@ -384,7 +395,7 @@ void MemberCardView::setInfo(const Info& info) {
     expanded_ = false;
     info_ = info;
 
-    name_->setText(info_.username);
+    showNames();
     rebuildPills();
 
     setBio(info_.bio);
@@ -424,9 +435,22 @@ void MemberCardView::setAvatarOverride(const QPixmap& avatar, const QByteArray& 
     update();
 }
 
+void MemberCardView::showNames() {
+    name_->setText(info_.displayName.isEmpty() ? info_.username : info_.displayName);
+    handle_->setText(info_.username);
+    handle_->setVisible(!info_.displayName.isEmpty());
+}
+
+void MemberCardView::setDisplayName(const QString& displayName) {
+    info_.displayName = displayName;
+    showNames();
+    adjustSize();
+    update();
+}
+
 void MemberCardView::setUsername(const QString& username) {
     info_.username = username;
-    name_->setText(username);
+    showNames();
     adjustSize();
     update();
 }

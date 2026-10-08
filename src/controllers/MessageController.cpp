@@ -210,6 +210,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
         {"BIO_TOO_LONG",       "messageBox.bioTooLong.error"},
         {"STATUS_TOO_LONG",    "messageBox.statusTooLong.error"},
+        {"DISPLAY_NAME_TOO_LONG", "messageBox.displayNameTooLong.error"},
+        {"DISPLAY_NAME_TAKEN", "messageBox.displayNameTaken.error"},
+        {"DISPLAY_NAME_INVALID", "messageBox.displayNameInvalid.error"},
         {"BANNER_TOO_LARGE",   "messageBox.bannerTooLarge.error"},
         {"BANNER_INVALID",     "messageBox.bannerInvalid.error"},
         {"CANNOT_GRANT",       "messageBox.cannotGrant.error"},
@@ -667,6 +670,7 @@ void MessageController::emitResolvedUserList() {
     emit userListUpdated(resolved);
 
     QHash<quint64, QString> namesByUserId;
+    QHash<quint64, QString> displayNamesByUserId;
 
     QHash<quint64, QVector<quint64>> rolesByUserId;
 
@@ -678,6 +682,7 @@ void MessageController::emitResolvedUserList() {
             const quint64 id = u["userId"].toString().toULongLong();
             if (id != 0) {
                 namesByUserId.insert(id, u["username"].toString());
+                if (const QString shown = u["displayName"].toString(); !shown.isEmpty()) displayNamesByUserId.insert(id, shown);
                 QVector<quint64> held;
                 for (const QJsonValue& r : u["roles"].toArray()) {
                     const quint64 roleId = r.toString().toULongLong();
@@ -694,7 +699,7 @@ void MessageController::emitResolvedUserList() {
 
     // Must follow the picture cache: the avatar is resolved through whatever
     // name this map yields, so the new picture has to be in place first.
-    messageModel->setUserNames(namesByUserId);
+    messageModel->setUserNames(namesByUserId, displayNamesByUserId);
     messageModel->setUserRoles(rolesByUserId);
 
     // Refused until the password is set, and a hash asked for is not asked
@@ -809,8 +814,14 @@ void MessageController::handleTypingIndicator(const QJsonObject& obj) {
     QString channelId = obj["channelId"].toString();
     QString username  = obj["username"].toString();
     bool isTyping     = obj["isTyping"].toBool();
+
+    // Shown by the name they chose, when the roster knows them by their id.
+    const quint64 userId = obj["userId"].toString().toULongLong();
+    const QString shown = userId != 0 && !messageModel->usernameForUserId(userId).isEmpty()
+        ? messageModel->nameForUserId(userId) : username;
+
     if (!channelId.isEmpty() && !username.isEmpty())
-        emit typingStatusChanged(channelId, username, isTyping);
+        emit typingStatusChanged(channelId, username, shown, isTyping);
 }
 
 void MessageController::handleSystemMessage(const QJsonObject& obj) {

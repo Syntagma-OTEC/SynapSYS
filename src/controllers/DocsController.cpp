@@ -67,7 +67,8 @@ namespace {
     }
 
     QPushButton* linkButton(const QString& words, QWidget* parent) {
-        auto* b = new QPushButton(words, parent);
+        // Names in it are other people's: an '&' shows, and is no shortcut.
+        auto* b = new QPushButton(synapsys::ui::literalMnemonic(words), parent);
         b->setObjectName(QStringLiteral("sidePanelLink"));
         b->setCursor(Qt::PointingHandCursor);
         return b;
@@ -409,7 +410,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 QJsonDocument::fromJson(unseal(obj["content"].toString(), channel_).toUtf8()).object());
             DocsPageView::Content content;
             content.title = unseal(obj["title"].toString(), channel_);
-            content.meta = text("label.docsVersionMeta").arg(nameOf(info.editedBy), agoText(info.editedAtMs)).arg(info.version);
+            content.meta = text("label.docsVersionMeta").arg(nameOf(info.editedBy), agoText(info.editedAtMs), QString::number(info.version));
             content.body = words.body;
             content.media = words.media;
             history_->setVersion(info.version, content);
@@ -736,7 +737,7 @@ void DocsController::fillPanel() {
 }
 
 QString DocsController::metaLine(const docs::PageInfo& info) const {
-    QString line = text("label.docsLastEdited").arg(nameOf(info.editedBy), agoText(info.editedAtMs)).arg(info.version);
+    QString line = text("label.docsLastEdited").arg(nameOf(info.editedBy), agoText(info.editedAtMs), QString::number(info.version));
     if (info.lockedBy != 0 && info.lockedBy != static_cast<quint64>(session_->user().userId()))
         line += QStringLiteral(" · ") + text("label.docsLockedBy").arg(nameOf(info.lockedBy));
     return line;
@@ -948,7 +949,7 @@ void DocsController::offerPageLinks(const QPoint& globalPos) {
     QMenu menu(page_);
     for (const auto& [id, title] : placesForNewPage()) {
         const QString plain = pages_.value(id).title;
-        menu.addAction(title, this, [this, id, plain] {
+        menu.addAction(synapsys::ui::literalMnemonic(title), this, [this, id, plain] {
             page_->docsView()->editor()->insertText(text_::pageLinkText(id, plain));
         });
     }
@@ -972,7 +973,7 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
         menu.addSeparator();
         menu.addAction(text("menu.docsDelete"), this, [this, pageId, title = p.title] {
             const int inside = int(subtreeOf(pageId).size()) - 1;
-            const QString body = inside > 0 ? text("label.docsDeleteWithPages").arg(title).arg(inside)
+            const QString body = inside > 0 ? text("label.docsDeleteWithPages").arg(title, QString::number(inside))
                                             : text("label.docsDeleteBody").arg(title);
             synapsys::ui::askToConfirm(page_->window(), text("label.docsDeleteTitle"), body, [this, pageId] {
                 send(MAGIC_DOCS_DELETE, QJsonObject{ {"pageId", pageId} });

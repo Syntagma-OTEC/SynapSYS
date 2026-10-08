@@ -241,7 +241,7 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
                          avatarSize, avatarSize);
     }
 
-    const QString name = index.data(UiMessageModel::UsernameRole).toString();
+    const QString name = index.data(UiMessageModel::ShownNameRole).toString();
     return QRect(textX, baseline - boldMetrics.ascent(), boldMetrics.horizontalAdvance(name), boldMetrics.height());
 }
 
@@ -662,6 +662,13 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             return true;
         }
 
+        // The name it was written under says whose username that is: a display name is anyone's to pick.
+        if (authorNameRect(option.rect, index, option.font).contains(at)) {
+            const QString username = index.data(UiMessageModel::UsernameRole).toString();
+            QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(username), view);
+            return true;
+        }
+
         // An option of a poll that shows its voters says who chose it.
         if (const CardHit hit = cardHitAt(rowOption.rect, index, at); hit.kind == CardHit::Option) {
             const QJsonObject state = index.data(UiMessageModel::CardRole).toJsonObject()["state"].toObject();
@@ -676,7 +683,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
 
                 const int count = state["counts"].toArray().at(hit.option).toInt();
                 QString tip = names.join(QStringLiteral(", "));
-                if (count > names.size()) tip = tr("tooltip.votedMany").arg(tip).arg(count - names.size());
+                if (count > names.size()) tip = tr("tooltip.votedMany").arg(tip, QString::number(count - names.size()));
                 QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tip), view);
                 return true;
             }
@@ -702,7 +709,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
 
             const int shown = std::min<int>(3, names.size());
             const QString who = names.mid(0, shown).join(QStringLiteral(", "));
-            const QString tip = names.size() > shown ? tr("tooltip.reactedMany").arg(who).arg(names.size() - shown).arg(with)
+            const QString tip = names.size() > shown ? tr("tooltip.reactedMany").arg(who, QString::number(names.size() - shown), with)
                                                      : tr("tooltip.reactedFew").arg(who, with);
             QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tip), view);
             return true;
@@ -1636,6 +1643,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     }
 
     const QString username    = index.data(UiMessageModel::UsernameRole).toString();
+    const QString shownName   = index.data(UiMessageModel::ShownNameRole).toString();
     const QString timestamp   = index.data(UiMessageModel::TimestampRole).toString();
     const bool    isDeleted   = index.data(UiMessageModel::DeletedRole).toBool();
     const bool    isEdited    = index.data(UiMessageModel::EditedRole).toBool();
@@ -1753,9 +1761,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         // The author's highest coloured role colours the name.
         const QColor roleColour = index.data(UiMessageModel::AuthorColorRole).value<QColor>();
         painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
-        painter->drawText(textX, headerBaselineY, username);
+        painter->drawText(textX, headerBaselineY, shownName);
 
-        int tsX = textX + boldMetrics.horizontalAdvance(username) + usernameTimestampGap;
+        int tsX = textX + boldMetrics.horizontalAdvance(shownName) + usernameTimestampGap;
         painter->setFont(smallFont);
         painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
         painter->drawText(tsX, headerBaselineY, timestamp);
@@ -2550,6 +2558,7 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
 
     // Who wrote it, their role, and when.
     const QString username = index.data(UiMessageModel::UsernameRole).toString();
+    const QString shownName = index.data(UiMessageModel::ShownNameRole).toString();
     const QString picture = index.data(UiMessageModel::ProfilePictureRole).toString();
     if (!picture.isEmpty()) {
         const QPixmap avatar = AvatarCache::instance().get(username, picture, POST_AVATAR);
@@ -2563,7 +2572,7 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
 
     painter->setFont(bold);
     painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
-    painter->drawText(g.name, username);
+    painter->drawText(g.name, shownName);
 
     const QString role = index.data(UiMessageModel::AuthorRoleRole).toString();
     if (!role.isEmpty()) {
@@ -2571,7 +2580,7 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
         tagFont.setBold(true);
         const QFontMetrics tm(tagFont);
         const QFontMetrics bm(bold);
-        const QRect tag(g.name.x() + bm.horizontalAdvance(username) + 8, g.name.y() - bm.ascent() + (bm.height() - tm.height() - 2) / 2,
+        const QRect tag(g.name.x() + bm.horizontalAdvance(shownName) + 8, g.name.y() - bm.ascent() + (bm.height() - tm.height() - 2) / 2,
                         tm.horizontalAdvance(role) + 12, tm.height() + 2);
         QColor tagInk = roleColour.isValid() ? roleColour : colors.color(QStringLiteral("text-muted"));
         QColor tagFill = tagInk;

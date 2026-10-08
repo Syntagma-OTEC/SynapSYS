@@ -306,8 +306,13 @@ namespace synapsys::utils::MessageMarkup {
 
     /**
      * @brief Turns mention and channel tokens back into "@name" and "#name", for editing.
+     *
+     * For an edit, people are named by username: that is what is typed, and
+     * what the mention is made of again on the way out. A display name is
+     * anyone's text, and in the editor it would be read as Markdown.
+     *
      * @param body The body, without a reply header.
-     * @param nameForId Id lookup.
+     * @param nameForId Id lookup; a person it has no name for stays a token.
      * @param nameForChannel Channel name lookup; channel tokens are left alone without it.
      * @param nameForRole Role name lookup; role tokens are left alone without it.
      * @return The text as the user would have typed it.

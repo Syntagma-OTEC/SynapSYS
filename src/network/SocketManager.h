@@ -192,7 +192,7 @@ namespace synapsys::network {
         /**
          * @brief Sends a profile update.
          * @param userId The account being updated.
-         * @param username The new display name.
+         * @param username The new username.
          * @param currentHash The current password's credential; see credentialFor().
          * @param newHash The new password's credential, empty to keep it.
          * @param email The new email address.
@@ -201,6 +201,7 @@ namespace synapsys::network {
          * @param bannerBase64 The new banner, empty to keep the current one.
          * @param clearBanner true to remove the banner.
          * @param customStatus The new custom status, or nothing to leave it; empty clears it.
+         * @param displayName The new display name, or nothing to leave it; empty clears it.
          */
         void sendUpdateProfile(
             const QString& userId,
@@ -212,7 +213,8 @@ namespace synapsys::network {
             const std::optional<QString>& bio = std::nullopt,
             const QString& bannerBase64 = {},
             bool clearBanner = false,
-            const std::optional<QString>& customStatus = std::nullopt);
+            const std::optional<QString>& customStatus = std::nullopt,
+            const std::optional<QString>& displayName = std::nullopt);
 
         /**
          * @brief Whether the socket is open.

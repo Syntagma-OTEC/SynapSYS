@@ -55,7 +55,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     // right(), not width(): the row does not necessarily start at x = 0, and
     // subtracting an absolute x from a width collapses the rectangle when it does not.
     const int textW = std::max(0, rect.right() - 8 - textX);
-    const QString username = index.data(UsersTreeModel::UsernameRole).toString();
+    const QString shown = index.data(UsersTreeModel::ShownNameRole).toString();
     const QString custom = index.data(UsersTreeModel::CustomStatusRole).toString();
 
     QFont nameFont = option.font;
@@ -76,7 +76,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         ? option.palette.highlightedText().color()
         : roleColour.isValid() ? roleColour : option.palette.text().color());
     painter->drawText(QRect(textX, top, textW, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                      nfm.elidedText(username, Qt::ElideRight, textW));
+                      nfm.elidedText(shown, Qt::ElideRight, textW));
 
     if (!custom.isEmpty()) {
         QColor muted = option.palette.text().color();

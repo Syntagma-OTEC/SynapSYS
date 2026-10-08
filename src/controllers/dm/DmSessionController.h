@@ -317,6 +317,13 @@ private:
     QString usernameForUserId(const QString& userId) const;
 
     /**
+     * @brief What a user id is shown as, where only showing is asked.
+     * @param userId The user to name.
+     * @return Their display name, else as usernameForUserId().
+     */
+    QString shownNameForUserId(const QString& userId) const;
+
+    /**
      * @brief Pins a peer's DM identity, or asks before accepting a changed one.
      *
      * A server that substitutes a key signs the substitute perfectly well, so

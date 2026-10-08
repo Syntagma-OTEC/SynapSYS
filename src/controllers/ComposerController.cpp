@@ -216,6 +216,19 @@ void ComposerController::connectSignals() {
         return QPixmap();
     });
 
+    // A member is offered under the name they are shown by, as well as their username.
+    input_->setMentionLabelProvider([this](const QString& name) {
+        UsersTreeModel* users = uiController_->getUsersTreeModel();
+        for (int cat = 0; cat < users->rowCount(); ++cat) {
+            QStandardItem* category = users->item(cat);
+            for (int row = 0; row < category->rowCount(); ++row) {
+                QStandardItem* u = category->child(row);
+                if (u->data(UsersTreeModel::UsernameRole).toString() == name) return u->data(UsersTreeModel::DisplayNameRole).toString();
+            }
+        }
+        return QString();
+    });
+
     // The composer's height changes how much room the message list has, so
     // re-lay it out and keep the newest message in view.
     connect(input_, &DynQTextEdit::geometryAdjusted,
@@ -755,7 +768,7 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     input_->setAttachmentsEnabled(false);
     UiMessageModel* model = model_;
     input_->setPlainText(MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(raw)),
-        [model](quint64 id) { return model->nameForUserId(id); },
+        [model](quint64 id) { return model->usernameForUserId(id); },
         [model](quint64 id) { return model->nameForChannelId(id); },
         [model](quint64 id) { return model->nameForRoleId(id); }));
     input_->showCustomEmoji();
@@ -801,7 +814,7 @@ void ComposerController::beginReply(const QModelIndex& index) {
     // Offered where it means something: in a channel, and not on your own message.
     const bool offerMention = inChannel() && replyingToAuthor_ != 0
         && replyingToAuthor_ != static_cast<quint64>(session_->user().userId());
-    input_->setReplyIndicator(index.data(UiMessageModel::UsernameRole).toString(), offerMention);
+    input_->setReplyIndicator(index.data(UiMessageModel::ShownNameRole).toString(), offerMention);
     input_->setFocus();
 }
 

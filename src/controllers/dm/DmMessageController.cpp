@@ -80,6 +80,13 @@ QString DmMessageController::usernameForUserId(const QString& userId) const {
     return userId;
 }
 
+QString DmMessageController::shownNameForUserId(const QString& userId) const {
+    // For what is only shown: lists, the bar above a conversation, its events.
+    // Questions about who someone is name them by username, which nobody else can wear.
+    const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
+    return shown.isEmpty() ? usernameForUserId(userId) : shown;
+}
+
 QString DmMessageController::previewOf(const QString& plaintext) const {
     return MessageDocument::plainExcerpt(plaintext, [this](quint64 id) {
         return uiController_->getMessageModel()->nameForUserId(id);
@@ -148,7 +155,7 @@ Message DmMessageController::divider(const QString& text, const QDateTime& when)
 void DmMessageController::recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target) {
     const QDateTime now = QDateTime::currentDateTime();
     const QString ownUserId = QString::number(session_->user().userId());
-    const QString text = eventText(event, byMe, usernameForUserId(peerUserId));
+    const QString text = eventText(event, byMe, shownNameForUserId(peerUserId));
 
     // A notice of a pin leads to what was pinned.
     auto shown = [&] {
@@ -439,7 +446,7 @@ void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind k
     assign(s, state);
     DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), s);
 
-    const QString peerName = usernameForUserId(fromUserId);
+    const QString peerName = shownNameForUserId(fromUserId);
     if (step.event == Event::RequestedOn || step.event == Event::RequestedOff || step.event == Event::Exported)
         emit lastMessagePreviewChanged(fromUserId, eventText(step.event, false, peerName),
                                        fromUserId != session_->currentDmPeerId());

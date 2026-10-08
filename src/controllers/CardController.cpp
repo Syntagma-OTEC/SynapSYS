@@ -121,8 +121,12 @@ void CardController::connectSignals() {
             }
 
             const QDateTime at = QDateTime::fromString(r["at"].toString(), Qt::ISODateWithMs);
-            const QString name = names->nameForUserId(r["userId"].toString().toULongLong());
-            rows.append({ name, names->avatarForName(name), DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
+            const quint64 userId = r["userId"].toString().toULongLong();
+            const QString name = names->nameForUserId(userId);
+
+            // Pictures are found by username: a display name is anyone's to choose.
+            rows.append({ name, names->avatarForName(names->usernameForUserId(userId)),
+                          DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
         }
 
         answersShown_ += static_cast<int>(responses.size());

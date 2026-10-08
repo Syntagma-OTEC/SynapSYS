@@ -384,6 +384,7 @@ void UiController::showOwnCard(const QRect& anchor) {
     MemberCard::Info info;
     info.userId       = static_cast<quint64>(me.userId());
     info.username     = me.username();
+    info.displayName  = me.displayName();
     info.avatarBase64 = me.profilePicture();
     info.bannerHash   = me.bannerHash();
     info.bio          = me.bio();
@@ -541,6 +542,7 @@ MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
     MemberCard::Info info;
     info.userId       = index.data(UsersTreeModel::UserIdRole).toULongLong();
     info.username     = index.data(UsersTreeModel::UsernameRole).toString();
+    info.displayName  = index.data(UsersTreeModel::DisplayNameRole).toString();
     info.avatarBase64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
     info.bannerHash   = index.data(UsersTreeModel::BannerHashRole).toString();
     info.bio          = index.data(UsersTreeModel::BioRole).toString();

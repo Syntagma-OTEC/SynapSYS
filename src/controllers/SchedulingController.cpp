@@ -56,7 +56,8 @@ namespace {
         const QStringList first = names.mid(0, shown);
         const int more = total - int(first.size());
         if (more <= 0) return first.join(QStringLiteral(", "));
-        return text("label.schedulingNamesMore").arg(first.join(QStringLiteral(", "))).arg(more);
+        // One call to arg(): a name with "%2" in it stays a name.
+        return text("label.schedulingNamesMore").arg(first.join(QStringLiteral(", ")), QString::number(more));
     }
 }
 

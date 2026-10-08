@@ -1,4 +1,5 @@
 #include "EmojiRail.h"
+#include "src/ui/PlainText.h"
 #include "src/theme/ThemeColors.h"
 
 #include <QHelpEvent>
@@ -153,7 +154,8 @@ bool EmojiRail::event(QEvent* event) {
     if (event->type() == QEvent::ToolTip) {
         auto* help = static_cast<QHelpEvent*>(event);
         const int at = entryAt(help->pos());
-        if (at >= 0) QToolTip::showText(help->globalPos(), entries_.at(at).tip, this, entryRect(at));
+        // A server's name and its emoji's are anyone's text: never read as markup.
+        if (at >= 0) QToolTip::showText(help->globalPos(), synapsys::ui::plainToolTip(entries_.at(at).tip), this, entryRect(at));
         else QToolTip::hideText();
         return true;
     }

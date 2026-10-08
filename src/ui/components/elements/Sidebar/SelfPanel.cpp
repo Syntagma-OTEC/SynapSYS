@@ -54,6 +54,7 @@ void SelfPanel::resizeEvent(QResizeEvent* event) {
 
 void SelfPanel::setUser(const synapsys::model::User& user) {
     name_ = user.username();
+    shown_ = user.shownName();
     avatar_ = user.profilePicture();
     status_ = user.customStatus();
 
@@ -115,7 +116,7 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
     p.setFont(nameFont);
     p.setPen(text);
     p.drawText(QRect(textX, top, textW, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-               nfm.elidedText(name_, Qt::ElideRight, textW));
+               nfm.elidedText(shown_, Qt::ElideRight, textW));
 
     QColor muted = text;
     muted.setAlphaF(0.62);
