@@ -1694,6 +1694,96 @@ private slots:
         QCOMPARE(server_.mongoCount("threads", QStringLiteral("{channelId: NumberLong('%1')}").arg(trunk)), 0);
     }
 
+    void threadCountsFollowDeletesAndMoves() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(400); owner.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Counted"}, {"client_id", "temp-ct"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "tally"}, {"client_id", "temp-ty"}, {"category_id", "temp-ct"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "aside"}, {"client_id", "temp-as"}, {"category_id", "temp-ct"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-ct").toString(), tally = ids.value("temp-ty").toString(),
+                      aside = ids.value("temp-as").toString();
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t tallyKey = keyIn(tree, tally), asideKey = keyIn(tree, aside);
+        QVERIFY(tallyKey != 0 && asideKey != 0);
+        owner.collect(400); owner.forget();
+
+        owner.send(MAGIC_THREAD_CREATE, { {"channelId", tally}, {"name", "counted"} });
+        QVERIFY(owner.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        const QString tid = f.payload.value("thread").toObject().value("id").toString();
+
+        // Said in a channel, as its id comes back to whoever said it.
+        auto say = [&](const QString& channel, uint32_t key, const char* text) {
+            owner.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(text))}, {"channelId", channel} });
+            QElapsedTimer clock;
+            clock.start();
+            Frame said;
+            while (clock.elapsed() < 8000 && owner.await(MAGIC_CHAT_MESSAGE, &said)) {
+                const QJsonObject m = said.payload.value("message").toObject();
+                if (m.value("channelId").toString() == channel) return m.value("id").toString();
+            }
+            return QString();
+        };
+
+        // The count the thread is listed with, once what was asked before has settled.
+        auto count = [&] {
+            owner.collect(400); owner.forget();
+            owner.send(MAGIC_THREAD_LIST, { {"channelId", tally}, {"ids", QJsonArray{ tid }} });
+            Frame listed;
+            if (!owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed)) return -1;
+            const QJsonArray threads = listed.payload.value("threads").toArray();
+            return threads.size() == 1 ? Thread::fromJson(threads.at(0).toObject()).messageCount : -1;
+        };
+
+        auto move = [&](const QString& messageId, const QString& target) {
+            owner.collect(300); owner.forget();
+            owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", target}, {"items", QJsonArray{
+                QJsonObject{ {"messageId", messageId}, {"content", QStringLiteral("x")} } }} });
+            Frame moved;
+            return owner.await(MAGIC_MSG_BULK_MOVE_BROADCAST, &moved);
+        };
+
+        const QString one = say(tid, tallyKey, "one"), two = say(tid, tallyKey, "two"), three = say(tid, tallyKey, "three");
+        QVERIFY(!one.isEmpty() && !two.isEmpty() && !three.isEmpty());
+        QCOMPARE(count(), 3);
+
+        // Deleted once, counted once, however often it is asked for.
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", one}, {"channelId", tid} });
+        QCOMPARE(count(), 2);
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", one}, {"channelId", tid} });
+        QCOMPARE(count(), 2);
+
+        // Moved out, one fewer; moved in, one more.
+        QVERIFY2(move(two, aside), "a message could not be moved out of its thread");
+        QCOMPARE(count(), 1);
+
+        const QString outside = say(aside, asideKey, "from outside");
+        QVERIFY(!outside.isEmpty());
+        QVERIFY2(move(outside, tid), "a message could not be moved into a thread");
+        QCOMPARE(count(), 2);
+
+        // Kept on the thread itself, which is what a listing reads.
+        QCOMPARE(server_.mongoCount("threads", QStringLiteral("{_id: NumberLong('%1'), messageCount: 2}").arg(tid)), 1);
+
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+    }
+
     void pollsAndFormsAreCountedCheckedAndKeptToTheirReaders() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
@@ -5691,6 +5781,49 @@ private slots:
         QCOMPARE(f.payload.value("timestamp").toString(), timestamp);
     }
 
+    void dmReachesEverySessionOfItsRecipient() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b1, b2;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b1, userB_, passB_, &ignored));
+        QVERIFY(login(b2, userB_, passB_, &ignored));
+        for (ProtocolClient* c : { &a, &b1, &b2 }) { c->collect(500); c->forget(); }
+
+        // A request, which is held for nobody, and a message.
+        a.send(MAGIC_DM_REQUEST, {
+            {"toUserId", idB_},
+            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"spkKeyId", QStringLiteral("42")},
+            {"ephemeral", false}
+        });
+        Frame f;
+        QVERIFY2(b1.await(MAGIC_DM_REQUEST, &f), "the request missed the first session");
+        QVERIFY2(b2.await(MAGIC_DM_REQUEST, &f), "the request missed the second session");
+
+        b1.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_} });
+        QVERIFY(a.await(MAGIC_DM_REQUEST_ACCEPT, &f));
+        for (ProtocolClient* c : { &a, &b1, &b2 }) { c->collect(300); c->forget(); }
+
+        a.send(MAGIC_DM_MESSAGE_SEND, {
+            {"toUserId", idB_},
+            {"ciphertext", QStringLiteral("bm90IHJlYWxseSBlbmNyeXB0ZWQ=")},
+            {"nonce", randomB64Key(24)},
+            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
+            {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"prevChain", QStringLiteral("0")},
+            {"msgNum", QStringLiteral("1")}
+        });
+        QVERIFY2(b1.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the message missed the first session");
+        QVERIFY2(b2.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the message missed the second session");
+
+        // Once each.
+        int copies = 0;
+        for (const Frame& fr : b2.collect(700)) copies += fr.magic == MAGIC_DM_MESSAGE_RECEIVE;
+        QCOMPARE(copies, 0);
+    }
+
     void dmMessageWithoutARatchetHeaderIsDropped() {
         REQUIRE_SERVER();
 
@@ -7735,6 +7868,163 @@ private slots:
         Frame f;
         QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_MANY_ATTEMPTS"));
+    }
+
+    // --- MAGIC_LOGIN_RESUME: back in without the password, once per token ---
+
+    /** @brief A loopback address of its own, so refusals spend a budget nothing else uses. */
+    static QHostAddress resumeAddress() { return QHostAddress(QStringLiteral("127.0.0.77")); }
+
+    /** @brief Opens a connection and resumes with @p token; the answer goes to @p out. */
+    bool resume(ProtocolClient& client, const QJsonValue& token, Frame* out) {
+        client.setSourceAddress(resumeAddress());
+        QString error;
+        if (!client.open(server_.port(), &error)) return false;
+        client.send(MAGIC_LOGIN_RESUME, { {"token", token} });
+        return client.await(MAGIC_LOGIN_RESPONSE, out);
+    }
+
+    /** @return The resume token a login that asks for one is handed, or an empty string. */
+    QString loginForToken(ProtocolClient& client, const QString& name, const QString& pass) {
+        client.setSourceAddress(resumeAddress());
+        QString error;
+        if (!client.open(server_.port(), &error)) return {};
+        client.send(MAGIC_LOGIN, { {"username", name}, {"password", pass}, {"resume", true} });
+        Frame f;
+        if (!client.await(MAGIC_LOGIN_RESPONSE, &f) || f.status != 0) return {};
+        return f.payload.value("resumeToken").toString();
+    }
+
+    void aResumeTokenLogsBackInOnceAndHandsOutTheNext() {
+        REQUIRE_SERVER();
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("resume"), &name, &pass, &id));
+
+        // Only to a login that asks.
+        ProtocolClient plain;
+        Frame f;
+        QVERIFY(login(plain, name, pass, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(!f.payload.contains("resumeToken"));
+        plain.close();
+
+        ProtocolClient first;
+        const QString t0 = loginForToken(first, name, pass);
+        QVERIFY2(synapsys::auth::isResumeToken(t0), qPrintable(t0));
+        first.close();
+
+        // The server keeps the chain and a digest of the secret, never the secret.
+        auto rows = server_.query(QStringLiteral("SELECT chain_id, current_hash FROM resume_chains WHERE user_id = %1").arg(id));
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().at(0).toString(), t0.left(32));
+        QVERIFY(rows.first().at(1).toString() != t0.mid(32));
+
+        // Back in as the account, without the password, and handed the next one.
+        ProtocolClient second;
+        QVERIFY(resume(second, t0, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("userId").toString(), id);
+        QVERIFY(f.payload.value("channels").isArray());
+        const QString t1 = f.payload.value("resumeToken").toString();
+        QVERIFY(synapsys::auth::isResumeToken(t1));
+        QVERIFY(t1 != t0);
+        QCOMPARE(t1.left(32), t0.left(32));
+        second.close();
+
+        // An answer lost on the way costs nothing: the token before it still works.
+        ProtocolClient third;
+        QVERIFY(resume(third, t0, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString t2 = f.payload.value("resumeToken").toString();
+        QVERIFY(synapsys::auth::isResumeToken(t2) && t2 != t1);
+        third.close();
+
+        // Once the newest is used, every one before it is used up. A session
+        // it opened stays, until one of those is used again.
+        ProtocolClient fourth;
+        QVERIFY(resume(fourth, t2, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString t3 = f.payload.value("resumeToken").toString();
+        QVERIFY(synapsys::auth::isResumeToken(t3));
+        fourth.collect(300); fourth.forget();
+
+        ProtocolClient copy;
+        QVERIFY(resume(copy, t0, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+
+        // Used again, a token ends its chain and what the chain opened.
+        Frame told;
+        QVERIFY2(fourth.await(MAGIC_ERROR, &told), "a session of the ended chain was not told");
+        QCOMPARE(told.payload.value("error").toString(), QStringLiteral("SESSION_REVOKED"));
+        QVERIFY(fourth.awaitDisconnect());
+
+        ProtocolClient late;
+        QVERIFY(resume(late, t3, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+        QCOMPARE(server_.query(QStringLiteral("SELECT chain_id FROM resume_chains WHERE user_id = %1").arg(id)).size(), 0);
+
+        // The password still works, and starts a chain of its own.
+        ProtocolClient again;
+        QVERIFY(synapsys::auth::isResumeToken(loginForToken(again, name, pass)));
+    }
+
+    void aResumeTokenIsTakenOnlyAsOne() {
+        REQUIRE_SERVER();
+
+        Frame f;
+        QByteArray random(48, Qt::Uninitialized);
+        randombytes_buf(random.data(), static_cast<size_t>(random.size()));
+
+        // Not shaped like one, or shaped like one the server never handed out.
+        for (const QJsonValue& token : { QJsonValue(QStringLiteral("abc")), QJsonValue(12),
+                                         QJsonValue(QString::fromLatin1(random.toHex()).toUpper()),
+                                         QJsonValue(QString::fromLatin1(random.toHex())) }) {
+            ProtocolClient c;
+            QVERIFY(resume(c, token, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+            QVERIFY(!f.payload.contains("user"));
+        }
+
+        // One identity per connection.
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("resonce"), &name, &pass, &id));
+        ProtocolClient c;
+        const QString token = loginForToken(c, name, pass);
+        QVERIFY(synapsys::auth::isResumeToken(token));
+        c.send(MAGIC_LOGIN_RESUME, { {"token", token} });
+        QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALREADY_LOGGED_IN"));
+    }
+
+    void aNewPasswordEndsEveryOtherDevicesTokens() {
+        REQUIRE_SERVER();
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("resgone"), &name, &pass, &id));
+
+        ProtocolClient here, there;
+        const QString mine = loginForToken(here, name, pass);
+        const QString theirs = loginForToken(there, name, pass);
+        QVERIFY(synapsys::auth::isResumeToken(mine) && synapsys::auth::isResumeToken(theirs));
+        there.close();
+        here.collect(300); here.forget();
+
+        here.send(MAGIC_UPDATE, { {"current", pass}, {"new", sha256Hex(name + QStringLiteral(" new password"))} });
+        Frame f;
+        QVERIFY(here.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        // The device that changed it goes on; every other one is asked for the new password.
+        ProtocolClient elsewhere;
+        QVERIFY(resume(elsewhere, theirs, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+
+        here.close();
+        ProtocolClient back;
+        QVERIFY(resume(back, mine, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("userId").toString(), id);
     }
 
     void dmKeyMaterialOfTheWrongShapeIsNotKept() {

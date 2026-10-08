@@ -172,7 +172,9 @@ private slots:
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
 
         const QString expected = synapsys::auth::loginCredential(password_, storedSalt(), socket_->currentServerIdentityKey());
-        QCOMPARE(socket_->sessionCredential(), expected);
+        // Not held for the session: it logs back in with the token it was handed.
+        QVERIFY(socket_->sessionCredential().isEmpty());
+        QVERIFY(synapsys::auth::isResumeToken(socket_->sessionResumeToken()));
         // The session can derive it again for the checks it makes on the password.
         QCOMPARE(socket_->credentialFor(password_), expected);
         // Not trimmed anywhere: the same password without its spaces is another.
@@ -184,15 +186,39 @@ private slots:
     void aRememberedCredentialLogsInWithoutThePassword() {
         REQUIRE_SERVER();
 
+        // As remembered before resume tokens: the credential, which is
+        // traded for a token at the first login.
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        const QString credential = socket_->sessionCredential();
+        const QString credential = socket_->credentialFor(password_);
+        QVERIFY(!credential.isEmpty());
 
         QSignalSpy ok(messages_, &MessageController::loginSuccessful);
         socket_->connectWithCredential(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
                                        name_, credential);
         QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty(), 15000);
-        QCOMPARE(socket_->sessionCredential(), credential);
+        QVERIFY(socket_->sessionCredential().isEmpty());
+        QVERIFY(synapsys::auth::isResumeToken(socket_->sessionResumeToken()));
+    }
+
+    void aRememberedTokenLogsInWithoutThePasswordAndMovesOn() {
+        REQUIRE_SERVER();
+
+        QString why;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        const QString token = socket_->sessionResumeToken();
+        QVERIFY(synapsys::auth::isResumeToken(token));
+
+        QSignalSpy ok(messages_, &MessageController::loginSuccessful);
+        socket_->connectWithResumeToken(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                        name_, token);
+        QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty(), 15000);
+
+        // Handed the next one, which is what is kept from now on.
+        const QString next = socket_->sessionResumeToken();
+        QVERIFY(synapsys::auth::isResumeToken(next));
+        QVERIFY(next != token);
+        QVERIFY(socket_->sessionCredential().isEmpty());
     }
 
     void freshCodesReplaceTheOldOnes() {

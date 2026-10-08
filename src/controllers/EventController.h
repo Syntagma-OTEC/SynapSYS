@@ -263,6 +263,9 @@ namespace synapsys::controller {
         /** @brief Returns to the auth interface once the retries run out. */
         void onReconnectAbandoned();
 
+        /** @brief Says why, once the server would not take the session back. */
+        void onReconnectRefused();
+
 
     private:
         /**

@@ -187,14 +187,28 @@ private:
     QMainWindow*            mainWindow_;
 
     /**
-     * @brief Saves credentials for auto-login.
+     * @brief Saves what logs in again for auto-login.
+     *
+     * The resume token where the server hands them out, and the credential
+     * only where it does not.
+     *
      * @param serverId The server they belong to.
      * @param username The account name.
-     * @param credential The login credential, bound to that server.
+     * @param resumeToken The token the login handed out, or empty.
+     * @param credential The login credential, bound to that server, for a server without tokens.
      * @param storageSecret The local vault secret derived from the password.
      */
     void persistRememberedCredentials(const QString& serverId, const QString& username,
-                                      const QString& credential, const QString& storageSecret);
+                                      const QString& resumeToken, const QString& credential,
+                                      const QString& storageSecret);
+
+    /**
+     * @brief Saves the token a login that was not asked for handed out, a retry's.
+     *
+     * Each login hands out the next token and the one before it stops
+     * working once that one is used, so a remembered login keeps up.
+     */
+    void refreshRememberedToken();
 
     /**
      * @brief The saved server selected on the login page, or a warning.
@@ -219,6 +233,9 @@ private:
 
     /** @brief Whether the user ticked "remember me" on the pending login. */
     bool pendingRememberFlag_ = false;
+
+    /** @brief Whether the session that is up is a remembered one, whose newest token is saved. */
+    bool rememberedSession_ = false;
 
     /** @brief Account name of the pending login, saved if it succeeds. */
     QString pendingRememberUsername_;

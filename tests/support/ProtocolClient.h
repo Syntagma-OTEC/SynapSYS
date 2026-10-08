@@ -65,8 +65,21 @@ namespace synapsys::test {
             return false;
         }
 
+        /**
+         * @brief Connects from @p address instead of the default loopback one.
+         *
+         * Any of 127.0.0.0/8 reaches the server, which keeps its per-address
+         * budgets apart for each: a case that spends one does not spend the
+         * suite's.
+         */
+        void setSourceAddress(const QHostAddress& address) { source_ = address; }
+
     private:
         bool tryOpen(quint16 port, QString* error) {
+            if (!source_.isNull() && !socket_.bind(source_)) {
+                *error = QStringLiteral("bind failed: %1").arg(socket_.errorString());
+                return false;
+            }
             socket_.connectToHost(QHostAddress::LocalHost, port);
             if (!socket_.waitForConnected(5000)) {
                 *error = QStringLiteral("connect failed: %1").arg(socket_.errorString());
@@ -337,6 +350,7 @@ namespace synapsys::test {
         }
 
         QTcpSocket socket_;
+        QHostAddress source_;
         network::SecureLayer layer_;
         QByteArray nonce_;
         QByteArray serverPub_;

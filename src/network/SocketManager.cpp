@@ -105,8 +105,11 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
     connect(messageController, &MessageController::updateSuccessful, this, [this](const User&) {
         if (pendingNewCredential_.isEmpty()) return;
 
+        // Not kept where a retry resumes instead: the session's chain of
+        // resume tokens outlasts its own password change.
         wipe(sessionPasswordHash_);
-        sessionPasswordHash_ = pendingNewCredential_;
+        if (sessionResumeToken_.isEmpty()) sessionPasswordHash_ = pendingNewCredential_;
+        else wipe(pendingNewCredential_);
         pendingNewCredential_.clear();
     });
     connect(messageController, &MessageController::updateFailed, this,
@@ -118,7 +121,9 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
             // local errors raised while a retry is in flight.
             if (reasonCode == QLatin1String("KICKED_BY_ADMIN") ||
                 reasonCode == QLatin1String("BANNED_BY_ADMIN") ||
-                reasonCode == QLatin1String("ACCOUNT_DELETED")) {
+                reasonCode == QLatin1String("ACCOUNT_DELETED") ||
+                reasonCode == QLatin1String("PASSWORD_CHANGED") ||
+                reasonCode == QLatin1String("SESSION_REVOKED")) {
                 disarmReconnect();
             }
         }
@@ -143,13 +148,20 @@ void SocketManager::connectWithCredential(const QString& serverId, const QString
     beginConnection(serverId, host, port, PostHandshakeAction::Login, username, QString(), credential, QString());
 }
 
+void SocketManager::connectWithResumeToken(const QString& serverId, const QString& host, quint16 port,
+                                           const QString& username, const QString& token) {
+    disarmReconnect();
+    beginConnection(serverId, host, port, PostHandshakeAction::Login, username, QString(), QString(), QString(), token);
+}
+
 void SocketManager::beginConnection(
     const QString& serverId, const QString& host, quint16 port,
     PostHandshakeAction action,
     const QString& username,
     const QString& password,
     const QString& credential,
-    const QString& inviteCode
+    const QString& inviteCode,
+    const QString& resumeToken
 ) {
     teardownSocket();
 
@@ -189,6 +201,7 @@ void SocketManager::beginConnection(
     wipe(pendingCredential_);
     pendingPassword_    = password;
     pendingCredential_  = credential;
+    pendingResumeToken_ = resumeToken;
     pendingLoginSalt_.clear();
 
     connect(socket, &QTcpSocket::connected, this, [this]() {
@@ -348,13 +361,31 @@ void SocketManager::beginConnection(
                 }
 
                 if (req.header.magic == MAGIC_LOGIN_RESPONSE) {
+                    const QJsonObject login = QJsonDocument::fromJson(plain).object();
+                    const bool success = login.value("status").toString() == QLatin1String("success");
+                    lastLoginRefusalPasses_ = !success && refusalPasses(login.value("error").toString());
+
+                    // A retry the server refused is this class's to deal with:
+                    // the user is in the middle of a session, not at the login form.
+                    if (!success && reconnecting_) {
+                        onReconnectLoginFailed(login.value("error").toString());
+                        return;
+                    }
+
                     // The salt the session derives its credential with, for
                     // the password checks made later. A remembered login or a
                     // retry never asked for it.
-                    const QJsonObject login = QJsonDocument::fromJson(plain).object();
                     const QString salt = login.value("loginSalt").toString();
-                    if (login.value("status").toString() == QLatin1String("success") && synapsys::auth::isLoginSalt(salt))
+                    if (success && synapsys::auth::isLoginSalt(salt))
                         pendingLoginSalt_ = salt.toLower();
+
+                    // What the next login resumes with. Anything not shaped
+                    // like a token is not kept, and the login goes on without.
+                    const QString token = login.value("resumeToken").toString();
+                    if (success && synapsys::auth::isResumeToken(token)) {
+                        wipe(issuedResumeToken_);
+                        issuedResumeToken_ = token;
+                    }
                 }
 
                 if (req.header.magic == MAGIC_RECOVERY_CHALLENGE) {
@@ -558,7 +589,13 @@ void SocketManager::finishHandshake() {
     switch (pendingAction) {
         case PostHandshakeAction::Login:
             if (pendingUsername.isEmpty()) break;
-            if (!pendingCredential_.isEmpty()) {
+            if (!pendingResumeToken_.isEmpty()) {
+                // Remembered, or a retry, on a server that hands out tokens:
+                // no password and no credential, and nothing to derive.
+                sendSecureRequest(MAGIC_LOGIN_RESUME,
+                                  QJsonDocument(QJsonObject{{"token", pendingResumeToken_}}).toJson(QJsonDocument::Compact));
+                wipe(pendingResumeToken_);
+            } else if (!pendingCredential_.isEmpty()) {
                 // Remembered, or a retry: derived before, for this server.
                 sendLogin(pendingUsername, pendingCredential_);
             } else if (!pendingPassword_.isEmpty()) {
@@ -656,6 +693,8 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
     }
 
     login["password"] = pendingCredential_;
+    // A token to log back in with, instead of keeping the credential for it.
+    login["resume"] = true;
     wipe(pendingPassword_);
     sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
 }
@@ -668,6 +707,8 @@ void SocketManager::wipePendingBackupCodes() {
 void SocketManager::wipePendingSecrets() {
     wipe(pendingPassword_);
     wipe(pendingCredential_);
+    wipe(pendingResumeToken_);
+    wipe(issuedResumeToken_);
     wipe(pendingNewCredential_);
     wipe(pendingBackupCode);
     wipe(pendingBackupNewPassword);
@@ -693,6 +734,15 @@ void SocketManager::onLoginSucceeded() {
         wipe(sessionPasswordHash_);
         sessionPasswordHash_ = pendingCredential_;
         pendingCredential_.clear();
+    }
+
+    // A retry resumes with the token the login handed out, so the credential,
+    // a password equivalent, is not held for it.
+    if (!issuedResumeToken_.isEmpty()) {
+        wipe(sessionResumeToken_);
+        sessionResumeToken_ = issuedResumeToken_;
+        issuedResumeToken_.clear();
+        wipe(sessionPasswordHash_);
     }
 
     if (!pendingLoginSalt_.isEmpty()) sessionLoginSalt_ = pendingLoginSalt_;
@@ -759,7 +809,31 @@ void SocketManager::attemptReconnect() {
     if (!reconnectArmed_) return;
     beginConnection(currentServerId, currentHost, currentPort,
                     PostHandshakeAction::Login,
-                    sessionUsername_, QString(), sessionPasswordHash_, QString());
+                    sessionUsername_, QString(), sessionPasswordHash_, QString(), sessionResumeToken_);
+}
+
+bool SocketManager::refusalPasses(const QString& error) {
+    // A busy server, an address that waits, or an old connection still
+    // counted among the account's sessions.
+    return error == QLatin1String("SERVER_BUSY") || error == QLatin1String("TOO_MANY_ATTEMPTS")
+        || error == QLatin1String("TOO_MANY_SESSIONS");
+}
+
+void SocketManager::onReconnectLoginFailed(const QString& error) {
+    if (refusalPasses(error)) {
+        rxBuffer.clear();
+        socket->abort();
+        return;
+    }
+
+    // Anything else: the session cannot be had back without the password.
+    disarmReconnect();
+    teardownSocket();
+    messageController->processMessage(
+        QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
+        MAGIC_LOGOUT
+    );
+    emit reconnectRefused();
 }
 
 void SocketManager::disarmReconnect() {
@@ -771,6 +845,7 @@ void SocketManager::disarmReconnect() {
     // Wiped rather than cleared: the credential is password-equivalent on
     // this server, and clear() leaves the old buffer readable.
     wipe(sessionPasswordHash_);
+    wipe(sessionResumeToken_);
     sessionUsername_.clear();
     sessionLoginSalt_.clear();
     wipePendingSecrets();
@@ -874,6 +949,7 @@ void SocketManager::sendLogin(const QString& username, const QString& credential
     QJsonObject obj;
     obj["username"] = username;
     obj["password"] = credential;
+    obj["resume"]   = true;
     sendSecureRequest(MAGIC_LOGIN, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

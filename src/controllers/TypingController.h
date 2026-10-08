@@ -87,6 +87,12 @@ namespace synapsys::controller {
         /** @brief True while this user's typing state is broadcast as active. */
         bool amTyping_ = false;
 
+        /** @brief The channel the active broadcast is about: the stop goes there, wherever the user is now. */
+        QString typingChannel_;
+
+        /** @brief Ends the active broadcast, if any, in the channel it began in. */
+        void stopTyping();
+
         /** @brief Sends the stop broadcast once typing pauses. */
         QTimer* typingIdleTimer_ = nullptr;
 

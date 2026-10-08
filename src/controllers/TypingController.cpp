@@ -29,6 +29,18 @@ TypingController::TypingController(
 void TypingController::connectSignals() {
     connect(ui_->inputMessage, &QTextEdit::textChanged, this, &TypingController::onInputTextChanged);
     connect(messageController_, &MessageController::typingStatusChanged, this, &TypingController::onTypingStatusChanged);
+
+    // Leaving a channel ends typing in it at once, not when the idle timer would have.
+    connect(session_, &session::ClientSession::currentChannelChanged, this, &TypingController::stopTyping);
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, &TypingController::stopTyping);
+}
+
+void TypingController::stopTyping() {
+    if (typingIdleTimer_) typingIdleTimer_->stop();
+    if (!amTyping_) return;
+
+    amTyping_ = false;
+    socketManager_->sendTypingStatus(typingChannel_, false);
 }
 
 void TypingController::onInputTextChanged() {
@@ -40,28 +52,23 @@ void TypingController::onInputTextChanged() {
     const bool empty = ui_->inputMessage->toPlainText().trimmed().isEmpty();
 
     if (empty) {
-        if (amTyping_) {
-            amTyping_ = false;
-            socketManager_->sendTypingStatus(channelIdStr, false);
-        }
-        if (typingIdleTimer_) typingIdleTimer_->stop();
+        stopTyping();
         return;
     }
 
+    // Typing that began elsewhere ends there before it starts here.
+    if (amTyping_ && typingChannel_ != channelIdStr) stopTyping();
+
     if (!amTyping_) {
-        amTyping_ =  true;
+        amTyping_ = true;
+        typingChannel_ = channelIdStr;
         socketManager_->sendTypingStatus(channelIdStr, true);
     }
 
     if (!typingIdleTimer_) {
         typingIdleTimer_ = new QTimer(this);
         typingIdleTimer_->setSingleShot(true);
-        connect(typingIdleTimer_, &QTimer::timeout, this, [this]() {
-            if (amTyping_ && session_->currentChannelId() != 0) {
-                amTyping_ = false;
-                socketManager_->sendTypingStatus(QString::number(session_->currentChannelId()), false);
-            }
-        });
+        connect(typingIdleTimer_, &QTimer::timeout, this, &TypingController::stopTyping);
     }
 
     typingIdleTimer_->start(3000); // stop broadcasting "typing" after 3s of no keystrokes

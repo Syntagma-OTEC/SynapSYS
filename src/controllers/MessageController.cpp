@@ -200,6 +200,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CONTENT_INVALID",    "messageBox.contentInvalid.error"},
         {"ATTACHMENT_INVALID", "messageBox.attachmentInvalid.error"},
         {"PASSWORD_CHANGED",   "messageBox.passwordChanged.error"},
+        {"RESUME_REFUSED",     "messageBox.resumeRefused.error"},
+        {"SESSION_REVOKED",    "messageBox.sessionRevoked.error"},
         {"FORBIDDEN",          "messageBox.forbidden.error"},
         {"NO_DM_SESSION",      "messageBox.noDmSession.error"},
         {"PASSWORD_CHANGE_REQUIRED", "messageBox.passwordChangeRequired.error"},

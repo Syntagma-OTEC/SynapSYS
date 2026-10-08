@@ -97,6 +97,8 @@ void EventController::connectSignals() {
             this, &EventController::onReconnecting);
     connect(socketManager, &SocketManager::reconnectAbandoned,
             this, &EventController::onReconnectAbandoned);
+    connect(socketManager, &SocketManager::reconnectRefused,
+            this, &EventController::onReconnectRefused);
     connect(messageController, &MessageController::systemMessageReceived,
             this, &EventController::onSystemMessageReceived);
     connect(messageController, &MessageController::serverBroadcastReceived,
@@ -488,6 +490,14 @@ void EventController::onReconnectAbandoned() {
     );
 }
 
+void EventController::onReconnectRefused() {
+    channelToRestore_ = 0;
+    prompts_->warn(
+        QCoreApplication::translate("EventController", "messageBox.disconnected.title"),
+        QCoreApplication::translate("EventController", "label.reconnectRefused")
+    );
+}
+
 void EventController::onRecoverySuccessful() {
     socketManager->disconnectFromServer();
     // Recovered: what was typed is done with, and signing in is next.
@@ -582,12 +592,13 @@ void EventController::onUserManagementActionResult(bool success, const QString& 
 
 void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
     // MAGIC_ERROR is the server's generic error channel, not only its kick
-    // channel. Only these three actually end the session; anything else is an
+    // channel. Only these actually end the session; anything else is an
     // ordinary refusal and saying "Disconnected" about it is a lie.
     const bool sessionOver = reasonCode == "KICKED_BY_ADMIN"
                           || reasonCode == "BANNED_BY_ADMIN"
                           || reasonCode == "ACCOUNT_DELETED"
-                          || reasonCode == "PASSWORD_CHANGED";
+                          || reasonCode == "PASSWORD_CHANGED"
+                          || reasonCode == "SESSION_REVOKED";
 
     // Refusals of the session's state, not of anything the user did: the
     // background requests a login sends while it is ending or not yet whole.
@@ -613,6 +624,8 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
         text = QCoreApplication::translate("EventController", "messageBox.bannedMessage.text");
     else if (reasonCode == "PASSWORD_CHANGED")
         text = QCoreApplication::translate("EventController", "messageBox.passwordChanged.text");
+    else if (reasonCode == "SESSION_REVOKED")
+        text = QCoreApplication::translate("EventController", "messageBox.sessionRevoked.text");
     else
         text = QCoreApplication::translate("EventController", "messageBox.accountDisabled.text");
 
