@@ -144,6 +144,36 @@ void ThreadController::connectSignals() {
         for (const synapsys::model::Message& m : channel->messages())
             if (m.threadId() == threadId) channel->setThreadOf(m.id(), QString());
     });
+    // Asked too often for the moment: the open list and the chips ask again once they may.
+    connect(messageController_, &MessageController::requestRefusedForNow, this,
+            [this](quint32 responseMagic, const QString& channelId, int retryAfterSeconds) {
+        if (responseMagic != MAGIC_THREAD_LIST_RESPONSE) return;
+
+        QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this, channelId] {
+            // Ids asked about and never answered are asked about again; known ones stay known.
+            askedById_.clear();
+            lookUpUnknownThreads();
+
+            if (!list_ || !list_->isVisible() || channelId != listChannel_) return;
+            if (listPageAsked_) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
+            else if (list_->shownCount() == 0) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
+        });
+    });
+
+    // A page of the open thread refused: paging may ask again, and a first page is asked for again.
+    connect(messageController_, &MessageController::channelHistoryFailed, this,
+            [this](const QString& channelId, const QString& error, int retryAfterSeconds) {
+        if (open_ == 0 || channelId != QString::number(open_)) return;
+
+        loadingOlder_ = false;
+        if (error != QLatin1String("RATE_LIMITED") || !model_->messages().isEmpty()) return;
+
+        const quint64 thread = open_;
+        QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this, thread] {
+            if (open_ == thread && model_->messages().isEmpty()) requestHistory(false);
+        });
+    });
+
     connect(messageController_, &MessageController::threadsListed, this,
             [this](const QString& channelId, int offset, const QVector<Thread>& threads, bool more) {
         QVector<ThreadListPopup::Entry> entries;

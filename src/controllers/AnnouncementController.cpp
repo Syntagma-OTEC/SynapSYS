@@ -99,6 +99,8 @@ void AnnouncementController::connectSignals() {
     connect(session_, &session::ClientSession::currentChannelChanged, this, later);
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
     connect(session_, &session::ClientSession::permissionsChanged, this, later);
+    // Every login, a reconnect too, asks afresh: nothing said while away arrived.
+    connect(messageController_, &MessageController::loginSuccessful, this, [this] { archiveFor_ = 0; });
     connect(session_, &session::ClientSession::cleared, this, [this] {
         pending_ = false;
         cover_->clear();
@@ -158,6 +160,7 @@ void AnnouncementController::placeChanged() {
     const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
 
     if (!announcementsOpen()) {
+        archiveFor_ = 0;
         if (mine) {
             action->hide();
             action->setProperty("owner", QVariant());
@@ -170,6 +173,10 @@ void AnnouncementController::placeChanged() {
     action->setText(text("button.newPost"));
     action->setVisible(session_->canIn(session_->currentChannelId(), model::CreateAnnouncements));
     page_->setSidePanel(panel_);
+
+    // Asked once per opening; new posts ask again on their own.
+    if (archiveFor_ == session_->currentChannelId()) return;
+    archiveFor_ = session_->currentChannelId();
 
     // Filled once the server says who may post and when the posts were.
     panel_->clear();

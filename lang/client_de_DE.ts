@@ -1026,6 +1026,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Verbindung konnte nicht wiederhergestellt werden. Bitte erneut anmelden.</translation>
         </message>
         <message>
+            <source>label.reconnectRefused</source>
+            <translation>Der Server hat diese Sitzung nicht wieder aufgenommen. Bitte melde dich erneut mit deinem Passwort an.</translation>
+        </message>
+        <message>
             <source>messageBox.accountDisabled.text</source>
             <translation>Dein Konto wurde gelöscht.</translation>
         </message>
@@ -1100,6 +1104,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.passwordChanged.text</source>
             <translation>Dein Passwort wurde an anderer Stelle geändert. Diese Sitzung wurde beendet; melde dich mit dem neuen Passwort erneut an.</translation>
+        </message>
+        <message>
+            <source>messageBox.sessionRevoked.text</source>
+            <translation>Die gespeicherte Anmeldung dieses Geräts wurde an anderer Stelle verwendet und ist deshalb überall beendet, wo sie verwendet wurde. Melde dich erneut mit deinem Passwort an. Warst du das nicht, ändere dein Passwort.</translation>
         </message>
         <message>
             <source>messageBox.serverMessage.title</source>
@@ -1419,6 +1427,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.passwordChanged.error</source>
             <translation>Das Passwort wurde an anderer Stelle geändert, daher wurde diese Sitzung beendet.</translation>
+        </message>
+        <message>
+            <source>messageBox.resumeRefused.error</source>
+            <translation>Die gespeicherte Anmeldung ist abgelaufen oder wurde beendet. Bitte melde dich mit deinem Passwort an.</translation>
+        </message>
+        <message>
+            <source>messageBox.sessionRevoked.error</source>
+            <translation>Diese Anmeldung wurde an anderer Stelle verwendet und ist beendet. Bitte melde dich mit deinem Passwort an.</translation>
         </message>
         <message>
             <source>messageBox.forbidden.error</source>

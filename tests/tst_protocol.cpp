@@ -481,13 +481,16 @@ private:
                                  Frame* out, int timeoutMs = 8000) {
         QElapsedTimer clock;
         clock.start();
-        while (clock.elapsed() < timeoutMs) {
-            Frame roster;
-            if (!watcher.await(MAGIC_USER_LIST_UPDATE, &roster, int(timeoutMs - clock.elapsed()))) return false;
-            if (out) *out = roster;
-            if (shows(roster.payload)) return true;
+        for (;;) {
+            // The roster as the client holds it: the full one, with every change since.
+            const QJsonObject roster = watcher.roster();
+            if (!roster.isEmpty() && shows(roster)) {
+                if (out) { out->magic = MAGIC_USER_LIST_UPDATE; out->payload = roster; }
+                return true;
+            }
+            const int left = int(timeoutMs - clock.elapsed());
+            if (left <= 0 || !watcher.awaitRosterChange(left)) return false;
         }
-        return false;
     }
 
     /** @return The roster entry of the connected account @p userId, empty if it is not listed online. */
@@ -503,18 +506,22 @@ private:
      */
     static bool awaitRosterShowing(ProtocolClient& watcher, const QString& name, const QString& wanted,
                                    Frame* last = nullptr, int timeoutMs = 6000) {
-        QElapsedTimer clock;
-        clock.start();
-        while (clock.elapsed() < timeoutMs) {
-            Frame roster;
-            if (!watcher.await(MAGIC_USER_LIST_UPDATE, &roster, int(timeoutMs - clock.elapsed()))) return false;
-            if (last) *last = roster;
+        return awaitRosterWhere(watcher, [&](const QJsonObject& roster) {
             QString shown;
-            for (const QJsonValue& v : roster.payload.value("activeUsers").toArray())
+            for (const QJsonValue& v : roster.value("activeUsers").toArray())
                 if (v.toObject().value("username").toString() == name) shown = v.toObject().value("presence").toString();
-            for (const QJsonValue& v : roster.payload.value("inactiveUsers").toArray())
+            for (const QJsonValue& v : roster.value("inactiveUsers").toArray())
                 if (v.toObject().value("username").toString() == name) shown = QStringLiteral("offline");
-            if (shown == wanted) return true;
+            return shown == wanted;
+        }, last, timeoutMs);
+    }
+
+    /** @return Whether any roster change among @p frames names @p name. */
+    static bool changeNames(const QVector<Frame>& frames, const QString& name) {
+        for (const Frame& fr : frames) {
+            if (fr.magic != MAGIC_USER_LIST_DELTA) continue;
+            for (const QJsonValue& v : fr.payload.value("changed").toArray())
+                if (v.toObject().value("username").toString().startsWith(name)) return true;
         }
         return false;
     }
@@ -801,7 +808,7 @@ private slots:
         QVERIFY(user.contains("avatarHash"));
     }
 
-    // --- The message of the day, MAGIC_USER_LIST_UPDATE, MAGIC_USER_STATUS_UPDATE ---
+    // --- The message of the day, MAGIC_USER_LIST_UPDATE, MAGIC_USER_LIST_DELTA ---
 
     void loginCarriesTheMotdAndIsFollowedByTheRoster() {
         REQUIRE_SERVER();
@@ -834,23 +841,34 @@ private slots:
         QVERIFY2(sawSelf, "the roster did not list the user who just logged in");
     }
 
-    void aSecondLoginIsAnnouncedToTheFirst() {
+    void aSecondLoginReachesTheFirstAsAChange() {
         REQUIRE_SERVER();
 
         ProtocolClient a;
         Frame ignored;
         QVERIFY(login(a, userA_, passA_, &ignored));
-        a.collect(400);
+        QVERIFY(a.awaitRosterChange());
+        a.collect(1500);
         a.forget();
 
         ProtocolClient b;
         QVERIFY(login(b, userB_, passB_, &ignored));
 
-        // MAGIC_USER_STATUS_UPDATE, and a fresh roster carrying both of them.
-        Frame status;
-        QVERIFY2(a.await(MAGIC_USER_STATUS_UPDATE, &status), "the first client was never told about the second");
-        QCOMPARE(status.payload.value("event").toString(), QStringLiteral("login"));
-        QCOMPARE(status.payload.value("username").toString(), userB_);
+        // Not a whole roster, and not an announcement of its own: the one
+        // entry that changed, listed among the connected.
+        Frame change;
+        QVERIFY2(a.await(MAGIC_USER_LIST_DELTA, &change), "the first client was never told about the second");
+        bool online = false;
+        for (const QJsonValue& v : change.payload.value("changed").toArray())
+            if (v.toObject().value("username").toString() == userB_) online = v.toObject().value("online").toBool();
+        QVERIFY2(online, "the change did not list the second account among the connected");
+        QVERIFY(!a.sawAny(MAGIC_USER_LIST_UPDATE));
+        QVERIFY(!a.sawAny(MAGIC_USER_STATUS_UPDATE));
+        QVERIFY(awaitRosterShowing(a, userB_, QStringLiteral("online")));
+
+        // And the way back.
+        b.close();
+        QVERIFY2(awaitRosterShowing(a, userB_, QStringLiteral("offline")), "the second account's leaving never reached the first");
     }
 
     // --- MAGIC_AVATAR_REQUEST / MAGIC_AVATAR_RESPONSE ---
@@ -1692,6 +1710,96 @@ private slots:
         QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         QCOMPARE(server_.mongoCount("threads", QStringLiteral("{channelId: NumberLong('%1')}").arg(trunk)), 0);
+    }
+
+    void threadCountsFollowDeletesAndMoves() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(400); owner.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Counted"}, {"client_id", "temp-ct"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "tally"}, {"client_id", "temp-ty"}, {"category_id", "temp-ct"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "aside"}, {"client_id", "temp-as"}, {"category_id", "temp-ct"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-ct").toString(), tally = ids.value("temp-ty").toString(),
+                      aside = ids.value("temp-as").toString();
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t tallyKey = keyIn(tree, tally), asideKey = keyIn(tree, aside);
+        QVERIFY(tallyKey != 0 && asideKey != 0);
+        owner.collect(400); owner.forget();
+
+        owner.send(MAGIC_THREAD_CREATE, { {"channelId", tally}, {"name", "counted"} });
+        QVERIFY(owner.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        const QString tid = f.payload.value("thread").toObject().value("id").toString();
+
+        // Said in a channel, as its id comes back to whoever said it.
+        auto say = [&](const QString& channel, uint32_t key, const char* text) {
+            owner.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(text))}, {"channelId", channel} });
+            QElapsedTimer clock;
+            clock.start();
+            Frame said;
+            while (clock.elapsed() < 8000 && owner.await(MAGIC_CHAT_MESSAGE, &said)) {
+                const QJsonObject m = said.payload.value("message").toObject();
+                if (m.value("channelId").toString() == channel) return m.value("id").toString();
+            }
+            return QString();
+        };
+
+        // The count the thread is listed with, once what was asked before has settled.
+        auto count = [&] {
+            owner.collect(400); owner.forget();
+            owner.send(MAGIC_THREAD_LIST, { {"channelId", tally}, {"ids", QJsonArray{ tid }} });
+            Frame listed;
+            if (!owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed)) return -1;
+            const QJsonArray threads = listed.payload.value("threads").toArray();
+            return threads.size() == 1 ? Thread::fromJson(threads.at(0).toObject()).messageCount : -1;
+        };
+
+        auto move = [&](const QString& messageId, const QString& target) {
+            owner.collect(300); owner.forget();
+            owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", target}, {"items", QJsonArray{
+                QJsonObject{ {"messageId", messageId}, {"content", QStringLiteral("x")} } }} });
+            Frame moved;
+            return owner.await(MAGIC_MSG_BULK_MOVE_BROADCAST, &moved);
+        };
+
+        const QString one = say(tid, tallyKey, "one"), two = say(tid, tallyKey, "two"), three = say(tid, tallyKey, "three");
+        QVERIFY(!one.isEmpty() && !two.isEmpty() && !three.isEmpty());
+        QCOMPARE(count(), 3);
+
+        // Deleted once, counted once, however often it is asked for.
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", one}, {"channelId", tid} });
+        QCOMPARE(count(), 2);
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", one}, {"channelId", tid} });
+        QCOMPARE(count(), 2);
+
+        // Moved out, one fewer; moved in, one more.
+        QVERIFY2(move(two, aside), "a message could not be moved out of its thread");
+        QCOMPARE(count(), 1);
+
+        const QString outside = say(aside, asideKey, "from outside");
+        QVERIFY(!outside.isEmpty());
+        QVERIFY2(move(outside, tid), "a message could not be moved into a thread");
+        QCOMPARE(count(), 2);
+
+        // Kept on the thread itself, which is what a listing reads.
+        QCOMPARE(server_.mongoCount("threads", QStringLiteral("{_id: NumberLong('%1'), messageCount: 2}").arg(tid)), 1);
+
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
     }
 
     void pollsAndFormsAreCountedCheckedAndKeptToTheirReaders() {
@@ -4102,6 +4210,149 @@ private slots:
 
     // --- MAGIC_CHANNEL_UNREAD_QUERY / MAGIC_MSG_LOOKUP ---
 
+    void accountChangesReachHistoryAndTheRosterAtOnce() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("named"), &name, &pass, &id));
+
+        ProtocolClient watcher, x;
+        Frame f;
+        QVERIFY(login(watcher, userB_, passB_, &f));
+        QVERIFY(login(x, name, pass, &f));
+        QVERIFY(awaitRosterShowing(watcher, name, QStringLiteral("online")));
+        x.collect(400); x.forget();
+
+        x.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("said before the rename")}, {"channelId", channelId_} });
+        QVERIFY(x.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString said = f.payload.value("message").toObject().value("id").toString();
+
+        // Renamed: history and the roster both say the new name straight away,
+        // read from memory that the rename kept up.
+        const QString renamed = name + QStringLiteral("_r");
+        x.send(MAGIC_UPDATE, { {"username", renamed} });
+        QVERIFY(x.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        watcher.collect(200); watcher.forget();
+        watcher.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 100} });
+        QVERIFY(watcher.await(MAGIC_CHANNEL_HISTORY, &f));
+        QString shownAs;
+        for (const QJsonValue& v : f.payload.value("messages").toArray())
+            if (v.toObject().value("id").toString() == said) shownAs = v.toObject().value("username").toString();
+        QCOMPARE(shownAs, renamed);
+        QVERIFY(awaitRosterShowing(watcher, renamed, QStringLiteral("online")));
+
+        // Deleted: it leaves the roster altogether.
+        x.send(MAGIC_ACCOUNT_DELETE, { {"current", pass} });
+        QVERIFY(x.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(awaitRosterWhere(watcher, [&](const QJsonObject& r) {
+                     for (const char* key : { "activeUsers", "inactiveUsers" })
+                         for (const QJsonValue& v : r.value(QLatin1String(key)).toArray())
+                             if (v.toObject().value("userId").toString() == id) return false;
+                     return true;
+                 }, nullptr), "a deleted account stayed in the roster");
+    }
+
+    void aSpentBudgetNamesTheRequestAndRefillsSoon() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        // An account of its own: spending a budget is per account.
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("budget"), &name, &pass, &id));
+        ProtocolClient c;
+        QVERIFY(loginAs(c, name, pass));
+
+        // Asked for far faster than anyone reads, until one is refused.
+        QJsonObject refusal;
+        for (int i = 0; i < 600 && refusal.isEmpty(); ++i) {
+            c.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 1} });
+            if (i % 50 == 49)
+                for (const Frame& fr : c.collect(50))
+                    if (fr.magic == MAGIC_CHANNEL_HISTORY && fr.payload.value("error").toString() == QLatin1String("RATE_LIMITED"))
+                        refusal = fr.payload;
+        }
+        for (const Frame& fr : c.collect(1500))
+            if (refusal.isEmpty() && fr.magic == MAGIC_CHANNEL_HISTORY && fr.payload.value("error").toString() == QLatin1String("RATE_LIMITED"))
+                refusal = fr.payload;
+        QVERIFY2(!refusal.isEmpty(), "six hundred history pages at once were never refused");
+
+        // It says which request it refuses, and how soon to ask again: the
+        // next one back, not a window's worth.
+        QCOMPARE(refusal.value("channelId").toString(), channelId_);
+        const int wait = refusal.value("retryAfterSeconds").toInt();
+        QVERIFY2(wait >= 1 && wait <= 2, qPrintable(QString::number(wait)));
+
+        QTest::qWait(wait * 1000 + 300);
+        c.forget();
+        c.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 1} });
+        Frame f;
+        QVERIFY(c.await(MAGIC_CHANNEL_HISTORY, &f));
+        QVERIFY2(!f.payload.contains("error"), qPrintable(f.payload.value("error").toString()));
+    }
+
+    void aRoleTakenAwayStopsTheNextMessageAtOnce() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        // A channel only a role sees.
+        const QString roleId = makeRole(owner, QStringLiteral("Insiders"), 0);
+        QVERIFY(!roleId.isEmpty());
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Inside"}, {"client_id", "temp-in"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "inner"}, {"client_id", "temp-inc"}, {"category_id", "temp-in"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-inc"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-inc"}, {"kind", "channel"},
+                         {"roleId", roleId}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString category = f.payload.value("mappings").toObject().value("temp-in").toString();
+        const QString inner = f.payload.value("mappings").toObject().value("temp-inc").toString();
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, inner);
+
+        QString why;
+        ProtocolClient b;
+        QVERIFY(login(b, userB_, passB_, &f));
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), true, &why), qPrintable(why));
+        for (ProtocolClient* c : { &owner, &b }) { c->collect(600); c->forget(); }
+
+        auto say = [&](const char* text) {
+            owner.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(text))}, {"channelId", inner} });
+            QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        };
+
+        // Holding the role, it is heard.
+        say("while inside");
+        QVERIFY2(b.await(MAGIC_CHAT_MESSAGE, &f), "a member holding the role was not sent the message");
+
+        // The role taken away, the very next message is not: nothing remembered from before counts.
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), false, &why), qPrintable(why));
+        b.forget();
+        say("once outside");
+        for (const Frame& fr : b.collect(1000))
+            QVERIFY2(fr.magic != MAGIC_CHAT_MESSAGE, "a member was sent a message in a channel they no longer see");
+
+        // And given back, the next one is.
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), true, &why), qPrintable(why));
+        b.forget();
+        say("inside again");
+        QVERIFY2(b.await(MAGIC_CHAT_MESSAGE, &f), "a member given the role back was not sent the message");
+
+        QVERIFY2(changeRole(idB_, QStringLiteral("Insiders"), false, &why), qPrintable(why));
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+    }
+
     void unreadQueryReturnsWhatCameAfterThePosition() {
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
@@ -4149,6 +4400,130 @@ private slots:
         const QJsonObject empty = channels.at(2).toObject();
         QVERIFY(empty.value("newestId").toString().isEmpty());
         QVERIFY(empty.value("messages").toArray().isEmpty());
+    }
+
+    void unreadFollowsWritesMovesAndDeletions() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(400); owner.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Newest"}, {"client_id", "temp-nw"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "fresh"}, {"client_id", "temp-fr"}, {"category_id", "temp-nw"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "elsewhere"}, {"client_id", "temp-el"}, {"category_id", "temp-nw"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-nw").toString(), fresh = ids.value("temp-fr").toString(),
+                      elsewhere = ids.value("temp-el").toString();
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t freshKey = keyIn(tree, fresh);
+        QVERIFY(freshKey != 0);
+        owner.collect(400); owner.forget();
+
+        // One channel's answer, from where the asker read up to.
+        auto ask = [&](const QString& channel, const QString& after) {
+            owner.collect(200); owner.forget();
+            owner.send(MAGIC_CHANNEL_UNREAD_QUERY, { {"channels", QJsonArray{ QJsonObject{ {"channelId", channel}, {"after", after} } }} });
+            Frame answer;
+            if (!owner.await(MAGIC_CHANNEL_UNREAD_RESPONSE, &answer)) return QJsonObject();
+            return answer.payload.value("channels").toArray().at(0).toObject();
+        };
+        auto say = [&](const char* text) {
+            owner.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(freshKey).msgEncrypt(text))}, {"channelId", fresh} });
+            Frame said;
+            return owner.await(MAGIC_CHAT_MESSAGE, &said) ? said.payload.value("message").toObject().value("id").toString() : QString();
+        };
+
+        // Nothing written yet; then the newest moves on with every message.
+        QVERIFY(ask(fresh, QString()).value("newestId").toString().isEmpty());
+        const QString one = say("one");
+        QVERIFY(!one.isEmpty());
+        QCOMPARE(ask(fresh, QString()).value("newestId").toString(), one);
+        const QString two = say("two");
+        QVERIFY(!two.isEmpty());
+
+        QJsonObject answer = ask(fresh, one);
+        QCOMPARE(answer.value("newestId").toString(), two);
+        QCOMPARE(answer.value("messages").toArray().size(), 1);
+        QCOMPARE(answer.value("messages").toArray().at(0).toObject().value("id").toString(), two);
+
+        // Read up to the newest: nothing to hand back.
+        answer = ask(fresh, two);
+        QCOMPARE(answer.value("newestId").toString(), two);
+        QVERIFY(answer.value("messages").toArray().isEmpty());
+
+        // Moved away, the newest is the one before it, and the other channel's is it.
+        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", elsewhere}, {"items", QJsonArray{
+            QJsonObject{ {"messageId", two}, {"content", QStringLiteral("x")} } }} });
+        QVERIFY(owner.await(MAGIC_MSG_BULK_MOVE_BROADCAST, &f));
+        QCOMPARE(ask(fresh, QString()).value("newestId").toString(), one);
+        QCOMPARE(ask(elsewhere, QString()).value("newestId").toString(), two);
+
+        // Written again after the move: still kept up.
+        const QString three = say("three");
+        QVERIFY(!three.isEmpty());
+        answer = ask(fresh, one);
+        QCOMPARE(answer.value("newestId").toString(), three);
+        QCOMPARE(answer.value("messages").toArray().size(), 1);
+
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        // Gone with its channel: an answer like a channel that never was.
+        answer = ask(fresh, QString());
+        QVERIFY(answer.value("newestId").toString().isEmpty());
+    }
+
+    void aBurstOfChangesEndsOnTheLastTree() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Burst"}, {"client_id", "temp-bu"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "burst"}, {"client_id", "temp-bc"}, {"category_id", "temp-bu"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString category = f.payload.value("mappings").toObject().value("temp-bu").toString();
+        const QString channel = f.payload.value("mappings").toObject().value("temp-bc").toString();
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(600); c->forget(); }
+
+        // Renamed eight times without waiting: folded or not, the last tree a
+        // member gets names it as the last change left it.
+        constexpr int kChanges = 8;
+        for (int i = 0; i < kChanges; ++i)
+            owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "update_channel"}, {"id", channel},
+                                                                                 {"name", QStringLiteral("burst-%1").arg(i)} } }} });
+        for (int i = 0; i < kChanges; ++i) QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+
+        QString lastName;
+        int trees = 0;
+        for (const Frame& fr : a.collect(2500)) {
+            if (fr.magic != MAGIC_CHANNEL_STRUCTURE) continue;
+            ++trees;
+            for (const QJsonValue& cat : fr.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == channel) lastName = ch.toObject().value("name").toString();
+        }
+        qInfo("a burst of %d changes reached a member as %d trees", kChanges, trees);
+        QVERIFY(trees >= 1 && trees <= kChanges);
+        QCOMPARE(lastName, QStringLiteral("burst-%1").arg(kChanges - 1));
+
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
     }
 
     void unreadQueryRefusesTooManyChannels() {
@@ -4304,12 +4679,17 @@ private slots:
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
 
-        ProtocolClient a, b;
+        ProtocolClient a, b, elsewhere;
         Frame ignored;
         QVERIFY(login(a, userA_, passA_, &ignored));
         QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(400); a.forget();
-        b.collect(400); b.forget();
+        QVERIFY(login(elsewhere, userB_, passB_, &ignored));
+
+        // Typing reaches the sessions showing the channel, and no other.
+        a.send(MAGIC_VIEWING, { {"channelId", channelId_} });
+        b.send(MAGIC_VIEWING, { {"channelId", channelId_} });
+        elsewhere.send(MAGIC_VIEWING, { {"channelId", "0"} });
+        for (ProtocolClient* c : { &a, &b, &elsewhere }) { c->collect(400); c->forget(); }
 
         a.send(MAGIC_TYPING_START, { {"channelId", channelId_} });
 
@@ -4319,6 +4699,8 @@ private slots:
 
         a.collect(300);
         QVERIFY2(!a.sawAny(MAGIC_TYPING_INDICATOR), "the sender was told about their own typing");
+        elsewhere.collect(300);
+        QVERIFY2(!elsewhere.sawAny(MAGIC_TYPING_INDICATOR), "typing reached a session showing another channel");
 
         a.send(MAGIC_TYPING_STOP, { {"channelId", channelId_} });
         Frame stop;
@@ -4430,8 +4812,8 @@ private slots:
         // Bob becomes staff and is told so on his live connection.
         QString why;
         QVERIFY2(changeRole(idB_, QStringLiteral("Staff"), true, &why), qPrintable(why));
-        Frame roster;
-        QVERIFY(b.await(MAGIC_USER_LIST_UPDATE, &roster));
+        QVERIFY(awaitRosterWhere(b, [&](const QJsonObject& r) { return activeEntry(r, idB_).value("roles").toArray().contains(staffId); },
+                                 nullptr));
         b.collect(300); b.forget();
 
         // Staff may create roles, but only out of what staff holds.
@@ -5252,13 +5634,21 @@ private slots:
         const QString quiet = f.payload.value("mappings").toObject().value("temp-zqc").toString();
         owner.collect(300); owner.forget();
 
-        // A member who may send messages but not see the channel types into it: nobody hears.
+        // A member who may send messages but not see the channel types into it: nobody hears,
+        // not even the owner showing it.
+        owner.send(MAGIC_VIEWING, { {"channelId", quiet} });
         ProtocolClient b;
         QVERIFY(this->login(b, userB_, passB_, &f));
         b.collect(300); b.forget();
         b.send(MAGIC_TYPING_START, { {"channelId", quiet} });
         for (const Frame& heard : owner.collect(800))
             QVERIFY2(heard.magic != MAGIC_TYPING_INDICATOR, "a member's typing reached a channel they cannot see");
+
+        // Nor does saying it shows the channel make it hear what is typed there.
+        b.send(MAGIC_VIEWING, { {"channelId", quiet} });
+        owner.send(MAGIC_TYPING_START, { {"channelId", quiet} });
+        for (const Frame& heard : b.collect(800))
+            QVERIFY2(heard.magic != MAGIC_TYPING_INDICATOR, "typing reached a member who cannot see the channel");
 
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", quietCat} } }, &f));
     }
@@ -5689,6 +6079,49 @@ private slots:
         QCOMPARE(f.payload.value("prevChain").toString(), QStringLiteral("3"));
         QCOMPARE(f.payload.value("msgNum").toString(), QStringLiteral("7"));
         QCOMPARE(f.payload.value("timestamp").toString(), timestamp);
+    }
+
+    void dmReachesEverySessionOfItsRecipient() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b1, b2;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b1, userB_, passB_, &ignored));
+        QVERIFY(login(b2, userB_, passB_, &ignored));
+        for (ProtocolClient* c : { &a, &b1, &b2 }) { c->collect(500); c->forget(); }
+
+        // A request, which is held for nobody, and a message.
+        a.send(MAGIC_DM_REQUEST, {
+            {"toUserId", idB_},
+            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"spkKeyId", QStringLiteral("42")},
+            {"ephemeral", false}
+        });
+        Frame f;
+        QVERIFY2(b1.await(MAGIC_DM_REQUEST, &f), "the request missed the first session");
+        QVERIFY2(b2.await(MAGIC_DM_REQUEST, &f), "the request missed the second session");
+
+        b1.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_} });
+        QVERIFY(a.await(MAGIC_DM_REQUEST_ACCEPT, &f));
+        for (ProtocolClient* c : { &a, &b1, &b2 }) { c->collect(300); c->forget(); }
+
+        a.send(MAGIC_DM_MESSAGE_SEND, {
+            {"toUserId", idB_},
+            {"ciphertext", QStringLiteral("bm90IHJlYWxseSBlbmNyeXB0ZWQ=")},
+            {"nonce", randomB64Key(24)},
+            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
+            {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
+            {"prevChain", QStringLiteral("0")},
+            {"msgNum", QStringLiteral("1")}
+        });
+        QVERIFY2(b1.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the message missed the first session");
+        QVERIFY2(b2.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the message missed the second session");
+
+        // Once each.
+        int copies = 0;
+        for (const Frame& fr : b2.collect(700)) copies += fr.magic == MAGIC_DM_MESSAGE_RECEIVE;
+        QCOMPARE(copies, 0);
     }
 
     void dmMessageWithoutARatchetHeaderIsDropped() {
@@ -6706,7 +7139,8 @@ private slots:
         c.send(MAGIC_PRESENCE_SET, { {"choice", "online"}, {"away", 1} });
         c.send(MAGIC_PRESENCE_SET, {});
         const auto after = watcher.collect(1500);
-        for (const Frame& fr : after) QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE, "a malformed presence sent a roster");
+        for (const Frame& fr : after)
+            QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE && fr.magic != MAGIC_USER_LIST_DELTA, "a malformed presence sent a roster");
         QVERIFY(!c.sawAny(MAGIC_PRESENCE_CHOICE));
 
         // Kept for the next login.
@@ -6750,11 +7184,9 @@ private slots:
             watcher.collect(1500);
         }
 
-        // Gone without a word, and back without one: no announcement, and no roster at all.
+        // Gone without a word, and back without one: nothing said of it at all.
         auto quiet = watcher.collect(2000);
-        for (const Frame& fr : quiet)
-            QVERIFY2(!(fr.magic == MAGIC_USER_STATUS_UPDATE && fr.payload.value("username").toString().startsWith(name)),
-                     "an invisible account's logout was announced");
+        QVERIFY2(!changeNames(quiet, name), "an invisible account's logout was announced");
 
         ProtocolClient back;
         QVERIFY(login(back, name, pass, &f));
@@ -6764,10 +7196,8 @@ private slots:
         QVERIFY2(back.await(MAGIC_USER_LIST_UPDATE, &own), "an invisible login got no roster of its own");
 
         quiet = watcher.collect(2000);
-        for (const Frame& fr : quiet) {
-            QVERIFY2(fr.magic != MAGIC_USER_STATUS_UPDATE, "an invisible account's login was announced");
-            QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE, "an invisible login sent everyone a roster");
-        }
+        QVERIFY2(!changeNames(quiet, name), "an invisible account's login was announced");
+        for (const Frame& fr : quiet) QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE, "an invisible login sent everyone a roster");
 
         // Shown again the moment it chooses to be.
         back.send(MAGIC_PRESENCE_SET, { {"choice", "online"} });
@@ -7737,6 +8167,163 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_MANY_ATTEMPTS"));
     }
 
+    // --- MAGIC_LOGIN_RESUME: back in without the password, once per token ---
+
+    /** @brief A loopback address of its own, so refusals spend a budget nothing else uses. */
+    static QHostAddress resumeAddress() { return QHostAddress(QStringLiteral("127.0.0.77")); }
+
+    /** @brief Opens a connection and resumes with @p token; the answer goes to @p out. */
+    bool resume(ProtocolClient& client, const QJsonValue& token, Frame* out) {
+        client.setSourceAddress(resumeAddress());
+        QString error;
+        if (!client.open(server_.port(), &error)) return false;
+        client.send(MAGIC_LOGIN_RESUME, { {"token", token} });
+        return client.await(MAGIC_LOGIN_RESPONSE, out);
+    }
+
+    /** @return The resume token a login that asks for one is handed, or an empty string. */
+    QString loginForToken(ProtocolClient& client, const QString& name, const QString& pass) {
+        client.setSourceAddress(resumeAddress());
+        QString error;
+        if (!client.open(server_.port(), &error)) return {};
+        client.send(MAGIC_LOGIN, { {"username", name}, {"password", pass}, {"resume", true} });
+        Frame f;
+        if (!client.await(MAGIC_LOGIN_RESPONSE, &f) || f.status != 0) return {};
+        return f.payload.value("resumeToken").toString();
+    }
+
+    void aResumeTokenLogsBackInOnceAndHandsOutTheNext() {
+        REQUIRE_SERVER();
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("resume"), &name, &pass, &id));
+
+        // Only to a login that asks.
+        ProtocolClient plain;
+        Frame f;
+        QVERIFY(login(plain, name, pass, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(!f.payload.contains("resumeToken"));
+        plain.close();
+
+        ProtocolClient first;
+        const QString t0 = loginForToken(first, name, pass);
+        QVERIFY2(synapsys::auth::isResumeToken(t0), qPrintable(t0));
+        first.close();
+
+        // The server keeps the chain and a digest of the secret, never the secret.
+        auto rows = server_.query(QStringLiteral("SELECT chain_id, current_hash FROM resume_chains WHERE user_id = %1").arg(id));
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().at(0).toString(), t0.left(32));
+        QVERIFY(rows.first().at(1).toString() != t0.mid(32));
+
+        // Back in as the account, without the password, and handed the next one.
+        ProtocolClient second;
+        QVERIFY(resume(second, t0, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("userId").toString(), id);
+        QVERIFY(f.payload.value("channels").isArray());
+        const QString t1 = f.payload.value("resumeToken").toString();
+        QVERIFY(synapsys::auth::isResumeToken(t1));
+        QVERIFY(t1 != t0);
+        QCOMPARE(t1.left(32), t0.left(32));
+        second.close();
+
+        // An answer lost on the way costs nothing: the token before it still works.
+        ProtocolClient third;
+        QVERIFY(resume(third, t0, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString t2 = f.payload.value("resumeToken").toString();
+        QVERIFY(synapsys::auth::isResumeToken(t2) && t2 != t1);
+        third.close();
+
+        // Once the newest is used, every one before it is used up. A session
+        // it opened stays, until one of those is used again.
+        ProtocolClient fourth;
+        QVERIFY(resume(fourth, t2, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString t3 = f.payload.value("resumeToken").toString();
+        QVERIFY(synapsys::auth::isResumeToken(t3));
+        fourth.collect(300); fourth.forget();
+
+        ProtocolClient copy;
+        QVERIFY(resume(copy, t0, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+
+        // Used again, a token ends its chain and what the chain opened.
+        Frame told;
+        QVERIFY2(fourth.await(MAGIC_ERROR, &told), "a session of the ended chain was not told");
+        QCOMPARE(told.payload.value("error").toString(), QStringLiteral("SESSION_REVOKED"));
+        QVERIFY(fourth.awaitDisconnect());
+
+        ProtocolClient late;
+        QVERIFY(resume(late, t3, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+        QCOMPARE(server_.query(QStringLiteral("SELECT chain_id FROM resume_chains WHERE user_id = %1").arg(id)).size(), 0);
+
+        // The password still works, and starts a chain of its own.
+        ProtocolClient again;
+        QVERIFY(synapsys::auth::isResumeToken(loginForToken(again, name, pass)));
+    }
+
+    void aResumeTokenIsTakenOnlyAsOne() {
+        REQUIRE_SERVER();
+
+        Frame f;
+        QByteArray random(48, Qt::Uninitialized);
+        randombytes_buf(random.data(), static_cast<size_t>(random.size()));
+
+        // Not shaped like one, or shaped like one the server never handed out.
+        for (const QJsonValue& token : { QJsonValue(QStringLiteral("abc")), QJsonValue(12),
+                                         QJsonValue(QString::fromLatin1(random.toHex()).toUpper()),
+                                         QJsonValue(QString::fromLatin1(random.toHex())) }) {
+            ProtocolClient c;
+            QVERIFY(resume(c, token, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+            QVERIFY(!f.payload.contains("user"));
+        }
+
+        // One identity per connection.
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("resonce"), &name, &pass, &id));
+        ProtocolClient c;
+        const QString token = loginForToken(c, name, pass);
+        QVERIFY(synapsys::auth::isResumeToken(token));
+        c.send(MAGIC_LOGIN_RESUME, { {"token", token} });
+        QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALREADY_LOGGED_IN"));
+    }
+
+    void aNewPasswordEndsEveryOtherDevicesTokens() {
+        REQUIRE_SERVER();
+
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("resgone"), &name, &pass, &id));
+
+        ProtocolClient here, there;
+        const QString mine = loginForToken(here, name, pass);
+        const QString theirs = loginForToken(there, name, pass);
+        QVERIFY(synapsys::auth::isResumeToken(mine) && synapsys::auth::isResumeToken(theirs));
+        there.close();
+        here.collect(300); here.forget();
+
+        here.send(MAGIC_UPDATE, { {"current", pass}, {"new", sha256Hex(name + QStringLiteral(" new password"))} });
+        Frame f;
+        QVERIFY(here.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        // The device that changed it goes on; every other one is asked for the new password.
+        ProtocolClient elsewhere;
+        QVERIFY(resume(elsewhere, theirs, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+
+        here.close();
+        ProtocolClient back;
+        QVERIFY(resume(back, mine, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("userId").toString(), id);
+    }
+
     void dmKeyMaterialOfTheWrongShapeIsNotKept() {
         REQUIRE_SERVER();
 
@@ -8223,29 +8810,29 @@ private slots:
         QCOMPARE(done, kLogins);
         for (auto& c : crowd) c->collect(100);
 
-        // A roster reads every account and goes to every connection, and each
-        // of these logins used to send one of its own.
+        // A change goes to every connection, and each of these logins used to
+        // send one of its own; now the changes of a burst fold into a few.
         int rosters = 0;
-        QJsonObject last;
         QStringList sizes;
         for (const Frame& f : observer.collect(2500)) {
-            if (f.magic != MAGIC_USER_LIST_UPDATE) continue;
+            QVERIFY2(f.magic != MAGIC_USER_LIST_UPDATE, "a connection with a roster was sent all of it again");
+            if (f.magic != MAGIC_USER_LIST_DELTA) continue;
             ++rosters;
-            last = f.payload;
-            sizes << QString::number(f.payload.value("activeUsers").toArray().size());
+            sizes << QString::number(f.payload.value("changed").toArray().size());
         }
+        const QJsonObject last = observer.roster();
 
-        qInfo().noquote() << QStringLiteral("%1 logins in a row sent %2 roster(s), listing %3 accounts")
+        qInfo().noquote() << QStringLiteral("%1 logins in a row sent %2 change(s), carrying %3 entries")
                                  .arg(kLogins).arg(rosters).arg(sizes.join(QStringLiteral(", ")));
         QVERIFY2(rosters >= 1, "nobody was told about a burst of logins");
         QVERIFY2(rosters < kLogins, qPrintable(QStringLiteral("%1 logins sent %2 rosters").arg(kLogins).arg(rosters)));
 
-        // Folded, not dropped: the last one has the account that logged in,
-        // once, however many sessions it has.
+        // Folded, not dropped: the roster as the observer holds it has the
+        // account that logged in, once, however many sessions it has.
         int listed = 0;
         for (const QJsonValue& v : last.value("activeUsers").toArray())
             if (v.toObject().value("username").toString() == userB_) ++listed;
-        QVERIFY2(listed == 1, qPrintable(QStringLiteral("the last roster after the burst listed the account %1 times").arg(listed)));
+        QVERIFY2(listed == 1, qPrintable(QStringLiteral("the roster after the burst listed the account %1 times").arg(listed)));
     }
 
     /**

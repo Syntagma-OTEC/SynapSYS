@@ -91,6 +91,22 @@ void PinController::connectSignals() {
         if (panel_ && panel_->isVisible()) requestFirstPage();
     });
 
+    // Asked too often for the moment: the open list asks for the page it waits for, once it may.
+    connect(messageController_, &MessageController::requestRefusedForNow, this,
+            [this](quint32 responseMagic, const QString& channelId, int retryAfterSeconds) {
+        if (responseMagic != MAGIC_PIN_LIST_RESPONSE) return;
+
+        QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this, channelId] {
+            if (!panel_ || !panel_->isVisible() || channelId != listing_ || listing_ != openChannel()) return;
+            if (pageAsked_) {
+                pageAsked_ = false;
+                requestNextPage();
+            } else {
+                requestFirstPage();
+            }
+        });
+    });
+
     connect(messageController_, &MessageController::pinsReceived, this,
             [this](const QString& channelId, const QList<Message>& messages, bool more, int total, bool first) {
         if (!panel_ || !panel_->isVisible() || channelId != listing_ || channelId != openChannel()) return;

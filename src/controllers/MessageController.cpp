@@ -200,6 +200,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CONTENT_INVALID",    "messageBox.contentInvalid.error"},
         {"ATTACHMENT_INVALID", "messageBox.attachmentInvalid.error"},
         {"PASSWORD_CHANGED",   "messageBox.passwordChanged.error"},
+        {"RESUME_REFUSED",     "messageBox.resumeRefused.error"},
+        {"SESSION_REVOKED",    "messageBox.sessionRevoked.error"},
         {"FORBIDDEN",          "messageBox.forbidden.error"},
         {"NO_DM_SESSION",      "messageBox.noDmSession.error"},
         {"PASSWORD_CHANGE_REQUIRED", "messageBox.passwordChangeRequired.error"},
@@ -281,6 +283,8 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 requestedAvatars.clear();
                 deferredAsks_.clear();
                 lastUserList = QJsonObject();
+                // Nothing said while away reached the pages kept.
+                historyCache_.clear();
                 passwordChangeRequired_ = user.mustChangePassword();
 
                 updateProfilePictureCache(user);
@@ -408,6 +412,17 @@ void MessageController::handleChatMessage(const QJsonObject& obj) {
         QJsonObject msgObj = obj["message"].toObject();
         Message msg = Message::fromJsonObject(msgObj);
 
+        // A kept page grows with what is said in its channel, as it is said.
+        if (auto kept = historyCache_.find(msg.channelId()); kept != historyCache_.end()) {
+            const bool known = std::any_of(kept->messages.cbegin(), kept->messages.cend(),
+                                           [&msg](const Message& m) { return m.id() == msg.id(); });
+            if (!known) kept->messages.append(msg);
+            if (kept->messages.size() > kCachedMessages) {
+                kept->messages.removeFirst();
+                kept->hasMore = true;
+            }
+        }
+
         if (!msg.channelId().isEmpty())
             emit channelMessageArrived(msg);
 
@@ -441,7 +456,7 @@ void MessageController::handleMessageDeleteBroadcast(const QJsonObject& obj) {
 void MessageController::handleChannelHistory(const QJsonObject& obj) {
     if (obj.contains("error")) {
         qWarning() << "Channel history refused:" << obj["error"].toString();
-        emit channelHistoryFailed(obj["channelId"].toString());
+        emit channelHistoryFailed(obj["channelId"].toString(), obj["error"].toString(), obj["retryAfterSeconds"].toInt());
         return;
     }
 
@@ -469,13 +484,86 @@ void MessageController::handleChannelHistory(const QJsonObject& obj) {
         emit newerMessagesReceived(channelId, messages, obj["hasNewer"].toBool());
     else if (isPagination)
         emit olderMessagesReceived(channelId, messages, hasMore);
-    else
+    else {
+        cacheHistory(channelId, messages, hasMore);
         emit channelHistoryReceived(channelId, messages, hasMore);
+    }
+}
+
+bool MessageController::replayCachedHistory(const QString& channelId) {
+    auto it = historyCache_.find(channelId);
+    if (it == historyCache_.end()) return false;
+
+    it->used = ++historyUses_;
+    const QVector<Message> messages = it->messages;
+    const bool hasMore = it->hasMore;
+
+    // Later, as an answer would come: whoever asked is still setting up.
+    QMetaObject::invokeMethod(this, [this, channelId, messages, hasMore] {
+        emit channelHistoryReceived(channelId, messages, hasMore);
+    }, Qt::QueuedConnection);
+    return true;
+}
+
+void MessageController::cacheHistory(const QString& channelId, const QVector<Message>& page, bool hasMore) {
+    if (channelId.isEmpty()) return;
+
+    if (!historyCache_.contains(channelId) && historyCache_.size() >= kCachedChannels) {
+        auto oldest = historyCache_.begin();
+        for (auto it = historyCache_.begin(); it != historyCache_.end(); ++it)
+            if (it->used < oldest->used) oldest = it;
+        historyCache_.erase(oldest);
+    }
+
+    CachedHistory& kept = historyCache_[channelId];
+    kept.messages = page.size() > kCachedMessages ? page.mid(page.size() - kCachedMessages) : page;
+    kept.hasMore = hasMore || page.size() > kCachedMessages;
+    kept.used = ++historyUses_;
+}
+
+void MessageController::noteForHistoryCache(quint32 magic, const QJsonObject& obj) {
+    if (historyCache_.isEmpty()) return;
+
+    // A new tree: what is no longer in it is no longer this account's to read.
+    if (magic == MAGIC_CHANNEL_STRUCTURE) {
+        QSet<QString> shown;
+        for (const QJsonValue& cat : obj["channels"].toArray())
+            for (const QJsonValue& ch : cat.toObject()["channels"].toArray()) {
+                shown.insert(ch.toObject()["id"].toString());
+                for (const QJsonValue& t : ch.toObject()["threads"].toArray()) shown.insert(t.toObject()["id"].toString());
+            }
+        for (auto it = historyCache_.begin(); it != historyCache_.end();)
+            it = shown.contains(it.key()) ? std::next(it) : historyCache_.erase(it);
+        return;
+    }
+
+    // Only what the server says to everyone changes what others wrote.
+    if ((magic & 0xF0000000u) != 0x20000000u) return;
+
+    switch ((magic >> 16) & 0xFFu) {
+    case 0x0C: case 0x0D: case 0x10: case 0x12: case 0x13: case 0x15: case 0x16: case 0xEE:
+        return;
+    default:
+        break;
+    }
+
+    QStringList named;
+    for (const char* key : { "channelId", "sourceChannelId", "targetChannelId" })
+        if (const QString id = obj[QLatin1String(key)].toString(); !id.isEmpty()) named << id;
+    const QJsonObject thread = obj["thread"].toObject();
+    for (const char* key : { "channelId", "id" })
+        if (const QString id = thread[QLatin1String(key)].toString(); !id.isEmpty()) named << id;
+    if (const QString id = obj["threadId"].toString(); !id.isEmpty()) named << id;
+
+    if (named.isEmpty()) historyCache_.clear();
+    for (const QString& id : named) historyCache_.remove(id);
 }
 
 void MessageController::handleUnreadResponse(const QJsonObject& obj) {
     if (obj.contains("error")) {
         qWarning() << "Unread query refused:" << obj["error"].toString();
+        if (obj["error"].toString() == QLatin1String("RATE_LIMITED"))
+            emit requestRefusedForNow(MAGIC_CHANNEL_UNREAD_RESPONSE, QString(), obj["retryAfterSeconds"].toInt());
         return;
     }
 
@@ -502,6 +590,44 @@ void MessageController::handleLookupResponse(const QJsonObject& obj) {
 
 void MessageController::handleUserListUpdate(const QJsonObject& obj) {
     lastUserList = obj;
+    emitResolvedUserList();
+}
+
+void MessageController::handleUserListDelta(const QJsonObject& obj) {
+    if (lastUserList.isEmpty()) return;
+
+    // Every account the change names leaves its old place first.
+    QSet<QString> replaced;
+    for (const QJsonValue& v : obj["removed"].toArray()) {
+        const QString id = v.toString();
+        if (!id.isEmpty()) replaced.insert(id);
+    }
+
+    QVector<QJsonObject> changed;
+    for (const QJsonValue& v : obj["changed"].toArray()) {
+        const QJsonObject entry = v.toObject();
+        const QString id = entry["userId"].toString();
+        if (id.isEmpty()) continue;
+        replaced.insert(id);
+        changed.append(entry);
+    }
+    if (replaced.isEmpty()) return;
+
+    QJsonArray active, inactive;
+    for (const QJsonValue& v : lastUserList["activeUsers"].toArray())
+        if (!replaced.contains(v.toObject()["userId"].toString())) active.append(v);
+    for (const QJsonValue& v : lastUserList["inactiveUsers"].toArray())
+        if (!replaced.contains(v.toObject()["userId"].toString())) inactive.append(v);
+
+    // Then the new entry goes where it says it belongs.
+    for (QJsonObject entry : changed) {
+        const bool online = entry["online"].toBool();
+        entry.remove("online");
+        (online ? active : inactive).append(entry);
+    }
+
+    lastUserList["activeUsers"]   = active;
+    lastUserList["inactiveUsers"] = inactive;
     emitResolvedUserList();
 }
 
@@ -701,6 +827,7 @@ void MessageController::handleServerBroadcast(const QJsonObject& obj) {
 }
 
 void MessageController::handleLogout(const QByteArray& rawData) {
+    historyCache_.clear();
     QString reason = QString::fromUtf8(rawData);
     emit logoutReceived(reason.isEmpty() ? "Disconnected from server" : reason);
 }
@@ -924,6 +1051,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     }
 
     QJsonObject obj = doc.object();
+    noteForHistoryCache(magic, obj);
 
     switch (magic) {
     case MAGIC_LOGIN_RESPONSE:              handleLoginResponse(obj); break;
@@ -955,7 +1083,11 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     }
 
     case MAGIC_PIN_LIST_RESPONSE: {
-        if (!isSuccessStatus(obj)) break;
+        if (!isSuccessStatus(obj)) {
+            if (obj["error"].toString() == QLatin1String("RATE_LIMITED"))
+                emit requestRefusedForNow(magic, obj["channelId"].toString(), obj["retryAfterSeconds"].toInt());
+            break;
+        }
         QList<Message> pins;
         for (const QJsonValue& v : obj["messages"].toArray())
             pins.append(decryptForDisplay(Message::fromJsonObject(v.toObject())));
@@ -975,7 +1107,11 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
 
     case MAGIC_THREAD_LIST_RESPONSE: {
-        if (!isSuccessStatus(obj)) break;
+        if (!isSuccessStatus(obj)) {
+            if (obj["error"].toString() == QLatin1String("RATE_LIMITED"))
+                emit requestRefusedForNow(magic, obj["channelId"].toString(), obj["retryAfterSeconds"].toInt());
+            break;
+        }
         QVector<synapsys::model::Thread> threads;
         for (const QJsonValue& v : obj["threads"].toArray()) {
             threads.append(synapsys::model::Thread::fromJson(v.toObject()));
@@ -1192,9 +1328,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
     case MAGIC_CHANNEL_STRUCTURE:           handleChannelStructure(obj); break;
     case MAGIC_MSG_LOOKUP_RESPONSE:         handleLookupResponse(obj); break;
-    // Who comes and goes shows in the members list, from the roster.
-    case MAGIC_USER_STATUS_UPDATE:          break;
     case MAGIC_USER_LIST_UPDATE:            handleUserListUpdate(obj); break;
+    case MAGIC_USER_LIST_DELTA:             handleUserListDelta(obj); break;
     case MAGIC_AVATAR_RESPONSE:             handleAvatarResponse(obj); break;
     case MAGIC_CHANNEL_RESPONSE:            handleChannelResponse(obj); break;
     case MAGIC_USER_MGMT_ACTION_RESPONSE:   handleUserManagementActionResponse(obj); break;

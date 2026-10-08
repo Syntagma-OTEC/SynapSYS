@@ -4,6 +4,7 @@
 #include "src/controllers/UiController.h"
 #include "src/network/ReadStateStore.h"
 #include "src/network/SecureProtocol.h"
+#include "src/model/ChannelType.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
@@ -17,6 +18,8 @@
 #include <QJsonObject>
 #include <QStandardItemModel>
 #include <QTimer>
+
+#include <algorithm>
 
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
 using synapsys::model::Message;
@@ -71,6 +74,16 @@ void ChannelUnreadController::connectSignals() {
 
     connect(session_, &session::ClientSession::currentChannelChanged,
             this, &ChannelUnreadController::onCurrentChannelChanged);
+
+    // Refused for the moment: what was not answered is asked again once it may be.
+    connect(messageController_, &MessageController::requestRefusedForNow, this,
+            [this](quint32 responseMagic, const QString&, int retryAfterSeconds) {
+        if (responseMagic != MAGIC_CHANNEL_UNREAD_RESPONSE) return;
+        QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this] {
+            const QStringList again(unanswered_.cbegin(), unanswered_.cend());
+            askUnread(again);
+        });
+    });
     connect(messageController_, &MessageController::channelHistoryReceived,
             this, &ChannelUnreadController::placeNewMessagesLine);
     connect(messageController_, &MessageController::olderMessagesReceived,
@@ -99,6 +112,9 @@ void ChannelUnreadController::reset() {
     saveTimer_->stop();
     store_.reset();
     unread_.clear();
+    asked_.clear();
+    unanswered_.clear();
+    newest_.clear();
     lineChannelId_.clear();
 }
 
@@ -107,10 +123,32 @@ void ChannelUnreadController::onLoggedIn(const User& user) {
     if (store_) store_->save();
     store_ = std::make_unique<network::ReadStateStore>(account);
     unread_.clear();
+    // A new connection, after a drop too: whatever was written meanwhile never reached this one.
+    asked_.clear();
+    unanswered_.clear();
 }
 
 void ChannelUnreadController::onChannelsLoaded(const QJsonArray& structure) {
     applyAllToTree();
+    if (!store_ || !socketManager_->isConnected()) return;
+
+    QSet<QString> shown;
+    QStringList fresh;
+    for (const QJsonValue& cat : structure) {
+        for (const QJsonValue& ch : cat.toObject().value("channels").toArray()) {
+            const QString id = ch.toObject().value("id").toString();
+            if (id.isEmpty()) continue;
+            shown.insert(id);
+            if (!asked_.contains(id)) fresh << id;
+        }
+    }
+    askUnread(fresh);
+
+    asked_ = std::move(shown);
+    unanswered_.intersect(asked_);
+}
+
+void ChannelUnreadController::askUnread(const QStringList& channels) {
     if (!store_ || !socketManager_->isConnected()) return;
 
     // The server takes at most 200 channels per query.
@@ -122,13 +160,10 @@ void ChannelUnreadController::onChannelsLoaded(const QJsonArray& structure) {
         query = QJsonArray();
     };
 
-    for (const QJsonValue& cat : structure) {
-        for (const QJsonValue& ch : cat.toObject().value("channels").toArray()) {
-            const QString id = ch.toObject().value("id").toString();
-            if (id.isEmpty()) continue;
-            query.append(QJsonObject{ {"channelId", id}, {"after", store_->lastRead(id)} });
-            if (query.size() == 200) flush();
-        }
+    for (const QString& id : channels) {
+        unanswered_.insert(id);
+        query.append(QJsonObject{ {"channelId", id}, {"after", store_->lastRead(id)} });
+        if (query.size() == 200) flush();
     }
     flush();
 }
@@ -142,6 +177,9 @@ void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) 
         const QString channelId = entry["channelId"].toString();
         const QString newestId  = entry["newestId"].toString();
         if (channelId.isEmpty()) continue;
+
+        unanswered_.remove(channelId);
+        if (!newestId.isEmpty()) newest_.insert(channelId, newestId);
 
         // Never read on this machine: start from now rather than calling a
         // whole history unread.
@@ -175,6 +213,7 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     if (!store_) return;
 
     const QString channelId = message.channelId();
+    newest_.insert(channelId, message.id());
 
     // A thread's messages are read in the thread, not counted against its channel.
     if (session_->threadParent(channelId.toULongLong()) != 0) return;
@@ -252,6 +291,12 @@ void ChannelUnreadController::markCurrentChannelRead() {
 
     const QString channelId = QString::number(session_->currentChannelId());
     if (!isBeingRead(channelId)) return;
+
+    // A forum or a gallery shows what is in it without the message list: looked at, it is read.
+    if (!model::listsMessages(session_->channelType(session_->currentChannelId()))) {
+        markRead(channelId, newest_.value(channelId));
+        return;
+    }
 
     markRead(channelId, uiController_->getMessageModel()->newestMessageId());
 }

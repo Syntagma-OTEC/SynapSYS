@@ -77,6 +77,14 @@ namespace synapsys::controller {
         /** @brief The rules shown, and their version. */
         synapsys::model::rules::RulesText words_;
         int shownVersion_ = 0;
+
+        /**
+         * @brief The rules channel they were last asked for while it stays open, or 0.
+         *
+         * placeChanged() comes for every change of permissions as well as of
+         * channel, several at login: the rules are asked for once per opening.
+         */
+        quint64 askedFor_ = 0;
     };
 
 }

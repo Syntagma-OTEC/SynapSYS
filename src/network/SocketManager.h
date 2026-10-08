@@ -98,6 +98,26 @@ namespace synapsys::network {
         QString sessionCredential() const { return pendingCredential_.isEmpty() ? sessionPasswordHash_ : pendingCredential_; }
 
         /**
+         * @brief The token this session logs back in with, for remembering the login.
+         *
+         * Each login hands out the next one, so a remembered login keeps the
+         * newest. While a login is being answered, the one it handed out, so
+         * that it does not matter which hears of the answer first.
+         *
+         * @return It, or an empty string when the server hands out none.
+         */
+        QString sessionResumeToken() const { return issuedResumeToken_.isEmpty() ? sessionResumeToken_ : issuedResumeToken_; }
+
+        /**
+         * @brief Whether the last login refused was refused for the moment only.
+         *
+         * A busy server, an address that has to wait, or sessions the server
+         * has not yet seen end: asking again later may work, so what a
+         * remembered login holds is kept.
+         */
+        bool lastLoginRefusalPasses() const { return lastLoginRefusalPasses_; }
+
+        /**
          * @brief Encrypts a body and writes it as one frame.
          * @param magic The protocol identifier for the frame.
          * @param plainBody The body to encrypt.
@@ -146,6 +166,17 @@ namespace synapsys::network {
          */
         void connectWithCredential(const QString& serverId, const QString& host, quint16 port,
                                    const QString& username, const QString& credential);
+
+        /**
+         * @brief Connects and logs back in with a resume token, as a remembered login does.
+         * @param serverId Stable identifier for the saved-server entry.
+         * @param host Hostname or address to connect to.
+         * @param port Port to connect to.
+         * @param username The account name, for the retries that follow.
+         * @param token The resume token the last login handed out.
+         */
+        void connectWithResumeToken(const QString& serverId, const QString& host, quint16 port,
+                                    const QString& username, const QString& token);
 
         /** @brief Closes the connection on purpose and stops retrying. */
         void disconnectFromServer();
@@ -273,6 +304,12 @@ namespace synapsys::network {
          * @param isTyping true when typing starts, false when it stops.
          */
         void sendTypingStatus(const QString& channelId, bool isTyping);
+
+        /**
+         * @brief Tells the server which channel this session shows, for the typing notices sent there.
+         * @param channelId The channel, or 0 for none: a conversation, or nothing open.
+         */
+        void sendViewing(quint64 channelId);
 
         /**
          * @brief Uploads this account's DM public key.
@@ -539,6 +576,12 @@ namespace synapsys::network {
         /** @brief Out of attempts. The session is over and the user has to log in again. */
         void reconnectAbandoned();
 
+        /**
+         * @brief The server would not take this session back. It is over, and
+         *        the token it would have come back with is good for nothing.
+         */
+        void reconnectRefused();
+
     private:
         /**
          * @brief Completes the handshake once the server is known and trusted:
@@ -572,11 +615,24 @@ namespace synapsys::network {
          * @param password The password as typed, if @p action needs one and there is no @p credential.
          * @param credential A credential derived before, for a remembered login or a retry.
          * @param inviteCode The invite code, if registration needs one.
+         * @param resumeToken A resume token, which a login takes before anything else.
          */
         void beginConnection(const QString& serverId, const QString& host, quint16 port,
                              PostHandshakeAction action,
                              const QString& username, const QString& password,
-                             const QString& credential, const QString& inviteCode);
+                             const QString& credential, const QString& inviteCode,
+                             const QString& resumeToken = {});
+
+        /**
+         * @brief Ends a retry the server answered with a refusal.
+         *
+         * A refusal that may pass, such as a busy server or a session the
+         * server has not yet noticed is gone, is tried again later. Any other
+         * ends the session.
+         *
+         * @param error The refusal's code.
+         */
+        void onReconnectLoginFailed(const QString& error);
 
         /**
          * @brief Derives the credential from the salt the server answered with, and logs in.
@@ -642,7 +698,8 @@ namespace synapsys::network {
          * @brief The password hash a retry logs back in with.
          *
          * A password equivalent held for the life of the session, which is what
-         * reconnecting without prompting costs. Zeroed along with the username.
+         * reconnecting without prompting costs, on a server that hands out no
+         * resume tokens. Zeroed along with the username.
          */
         QString sessionPasswordHash_;
 
@@ -696,6 +753,27 @@ namespace synapsys::network {
 
         /** @brief The credential of the login in flight, kept until it is answered. */
         QString pendingCredential_;
+
+        /** @brief The resume token the login in flight logs in with. */
+        QString pendingResumeToken_;
+
+        /** @brief The resume token the answer to the login in flight handed out. */
+        QString issuedResumeToken_;
+
+        /** @brief See lastLoginRefusalPasses(). */
+        bool lastLoginRefusalPasses_ = false;
+
+        /** @return Whether @p error is a refusal that passes; see lastLoginRefusalPasses(). */
+        static bool refusalPasses(const QString& error);
+
+        /**
+         * @brief The resume token a retry logs back in with.
+         *
+         * Single-use, and worth nothing once its chain is ended. Held instead
+         * of the credential when the server hands them out. Zeroed the moment
+         * retrying is disarmed.
+         */
+        QString sessionResumeToken_;
 
         /** @brief The login salt of the login in flight. */
         QString pendingLoginSalt_;

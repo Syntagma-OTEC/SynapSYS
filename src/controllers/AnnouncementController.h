@@ -96,6 +96,15 @@ namespace synapsys::controller {
         SidePanel* panel_ = nullptr;
         QTimer*    archiveRefresh_ = nullptr;
 
+        /**
+         * @brief The channel whose archive was last asked for while it stays open, or 0.
+         *
+         * placeChanged() comes for every change of permissions as well as of
+         * channel, several at login: the archive is asked for once per opening,
+         * and again only as posts come.
+         */
+        quint64 archiveFor_ = 0;
+
         /** @brief The cover being uploaded, and the post waiting for it. */
         ComposerAttachments* cover_ = nullptr;
         QString pendingChannel_, pendingTitle_, pendingBody_;

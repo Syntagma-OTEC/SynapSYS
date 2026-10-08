@@ -1026,6 +1026,10 @@ You will be shown the new codes once. Continue?</translation>
             <translation>Could not reconnect. Please log in again.</translation>
         </message>
         <message>
+            <source>label.reconnectRefused</source>
+            <translation>The server would not take this session back. Please log in again with your password.</translation>
+        </message>
+        <message>
             <source>messageBox.accountDisabled.text</source>
             <translation>Your account has been deleted.</translation>
         </message>
@@ -1100,6 +1104,10 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.passwordChanged.text</source>
             <translation>Your password was changed elsewhere. This session has been ended; log in again with the new password.</translation>
+        </message>
+        <message>
+            <source>messageBox.sessionRevoked.text</source>
+            <translation>This device&apos;s saved sign-in was used somewhere else, so it has been ended everywhere it was used. Log in again with your password. If that was not you, change your password.</translation>
         </message>
         <message>
             <source>messageBox.serverMessage.title</source>
@@ -1419,6 +1427,14 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.passwordChanged.error</source>
             <translation>The password was changed elsewhere, so this session has ended.</translation>
+        </message>
+        <message>
+            <source>messageBox.resumeRefused.error</source>
+            <translation>The saved sign-in has expired or was ended. Please log in with your password.</translation>
+        </message>
+        <message>
+            <source>messageBox.sessionRevoked.error</source>
+            <translation>This sign-in was used somewhere else and has been ended. Please log in with your password.</translation>
         </message>
         <message>
             <source>messageBox.forbidden.error</source>
