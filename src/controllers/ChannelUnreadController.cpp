@@ -99,6 +99,7 @@ void ChannelUnreadController::reset() {
     saveTimer_->stop();
     store_.reset();
     unread_.clear();
+    asked_.clear();
     lineChannelId_.clear();
 }
 
@@ -107,6 +108,8 @@ void ChannelUnreadController::onLoggedIn(const User& user) {
     if (store_) store_->save();
     store_ = std::make_unique<network::ReadStateStore>(account);
     unread_.clear();
+    // A new connection, after a drop too: whatever was written meanwhile never reached this one.
+    asked_.clear();
 }
 
 void ChannelUnreadController::onChannelsLoaded(const QJsonArray& structure) {
@@ -122,15 +125,20 @@ void ChannelUnreadController::onChannelsLoaded(const QJsonArray& structure) {
         query = QJsonArray();
     };
 
+    QSet<QString> shown;
     for (const QJsonValue& cat : structure) {
         for (const QJsonValue& ch : cat.toObject().value("channels").toArray()) {
             const QString id = ch.toObject().value("id").toString();
             if (id.isEmpty()) continue;
+            shown.insert(id);
+            if (asked_.contains(id)) continue;
             query.append(QJsonObject{ {"channelId", id}, {"after", store_->lastRead(id)} });
             if (query.size() == 200) flush();
         }
     }
     flush();
+
+    asked_ = std::move(shown);
 }
 
 void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) {

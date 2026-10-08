@@ -4241,6 +4241,130 @@ private slots:
         QVERIFY(empty.value("messages").toArray().isEmpty());
     }
 
+    void unreadFollowsWritesMovesAndDeletions() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(400); owner.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Newest"}, {"client_id", "temp-nw"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "fresh"}, {"client_id", "temp-fr"}, {"category_id", "temp-nw"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "elsewhere"}, {"client_id", "temp-el"}, {"category_id", "temp-nw"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-nw").toString(), fresh = ids.value("temp-fr").toString(),
+                      elsewhere = ids.value("temp-el").toString();
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t freshKey = keyIn(tree, fresh);
+        QVERIFY(freshKey != 0);
+        owner.collect(400); owner.forget();
+
+        // One channel's answer, from where the asker read up to.
+        auto ask = [&](const QString& channel, const QString& after) {
+            owner.collect(200); owner.forget();
+            owner.send(MAGIC_CHANNEL_UNREAD_QUERY, { {"channels", QJsonArray{ QJsonObject{ {"channelId", channel}, {"after", after} } }} });
+            Frame answer;
+            if (!owner.await(MAGIC_CHANNEL_UNREAD_RESPONSE, &answer)) return QJsonObject();
+            return answer.payload.value("channels").toArray().at(0).toObject();
+        };
+        auto say = [&](const char* text) {
+            owner.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(freshKey).msgEncrypt(text))}, {"channelId", fresh} });
+            Frame said;
+            return owner.await(MAGIC_CHAT_MESSAGE, &said) ? said.payload.value("message").toObject().value("id").toString() : QString();
+        };
+
+        // Nothing written yet; then the newest moves on with every message.
+        QVERIFY(ask(fresh, QString()).value("newestId").toString().isEmpty());
+        const QString one = say("one");
+        QVERIFY(!one.isEmpty());
+        QCOMPARE(ask(fresh, QString()).value("newestId").toString(), one);
+        const QString two = say("two");
+        QVERIFY(!two.isEmpty());
+
+        QJsonObject answer = ask(fresh, one);
+        QCOMPARE(answer.value("newestId").toString(), two);
+        QCOMPARE(answer.value("messages").toArray().size(), 1);
+        QCOMPARE(answer.value("messages").toArray().at(0).toObject().value("id").toString(), two);
+
+        // Read up to the newest: nothing to hand back.
+        answer = ask(fresh, two);
+        QCOMPARE(answer.value("newestId").toString(), two);
+        QVERIFY(answer.value("messages").toArray().isEmpty());
+
+        // Moved away, the newest is the one before it, and the other channel's is it.
+        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", elsewhere}, {"items", QJsonArray{
+            QJsonObject{ {"messageId", two}, {"content", QStringLiteral("x")} } }} });
+        QVERIFY(owner.await(MAGIC_MSG_BULK_MOVE_BROADCAST, &f));
+        QCOMPARE(ask(fresh, QString()).value("newestId").toString(), one);
+        QCOMPARE(ask(elsewhere, QString()).value("newestId").toString(), two);
+
+        // Written again after the move: still kept up.
+        const QString three = say("three");
+        QVERIFY(!three.isEmpty());
+        answer = ask(fresh, one);
+        QCOMPARE(answer.value("newestId").toString(), three);
+        QCOMPARE(answer.value("messages").toArray().size(), 1);
+
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        // Gone with its channel: an answer like a channel that never was.
+        answer = ask(fresh, QString());
+        QVERIFY(answer.value("newestId").toString().isEmpty());
+    }
+
+    void aBurstOfChangesEndsOnTheLastTree() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Burst"}, {"client_id", "temp-bu"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "burst"}, {"client_id", "temp-bc"}, {"category_id", "temp-bu"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString category = f.payload.value("mappings").toObject().value("temp-bu").toString();
+        const QString channel = f.payload.value("mappings").toObject().value("temp-bc").toString();
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(600); c->forget(); }
+
+        // Renamed eight times without waiting: folded or not, the last tree a
+        // member gets names it as the last change left it.
+        constexpr int kChanges = 8;
+        for (int i = 0; i < kChanges; ++i)
+            owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "update_channel"}, {"id", channel},
+                                                                                 {"name", QStringLiteral("burst-%1").arg(i)} } }} });
+        for (int i = 0; i < kChanges; ++i) QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+
+        QString lastName;
+        int trees = 0;
+        for (const Frame& fr : a.collect(2500)) {
+            if (fr.magic != MAGIC_CHANNEL_STRUCTURE) continue;
+            ++trees;
+            for (const QJsonValue& cat : fr.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == channel) lastName = ch.toObject().value("name").toString();
+        }
+        qInfo("a burst of %d changes reached a member as %d trees", kChanges, trees);
+        QVERIFY(trees >= 1 && trees <= kChanges);
+        QCOMPARE(lastName, QStringLiteral("burst-%1").arg(kChanges - 1));
+
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+    }
+
     void unreadQueryRefusesTooManyChannels() {
         REQUIRE_SERVER();
 

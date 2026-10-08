@@ -17,6 +17,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 #include <QJsonArray>
 #include <QObject>
 #include <QString>
@@ -167,6 +168,16 @@ namespace synapsys::controller {
 
         /** @brief State per channel id; a channel with no entry has nothing new. */
         QHash<QString, Unread> unread_;
+
+        /**
+         * @brief Channels asked about since this connection logged in.
+         *
+         * From then on their messages arrive as they are written, so a tree
+         * sent again only needs the ones it shows for the first time. One
+         * that drops out of the tree is forgotten here: nothing reached this
+         * client from it meanwhile.
+         */
+        QSet<QString> asked_;
 
         /** @brief This account's positions, open while logged in. */
         std::unique_ptr<network::ReadStateStore> store_;
