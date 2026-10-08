@@ -2597,6 +2597,105 @@ QLabel#inviteRowCode {
 }
 
 /* =====================
+   Template import
+   ===================== */
+/* Server Settings › Template: cards like the invites', rows of channels and
+   roles with small chips, and notes with a dot coloured by how much they
+   matter. The welcome page's template row is marked out in the accent. */
+QFrame#templateCard,
+QFrame#templateWelcomeCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QFrame#templateWelcomeCard {
+    border-color: @accent@;
+}
+
+QFrame#templateCard QLabel,
+QFrame#templateCard QCheckBox,
+QFrame#templateCard QRadioButton,
+QFrame#templateWelcomeCard QLabel,
+QWidget#templateRow {
+    background: transparent;
+}
+
+QLabel#templateTitle {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLabel#templateCategoryName {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+QLabel#templateChannelName,
+QLabel#templateNoteText,
+QLabel#templateFooter {
+    color: @text-primary@;
+}
+
+QLabel#templateChip {
+    color: @text-muted@;
+    background-color: @hover-surface@;
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 11px;
+}
+
+QLabel#templateChip[tone="warn"] {
+    color: @status-idle@;
+    background-color: transparent;
+    border: 1px solid @status-idle@;
+}
+
+QLabel#templateChip[tone="danger"] {
+    color: @danger@;
+    background-color: transparent;
+    border: 1px solid @danger@;
+}
+
+QLabel#templateDot {
+    background-color: @text-muted@;
+    border-radius: 3px;
+}
+
+QLabel#templateDot[tone="warn"] {
+    background-color: @status-idle@;
+}
+
+QLabel#templateDot[tone="danger"] {
+    background-color: @danger@;
+}
+
+QLabel#templateError {
+    color: @danger@;
+}
+
+QLabel#templateDoneMark {
+    color: @status-online@;
+    border: 2px solid @status-online@;
+    border-radius: 20px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QComboBox#templateKind {
+    padding: 2px 8px;
+    min-height: 20px;
+    font-size: 12px;
+}
+
+QFrame#templateRule {
+    background-color: @border@;
+}
+
+/* =====================
    Audit Log
    ===================== */
 /* One card for the list, a row inside it for each entry: who did what in

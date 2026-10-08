@@ -3567,6 +3567,10 @@ Open it in your mail app?</translation>
             <source>label.navExpressions</source>
             <translation>Emoji and Stickers</translation>
         </message>
+        <message>
+            <source>label.navTemplate</source>
+            <translation>Template</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -4129,6 +4133,26 @@ Open it in your mail app?</translation>
             <source>audit.event.poll_replace</source>
             <translation>%1 replaced an open poll in %2</translation>
         </message>
+        <message>
+            <source>audit.settings.template_import</source>
+            <translation>%1 imported a server template</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateName</source>
+            <translation>Template: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateAdded</source>
+            <translation>Added %1 roles, %2 categories and %3 channels</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateReplaced</source>
+            <translation>Replaced %1 categories</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateEveryone</source>
+            <translation>@everyone&apos;s permissions changed</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4195,6 +4219,18 @@ Open it in your mail app?</translation>
         <message>
             <source>button.ownerWelcomeDone</source>
             <translation>Done</translation>
+        </message>
+        <message>
+            <source>label.ownerStepTemplateTitle</source>
+            <translation>Start from a template</translation>
+        </message>
+        <message>
+            <source>label.ownerStepTemplateInfo</source>
+            <translation>Have a server template made in another app? Bring in its roles, categories, channels and permissions, and adjust them before anything changes.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepTemplate</source>
+            <translation>Import a template</translation>
         </message>
     </context>
     <context>
@@ -7324,6 +7360,456 @@ Open it in your mail app?</translation>
         <message>
             <source>label.schedulingUnreadable</source>
             <translation>(unreadable)</translation>
+        </message>
+    </context>
+    <context>
+        <name>TemplateSection</name>
+        <message>
+            <source>label.templateIntro</source>
+            <translation>Bring in roles, categories, channels and their permissions from a server template, saved here or made in another app. You see everything it would add before anything changes.</translation>
+        </message>
+        <message>
+            <source>label.templateJson</source>
+            <translation>TEMPLATE LINK OR JSON</translation>
+        </message>
+        <message>
+            <source>label.templateJsonHint</source>
+            <translation>A template link or its code, a .json file of up to 2 MB, or the JSON pasted below. A link is looked up from this computer, never through this server.</translation>
+        </message>
+        <message>
+            <source>button.templateOpenFile</source>
+            <translation>Open file…</translation>
+        </message>
+        <message>
+            <source>label.templateOrPaste</source>
+            <translation>or paste it:</translation>
+        </message>
+        <message>
+            <source>label.templatePastePlaceholder</source>
+            <translation>Paste a template link or the template JSON here</translation>
+        </message>
+        <message>
+            <source>label.templateHow</source>
+            <translation>HOW</translation>
+        </message>
+        <message>
+            <source>button.templateAdd</source>
+            <translation>Add to this server</translation>
+        </message>
+        <message>
+            <source>label.templateAddHint</source>
+            <translation>Every channel and role you have stays; the template&apos;s go alongside.</translation>
+        </message>
+        <message>
+            <source>button.templateReplace</source>
+            <translation>Replace the channels</translation>
+        </message>
+        <message>
+            <source>label.templateReplaceHint</source>
+            <translation>The current categories and channels go, and @everyone takes the template&apos;s permissions. Offered only while no channel holds anything.</translation>
+        </message>
+        <message>
+            <source>label.templateReplaceUnavailable</source>
+            <translation>Not available: a channel already holds something. The template can still be added.</translation>
+        </message>
+        <message>
+            <source>button.templateRead</source>
+            <translation>Read template</translation>
+        </message>
+        <message>
+            <source>dialog.templateOpen.title</source>
+            <translation>Open a template</translation>
+        </message>
+        <message>
+            <source>dialog.templateOpen.filter</source>
+            <translation>Template JSON (*.json)</translation>
+        </message>
+        <message>
+            <source>label.templateErrorTooLarge</source>
+            <translation>That is larger than 2 MB, more than any template.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNotJson</source>
+            <translation>That isn&apos;t JSON. Paste the whole template, from { to }.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNotTemplate</source>
+            <translation>That&apos;s JSON, but not a server template this version can read.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorTooMany</source>
+            <translation>That template holds more roles, channels or permission entries than a server can have.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorUnreadable</source>
+            <translation>That file could not be opened.</translation>
+        </message>
+        <message>
+            <source>label.templateGeneral</source>
+            <translation>General</translation>
+        </message>
+        <message>
+            <source>label.templateUntitled</source>
+            <translation>Template</translation>
+        </message>
+        <message>
+            <source>label.templatePasted</source>
+            <translation>Pasted text</translation>
+        </message>
+        <message>
+            <source>label.templateSummaryAdd</source>
+            <translation>%1 · Add to this server · %2 roles, %3 categories, %4 channels</translation>
+        </message>
+        <message>
+            <source>label.templateSummaryReplace</source>
+            <translation>%1 · Replace the channels · %2 roles, %3 categories, %4 channels</translation>
+        </message>
+        <message>
+            <source>button.templateChooseAnother</source>
+            <translation>Choose another</translation>
+        </message>
+        <message>
+            <source>label.templateChannels</source>
+            <translation>CHANNELS</translation>
+        </message>
+        <message>
+            <source>label.templateChannelsHint</source>
+            <translation>Untick what you don&apos;t want. Change a channel&apos;s kind where another fits better.</translation>
+        </message>
+        <message>
+            <source>label.templateRoles</source>
+            <translation>ROLES</translation>
+        </message>
+        <message>
+            <source>label.templateRolesHint</source>
+            <translation>In the template&apos;s order, above your existing roles. Nobody holds them yet.</translation>
+        </message>
+        <message>
+            <source>button.templateEveryone</source>
+            <translation>Use the template&apos;s @everyone permissions</translation>
+        </message>
+        <message>
+            <source>label.templateEveryoneHint</source>
+            <translation>Now: %1. Template: %2.</translation>
+        </message>
+        <message>
+            <source>label.templateNoPermissions</source>
+            <translation>nothing</translation>
+        </message>
+        <message>
+            <source>label.templateWorthKnowing</source>
+            <translation>WORTH KNOWING</translation>
+        </message>
+        <message>
+            <source>label.templateNothingToNote</source>
+            <translation>Nothing stands out.</translation>
+        </message>
+        <message>
+            <source>label.templateChipWasStage</source>
+            <translation>was stage</translation>
+        </message>
+        <message>
+            <source>label.templateChipPlaceholder</source>
+            <translation>placeholder</translation>
+        </message>
+        <message>
+            <source>label.templateChipWas</source>
+            <translation>was %1</translation>
+        </message>
+        <message>
+            <source>label.templateChipTags</source>
+            <translation>tags: %1</translation>
+        </message>
+        <message>
+            <source>label.templateChipEveryonePosts</source>
+            <translation>@everyone posts</translation>
+        </message>
+        <message>
+            <source>label.templateChipAdministrator</source>
+            <translation>Administrator</translation>
+        </message>
+        <message>
+            <source>label.templateChipRenamed</source>
+            <translation>renamed: %1 exists</translation>
+        </message>
+        <message>
+            <source>label.templateChipHoist</source>
+            <translation>shown apart</translation>
+        </message>
+        <message>
+            <source>label.templateNoteMore</source>
+            <translation>%1 and %2 more</translation>
+        </message>
+        <message>
+            <source>label.templateNoteAdmin</source>
+            <translation>Administrator: %1. Whoever holds one of these can do everything, deleting accounts included.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteInvites</source>
+            <translation>The template let @everyone create invites. Not given here: an invite makes a new account.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteWithheld</source>
+            <translation>@everyone never holds these here, so they are left out: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteHistory</source>
+            <translation>%1 hid older messages from some members. Here, whoever sees a channel reads its history.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteNoCounterpart</source>
+            <translation>No counterpart, left out: %1.</translation>
+        </message>
+        <message>
+            <source>label.templatePermManageServer</source>
+            <translation>Manage server</translation>
+        </message>
+        <message>
+            <source>label.templatePermTimeout</source>
+            <translation>Timeout members</translation>
+        </message>
+        <message>
+            <source>label.templatePermNicknames</source>
+            <translation>Nicknames</translation>
+        </message>
+        <message>
+            <source>label.templatePermWebhooks</source>
+            <translation>Webhooks</translation>
+        </message>
+        <message>
+            <source>label.templatePermVoice</source>
+            <translation>voice permissions (they come with voice)</translation>
+        </message>
+        <message>
+            <source>label.templateNoteSkipped</source>
+            <translation>Channels of kinds SynapSYS doesn&apos;t have, left out: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteMembers</source>
+            <translation>Permission entries for single members, left out: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteShortened</source>
+            <translation>Names shortened to fit: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteTooManyRoles</source>
+            <translation>This server would have %1 roles; the most is %2. Untick some.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteRulesTwice</source>
+            <translation>Only one channel can be the Rules channel.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteRulesExists</source>
+            <translation>This server already has a Rules channel; pick another kind.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteNothing</source>
+            <translation>Tick at least one role or channel to import.</translation>
+        </message>
+        <message>
+            <source>label.templateFooter</source>
+            <translation>Adds %1 roles, %2 categories and %3 channels. Recorded in the audit log.</translation>
+        </message>
+        <message>
+            <source>label.templateFooterReplace</source>
+            <translation>Adds %1 roles, %2 categories and %3 channels, then removes the current ones. Recorded in the audit log.</translation>
+        </message>
+        <message>
+            <source>button.templateImport</source>
+            <translation>Import</translation>
+        </message>
+        <message>
+            <source>button.templateImporting</source>
+            <translation>Importing…</translation>
+        </message>
+        <message>
+            <source>button.templateCancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>messageBox.templateReplace.title</source>
+            <translation>Replace the channels?</translation>
+        </message>
+        <message>
+            <source>messageBox.templateReplace.body</source>
+            <translation>The template&apos;s categories and channels are made first; then the current ones are removed. None of them holds anything.</translation>
+        </message>
+        <message>
+            <source>label.templateDoneTitle</source>
+            <translation>%1 is in</translation>
+        </message>
+        <message>
+            <source>label.templateDoneText</source>
+            <translation>Added %1 roles, %2 categories and %3 channels. The audit log has the details.</translation>
+        </message>
+        <message>
+            <source>label.templateForums</source>
+            <translation>FORUM SETTINGS</translation>
+        </message>
+        <message>
+            <source>label.templateForumsWorking</source>
+            <translation>Setting the forums&apos; guidelines and tags…</translation>
+        </message>
+        <message>
+            <source>label.templateForumsSaved</source>
+            <translation>Guidelines and tags set: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateForumsFailed</source>
+            <translation>Couldn&apos;t be set; open the forum&apos;s settings: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNext</source>
+            <translation>NEXT</translation>
+        </message>
+        <message>
+            <source>label.templateNextRoles</source>
+            <translation>Give people their roles</translation>
+        </message>
+        <message>
+            <source>label.templateNextRolesInfo</source>
+            <translation>Nobody holds the new roles yet.</translation>
+        </message>
+        <message>
+            <source>button.templateNextRoles</source>
+            <translation>Open members</translation>
+        </message>
+        <message>
+            <source>label.templateNextChannels</source>
+            <translation>Check who sees what</translation>
+        </message>
+        <message>
+            <source>label.templateNextChannelsInfo</source>
+            <translation>Each channel&apos;s permissions, as the template set them.</translation>
+        </message>
+        <message>
+            <source>button.templateNextChannels</source>
+            <translation>Open channels</translation>
+        </message>
+        <message>
+            <source>label.templateNextInvites</source>
+            <translation>Invite people</translation>
+        </message>
+        <message>
+            <source>label.templateNextInvitesInfo</source>
+            <translation>Nobody can join without an invite code.</translation>
+        </message>
+        <message>
+            <source>button.templateNextInvites</source>
+            <translation>Create invite</translation>
+        </message>
+        <message>
+            <source>button.templateAnother</source>
+            <translation>Import another</translation>
+        </message>
+        <message>
+            <source>label.templateExport</source>
+            <translation>SAVE THIS SERVER AS A TEMPLATE</translation>
+        </message>
+        <message>
+            <source>label.templateExportHint</source>
+            <translation>Its roles, categories, channels and who may do what in them, with its forums&apos; guidelines and tags. Nothing anyone wrote goes in. Read it back here, or on another SynapSYS server.</translation>
+        </message>
+        <message>
+            <source>button.templateExport</source>
+            <translation>Save template…</translation>
+        </message>
+        <message>
+            <source>dialog.templateSave.title</source>
+            <translation>Save as a template</translation>
+        </message>
+        <message>
+            <source>label.templateSaving</source>
+            <translation>Saving…</translation>
+        </message>
+        <message>
+            <source>label.templateSaved</source>
+            <translation>Saved as %1.</translation>
+        </message>
+        <message>
+            <source>button.templateFetching</source>
+            <translation>Fetching…</translation>
+        </message>
+        <message>
+            <source>label.templateFromCode</source>
+            <translation>Template code %1</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNoCode</source>
+            <translation>That isn&apos;t a template link, its code, or a template&apos;s JSON.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNotFound</source>
+            <translation>There is no template with that code. Check the link.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorBusy</source>
+            <translation>The template service asked to wait. Try again in %1 seconds.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorBusySoon</source>
+            <translation>The template service asked to wait. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorUnreachable</source>
+            <translation>The template service couldn&apos;t be reached. Check your connection, or paste the template&apos;s JSON instead.</translation>
+        </message>
+    </context>
+    <context>
+        <name>TemplateImportController</name>
+        <message>
+            <source>messageBox.templateTooLarge.error</source>
+            <translation>That template is too large to send.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNotConnected.error</source>
+            <translation>Not connected to the server.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNameTaken.error</source>
+            <translation>A role named “%1” already exists. Untick that role and try again.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNameInvalid.error</source>
+            <translation>The role name “%1” is not allowed here.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateTooManyRoles.error</source>
+            <translation>The server would have more roles than it can. Untick some.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateTooManyChannels.error</source>
+            <translation>The server would have more categories or channels than it can. Untick some.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateRulesExists.error</source>
+            <translation>This server already has a Rules channel. Give the template&apos;s another kind.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateReplaceNotAllowed.error</source>
+            <translation>A channel holds something now, so the channels can&apos;t be replaced. Add the template instead.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateBusy.error</source>
+            <translation>Another import is under way. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateTooSoon.error</source>
+            <translation>Imports are a little way apart. Try again in %1 seconds.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateFailed.error</source>
+            <translation>The server couldn&apos;t finish the import and took back what it had made. Nothing changed.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateRefused.error</source>
+            <translation>The server refused the template as sent.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateExportFailed.error</source>
+            <translation>The template couldn&apos;t be saved: %1</translation>
         </message>
     </context>
 </TS>

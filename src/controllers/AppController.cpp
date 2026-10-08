@@ -408,6 +408,9 @@ void AppController::connectSignals() {
                                            prompts_, this);
     rulesController_->connectSignals();
 
+    templateImportController_ = new TemplateImportController(messageController, socketManager, session_, this);
+    uiController->setTemplateImporter(templateImportController_);
+
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
 
     // Reactions in the thread go the same way as in its channel.
@@ -603,6 +606,7 @@ void AppController::showOwnerWelcome() {
     auto* page = new OwnerWelcomePage;
     connect(page, &OwnerWelcomePage::stepRequested, this, [this](OwnerWelcomePage::Step step) {
         switch (step) {
+            case OwnerWelcomePage::Step::Template: uiController->openServerSettingsAt(ServerSettingsPage::Section::Template); break;
             case OwnerWelcomePage::Step::Invites:  uiController->openServerSettingsAt(ServerSettingsPage::Section::Invites);  break;
             case OwnerWelcomePage::Step::Channels: uiController->openServerSettingsAt(ServerSettingsPage::Section::Channels); break;
             case OwnerWelcomePage::Step::Roles:    uiController->openServerSettingsAt(ServerSettingsPage::Section::Roles);    break;

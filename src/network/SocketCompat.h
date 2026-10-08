@@ -33,9 +33,6 @@ namespace synapsys::network {
     using SocketType = int;
 #endif
 
-    /** @brief How long one write may block on Windows before it gives up. */
-    inline constexpr int kSendTimeoutSeconds = 20;
-
     /**
      * @brief Flags every send() uses.
      *
@@ -47,6 +44,9 @@ namespace synapsys::network {
 #else
     inline constexpr int kSendFlags = MSG_NOSIGNAL;
 #endif
+
+    /** @brief How long one write may block on Windows before it gives up. */
+    inline constexpr int kSendTimeoutSeconds = 20;
 
     /**
      * @brief One send() that never waits for room.
@@ -165,5 +165,4 @@ namespace synapsys::network {
         (void)sock;
 #endif
     }
-
 }

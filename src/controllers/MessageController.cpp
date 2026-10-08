@@ -1118,6 +1118,11 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit schedulingFrame(magic, obj);
         break;
 
+    case MAGIC_TEMPLATE_STATE_RESPONSE:
+    case MAGIC_TEMPLATE_IMPORT_RESPONSE:
+        emit templateFrame(magic, obj);
+        break;
+
     case MAGIC_CARD_CREATE_RESPONSE:
         emit cardCreateAnswered(isSuccessStatus(obj),
                                 isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));

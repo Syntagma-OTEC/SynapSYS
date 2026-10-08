@@ -1,0 +1,223 @@
+/**
+ * @file TemplateSection.h
+ * @brief Server Settings › Template: import a server template made in another app.
+ * @author SashexSRB
+ *
+ * Three steps on one section. First the template: a link or its code, looked
+ * up from this computer (see network::TemplateFetcher), or its JSON, opened
+ * from a file or pasted; and whether to add to the server or replace its channels. Then a
+ * preview of everything it would bring: channels to untick or give another
+ * kind, roles to untick, and what is worth knowing before importing. Last,
+ * what was made, and where to go next. The owner's alone.
+ *
+ * The first step also saves this server as a SynapSYS template, which the
+ * same steps read back here or on another server.
+ */
+
+#pragma once
+
+#include "src/model/ChannelType.h"
+#include "src/model/Template.h"
+#include "src/utils/TemplateImport.h"
+
+#include <QVector>
+#include <QWidget>
+
+namespace synapsys::network { class TemplateFetcher; }
+namespace synapsys::session { class ClientSession; }
+
+class QCheckBox;
+class QComboBox;
+class QLabel;
+class QPlainTextEdit;
+class QPushButton;
+class QRadioButton;
+class QStackedWidget;
+class QStandardItemModel;
+class QVBoxLayout;
+
+/**
+ * @class TemplateSection
+ * @brief Reads a template, previews it and asks for the import.
+ */
+class TemplateSection : public QWidget
+{
+    Q_OBJECT
+
+public:
+    /** @brief Where the last step's links lead. */
+    enum class Next { Members, Channels, Invites };
+
+    /**
+     * @brief Builds the section.
+     * @param session The login: its roles' names are taken, and its permissions shape the preview.
+     * @param channels The channel tree, whose categories' names are taken when adding.
+     * @param parent Parent widget.
+     */
+    TemplateSection(synapsys::session::ClientSession* session, QStandardItemModel* channels, QWidget* parent = nullptr);
+
+    /** @brief The server's name, which a saved template is named after. */
+    void setServerName(const QString& name) { serverName_ = name; }
+
+public slots:
+    /** @brief Whether Replace is on offer, as the server says. */
+    void onState(bool replaceAllowed);
+
+    /** @brief The import was refused or failed. */
+    void onImportFailed(const QString& message);
+
+    /** @brief The import went through. */
+    void onImported(int roles, int categories, int channels);
+
+    /** @brief The imported forums' guidelines and tags are done with. */
+    void onForumsSettled(const QStringList& saved, const QStringList& failed);
+
+    /** @brief The server was saved as a template at @p path. */
+    void onExported(const QString& path);
+
+    /** @brief It could not be. */
+    void onExportFailed(const QString& message);
+
+signals:
+    /** @brief Asks whether Replace is on offer. */
+    void requestState();
+
+    /** @brief Asks for the import. */
+    void requestImport(const synapsys::templates::Draft& draft, const synapsys::model::tmpl::Plan& plan);
+
+    /** @brief One of the last step's links. */
+    void nextRequested(TemplateSection::Next where);
+
+    /** @brief Asks for the server to be saved as a template at @p path. */
+    void requestExport(const synapsys::templates::ServerShape& shape, const QString& path);
+
+protected:
+    void showEvent(QShowEvent* event) override;
+    void changeEvent(QEvent* event) override;
+
+private:
+    /** @brief One channel or category row of the preview, kept to be updated in place. */
+    struct ItemRow {
+        int index = -1;
+        QWidget* row = nullptr;
+        QCheckBox* box = nullptr;
+        QComboBox* kind = nullptr;
+        QLabel* info = nullptr;
+        QLabel* warn = nullptr;
+    };
+
+    QWidget* buildSource();
+    QWidget* buildPreview();
+    QWidget* buildDone();
+
+    /** @brief Opens a file into the text box. */
+    void openFile();
+
+    /** @brief Asks where, then for the server to be saved there as a template. */
+    void saveTemplate();
+
+    /** @return The server as this client knows it: roles, categories, channels and overwrites. */
+    synapsys::templates::ServerShape currentShape() const;
+
+    /** @brief Looks up the link or code in the text box, or reads the JSON in it, and shows its preview. */
+    void readTemplate();
+
+    /** @brief Reads a template's JSON and shows its preview. */
+    void readBytes(const QByteArray& json);
+
+    /** @brief The Read button back as it was, once a lookup is over. */
+    void lookupOver();
+
+    /** @brief Fills the preview's lists from the draft. */
+    void fillPreview();
+
+    /** @brief Brings counts, chips, notes and the Import button up to date with the owner's picks. */
+    void refresh();
+
+    /** @brief Asks for the import, after a confirmation when replacing. */
+    void startImport();
+
+    /** @brief Back to the first step, emptied. */
+    void reset();
+
+    void retranslate();
+
+    /** @return The options the plan is made with. */
+    synapsys::templates::Options options() const;
+
+    /** @return A small rounded label: muted, warning or danger. */
+    QLabel* chip(const QString& text, const char* tone, QWidget* parent) const;
+
+    synapsys::session::ClientSession* session_;
+    QStandardItemModel* channels_;
+    synapsys::network::TemplateFetcher* fetcher_ = nullptr;
+    QString lookedUp_;  ///< The code being looked up, or last looked up.
+
+    QStackedWidget* steps_ = nullptr;
+
+    // Choosing.
+    QLabel* sourceIntro_ = nullptr;
+    QLabel* jsonHeading_ = nullptr;
+    QLabel* jsonHint_ = nullptr;
+    QPushButton* open_ = nullptr;
+    QLabel* orPaste_ = nullptr;
+    QPlainTextEdit* paste_ = nullptr;
+    QLabel* howHeading_ = nullptr;
+    QRadioButton* add_ = nullptr;
+    QLabel* addHint_ = nullptr;
+    QRadioButton* replace_ = nullptr;
+    QLabel* replaceHint_ = nullptr;
+    QLabel* readError_ = nullptr;
+    QPushButton* read_ = nullptr;
+    QLabel* exportHeading_ = nullptr;
+    QLabel* exportHint_ = nullptr;
+    QPushButton* export_ = nullptr;
+    QLabel* exportStatus_ = nullptr;
+
+    // Previewing.
+    QLabel* previewTitle_ = nullptr;
+    QLabel* previewSummary_ = nullptr;
+    QPushButton* another_ = nullptr;
+    QLabel* channelsHeading_ = nullptr;
+    QLabel* channelsHint_ = nullptr;
+    QVBoxLayout* channelRows_ = nullptr;
+    QLabel* rolesHeading_ = nullptr;
+    QLabel* rolesHint_ = nullptr;
+    QVBoxLayout* roleRows_ = nullptr;
+    QCheckBox* everyone_ = nullptr;
+    QLabel* everyoneHint_ = nullptr;
+    QLabel* notesHeading_ = nullptr;
+    QVBoxLayout* notes_ = nullptr;
+    QLabel* footer_ = nullptr;
+    QLabel* importError_ = nullptr;
+    QPushButton* cancel_ = nullptr;
+    QPushButton* import_ = nullptr;
+
+    // Done.
+    QLabel* doneTitle_ = nullptr;
+    QLabel* doneText_ = nullptr;
+    QWidget* forumsCard_ = nullptr;
+    QLabel* forumsHeading_ = nullptr;
+    QLabel* forumsText_ = nullptr;
+    QLabel* nextHeading_ = nullptr;
+    QLabel* nextTitles_[3] = {};
+    QLabel* nextInfos_[3] = {};
+    QPushButton* nextButtons_[3] = {};
+    QPushButton* importAnother_ = nullptr;
+
+    synapsys::templates::Draft draft_;
+    QVector<ItemRow> itemRows_;
+    QString fileName_;
+    QString serverName_;
+    bool replaceAllowed_ = false;
+    bool importing_ = false;
+    bool filling_ = false;
+
+    // What the last import made, for the last step's words.
+    int doneRoles_ = 0;
+    int doneCategories_ = 0;
+    int doneChannels_ = 0;
+    bool forumsPending_ = false;
+    QStringList forumsSaved_;
+    QStringList forumsFailed_;
+};

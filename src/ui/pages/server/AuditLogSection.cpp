@@ -448,7 +448,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
         "message.page_delete", "message.item_delete",
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",
-        "settings.update",
+        "settings.update", "settings.template_import",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
 
@@ -550,6 +550,11 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
                             : name == QLatin1String("maxStickers") ? tr("audit.detail.settingMaxStickers")
                             : clean(name);
         lines << tr("audit.detail.settingChanged").arg(shown, QString::number(d["from"].toInt()), QString::number(d["to"].toInt()));
+    } else if (action == QLatin1String("settings.template_import")) {
+        if (!d["template"].toString().isEmpty()) lines << tr("audit.detail.templateName").arg(clean(d["template"].toString()));
+        lines << tr("audit.detail.templateAdded").arg(d["roles"].toInt()).arg(d["categories"].toInt()).arg(d["channels"].toInt());
+        if (d["replaced"].toInt() > 0) lines << tr("audit.detail.templateReplaced").arg(d["replaced"].toInt());
+        if (d["everyone"].toBool()) lines << tr("audit.detail.templateEveryone");
     } else if (action == QLatin1String("message.bulk_move")) {
         lines << tr("audit.detail.from").arg(bare(entry["target"].toObject(), false));
         lines << tr("audit.detail.to").arg(bare(d["toChannel"].toObject(), false));

@@ -1,0 +1,3143 @@
+{
+ "name": "NERV Backup 15. April",
+ "description": "Backup template",
+ "serialized_source_guild": {
+  "name": "Syntagma",
+  "description": "Unhinged, Free, Bravado with a touch of Deringdoo.",
+  "region": "us-east",
+  "verification_level": 2,
+  "default_message_notifications": 1,
+  "explicit_content_filter": 2,
+  "preferred_locale": "en-US",
+  "afk_channel_id": null,
+  "afk_timeout": 300,
+  "system_channel_id": 5,
+  "system_channel_flags": 12,
+  "roles": [
+   {
+    "id": 0,
+    "name": "@everyone",
+    "permissions": "533235326372416",
+    "color": 0,
+    "colors": {
+     "primary_color": 0,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 2,
+    "name": "Entry",
+    "permissions": "828965456384",
+    "color": 16580608,
+    "colors": {
+     "primary_color": 16580608,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 3,
+    "name": "Terraria Gang",
+    "permissions": "0",
+    "color": 10038562,
+    "colors": {
+     "primary_color": 10038562,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 4,
+    "name": "Faith Study",
+    "permissions": "0",
+    "color": 10038562,
+    "colors": {
+     "primary_color": 10038562,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": true,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 5,
+    "name": "News-Ping",
+    "permissions": "1071698529856",
+    "color": 10038562,
+    "colors": {
+     "primary_color": 10038562,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 6,
+    "name": "VC-Ping",
+    "permissions": "1071698529856",
+    "color": 10038562,
+    "colors": {
+     "primary_color": 10038562,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": true,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 7,
+    "name": "1984",
+    "permissions": "0",
+    "color": 10038562,
+    "colors": {
+     "primary_color": 10038562,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 9,
+    "name": "─────────────| MISC. |──────────────",
+    "permissions": "0",
+    "color": 0,
+    "colors": {
+     "primary_color": 0,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 10,
+    "name": "Gamer",
+    "permissions": "1071698529856",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 11,
+    "name": "Cooking",
+    "permissions": "0",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 12,
+    "name": "Science",
+    "permissions": "0",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 13,
+    "name": "Programming",
+    "permissions": "0",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 14,
+    "name": "Literature",
+    "permissions": "0",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 15,
+    "name": "Politics & History",
+    "permissions": "1071698529856",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 16,
+    "name": "Movies & Series",
+    "permissions": "0",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": true,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 17,
+    "name": "Art",
+    "permissions": "0",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 18,
+    "name": "Anime",
+    "permissions": "1071698529856",
+    "color": 22783,
+    "colors": {
+     "primary_color": 22783,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 19,
+    "name": "─────────────| TOPIC |──────────────",
+    "permissions": "0",
+    "color": 0,
+    "colors": {
+     "primary_color": 0,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 20,
+    "name": "Recruit",
+    "permissions": "831180361280",
+    "color": 6553722,
+    "colors": {
+     "primary_color": 6553722,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 21,
+    "name": "Private",
+    "permissions": "0",
+    "color": 9502866,
+    "colors": {
+     "primary_color": 9502866,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 22,
+    "name": "Corporal",
+    "permissions": "0",
+    "color": 12320958,
+    "colors": {
+     "primary_color": 12320958,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 23,
+    "name": "Sergeant",
+    "permissions": "0",
+    "color": 12451964,
+    "colors": {
+     "primary_color": 12451964,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 24,
+    "name": "Lieutenant",
+    "permissions": "0",
+    "color": 12451918,
+    "colors": {
+     "primary_color": 12451918,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 25,
+    "name": "Captain",
+    "permissions": "0",
+    "color": 12451876,
+    "colors": {
+     "primary_color": 12451876,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 26,
+    "name": "Major",
+    "permissions": "0",
+    "color": 14032128,
+    "colors": {
+     "primary_color": 14032128,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 27,
+    "name": "Phoenix Elites",
+    "permissions": "1071698529856",
+    "color": 14896640,
+    "colors": {
+     "primary_color": 14896640,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 28,
+    "name": "─────────────| RANKS |──────────────",
+    "permissions": "0",
+    "color": 0,
+    "colors": {
+     "primary_color": 0,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 29,
+    "name": "Single",
+    "permissions": "0",
+    "color": 3066993,
+    "colors": {
+     "primary_color": 3066993,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 30,
+    "name": "Courting",
+    "permissions": "0",
+    "color": 3066993,
+    "colors": {
+     "primary_color": 3066993,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 31,
+    "name": "Married",
+    "permissions": "0",
+    "color": 3066993,
+    "colors": {
+     "primary_color": 3066993,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 32,
+    "name": "14-17",
+    "permissions": "0",
+    "color": 12745742,
+    "colors": {
+     "primary_color": 12745742,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 33,
+    "name": "18-21",
+    "permissions": "0",
+    "color": 12745742,
+    "colors": {
+     "primary_color": 12745742,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 34,
+    "name": "22-25",
+    "permissions": "0",
+    "color": 12745742,
+    "colors": {
+     "primary_color": 12745742,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 35,
+    "name": "25-30",
+    "permissions": "0",
+    "color": 12745742,
+    "colors": {
+     "primary_color": 12745742,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 36,
+    "name": "30-35",
+    "permissions": "0",
+    "color": 12745742,
+    "colors": {
+     "primary_color": 12745742,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 37,
+    "name": "35+",
+    "permissions": "0",
+    "color": 12745742,
+    "colors": {
+     "primary_color": 12745742,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 38,
+    "name": "South America",
+    "permissions": "0",
+    "color": 15844367,
+    "colors": {
+     "primary_color": 15844367,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 39,
+    "name": "North America",
+    "permissions": "0",
+    "color": 15844367,
+    "colors": {
+     "primary_color": 15844367,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 40,
+    "name": "Australia & Oceania",
+    "permissions": "0",
+    "color": 15844367,
+    "colors": {
+     "primary_color": 15844367,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 41,
+    "name": "Africa",
+    "permissions": "0",
+    "color": 15844367,
+    "colors": {
+     "primary_color": 15844367,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 42,
+    "name": "Asia",
+    "permissions": "0",
+    "color": 15844367,
+    "colors": {
+     "primary_color": 15844367,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 43,
+    "name": "Europe",
+    "permissions": "0",
+    "color": 15844367,
+    "colors": {
+     "primary_color": 15844367,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 44,
+    "name": "Non-Denominational",
+    "permissions": "0",
+    "color": 9306140,
+    "colors": {
+     "primary_color": 9306140,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 45,
+    "name": "Protestant",
+    "permissions": "0",
+    "color": 9306140,
+    "colors": {
+     "primary_color": 9306140,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 46,
+    "name": "Roman-Catholic",
+    "permissions": "0",
+    "color": 9306140,
+    "colors": {
+     "primary_color": 9306140,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 47,
+    "name": "Oriental Orthodox / CotE",
+    "permissions": "0",
+    "color": 9306140,
+    "colors": {
+     "primary_color": 9306140,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 48,
+    "name": "Eastern Orthodox",
+    "permissions": "0",
+    "color": 9306140,
+    "colors": {
+     "primary_color": 9306140,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 49,
+    "name": "Woman",
+    "permissions": "0",
+    "color": 14255601,
+    "colors": {
+     "primary_color": 14255601,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 50,
+    "name": "Man",
+    "permissions": "0",
+    "color": 7253484,
+    "colors": {
+     "primary_color": 7253484,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 51,
+    "name": "\"Prophet\" Fall",
+    "permissions": "0",
+    "color": 11145489,
+    "colors": {
+     "primary_color": 11145489,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 52,
+    "name": "─────────────| ABOUT |──────────────",
+    "permissions": "0",
+    "color": 0,
+    "colors": {
+     "primary_color": 0,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 58,
+    "name": "Bridge Crew",
+    "permissions": "1071698660929",
+    "color": 6044272,
+    "colors": {
+     "primary_color": 6044272,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 67,
+    "name": "Evangelions",
+    "permissions": "0",
+    "color": 0,
+    "colors": {
+     "primary_color": 0,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 68,
+    "name": "AdamAlert",
+    "permissions": "0",
+    "color": 12451840,
+    "colors": {
+     "primary_color": 12451840,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 69,
+    "name": "Duchess",
+    "permissions": "0",
+    "color": 13894136,
+    "colors": {
+     "primary_color": 13894136,
+     "secondary_color": 8588728,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": true,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 70,
+    "name": "Neo-Roman Guard",
+    "permissions": "4615722000306113",
+    "color": 16763904,
+    "colors": {
+     "primary_color": 16763904,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 71,
+    "name": "Vice Commander",
+    "permissions": "8864262742994887",
+    "color": 16747520,
+    "colors": {
+     "primary_color": 16747520,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": true,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 72,
+    "name": "Commander",
+    "permissions": "8864262743130071",
+    "color": 16727808,
+    "colors": {
+     "primary_color": 16727808,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": true,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 73,
+    "name": "Supreme Commander",
+    "permissions": "6783986742853631",
+    "color": 13505556,
+    "colors": {
+     "primary_color": 13505556,
+     "secondary_color": 8923433,
+     "tertiary_color": null
+    },
+    "hoist": true,
+    "mentionable": true,
+    "icon": null,
+    "unicode_emoji": null
+   },
+   {
+    "id": 74,
+    "name": "ModBot",
+    "permissions": "8864262743130111",
+    "color": 63493,
+    "colors": {
+     "primary_color": 63493,
+     "secondary_color": null,
+     "tertiary_color": null
+    },
+    "hoist": false,
+    "mentionable": false,
+    "icon": null,
+    "unicode_emoji": null
+   }
+  ],
+  "channels": [
+   {
+    "id": 1,
+    "type": 4,
+    "name": "Syntagma",
+    "position": 0,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": null,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🧠"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 2,
+    "type": 0,
+    "name": "👑-high-command",
+    "position": 0,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 3,
+    "type": 0,
+    "name": "🍁-syntagma-hq",
+    "position": 1,
+    "topic": "Check pinned messages.",
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "3072",
+      "deny": "0"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🏢"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 4,
+    "type": 0,
+    "name": "🛡️-neo-roman-guard",
+    "position": 2,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 70,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1025"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "67584",
+      "deny": "1025"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": 0,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "👥"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 5,
+    "type": 0,
+    "name": "🔰-system",
+    "position": 3,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "3073"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "👋"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 6,
+    "type": 0,
+    "name": "☢️-automod",
+    "position": 4,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 73,
+      "type": 0,
+      "allow": "1024",
+      "deny": "2048"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "1024",
+      "deny": "2048"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1024",
+      "deny": "2048"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 7,
+    "type": 0,
+    "name": "💾-logs",
+    "position": 5,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "4503875311635473"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "274877973504",
+      "deny": "7388975837018176"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "274877907968",
+      "deny": "7388975837149248"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 8,
+    "type": 0,
+    "name": "🚩-adam",
+    "position": 6,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "1024",
+      "deny": "2048"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1024",
+      "deny": "2048"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 9,
+    "type": 0,
+    "name": "🤖-bot-test",
+    "position": 7,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 74,
+      "type": 0,
+      "allow": "6826303714491472",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🤖"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 10,
+    "type": 2,
+    "name": "SYNTAGMA-HQ-VC",
+    "position": 0,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 1,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 69,
+      "type": 0,
+      "allow": "1049600",
+      "deny": "0"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "1049600",
+      "deny": "0"
+     },
+     {
+      "id": 70,
+      "type": 0,
+      "allow": "0",
+      "deny": "0"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1049600",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🤖"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 11,
+    "type": 4,
+    "name": "Entries",
+    "position": 1,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": null,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "563465349944384"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "4503601774922768",
+      "deny": "0"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "4503601774922768",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 12,
+    "type": 2,
+    "name": "🛂-entry-vc",
+    "position": 1,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 11,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "1049600",
+      "deny": "4503599627370512"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "1049600",
+      "deny": "4503599627370512"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "4503599630517264",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 13,
+    "type": 4,
+    "name": "Info",
+    "position": 2,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": null,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "📰"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 14,
+    "type": 0,
+    "name": "🔰-welcomes",
+    "position": 8,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 13,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "2049"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "66560",
+      "deny": "377957419072"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1025"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "👋"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 15,
+    "type": 0,
+    "name": "🧾-rules-info",
+    "position": 9,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 13,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "66560",
+      "deny": "515396339777"
+     },
+     {
+      "id": 73,
+      "type": 0,
+      "allow": "2048",
+      "deny": "0"
+     },
+     {
+      "id": 71,
+      "type": 0,
+      "allow": "0",
+      "deny": "2049"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1025"
+     },
+     {
+      "id": 72,
+      "type": 0,
+      "allow": "0",
+      "deny": "2048"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "📜"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 16,
+    "type": 0,
+    "name": "🧰-roles",
+    "position": 10,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 13,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "66560",
+      "deny": "7424435087145024"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 17,
+    "type": 0,
+    "name": "🎫-support",
+    "position": 11,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 13,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 21,
+      "type": 0,
+      "allow": "1024",
+      "deny": "7389250715007041"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 19,
+    "type": 0,
+    "name": "🤝-partners",
+    "position": 13,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 13,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "265281"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "377957173248"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🤝"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 20,
+    "type": 0,
+    "name": "🍁-themata",
+    "position": 14,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 13,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1025"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "1725101532039233"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 21,
+    "type": 4,
+    "name": "Text Channels",
+    "position": 3,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": null,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "562949953422337"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "563053032636417"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "📝"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 22,
+    "type": 0,
+    "name": "💬-general",
+    "position": 15,
+    "topic": "Where it's at.",
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "562949953422337"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "563053032636417"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 23,
+    "type": 0,
+    "name": "🎬-media",
+    "position": 16,
+    "topic": "Politics, Media, Entertainment",
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "562949953422337"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "563053032636417"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🌄"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 24,
+    "type": 0,
+    "name": "🍻-the-tavern",
+    "position": 17,
+    "topic": "The batcave with ton of booze.",
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 50,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 25,
+    "type": 0,
+    "name": "🌹-ladies-corner",
+    "position": 18,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1025"
+     },
+     {
+      "id": 49,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 69,
+      "type": 0,
+      "allow": "7318469653570560",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 26,
+    "type": 0,
+    "name": "🥙-cooking",
+    "position": 19,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 11,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "103079219200"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🍳"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 27,
+    "type": 15,
+    "name": "👨🏻‍💻-programming",
+    "position": 20,
+    "topic": "Look up a post before making one.",
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 13,
+      "type": 0,
+      "allow": "274877959232",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "70609262661632"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [
+     {
+      "id": 1,
+      "name": "Coding",
+      "emoji_id": null,
+      "emoji_name": "👨‍💻",
+      "moderated": false
+     }
+    ],
+    "template": "",
+    "default_reaction_emoji": {
+     "emoji_id": 0,
+     "emoji_name": "🧑‍💻"
+    },
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": 1,
+    "default_tag_setting": "match_some",
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 28,
+    "type": 15,
+    "name": "🐧-linux",
+    "position": 21,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 13,
+      "type": 0,
+      "allow": "3072",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "4096"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 12,
+      "type": 0,
+      "allow": "3072",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [
+     {
+      "id": 1,
+      "name": "Error",
+      "emoji_id": null,
+      "emoji_name": "❌",
+      "moderated": false
+     },
+     {
+      "id": 2,
+      "name": "Help Needed",
+      "emoji_id": null,
+      "emoji_name": "⚠️",
+      "moderated": false
+     },
+     {
+      "id": 3,
+      "name": "Trivial",
+      "emoji_id": null,
+      "emoji_name": "🚩",
+      "moderated": false
+     },
+     {
+      "id": 4,
+      "name": "Solution",
+      "emoji_id": null,
+      "emoji_name": "✅",
+      "moderated": false
+     },
+     {
+      "id": 5,
+      "name": "Tutorial",
+      "emoji_id": null,
+      "emoji_name": "🔰",
+      "moderated": false
+     }
+    ],
+    "template": "",
+    "default_reaction_emoji": {
+     "emoji_id": 0,
+     "emoji_name": "🐧"
+    },
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": 0,
+    "default_tag_setting": "match_some",
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 29,
+    "type": 0,
+    "name": "🤖-bot-spam",
+    "position": 22,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "562949953422337"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "563053032636417"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 30,
+    "type": 0,
+    "name": "⭐-quotes",
+    "position": 23,
+    "topic": "No talking in this channel.",
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 21,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "562949953422337"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "563053032636417"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 31,
+    "type": 4,
+    "name": "Christianity",
+    "position": 4,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": null,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 48,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "103079220224"
+     },
+     {
+      "id": 44,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 47,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 46,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 45,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 32,
+    "type": 0,
+    "name": "🐟-orthodoxy",
+    "position": 24,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 31,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 48,
+      "type": 0,
+      "allow": "1051648",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "103079216128"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🇬🇷"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 33,
+    "type": 0,
+    "name": "💭-general",
+    "position": 25,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 31,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 48,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "103079220224"
+     },
+     {
+      "id": 44,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 4,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 46,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 45,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 47,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🌐"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 34,
+    "type": 0,
+    "name": "📿-prayer-request",
+    "position": 26,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 31,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 48,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "103079220224"
+     },
+     {
+      "id": 44,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 47,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 46,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 45,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🙏"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 35,
+    "type": 0,
+    "name": "📖-daily-verse",
+    "position": 27,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 31,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 48,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "0",
+      "deny": "103079220224"
+     },
+     {
+      "id": 44,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 46,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 45,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 47,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🤖"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 36,
+    "type": 4,
+    "name": "Voice Channels",
+    "position": 5,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": null,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "281474976711681"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "281578055929856"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🎤"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 38,
+    "type": 0,
+    "name": "🎵-music-bot",
+    "position": 28,
+    "topic": "No music playing ⏹ 🔊​",
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "281474976711681"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "281578055929856"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🎵"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 39,
+    "type": 2,
+    "name": "Lounge #1",
+    "position": 3,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "281474976711681"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "281578055929856"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🌐"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 40,
+    "type": 2,
+    "name": "Lounge #2",
+    "position": 4,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "281474976711681"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "281578055929856"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🎮"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 41,
+    "type": 2,
+    "name": "Lounge #3",
+    "position": 5,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "281474976711681"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "281578055929856"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": 0,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": {
+     "id": null,
+     "name": "🎵"
+    },
+    "theme_color": null
+   },
+   {
+    "id": 42,
+    "type": 2,
+    "name": "Men's Room",
+    "position": 6,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1025"
+     },
+     {
+      "id": 49,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 50,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 43,
+    "type": 2,
+    "name": "Women's Room",
+    "position": 7,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "1025"
+     },
+     {
+      "id": 49,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 50,
+      "type": 0,
+      "allow": "0",
+      "deny": "1049600"
+     },
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 44,
+    "type": 2,
+    "name": "Study Room",
+    "position": 8,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 58,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "285873023222785"
+     },
+     {
+      "id": 4,
+      "type": 0,
+      "allow": "1024",
+      "deny": "0"
+     },
+     {
+      "id": 20,
+      "type": 0,
+      "allow": "1024",
+      "deny": "915034192793600"
+     },
+     {
+      "id": 2,
+      "type": 0,
+      "allow": "0",
+      "deny": "1024"
+     },
+     {
+      "id": 21,
+      "type": 0,
+      "allow": "70506183443456",
+      "deny": "281474976710656"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   },
+   {
+    "id": 45,
+    "type": 2,
+    "name": "Inner Circle",
+    "position": 9,
+    "topic": null,
+    "bitrate": 64000,
+    "user_limit": 0,
+    "nsfw": false,
+    "rate_limit_per_user": 0,
+    "parent_id": 36,
+    "default_auto_archive_duration": null,
+    "permission_overwrites": [
+     {
+      "id": 0,
+      "type": 0,
+      "allow": "0",
+      "deny": "4398047560704"
+     }
+    ],
+    "available_tags": [],
+    "template": "",
+    "default_reaction_emoji": null,
+    "default_thread_rate_limit_per_user": null,
+    "default_sort_order": null,
+    "default_forum_layout": null,
+    "default_tag_setting": null,
+    "icon_emoji": null,
+    "theme_color": null
+   }
+  ]
+ }
+}

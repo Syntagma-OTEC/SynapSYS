@@ -25,6 +25,7 @@ class InvitesSection;
 class MembersSection;
 class QStandardItemModel;
 class RolesSection;
+class TemplateSection;
 
 /**
  * @class ServerSettingsPage
@@ -69,9 +70,10 @@ public:
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
     ExpressionsSection* expressions() const { return expressions_; }
+    TemplateSection* templates() const { return templates_; }
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, AuditLog, Limits, Expressions };
+    enum class Section { Channels, Roles, Members, Invites, AuditLog, Limits, Expressions, Template };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -126,6 +128,7 @@ private:
     AuditLogSection* auditLog_ = nullptr;
     LimitsSection*   limits_   = nullptr;
     ExpressionsSection* expressions_ = nullptr;
+    TemplateSection* templates_ = nullptr;
 
     /** @brief The heading and sections of the list, by number. */
     int heading_         = -1;
@@ -136,6 +139,7 @@ private:
     int auditLogSection_ = -1;
     int limitsSection_ = -1;
     int expressionsSection_ = -1;
+    int templateSection_ = -1;
 
     /** @brief True once leaving without saving was confirmed, so the next close goes through. */
     bool leaveConfirmed_ = false;

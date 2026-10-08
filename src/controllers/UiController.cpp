@@ -50,8 +50,11 @@
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/controllers/TemplateImportController.h"
+#include "src/ui/pages/server/TemplateSection.h"
 
 using synapsys::controller::UiController;
+using synapsys::controller::TemplateImportController;
 
 namespace {
     /**
@@ -398,6 +401,28 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestExpressionDelete, this, &UiController::requestExpressionDelete);
 
     page->expressions()->setUploaderNames([this](quint64 id) { return messageModel->nameForUserId(id); });
+
+    // The Template section talks to its controller; both ends go with the page.
+    if (templateImporter_) {
+        TemplateSection* templates = page->templates();
+        connect(templates, &TemplateSection::requestState, templateImporter_, &TemplateImportController::requestState);
+        connect(templates, &TemplateSection::requestImport, templateImporter_, &TemplateImportController::importPlan);
+        connect(templateImporter_, &TemplateImportController::stateReceived, templates, &TemplateSection::onState);
+        connect(templateImporter_, &TemplateImportController::importFailed, templates, &TemplateSection::onImportFailed);
+        connect(templateImporter_, &TemplateImportController::imported, templates, &TemplateSection::onImported);
+        connect(templateImporter_, &TemplateImportController::forumsSettled, templates, &TemplateSection::onForumsSettled);
+        connect(templates, &TemplateSection::requestExport, templateImporter_, &TemplateImportController::exportTemplate);
+        connect(templateImporter_, &TemplateImportController::exported, templates, &TemplateSection::onExported);
+        connect(templateImporter_, &TemplateImportController::exportFailed, templates, &TemplateSection::onExportFailed);
+    }
+    connect(page->templates(), &TemplateSection::nextRequested, page, [page](TemplateSection::Next where) {
+        switch (where) {
+            case TemplateSection::Next::Members:  page->showSection(ServerSettingsPage::Section::Members);  break;
+            case TemplateSection::Next::Channels: page->showSection(ServerSettingsPage::Section::Channels); break;
+            case TemplateSection::Next::Invites:  page->showSection(ServerSettingsPage::Section::Invites);  break;
+        }
+    });
+
     serverSettings_ = page;
     pages_->open(page);
 }

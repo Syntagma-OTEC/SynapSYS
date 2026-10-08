@@ -10,6 +10,7 @@
 #include "src/ui/pages/server/LimitsSection.h"
 #include "src/ui/pages/server/MembersSection.h"
 #include "src/ui/pages/server/RolesSection.h"
+#include "src/ui/pages/server/TemplateSection.h"
 
 using namespace synapsys::model;
 
@@ -23,6 +24,8 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
     expressions_ = new ExpressionsSection(session_);
+    templates_ = new TemplateSection(session_, channels);
+    templates_->setServerName(serverName);
 
     heading_         = addHeading(serverName);
     channelsSection_ = addSection(channels_, tr("label.navChannels"));
@@ -32,6 +35,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"));
     expressionsSection_ = addSection(expressions_, tr("label.navExpressions"));
     limitsSection_   = addSection(limits_, tr("label.navLimits"));
+    templateSection_ = addSection(templates_, tr("label.navTemplate"));
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
     connect(roles_, &RolesSection::requestRoleManage, this, &ServerSettingsPage::requestRoleManage);
@@ -60,11 +64,14 @@ bool ServerSettingsPage::updatePermissions() {
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
     setSectionVisible(expressionsSection_, in && session_->can(ManageExpressions));
     setSectionVisible(limitsSection_, in && session_->can(Administrator));
+    // The whole shape of the server at once: its owner's alone, as the server holds it.
+    setSectionVisible(templateSection_, in && session_->isOwner());
     return hasVisibleSection();
 }
 
 void ServerSettingsPage::setServerName(const QString& serverName) {
     setHeadingText(heading_, serverName);
+    templates_->setServerName(serverName);
 }
 
 void ServerSettingsPage::showSection(Section section) {
@@ -77,6 +84,7 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::AuditLog: index = auditLogSection_; break;
         case Section::Limits:   index = limitsSection_;   break;
         case Section::Expressions: index = expressionsSection_; break;
+        case Section::Template: index = templateSection_; break;
     }
 
     if (index >= 0 && isSectionVisible(index)) setCurrentSection(index);
@@ -100,4 +108,5 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
     setSectionTitle(expressionsSection_, tr("label.navExpressions"));
     setSectionTitle(limitsSection_, tr("label.navLimits"));
+    setSectionTitle(templateSection_, tr("label.navTemplate"));
 }

@@ -2,6 +2,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
 
 #include <QCoreApplication>
@@ -524,7 +525,7 @@ void ListView::rebuildTable() {
 
         auto* title = new QTableWidgetItem(c.title);
         title->setData(kIdRole, c.id);
-        title->setToolTip(c.title);
+        title->setToolTip(synapsys::ui::plainToolTip(c.title));
         table_->setItem(row, 0, title);
         table_->setItem(row, 1, new QTableWidgetItem(byId.value(c.column).name));
         table_->setItem(row, 2, new QTableWidgetItem(c.label));

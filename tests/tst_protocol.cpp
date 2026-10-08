@@ -20,6 +20,8 @@
 #include <QtTest>
 #include "src/model/Events.h"
 #include "src/model/Scheduling.h"
+#include "src/model/Template.h"
+#include "src/utils/TemplateImport.h"
 #include <functional>
 #include <QBuffer>
 #include <QRegularExpression>
@@ -338,6 +340,49 @@ private:
     /** @brief One layout entry: a category and its channels, in order. */
     static QJsonObject laid(const QString& category, const QStringList& channels) {
         return QJsonObject{ {"category", category}, {"channels", QJsonArray::fromStringList(channels)} };
+    }
+
+    /** @brief A small plan: two roles, a category only they see, and a forum, an announcements and a text channel in it. */
+    static QJsonObject smallPlan(const QString& prefix) {
+        using namespace synapsys::model;
+        namespace tmpl = synapsys::model::tmpl;
+
+        tmpl::Plan plan;
+        plan.name = QStringLiteral("Club");
+        plan.roles = {
+            { "r0", prefix + " Member", 0x58ff, false, false, SendMessages },
+            { "r1", prefix + " Mod", 0xce1414, true, true, KickMembers | ManageMessages | ManageAnnouncements },
+        };
+        plan.categories = { { "k2", prefix + " Club",
+                              { { tmpl::everyoneRef(), 0, ViewChannel }, { "r0", ViewChannel, 0 }, { "r1", ViewChannel, 0 } } } };
+        plan.channels = {
+            { "c3", "k2", "help", ChannelType::Forum, { { "r1", ManageForumPosts, 0 } } },
+            { "c4", "k2", "news", ChannelType::Announcements, {} },
+            { "c5", "k2", "talk", ChannelType::Text, {} },
+        };
+        return plan.toJson();
+    }
+
+    static bool importPlan(ProtocolClient& c, const QJsonObject& plan, Frame* answer) {
+        c.send(MAGIC_TEMPLATE_IMPORT, plan);
+        return c.await(MAGIC_TEMPLATE_IMPORT_RESPONSE, answer);
+    }
+
+    /** @brief The plan with one role's name changed. */
+    static QJsonObject renamedRole(QJsonObject plan, int index, const QString& name) {
+        QJsonArray roles = plan["roles"].toArray();
+        QJsonObject role = roles[index].toObject();
+        role["name"] = name;
+        roles[index] = role;
+        plan["roles"] = roles;
+        return plan;
+    }
+
+    /** @brief A category of a channel tree by id, or an empty object. */
+    static QJsonObject categoryIn(const QJsonArray& tree, const QString& id) {
+        for (const QJsonValue& v : tree)
+            if (v.toObject().value("id").toString() == id) return v.toObject();
+        return {};
     }
 
     /** @brief Asks for a page of the audit log and waits for it. */
@@ -3288,6 +3333,239 @@ private slots:
         QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "delete_channel"}, {"id", channel} } }, &f));
         QVERIFY(f.payload.value("success").toBool());
         QCOMPARE(server_.mongoCount("sched_polls", QStringLiteral("{channelId: NumberLong('%1')}").arg(channel)), 0);
+    }
+
+    // --- Server templates ---------------------------------------------------------------
+
+    void templateImportIsTheOwnersAndCheckedWhole() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+
+        // Nobody else asks, or imports.
+        a.send(MAGIC_TEMPLATE_STATE, QJsonObject());
+        QVERIFY(a.await(MAGIC_TEMPLATE_STATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(importPlan(a, smallPlan("T"), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        owner.send(MAGIC_TEMPLATE_STATE, QJsonObject());
+        QVERIFY(owner.await(MAGIC_TEMPLATE_STATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(f.payload.value("replaceAllowed").isBool());
+
+        // Refused whole: what @everyone may never hold, a name that is taken here or twice in
+        // the plan, a reference that leads nowhere.
+        QJsonObject bad = smallPlan("T");
+        bad["everyone"] = QString::number(ViewChannel | Administrator);
+        QVERIFY(importPlan(owner, bad, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        QVERIFY(importPlan(owner, renamedRole(smallPlan("T"), 0, "owner"), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
+        QCOMPARE(f.payload.value("name").toString(), QStringLiteral("owner"));
+
+        QVERIFY(importPlan(owner, renamedRole(smallPlan("T"), 1, "t member"), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
+
+        bad = smallPlan("T");
+        QJsonArray channels = bad["channels"].toArray();
+        QJsonObject stray = channels[0].toObject();
+        stray["category"] = "k9";
+        channels[0] = stray;
+        bad["channels"] = channels;
+        QVERIFY(importPlan(owner, bad, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(300); c->forget(); }
+
+        // Applied: every reference gets an id.
+        QVERIFY(importPlan(owner, smallPlan("T"), &f));
+        QVERIFY2(f.status == 0, qPrintable(f.payload.value("error").toString()));
+        const QJsonObject roleIds = f.payload.value("roles").toObject();
+        const QString member = roleIds.value("r0").toString(), mod = roleIds.value("r1").toString();
+        const QString category = f.payload.value("categories").toObject().value("k2").toString();
+        const QJsonObject channelIds = f.payload.value("channels").toObject();
+        const QString help = channelIds.value("c3").toString(), talk = channelIds.value("c5").toString();
+        QVERIFY(!member.isEmpty() && !mod.isEmpty() && !category.isEmpty() && !help.isEmpty() && !talk.isEmpty());
+        QCOMPARE(f.payload.value("replaced").toInt(), 0);
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category; QStringList roles;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                for (const QString& role : roles) {
+                    owner.send(MAGIC_ROLE_MANAGE, { {"action", "delete"}, {"roleId", role} });
+                    owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &done);
+                }
+                owner.collect(500);
+            }
+        } cleanup{ owner, category, { member, mod } };
+
+        // The new roles stand above every other but the owner's, in the plan's order.
+        Frame list;
+        QVERIFY(owner.await(MAGIC_ROLE_LIST, &list));
+        QStringList order;
+        for (const QJsonValue& v : list.payload.value("roles").toArray()) order << v.toObject().value("id").toString();
+        order.removeAll(QString::number(kOwnerRoleId));
+        QCOMPARE(order.value(0), mod);
+        QCOMPARE(order.value(1), member);
+
+        // The tree carries the overwrites; someone holding neither role does not see the category.
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const QJsonObject made = categoryIn(tree.payload.value("channels").toArray(), category);
+        QCOMPARE(made.value("overwrites").toArray().size(), 3);
+        QCOMPARE(made.value("channels").toArray().size(), 3);
+        QCOMPARE(made.value("channels").toArray()[0].toObject().value("type").toString(), QStringLiteral("forum"));
+        QCOMPARE(made.value("channels").toArray()[0].toObject().value("overwrites").toArray().size(), 1);
+
+        Frame theirs;
+        QVERIFY(a.await(MAGIC_CHANNEL_STRUCTURE, &theirs));
+        QVERIFY(categoryIn(theirs.payload.value("channels").toArray(), category).isEmpty());
+
+        // One entry for the whole import.
+        QVERIFY(auditPage(owner, { {"action", "settings.template_import"} }, &f));
+        const QJsonArray entries = f.payload.value("entries").toArray();
+        QVERIFY(!entries.isEmpty());
+        const QJsonObject details = entries[0].toObject().value("details").toObject();
+        QCOMPARE(details.value("template").toString(), QStringLiteral("Club"));
+        QCOMPARE(details.value("roles").toInt(), 2);
+        QCOMPARE(details.value("categories").toInt(), 1);
+        QCOMPARE(details.value("channels").toInt(), 3);
+        QCOMPARE(details.value("mode").toString(), QStringLiteral("add"));
+
+        // Once something is said in a channel, the channels are no longer replaced.
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("first words")}, {"channelId", talk} });
+        owner.collect(500);
+        owner.forget();
+        owner.send(MAGIC_TEMPLATE_STATE, QJsonObject());
+        QVERIFY(owner.await(MAGIC_TEMPLATE_STATE_RESPONSE, &f));
+        QVERIFY(!f.payload.value("replaceAllowed").toBool());
+
+        // A category's name is its own: adding one by a name in use is refused before anything is made.
+        QJsonObject clash = smallPlan("V");
+        QJsonArray categories = clash["categories"].toArray();
+        QJsonObject named = categories[0].toObject();
+        named["name"] = QStringLiteral("T Club");
+        categories[0] = named;
+        clash["categories"] = categories;
+        QVERIFY(importPlan(owner, clash, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
+        QCOMPARE(f.payload.value("kind").toString(), QStringLiteral("category"));
+
+        QJsonObject replacing = smallPlan("U");
+        replacing["mode"] = "replace";
+        QVERIFY(importPlan(owner, replacing, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("REPLACE_NOT_ALLOWED"));
+
+        // And a second import waits a little after the first.
+        QVERIFY(importPlan(owner, smallPlan("U"), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("IMPORT_TOO_SOON"));
+        QVERIFY(f.payload.value("retryAfterSeconds").toInt() > 0);
+    }
+
+    void replacingAFreshServerSwapsItsChannels() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        namespace tmpl = synapsys::model::tmpl;
+
+        // A server of its own, as on its first day: nothing said anywhere yet.
+        ServerFixture fresh;
+        QString why;
+        if (!fresh.start(&why)) QSKIP(qPrintable(why));
+        struct Stop { ServerFixture& server; ~Stop() { server.stop(); } } stop{ fresh };
+
+        // Written once the server is up, which may be a moment after it listens.
+        static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
+        QTRY_VERIFY_WITH_TIMEOUT(pattern.match(fresh.operatorSecrets()).hasMatch(), 10000);
+        const QRegularExpressionMatch m = pattern.match(fresh.operatorSecrets());
+
+        ProtocolClient owner;
+        QString error;
+        QVERIFY2(owner.open(fresh.port(), &error), qPrintable(error));
+        const QString salt = loginSaltOf(owner, QStringLiteral("admin"));
+        const QString credential = synapsys::auth::loginCredential(m.captured(1), salt, owner.serverIdentityKey());
+        owner.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", credential} });
+        Frame login;
+        QVERIFY(owner.await(MAGIC_LOGIN_RESPONSE, &login));
+        QCOMPARE(login.status, quint8(0));
+        owner.send(MAGIC_UPDATE, { {"current", credential}, {"new", sha256Hex("fresh-owner")} });
+        Frame f;
+        QVERIFY(owner.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        QStringList firstRun;
+        for (const QJsonValue& v : login.payload.value("channels").toArray()) firstRun << v.toObject().value("id").toString();
+        QVERIFY(!firstRun.isEmpty());
+        owner.collect(400);
+        owner.forget();
+
+        owner.send(MAGIC_TEMPLATE_STATE, QJsonObject());
+        QVERIFY(owner.await(MAGIC_TEMPLATE_STATE_RESPONSE, &f));
+        QVERIFY(f.payload.value("replaceAllowed").toBool());
+
+        // A real template, read as the client reads it, one of its channels made the Rules channel.
+        QFile file(QFINDTESTDATA("data/template-sample.json"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto read = synapsys::templates::read(file.readAll(), { "Owner" }, "General");
+        QVERIFY(read.draft);
+        synapsys::templates::Draft draft = *read.draft;
+        for (auto& item : draft.items)
+            if (item.name == QStringLiteral("🧾-rules-info")) item.type = ChannelType::Rules;
+
+        const tmpl::Plan plan = synapsys::templates::plan(draft, { tmpl::Mode::Replace, true, 0 });
+        QVERIFY(importPlan(owner, plan.toJson(), &f));
+        QVERIFY2(f.status == 0, qPrintable(f.payload.value("error").toString() + "\n" + fresh.serverOutput().right(3000)));
+        QCOMPARE(f.payload.value("replaced").toInt(), firstRun.size());
+        QCOMPARE(f.payload.value("roles").toObject().size(), 59);
+        QCOMPARE(f.payload.value("categories").toObject().size(), 6);
+        QCOMPARE(f.payload.value("channels").toObject().size(), 37);
+        const QString general = f.payload.value("channels").toObject().value(plan.channels[1].ref).toString();
+
+        // Only the template's categories are left, in its order, with the kinds it was given.
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QStringList names;
+        QStringList kinds;
+        for (const QJsonValue& v : tree.payload.value("channels").toArray()) {
+            QVERIFY(!firstRun.contains(v.toObject().value("id").toString()));
+            names << v.toObject().value("name").toString();
+            for (const QJsonValue& c : v.toObject().value("channels").toArray()) kinds << c.toObject().value("type").toString();
+        }
+        QCOMPARE(names, (QStringList{ "Syntagma", "Entries", "Info", "Text Channels", "Christianity", "Voice Channels" }));
+        QCOMPARE(kinds.count("rules"), 1);
+        QCOMPARE(kinds.count("forum"), 2);
+        QCOMPARE(kinds.count("voice"), 9);
+
+        // @everyone took the plan's permissions.
+        Frame list;
+        QVERIFY(owner.await(MAGIC_ROLE_LIST, &list) || owner.sawAny(MAGIC_ROLE_LIST));
+        bool found = false;
+        for (const QJsonValue& v : list.payload.value("roles").toArray()) {
+            const RoleDef r = RoleDef::fromJson(v.toObject());
+            if (!r.isEveryone()) continue;
+            found = true;
+            QCOMPARE(r.permissions, *plan.everyone);
+        }
+        QVERIFY(found);
+
+        // The first words end the offer.
+        owner.collect(400);
+        owner.forget();
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("hello")}, {"channelId", general} });
+        owner.collect(500);
+        owner.forget();
+        owner.send(MAGIC_TEMPLATE_STATE, QJsonObject());
+        QVERIFY(owner.await(MAGIC_TEMPLATE_STATE_RESPONSE, &f));
+        QVERIFY(!f.payload.value("replaceAllowed").toBool());
     }
 
     void mediaItemsFillAGalleryByKindAndTakeTheirCommentsWithThem() {

@@ -62,6 +62,7 @@ namespace synapsys::ui { class Page; class PageStack; }
 namespace synapsys::controller {
 
     class InlineVideo;
+    class TemplateImportController;
 
     /**
      * @class UiController
@@ -216,6 +217,12 @@ namespace synapsys::controller {
          * @param section Which one; the first this account may see if not that.
          */
         void openServerSettingsAt(ServerSettingsPage::Section section);
+
+        /**
+         * @brief Gives the server settings' Template section the controller that imports.
+         * @param importer Lives as long as this.
+         */
+        void setTemplateImporter(TemplateImportController* importer) { templateImporter_ = importer; }
 
         /**
          * @brief The server answered a role change; forwarded to the server settings if open.
@@ -512,6 +519,9 @@ namespace synapsys::controller {
 
         /** @brief The server settings page while it is open. */
         QPointer<ServerSettingsPage> serverSettings_;
+
+        /** @brief Imports server templates for the Template section; null until set. */
+        TemplateImportController* templateImporter_ = nullptr;
 
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;

@@ -3567,6 +3567,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.navExpressions</source>
             <translation>Emojis und Sticker</translation>
         </message>
+        <message>
+            <source>label.navTemplate</source>
+            <translation>Vorlage</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -4129,6 +4133,26 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.event.poll_replace</source>
             <translation>%1 hat eine offene Umfrage in %2 ersetzt</translation>
         </message>
+        <message>
+            <source>audit.settings.template_import</source>
+            <translation>%1 hat eine Servervorlage importiert</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateName</source>
+            <translation>Vorlage: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateAdded</source>
+            <translation>%1 Rollen, %2 Kategorien und %3 Kanäle hinzugefügt</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateReplaced</source>
+            <translation>%1 Kategorien ersetzt</translation>
+        </message>
+        <message>
+            <source>audit.detail.templateEveryone</source>
+            <translation>Berechtigungen von @everyone geändert</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4195,6 +4219,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.ownerWelcomeDone</source>
             <translation>Fertig</translation>
+        </message>
+        <message>
+            <source>label.ownerStepTemplateTitle</source>
+            <translation>Mit einer Vorlage beginnen</translation>
+        </message>
+        <message>
+            <source>label.ownerStepTemplateInfo</source>
+            <translation>Hast du eine Servervorlage aus einer anderen App? Übernimm ihre Rollen, Kategorien, Kanäle und Berechtigungen und passe sie an, bevor sich etwas ändert.</translation>
+        </message>
+        <message>
+            <source>button.ownerStepTemplate</source>
+            <translation>Vorlage importieren</translation>
         </message>
     </context>
     <context>
@@ -7324,6 +7360,456 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.schedulingUnreadable</source>
             <translation>(nicht lesbar)</translation>
+        </message>
+    </context>
+    <context>
+        <name>TemplateSection</name>
+        <message>
+            <source>label.templateIntro</source>
+            <translation>Übernimm Rollen, Kategorien, Kanäle und ihre Berechtigungen aus einer Servervorlage, hier gespeichert oder in einer anderen App erstellt. Du siehst alles, was sie hinzufügen würde, bevor sich etwas ändert.</translation>
+        </message>
+        <message>
+            <source>label.templateJson</source>
+            <translation>VORLAGEN-LINK ODER JSON</translation>
+        </message>
+        <message>
+            <source>label.templateJsonHint</source>
+            <translation>Ein Vorlagen-Link oder sein Code, eine .json-Datei bis 2 MB oder das JSON, unten eingefügt. Ein Link wird von diesem Computer aus abgerufen, nie über diesen Server.</translation>
+        </message>
+        <message>
+            <source>button.templateOpenFile</source>
+            <translation>Datei öffnen…</translation>
+        </message>
+        <message>
+            <source>label.templateOrPaste</source>
+            <translation>oder hier einfügen:</translation>
+        </message>
+        <message>
+            <source>label.templatePastePlaceholder</source>
+            <translation>Vorlagen-Link oder Vorlagen-JSON hier einfügen</translation>
+        </message>
+        <message>
+            <source>label.templateHow</source>
+            <translation>WIE</translation>
+        </message>
+        <message>
+            <source>button.templateAdd</source>
+            <translation>Zu diesem Server hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.templateAddHint</source>
+            <translation>Alle deine Kanäle und Rollen bleiben; die der Vorlage kommen dazu.</translation>
+        </message>
+        <message>
+            <source>button.templateReplace</source>
+            <translation>Kanäle ersetzen</translation>
+        </message>
+        <message>
+            <source>label.templateReplaceHint</source>
+            <translation>Die bisherigen Kategorien und Kanäle werden entfernt, und @everyone übernimmt die Berechtigungen der Vorlage. Nur möglich, solange kein Kanal etwas enthält.</translation>
+        </message>
+        <message>
+            <source>label.templateReplaceUnavailable</source>
+            <translation>Nicht möglich: Ein Kanal enthält bereits etwas. Die Vorlage lässt sich trotzdem hinzufügen.</translation>
+        </message>
+        <message>
+            <source>button.templateRead</source>
+            <translation>Vorlage lesen</translation>
+        </message>
+        <message>
+            <source>dialog.templateOpen.title</source>
+            <translation>Vorlage öffnen</translation>
+        </message>
+        <message>
+            <source>dialog.templateOpen.filter</source>
+            <translation>Vorlagen-JSON (*.json)</translation>
+        </message>
+        <message>
+            <source>label.templateErrorTooLarge</source>
+            <translation>Das ist größer als 2 MB, mehr als jede Vorlage.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNotJson</source>
+            <translation>Das ist kein JSON. Füge die ganze Vorlage ein, von { bis }.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNotTemplate</source>
+            <translation>Das ist JSON, aber keine Servervorlage, die diese Version lesen kann.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorTooMany</source>
+            <translation>Diese Vorlage enthält mehr Rollen, Kanäle oder Berechtigungseinträge, als ein Server haben kann.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorUnreadable</source>
+            <translation>Diese Datei konnte nicht geöffnet werden.</translation>
+        </message>
+        <message>
+            <source>label.templateGeneral</source>
+            <translation>Allgemein</translation>
+        </message>
+        <message>
+            <source>label.templateUntitled</source>
+            <translation>Vorlage</translation>
+        </message>
+        <message>
+            <source>label.templatePasted</source>
+            <translation>Eingefügter Text</translation>
+        </message>
+        <message>
+            <source>label.templateSummaryAdd</source>
+            <translation>%1 · Zu diesem Server hinzufügen · %2 Rollen, %3 Kategorien, %4 Kanäle</translation>
+        </message>
+        <message>
+            <source>label.templateSummaryReplace</source>
+            <translation>%1 · Kanäle ersetzen · %2 Rollen, %3 Kategorien, %4 Kanäle</translation>
+        </message>
+        <message>
+            <source>button.templateChooseAnother</source>
+            <translation>Andere wählen</translation>
+        </message>
+        <message>
+            <source>label.templateChannels</source>
+            <translation>KANÄLE</translation>
+        </message>
+        <message>
+            <source>label.templateChannelsHint</source>
+            <translation>Entferne den Haken bei allem, was du nicht willst. Ändere die Art eines Kanals, wo eine andere besser passt.</translation>
+        </message>
+        <message>
+            <source>label.templateRoles</source>
+            <translation>ROLLEN</translation>
+        </message>
+        <message>
+            <source>label.templateRolesHint</source>
+            <translation>In der Reihenfolge der Vorlage, über deinen bisherigen Rollen. Noch hat sie niemand.</translation>
+        </message>
+        <message>
+            <source>button.templateEveryone</source>
+            <translation>Die @everyone-Berechtigungen der Vorlage übernehmen</translation>
+        </message>
+        <message>
+            <source>label.templateEveryoneHint</source>
+            <translation>Jetzt: %1. Vorlage: %2.</translation>
+        </message>
+        <message>
+            <source>label.templateNoPermissions</source>
+            <translation>nichts</translation>
+        </message>
+        <message>
+            <source>label.templateWorthKnowing</source>
+            <translation>GUT ZU WISSEN</translation>
+        </message>
+        <message>
+            <source>label.templateNothingToNote</source>
+            <translation>Nichts Auffälliges.</translation>
+        </message>
+        <message>
+            <source>label.templateChipWasStage</source>
+            <translation>war Bühne</translation>
+        </message>
+        <message>
+            <source>label.templateChipPlaceholder</source>
+            <translation>Platzhalter</translation>
+        </message>
+        <message>
+            <source>label.templateChipWas</source>
+            <translation>war %1</translation>
+        </message>
+        <message>
+            <source>label.templateChipTags</source>
+            <translation>Tags: %1</translation>
+        </message>
+        <message>
+            <source>label.templateChipEveryonePosts</source>
+            <translation>@everyone postet</translation>
+        </message>
+        <message>
+            <source>label.templateChipAdministrator</source>
+            <translation>Administrator</translation>
+        </message>
+        <message>
+            <source>label.templateChipRenamed</source>
+            <translation>umbenannt: %1 gibt es schon</translation>
+        </message>
+        <message>
+            <source>label.templateChipHoist</source>
+            <translation>eigene Gruppe</translation>
+        </message>
+        <message>
+            <source>label.templateNoteMore</source>
+            <translation>%1 und %2 weitere</translation>
+        </message>
+        <message>
+            <source>label.templateNoteAdmin</source>
+            <translation>Administrator: %1. Wer eine davon hat, darf alles, auch Konten löschen.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteInvites</source>
+            <translation>Die Vorlage erlaubte @everyone, Einladungen zu erstellen. Hier nicht: Eine Einladung legt ein neues Konto an.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteWithheld</source>
+            <translation>@everyone hat diese hier nie, daher entfallen sie: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteHistory</source>
+            <translation>%1 verbarg ältere Nachrichten vor manchen Mitgliedern. Hier liest jeder, der einen Kanal sieht, seinen Verlauf.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteNoCounterpart</source>
+            <translation>Ohne Gegenstück, entfällt: %1.</translation>
+        </message>
+        <message>
+            <source>label.templatePermManageServer</source>
+            <translation>Server verwalten</translation>
+        </message>
+        <message>
+            <source>label.templatePermTimeout</source>
+            <translation>Mitglieder in Auszeit versetzen</translation>
+        </message>
+        <message>
+            <source>label.templatePermNicknames</source>
+            <translation>Spitznamen</translation>
+        </message>
+        <message>
+            <source>label.templatePermWebhooks</source>
+            <translation>Webhooks</translation>
+        </message>
+        <message>
+            <source>label.templatePermVoice</source>
+            <translation>Sprachberechtigungen (kommen mit der Sprachfunktion)</translation>
+        </message>
+        <message>
+            <source>label.templateNoteSkipped</source>
+            <translation>Kanäle einer Art, die SynapSYS nicht hat, entfallen: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteMembers</source>
+            <translation>Berechtigungseinträge für einzelne Mitglieder, entfallen: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteShortened</source>
+            <translation>Gekürzte Namen: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteTooManyRoles</source>
+            <translation>Dieser Server hätte %1 Rollen; höchstens %2 sind möglich. Entferne einige.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteRulesTwice</source>
+            <translation>Nur ein Kanal kann der Regelkanal sein.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteRulesExists</source>
+            <translation>Dieser Server hat schon einen Regelkanal; wähle eine andere Art.</translation>
+        </message>
+        <message>
+            <source>label.templateNoteNothing</source>
+            <translation>Wähle mindestens eine Rolle oder einen Kanal zum Importieren.</translation>
+        </message>
+        <message>
+            <source>label.templateFooter</source>
+            <translation>Fügt %1 Rollen, %2 Kategorien und %3 Kanäle hinzu. Wird im Audit-Log vermerkt.</translation>
+        </message>
+        <message>
+            <source>label.templateFooterReplace</source>
+            <translation>Fügt %1 Rollen, %2 Kategorien und %3 Kanäle hinzu und entfernt danach die bisherigen. Wird im Audit-Log vermerkt.</translation>
+        </message>
+        <message>
+            <source>button.templateImport</source>
+            <translation>Importieren</translation>
+        </message>
+        <message>
+            <source>button.templateImporting</source>
+            <translation>Wird importiert…</translation>
+        </message>
+        <message>
+            <source>button.templateCancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>messageBox.templateReplace.title</source>
+            <translation>Kanäle ersetzen?</translation>
+        </message>
+        <message>
+            <source>messageBox.templateReplace.body</source>
+            <translation>Zuerst werden die Kategorien und Kanäle der Vorlage angelegt, dann die bisherigen entfernt. Keiner davon enthält etwas.</translation>
+        </message>
+        <message>
+            <source>label.templateDoneTitle</source>
+            <translation>%1 ist da</translation>
+        </message>
+        <message>
+            <source>label.templateDoneText</source>
+            <translation>%1 Rollen, %2 Kategorien und %3 Kanäle hinzugefügt. Details stehen im Audit-Log.</translation>
+        </message>
+        <message>
+            <source>label.templateForums</source>
+            <translation>FORUMEINSTELLUNGEN</translation>
+        </message>
+        <message>
+            <source>label.templateForumsWorking</source>
+            <translation>Richtlinien und Tags der Foren werden gesetzt…</translation>
+        </message>
+        <message>
+            <source>label.templateForumsSaved</source>
+            <translation>Richtlinien und Tags gesetzt: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateForumsFailed</source>
+            <translation>Konnten nicht gesetzt werden; öffne die Foreneinstellungen: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateNext</source>
+            <translation>ALS NÄCHSTES</translation>
+        </message>
+        <message>
+            <source>label.templateNextRoles</source>
+            <translation>Rollen vergeben</translation>
+        </message>
+        <message>
+            <source>label.templateNextRolesInfo</source>
+            <translation>Noch hat niemand die neuen Rollen.</translation>
+        </message>
+        <message>
+            <source>button.templateNextRoles</source>
+            <translation>Mitglieder öffnen</translation>
+        </message>
+        <message>
+            <source>label.templateNextChannels</source>
+            <translation>Prüfen, wer was sieht</translation>
+        </message>
+        <message>
+            <source>label.templateNextChannelsInfo</source>
+            <translation>Die Berechtigungen jedes Kanals, wie die Vorlage sie gesetzt hat.</translation>
+        </message>
+        <message>
+            <source>button.templateNextChannels</source>
+            <translation>Kanäle öffnen</translation>
+        </message>
+        <message>
+            <source>label.templateNextInvites</source>
+            <translation>Leute einladen</translation>
+        </message>
+        <message>
+            <source>label.templateNextInvitesInfo</source>
+            <translation>Ohne Einladungscode kann niemand beitreten.</translation>
+        </message>
+        <message>
+            <source>button.templateNextInvites</source>
+            <translation>Einladung erstellen</translation>
+        </message>
+        <message>
+            <source>button.templateAnother</source>
+            <translation>Weitere importieren</translation>
+        </message>
+        <message>
+            <source>label.templateExport</source>
+            <translation>DIESEN SERVER ALS VORLAGE SPEICHERN</translation>
+        </message>
+        <message>
+            <source>label.templateExportHint</source>
+            <translation>Seine Rollen, Kategorien, Kanäle und wer darin was darf, mit den Richtlinien und Tags seiner Foren. Nichts, was jemand geschrieben hat, kommt hinein. Lies sie hier oder auf einem anderen SynapSYS-Server wieder ein.</translation>
+        </message>
+        <message>
+            <source>button.templateExport</source>
+            <translation>Vorlage speichern…</translation>
+        </message>
+        <message>
+            <source>dialog.templateSave.title</source>
+            <translation>Als Vorlage speichern</translation>
+        </message>
+        <message>
+            <source>label.templateSaving</source>
+            <translation>Wird gespeichert…</translation>
+        </message>
+        <message>
+            <source>label.templateSaved</source>
+            <translation>Gespeichert als %1.</translation>
+        </message>
+        <message>
+            <source>button.templateFetching</source>
+            <translation>Wird abgerufen…</translation>
+        </message>
+        <message>
+            <source>label.templateFromCode</source>
+            <translation>Vorlagencode %1</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNoCode</source>
+            <translation>Das ist kein Vorlagen-Link, kein Vorlagencode und kein Vorlagen-JSON.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorNotFound</source>
+            <translation>Es gibt keine Vorlage mit diesem Code. Prüfe den Link.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorBusy</source>
+            <translation>Der Vorlagendienst bittet zu warten. Versuche es in %1 Sekunden erneut.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorBusySoon</source>
+            <translation>Der Vorlagendienst bittet zu warten. Versuche es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.templateErrorUnreachable</source>
+            <translation>Der Vorlagendienst war nicht erreichbar. Prüfe deine Verbindung oder füge stattdessen das JSON der Vorlage ein.</translation>
+        </message>
+    </context>
+    <context>
+        <name>TemplateImportController</name>
+        <message>
+            <source>messageBox.templateTooLarge.error</source>
+            <translation>Diese Vorlage ist zu groß zum Senden.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNotConnected.error</source>
+            <translation>Nicht mit dem Server verbunden.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNameTaken.error</source>
+            <translation>Eine Rolle namens „%1“ gibt es schon. Entferne den Haken bei dieser Rolle und versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNameInvalid.error</source>
+            <translation>Der Rollenname „%1“ ist hier nicht erlaubt.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateTooManyRoles.error</source>
+            <translation>Der Server hätte mehr Rollen als möglich. Entferne einige.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateTooManyChannels.error</source>
+            <translation>Der Server hätte mehr Kategorien oder Kanäle als möglich. Entferne einige.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateRulesExists.error</source>
+            <translation>Dieser Server hat schon einen Regelkanal. Gib dem der Vorlage eine andere Art.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateReplaceNotAllowed.error</source>
+            <translation>Ein Kanal enthält inzwischen etwas, daher können die Kanäle nicht ersetzt werden. Füge die Vorlage stattdessen hinzu.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateBusy.error</source>
+            <translation>Ein anderer Import läuft gerade. Versuche es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateTooSoon.error</source>
+            <translation>Zwischen Importen liegt eine kurze Pause. Versuche es in %1 Sekunden erneut.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateFailed.error</source>
+            <translation>Der Server konnte den Import nicht abschließen und hat Angelegtes zurückgenommen. Nichts wurde geändert.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateRefused.error</source>
+            <translation>Der Server hat die Vorlage so nicht angenommen.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateExportFailed.error</source>
+            <translation>Die Vorlage konnte nicht gespeichert werden: %1</translation>
         </message>
     </context>
 </TS>

@@ -29,6 +29,7 @@ public:
 
     /** @brief The places the page leads to. */
     enum class Step {
+        Template,   ///< Server settings, Template.
         Invites,    ///< Server settings, Invites.
         Channels,   ///< Server settings, Channels.
         Roles,      ///< Server settings, Roles.
@@ -60,7 +61,7 @@ private:
         QPushButton* go      = nullptr;
     };
 
-    Row          rows_[4];
+    Row          rows_[5];
     QLabel*      intro_    = nullptr;
     QLabel*      operator_ = nullptr;
     QPushButton* done_     = nullptr;

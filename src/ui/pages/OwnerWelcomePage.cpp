@@ -32,10 +32,11 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
     v->addWidget(intro_);
     v->addSpacing(4);
 
-    const Step steps[4] = { Step::Invites, Step::Channels, Step::Roles, Step::Profile };
-    for (int i = 0; i < 4; ++i) {
+    // Starting from a template comes first, marked out: it sets up the channels and roles below at once.
+    const Step steps[5] = { Step::Template, Step::Invites, Step::Channels, Step::Roles, Step::Profile };
+    for (int i = 0; i < 5; ++i) {
         auto* card = new QFrame(content);
-        card->setObjectName("recoveryCard");
+        card->setObjectName(i == 0 ? "templateWelcomeCard" : "recoveryCard");
         auto* row = new QHBoxLayout(card);
         row->setContentsMargins(18, 14, 18, 14);
         row->setSpacing(16);
@@ -53,6 +54,7 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
 
         rows_[i].go = new QPushButton(card);
         rows_[i].go->setMinimumWidth(140);
+        if (i == 0) rows_[i].go->setObjectName("loginPrimary");
 
         row->addLayout(text, 1);
         row->addWidget(rows_[i].go, 0, Qt::AlignVCenter);
@@ -92,21 +94,25 @@ void OwnerWelcomePage::retranslate() {
     setTitle(tr("label.ownerWelcomeTitle"));
     intro_->setText(tr("label.ownerWelcomeIntro"));
 
-    rows_[0].heading->setText(tr("label.ownerStepInvitesTitle"));
-    rows_[0].info->setText(tr("label.ownerStepInvitesInfo"));
-    rows_[0].go->setText(tr("button.ownerStepInvites"));
+    rows_[0].heading->setText(tr("label.ownerStepTemplateTitle"));
+    rows_[0].info->setText(tr("label.ownerStepTemplateInfo"));
+    rows_[0].go->setText(tr("button.ownerStepTemplate"));
 
-    rows_[1].heading->setText(tr("label.ownerStepChannelsTitle"));
-    rows_[1].info->setText(tr("label.ownerStepChannelsInfo"));
-    rows_[1].go->setText(tr("button.ownerStepChannels"));
+    rows_[1].heading->setText(tr("label.ownerStepInvitesTitle"));
+    rows_[1].info->setText(tr("label.ownerStepInvitesInfo"));
+    rows_[1].go->setText(tr("button.ownerStepInvites"));
 
-    rows_[2].heading->setText(tr("label.ownerStepRolesTitle"));
-    rows_[2].info->setText(tr("label.ownerStepRolesInfo"));
-    rows_[2].go->setText(tr("button.ownerStepRoles"));
+    rows_[2].heading->setText(tr("label.ownerStepChannelsTitle"));
+    rows_[2].info->setText(tr("label.ownerStepChannelsInfo"));
+    rows_[2].go->setText(tr("button.ownerStepChannels"));
 
-    rows_[3].heading->setText(tr("label.ownerStepProfileTitle"));
-    rows_[3].info->setText(tr("label.ownerStepProfileInfo"));
-    rows_[3].go->setText(tr("button.ownerStepProfile"));
+    rows_[3].heading->setText(tr("label.ownerStepRolesTitle"));
+    rows_[3].info->setText(tr("label.ownerStepRolesInfo"));
+    rows_[3].go->setText(tr("button.ownerStepRoles"));
+
+    rows_[4].heading->setText(tr("label.ownerStepProfileTitle"));
+    rows_[4].info->setText(tr("label.ownerStepProfileInfo"));
+    rows_[4].go->setText(tr("button.ownerStepProfile"));
 
     operator_->setText(tr("label.ownerOperatorNote"));
     done_->setText(tr("button.ownerWelcomeDone"));
