@@ -14,6 +14,7 @@
 #include "src/utils/ExpressionCatalog.h"
 #include "src/ui/pages/server/ExpressionsSection.h"
 #include "src/ui/components/elements/Sidebar/PresenceMenu.h"
+#include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/pages/server/LimitsSection.h"
 #include "ui_chatPage.h"
 #include "ui_loginPage.h"
@@ -585,6 +586,7 @@ void UiController::showAuthUI() {
     pages_->closeAll(synapsys::ui::Scope::Session);
     synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);
     if (memberCard_) memberCard_->hide();
+    chatPage_->noticeBar()->hide();
     sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
 
     pages_->setBase(loginPage_);

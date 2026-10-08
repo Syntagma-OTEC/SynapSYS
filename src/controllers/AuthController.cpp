@@ -1,6 +1,7 @@
 #include "AuthController.h"
 
 #include "src/session/ClientSession.h"
+#include "src/utils/PasswordPolicy.h"
 #include "src/network/SocketManager.h"
 #include "src/network/ServerManager.h"
 #include "src/controllers/MessageController.h"
@@ -114,6 +115,10 @@ void AuthController::connectSignals() {
 
             emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_);
             clearPendingSecrets();
+
+            // Not for an account that is about to choose a new password anyway.
+            if (pendingWeakPassword_ && !user.mustChangePassword()) emit weakPasswordInUse();
+            pendingWeakPassword_ = false;
         });
 
     // Whatever ends the session on the server's word ends what it would have
@@ -183,6 +188,9 @@ void AuthController::handleLogin() {
     }
 
     const QString storageSecret = QString::fromStdString(storageSecretFor(password.toStdString()));
+
+    // Judged now, while the password is at hand; only the verdict is kept until the login is through.
+    pendingWeakPassword_ = !synapsys::utils::checkPassword(password, username).passes();
 
     // stash intent, written to qsettings once login is confirmed
     // successful via confirmRememberedLogin(), so a wrong password is never persisted,

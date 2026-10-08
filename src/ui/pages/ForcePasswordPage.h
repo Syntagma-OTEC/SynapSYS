@@ -14,6 +14,7 @@
 
 #include "src/ui/pages/Page.h"
 
+class PasswordChecklist;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -37,6 +38,12 @@ public:
      * @param parent Parent widget.
      */
     ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager, QWidget* parent = nullptr);
+
+    /**
+     * @brief Says whose password it is, so the new one is checked for the name.
+     * @param username The account's username.
+     */
+    void setUsername(const QString& username);
 
 public slots:
     /** @brief The server accepted the change; the page closes. */
@@ -92,6 +99,7 @@ private:
     QLineEdit*   currentPassword_ = nullptr;
     QLineEdit*   newPassword_ = nullptr;
     QLineEdit*   confirmPassword_ = nullptr;
+    PasswordChecklist* checklist_ = nullptr;
     QLabel*      status_ = nullptr;
     QPushButton* submit_ = nullptr;
     QPushButton* disconnect_ = nullptr;

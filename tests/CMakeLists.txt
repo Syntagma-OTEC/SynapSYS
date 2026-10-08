@@ -49,6 +49,7 @@ synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandsha
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 synapsys_add_test(tst_searchquery     ${CMAKE_SOURCE_DIR}/src/utils/SearchQuery.cpp)
+synapsys_add_test(tst_passwordpolicy  ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
 synapsys_add_test(tst_templateimport  ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
 synapsys_add_test(tst_templatefetch   ${CMAKE_SOURCE_DIR}/src/network/TemplateFetcher.cpp)
 target_link_libraries(tst_templatefetch PRIVATE Qt6::Network)
@@ -125,6 +126,9 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/ui/pages/loginPage.ui
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.h
+        ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.h
         ${CMAKE_SOURCE_DIR}/src/utils/Bip39.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/RecoveryDetailsPage.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/RecoveryDetailsPage.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.h

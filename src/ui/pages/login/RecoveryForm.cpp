@@ -1,6 +1,7 @@
 #include "RecoveryForm.h"
 #include "LoginFields.h"
 
+#include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
 #include "src/network/LocalVault.h"
@@ -118,8 +119,13 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
 
     newPassword_ = new QLineEdit(this);
     newPassword_->setEchoMode(QLineEdit::Password);
+    addRevealToggle(newPassword_);
     confirm_ = new QLineEdit(this);
     confirm_->setEchoMode(QLineEdit::Password);
+
+    // The new password's rules, on the card beside this one; the login page puts them there.
+    // The username is not known here, only the account id.
+    checklist_ = new PasswordChecklist(newPassword_, confirm_, this);
 
     newPasswordLabel_ = fieldLabel(QString(), this);
     confirmLabel_ = fieldLabel(QString(), this);
@@ -153,6 +159,7 @@ void RecoveryForm::setServerName(const QString& serverName) {
 void RecoveryForm::clear() {
     // setText() rather than clear(), which leaves the text in the undo history.
     for (QLineEdit* field : { account_, code_, newPassword_, confirm_ }) field->setText(QString());
+    hideRevealed(newPassword_);
     phrase_->clear();
     accountError_->hide();
 }
@@ -193,6 +200,11 @@ void RecoveryForm::submit() {
     accountError_->hide();
     if (newPassword != confirmed) {
         warn(tr("label.passwordMismatchTitle"), tr("errorMsg.passwordMismatch"));
+        return;
+    }
+
+    if (!checklist_->satisfied()) {
+        warn(tr("label.passwordWeakTitle"), tr("errorMsg.passwordWeak"));
         return;
     }
 

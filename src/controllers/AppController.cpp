@@ -11,6 +11,7 @@
 #include "src/ui/pages/OwnerWelcomePage.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
+#include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -27,6 +28,7 @@
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/ui/pages/Overlay.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include "src/network/SecureProtocol.h"
 #include <QJsonObject>
@@ -35,6 +37,16 @@
 #include "ui_chatPage.h"
 
 using synapsys::controller::AppController;
+
+namespace {
+    /**
+     * @brief A string of this controller's, translated.
+     *
+     * Under the context its strings are filed under: tr() would look them up
+     * under the class's name with its namespace, and find none of them.
+     */
+    QString text(const char* key) { return QCoreApplication::translate("AppController", key); }
+}
 
 AppController::AppController(
     UiController*      uiController,
@@ -123,6 +135,18 @@ void AppController::connectSignals() {
     // field.
     connect(authController_, &AuthController::aboutToLogin,
             this, &AppController::disconnectFromServer, Qt::DirectConnection);
+    // Signed in with a password weaker than today's rules: said once, with the way to change it.
+    connect(authController_, &AuthController::weakPasswordInUse, this, [this] {
+        NoticeBar* bar = uiController->chatPage()->noticeBar();
+        bar->showNotice(text("label.weakPasswordTitle"), text("label.weakPasswordBody"),
+                        text("button.changePassword"), text("button.later"));
+    });
+    connect(uiController->chatPage()->noticeBar(), &NoticeBar::acted, this, [this] {
+        onChangeProfileTriggered();
+        if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
+            page->showSecurity();
+    });
+
     connect(authController_, &AuthController::dmIdentityProvisioningNeeded,
             dmIdentityController_, &DmIdentityController::ensureDmIdentity);
 
@@ -150,13 +174,13 @@ void AppController::connectSignals() {
     connect(socketManager, &SocketManager::recoveryProvisioned,
             this, &AppController::onRecoveryProvisioned);
     connect(messageController, &MessageController::recoveryProvisionFailed, this, [this](const QString& error) {
-        prompts_->warn(tr("messageBox.recoveryProvisionFailed.title"), error);
+        prompts_->warn(text("messageBox.recoveryProvisionFailed.title"), error);
     });
     connect(messageController, &MessageController::accountDeleted,
             this, &AppController::onAccountDeleted);
     connect(messageController, &MessageController::accountDeletionFailed, this, [this](const QString& error) {
         accountDeletionAsked_ = false;
-        prompts_->warn(tr("messageBox.accountDeletionFailed.title"), error);
+        prompts_->warn(text("messageBox.accountDeletionFailed.title"), error);
     });
 
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
@@ -268,7 +292,7 @@ void AppController::connectSignals() {
             dmConversationController_, &DmConversationController::onDmSessionEstablished);
     connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
         if (why != QLatin1String("VAULT_OF_ANOTHER_SERVER")) return;
-        prompts_->warn(tr("messageBox.vaultOfAnotherServer.title"), tr("messageBox.vaultOfAnotherServer.body"));
+        prompts_->warn(text("messageBox.vaultOfAnotherServer.title"), text("messageBox.vaultOfAnotherServer.body"));
     });
 
     // What is said about a conversation's end is said inside it.
@@ -550,11 +574,12 @@ void AppController::onAccountDeleted() {
 
     authController_->forgetRememberedLoginFor(serverId, account.username());
 
-    prompts_->info(tr("messageBox.accountDeleted.title"), tr("messageBox.accountDeleted.text"));
+    prompts_->info(text("messageBox.accountDeleted.title"), text("messageBox.accountDeleted.text"));
 }
 
 void AppController::showForcedPasswordChange(const User& user) {
     auto* page = new ForcePasswordPage(QString::number(user.userId()), *socketManager);
+    page->setUsername(user.username());
 
     connect(page, &ForcePasswordPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);

@@ -108,6 +108,13 @@ signals:
     void aboutToLogin();
 
     /**
+     * @brief The account was signed into with a password that misses today's rules.
+     *
+     * It still works; the user is told, and offered the change.
+     */
+    void weakPasswordInUse();
+
+    /**
      * @brief The server accepted an account; DM identity can be provisioned.
      *
      * The secret is derived from the password under its own domain, identically
@@ -233,6 +240,9 @@ private:
 
     /** @brief Whether the user ticked "remember me" on the pending login. */
     bool pendingRememberFlag_ = false;
+
+    /** @brief Whether the password the pending login was typed with misses PasswordPolicy's rules; never the password itself. */
+    bool pendingWeakPassword_ = false;
 
     /** @brief Whether the session that is up is a remembered one, whose newest token is saved. */
     bool rememberedSession_ = false;

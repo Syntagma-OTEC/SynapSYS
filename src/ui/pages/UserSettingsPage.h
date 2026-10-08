@@ -20,6 +20,7 @@
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::theme { class ThemeManager; }
 namespace synapsys::i18n { class TranslationManager; }
+class PasswordChecklist;
 class QCheckBox;
 class QComboBox;
 class QGroupBox;
@@ -52,6 +53,9 @@ class UserSettingsPage : public synapsys::ui::SettingsPage
 public:
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
+
+    /** @brief Turns to the security section, where the password is changed. */
+    void showSecurity() { setCurrentSection(securitySection_); }
 
     /**
      * @brief Builds the page from the account's current profile.
@@ -208,6 +212,9 @@ private:
     QPushButton*    removeBannerButton_ = nullptr;
     QPlainTextEdit* bioEdit_ = nullptr;
     QLabel*         bioCounter_ = nullptr;
+    /** @brief The new password's rules, ticked off as it is typed. */
+    PasswordChecklist* passwordChecklist_ = nullptr;
+
     QLabel*         statusLabel_ = nullptr;
     QLineEdit*      statusEdit_ = nullptr;
 

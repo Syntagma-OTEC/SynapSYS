@@ -1302,27 +1302,41 @@ void TestPages::registerChecksBeforeSending() {
 
     QSignalSpy sent(form, &RegisterForm::submitted);
     auto fields = form->findChildren<QLineEdit*>();
-    QCOMPARE(fields.size(), 3);
+    QCOMPARE(fields.size(), 4); // username, password, confirmation, invite
     QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
 
-    // Something missing: a notice in the window, and nothing sent.
+    // Something missing: nothing to send yet, by the button or by Enter.
     fields[0]->setText("alice");
-    QTest::mouseClick(submit, Qt::LeftButton);
+    QVERIFY(!submit->isEnabled());
+    QTest::keyClick(fields[0], Qt::Key_Return);
     QCOMPARE(sent.count(), 0);
-    QVERIFY(qobject_cast<QMessageBox*>(Overlay::topmost(window)->content()));
-    Overlay::topmost(window)->finish();
 
+    // A password short of the rules is not sent either, whatever else is filled in.
     fields[1]->setText("hunter2");
-    fields[2]->setText("INVITE-1");
-    QTest::keyClick(fields[2], Qt::Key_Return);
+    fields[2]->setText("hunter2");
+    fields[3]->setText("INVITE-1");
+    QVERIFY(!submit->isEnabled());
+    QTest::keyClick(fields[3], Qt::Key_Return);
+    QCOMPARE(sent.count(), 0);
+
+    // Nor one typed differently the second time.
+    fields[1]->setText("Tq9!vR2#mLx");
+    fields[2]->setText("Tq9!vR2#mLy");
+    QVERIFY(!submit->isEnabled());
+
+    fields[2]->setText("Tq9!vR2#mLx");
+    QVERIFY(submit->isEnabled());
+    QTest::keyClick(fields[3], Qt::Key_Return);
     QCOMPARE(sent.count(), 1);
     QCOMPARE(sent.first().at(0).toString(), QString("alice"));
-    QCOMPARE(sent.first().at(1).toString(), QString("hunter2"));
+    QCOMPARE(sent.first().at(1).toString(), QString("Tq9!vR2#mLx"));
     QCOMPARE(sent.first().at(2).toString(), QString("INVITE-1"));
+
     // Kept until the account is made, then cleared.
     QCOMPARE(fields[0]->text(), QString("alice"));
     form->clear();
     QVERIFY(fields[0]->text().isEmpty());
+    QVERIFY(fields[2]->text().isEmpty());
 }
 
 void TestPages::recoveryChecksBeforeSending() {
@@ -1337,20 +1351,28 @@ void TestPages::recoveryChecksBeforeSending() {
 
     fields[0]->setText(" 0123456789abcdef0123456789abcdef ");
     fields[1]->setText(" xxxx-yyyy-zzzz ");
-    fields[2]->setText("new-pass");
-    fields[3]->setText("other-pass");
+    fields[2]->setText("Tq9!vR2#mLx");
+    fields[3]->setText("Tq9!vR2#mLy");
     QTest::mouseClick(submit, Qt::LeftButton);
     QCOMPARE(byCode.count(), 0);
     Overlay::topmost(window)->finish();
 
+    // The same twice, but short of the rules: still not sent.
+    fields[2]->setText("new-pass");
     fields[3]->setText("new-pass");
+    QTest::mouseClick(submit, Qt::LeftButton);
+    QCOMPARE(byCode.count(), 0);
+    Overlay::topmost(window)->finish();
+
+    fields[2]->setText("Tq9!vR2#mLx");
+    fields[3]->setText("Tq9!vR2#mLx");
     QTest::mouseClick(submit, Qt::LeftButton);
     QCOMPARE(byCode.count(), 1);
 
     // Trimmed and upper-cased, as the vault expects them.
     QCOMPARE(byCode.first().at(0).toString(), QString("0123456789ABCDEF0123456789ABCDEF"));
     QCOMPARE(byCode.first().at(1).toString(), QString("XXXX-YYYY-ZZZZ"));
-    QCOMPARE(byCode.first().at(2).toString(), QString("new-pass"));
+    QCOMPARE(byCode.first().at(2).toString(), QString("Tq9!vR2#mLx"));
 }
 
 void TestPages::recoveryByPhraseChecksThePhrase() {
@@ -1371,8 +1393,8 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
     auto fields = form->findChildren<QLineEdit*>();
     QPushButton* submit = form->findChild<QPushButton*>("loginPrimary");
     fields[0]->setText("0123456789abcdef0123456789abcdef");
-    fields[2]->setText("new-pass");
-    fields[3]->setText("new-pass");
+    fields[2]->setText("Tq9!vR2#mLx");
+    fields[3]->setText("Tq9!vR2#mLx");
 
     phrase->setPlainText("not a real phrase at all just ten words here ok");
     QTest::mouseClick(submit, Qt::LeftButton);
@@ -1411,8 +1433,8 @@ void TestPages::recoveryRefusesAnAccountIdThatIsNotOne() {
     QVERIFY(!error->isVisibleTo(form));
 
     fields[1]->setText("xxxx-yyyy-zzzz");
-    fields[2]->setText("new-pass");
-    fields[3]->setText("new-pass");
+    fields[2]->setText("Tq9!vR2#mLx");
+    fields[3]->setText("Tq9!vR2#mLx");
 
     // Too short, too long, not hex, and a path: none is sent, the field says why.
     for (const QString& bad : { QStringLiteral("abcd1234"), QString(33, QLatin1Char('a')),

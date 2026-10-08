@@ -2,6 +2,7 @@
 #include "ui_chatPage.h"
 
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/components/elements/ChannelViews/ChannelPlaceholder.h"
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
@@ -74,7 +75,11 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(calendarView_);
     middlePages_->addWidget(schedulingView_);
 
+    // A notice worth acting on sits under the bar, over whatever the channel shows.
+    noticeBar_ = new NoticeBar(this);
+
     middle->addWidget(channelBar_);
+    middle->addWidget(noticeBar_);
     middle->addWidget(middlePages_, 1);
 }
 

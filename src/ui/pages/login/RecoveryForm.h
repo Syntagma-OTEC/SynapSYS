@@ -14,6 +14,7 @@
 
 #include <QWidget>
 
+class PasswordChecklist;
 class QButtonGroup;
 class QLabel;
 class QLineEdit;
@@ -47,6 +48,9 @@ public:
 
     /** @brief Puts the focus in the first field. */
     void focusFirst();
+
+    /** @return The new password's rules, ticked off as it is typed; the login page shows them beside the form. */
+    PasswordChecklist* checklist() const { return checklist_; }
 
 signals:
     /**
@@ -110,6 +114,7 @@ private:
     QTextEdit* phrase_ = nullptr;
     QLineEdit* newPassword_ = nullptr;
     QLineEdit* confirm_ = nullptr;
+    PasswordChecklist* checklist_ = nullptr;
     QPushButton* submit_ = nullptr;
     QPushButton* back_ = nullptr;
 };

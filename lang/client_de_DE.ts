@@ -177,6 +177,22 @@ Neue Identität: %3</translation>
             <source>placeholder.rulesFirst.text</source>
             <translation>Stimme zuerst den Regeln in #%1 zu, bevor du schreibst</translation>
         </message>
+        <message>
+            <source>label.weakPasswordTitle</source>
+            <translation>Dein Passwort ist schwächer, als SynapSYS es jetzt verlangt</translation>
+        </message>
+        <message>
+            <source>label.weakPasswordBody</source>
+            <translation>Es funktioniert weiterhin. Es zu ändern dauert eine Minute und meldet deine anderen Geräte ab.</translation>
+        </message>
+        <message>
+            <source>button.changePassword</source>
+            <translation>Passwort ändern</translation>
+        </message>
+        <message>
+            <source>button.later</source>
+            <translation>Später</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -959,6 +975,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>label.displayNameNote</source>
             <translation>Wird auf dem ganzen Server statt deines Benutzernamens angezeigt. Leer lassen, um deinen Benutzernamen zu zeigen. Dein Benutzername bleibt auf deiner Karte, damit man weiß, wer du bist.</translation>
         </message>
+        <message>
+            <source>label.passwordWeakTitle</source>
+            <translation>Wähle ein stärkeres Passwort</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordWeak</source>
+            <translation>Das neue Passwort erfüllt noch nicht alle Anforderungen darunter.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1182,6 +1206,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.noServerChosen</source>
             <translation>Wähle links einen Server oder füge einen hinzu.</translation>
+        </message>
+        <message>
+            <source>label.passwordRulesHeading</source>
+            <translation>ANFORDERUNGEN AN DAS PASSWORT</translation>
+        </message>
+        <message>
+            <source>label.passwordWhyHeading</source>
+            <translation>WARUM NUR DIE APP PRÜFT</translation>
+        </message>
+        <message>
+            <source>label.passwordWhyText</source>
+            <translation>Dein Passwort verlässt nie dein Gerät: Der Server erhält nur einen daraus gebildeten Hash und sieht daher nicht, wie lang oder vielfältig es ist. Die App achtet auf diese Regeln; eine veränderte App könnte sie überspringen, was nur das eigene Konto schwächt.</translation>
         </message>
     </context>
     <context>
@@ -1857,6 +1893,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>label.seedPhraseConfirmBody</source>
             <translation>Dabei werden deine Direktnachrichten auf diesem Gerät gelöscht und du bekommst eine neue DM-Identität; deine Gesprächspartner sehen, dass sich deine Sicherheitsnummer ändert. Hast du noch einen Backup-Code, nimm lieber den: damit bleiben deine Nachrichten erhalten.</translation>
         </message>
+        <message>
+            <source>label.passwordWeakTitle</source>
+            <translation>Wähle ein stärkeres Passwort</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordWeak</source>
+            <translation>Das neue Passwort erfüllt noch nicht alle Anforderungen neben dem Formular.</translation>
+        </message>
     </context>
     <context>
         <name>RegisterForm</name>
@@ -1899,6 +1943,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>button.backToSignIn</source>
             <translation>Zurück zur Anmeldung</translation>
+        </message>
+        <message>
+            <source>label.confirmPasswordInput</source>
+            <translation>Passwort bestätigen</translation>
         </message>
     </context>
     <context>
@@ -2609,6 +2657,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>errorMsg.credentialUnavailable</source>
             <translation>Das Passwort konnte nicht geprüft werden, da keine Sitzung mit dem Server besteht. Melde dich erneut an und versuche es noch einmal.</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordWeak</source>
+            <translation>Das neue Passwort erfüllt noch nicht alle oben genannten Anforderungen.</translation>
         </message>
     </context>
     <context>
@@ -7976,6 +8028,48 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.severalTyping</source>
             <translation>Mehrere schreiben …</translation>
+        </message>
+    </context>
+    <context>
+        <name>PasswordChecklist</name>
+        <message>
+            <source>label.passwordRuleLength</source>
+            <translation>Mindestens %1 Zeichen</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleCase</source>
+            <translation>Ein Groß- und ein Kleinbuchstabe</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleDigit</source>
+            <translation>Eine Ziffer</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleSpecial</source>
+            <translation>Ein Sonderzeichen, etwa ! ? # oder ein Leerzeichen</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleUsername</source>
+            <translation>Enthält nicht deinen Benutzernamen</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleCommon</source>
+            <translation>Ist kein häufig verwendetes Passwort</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleMatch</source>
+            <translation>Beide Passwörter stimmen überein</translation>
+        </message>
+    </context>
+    <context>
+        <name>LoginFields</name>
+        <message>
+            <source>tooltip.showPassword</source>
+            <translation>Passwort anzeigen</translation>
+        </message>
+        <message>
+            <source>tooltip.hidePassword</source>
+            <translation>Passwort verbergen</translation>
         </message>
     </context>
 </TS>

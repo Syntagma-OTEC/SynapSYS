@@ -2,11 +2,15 @@
 #include "ui_loginPage.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/PlainText.h"
 
 #include <QEvent>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QPainter>
 #include <QRadialGradient>
 
@@ -25,6 +29,45 @@ LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) 
     recovery_ = new RecoveryForm(ui_->loginViews);
     ui_->viewsLayout->addWidget(register_);
     ui_->viewsLayout->addWidget(recovery_);
+
+    // Beside the card while a new password is chosen: what it has to be, and
+    // why the app is what holds it to that.
+    sideCard_ = new QFrame(ui_->loginStage);
+    sideCard_->setObjectName("loginSideCard");
+    sideCard_->setFixedWidth(320);
+
+    auto* side = new QVBoxLayout(sideCard_);
+    side->setContentsMargins(28, 32, 28, 32);
+    side->setSpacing(10);
+
+    rulesHeading_ = new QLabel(sideCard_);
+    rulesHeading_->setObjectName("loginSideHeading");
+    side->addWidget(rulesHeading_);
+    side->addWidget(register_->checklist());
+    side->addWidget(recovery_->checklist());
+    register_->checklist()->setWrapping(true);
+    recovery_->checklist()->setWrapping(true);
+    side->addSpacing(18);
+
+    whyHeading_ = new QLabel(sideCard_);
+    whyHeading_->setObjectName("loginSideHeading");
+    whyText_ = new QLabel(sideCard_);
+    whyText_->setObjectName("loginSideText");
+    whyText_->setWordWrap(true);
+    side->addWidget(whyHeading_);
+    side->addWidget(whyText_);
+    side->addStretch(1);
+
+    // The two cards side by side where the one card was; alone, it sits exactly as before.
+    auto* cards = new QWidget(ui_->loginStage);
+    cards->setObjectName("loginCards");
+    auto* row = new QHBoxLayout(cards);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(20);
+    ui_->stageLayout->removeWidget(ui_->loginCard);
+    row->addWidget(ui_->loginCard);
+    row->addWidget(sideCard_);
+    ui_->stageLayout->addWidget(cards, 0, 0, Qt::AlignCenter);
 
     connect(register_, &RegisterForm::cancelled, this, [this] { showSignIn(); });
     connect(recovery_, &RecoveryForm::cancelled, this, [this] { showSignIn(); });
@@ -58,6 +101,11 @@ void LoginPage::showView(QWidget* view) {
     // as tall as its tallest page, and would stretch the others to match.
     for (QWidget* each : std::initializer_list<QWidget*>{ ui_->signInView, register_, recovery_ })
         each->setVisible(each == view);
+
+    // The rules beside the form that chooses a password, and only that form's.
+    register_->checklist()->setVisible(view == register_);
+    recovery_->checklist()->setVisible(view == recovery_);
+    sideCard_->setVisible(view == register_ || view == recovery_);
 
     // A form left behind keeps nothing: not a password, a backup code or a
     // seed phrase for whoever opens it next.
@@ -98,6 +146,9 @@ void LoginPage::refreshLogo() {
 void LoginPage::retranslate() {
     ui_->loginSubtitle->setText(serverName_.isEmpty() ? tr("label.noServerChosen")
                                                       : tr("label.signInTo").arg(serverName_));
+    rulesHeading_->setText(tr("label.passwordRulesHeading"));
+    whyHeading_->setText(tr("label.passwordWhyHeading"));
+    whyText_->setText(tr("label.passwordWhyText"));
 }
 
 void LoginPage::paintEvent(QPaintEvent*) {
@@ -105,8 +156,9 @@ void LoginPage::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.fillRect(rect(), colors.color("bg-base"));
 
-    // A soft light behind the card, in the accent, fading out well before the edges.
-    const QRect card(ui_->loginCard->mapTo(this, QPoint(0, 0)), ui_->loginCard->size());
+    // A soft light behind the card, or both cards, in the accent, fading out well before the edges.
+    QRect card(ui_->loginCard->mapTo(this, QPoint(0, 0)), ui_->loginCard->size());
+    if (sideCard_->isVisible()) card = card.united(QRect(sideCard_->mapTo(this, QPoint(0, 0)), sideCard_->size()));
     const QPointF centre = card.center();
     const qreal radius = std::max(card.width(), card.height()) * 1.1;
 

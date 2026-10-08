@@ -1,5 +1,7 @@
 #include "UserSettingsPage.h"
 #include "ui_userSettingsPage.h"
+#include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
+#include "src/ui/pages/login/LoginFields.h"
 #include "src/ui/components/dialogs/ImageCropDialog.h"
 #include "src/ui/components/dialogs/DeleteAccountDialog.h"
 #include "src/ui/pages/Overlay.h"
@@ -112,6 +114,12 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     refreshDeleteAccountGroup();
 
     addMemberCardRows();
+
+    // What a new password has to be, under the fields it is typed in.
+    synapsys::ui::login::addRevealToggle(ui->newPasswordLineEdit);
+    passwordChecklist_ = new PasswordChecklist(ui->newPasswordLineEdit, ui->confirmPasswordLineEdit, this);
+    passwordChecklist_->setUsername(currentUser.username());
+    ui->formLayoutSecurity->insertRow(3, QString(), passwordChecklist_);
     addDeviceSections();
     addAboutSection();
     seedPreview();
@@ -864,6 +872,11 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
 
     if (next != confirm) {
         showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.passwordMismatch"));
+        return;
+    }
+
+    if (!passwordChecklist_->satisfied()) {
+        showNotice(this, QMessageBox::Warning, tr("label.passwordWeakTitle"), tr("errorMsg.passwordWeak"));
         return;
     }
 

@@ -177,6 +177,22 @@ New Identity: %3</translation>
             <source>placeholder.rulesFirst.text</source>
             <translation>Agree to the rules in #%1 before you write</translation>
         </message>
+        <message>
+            <source>label.weakPasswordTitle</source>
+            <translation>Your password is weaker than SynapSYS now asks for</translation>
+        </message>
+        <message>
+            <source>label.weakPasswordBody</source>
+            <translation>It still works. Changing it takes a minute and signs out your other devices.</translation>
+        </message>
+        <message>
+            <source>button.changePassword</source>
+            <translation>Change password</translation>
+        </message>
+        <message>
+            <source>button.later</source>
+            <translation>Later</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -959,6 +975,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.displayNameNote</source>
             <translation>Shown instead of your username across the server. Leave it empty to show your username. Your username stays on your card, so people can tell who you are.</translation>
         </message>
+        <message>
+            <source>label.passwordWeakTitle</source>
+            <translation>Choose a stronger password</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordWeak</source>
+            <translation>The new password doesn&apos;t meet every requirement listed under it yet.</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1182,6 +1206,18 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>label.noServerChosen</source>
             <translation>Choose a server on the left, or add one.</translation>
+        </message>
+        <message>
+            <source>label.passwordRulesHeading</source>
+            <translation>PASSWORD REQUIREMENTS</translation>
+        </message>
+        <message>
+            <source>label.passwordWhyHeading</source>
+            <translation>WHY ONLY THE APP CHECKS</translation>
+        </message>
+        <message>
+            <source>label.passwordWhyText</source>
+            <translation>Your password never leaves your device: the server receives only a hash made from it, so it cannot see how long or varied the password is. The app holds you to these rules; a modified app could skip them, which only weakens that person&apos;s own account.</translation>
         </message>
     </context>
     <context>
@@ -1857,6 +1893,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.seedPhraseConfirmBody</source>
             <translation>This deletes your direct messages on this device and gives you a new DM identity; the people you write to will see your safety number change. If you still have a backup code, use that instead: it keeps your messages.</translation>
         </message>
+        <message>
+            <source>label.passwordWeakTitle</source>
+            <translation>Choose a stronger password</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordWeak</source>
+            <translation>The new password doesn&apos;t meet every requirement listed beside the form yet.</translation>
+        </message>
     </context>
     <context>
         <name>RegisterForm</name>
@@ -1899,6 +1943,10 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>button.backToSignIn</source>
             <translation>Back to Sign In</translation>
+        </message>
+        <message>
+            <source>label.confirmPasswordInput</source>
+            <translation>Confirm password</translation>
         </message>
     </context>
     <context>
@@ -2609,6 +2657,10 @@ Open it in your mail app?</translation>
         <message>
             <source>errorMsg.credentialUnavailable</source>
             <translation>The password could not be checked because there is no session with the server. Log in again and retry.</translation>
+        </message>
+        <message>
+            <source>errorMsg.passwordWeak</source>
+            <translation>The new password doesn&apos;t meet every requirement listed above yet.</translation>
         </message>
     </context>
     <context>
@@ -7976,6 +8028,48 @@ Open it in your mail app?</translation>
         <message>
             <source>label.severalTyping</source>
             <translation>Several people are typing...</translation>
+        </message>
+    </context>
+    <context>
+        <name>PasswordChecklist</name>
+        <message>
+            <source>label.passwordRuleLength</source>
+            <translation>At least %1 characters</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleCase</source>
+            <translation>An upper-case and a lower-case letter</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleDigit</source>
+            <translation>A number</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleSpecial</source>
+            <translation>A special character, like ! ? # or a space</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleUsername</source>
+            <translation>Doesn&apos;t contain your username</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleCommon</source>
+            <translation>Isn&apos;t a commonly used password</translation>
+        </message>
+        <message>
+            <source>label.passwordRuleMatch</source>
+            <translation>Both passwords match</translation>
+        </message>
+    </context>
+    <context>
+        <name>LoginFields</name>
+        <message>
+            <source>tooltip.showPassword</source>
+            <translation>Show password</translation>
+        </message>
+        <message>
+            <source>tooltip.hidePassword</source>
+            <translation>Hide password</translation>
         </message>
     </context>
 </TS>

@@ -15,6 +15,8 @@
 #include <QWidget>
 
 class RecoveryForm;
+class QFrame;
+class QLabel;
 class RegisterForm;
 
 namespace Ui {
@@ -88,5 +90,11 @@ private:
     Ui::LoginPage* ui_;
     RegisterForm* register_ = nullptr;
     RecoveryForm* recovery_ = nullptr;
+
+    /** @brief The card beside the form while a password is chosen: its rules, and why the app holds them. */
+    QFrame* sideCard_ = nullptr;
+    QLabel* rulesHeading_ = nullptr;
+    QLabel* whyHeading_ = nullptr;
+    QLabel* whyText_ = nullptr;
     QString serverName_;
 };

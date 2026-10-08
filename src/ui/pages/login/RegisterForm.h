@@ -8,6 +8,7 @@
 
 #include <QWidget>
 
+class PasswordChecklist;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -15,6 +16,10 @@ class QPushButton;
 /**
  * @class RegisterForm
  * @brief Collects a username, password and invite code for a new account.
+ *
+ * The password is typed twice and held to PasswordPolicy's rules, which its
+ * checklist shows; the login page puts that list on a card of its own beside
+ * the form. Registering waits until every rule is met.
  *
  * Stays as it is after it is sent: a refusal leaves what was typed there to
  * be corrected. Leaving the form, or an account made, clears it.
@@ -39,6 +44,9 @@ public:
 
     /** @brief Puts the focus in the first field. */
     void focusFirst();
+
+    /** @return The password's rules, ticked off as it is typed; the login page shows them beside the form. */
+    PasswordChecklist* checklist() const { return checklist_; }
 
 signals:
     /**
@@ -68,10 +76,16 @@ private:
     QLabel* subtitle_ = nullptr;
     QLabel* usernameLabel_ = nullptr;
     QLabel* passwordLabel_ = nullptr;
+    QLabel* confirmLabel_ = nullptr;
     QLabel* inviteLabel_ = nullptr;
     QLineEdit* username_ = nullptr;
     QLineEdit* password_ = nullptr;
+    QLineEdit* confirm_ = nullptr;
     QLineEdit* invite_ = nullptr;
+    PasswordChecklist* checklist_ = nullptr;
+
+    /** @brief Lets the form be sent once every field is filled and the password meets its rules. */
+    void updateSubmit();
     QPushButton* submit_ = nullptr;
     QPushButton* back_ = nullptr;
 };

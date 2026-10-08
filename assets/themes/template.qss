@@ -2610,10 +2610,50 @@ QWidget#loginStage {
     background: transparent;
 }
 
-QFrame#loginCard {
+QFrame#loginCard,
+QFrame#loginSideCard {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 16px;
+}
+
+/* Beside the card while a password is chosen: its rules, and why the app holds them. */
+QWidget#loginCards,
+QFrame#loginSideCard QLabel,
+QWidget#passwordChecklist,
+QWidget#passwordRule,
+QWidget#passwordRuleMark {
+    background: transparent;
+}
+
+QLabel#loginSideHeading {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* A notice across the top of the conversation: worth acting on, not urgent. */
+QFrame#noticeBar {
+    background-color: @bg-panel@;
+    border: 1px solid @status-idle@;
+    border-radius: 10px;
+}
+
+QFrame#noticeBar QLabel {
+    background: transparent;
+}
+
+QLabel#noticeBarTitle {
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QLabel#noticeBarBody {
+    color: @text-muted@;
+}
+
+QLabel#loginSideText {
+    color: @text-muted@;
 }
 
 QWidget#loginViews,

@@ -19,6 +19,7 @@
 #include <QWidget>
 
 class ChannelBar;
+class NoticeBar;
 class ChannelPlaceholder;
 class QHBoxLayout;
 class SearchPanel;
@@ -70,6 +71,9 @@ public:
 
     /** @return The bar naming what the middle shows. */
     ChannelBar* channelBar() const { return channelBar_; }
+
+    /** @return The bar for a notice across the top of the conversation; hidden until one is shown. */
+    NoticeBar* noticeBar() const { return noticeBar_; }
 
     /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
     void showMessages();
@@ -216,6 +220,7 @@ private:
     CalendarView*   calendarView_  = nullptr;
     SchedulingView* schedulingView_ = nullptr;
     ChannelBar*     channelBar_    = nullptr;
+    NoticeBar*      noticeBar_     = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;
     ChannelPlaceholder* placeholder_ = nullptr;

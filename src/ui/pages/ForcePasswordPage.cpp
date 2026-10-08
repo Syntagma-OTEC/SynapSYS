@@ -1,6 +1,7 @@
 #include "ForcePasswordPage.h"
 
 #include "src/network/SocketManager.h"
+#include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/login/LoginFields.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/AuthUtils.h"
@@ -36,9 +37,15 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     newLabel_ = fieldLabel(QString(), body());
     confirmLabel_ = fieldLabel(QString(), body());
 
+    addRevealToggle(newPassword_);
     addField(v, currentLabel_, currentPassword_);
     addField(v, newLabel_, newPassword_);
     addField(v, confirmLabel_, confirmPassword_);
+
+    // What the new password has to be, ticked off as it is typed.
+    checklist_ = new PasswordChecklist(newPassword_, confirmPassword_, body());
+    v->addWidget(checklist_);
+    v->addSpacing(10);
 
     // The error can be the server's own words: shown as text.
     status_ = synapsys::ui::plainLabel(new QLabel(body()));
@@ -64,6 +71,10 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     retranslate();
 }
 
+void ForcePasswordPage::setUsername(const QString& username) {
+    checklist_->setUsername(username);
+}
+
 void ForcePasswordPage::submit() {
     if (pending_) return;
 
@@ -82,6 +93,10 @@ void ForcePasswordPage::submit() {
     }
     if (next == current) {
         status_->setText(tr("errorMsg.passwordUnchanged"));
+        return;
+    }
+    if (!checklist_->satisfied()) {
+        status_->setText(tr("errorMsg.passwordWeak"));
         return;
     }
 
