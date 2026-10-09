@@ -1249,6 +1249,7 @@ QToolButton#memberCardCopyId:hover {
 
 /* The list of roles a card's "+" opens: it paints its own rounded panel. */
 QFrame#rolePicker,
+QFrame#subjectPicker,
 QListWidget#rolePickerList,
 QWidget#rolePickerFooter {
     background: transparent;
@@ -1267,6 +1268,99 @@ QLabel#rolePickerEmpty {
     color: @text-muted@;
     font-size: 12px;
     padding: 6px 4px;
+}
+
+/* Channels settings: the selected item's pane beside the tree, its tabs, and its Permissions tab. */
+QFrame#channelItemPane {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#channelItemPane QLabel,
+QFrame#channelItemPane QStackedWidget,
+QWidget#channelItemPage,
+QWidget#channelPermissionsPane,
+QWidget#permissionPart,
+QWidget[paintsItself="true"] {
+    background: transparent;
+    border: none;
+}
+
+QLabel#channelItemTitle {
+    color: @text-bright@;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+QPushButton#channelItemTab {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 4px 12px;
+}
+
+QPushButton#channelItemTab:hover {
+    color: @text-primary@;
+}
+
+QPushButton#channelItemTab:checked {
+    background-color: @border@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QFrame#permissionBox {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#permissionBox[warning="true"] {
+    background-color: @hover-surface@;
+    border: 1px solid @status-idle@;
+}
+
+QFrame#permissionRow {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid @border-subtle@;
+}
+
+QLabel#permissionSectionTitle {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QLabel#permissionBoxTitle,
+QLabel#permissionName {
+    color: @text-bright@;
+}
+
+QLabel#permissionBoxTitle {
+    font-weight: 600;
+}
+
+QLabel#permissionBoxText {
+    color: @text-primary@;
+}
+
+QLabel#permissionHint,
+QLabel#permissionWhere {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QLabel#permissionWhere {
+    font-size: 13px;
+}
+
+QLabel#permissionSubjectHeading {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 /* Roles settings: the offer to turn a role drawn as a divider into one, and a divider's preview. */

@@ -288,10 +288,6 @@ New Identity: %3</translation>
             <translation>Rename</translation>
         </message>
         <message>
-            <source>button.permissions</source>
-            <translation>Permissions...</translation>
-        </message>
-        <message>
             <source>label.deleteChannelConfirmMsg</source>
             <translation>Delete "%1"? Every message in it is deleted too, with its attachments. This cannot be undone.</translation>
         </message>
@@ -318,6 +314,70 @@ New Identity: %3</translation>
         <message>
             <source>label.rulesChannelExists</source>
             <translation>This server already has a rules channel.</translation>
+        </message>
+        <message>
+            <source>tab.overview</source>
+            <translation>Overview</translation>
+        </message>
+        <message>
+            <source>tab.permissions</source>
+            <translation>Permissions</translation>
+        </message>
+        <message>
+            <source>label.noItemSelected</source>
+            <translation>Select a category or channel to see its settings.</translation>
+        </message>
+        <message>
+            <source>label.itemName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>label.itemType</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <source>label.typeCategory</source>
+            <translation>Category</translation>
+        </message>
+        <message>
+            <source>messageBox.moveSync.title</source>
+            <translation>Channel Moved</translation>
+        </message>
+        <message>
+            <source>messageBox.moveSync.body</source>
+            <translation>&quot;%1&quot; is now in &quot;%2&quot;, whose permissions differ from the ones that applied to it until now. Should it follow the new category, or keep its current permissions?</translation>
+        </message>
+        <message>
+            <source>button.syncWithCategoryNamed</source>
+            <translation>Sync with %1</translation>
+        </message>
+        <message>
+            <source>button.keepPermissions</source>
+            <translation>Keep current permissions</translation>
+        </message>
+        <message>
+            <source>messageBox.loseSight.title</source>
+            <translation>You Would Lose Access</translation>
+        </message>
+        <message>
+            <source>messageBox.loseSight.body</source>
+            <translation>Saved like this, you can no longer see &quot;%1&quot; yourself. Allow one of your roles, or yourself, to keep access.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyMembers.title</source>
+            <translation>Too Many Members</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyMembers.body</source>
+            <translation>A channel or category can name at most %1 members one by one. Use a role for more.</translation>
+        </message>
+        <message>
+            <source>label.unknownRole</source>
+            <translation>Deleted role</translation>
+        </message>
+        <message>
+            <source>label.unknownMember</source>
+            <translation>Unknown member</translation>
         </message>
     </context>
     <context>
@@ -3367,65 +3427,6 @@ Open it in your mail app?</translation>
         </message>
     </context>
     <context>
-        <name>ChannelPermissionsDialog</name>
-        <message>
-            <source>dialog.channelPermissions.title</source>
-            <translation>Permissions: %1</translation>
-        </message>
-        <message>
-            <source>label.allow</source>
-            <translation>Allow</translation>
-        </message>
-        <message>
-            <source>label.deny</source>
-            <translation>Deny</translation>
-        </message>
-        <message>
-            <source>label.inherit</source>
-            <translation>Inherit</translation>
-        </message>
-        <message>
-            <source>label.overwriteHint</source>
-            <translation>Inherit keeps what the role has on the server. A channel setting outweighs the category, and a role outweighs @everyone.</translation>
-        </message>
-        <message>
-            <source>label.permissionViewChannel</source>
-            <translation>View channel</translation>
-        </message>
-        <message>
-            <source>label.permissionSendMessages</source>
-            <translation>Send messages</translation>
-        </message>
-        <message>
-            <source>label.permissionAttachFiles</source>
-            <translation>Attach files</translation>
-        </message>
-        <message>
-            <source>label.permissionMentionEveryone</source>
-            <translation>Mention @everyone</translation>
-        </message>
-        <message>
-            <source>label.permissionManageMessages</source>
-            <translation>Manage messages</translation>
-        </message>
-        <message>
-            <source>reason.roleAboveYou</source>
-            <translation>This role is above your highest role, so its settings are read-only.</translation>
-        </message>
-        <message>
-            <source>label.permissionPinMessages</source>
-            <translation>Pin Messages</translation>
-        </message>
-        <message>
-            <source>label.permissionCreatePosts</source>
-            <translation>Create posts</translation>
-        </message>
-        <message>
-            <source>label.contentPermissions</source>
-            <translation>Content</translation>
-        </message>
-    </context>
-    <context>
         <name>InvitesSection</name>
         <message>
             <source>dialog.invite.create.button</source>
@@ -4067,11 +4068,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>audit.overwrite.set</source>
-            <translation>%1 changed role permissions on %2</translation>
+            <translation>%1 changed permissions on %2</translation>
         </message>
         <message>
             <source>audit.overwrite.clear</source>
-            <translation>%1 reset role permissions on %2</translation>
+            <translation>%1 reset permissions on %2</translation>
         </message>
         <message>
             <source>audit.invite.create</source>
@@ -4456,6 +4457,30 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.detail.serverEmoji</source>
             <translation>an emoji of this server</translation>
+        </message>
+        <message>
+            <source>audit.overwrite.sync</source>
+            <translation>%1 synced %2 with its category</translation>
+        </message>
+        <message>
+            <source>audit.overwrite.detach</source>
+            <translation>%1 gave %2 settings of its own</translation>
+        </message>
+        <message>
+            <source>audit.detail.member</source>
+            <translation>Member: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.detached</source>
+            <translation>With this change the channel took a copy of its category’s settings as its own</translation>
+        </message>
+        <message>
+            <source>audit.detail.movedSynced</source>
+            <translation>Permissions: synced with the new category</translation>
+        </message>
+        <message>
+            <source>audit.detail.movedKept</source>
+            <translation>Permissions: kept as its own</translation>
         </message>
     </context>
     <context>
@@ -8237,6 +8262,192 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>messageBox.alreadyRunning.body</source>
             <translation>SynapSYS is already open for this user. Use the window that is open, or close it before starting it again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelPermissionsPane</name>
+        <message>
+            <source>tooltip.deny</source>
+            <translation>Deny</translation>
+        </message>
+        <message>
+            <source>tooltip.inherit</source>
+            <translation>Inherit</translation>
+        </message>
+        <message>
+            <source>tooltip.allow</source>
+            <translation>Allow</translation>
+        </message>
+        <message>
+            <source>label.categoryFollowersNone</source>
+            <translation>No channel follows these settings.</translation>
+        </message>
+        <message>
+            <source>label.categoryFollowersOne</source>
+            <translation>1 channel follows these settings: %1.</translation>
+        </message>
+        <message>
+            <source>label.categoryFollowersMany</source>
+            <translation>%1 channels follow these settings: %2.</translation>
+        </message>
+        <message>
+            <source>label.categoryOwnOne</source>
+            <translation>1 channel has settings of its own: %1. Changes here do not reach it until it is synced again.</translation>
+        </message>
+        <message>
+            <source>label.categoryOwnMany</source>
+            <translation>%1 channels have settings of their own: %2. Changes here do not reach them until they are synced again.</translation>
+        </message>
+        <message>
+            <source>label.syncedWithCategory</source>
+            <translation>Synced with category: %1</translation>
+        </message>
+        <message>
+            <source>label.syncedHint</source>
+            <translation>Changing a setting here gives the channel its own copy.</translation>
+        </message>
+        <message>
+            <source>label.notSyncedWithCategory</source>
+            <translation>Not synced with category: %1. It has settings of its own.</translation>
+        </message>
+        <message>
+            <source>button.syncWithCategory</source>
+            <translation>Sync with category</translation>
+        </message>
+        <message>
+            <source>label.privateChannel</source>
+            <translation>Private channel</translation>
+        </message>
+        <message>
+            <source>label.privateCategory</source>
+            <translation>Private category</translation>
+        </message>
+        <message>
+            <source>label.privateChannelOn</source>
+            <translation>Only the members and roles below can see it.</translation>
+        </message>
+        <message>
+            <source>label.privateChannelOff</source>
+            <translation>Off: everyone who can see the server can see it.</translation>
+        </message>
+        <message>
+            <source>label.privateCategoryAbout</source>
+            <translation>Its synced channels are seen only by the members and roles you add.</translation>
+        </message>
+        <message>
+            <source>label.whoCanAccessChannel</source>
+            <translation>Who can access this channel?</translation>
+        </message>
+        <message>
+            <source>label.whoCanAccessCategory</source>
+            <translation>Who can access this category?</translation>
+        </message>
+        <message>
+            <source>button.addMembersOrRoles</source>
+            <translation>Add members or roles</translation>
+        </message>
+        <message>
+            <source>label.onlyAdministrators</source>
+            <translation>Nobody added yet: only administrators and the owner have access.</translation>
+        </message>
+        <message>
+            <source>label.kindRole</source>
+            <translation>Role</translation>
+        </message>
+        <message>
+            <source>label.kindMember</source>
+            <translation>Member</translation>
+        </message>
+        <message>
+            <source>tooltip.removeAccess</source>
+            <translation>Remove access</translation>
+        </message>
+        <message>
+            <source>label.advancedPermissions</source>
+            <translation>Advanced permissions</translation>
+        </message>
+        <message>
+            <source>label.rolesMembers</source>
+            <translation>ROLES / MEMBERS</translation>
+        </message>
+        <message>
+            <source>tooltip.addSubject</source>
+            <translation>Add a role or member</translation>
+        </message>
+        <message>
+            <source>label.subjectInChannel</source>
+            <translation>%1 in # %2</translation>
+        </message>
+        <message>
+            <source>label.memberInChannel</source>
+            <translation>%1 (member) in # %2</translation>
+        </message>
+        <message>
+            <source>label.subjectInCategory</source>
+            <translation>%1 in %2</translation>
+        </message>
+        <message>
+            <source>label.memberInCategory</source>
+            <translation>%1 (member) in %2</translation>
+        </message>
+        <message>
+            <source>button.removeFromList</source>
+            <translation>Remove from list</translation>
+        </message>
+        <message>
+            <source>label.needManagePermissions</source>
+            <translation>You need Manage Permissions to change these.</translation>
+        </message>
+        <message>
+            <source>label.roleAboveYou</source>
+            <translation>This role is not below your highest role, so its settings are read-only.</translation>
+        </message>
+        <message>
+            <source>label.memberAboveYou</source>
+            <translation>This member is not below you, so their settings are read-only.</translation>
+        </message>
+        <message>
+            <source>label.generalPermissions</source>
+            <translation>GENERAL</translation>
+        </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>CONTENT</translation>
+        </message>
+    </context>
+    <context>
+        <name>SubjectPicker</name>
+        <message>
+            <source>placeholder.findSubject</source>
+            <translation>Find a role or member</translation>
+        </message>
+        <message>
+            <source>label.pickerRoles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>label.pickerMembers</source>
+            <translation>Members</translation>
+        </message>
+        <message>
+            <source>label.subjectPickerNoMatch</source>
+            <translation>No role or member matches.</translation>
+        </message>
+        <message>
+            <source>label.subjectPickerNothing</source>
+            <translation>There&apos;s nobody left you can add here.</translation>
+        </message>
+        <message>
+            <source>button.addSubjects</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <source>button.addSubjectsCount</source>
+            <translation>Add (%1)</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
         </message>
     </context>
 </TS>

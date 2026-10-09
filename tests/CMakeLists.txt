@@ -174,7 +174,10 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
-        ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/ChannelPermissionsDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/ChannelPermissionsDialog.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionNames.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
@@ -182,6 +185,23 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
 target_link_libraries(tst_channellayout PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_channellayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# A channel's or category's Permissions tab: the switches, the picker, moves, and what is sent.
+synapsys_add_test(tst_channelpermissions
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
+        ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionNames.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
+        ${CMAKE_SOURCE_DIR}/src/session/ClientSession.cpp ${CMAKE_SOURCE_DIR}/src/session/ClientSession.h
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
+target_link_libraries(tst_channelpermissions PRIVATE Qt6::Widgets Qt6::Svg)
+set_tests_properties(tst_channelpermissions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The members list kept to who can see the open channel, groups and counts with it.
 synapsys_add_test(tst_channelviewers
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.h

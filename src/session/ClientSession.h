@@ -314,18 +314,38 @@ public:
      * @brief Records what the tree said about each channel and emits permissionsChanged.
      * @param permissions Permission set per channel id.
      * @param overwrites Overwrites per target, keyed as overwriteKey() makes them.
+     * @param ownSets The channels the tree says hold a set of their own; every other one follows its category.
+     * @param categories The category each channel is in.
      */
     void setChannelPermissions(const QHash<quint64, quint64>& permissions,
-                               const QHash<QString, QVector<model::Overwrite>>& overwrites);
+                               const QHash<QString, QVector<model::Overwrite>>& overwrites,
+                               const QSet<quint64>& ownSets, const QHash<quint64, quint64>& categories);
 
     /**
-     * @brief The overwrites the tree carried for a channel or category.
+     * @brief The overwrites the tree carried for a channel or category, as it holds them itself.
      * @param targetId The channel or category.
      * @param category true for a category.
-     * @return The overwrites, possibly empty.
+     * @return The overwrites, possibly empty; empty for a synced channel.
      */
     QVector<model::Overwrite> overwritesFor(quint64 targetId, bool category) const {
         return overwrites_.value(overwriteKey(targetId, category));
+    }
+
+    /**
+     * @brief Whether a channel follows its category's overwrites. Only managers are told; for anyone else, true.
+     * @param channelId The channel.
+     */
+    bool channelSynced(quint64 channelId) const { return !ownSets_.contains(channelId); }
+
+    /** @return The category a channel is in, as the tree said; 0 for one not known. */
+    quint64 categoryOfChannel(quint64 channelId) const { return channelCategories_.value(channelId, 0); }
+
+    /**
+     * @brief The overwrites that apply in a channel: its category's while it is synced, else its own.
+     * @param channelId The channel.
+     */
+    QVector<model::Overwrite> effectiveOverwritesFor(quint64 channelId) const {
+        return channelSynced(channelId) ? overwritesFor(categoryOfChannel(channelId), true) : overwritesFor(channelId, false);
     }
 
     /** @brief Key for the overwrite map. */
@@ -588,6 +608,8 @@ private:
 
     /** @brief Overwrites per channel and category, from the tree. */
     QHash<QString, QVector<model::Overwrite>> overwrites_;
+    QSet<quint64> ownSets_;                        ///< Channels the tree says hold a set of their own.
+    QHash<quint64, quint64> channelCategories_;    ///< Each channel's category, as the tree said.
 };
 
 } // namespace synapsys::session

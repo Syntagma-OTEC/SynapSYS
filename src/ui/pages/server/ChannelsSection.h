@@ -11,23 +11,37 @@
  * Categories and channels are put in order with the arrows under the tree. A
  * channel moved past the first or last place in its category goes on into
  * the category above or below. The order goes to the server as one layout,
- * at the end of the batch, once anything has been moved.
+ * once anything has been moved, after what is made, renamed and deleted.
+ *
+ * Beside the tree, the selected item's pane: its Overview, and its
+ * Permissions. Permissions are edited against a copy of the sets the server
+ * sent, as the server will apply them: a channel follows its category's set
+ * until something is changed in it, then holds a copy of its own. What is
+ * sent is worked out at save time, as the difference to what the server has,
+ * after the layout: each changed entry once, the ones that give more first.
  */
 
 #pragma once
 
 #include "src/model/ChannelType.h"
+#include "src/model/Role.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
 #include <QWidget>
 #include <QStandardItemModel>
+#include <QColor>
 #include <QHash>
+#include <QPointer>
 #include <QUuid>
 #include <vector>
 
 namespace synapsys::session { class ClientSession; }
+class AdminUserModel;
+class ChannelPermissionsPane;
+class QLabel;
 class QPushButton;
 class QToolButton;
+class SubjectPicker;
 
 namespace Ui {
 class ChannelsSection;
@@ -46,9 +60,11 @@ public:
      * @brief Builds the section from the channel tree as it is.
      * @param sourceModelPtr Pointer to the source QStandardItemModel representing server data.
      * @param session The login, whose permissions decide which buttons work.
+     * @param members The server's members, to name them and to offer them in the permissions; may be null.
      * @param parent Optional parent widget.
      */
-    explicit ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session, QWidget *parent = nullptr);
+    explicit ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session,
+                             AdminUserModel* members = nullptr, QWidget *parent = nullptr);
 
     /** @brief Releases the working model and the generated UI. */
     ~ChannelsSection();
@@ -61,8 +77,8 @@ public:
      *
      * Arranging needs Manage Channels. A category stays among the
      * categories and a channel goes into a category. Into another category,
-     * a channel takes on that category's permissions, so that needs Manage
-     * Permissions too, unless it is not made yet and has none.
+     * a channel keeps what applied to it unless it is asked to follow the
+     * new one, which only then needs Manage Permissions as well.
      *
      * @param item The category or channel, in the section's tree.
      * @param parent Where it would go: a category for a channel, invalid for a category.
@@ -131,8 +147,10 @@ private:
             CreateChannel,      ///< Create new channel
             UpdateChannel,      ///< Rename existing channel
             DeleteChannel,      ///< Delete channel
-            SetPermissions,     ///< Set one role's overwrite on a channel or category
-            ClearPermissions,   ///< Remove one role's overwrite from a channel or category
+            SetPermissions,     ///< Set one role's or member's overwrite on a channel or category
+            ClearPermissions,   ///< Remove one role's or member's overwrite from a channel or category
+            SyncPermissions,    ///< A channel follows its category's set again
+            DetachPermissions,  ///< A channel takes a copy of its category's set as its own
         };
 
         Type type;              ///< Operation type
@@ -141,7 +159,8 @@ private:
         QString parentId;       ///< Parent category ID for channels
         QString name;           ///< Updated name
         bool    category = false; ///< For permission ops: whether the target is a category
-        quint64 roleId = 0;     ///< For permission ops: the role
+        quint64 subjectId = 0;  ///< For Set and ClearPermissions: the role, or the member's account
+        bool    member = false; ///< Whether subjectId names a member ("userId") rather than a role ("roleId")
         quint64 allow = 0;      ///< For SetPermissions: bits allowed
         quint64 deny = 0;       ///< For SetPermissions: bits denied
         synapsys::model::ChannelType channelType = synapsys::model::ChannelType::Text; ///< For CreateChannel: its kind
@@ -175,10 +194,34 @@ private:
     QStandardItemModel *sourceModel = nullptr;
 
     /** @brief The login, for permissions and the current overwrites. */
-    synapsys::session::ClientSession* session_ = nullptr;
+    QPointer<synapsys::session::ClientSession> session_;
 
-    /** @brief Opens the overwrite editor for the selected item. */
-    QPushButton* btnPermissions_ = nullptr;
+    /** @brief The server's members, for names and the picker; the controller owns it. */
+    QPointer<AdminUserModel> members_;
+
+    /** @brief The selected item's title over its tabs, and the tabs. */
+    QLabel* itemGlyph_ = nullptr;
+    QLabel* itemTitle_ = nullptr;
+    QPushButton* tabOverview_ = nullptr;
+    QPushButton* tabPermissions_ = nullptr;
+
+    /** @brief The Overview's name and kind, and the Permissions tab. */
+    QLabel* overviewName_ = nullptr;
+    QLabel* overviewType_ = nullptr;
+    ChannelPermissionsPane* permissionsPane_ = nullptr;
+
+    /** @brief The roles and members to add, opened from the Permissions tab. */
+    SubjectPicker* picker_ = nullptr;
+
+    /** @brief Whether the Permissions tab is the one shown, kept from one item to the next. */
+    bool onPermissionsTab_ = false;
+
+    /** @brief What the open picker is for: to allow View Channel, or to list; and on which item, by targetKey(). */
+    bool pickerForAccess_ = false;
+    QString pickerTarget_;
+
+    /** @brief An item just made private by someone who could see it, by targetKey(), until the picker closes. */
+    QString sightCheck_;
 
     /** @brief Move the selected item one place up or down. */
     QToolButton* btnUp_ = nullptr;
@@ -199,8 +242,164 @@ private:
     /** @brief True once something was moved, so the order goes with the next save. */
     bool layoutChanged_ = false;
 
+    /** @brief A channel's permissions: its category's set while synced, else its own. */
+    struct ChannelSet {
+        bool synced = true;                          ///< Follows its category; new channels do.
+        QVector<synapsys::model::Overwrite> own;     ///< Its own set, when not synced.
+    };
+
+    /** @brief Every category's and channel's permissions, by the id the tree gives them. */
+    struct PermissionState {
+        QHash<QString, QVector<synapsys::model::Overwrite>> categories;
+        QHash<QString, ChannelSet> channels;
+    };
+
+    /** @brief As the server has them, taken with the tree whenever nothing is pending. */
+    PermissionState serverPermissions_;
+
+    /** @brief As edited here; the difference is what the next save sends. */
+    PermissionState permissions_;
+
+    /** @brief The category each of the server's channels was in when serverPermissions_ was taken. */
+    QHash<QString, QString> serverCategoryOf_;
+
+    /** @brief Roles and members added to a target's list with nothing set for them yet, by targetKey(). */
+    QHash<QString, QVector<synapsys::model::Overwrite>> listed_;
+
     /** @brief Builds the batch, sends it, and waits for the answer. */
     void save();
+
+    /** @brief Takes every set as the server has it, dropping what was changed here. */
+    void loadPermissions();
+
+    /**
+     * @brief The set that applies to a category or channel, as edited here.
+     * @param item A category or channel in the working tree.
+     */
+    QVector<synapsys::model::Overwrite> appliedSet(const QStandardItem* item) const;
+
+    /**
+     * @brief The set that applies to a category or channel when the server comes to its changes.
+     *
+     * A category's as the server has it; a channel's once the categories'
+     * changes and the layout are through.
+     *
+     * @param item A category or channel in the working tree.
+     */
+    QVector<synapsys::model::Overwrite> setBeforeChanges(const QStandardItem* item) const;
+
+    /**
+     * @brief A channel as the layout leaves it, before its own changes.
+     * @param channel A channel in the working tree.
+     * @return Following its category, or holding a set of its own.
+     */
+    ChannelSet afterLayout(const QStandardItem* channel) const;
+
+    /** @return Whether a channel in the working tree follows its category, as edited here. */
+    bool isSynced(const QStandardItem* channel) const;
+
+    /** @return The key listed_ keeps an item's added subjects under. */
+    QString targetKey(const QStandardItem* item) const;
+
+    /**
+     * @brief Puts one entry into an item's set, as the server will.
+     *
+     * A synced channel first takes a copy of its category's set. Refused,
+     * with a notice, past the number of members a set may name.
+     *
+     * @param item A category or channel in the working tree.
+     * @param entry The subject with what it allows and denies; both zero to remove it.
+     * @return false if refused.
+     */
+    bool putEntry(QStandardItem* item, const synapsys::model::Overwrite& entry);
+
+    /**
+     * @brief After a change to an item's permissions: the lock, the save buttons and the pane.
+     * @param item The category or channel changed.
+     * @param sawBefore Whether the user could see it before; if they no longer can, they are told.
+     */
+    void permissionsChanged(QStandardItem* item, bool sawBefore);
+
+    /** @return Whether the user can see a category or channel with its set as edited here. */
+    bool seesIt(const QStandardItem* item) const;
+
+    /** @brief Tells the user that, saved like this, they would no longer see the item. */
+    void warnLosingSight(const QStandardItem* item);
+
+    /**
+     * @brief What the user may change in a category or channel: what they hold there when the server comes to it.
+     * @param item A category or channel in the working tree.
+     * @return The bits they may change there; every one for an administrator or the owner.
+     */
+    quint64 grantableIn(const QStandardItem* item) const;
+
+    /** @return The permissions a category or channel offers: what the channel's kind has, every one for a category. */
+    quint64 shownIn(const QStandardItem* item) const;
+
+    /** @brief A role or member as the Permissions tab lists it. */
+    struct SubjectInfo {
+        QString name;           ///< As shown.
+        QColor colour;          ///< Its dot; invalid for the muted one.
+        bool editable = false;  ///< Within the user's reach.
+        int position = 0;       ///< A role's place, to list the highest first.
+    };
+
+    /**
+     * @brief Names a role or member, and says whether the user may set something for them.
+     * @param who The role or member.
+     */
+    SubjectInfo describe(const synapsys::model::Overwrite& who) const;
+
+    /**
+     * @brief A category or channel in the working tree by its id.
+     * @param key Its id, real or made here.
+     * @param category Whether it is a category; a channel otherwise.
+     * @return The item; null if the tree has none.
+     */
+    QStandardItem* findItem(const QString& key, bool category) const;
+
+    /** @brief The selected item; null for none. */
+    QStandardItem* currentItem() const;
+
+    /** @brief Shows the selected item's title, Overview and Permissions as they are now. */
+    void refreshPane();
+
+    /** @brief Marks every private category and channel in the tree with a lock. */
+    void refreshLocks();
+
+    /**
+     * @brief Opens the picker for the selected item.
+     * @param forAccess true to allow those picked View Channel; false to list them.
+     * @param anchor Where to open it, in global coordinates.
+     */
+    void openPicker(bool forAccess, const QRect& anchor);
+
+    /**
+     * @brief After a channel moved to another category: keep what applies, or follow the new one.
+     *
+     * Equal sets, or no Manage Permissions to choose with, decide it at once;
+     * otherwise it keeps what applied and the user is asked.
+     *
+     * @param channel The channel, already in its new category.
+     * @param applied The set that applied to it before the move.
+     */
+    void settleMovedChannel(QStandardItem* channel, const QVector<synapsys::model::Overwrite>& applied);
+
+    /**
+     * @brief The permission operations the changes here come to.
+     *
+     * Categories first, then channels, each against what the server will
+     * have by then. Within one target, entries that only give go first,
+     * @everyone's first among them; entries that only take go last,
+     * @everyone's last: so making something private allows the chosen ones
+     * to see it before everyone else stops seeing it.
+     *
+     * @return The operations, in order.
+     */
+    std::vector<Operation> permissionOps() const;
+
+    /** @return The channels the layout moves to another category that are to follow it. */
+    QStringList syncedMoves() const;
 
     /**
      * @brief Where the selected item would go one place up or down.
@@ -330,9 +529,6 @@ private slots:
 
     /** @brief Deletes the selected category or channel. */
     void onDeleteSelected();
-
-    /** @brief Edits the overwrites of the selected channel or category. */
-    void onEditPermissions();
 
     /**
      * @brief Enables only the buttons the new selection allows.

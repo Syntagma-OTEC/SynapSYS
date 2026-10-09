@@ -78,6 +78,18 @@ namespace synapsys::test {
             dropDatabase();
         }
 
+        /**
+         * @brief Stops the server and starts it again on the same databases, as a restart would.
+         * @param why Set to the reason when it does not come back.
+         * @return Whether it accepts connections again.
+         */
+        bool restart(QString* why) {
+            process_.terminate();
+            if (!process_.waitForFinished(5000)) process_.kill();
+            process_.waitForFinished(2000);
+            return launch(why);
+        }
+
         quint16 port() const { return port_; }
 
         /** @brief One of the codes minted before startup. Each is single use. */

@@ -356,7 +356,9 @@ private:
         plan.categories = { { "k2", prefix + " Club",
                               { { tmpl::everyoneRef(), 0, ViewChannel }, { "r0", ViewChannel, 0 }, { "r1", ViewChannel, 0 } } } };
         plan.channels = {
-            { "c3", "k2", "help", ChannelType::Forum, { { "r1", ManageForumPosts, 0 } } },
+            // A set of its own: the category's, with the moderators managing the forum's posts.
+            { "c3", "k2", "help", ChannelType::Forum,
+              { { tmpl::everyoneRef(), 0, ViewChannel }, { "r0", ViewChannel, 0 }, { "r1", ViewChannel | ManageForumPosts, 0 } }, false },
             { "c4", "k2", "news", ChannelType::Announcements, {} },
             { "c5", "k2", "talk", ChannelType::Text, {} },
         };
@@ -3642,7 +3644,11 @@ private slots:
         QCOMPARE(made.value("overwrites").toArray().size(), 3);
         QCOMPARE(made.value("channels").toArray().size(), 3);
         QCOMPARE(made.value("channels").toArray()[0].toObject().value("type").toString(), QStringLiteral("forum"));
-        QCOMPARE(made.value("channels").toArray()[0].toObject().value("overwrites").toArray().size(), 1);
+        // The forum holds a set of its own, exactly as the plan lists it; the others follow the category.
+        const QJsonObject forum = made.value("channels").toArray()[0].toObject();
+        QVERIFY(!forum.value("synced").toBool(true));
+        QCOMPARE(forum.value("overwrites").toArray().size(), 3);
+        QVERIFY(made.value("channels").toArray()[1].toObject().value("synced").toBool());
 
         Frame theirs;
         QVERIFY(a.await(MAGIC_CHANNEL_STRUCTURE, &theirs));
@@ -5303,7 +5309,7 @@ private slots:
         QVERIFY(!le.isEmpty());
     }
 
-    void movingAChannelElsewhereIsAPermissionChange() {
+    void movingAChannelKeepsWhatAppliedUnlessItFollows() {
         REQUIRE_SERVER();
         using namespace synapsys::model;
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
@@ -5369,54 +5375,89 @@ private slots:
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         b.collect(300); b.forget();
 
-        // Into another category is a change of who may do what there.
-        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(la, { a2, a0, a1 }) }} } }, &f));
+        // Into another category, a channel keeps what applied to it: a move like any other.
+        auto layout = [](const QJsonArray& entries, const QStringList& sync = {}) {
+            QJsonObject op{ {"type", "set_layout"}, {"layout", entries} };
+            if (!sync.isEmpty()) op["sync"] = QJsonArray::fromStringList(sync);
+            return QJsonArray{ op };
+        };
+        QVERIFY(channelBatch(b, layout({ laid(la, { a2, a0, a1 }) }), &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        b.collect(300); b.forget();
+
+        // Following the category it went to is a change of who may do what there.
+        QVERIFY(channelBatch(b, layout({ laid(lb, { a2, b1 }) }, { a2 }), &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        // And he arranges nothing he cannot see, not even in place.
-        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lp, { p1 }) }} } }, &f));
+        // And only a channel the layout moves may be told to follow.
+        QVERIFY(channelBatch(b, layout({ laid(la, { a2, a0, a1 }) }, { a0 }), &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // He arranges nothing he cannot see, not even in place.
+        QVERIFY(channelBatch(b, layout({ laid(lp, { p1 }) }), &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // Nor a category of which he sees nothing, even to put it first.
-        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lp, {}) }} } }, &f));
+        QVERIFY(channelBatch(b, layout({ laid(lp, {}) }), &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
         b.collect(300); b.forget();
 
-        // With Manage Permissions as well, a move is held to what he holds.
+        // With Manage Permissions as well, following is held to what he holds.
         owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", arrangerId},
                                         {"permissions", QString::number(ManageChannels | ManagePermissions)} });
         QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
         b.collect(400); b.forget();
 
-        // Into the loud category, a2 would let @everyone ping, which Bob cannot.
-        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(ll, { a2 }) }} } }, &f));
+        // Following the loud category, a2 would let @everyone ping, which Bob cannot.
+        QVERIFY(channelBatch(b, layout({ laid(ll, { a2 }) }, { a2 }), &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
 
+        // Kept as it was, it goes, and nobody may ping there.
+        QVERIFY(channelBatch(b, layout({ laid(ll, { a2 }) }), &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(permsIn(tree, a2) != 0);
+        QVERIFY(!(permsIn(tree, a2) & MentionEveryone));
+        b.collect(300); b.forget();
+
         // Out of the private category would show p1 to everyone; Bob cannot see it to move it.
-        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lb, { p1, b1, a2 }) }} } }, &f));
+        QVERIFY(channelBatch(b, layout({ laid(lb, { p1, b1 }) }), &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        // Nor into a category made in the same batch, which sees nothing yet.
+        // Nor into a category made in the same batch.
         QJsonArray sneaky;
         sneaky.append(QJsonObject{ {"type", "create_category"}, {"name", "Layout Sneaky"}, {"client_id", "temp-ls"} });
-        sneaky.append(QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid("temp-ls", { p1 }) }} });
+        sneaky.append(layout({ laid("temp-ls", { p1 }) }).first());
 
         QVERIFY(channelBatch(b, sneaky, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        // Between two plain categories it is no change at all, and goes through.
-        QVERIFY(channelBatch(b, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(la, { a2, a0, a1 }) }} } }, &f));
+        // Between two plain categories following is no change at all, and goes through.
+        QVERIFY(channelBatch(b, layout({ laid(la, { a2, a0, a1 }) }, { a2 }), &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         b.collect(400); b.forget();
 
-        // The owner may move p1 out, and then Bob sees it.
+        // The owner moves p1 out, keeping it: still private, Bob does not see it.
         owner.collect(300); owner.forget();
 
-        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_layout"}, {"layout", QJsonArray{ laid(lb, { p1, b1 }) }} } }, &f));
+        QVERIFY(channelBatch(owner, layout({ laid(lb, { p1, b1 }) }), &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY2(idOf(tree, "Layout B", "p1").isEmpty(), "a private channel moved out of its category was shown to everyone");
+        b.forget();
+
+        // Synced with where it is now, Bob sees it.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "sync_permissions"}, {"id", p1} } }, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
         QVERIFY(!idOf(tree, "Layout B", "p1").isEmpty());
+
+        // The log says which it was.
+        QVERIFY(auditPage(owner, { {"action", "channel.move"} }, &f));
+        QStringList kept;
+        for (const QJsonObject& e : aboutTarget(f, p1)) kept << e.value("details").toObject().value("permissions").toString();
+        QVERIFY(kept.contains(QStringLiteral("kept")));
 
         // Back as it was: Bob a plain member, and the categories gone.
         QVERIFY2(changeRole(idB_, QStringLiteral("Arranger"), false, &why), qPrintable(why));
@@ -7546,6 +7587,355 @@ private:
 private slots:
     // --- MAGIC_REACTION_SET and the server's emoji and stickers ---
 
+    void rolePermissionsCombineAsRolesDoElsewhere() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        const QString vice = makeRole(owner, QStringLiteral("Vice Commander"), 0);
+        const QString guard = makeRole(owner, QStringLiteral("Neo-Roman Guard"), 0);
+        const QString member = makeRole(owner, QStringLiteral("Member"), ViewChannel | SendMessages);
+        QVERIFY(!vice.isEmpty() && !guard.isEmpty() && !member.isEmpty());
+
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Combine"}, {"client_id", "temp-cc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "both-roles"}, {"client_id", "temp-c1"}, {"category_id", "temp-cc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-c1"}, {"kind", "channel"},
+                         {"roleId", guard}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-c1"}, {"kind", "channel"},
+                         {"roleId", vice}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "members-only"}, {"client_id", "temp-c2"}, {"category_id", "temp-cc"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString both = f.payload.value("mappings").toObject().value("temp-c1").toString();
+        const QString membersOnly = f.payload.value("mappings").toObject().value("temp-c2").toString();
+        owner.collect(400); owner.forget();
+
+        QString mName, mPass, mId, why;
+        QVERIFY(registerThrowaway(QStringLiteral("combine"), &mName, &mPass, &mId));
+
+        auto sees = [&](const QString& channel) {
+            ProtocolClient c;
+            Frame answer;
+            if (!this->login(c, mName, mPass, &answer)) return false;
+            for (const QJsonValue& cat : answer.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("id").toString() == channel) return true;
+            return false;
+        };
+
+        // A role that denies and a role that allows, both held: the allow wins, whichever is higher.
+        QVERIFY2(changeRole(mId, QStringLiteral("Neo-Roman Guard"), true, &why), qPrintable(why));
+        QVERIFY2(!sees(both), "the denying role alone did not keep the member out");
+
+        // And a member logged in all along is sent the tree that now holds it.
+        ProtocolClient live;
+        Frame first;
+        QVERIFY(this->login(live, mName, mPass, &first));
+        live.collect(300); live.forget();
+        QVERIFY2(changeRole(mId, QStringLiteral("Vice Commander"), true, &why), qPrintable(why));
+        bool told = false;
+        for (const Frame& fr : live.collect(3000)) {
+            if (fr.magic != MAGIC_CHANNEL_STRUCTURE) continue;
+            for (const QJsonValue& cat : fr.payload.value("channels").toArray())
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    told = told || ch.toObject().value("id").toString() == both;
+        }
+        QVERIFY2(told, "a member given a role was not sent the channel it lets them see");
+        QVERIFY2(sees(both), "an allow on a held role did not win over a deny on another held role");
+
+        // @everyone without View Channel, a role with it: the role's grant counts.
+        EveryoneBack back{ *this, owner };
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", QString::number(kEveryoneRoleId)},
+                                        {"permissions", QString::number(kEveryoneDefault & ~quint64(ViewChannel))} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        owner.collect(300); owner.forget();
+        QVERIFY2(!sees(membersOnly), "a member saw a channel with View Channel off for everyone and no role granting it");
+        QVERIFY2(changeRole(mId, QStringLiteral("Member"), true, &why), qPrintable(why));
+        QVERIFY2(sees(membersOnly), "a role's View Channel did not count with @everyone lacking it");
+
+        // The category lets one held role in, the channel keeps another held role out.
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Layers"}, {"client_id", "temp-lc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-lc"}, {"kind", "category"},
+                         {"roleId", vice}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "layered"}, {"client_id", "temp-l1"}, {"category_id", "temp-lc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-l1"}, {"kind", "channel"},
+                         {"roleId", guard}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString layered = f.payload.value("mappings").toObject().value("temp-l1").toString();
+        owner.collect(400); owner.forget();
+        // One set applies: the channel's copy of the category's with its own deny, and Vice's allow still beats it.
+        QVERIFY2(sees(layered), "a category's allow on one held role was undone by a channel's deny on another");
+
+        dropRoles(owner, { vice, guard, member });
+    }
+
+    /** @brief A channel of a tree by id, or an empty object. */
+    static QJsonObject channelIn(const Frame& tree, const QString& id) {
+        for (const QJsonValue& cat : tree.payload.value("channels").toArray())
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                if (ch.toObject().value("id").toString() == id) return ch.toObject();
+        return {};
+    }
+
+    /** @brief Whether an account, logged in afresh, is sent a channel in its tree. */
+    bool seesInTree(const QString& name, const QString& pass, const QString& channel) {
+        ProtocolClient c;
+        Frame answer;
+        if (!this->login(c, name, pass, &answer)) return false;
+        return !channelIn(answer, channel).isEmpty();
+    }
+
+    void channelsFollowTheirCategoryUntilTheyHoldTheirOwn() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        const QString crew = makeRole(owner, QStringLiteral("Sync Crew"), 0);
+        const QString guest = makeRole(owner, QStringLiteral("Sync Guest"), 0);
+        QVERIFY(!crew.isEmpty() && !guest.isEmpty());
+
+        // A category only the crew sees, and two channels made in it.
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Synced"}, {"client_id", "temp-sk"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "follows"}, {"client_id", "temp-s1"}, {"category_id", "temp-sk"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "copies"}, {"client_id", "temp-s2"}, {"category_id", "temp-sk"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-sk"}, {"kind", "category"},
+                         {"roleId", crew}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-sk"}, {"kind", "category"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject made = f.payload.value("mappings").toObject();
+        const QString category = made.value("temp-sk").toString();
+        const QString follows = made.value("temp-s1").toString(), copies = made.value("temp-s2").toString();
+        owner.collect(400); owner.forget();
+
+        // Made synced, with no set of their own.
+        Frame tree;
+        {
+            ProtocolClient look;
+            QVERIFY(loginOwner(look, &tree));
+        }
+        QVERIFY(channelIn(tree, follows).value("synced").toBool());
+        QVERIFY(channelIn(tree, follows).value("overwrites").toArray().isEmpty());
+
+        QString mName, mPass, mId, why;
+        QVERIFY(registerThrowaway(QStringLiteral("synced"), &mName, &mPass, &mId));
+        QVERIFY2(changeRole(mId, QStringLiteral("Sync Guest"), true, &why), qPrintable(why));
+        QVERIFY(!seesInTree(mName, mPass, follows));
+        QVERIFY(!seesInTree(mName, mPass, copies));
+
+        // Changed, a channel takes the category's set with the change on top, and holds it as its own.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", copies}, {"kind", "channel"},
+                                                   {"roleId", guest}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(400); owner.forget();
+        {
+            ProtocolClient look;
+            QVERIFY(loginOwner(look, &tree));
+        }
+        QVERIFY(!channelIn(tree, copies).value("synced").toBool(true));
+        QCOMPARE(channelIn(tree, copies).value("overwrites").toArray().size(), 3);
+        QVERIFY(seesInTree(mName, mPass, copies));
+        QVERIFY(!seesInTree(mName, mPass, follows));
+
+        // The category opening up reaches the synced channel, and not the one holding its own.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "clear_permissions"}, {"id", category}, {"kind", "category"},
+                                                   {"roleId", QString::number(kEveryoneRoleId)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(400); owner.forget();
+        QVERIFY2(changeRole(mId, QStringLiteral("Sync Guest"), false, &why), qPrintable(why));
+        QVERIFY(seesInTree(mName, mPass, follows));
+        QVERIFY2(!seesInTree(mName, mPass, copies), "a category's change reached a channel holding a set of its own");
+
+        // Synced again, it follows the category: open.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "sync_permissions"}, {"id", copies}} }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(400); owner.forget();
+        QVERIFY(seesInTree(mName, mPass, copies));
+
+        // A clear about a role the category says nothing of leaves it synced.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "clear_permissions"}, {"id", copies}, {"kind", "channel"},
+                                                   {"roleId", guest} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        // Detached, it holds a copy: the same entries, its own.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "detach_permissions"}, {"id", follows}} }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(400); owner.forget();
+        {
+            ProtocolClient look;
+            QVERIFY(loginOwner(look, &tree));
+        }
+        QVERIFY(channelIn(tree, copies).value("synced").toBool());
+        QVERIFY(!channelIn(tree, follows).value("synced").toBool(true));
+        QCOMPARE(channelIn(tree, follows).value("overwrites").toArray(), categoryIn(tree.payload.value("channels").toArray(), category).value("overwrites").toArray());
+
+        // Each step is in the log: the change that copied, the sync, the copy.
+        QVERIFY(auditPage(owner, { {"action", "overwrite.set"} }, &f));
+        bool detachedSet = false;
+        for (const QJsonObject& e : aboutTarget(f, copies)) detachedSet = detachedSet || e.value("details").toObject().value("detached").toBool();
+        QVERIFY2(detachedSet, "the change that gave a channel its own copy does not say so");
+        QVERIFY(auditPage(owner, { {"action", "overwrite.sync"} }, &f));
+        QVERIFY(!aboutTarget(f, copies).isEmpty());
+        QVERIFY(auditPage(owner, { {"action", "overwrite.detach"} }, &f));
+        QVERIFY(!aboutTarget(f, follows).isEmpty());
+
+        // Only channels follow; and nothing about a category is synced.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "sync_permissions"}, {"id", category}} }, &f));
+        QVERIFY(!f.payload.value("success").toBool());
+
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+        dropRoles(owner, { crew, guest });
+    }
+
+    void aMemberIsLetInOrKeptOutByName() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        // Made first, so it sits above the crew.
+        const QString mod = makeRole(owner, QStringLiteral("Named Mod"), ManagePermissions);
+        const QString crew = makeRole(owner, QStringLiteral("Named Crew"), 0);
+        QVERIFY(!mod.isEmpty() && !crew.isEmpty());
+
+        QString aName, aPass, aId, bName, bPass, bId, why;
+        QVERIFY(registerThrowaway(QStringLiteral("nameda"), &aName, &aPass, &aId));
+        QVERIFY(registerThrowaway(QStringLiteral("namedb"), &bName, &bPass, &bId));
+
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Named"}, {"client_id", "temp-nk"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "backstage"}, {"client_id", "temp-n1"}, {"category_id", "temp-nk"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString category = f.payload.value("mappings").toObject().value("temp-nk").toString();
+        const QString backstage = f.payload.value("mappings").toObject().value("temp-n1").toString();
+        owner.collect(400); owner.forget();
+
+        // Both members logged in, with the same roles: none.
+        ProtocolClient a, b;
+        QVERIFY(loginAs(a, aName, aPass));
+        QVERIFY(loginAs(b, bName, bPass));
+
+        // Closed to everyone but A, by name: the allow first, so the order is the one a client sends.
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "set_permissions"}, {"id", backstage}, {"kind", "channel"},
+                         {"userId", aId}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} },
+            QJsonObject{ {"type", "set_permissions"}, {"id", backstage}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+
+        // Each is sent their own tree, though they hold the same roles.
+        auto lastTree = [&](ProtocolClient& c, Frame* out) {
+            bool any = false;
+            for (const Frame& fr : c.collect(2000))
+                if (fr.magic == MAGIC_CHANNEL_STRUCTURE) { *out = fr; any = true; }
+            return any;
+        };
+        Frame treeA, treeB;
+        QVERIFY(lastTree(a, &treeA));
+        QVERIFY(lastTree(b, &treeB));
+        QVERIFY2(!channelIn(treeA, backstage).isEmpty(), "a member let in by name was not sent the channel");
+        QVERIFY2(channelIn(treeB, backstage).isEmpty(), "a member with the same roles was sent the tree of one let in by name");
+        a.forget(); b.forget();
+
+        // And only A hears what is said there.
+        owner.collect(200); owner.forget();
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("named only")}, {"channelId", backstage} });
+        Frame heard;
+        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &heard));
+        bool bHeard = false;
+        for (const Frame& fr : b.collect(800)) bHeard = bHeard || fr.magic == MAGIC_CHAT_MESSAGE;
+        QVERIFY(!bHeard);
+
+        // The tree names the member for those who manage it.
+        Frame tree;
+        {
+            ProtocolClient look;
+            QVERIFY(loginOwner(look, &tree));
+        }
+        bool named = false;
+        for (const QJsonValue& w : channelIn(tree, backstage).value("overwrites").toArray())
+            named = named || w.toObject().value("userId").toString() == aId;
+        QVERIFY(named);
+
+        // A member's own deny beats a role's allow.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", backstage}, {"kind", "channel"},
+                                                   {"roleId", crew}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY2(changeRole(bId, QStringLiteral("Named Crew"), true, &why), qPrintable(why));
+        QVERIFY(seesInTree(bName, bPass, backstage));
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", backstage}, {"kind", "channel"},
+                                                   {"userId", bId}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY2(!seesInTree(bName, bPass, backstage), "a role's allow beat the member's own deny");
+
+        // A role and a member at once is no operation.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", backstage}, {"kind", "channel"},
+                                                   {"roleId", crew}, {"userId", bId}, {"allow", "0"}, {"deny", "0"} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", backstage}, {"kind", "channel"},
+                                                   {"userId", "987654321987"}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("USER_NOT_FOUND"));
+
+        // A moderator names only members below them, never themselves or the owner, and gives only what they hold.
+        QVERIFY2(changeRole(aId, QStringLiteral("Named Mod"), true, &why), qPrintable(why));
+        a.collect(300); a.forget();
+        auto byMod = [&](const QString& userId, quint64 allow) {
+            return channelBatch(a, { QJsonObject{ {"type", "set_permissions"}, {"id", backstage}, {"kind", "channel"},
+                                                  {"userId", userId}, {"allow", QString::number(allow)}, {"deny", "0"} } }, &f);
+        };
+        QVERIFY(byMod(bId, ViewChannel));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY(byMod(aId, ViewChannel | SendMessages));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(byMod(ownerId_, ViewChannel));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(byMod(bId, ViewChannel | ManageMessages));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+
+        // In the log by name, for those who manage permissions.
+        owner.collect(300); owner.forget();
+        QVERIFY(auditPage(owner, { {"action", "overwrite.set"} }, &f));
+        bool byName = false;
+        for (const QJsonObject& e : aboutTarget(f, backstage)) {
+            const QJsonObject member = e.value("details").toObject().value("member").toObject();
+            byName = byName || (member.value("id").toString() == aId && member.value("name").toString() == aName);
+        }
+        QVERIFY2(byName, "an overwrite about a member is not in the log by their name");
+
+        // An account that goes takes what was said about it along.
+        owner.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("delete")}, {"userId", bId} });
+        QVERIFY(owner.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        {
+            ProtocolClient look;
+            QVERIFY(loginOwner(look, &tree));
+        }
+        for (const QJsonValue& w : channelIn(tree, backstage).value("overwrites").toArray())
+            QVERIFY2(w.toObject().value("userId").toString() != bId, "a deleted account is still named in a channel's set");
+
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+        dropRoles(owner, { mod, crew });
+    }
+
     void channelViewersNameWhoSeesAChannelToThoseWhoSeeIt() {
         REQUIRE_SERVER();
         using namespace synapsys::model;
@@ -9265,6 +9655,78 @@ private slots:
         }
         QVERIFY2(in, qPrintable(QStringLiteral("no new connection within %1 ms: %2")
                                     .arg(kDeadlineMs).arg(error)));
+    }
+
+    // Last: it restarts the server.
+    void aChannelFromBeforeSyncingGetsItsCategoryFoldedInOnce() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        const QString crew = makeRole(owner, QStringLiteral("Fold Crew"), 0);
+        const QString quiet = makeRole(owner, QStringLiteral("Fold Quiet"), 0);
+        QVERIFY(!crew.isEmpty() && !quiet.isEmpty());
+
+        // A private category, the crew let in, and a channel in it.
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Folded"}, {"client_id", "temp-fk"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "older"}, {"client_id", "temp-f1"}, {"category_id", "temp-fk"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-fk"}, {"kind", "category"},
+                         {"roleId", crew}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-fk"}, {"kind", "category"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString category = f.payload.value("mappings").toObject().value("temp-fk").toString();
+        const QString older = f.payload.value("mappings").toObject().value("temp-f1").toString();
+        owner.collect(400); owner.forget();
+
+        // As a server before syncing left it: the channel's own entries, meant to lie on top of the
+        // category's, and marked to have the category folded in at the next start.
+        QString why;
+        for (const QString& sql : {
+                 QStringLiteral("DELETE FROM permission_overwrites WHERE target_id = %1 AND target_kind = 0").arg(older),
+                 QStringLiteral("INSERT INTO permission_overwrites (target_id, target_kind, role_id, allow_bits, deny_bits) "
+                                "VALUES (%1, 0, %2, 0, %3)").arg(older, quiet).arg(SendMessages),
+                 QStringLiteral("INSERT INTO channel_own_permissions (channel_id, pending_fold) VALUES (%1, 1)").arg(older) }) {
+            server_.query(sql, &why);
+            QVERIFY2(why.isEmpty(), qPrintable(why));
+        }
+
+        QVERIFY2(server_.restart(&why), qPrintable(why));
+
+        // The category's set with the channel's laid over it: still closed to everyone but the crew,
+        // the quiet role still unable to write, and nothing left to fold.
+        Frame tree;
+        ProtocolClient again;
+        QVERIFY(loginOwner(again, &tree));
+        again.collect(300); again.forget();
+        const QJsonObject channel = channelIn(tree, older);
+        QVERIFY(!channel.value("synced").toBool(true));
+        QCOMPARE(channel.value("overwrites").toArray().size(), 3);
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("folded"), &mName, &mPass, &mId));
+        QVERIFY2(!seesInTree(mName, mPass, older), "folding opened a private category's channel");
+        QVERIFY2(changeRole(mId, QStringLiteral("Fold Crew"), true, &why), qPrintable(why));
+        QVERIFY(seesInTree(mName, mPass, older));
+        QVERIFY2(changeRole(mId, QStringLiteral("Fold Quiet"), true, &why), qPrintable(why));
+        {
+            ProtocolClient m;
+            Frame theirs;
+            QVERIFY(this->login(m, mName, mPass, &theirs));
+            QVERIFY(!(permsIn(theirs, older) & SendMessages));
+        }
+        QCOMPARE(server_.query(QStringLiteral("SELECT pending_fold FROM channel_own_permissions WHERE channel_id = %1").arg(older), &why)
+                     .value(0).value(0).toInt(), 0);
+
+        again.collect(300); again.forget();
+        QVERIFY(channelBatch(again, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+        dropRoles(again, { crew, quiet });
     }
 };
 

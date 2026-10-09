@@ -429,6 +429,8 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     QHash<quint64, quint64> permissions;
     QHash<quint64, model::ChannelType> types;
     QHash<QString, QVector<model::Overwrite>> overwrites;
+    QSet<quint64> ownSets;
+    QHash<quint64, quint64> categories;
 
     auto readOverwrites = [](const QJsonArray& arr) {
         QVector<model::Overwrite> out;
@@ -449,12 +451,16 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
             permissions.insert(chId, ch["permissions"].toString().toULongLong());
             types.insert(chId, model::storedChannelType(ch["type"].toString()));
             overwrites.insert(session::ClientSession::overwriteKey(chId, false), readOverwrites(ch["overwrites"].toArray()));
+            categories.insert(chId, catId);
+
+            // Only managers are told; a channel not said to hold its own follows its category.
+            if (ch.contains("synced") && !ch["synced"].toBool()) ownSets.insert(chId);
         }
     }
 
     uiController->getMessageModel()->setChannelNames(channelNames);
     session_->setChannelTypes(types);
-    session_->setChannelPermissions(permissions, overwrites);
+    session_->setChannelPermissions(permissions, overwrites, ownSets, categories);
 
     // A channel deleted while open is left unselected here; ChannelController
     // notices once the tree is in and moves on to another. One still there

@@ -152,7 +152,7 @@ private slots:
             {"allowBefore", QString::number(SendMessages)}, {"denyBefore", "0"},
             {"allow", "0"}, {"deny", QString::number(ViewChannel)},
         });
-        QCOMPARE(AuditLogSection::summary(overwrite), QString("alice changed role permissions on the category “Staff”"));
+        QCOMPARE(AuditLogSection::summary(overwrite), QString("alice changed permissions on the category “Staff”"));
         QCOMPARE(AuditLogSection::detailLines(overwrite),
                  (QStringList{ "Role: @everyone", "Now denied: View channel", "No longer allowed: Send messages" }));
 
@@ -176,6 +176,64 @@ private slots:
 
         // Nothing about an invite but how long it lasts: the code is never in the log.
         QCOMPARE(AuditLogSection::summary(entry("invite.create", person("alice"), 5)), QString("alice created an invite"));
+    }
+
+    void syncedAndOwnSettingsAreSaid() {
+        using namespace synapsys::model;
+        const QJsonObject general{ {"id", "7"}, {"name", "general"} };
+
+        // A channel following its category again, and one taking a copy of its own.
+        const QJsonObject sync = entry("overwrite.sync", person("alice"), 3, general,
+                                       { {"name", "general"}, {"inCategory", QJsonObject{ {"id", "8"}, {"name", "Talk"} }} });
+        QCOMPARE(AuditLogSection::summary(sync), QString("alice synced #general with its category"));
+        QCOMPARE(AuditLogSection::detailLines(sync), QStringList{ "Category: Talk" });
+
+        const QJsonObject detach = entry("overwrite.detach", person("alice"), 3, general,
+                                         { {"name", "general"}, {"inCategory", QJsonObject{ {"id", "8"}, {"hidden", true} }} });
+        QCOMPARE(AuditLogSection::summary(detach), QString("alice gave #general settings of its own"));
+        QCOMPARE(AuditLogSection::detailLines(detach), QStringList{ "Category: Hidden" });
+
+        // A single member, by name; the change that gave the channel its own copy says so.
+        const QJsonObject member = entry("overwrite.set", person("alice"), 3, general, {
+            {"member", QJsonObject{ {"id", "300"}, {"name", "bob"} }},
+            {"allowBefore", "0"}, {"denyBefore", "0"}, {"allow", "0"}, {"deny", QString::number(SendMessages)},
+            {"detached", true},
+        });
+        QCOMPARE(AuditLogSection::summary(member), QString("alice changed permissions on #general"));
+        QCOMPARE(AuditLogSection::detailLines(member),
+                 (QStringList{ "Member: bob",
+                               "With this change the channel took a copy of its category’s settings as its own",
+                               "Now denied: Send messages" }));
+
+        // Members that are gone, as the log says of anyone gone.
+        const QJsonObject deleted = entry("overwrite.clear", person("alice"), 3, general, {
+            {"member", QJsonObject{ {"id", "300"}, {"deleted", true} }}, {"allowBefore", "0"}, {"denyBefore", QString::number(ViewChannel)},
+        });
+        QCOMPARE(AuditLogSection::summary(deleted), QString("alice reset permissions on #general"));
+        QCOMPARE(AuditLogSection::detailLines(deleted), (QStringList{ "Member: A deleted account", "Had denied: View channel" }));
+        const QJsonObject forgotten = entry("overwrite.clear", person("alice"), 3, general,
+                                            { {"member", QJsonObject{ {"forgotten", true} }}, {"allowBefore", "0"}, {"denyBefore", "0"} });
+        QCOMPARE(AuditLogSection::detailLines(forgotten), QStringList{ "Member: A deleted account" });
+
+        // A name that tries to be two lines stays on one.
+        const QJsonObject sneaky = entry("overwrite.set", person("alice"), 3, general, {
+            {"member", QJsonObject{ {"id", "300"}, {"name", "bob\nMember: carol"} }}, {"allowBefore", "0"}, {"denyBefore", "0"},
+            {"allow", QString::number(ViewChannel)}, {"deny", "0"},
+        });
+        QCOMPARE(AuditLogSection::detailLines(sneaky).first(), QString("Member: bob Member: carol"));
+
+        // A move says whether the channel follows its new category or kept its own.
+        const QJsonObject synced = entry("channel.move", person("alice"), 3, general, {
+            {"fromCategory", QJsonObject{ {"id", "8"}, {"name", "Talk"} }}, {"toCategory", QJsonObject{ {"id", "9"}, {"name", "Public"} }},
+            {"permissions", "synced"},
+        });
+        QCOMPARE(AuditLogSection::detailLines(synced),
+                 (QStringList{ "From: Talk", "To: Public", "Permissions: synced with the new category" }));
+        QJsonObject kept = synced;
+        QJsonObject keptDetails = kept["details"].toObject();
+        keptDetails["permissions"] = "kept";
+        kept["details"] = keptDetails;
+        QCOMPARE(AuditLogSection::detailLines(kept).last(), QString("Permissions: kept as its own"));
     }
 
     void namesAreTextAndNothingElse() {

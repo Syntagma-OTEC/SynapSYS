@@ -288,10 +288,6 @@ Neue Identität: %3</translation>
             <translation>Umbenennen</translation>
         </message>
         <message>
-            <source>button.permissions</source>
-            <translation>Berechtigungen...</translation>
-        </message>
-        <message>
             <source>label.deleteChannelConfirmMsg</source>
             <translation>„%1“ löschen? Alle Nachrichten darin werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
         </message>
@@ -318,6 +314,70 @@ Neue Identität: %3</translation>
         <message>
             <source>label.rulesChannelExists</source>
             <translation>Dieser Server hat bereits einen Regelkanal.</translation>
+        </message>
+        <message>
+            <source>tab.overview</source>
+            <translation>Übersicht</translation>
+        </message>
+        <message>
+            <source>tab.permissions</source>
+            <translation>Berechtigungen</translation>
+        </message>
+        <message>
+            <source>label.noItemSelected</source>
+            <translation>Wähle eine Kategorie oder einen Kanal aus, um die Einstellungen zu sehen.</translation>
+        </message>
+        <message>
+            <source>label.itemName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>label.itemType</source>
+            <translation>Typ</translation>
+        </message>
+        <message>
+            <source>label.typeCategory</source>
+            <translation>Kategorie</translation>
+        </message>
+        <message>
+            <source>messageBox.moveSync.title</source>
+            <translation>Kanal verschoben</translation>
+        </message>
+        <message>
+            <source>messageBox.moveSync.body</source>
+            <translation>„%1“ liegt jetzt in „%2“, und dort gelten andere Berechtigungen als bisher für den Kanal. Soll er der neuen Kategorie folgen oder seine bisherigen Berechtigungen behalten?</translation>
+        </message>
+        <message>
+            <source>button.syncWithCategoryNamed</source>
+            <translation>Mit %1 synchronisieren</translation>
+        </message>
+        <message>
+            <source>button.keepPermissions</source>
+            <translation>Bisherige Berechtigungen behalten</translation>
+        </message>
+        <message>
+            <source>messageBox.loseSight.title</source>
+            <translation>Du würdest den Zugriff verlieren</translation>
+        </message>
+        <message>
+            <source>messageBox.loseSight.body</source>
+            <translation>So gespeichert, kannst du „%1“ selbst nicht mehr sehen. Erlaube einer deiner Rollen oder dir selbst den Zugriff, um ihn zu behalten.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyMembers.title</source>
+            <translation>Zu viele Mitglieder</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyMembers.body</source>
+            <translation>Ein Kanal oder eine Kategorie kann höchstens %1 Mitglieder einzeln nennen. Für mehr nimm eine Rolle.</translation>
+        </message>
+        <message>
+            <source>label.unknownRole</source>
+            <translation>Gelöschte Rolle</translation>
+        </message>
+        <message>
+            <source>label.unknownMember</source>
+            <translation>Unbekanntes Mitglied</translation>
         </message>
     </context>
     <context>
@@ -3367,65 +3427,6 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
     </context>
     <context>
-        <name>ChannelPermissionsDialog</name>
-        <message>
-            <source>dialog.channelPermissions.title</source>
-            <translation>Berechtigungen: %1</translation>
-        </message>
-        <message>
-            <source>label.allow</source>
-            <translation>Erlauben</translation>
-        </message>
-        <message>
-            <source>label.deny</source>
-            <translation>Verbieten</translation>
-        </message>
-        <message>
-            <source>label.inherit</source>
-            <translation>Erben</translation>
-        </message>
-        <message>
-            <source>label.overwriteHint</source>
-            <translation>Erben behält, was die Rolle auf dem Server hat. Eine Kanaleinstellung wiegt schwerer als die Kategorie, eine Rolle schwerer als @everyone.</translation>
-        </message>
-        <message>
-            <source>label.permissionViewChannel</source>
-            <translation>Kanal sehen</translation>
-        </message>
-        <message>
-            <source>label.permissionSendMessages</source>
-            <translation>Nachrichten senden</translation>
-        </message>
-        <message>
-            <source>label.permissionAttachFiles</source>
-            <translation>Dateien anhängen</translation>
-        </message>
-        <message>
-            <source>label.permissionMentionEveryone</source>
-            <translation>@everyone erwähnen</translation>
-        </message>
-        <message>
-            <source>label.permissionManageMessages</source>
-            <translation>Nachrichten verwalten</translation>
-        </message>
-        <message>
-            <source>reason.roleAboveYou</source>
-            <translation>Diese Rolle steht über deiner höchsten Rolle, ihre Einstellungen sind daher schreibgeschützt.</translation>
-        </message>
-        <message>
-            <source>label.permissionPinMessages</source>
-            <translation>Nachrichten anheften</translation>
-        </message>
-        <message>
-            <source>label.permissionCreatePosts</source>
-            <translation>Beiträge erstellen</translation>
-        </message>
-        <message>
-            <source>label.contentPermissions</source>
-            <translation>Inhalte</translation>
-        </message>
-    </context>
-    <context>
         <name>InvitesSection</name>
         <message>
             <source>dialog.invite.create.button</source>
@@ -4067,11 +4068,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>audit.overwrite.set</source>
-            <translation>%1 hat Rollenberechtigungen für %2 geändert</translation>
+            <translation>%1 hat Berechtigungen für %2 geändert</translation>
         </message>
         <message>
             <source>audit.overwrite.clear</source>
-            <translation>%1 hat Rollenberechtigungen für %2 zurückgesetzt</translation>
+            <translation>%1 hat Berechtigungen für %2 zurückgesetzt</translation>
         </message>
         <message>
             <source>audit.invite.create</source>
@@ -4456,6 +4457,30 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.serverEmoji</source>
             <translation>ein Emoji dieses Servers</translation>
+        </message>
+        <message>
+            <source>audit.overwrite.sync</source>
+            <translation>%1 hat %2 wieder mit seiner Kategorie synchronisiert</translation>
+        </message>
+        <message>
+            <source>audit.overwrite.detach</source>
+            <translation>%1 hat %2 eigene Einstellungen gegeben</translation>
+        </message>
+        <message>
+            <source>audit.detail.member</source>
+            <translation>Mitglied: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.detached</source>
+            <translation>Mit dieser Änderung hat der Kanal eine Kopie der Einstellungen seiner Kategorie als eigene übernommen</translation>
+        </message>
+        <message>
+            <source>audit.detail.movedSynced</source>
+            <translation>Berechtigungen: mit der neuen Kategorie synchronisiert</translation>
+        </message>
+        <message>
+            <source>audit.detail.movedKept</source>
+            <translation>Berechtigungen: als eigene behalten</translation>
         </message>
     </context>
     <context>
@@ -8237,6 +8262,192 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.alreadyRunning.body</source>
             <translation>SynapSYS ist für diesen Benutzer bereits geöffnet. Verwende das offene Fenster oder schließe es, bevor du SynapSYS erneut startest.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelPermissionsPane</name>
+        <message>
+            <source>tooltip.deny</source>
+            <translation>Verbieten</translation>
+        </message>
+        <message>
+            <source>tooltip.inherit</source>
+            <translation>Erben</translation>
+        </message>
+        <message>
+            <source>tooltip.allow</source>
+            <translation>Erlauben</translation>
+        </message>
+        <message>
+            <source>label.categoryFollowersNone</source>
+            <translation>Kein Kanal folgt diesen Einstellungen.</translation>
+        </message>
+        <message>
+            <source>label.categoryFollowersOne</source>
+            <translation>1 Kanal folgt diesen Einstellungen: %1.</translation>
+        </message>
+        <message>
+            <source>label.categoryFollowersMany</source>
+            <translation>%1 Kanäle folgen diesen Einstellungen: %2.</translation>
+        </message>
+        <message>
+            <source>label.categoryOwnOne</source>
+            <translation>1 Kanal hat eigene Einstellungen: %1. Änderungen hier erreichen ihn erst, wenn er wieder synchronisiert ist.</translation>
+        </message>
+        <message>
+            <source>label.categoryOwnMany</source>
+            <translation>%1 Kanäle haben eigene Einstellungen: %2. Änderungen hier erreichen sie erst, wenn sie wieder synchronisiert sind.</translation>
+        </message>
+        <message>
+            <source>label.syncedWithCategory</source>
+            <translation>Mit Kategorie synchronisiert: %1</translation>
+        </message>
+        <message>
+            <source>label.syncedHint</source>
+            <translation>Eine Änderung hier gibt dem Kanal eine eigene Kopie.</translation>
+        </message>
+        <message>
+            <source>label.notSyncedWithCategory</source>
+            <translation>Nicht mit Kategorie synchronisiert: %1. Der Kanal hat eigene Einstellungen.</translation>
+        </message>
+        <message>
+            <source>button.syncWithCategory</source>
+            <translation>Mit Kategorie synchronisieren</translation>
+        </message>
+        <message>
+            <source>label.privateChannel</source>
+            <translation>Privater Kanal</translation>
+        </message>
+        <message>
+            <source>label.privateCategory</source>
+            <translation>Private Kategorie</translation>
+        </message>
+        <message>
+            <source>label.privateChannelOn</source>
+            <translation>Nur die Mitglieder und Rollen unten können ihn sehen.</translation>
+        </message>
+        <message>
+            <source>label.privateChannelOff</source>
+            <translation>Aus: Alle, die den Server sehen, sehen auch diesen Kanal.</translation>
+        </message>
+        <message>
+            <source>label.privateCategoryAbout</source>
+            <translation>Ihre synchronisierten Kanäle sehen nur die Mitglieder und Rollen, die du hinzufügst.</translation>
+        </message>
+        <message>
+            <source>label.whoCanAccessChannel</source>
+            <translation>Wer kann auf diesen Kanal zugreifen?</translation>
+        </message>
+        <message>
+            <source>label.whoCanAccessCategory</source>
+            <translation>Wer kann auf diese Kategorie zugreifen?</translation>
+        </message>
+        <message>
+            <source>button.addMembersOrRoles</source>
+            <translation>Mitglieder oder Rollen hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.onlyAdministrators</source>
+            <translation>Noch niemand hinzugefügt: Zugriff haben nur Administratoren und der Besitzer.</translation>
+        </message>
+        <message>
+            <source>label.kindRole</source>
+            <translation>Rolle</translation>
+        </message>
+        <message>
+            <source>label.kindMember</source>
+            <translation>Mitglied</translation>
+        </message>
+        <message>
+            <source>tooltip.removeAccess</source>
+            <translation>Zugriff entfernen</translation>
+        </message>
+        <message>
+            <source>label.advancedPermissions</source>
+            <translation>Erweiterte Berechtigungen</translation>
+        </message>
+        <message>
+            <source>label.rolesMembers</source>
+            <translation>ROLLEN / MITGLIEDER</translation>
+        </message>
+        <message>
+            <source>tooltip.addSubject</source>
+            <translation>Rolle oder Mitglied hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.subjectInChannel</source>
+            <translation>%1 in # %2</translation>
+        </message>
+        <message>
+            <source>label.memberInChannel</source>
+            <translation>%1 (Mitglied) in # %2</translation>
+        </message>
+        <message>
+            <source>label.subjectInCategory</source>
+            <translation>%1 in %2</translation>
+        </message>
+        <message>
+            <source>label.memberInCategory</source>
+            <translation>%1 (Mitglied) in %2</translation>
+        </message>
+        <message>
+            <source>button.removeFromList</source>
+            <translation>Aus der Liste entfernen</translation>
+        </message>
+        <message>
+            <source>label.needManagePermissions</source>
+            <translation>Zum Ändern brauchst du die Berechtigung „Berechtigungen verwalten“.</translation>
+        </message>
+        <message>
+            <source>label.roleAboveYou</source>
+            <translation>Diese Rolle steht nicht unter deiner höchsten Rolle, ihre Einstellungen sind daher schreibgeschützt.</translation>
+        </message>
+        <message>
+            <source>label.memberAboveYou</source>
+            <translation>Dieses Mitglied steht nicht unter dir, seine Einstellungen sind daher schreibgeschützt.</translation>
+        </message>
+        <message>
+            <source>label.generalPermissions</source>
+            <translation>ALLGEMEIN</translation>
+        </message>
+        <message>
+            <source>label.contentPermissions</source>
+            <translation>INHALTE</translation>
+        </message>
+    </context>
+    <context>
+        <name>SubjectPicker</name>
+        <message>
+            <source>placeholder.findSubject</source>
+            <translation>Rolle oder Mitglied suchen</translation>
+        </message>
+        <message>
+            <source>label.pickerRoles</source>
+            <translation>Rollen</translation>
+        </message>
+        <message>
+            <source>label.pickerMembers</source>
+            <translation>Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.subjectPickerNoMatch</source>
+            <translation>Keine Rolle und kein Mitglied passt.</translation>
+        </message>
+        <message>
+            <source>label.subjectPickerNothing</source>
+            <translation>Hier gibt es niemanden mehr, den du hinzufügen kannst.</translation>
+        </message>
+        <message>
+            <source>button.addSubjects</source>
+            <translation>Hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.addSubjectsCount</source>
+            <translation>Hinzufügen (%1)</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
         </message>
     </context>
 </TS>

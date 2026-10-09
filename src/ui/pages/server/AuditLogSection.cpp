@@ -448,7 +448,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
         "channel.rules", "channel.forum", "channel.list",
         "thread.rename", "thread.delete",
-        "overwrite.set", "overwrite.clear",
+        "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
         "invite.create", "invite.revoke",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
         "message.page_delete", "message.item_delete", "message.reaction_clear", "message.forum_tags", "message.item_edit",
@@ -509,8 +509,20 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     } else if (action == QLatin1String("channel.move")) {
         lines << tr("audit.detail.from").arg(bare(d["fromCategory"].toObject(), true));
         lines << tr("audit.detail.to").arg(bare(d["toCategory"].toObject(), true));
+
+        // Whether it follows where it went, or kept what applied to it as its own.
+        const QString permissions = d["permissions"].toString();
+        if (permissions == QLatin1String("synced")) lines << tr("audit.detail.movedSynced");
+        else if (permissions == QLatin1String("kept")) lines << tr("audit.detail.movedKept");
+    } else if (action == QLatin1String("overwrite.sync") || action == QLatin1String("overwrite.detach")) {
+        // The category it follows again, or whose set it took a copy of.
+        if (d.contains("inCategory")) lines << tr("audit.detail.category").arg(bare(d["inCategory"].toObject(), true));
     } else if (action == QLatin1String("overwrite.set") || action == QLatin1String("overwrite.clear")) {
+        // A role, or a single member: by the name they have now, or as the account that is gone.
         if (d.contains("role")) lines << tr("audit.detail.role").arg(roleName(d["role"].toObject()));
+        else if (d["member"].isObject()) lines << tr("audit.detail.member").arg(who(d["member"].toObject(), true));
+        if (d["detached"].toBool()) lines << tr("audit.detail.detached");
+
         const quint64 wasAllow = bits(d["allowBefore"]), wasDeny = bits(d["denyBefore"]);
         if (action == QLatin1String("overwrite.set")) {
             const quint64 allow = bits(d["allow"]), deny = bits(d["deny"]);

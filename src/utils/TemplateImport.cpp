@@ -141,25 +141,58 @@ namespace {
         return item.isCategory() || item.category < 0 || d.items[item.category].include;
     }
 
-    /** @return Whether @p list mentions again, role by role, every permission @p category does. */
-    bool covers(const QVector<tmpl::PlanOverwrite>& list, const QVector<tmpl::PlanOverwrite>& category) {
-        for (const tmpl::PlanOverwrite& c : category) {
-            const auto it = std::find_if(list.cbegin(), list.cend(), [&](const tmpl::PlanOverwrite& w) { return w.role == c.role; });
-            if (it == list.cend() || ((c.allow | c.deny) & ~(it->allow | it->deny))) return false;
-        }
-        return true;
+    /**
+     * @return Whether two sets say the same about the same roles, in any order, looking only at the
+     *         bits of @p meaningful: an entry that says nothing there is as good as none.
+     */
+    bool sameIn(const QVector<tmpl::PlanOverwrite>& a, const QVector<tmpl::PlanOverwrite>& b, quint64 meaningful) {
+        const auto said = [meaningful](const QVector<tmpl::PlanOverwrite>& list) {
+            QHash<QString, std::pair<quint64, quint64>> out;
+            for (const tmpl::PlanOverwrite& w : list) {
+                const quint64 allow = w.allow & meaningful;
+                const quint64 deny = w.deny & meaningful;
+                if (allow | deny) out.insert(w.role, { allow, deny });
+            }
+            return out;
+        };
+        return said(a) == said(b);
     }
 
-    /** @return Whether two lists say the same, in any order. */
-    bool same(const QVector<tmpl::PlanOverwrite>& a, const QVector<tmpl::PlanOverwrite>& b) {
-        if (a.size() != b.size()) return false;
-        for (const tmpl::PlanOverwrite& w : a) {
-            const auto it = std::find_if(b.cbegin(), b.cend(), [&](const tmpl::PlanOverwrite& o) {
-                return o.role == w.role && o.allow == w.allow && o.deny == w.deny;
-            });
-            if (it == b.cend()) return false;
+    /**
+     * @brief A version 1 channel's overwrites as a set of its own.
+     *
+     * Version 1 laid the channel's entries on its category's. Folded role by
+     * role, bit by bit, the channel's winning: what it allows or denies
+     * stands, and the category's says the rest.
+     */
+    QVector<tmpl::PlanOverwrite> folded(const QVector<tmpl::PlanOverwrite>& category, const QVector<tmpl::PlanOverwrite>& channel) {
+        QHash<QString, tmpl::PlanOverwrite> own;
+        for (const tmpl::PlanOverwrite& w : channel) own.insert(w.role, w);
+
+        // The category's roles first, in its order, then those only the channel names.
+        QVector<tmpl::PlanOverwrite> out;
+        const auto add = [&](const QString& role, const tmpl::PlanOverwrite& c, const tmpl::PlanOverwrite& h) {
+            const quint64 allow = (c.allow & ~h.deny) | h.allow;
+            const quint64 deny = ((c.deny & ~h.allow) | h.deny) & ~allow;
+            if (allow | deny) out.append({ role, allow, deny });
+        };
+
+        // A bit the channel's @everyone entry set was set for everyone, whatever the category's roles said.
+        const tmpl::PlanOverwrite everyone = own.value(tmpl::everyoneRef());
+        const quint64 shadowed = everyone.allow | everyone.deny;
+
+        QSet<QString> seen;
+        for (tmpl::PlanOverwrite c : category) {
+            if (c.role != tmpl::everyoneRef()) {
+                c.allow &= ~shadowed;
+                c.deny &= ~shadowed;
+            }
+            add(c.role, c, own.value(c.role));
+            seen.insert(c.role);
         }
-        return true;
+        for (const tmpl::PlanOverwrite& h : channel)
+            if (!seen.contains(h.role)) add(h.role, {}, h);
+        return out;
     }
 
     /** @brief A channel as found, before it is sorted into place. */
@@ -281,10 +314,16 @@ namespace {
 namespace {
     /**
      * @brief Reads a SynapSYS template: a plan as the server takes one, checked as strictly, and its forums.
+     * @param error Why there is no draft: TooMany for a version 1 file that folds into more overwrites
+     *        than a plan may set, else NotATemplate.
      * @return The draft, or nothing for anything that is not one.
      */
-    std::optional<Draft> readNative(const QJsonObject& top, const QStringList& takenRoleNames, const QStringList& takenCategoryNames) {
-        if (top["version"].toInt() != kNativeVersion || !top["plan"].isObject()) return std::nullopt;
+    std::optional<Draft> readNative(const QJsonObject& top, const QStringList& takenRoleNames, const QStringList& takenCategoryNames,
+                                    ReadError& error) {
+        error = ReadError::NotATemplate;
+        const QJsonValue versionValue = top["version"];
+        const int version = versionValue.isDouble() ? versionValue.toInt() : 0;
+        if ((version != 1 && version != kNativeVersion) || !top["plan"].isObject()) return std::nullopt;
         const auto plan = tmpl::Plan::fromJson(top["plan"].toObject());
         if (!plan) return std::nullopt;
 
@@ -312,12 +351,14 @@ namespace {
         // Each category followed by its channels, in the plan's order.
         const QJsonObject forums = top["forums"].toObject();
         int shortened = 0;
+        int overwrites = 0;
         for (const tmpl::PlanCategory& c : plan->categories) {
             DraftItem category;
             category.kind = SourceKind::Category;
             category.sourceName = c.name;
             category.name = cleaned(c.name, tmpl::kMaxNameChars, d.shortenedNames);
             category.nativeOverwrites = c.overwrites;
+            overwrites += c.overwrites.size();
             d.items.append(category);
             const int categoryIndex = d.items.size() - 1;
 
@@ -331,7 +372,23 @@ namespace {
                 channel.type = ch.type;
                 channel.firstType = ch.type;
                 channel.category = categoryIndex;
-                channel.nativeOverwrites = ch.overwrites;
+
+                // Version 1: a channel saying nothing followed its category; one saying
+                // something had it laid on the category's, which now makes a set of its own.
+                if (version == 1) {
+                    channel.nativeSynced = ch.overwrites.isEmpty();
+                    if (!channel.nativeSynced) channel.nativeOverwrites = folded(c.overwrites, ch.overwrites);
+                } else {
+                    channel.nativeSynced = ch.synced;
+                    channel.nativeOverwrites = ch.overwrites;
+                }
+
+                // Folding can only add; no more than a plan may set.
+                overwrites += channel.nativeOverwrites.size();
+                if (overwrites > tmpl::kMaxPlanOverwrites) {
+                    error = ReadError::TooMany;
+                    return std::nullopt;
+                }
 
                 const QJsonObject forum = forums.value(ch.ref).toObject();
                 if (ch.type == ChannelType::Forum && !forum.isEmpty()) {
@@ -347,6 +404,7 @@ namespace {
         }
 
         freeCategoryNames(d.items, takenCategoryNames);
+        error = ReadError::None;
         return d;
     }
 }
@@ -390,8 +448,7 @@ ReadResult read(const QByteArray& json, const QStringList& takenRoleNames, const
 
     const QJsonObject top = doc.object();
     if (top["format"].toString() == QLatin1String(kNativeFormat)) {
-        result.draft = readNative(top, takenRoleNames, takenCategoryNames);
-        if (!result.draft) result.error = ReadError::NotATemplate;
+        result.draft = readNative(top, takenRoleNames, takenCategoryNames, result.error);
         return result;
     }
 
@@ -655,8 +712,14 @@ namespace {
         for (int i = 0; i < d.items.size(); ++i) {
             const DraftItem& item = d.items[i];
             if (!included(d, i)) continue;
-            if (item.isCategory()) p.categories.append({ itemRef(d, i), item.name, kept(item.nativeOverwrites) });
-            else p.channels.append({ itemRef(d, i), itemRef(d, item.category), item.name, item.type, kept(item.nativeOverwrites) });
+            if (item.isCategory()) {
+                p.categories.append({ itemRef(d, i), item.name, kept(item.nativeOverwrites) });
+                continue;
+            }
+
+            // Following its category, or exactly its own set, as saved.
+            const QVector<tmpl::PlanOverwrite> own = item.nativeSynced ? QVector<tmpl::PlanOverwrite>() : kept(item.nativeOverwrites);
+            p.channels.append({ itemRef(d, i), itemRef(d, item.category), item.name, item.type, own, item.nativeSynced });
         }
         return p;
     }
@@ -749,31 +812,21 @@ tmpl::Plan plan(const Draft& d, const Options& options) {
         const DraftItem& category = d.items[ci];
         if (!category.isCategory() || !included(d, ci)) continue;
 
-        QVector<tmpl::PlanOverwrite> shared = category.synthetic ? QVector<tmpl::PlanOverwrite>() : translate(category.overwrites, std::nullopt);
-
-        QVector<int> members;
-        QVector<QVector<tmpl::PlanOverwrite>> lists;
-        bool coveredByAll = true;
-        for (int i = ci + 1; i < d.items.size() && !d.items[i].isCategory(); ++i) {
-            if (!included(d, i)) continue;
-
-            QVector<tmpl::PlanOverwrite> list = translate(d.items[i].overwrites, d.items[i].type);
-            everyoneShare(d.items[i].overwrites, d.items[i].type, list);
-            coveredByAll = coveredByAll && covers(list, shared);
-            members.append(i);
-            lists.append(list);
-        }
-
-        // The category's own only where each channel says it all again; then a channel
-        // that says nothing more needs nothing of its own.
-        if (!coveredByAll) shared.clear();
+        const QVector<tmpl::PlanOverwrite> shared = category.synthetic ? QVector<tmpl::PlanOverwrite>() : translate(category.overwrites, std::nullopt);
         p.categories.append({ itemRef(d, ci), category.name, shared });
 
-        for (int m = 0; m < members.size(); ++m) {
-            const DraftItem& channel = d.items[members[m]];
-            const bool inherits = !shared.isEmpty() && same(lists[m], shared);
-            p.channels.append({ itemRef(d, members[m]), itemRef(d, ci), channel.name, channel.type,
-                                inherits ? QVector<tmpl::PlanOverwrite>() : lists[m] });
+        for (int i = ci + 1; i < d.items.size() && !d.items[i].isCategory(); ++i) {
+            if (!included(d, i)) continue;
+            const DraftItem& channel = d.items[i];
+
+            QVector<tmpl::PlanOverwrite> own = translate(channel.overwrites, channel.type);
+            everyoneShare(channel.overwrites, channel.type, own);
+
+            // It follows its category where the two say the same in everything its kind
+            // means; otherwise it holds exactly what it says, and nothing of the category's.
+            const bool synced = sameIn(own, shared, permissionsIn(channel.type, kChannelPermissions));
+            p.channels.append({ itemRef(d, i), itemRef(d, ci), channel.name, channel.type,
+                                synced ? QVector<tmpl::PlanOverwrite>() : own, synced });
         }
     }
 
@@ -839,22 +892,23 @@ bool everyoneCreates(const tmpl::Plan& plan, const QString& ref, quint64 current
     const quint64 wanted = createPermission(channel->type);
     if (!wanted) return false;
 
-    // Someone holding no role: only @everyone and its overwrites count.
+    // The one set that applies there: its category's while it follows it, else its own.
+    QVector<tmpl::PlanOverwrite> applies = channel->overwrites;
+    if (channel->synced) {
+        applies.clear();
+        for (const tmpl::PlanCategory& c : plan.categories)
+            if (c.ref == channel->category) applies = c.overwrites;
+    }
+
+    // Someone holding no role: only @everyone and its entry count.
     RoleDef everyone = everyoneRole();
     everyone.permissions = plan.everyone.value_or(currentEveryone);
 
-    const auto everyoneOnly = [](const QVector<tmpl::PlanOverwrite>& list) {
-        QVector<Overwrite> out;
-        for (const tmpl::PlanOverwrite& w : list)
-            if (w.role == tmpl::everyoneRef()) out.append({ kEveryoneRoleId, w.allow, w.deny });
-        return out;
-    };
+    QVector<Overwrite> everyoneOnly;
+    for (const tmpl::PlanOverwrite& w : applies)
+        if (w.role == tmpl::everyoneRef()) everyoneOnly.append({ kEveryoneRoleId, w.allow, w.deny });
 
-    QVector<Overwrite> category;
-    for (const tmpl::PlanCategory& c : plan.categories)
-        if (c.ref == channel->category) category = everyoneOnly(c.overwrites);
-
-    const quint64 held = model::channelPermissions({ everyone }, {}, false, category, everyoneOnly(channel->overwrites));
+    const quint64 held = model::channelPermissions({ everyone }, {}, false, 0, everyoneOnly);
     return (held & ViewChannel) && (held & wanted);
 }
 
@@ -884,10 +938,11 @@ QByteArray exportTemplate(const ServerShape& shape) {
         refOf.insert(r.id, roleRef(i));
     }
 
+    // Roles only: a template names nobody, so members' entries stay behind.
     const auto byRef = [&](const QVector<Overwrite>& list) {
         QVector<tmpl::PlanOverwrite> out;
         for (const Overwrite& w : list) {
-            const QString ref = refOf.value(w.roleId);
+            const QString ref = w.member ? QString() : refOf.value(w.id);
             const quint64 allow = w.allow & kChannelPermissions;
             const quint64 deny = w.deny & kChannelPermissions & ~allow;
             if (!ref.isEmpty() && (allow | deny)) out.append({ ref, allow, deny });
@@ -903,7 +958,10 @@ QByteArray exportTemplate(const ServerShape& shape) {
 
         for (const ServerShape::Channel& ch : c.channels) {
             const QString channelRef = QLatin1Char('c') + QString::number(n++);
-            plan.channels.append({ channelRef, categoryRef, ch.name, ch.type, byRef(ch.overwrites) });
+
+            // Following its category it lists nothing; otherwise exactly its own set.
+            const QVector<tmpl::PlanOverwrite> own = ch.synced ? QVector<tmpl::PlanOverwrite>() : byRef(ch.overwrites);
+            plan.channels.append({ channelRef, categoryRef, ch.name, ch.type, own, ch.synced });
             if (ch.type == ChannelType::Forum && (!ch.guidelines.isEmpty() || !ch.tags.isEmpty()))
                 forums[channelRef] = QJsonObject{ {"guidelines", ch.guidelines}, {"tags", QJsonArray::fromStringList(ch.tags)} };
         }

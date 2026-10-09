@@ -21,17 +21,18 @@
  * role itself: its share becomes an overwrite on each channel, so channels
  * made later still start closed.
  *
- * Overwrites come out exactly equivalent. The other app looks only at a
- * channel's own overwrites, while SynapSYS applies the category's first and
- * the channel's on top. So a category keeps its overwrites only when every
- * channel in it mentions each of those permissions again, role by role (and
- * then the two agree); otherwise it gets none, and each channel carries its
- * whole list.
+ * Overwrites come out exactly equivalent. In both apps one set applies in a
+ * channel: its category's while it follows it, else a full set of its own.
+ * A category keeps its translated overwrites. A channel whose translated
+ * overwrites say what its category's do, in everything its kind means,
+ * follows the category; any other holds exactly its own. Overwrites for
+ * single members are never carried over.
  *
  * SynapSYS writes templates of its own too: exportTemplate() saves a
  * server's roles, categories, channels, overwrites and forum settings as a
  * plan, marked as SynapSYS's, and read() takes that back as it is, with no
- * translating to do.
+ * translating to do. A version 1 file laid a channel's overwrites on top of
+ * its category's; read() folds the two into the channel's own set.
  */
 
 #pragma once
@@ -120,6 +121,7 @@ namespace synapsys::templates {
         bool synthetic = false;           ///< The category gathering channels that had none.
         QVector<SourceOverwrite> overwrites;
         QVector<model::tmpl::PlanOverwrite> nativeOverwrites; ///< In a SynapSYS template: its overwrites, by reference.
+        bool nativeSynced = true;         ///< In a SynapSYS template: a channel that follows its category, listing none.
         QString guidelines;               ///< A forum's topic.
         QStringList tags;                 ///< A forum's tags, as named here.
 
@@ -207,9 +209,14 @@ namespace synapsys::templates {
     /** @return What a role of the draft would hold here, server-wide, before content permissions. */
     quint64 rolePermissions(const Draft& draft, const DraftRole& role);
 
-    /** @brief What marks a SynapSYS template, and its version. */
+    /**
+     * @brief What marks a SynapSYS template, and its version.
+     *
+     * Version 1 laid a channel's overwrites on its category's; version 2 has
+     * each channel either follow its category ("synced") or hold its own set.
+     */
     inline constexpr const char* kNativeFormat = "synapsys-template";
-    inline constexpr int kNativeVersion = 1;
+    inline constexpr int kNativeVersion = 2;
 
     /** @brief A server as its owner's client knows it, to be saved as a template. */
     struct ServerShape {
@@ -217,7 +224,8 @@ namespace synapsys::templates {
             quint64 id = 0;
             QString name;
             model::ChannelType type = model::ChannelType::Text;
-            QVector<model::Overwrite> overwrites;
+            bool synced = true;      ///< Follows its category's overwrites.
+            QVector<model::Overwrite> overwrites; ///< Its own set; empty while synced.
             QString guidelines;      ///< A forum's, unsealed.
             QStringList tags;        ///< A forum's tag names, unsealed.
         };
@@ -237,12 +245,15 @@ namespace synapsys::templates {
      * @brief Saves a server as a SynapSYS template.
      *
      * Roles lowest first, the owner's left out and @everyone's permissions
-     * kept apart; overwrites name roles by reference. Nothing anyone wrote
-     * goes into it but forums' guidelines and tag names.
+     * kept apart; overwrites name roles by reference, and a channel lists
+     * them only when it does not follow its category. Members' overwrites
+     * stay behind: a template names nobody. Nothing anyone wrote goes into it
+     * but forums' guidelines and tag names.
      *
      * @return The template, as JSON.
      */
     QByteArray exportTemplate(const ServerShape& shape);
+
     /** @brief What the preview warns about. */
     struct Facts {
         QStringList administrators;     ///< Included roles that carry Administrator.

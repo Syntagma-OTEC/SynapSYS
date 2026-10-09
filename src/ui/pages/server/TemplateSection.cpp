@@ -588,6 +588,8 @@ templates::ServerShape TemplateSection::currentShape() const {
             channel.id = channelItem->data(PersistentIdRole).toString().toULongLong();
             channel.name = channelItem->text();
             channel.type = static_cast<ChannelType>(channelItem->data(ChannelTypeRole).toInt());
+            // Following its category, or its own set: the tree tells the owner which.
+            channel.synced = session_->channelSynced(channel.id);
             channel.overwrites = session_->overwritesFor(channel.id, false);
             category.channels.append(channel);
         }

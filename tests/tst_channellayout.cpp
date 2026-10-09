@@ -221,23 +221,31 @@ private slots:
         QVERIFY(!section_->canMove(channel(1, 0), channel(1, 1)));
     }
 
-    void movingToAnotherCategoryNeedsManagePermissions() {
+    void movingToAnotherCategoryNeedsOnlyManageChannels() {
         grant(ManageChannels | ViewChannel);
 
-        // It would take on the other category's permissions.
-        QVERIFY(!section_->canMove(channel(0, 0), category(1)));
-        QVERIFY(!section_->moveItem(channel(0, 0), category(1), 0));
-
-        // Reordering is still allowed, and so is the order of the categories.
-        QVERIFY(section_->canMove(channel(0, 1), category(0)));
-        QVERIFY(section_->canMove(category(0), QModelIndex()));
-
-        grant(ManageChannels | ManagePermissions | ViewChannel);
+        // It keeps what applied to it, so arranging is all it takes.
+        QVERIFY(section_->canMove(channel(0, 0), category(1)));
         QVERIFY(section_->moveItem(channel(0, 0), category(1), 1));
         QCOMPARE(layout(), (QStringList{ "Text:random", "Other:memes,general" }));
+
+        // Without Manage Permissions it never follows the new category, and nobody is asked.
+        QVERIFY(!section_->window()->findChild<QMessageBox*>());
         const QJsonArray ops = save();
+        QCOMPARE(ops.size(), 1);
         QCOMPARE(ops.at(0).toObject().value("layout").toArray().at(1).toObject().value("channels").toArray(),
                  (QJsonArray{ "201", "101" }));
+        QVERIFY(!ops.at(0).toObject().contains("sync"));
+    }
+
+    void aMovedChannelFollowsACategoryWithTheSameSettings() {
+        // Neither category says anything: following the new one changes nothing, so it does.
+        QVERIFY(section_->moveItem(channel(0, 0), category(1), 1));
+        QVERIFY(!section_->window()->findChild<QMessageBox*>());
+
+        const QJsonArray ops = save();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops.at(0).toObject().value("sync").toArray(), (QJsonArray{ "101" }));
     }
 
     void nothingMovesWithoutManageChannels() {
@@ -421,15 +429,16 @@ private slots:
         QCOMPARE(layout(), (QStringList{ "Text:general,random", "Other:memes" }));
     }
 
-    void theArrowsStopAtACategoryWithoutManagePermissions() {
+    void theArrowsCrossCategoriesWithManageChannelsAlone() {
         grant(ManageChannels | ViewChannel);
         tree()->setCurrentIndex(channel(0, 1));
-        // random is last in Text: on into Other would change its permissions.
+        // random is last in Text: on into Other keeps its permissions, so it may.
         QVERIFY(up()->isEnabled());
-        QVERIFY(!down()->isEnabled());
+        QVERIFY(down()->isEnabled());
 
+        // memes is first in Other: up into Text; nowhere further down.
         tree()->setCurrentIndex(channel(1, 0));
-        QVERIFY(!up()->isEnabled());
+        QVERIFY(up()->isEnabled());
         QVERIFY(!down()->isEnabled());
 
         // Without Manage Channels, nothing moves at all.

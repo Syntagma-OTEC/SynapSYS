@@ -53,9 +53,12 @@ quint64 ClientSession::serverPermissions() const {
 }
 
 void ClientSession::setChannelPermissions(const QHash<quint64, quint64>& permissions,
-                                          const QHash<QString, QVector<model::Overwrite>>& overwrites) {
+                                          const QHash<QString, QVector<model::Overwrite>>& overwrites,
+                                          const QSet<quint64>& ownSets, const QHash<quint64, quint64>& categories) {
     channelPermissions_ = permissions;
     overwrites_ = overwrites;
+    ownSets_ = ownSets;
+    channelCategories_ = categories;
     emit permissionsChanged();
 }
 

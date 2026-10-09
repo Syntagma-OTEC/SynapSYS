@@ -17,7 +17,7 @@ using namespace synapsys::model;
 ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemModel* channels, AdminUserModel* members,
                                        synapsys::session::ClientSession* session, QWidget* parent)
     : SettingsPage(pageKey(), synapsys::ui::Scope::Session, parent), session_(session) {
-    channels_ = new ChannelsSection(channels, session_);
+    channels_ = new ChannelsSection(channels, session_, members);
     roles_    = new RolesSection(session_);
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;

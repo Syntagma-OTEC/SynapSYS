@@ -6,7 +6,7 @@
  * The plan decides who may do what on the server, so it is checked to be
  * exactly equivalent to the template: for random templates, and for a real
  * one, every combination of roles is given the same rights in every channel
- * by both sides' rules.
+ * by both sides' rules, in everything that channel's kind means.
  */
 
 #include <QtTest>
@@ -101,6 +101,10 @@ namespace {
 
     /**
      * @brief Checks the plan against the template for every combination of roles in every channel.
+     *
+     * Here the one set that applies is the category's while the channel is
+     * synced, else its own; only what the channel's kind means is compared.
+     *
      * @return The first difference, or an empty string.
      */
     QString equivalence(const templates::Draft& d, const tmpl::Plan& plan) {
@@ -149,7 +153,7 @@ namespace {
                 }
 
                 const quint64 there = sourceRights(d.everyoneBits, heldBits, heldIds, item.overwrites);
-                const quint64 here = synapsys::model::channelPermissions(roles, held, false, category, overwritesOf(channel.overwrites));
+                const quint64 here = synapsys::model::channelPermissions(roles, held, false, 0, channel.synced ? category : overwritesOf(channel.overwrites));
 
                 const quint64 createSrc = channel.type == ChannelType::Calendar || channel.type == ChannelType::Scheduling ? kCreateEvents : kSend;
                 const quint64 manageSrc = channel.type == ChannelType::Forum || channel.type == ChannelType::Media ? kManageThreads
@@ -161,8 +165,9 @@ namespace {
                     { kManageMessages, ManageMessages }, { d.pinKnown ? kPin : kManageMessages, PinMessages },
                     { createSrc, createPermission(channel.type) }, { manageSrc, managePermission(channel.type) },
                 };
+                const quint64 meaningful = permissionsIn(channel.type, kChannelPermissions);
                 for (const auto& p : pairs) {
-                    if (!p.target) continue;
+                    if (!(p.target & meaningful)) continue;
                     const bool a = (there & p.source) != 0;
                     const bool b = (here & p.target) != 0;
                     if (a != b)
@@ -500,29 +505,121 @@ private slots:
         QVERIFY(!templates::everyoneCreates(plan, news->ref, 0));
     }
 
-    void aSyncedCategoryKeepsItsOverwritesAndItsChannelsNeedNone() {
+    void aChannelSayingWhatItsCategorySaysIsSynced() {
         const QVector<templates::SourceOverwrite> hidden{ { 0, 0, kView }, { 7, kView, 0 } };
         Source s;
-        s.roles = { { 7, "Staff", 0 } };
-        s.channels = { { 1, 4, 0, 0, "staff", hidden }, { 2, 0, 1, 0, "a", hidden }, { 3, 0, 1, 1, "b", hidden + QVector<templates::SourceOverwrite>{} } };
+        s.roles = { { 7, "Staff", 0 }, { 8, "Guest", 0 } };
+        s.channels = { { 1, 4, 0, 0, "staff", hidden }, { 2, 0, 1, 0, "a", hidden }, { 3, 0, 1, 1, "b", { hidden[1], hidden[0] } } };
         tmpl::Plan plan = templates::plan(draftOf(s.json()), { tmpl::Mode::Add, true, 0 });
 
+        // The same, in any order: both follow the category, which keeps its set.
         QCOMPARE(plan.categories[0].overwrites.size(), 2);
-        QVERIFY(plan.channels[0].overwrites.isEmpty());
-        QVERIFY(plan.channels[1].overwrites.isEmpty());
+        QVERIFY(plan.channels[0].synced && plan.channels[0].overwrites.isEmpty());
+        QVERIFY(plan.channels[1].synced && plan.channels[1].overwrites.isEmpty());
+        QVERIFY(tmpl::Plan::fromJson(plan.toJson()));
+    }
 
-        // A channel that says more keeps its whole list on top.
-        s.channels[2].overwrites = { { 0, 0, kView }, { 7, kView | kSend, 0 } };
-        plan = templates::plan(draftOf(s.json()), { tmpl::Mode::Add, true, 0 });
+    void aChannelSayingSomethingElseHoldsExactlyItsOwn() {
+        const QVector<templates::SourceOverwrite> hidden{ { 0, 0, kView }, { 7, kView, 0 } };
+        Source s;
+        s.roles = { { 7, "Staff", 0 }, { 8, "Guest", 0 } };
+        s.channels = { { 1, 4, 0, 0, "staff", hidden }, { 2, 0, 1, 0, "a", hidden },
+                       { 3, 0, 1, 1, "more", { { 0, 0, kView }, { 7, kView | kSend, 0 } } },
+                       { 4, 0, 1, 2, "open", {} },
+                       { 5, 0, 1, 3, "other", { { 8, 0, kSend } } } };
+        const tmpl::Plan plan = templates::plan(draftOf(s.json()), { tmpl::Mode::Add, true, 0 });
         QCOMPARE(plan.categories[0].overwrites.size(), 2);
-        QCOMPARE(plan.channels[1].overwrites.size(), 2);
+        QVERIFY(plan.channels[0].synced);
 
-        // One that does not repeat the category's: the category gets none, each channel its own.
-        s.channels[2].overwrites = {};
-        plan = templates::plan(draftOf(s.json()), { tmpl::Mode::Add, true, 0 });
-        QVERIFY(plan.categories[0].overwrites.isEmpty());
-        QCOMPARE(plan.channels[0].overwrites.size(), 2);
-        QVERIFY(plan.channels[1].overwrites.isEmpty());
+        // Saying more: its own set, the whole of it.
+        const auto* more = channelNamed(plan, "more");
+        QVERIFY(!more->synced);
+        QCOMPARE(more->overwrites.size(), 2);
+        QCOMPARE(overwriteFor(more->overwrites, plan.roles[0].ref)->allow, quint64(ViewChannel | SendMessages));
+        QCOMPARE(overwriteFor(more->overwrites, tmpl::everyoneRef())->deny, quint64(ViewChannel));
+
+        // Saying nothing where the category hides it: open, with none of the category's.
+        const auto* open = channelNamed(plan, "open");
+        QVERIFY(!open->synced);
+        QVERIFY(open->overwrites.isEmpty());
+
+        // Saying something else entirely: only that.
+        const auto* other = channelNamed(plan, "other");
+        QVERIFY(!other->synced);
+        QCOMPARE(other->overwrites.size(), 1);
+        QCOMPARE(other->overwrites[0].role, plan.roles[1].ref);
+        QCOMPARE(other->overwrites[0].deny, quint64(SendMessages));
+
+        QVERIFY(tmpl::Plan::fromJson(plan.toJson()));
+    }
+
+    void aDifferenceOnlyInWhatItsKindIgnoresStillSyncs() {
+        // A voice channel has no messages: sending, said or not, means nothing there.
+        const QVector<templates::SourceOverwrite> category{ { 0, 0, kView }, { 7, kView | kSend, 0 } };
+        Source s;
+        s.roles = { { 7, "Staff", 0 } };
+        s.channels = { { 1, 4, 0, 0, "staff", category }, { 2, 2, 1, 0, "talk", { { 0, 0, kView | kSend }, { 7, kView, 0 } } },
+                       { 3, 0, 1, 1, "text", { { 0, 0, kView | kSend }, { 7, kView, 0 } } } };
+        const tmpl::Plan plan = templates::plan(draftOf(s.json()), { tmpl::Mode::Add, true, 0 });
+
+        QVERIFY(channelNamed(plan, "talk")->synced);
+        QVERIFY(channelNamed(plan, "talk")->overwrites.isEmpty());
+
+        // In a text channel the same difference counts.
+        QVERIFY(!channelNamed(plan, "text")->synced);
+        QCOMPARE(channelNamed(plan, "text")->overwrites.size(), 2);
+    }
+
+    void memberOverwritesAreNeverImported() {
+        Source s;
+        s.roles = { { 7, "Staff", 0 } };
+        s.channels = { { 1, 4, 0, 0, "cat", { { 7, kView, 0 } } }, { 2, 0, 1, 0, "a", { { 7, kView, 0 } } } };
+        QJsonObject top = QJsonDocument::fromJson(s.json()).object();
+        QJsonObject server = top["serialized_source_guild"].toObject();
+        QJsonArray channels = server["channels"].toArray();
+        QJsonObject a = channels[1].toObject();
+        QJsonArray list = a["permission_overwrites"].toArray();
+        list.append(QJsonObject{ {"id", 555}, {"type", 1}, {"allow", "0"}, {"deny", QString::number(kView)} });
+        a["permission_overwrites"] = list;
+        channels[1] = a;
+        server["channels"] = channels;
+        top["serialized_source_guild"] = server;
+
+        const templates::Draft d = draftOf(QJsonDocument(top).toJson());
+        QCOMPARE(d.memberOverwrites, 1);
+
+        // Without the member's entry the channel says what its category does.
+        const tmpl::Plan plan = templates::plan(d, { tmpl::Mode::Add, true, 0 });
+        QVERIFY(plan.channels[0].synced);
+    }
+
+    void oneSetAppliesInAChannel() {
+        RoleDef everyone = everyoneRole();
+        everyone.permissions = ViewChannel | SendMessages;
+        RoleDef staff;
+        staff.id = 10; staff.name = "Staff"; staff.position = 1;
+        const QVector<RoleDef> roles{ everyone, staff };
+
+        const QVector<Overwrite> category{ { kEveryoneRoleId, 0, ViewChannel }, { 10, ViewChannel, 0 } };
+        Overwrite quiet{ 77, 0, SendMessages, true };
+        const QVector<Overwrite> own{ { kEveryoneRoleId, AttachFiles, 0 }, quiet };
+
+        // Synced: the category's set is the one; @everyone sees nothing, staff see.
+        QCOMPARE(synapsys::model::channelPermissions(roles, {}, false, 5, category) & ViewChannel, quint64(0));
+        QVERIFY(synapsys::model::channelPermissions(roles, { 10 }, false, 5, category) & ViewChannel);
+
+        // Its own set instead: nothing of the category's is laid underneath.
+        const quint64 anyone = synapsys::model::channelPermissions(roles, {}, false, 5, own);
+        QCOMPARE(anyone, quint64(ViewChannel | SendMessages | AttachFiles));
+
+        // A member's own entry comes last, over their roles.
+        const quint64 member = synapsys::model::channelPermissions(roles, { 10 }, false, 77, own);
+        QCOMPARE(member, quint64(ViewChannel | AttachFiles));
+
+        // An administrator is past every set.
+        RoleDef admin;
+        admin.id = 11; admin.name = "Admin"; admin.position = 2; admin.permissions = Administrator;
+        QCOMPARE(synapsys::model::channelPermissions({ everyone, admin }, { 11 }, false, 77, own), kAllPermissions);
     }
 
     void whatIsUntickedIsLeftOut() {
@@ -567,7 +664,8 @@ private slots:
         general.id = 8; general.name = "general";
         templates::ServerShape::Channel help;
         help.id = 9; help.name = "help"; help.type = ChannelType::Forum;
-        help.overwrites = { { 41, ManageForumPosts, 0 } };
+        help.synced = false;
+        help.overwrites = { { 41, ManageForumPosts, 0 }, { 300, 0, ViewChannel, true } };
         help.guidelines = "Search first."; help.tags = { "Bug", "Idea" };
         talk.channels = { general, help };
         shape.categories = { talk };
@@ -592,7 +690,11 @@ private slots:
         QCOMPARE(plan.categories[0].overwrites.size(), 3);
         QCOMPARE(overwriteFor(plan.categories[0].overwrites, plan.roles[0].ref)->allow, quint64(ViewChannel));
         QCOMPARE(overwriteFor(plan.categories[0].overwrites, tmpl::everyoneRef())->deny, quint64(ViewChannel));
+        QVERIFY(plan.channels[0].synced);
+        QVERIFY(plan.channels[0].overwrites.isEmpty());
         QCOMPARE(plan.channels[1].type, ChannelType::Forum);
+        QVERIFY(!plan.channels[1].synced);
+        QCOMPARE(plan.channels[1].overwrites.size(), 1);  // the member's stays behind
         QCOMPARE(overwriteFor(plan.channels[1].overwrites, plan.roles[1].ref)->allow, quint64(ManageForumPosts));
         QCOMPARE(d.items[2].guidelines, QStringLiteral("Search first."));
         QCOMPARE(d.items[2].tags, (QStringList{ "Bug", "Idea" }));
@@ -607,7 +709,127 @@ private slots:
         const tmpl::Plan less = templates::plan(without, { tmpl::Mode::Add, false, 0 });
         QVERIFY(!less.everyone);
         QCOMPARE(less.categories[0].overwrites.size(), 2);
+        QVERIFY(!less.channels[1].synced);
         QVERIFY(less.channels[1].overwrites.isEmpty());
+        QVERIFY(tmpl::Plan::fromJson(less.toJson()));
+    }
+
+    void versionTwoKeepsSyncedAndOwnSets() {
+        templates::ServerShape shape;
+        shape.name = QStringLiteral("Home");
+        RoleDef mod;
+        mod.id = 41; mod.name = "Mod"; mod.position = 1; mod.permissions = KickMembers;
+        shape.roles = { everyoneRole(), ownerRole(), mod };
+
+        templates::ServerShape::Category talk;
+        talk.id = 7; talk.name = "Talk";
+        talk.overwrites = { { kEveryoneRoleId, 0, ViewChannel }, { 41, ViewChannel, 0 }, { 500, ViewChannel, 0, true } };
+
+        // Synced: whatever it might carry, it lists nothing.
+        templates::ServerShape::Channel general;
+        general.id = 8; general.name = "general";
+        general.overwrites = { { 41, SendMessages, 0 } };
+
+        // Its own set, and one that is its own but empty: open to everyone who may see the server.
+        templates::ServerShape::Channel staff;
+        staff.id = 9; staff.name = "staff"; staff.synced = false;
+        staff.overwrites = { { kEveryoneRoleId, 0, ViewChannel | SendMessages }, { 41, ViewChannel | SendMessages, 0 } };
+        templates::ServerShape::Channel open;
+        open.id = 10; open.name = "open"; open.synced = false;
+        open.overwrites = { { 600, 0, SendMessages, true } };
+
+        talk.channels = { general, staff, open };
+        shape.categories = { talk };
+
+        const QByteArray saved = templates::exportTemplate(shape);
+        const QJsonObject top = QJsonDocument::fromJson(saved).object();
+        QCOMPARE(top["version"].toInt(), 2);
+        const QJsonArray channels = top["plan"].toObject()["channels"].toArray();
+        QCOMPARE(channels[0].toObject()["synced"].toBool(), true);
+        QCOMPARE(channels[1].toObject()["synced"].toBool(), false);
+        QCOMPARE(channels[2].toObject()["synced"].toBool(), false);
+        QVERIFY(!saved.contains("userId"));
+
+        const auto result = templates::read(saved, {}, "General");
+        QVERIFY(result.draft);
+        const tmpl::Plan plan = templates::plan(*result.draft, { tmpl::Mode::Add, false, 0 });
+
+        QCOMPARE(plan.categories[0].overwrites.size(), 2);
+        QVERIFY(plan.channels[0].synced && plan.channels[0].overwrites.isEmpty());
+        QVERIFY(!plan.channels[1].synced);
+        QCOMPARE(plan.channels[1].overwrites.size(), 2);
+        QCOMPARE(overwriteFor(plan.channels[1].overwrites, tmpl::everyoneRef())->deny, quint64(ViewChannel | SendMessages));
+        QVERIFY(!plan.channels[2].synced && plan.channels[2].overwrites.isEmpty());
+
+        // Saved again from what it became, it says the same.
+        const auto back = tmpl::Plan::fromJson(plan.toJson());
+        QVERIFY(back);
+        QCOMPARE(back->toJson(), plan.toJson());
+    }
+
+    void versionOneFoldsTheCategoryIntoAChannelsOwnSet() {
+        const auto entry = [](const QString& role, quint64 allow, quint64 deny) {
+            return QJsonObject{ {"role", role}, {"allow", QString::number(allow)}, {"deny", QString::number(deny)} };
+        };
+        const QJsonArray roles{
+            QJsonObject{ {"ref", "r0"}, {"name", "Member"}, {"color", 0}, {"hoist", false}, {"mentionable", false}, {"permissions", "0"} },
+            QJsonObject{ {"ref", "r1"}, {"name", "Guest"}, {"color", 0}, {"hoist", false}, {"mentionable", false}, {"permissions", "0"} },
+        };
+        const QJsonArray categories{ QJsonObject{ {"ref", "k0"}, {"name", "Talk"}, {"overwrites", QJsonArray{
+            entry("everyone", 0, ViewChannel), entry("r0", ViewChannel | PinMessages, SendMessages) } } } };
+
+        // Version 1 had no "synced": a channel with entries laid them on the category's.
+        const QJsonArray channels{
+            QJsonObject{ {"ref", "c1"}, {"category", "k0"}, {"name", "plain"}, {"type", "text"}, {"overwrites", QJsonArray()} },
+            QJsonObject{ {"ref", "c2"}, {"category", "k0"}, {"name", "mixed"}, {"type", "text"}, {"overwrites", QJsonArray{
+                entry("everyone", ViewChannel, 0), entry("r0", SendMessages, PinMessages), entry("r1", 0, SendMessages) } } },
+        };
+        const QJsonObject plan{ {"name", "Old"}, {"mode", "add"}, {"roles", roles}, {"categories", categories}, {"channels", channels} };
+        const QJsonObject file{ {"format", templates::kNativeFormat}, {"version", 1}, {"plan", plan}, {"forums", QJsonObject()} };
+
+        const auto result = templates::read(QJsonDocument(file).toJson(), {}, "General");
+        QVERIFY(result.draft);
+        const tmpl::Plan p = templates::plan(*result.draft, { tmpl::Mode::Add, false, 0 });
+
+        // Saying nothing: it follows the category.
+        QVERIFY(p.channels[0].synced);
+        QVERIFY(p.channels[0].overwrites.isEmpty());
+
+        // Saying something: its own set, the channel's bits winning over the category's.
+        const tmpl::PlanChannel& mixed = p.channels[1];
+        QVERIFY(!mixed.synced);
+        QCOMPARE(mixed.overwrites.size(), 3);
+        const auto* everyone = overwriteFor(mixed.overwrites, tmpl::everyoneRef());
+        QCOMPARE(everyone->allow, quint64(ViewChannel));
+        QCOMPARE(everyone->deny, quint64(0));
+        // What the channel's @everyone entry sets, it set for every role: the category's roles lose those bits.
+        const auto* member = overwriteFor(mixed.overwrites, p.roles[0].ref);
+        QCOMPARE(member->allow, quint64(SendMessages));
+        QCOMPARE(member->deny, quint64(PinMessages));
+        const auto* guest = overwriteFor(mixed.overwrites, p.roles[1].ref);
+        QCOMPARE(guest->allow, quint64(0));
+        QCOMPARE(guest->deny, quint64(SendMessages));
+        QVERIFY(tmpl::Plan::fromJson(p.toJson()));
+
+        // Folded into more than a plan may set: refused, not cut.
+        QJsonArray lots;
+        QJsonArray manyRoles;
+        for (int i = 0; i < 200; ++i) {
+            manyRoles.append(QJsonObject{ {"ref", QStringLiteral("r%1").arg(i)}, {"name", QStringLiteral("R%1").arg(i)}, {"color", 0},
+                                          {"hoist", false}, {"mentionable", false}, {"permissions", "0"} });
+            lots.append(entry(QStringLiteral("r%1").arg(i), ViewChannel, 0));
+        }
+        QJsonArray manyChannels;
+        for (int i = 0; i < 30; ++i)
+            manyChannels.append(QJsonObject{ {"ref", QStringLiteral("c%1").arg(i)}, {"category", "k0"}, {"name", QStringLiteral("x%1").arg(i)},
+                                             {"type", "text"}, {"overwrites", QJsonArray{ entry("everyone", 0, SendMessages) }} });
+        QJsonObject big = plan;
+        big["roles"] = manyRoles;
+        big["categories"] = QJsonArray{ QJsonObject{ {"ref", "k0"}, {"name", "Talk"}, {"overwrites", lots} } };
+        big["channels"] = manyChannels;
+        QJsonObject bigFile = file;
+        bigFile["plan"] = big;
+        QCOMPARE(templates::read(QJsonDocument(bigFile).toJson(), {}, "G").error, templates::ReadError::TooMany);
     }
 
     void rolesDrawnAsDividersBecomeDividers() {
@@ -683,6 +905,31 @@ private slots:
         QJsonObject later = saved;
         later["version"] = templates::kNativeVersion + 1;
         QCOMPARE(templates::read(QJsonDocument(later).toJson(), {}, "G").error, templates::ReadError::NotATemplate);
+
+        // A version only as a number, and only one there is.
+        for (const QJsonValue& version : { QJsonValue(0), QJsonValue("2"), QJsonValue(1.5), QJsonValue() }) {
+            QJsonObject odd = saved;
+            odd["version"] = version;
+            QCOMPARE(templates::read(QJsonDocument(odd).toJson(), {}, "G").error, templates::ReadError::NotATemplate);
+        }
+
+        // A synced channel that lists overwrites says two things at once.
+        templates::ServerShape shape;
+        templates::ServerShape::Category talk;
+        talk.name = "Talk";
+        templates::ServerShape::Channel general;
+        general.name = "general";
+        talk.channels = { general };
+        shape.categories = { talk };
+        QJsonObject both = QJsonDocument::fromJson(templates::exportTemplate(shape)).object();
+        QJsonObject bothPlan = both["plan"].toObject();
+        QJsonArray bothChannels = bothPlan["channels"].toArray();
+        QJsonObject channel = bothChannels[0].toObject();
+        channel["overwrites"] = QJsonArray{ QJsonObject{ {"role", "everyone"}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } };
+        bothChannels[0] = channel;
+        bothPlan["channels"] = bothChannels;
+        both["plan"] = bothPlan;
+        QCOMPARE(templates::read(QJsonDocument(both).toJson(), {}, "G").error, templates::ReadError::NotATemplate);
     }
 
     void hiddenHistoryIsNoted() {
