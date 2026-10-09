@@ -3,6 +3,7 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 
 #include <QButtonGroup>
 #include <QCoreApplication>
@@ -80,6 +81,22 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addWidget(navigator_, 0, Qt::AlignVCenter);
     row->addStretch(1);
 
+    // Slow mode and a lock, where everyone in the channel sees them.
+    chips_ = new QWidget(this);
+    chips_->setProperty("paintsItself", true);
+    auto* chipRow = new QHBoxLayout(chips_);
+    chipRow->setContentsMargins(0, 0, 0, 0);
+    chipRow->setSpacing(6);
+    slowChip_ = new synapsys::ui::ModerationChip(synapsys::ui::ModerationTone::Slow, chips_);
+    lockChip_ = new synapsys::ui::ModerationChip(synapsys::ui::ModerationTone::Lock, chips_);
+    for (QWidget* chip : { static_cast<QWidget*>(slowChip_), static_cast<QWidget*>(lockChip_) }) {
+        chip->hide();
+        chipRow->addWidget(chip, 0, Qt::AlignVCenter);
+    }
+    chips_->hide();
+    row->addWidget(chips_, 0, Qt::AlignVCenter);
+    row->addSpacing(8);
+
     // Views of the channel to switch between, as a row of tabs.
     tabs_ = new QWidget(this);
     tabs_->setObjectName(QStringLiteral("channelBarTabs"));
@@ -127,6 +144,18 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
     update();
 }
 
+void ChannelBar::setModeration(const QString& slow, const QString& lock, bool lockedOut) {
+    slowChip_->setText(slow);
+    slowChip_->setVisible(!slow.isEmpty());
+    lockChip_->setText(lock);
+    lockChip_->setVisible(!lock.isEmpty());
+
+    lockChip_->setTone(lockedOut ? synapsys::ui::ModerationTone::Locked : synapsys::ui::ModerationTone::Lock);
+
+    chips_->setVisible(!slow.isEmpty() || !lock.isEmpty());
+    update();
+}
+
 void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
     name_ = peerName;
@@ -138,6 +167,7 @@ void ChannelBar::setConversation(const QString& peerName) {
 
     setTabs({}, -1);
     setNavigator(QString());
+    setModeration(QString(), QString(), false);
     setToolTip(synapsys::ui::plainToolTip(name_));
     update();
 }
@@ -153,6 +183,7 @@ void ChannelBar::clear() {
 
     setTabs({}, -1);
     setNavigator(QString());
+    setModeration(QString(), QString(), false);
     setToolTip(QString());
     update();
 }
@@ -301,7 +332,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         QFont placeFont = font();
         placeFont.setWeight(QFont::DemiBold);
         const QFontMetrics fm(placeFont);
-        const int right = tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
+        const int right = chips_->isVisible() ? chips_->x() - 12 : tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
                     : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
         const int width = std::max(0, right - x);
 
@@ -338,7 +369,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     p.setPen(palette().text().color());
 
     // Clear of the buttons at the right end.
-    const int right = tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
+    const int right = chips_->isVisible() ? chips_->x() - 12 : tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
                     : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
     const int width = std::max(0, right - x);
     const bool navigated = navigator_->isVisible();

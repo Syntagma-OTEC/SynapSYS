@@ -56,6 +56,8 @@ void ReactionController::connectSignals() {
             body = QCoreApplication::translate("ReactionController", "messageBox.reactionLimit.body").arg(max);
         else if (error == QLatin1String("TOO_MANY_OWN_REACTIONS"))
             body = QCoreApplication::translate("ReactionController", "messageBox.tooManyOwnReactions.body").arg(max > 0 ? max : 10);
+        else if (error == QLatin1String("TIMED_OUT") || error == QLatin1String("CHANNEL_LOCKED"))
+            body = messageController_->getErrorMessage(error);
         else
             body = QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.body");
         prompts_->warn(QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.title"), body);

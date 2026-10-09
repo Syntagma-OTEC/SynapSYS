@@ -658,6 +658,7 @@ quint64 serverPermissions(quint64 source, bool pinKnown) {
     if (source & bit::ViewAuditLog)      out |= ViewAuditLog;
     if (source & bit::ManageRoles)       out |= ManageRoles | ManagePermissions;
     if (source & bit::ManageExpressions) out |= ManageExpressions;
+    if (source & bit::Timeout)           out |= TimeoutMembers;
     return out;
 }
 
@@ -878,7 +879,6 @@ Facts facts(const Draft& d) {
     }
 
     if (used & bit::ManageServer)    f.noCounterpart << QStringLiteral("manageServer");
-    if (used & bit::Timeout)         f.noCounterpart << QStringLiteral("timeout");
     if (used & bit::ManageNicknames) f.noCounterpart << QStringLiteral("nicknames");
     if (used & bit::ManageWebhooks)  f.noCounterpart << QStringLiteral("webhooks");
     if (used & bit::Voice)           f.noCounterpart << QStringLiteral("voice");

@@ -11,6 +11,7 @@ QVariant AdminUserModel::data(const QModelIndex &index, int role) const {
     switch (role) {
         case Qt::DisplayRole:  return e.displayName.isEmpty() ? e.username : e.displayName;
         case UsernameRole:     return e.username;
+        case TimedOutUntilRole: return e.timedOutUntil;
         case UserIdRole:       return e.userId;
         case AccountIdRole:    return e.accountId;
         case TopRoleNameRole:  return topRoleOf(e.roles).name;
@@ -78,6 +79,7 @@ void AdminUserModel::updateFromJson(const QJsonObject& obj) {
             e.createdAt = QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate);
             e.online    = online;
             e.banned    = !u["isActive"].toBool(true);
+            e.timedOutUntil = u["timedOutUntil"].toString().toLongLong();
             entries_.push_back(e);
         }
     };

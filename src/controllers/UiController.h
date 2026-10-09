@@ -246,6 +246,12 @@ namespace synapsys::controller {
          */
         void onInviteCreateFailed(const QString& error);
 
+        /** @brief Whether invites are paused, for the Invites page. */
+        void onInvitePauseReceived(const QJsonObject& state);
+
+        /** @brief A pause or resume was refused, for the Invites page. */
+        void onInvitePauseFailed(const QString& error);
+
         /**
          * @brief A page of the audit log arrived; shown in the server settings if open.
          * @param response As the server sent it.
@@ -391,6 +397,18 @@ namespace synapsys::controller {
          * @param roleId The role, for role actions; empty otherwise.
          */
         void requestUserManagementAction(const QString& action, const QString& userId, const QString& roleId);
+
+        /** @brief The user asked to time a member out; see MembersSection::requestTimeout(). */
+        void requestTimeout(const QString& userId, int seconds, const QString& reason);
+
+        /** @brief The user asked to pause invites, 0 minutes for until resumed. */
+        void requestInvitePause(int minutes);
+
+        /** @brief The user asked to resume invites. */
+        void requestInviteResume();
+
+        /** @brief The Invites page asks whether invites are paused. */
+        void requestInvitePauseState();
 
         /**
          * @brief The user asked for a role change.

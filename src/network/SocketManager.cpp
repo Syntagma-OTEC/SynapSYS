@@ -1304,6 +1304,24 @@ void SocketManager::sendUserManagementAction(const QString& action, const QStrin
     sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendTimeout(const QString& userId, int seconds, const QString& reason) {
+    if (!isConnected()) return;
+
+    QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", userId}, {"seconds", seconds} };
+    if (!reason.isEmpty()) obj["reason"] = reason;
+    sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendInvitePause(const QJsonObject& body) {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_INVITE_PAUSE, QJsonDocument(body).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendInvitePauseGet() {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_INVITE_PAUSE_GET, QJsonDocument(QJsonObject()).toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::sendRoleManage(const QJsonObject& body) {
     if (!isConnected()) return;
     sendSecureRequest(MAGIC_ROLE_MANAGE, QJsonDocument(body).toJson(QJsonDocument::Compact));

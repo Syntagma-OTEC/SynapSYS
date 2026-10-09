@@ -1444,6 +1444,34 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>tooltip.addRoles</source>
             <translation>Rollen hinzufügen</translation>
         </message>
+        <message>
+            <source>dialog.manageUsers.timeout.button</source>
+            <translation>Auszeit geben</translation>
+        </message>
+        <message>
+            <source>dialog.manageUsers.endTimeout.button</source>
+            <translation>Auszeit beenden</translation>
+        </message>
+        <message>
+            <source>label.statusTimedOut</source>
+            <translation>Auszeit · noch %1</translation>
+        </message>
+        <message>
+            <source>label.leftMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.leftHours</source>
+            <translation>%1 Std.</translation>
+        </message>
+        <message>
+            <source>label.leftDays</source>
+            <translation>%1 Tage</translation>
+        </message>
+        <message>
+            <source>reason.adminNoTimeout</source>
+            <translation>Der Eigentümer und Administratoren können keine Auszeit bekommen.</translation>
+        </message>
     </context>
     <context>
         <name>MemberItemDelegate</name>
@@ -1466,6 +1494,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.statusOffline</source>
             <translation>Offline</translation>
+        </message>
+        <message>
+            <source>label.statusTimedOutShort</source>
+            <translation>Auszeit</translation>
         </message>
     </context>
     <context>
@@ -1829,6 +1861,50 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.roleChanged.error</source>
             <translation>Diese Rolle wurde gerade von jemand anderem geändert. Versuche es noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.timedOut.error</source>
+            <translation>Du hast gerade eine Auszeit und kannst nicht schreiben.</translation>
+        </message>
+        <message>
+            <source>messageBox.channelLocked.error</source>
+            <translation>Dieser Kanal ist gesperrt: Gerade können nur einige Rollen darin schreiben.</translation>
+        </message>
+        <message>
+            <source>messageBox.slowMode.error</source>
+            <translation>Hier ist der langsame Modus an. Warte kurz, bevor du wieder schreibst.</translation>
+        </message>
+        <message>
+            <source>messageBox.invitesPaused.error</source>
+            <translation>Dieser Server nimmt gerade keine neuen Mitglieder auf. Versuche es später erneut; deine Einladung gilt weiterhin.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotTimeOutAdmin.error</source>
+            <translation>Der Eigentümer und Administratoren können keine Auszeit bekommen.</translation>
+        </message>
+        <message>
+            <source>messageBox.notTimedOut.error</source>
+            <translation>Dieses Mitglied hat keine Auszeit.</translation>
+        </message>
+        <message>
+            <source>messageBox.notPaused.error</source>
+            <translation>Einladungen sind nicht pausiert.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidDuration.error</source>
+            <translation>Diese Dauer ist nicht erlaubt.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidReason.error</source>
+            <translation>Der Grund ist zu lang: höchstens 200 Zeichen.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidSlowMode.error</source>
+            <translation>Diese Dauer für den langsamen Modus steht nicht zur Auswahl.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyRoles.error</source>
+            <translation>Eine Sperre kann einen Kanal für höchstens 25 Rollen offen lassen.</translation>
         </message>
     </context>
     <context>
@@ -3425,6 +3501,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>messageBox.turnIntoDivider.body</source>
             <translation>„%1“ wird zum Trenner „%2“, und alle, die sie haben, verlieren sie. Zurück ginge es nur, indem man die Rolle neu anlegt.</translation>
         </message>
+        <message>
+            <source>label.permissionTimeoutMembers</source>
+            <translation>Mitglieder in Auszeit schicken</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionTimeoutMembers</source>
+            <translation>Mitglieder unterhalb des eigenen Rangs bis zu 28 Tage lang am Schreiben hindern.</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -3496,6 +3580,58 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.inviteEarlier</source>
             <translation>Zuvor erzeugt</translation>
         </message>
+        <message>
+            <source>label.invitePauseHeading</source>
+            <translation>Einladungen pausieren</translation>
+        </message>
+        <message>
+            <source>label.invitePauseNote</source>
+            <translation>Solange pausiert ist, kann niemand mit einer Einladung ein Konto anlegen. Einladungen behalten ihr Ablaufdatum und gelten danach wieder.</translation>
+        </message>
+        <message>
+            <source>button.pause15Minutes</source>
+            <translation>15 Minuten</translation>
+        </message>
+        <message>
+            <source>button.pause1Hour</source>
+            <translation>1 Stunde</translation>
+        </message>
+        <message>
+            <source>button.pause6Hours</source>
+            <translation>6 Stunden</translation>
+        </message>
+        <message>
+            <source>button.pause24Hours</source>
+            <translation>24 Stunden</translation>
+        </message>
+        <message>
+            <source>button.pauseUntilResumed</source>
+            <translation>Bis zur Fortsetzung</translation>
+        </message>
+        <message>
+            <source>button.pauseInvites</source>
+            <translation>Einladungen pausieren</translation>
+        </message>
+        <message>
+            <source>button.resumeInvites</source>
+            <translation>Jetzt fortsetzen</translation>
+        </message>
+        <message>
+            <source>label.invitesPausedIndefinitely</source>
+            <translation>Einladungen sind pausiert, bis jemand sie fortsetzt</translation>
+        </message>
+        <message>
+            <source>label.invitesPausedUntil</source>
+            <translation>Einladungen sind pausiert bis %1 %2</translation>
+        </message>
+        <message>
+            <source>label.invitesPausedNote</source>
+            <translation>Bis dahin kann niemand mit einer Einladung ein Konto anlegen. Einladungen können weiterhin erstellt werden, um sie später weiterzugeben.</translation>
+        </message>
+        <message>
+            <source>messageBox.invitePauseFailed.title</source>
+            <translation>Einladungen nicht geändert</translation>
+        </message>
     </context>
     <context>
         <name>MemberCardView</name>
@@ -3530,6 +3666,26 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>action.copyUserId</source>
             <translation>Benutzer-ID kopieren</translation>
+        </message>
+        <message>
+            <source>button.endTimeout</source>
+            <translation>Auszeit beenden</translation>
+        </message>
+        <message>
+            <source>label.cardTimedOut</source>
+            <translation>Auszeit · noch %1</translation>
+        </message>
+        <message>
+            <source>label.leftMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.leftHours</source>
+            <translation>%1 Std.</translation>
+        </message>
+        <message>
+            <source>label.leftDays</source>
+            <translation>%1 Tage</translation>
         </message>
     </context>
     <context>
@@ -4481,6 +4637,74 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.movedKept</source>
             <translation>Berechtigungen: als eigene behalten</translation>
+        </message>
+        <message>
+            <source>audit.member.timeout</source>
+            <translation>%1 hat %2 eine Auszeit gegeben</translation>
+        </message>
+        <message>
+            <source>audit.member.timeout_end</source>
+            <translation>%1 hat die Auszeit von %2 beendet</translation>
+        </message>
+        <message>
+            <source>audit.channel.slowmode</source>
+            <translation>%1 hat den langsamen Modus in %2 geändert</translation>
+        </message>
+        <message>
+            <source>audit.channel.lock</source>
+            <translation>%1 hat %2 gesperrt</translation>
+        </message>
+        <message>
+            <source>audit.channel.unlock</source>
+            <translation>%1 hat %2 entsperrt</translation>
+        </message>
+        <message>
+            <source>audit.invite.pause</source>
+            <translation>%1 hat Einladungen pausiert</translation>
+        </message>
+        <message>
+            <source>audit.invite.resume</source>
+            <translation>%1 hat Einladungen fortgesetzt</translation>
+        </message>
+        <message>
+            <source>audit.detail.until</source>
+            <translation>Bis %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.reason</source>
+            <translation>Grund: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.slowMode</source>
+            <translation>Von %1 auf %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.slowOff</source>
+            <translation>aus</translation>
+        </message>
+        <message>
+            <source>audit.detail.seconds</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>audit.detail.minutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>audit.detail.hours</source>
+            <translation>%1 h</translation>
+        </message>
+        <message>
+            <source>audit.detail.untilLifted</source>
+            <translation>Bis jemand sie aufhebt</translation>
+        </message>
+        <message>
+            <source>audit.detail.stillOpenTo</source>
+            <translation>Weiterhin offen für: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.untilResumed</source>
+            <translation>Bis jemand sie fortsetzt</translation>
         </message>
     </context>
     <context>
@@ -8448,6 +8672,219 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.cancel</source>
             <translation>Abbrechen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelController</name>
+        <message>
+            <source>label.lengthSeconds</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>label.lengthMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.lengthHours</source>
+            <translation>%1 Std.</translation>
+        </message>
+        <message>
+            <source>label.lengthDays</source>
+            <translation>%1 Tage</translation>
+        </message>
+        <message>
+            <source>label.slowModeChip</source>
+            <translation>Langsamer Modus %1</translation>
+        </message>
+        <message>
+            <source>label.slowModeWait</source>
+            <translation>wieder senden in %1</translation>
+        </message>
+        <message>
+            <source>label.lockedChip</source>
+            <translation>Gesperrt</translation>
+        </message>
+        <message>
+            <source>label.lockedUntilChip</source>
+            <translation>Gesperrt bis %1</translation>
+        </message>
+        <message>
+            <source>label.lockYouCanPost</source>
+            <translation>du kannst schreiben</translation>
+        </message>
+        <message>
+            <source>label.aModerator</source>
+            <translation>einem Moderator</translation>
+        </message>
+        <message>
+            <source>notice.timedOut</source>
+            <translation>Du hast eine Auszeit bis %1 (noch %2). Lesen und den Regeln zustimmen kannst du weiterhin.</translation>
+        </message>
+        <message>
+            <source>notice.lockedUntil</source>
+            <translation>Gesperrt von %1 bis %2.</translation>
+        </message>
+        <message>
+            <source>notice.lockedOpenEnded</source>
+            <translation>Gesperrt von %1, bis jemand die Sperre aufhebt.</translation>
+        </message>
+        <message>
+            <source>notice.lockedOpenTo</source>
+            <translation>%1 können weiterhin schreiben.</translation>
+        </message>
+        <message>
+            <source>notice.lockedRead</source>
+            <translation>Lesen und scrollen kannst du wie gewohnt.</translation>
+        </message>
+    </context>
+    <context>
+        <name>TimeoutDialog</name>
+        <message>
+            <source>dialog.timeout.title</source>
+            <translation>Auszeit für %1</translation>
+        </message>
+        <message>
+            <source>label.timeoutWhat</source>
+            <translation>Bis dahin können sie jeden Kanal lesen, den sie sehen, aber nicht schreiben, reagieren, abstimmen, Formulare beantworten oder Direktnachrichten beginnen.</translation>
+        </message>
+        <message>
+            <source>label.timeoutLength</source>
+            <translation>Wie lange</translation>
+        </message>
+        <message>
+            <source>button.timeout60Seconds</source>
+            <translation>60 Sekunden</translation>
+        </message>
+        <message>
+            <source>button.timeout5Minutes</source>
+            <translation>5 Minuten</translation>
+        </message>
+        <message>
+            <source>button.timeout10Minutes</source>
+            <translation>10 Minuten</translation>
+        </message>
+        <message>
+            <source>button.timeout1Hour</source>
+            <translation>1 Stunde</translation>
+        </message>
+        <message>
+            <source>button.timeout1Day</source>
+            <translation>1 Tag</translation>
+        </message>
+        <message>
+            <source>button.timeout1Week</source>
+            <translation>1 Woche</translation>
+        </message>
+        <message>
+            <source>button.timeout28Days</source>
+            <translation>28 Tage</translation>
+        </message>
+        <message>
+            <source>label.timeoutReason</source>
+            <translation>Grund (optional, steht im Audit-Log)</translation>
+        </message>
+        <message>
+            <source>label.timeoutEnds</source>
+            <translation>Endet am %1 um %2.</translation>
+        </message>
+        <message>
+            <source>dialog.timeout.confirm.button</source>
+            <translation>Auszeit geben</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelModerationEditor</name>
+        <message>
+            <source>label.slowMode</source>
+            <translation>Langsamer Modus</translation>
+        </message>
+        <message>
+            <source>label.slowModeNote</source>
+            <translation>Wie lange jedes Mitglied hier zwischen Nachrichten und Threads wartet. Mitglieder mit „Nachrichten verwalten“ werden nicht gebremst.</translation>
+        </message>
+        <message>
+            <source>label.slowOff</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.slowSeconds</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>label.slowMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.slowHours</source>
+            <translation>%1 Std.</translation>
+        </message>
+        <message>
+            <source>label.channelLocked</source>
+            <translation>Gesperrt</translation>
+        </message>
+        <message>
+            <source>label.channelLockedNote</source>
+            <translation>Alle können ihn weiter lesen; nur die Rollen unten können schreiben, reagieren oder posten.</translation>
+        </message>
+        <message>
+            <source>label.lockUntil</source>
+            <translation>Bis</translation>
+        </message>
+        <message>
+            <source>button.lockMinutes</source>
+            <translation>%1 Minuten</translation>
+        </message>
+        <message>
+            <source>button.lockHours</source>
+            <translation>%1 Stunden</translation>
+        </message>
+        <message>
+            <source>button.lockUntilUnlocked</source>
+            <translation>Bis zur Aufhebung</translation>
+        </message>
+        <message>
+            <source>label.lockLiftsAt</source>
+            <translation>Wird um %1 von selbst aufgehoben (in %2).</translation>
+        </message>
+        <message>
+            <source>label.lockLiftsByHand</source>
+            <translation>Bleibt gesperrt, bis jemand die Sperre aufhebt.</translation>
+        </message>
+        <message>
+            <source>label.lockOpenTo</source>
+            <translation>Weiterhin offen für</translation>
+        </message>
+        <message>
+            <source>tooltip.lockAddRole</source>
+            <translation>Rollen hinzufügen, die weiter schreiben dürfen</translation>
+        </message>
+        <message>
+            <source>label.lockOpenToNote</source>
+            <translation>Administratoren und der Eigentümer können es immer. Die Sperre erlaubt niemandem mehr, als die eigenen Berechtigungen schon erlauben.</translation>
+        </message>
+        <message>
+            <source>button.saveModeration</source>
+            <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>label.moderationSaved</source>
+            <translation>Gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.moderationNotSaved</source>
+            <translation>Nicht gespeichert: Der Server hat es abgelehnt.</translation>
+        </message>
+        <message>
+            <source>button.lock1Hour</source>
+            <translation>1 Stunde</translation>
+        </message>
+        <message>
+            <source>label.lockedBy</source>
+            <translation>Gesperrt von %1.</translation>
         </message>
     </context>
 </TS>

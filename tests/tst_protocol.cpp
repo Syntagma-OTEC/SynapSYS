@@ -9728,6 +9728,465 @@ private slots:
         QVERIFY(channelBatch(again, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
         dropRoles(again, { crew, quiet });
     }
+
+    // --- Phase 11a: time-outs, slow mode, channel locks, the invite pause ---
+
+    /** @brief Makes a category with one text channel as the owner. @return The channel's id; @p category its category's. */
+    QString makeRoom(ProtocolClient& owner, const QString& name, QString* category) {
+        Frame f;
+        if (!channelBatch(owner, {
+                QJsonObject{ {"type", "create_category"}, {"name", name + QStringLiteral(" cat")}, {"client_id", "temp-rc"} },
+                QJsonObject{ {"type", "create_channel"}, {"name", name}, {"client_id", "temp-r1"}, {"category_id", "temp-rc"} } }, &f)
+            || !f.payload.value("success").toBool())
+            return {};
+        owner.collect(400); owner.forget();
+        *category = f.payload.value("mappings").toObject().value("temp-rc").toString();
+        return f.payload.value("mappings").toObject().value("temp-r1").toString();
+    }
+
+    /**
+     * @brief Sends a message and says what became of it.
+     * @return "OK" when the sender heard it back, the error code when refused, empty when nothing came.
+     */
+    static QString trySend(ProtocolClient& c, const QString& channel, const QString& text, int* retryAfter = nullptr) {
+        c.forget();
+        c.send(MAGIC_CHAT_SEND, { {"content", text}, {"channelId", channel} });
+        for (const Frame& fr : c.collect(1500)) {
+            if (fr.magic == MAGIC_ERROR) {
+                if (retryAfter) *retryAfter = fr.payload.value("retryAfterSeconds").toInt();
+                return fr.payload.value("error").toString();
+            }
+            if (fr.magic == MAGIC_CHAT_MESSAGE && fr.payload.value("message").toObject().value("channelId").toString() == channel)
+                return QStringLiteral("OK");
+        }
+        return {};
+    }
+
+    /** @brief One user management action as @p c; @return the error code, empty on success. */
+    static QString userAction(ProtocolClient& c, const QJsonObject& body) {
+        c.forget();
+        c.send(MAGIC_USER_MGMT_ACTION, body);
+        Frame f;
+        if (!c.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f)) return QStringLiteral("NO_ANSWER");
+        return f.status == 0 ? QString() : f.payload.value("error").toString();
+    }
+
+    /** @brief A channel batch's error code, empty on success. */
+    static QString batchError(ProtocolClient& c, const QJsonArray& ops) {
+        Frame f;
+        if (!channelBatch(c, ops, &f)) return QStringLiteral("NO_ANSWER");
+        return f.payload.value("success").toBool() ? QString() : f.payload.value("error").toString();
+    }
+
+    /** @brief A roster entry by id, as the client holds the roster. */
+    static QJsonObject rosterEntryOf(const ProtocolClient& c, const QString& id) {
+        for (const char* list : { "activeUsers", "inactiveUsers" })
+            for (const QJsonValue& v : c.roster().value(list).toArray())
+                if (v.toObject().value("userId").toVariant().toString() == id) return v.toObject();
+        return {};
+    }
+
+    /** @brief Waits until the roster @p c holds says what @p holds wants. */
+    static bool rosterUntil(ProtocolClient& c, const std::function<bool()>& holds, int timeoutMs = 5000) {
+        QElapsedTimer clock;
+        clock.start();
+        while (!holds()) {
+            if (clock.elapsed() > timeoutMs) return false;
+            c.awaitRosterChange(500);
+        }
+        return true;
+    }
+
+    /** @brief The newest tree in what @p c was sent within @p ms, or an empty frame. */
+    static Frame newestTree(ProtocolClient& c, int ms) {
+        Frame tree;
+        for (const Frame& fr : c.collect(ms))
+            if (fr.magic == MAGIC_CHANNEL_STRUCTURE) tree = fr;
+        return tree;
+    }
+
+    void timeOutStopsWritingUntilItIsLifted() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        const QString ownerId = f.payload.value("user").toObject().value("userId").toVariant().toString();
+
+        QString category;
+        const QString room = makeRoom(owner, QStringLiteral("timeout-room"), &category);
+        QVERIFY(!room.isEmpty());
+        const QString timer = makeRole(owner, QStringLiteral("Timer"), TimeoutMembers);
+        const QString admin = makeRole(owner, QStringLiteral("Timeout Admin"), Administrator);
+        QVERIFY(!timer.isEmpty() && !admin.isEmpty());
+
+        QString mName, mPass, mId, nName, nPass, nId, aName, aPass, aId, why;
+        QVERIFY(registerThrowaway(QStringLiteral("muted"), &mName, &mPass, &mId));
+        QVERIFY(registerThrowaway(QStringLiteral("timer"), &nName, &nPass, &nId));
+        QVERIFY(registerThrowaway(QStringLiteral("tadmin"), &aName, &aPass, &aId));
+        QVERIFY2(changeRole(nId, QStringLiteral("Timer"), true, &why), qPrintable(why));
+        QVERIFY2(changeRole(aId, QStringLiteral("Timeout Admin"), true, &why), qPrintable(why));
+
+        ProtocolClient m, n;
+        QVERIFY(loginAs(m, mName, mPass));
+        QVERIFY(loginAs(n, nName, nPass));
+        QCOMPARE(trySend(m, room, QStringLiteral("before")), QStringLiteral("OK"));
+
+        // Who may, and how long: the permission, a rank above, a whole number of seconds in range.
+        const auto timeout = [&](const QString& who, QJsonValue seconds, const QString& reason = QString()) {
+            QJsonObject body{ {"action", "timeout"}, {"userId", who}, {"seconds", seconds} };
+            if (!reason.isNull()) body["reason"] = reason;
+            return body;
+        };
+        QCOMPARE(userAction(m, timeout(nId, 600)), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(userAction(n, timeout(ownerId, 600)), QStringLiteral("INSUFFICIENT_RANK"));
+        QCOMPARE(userAction(owner, timeout(ownerId, 600)), QStringLiteral("CANNOT_TARGET_SELF"));
+        QCOMPARE(userAction(owner, timeout(aId, 600)), QStringLiteral("CANNOT_TIME_OUT_ADMIN"));
+        QCOMPARE(userAction(owner, timeout(mId, 59)), QStringLiteral("INVALID_DURATION"));
+        QCOMPARE(userAction(owner, timeout(mId, 28 * 24 * 3600 + 1)), QStringLiteral("INVALID_DURATION"));
+        QCOMPARE(userAction(owner, timeout(mId, QStringLiteral("600"))), QStringLiteral("INVALID_DURATION"));
+        QCOMPARE(userAction(owner, timeout(mId, 600.5)), QStringLiteral("INVALID_DURATION"));
+        QCOMPARE(userAction(owner, timeout(mId, 600, QString(201, QLatin1Char('x')))), QStringLiteral("INVALID_REASON"));
+        QCOMPARE(userAction(owner, { {"action", "end_timeout"}, {"userId", mId} }), QStringLiteral("NOT_TIMED_OUT"));
+
+        // A moderator below the owner times out a plain member.
+        m.forget();
+        QCOMPARE(userAction(n, timeout(mId, 600, QStringLiteral("spam\nin #general"))), QString());
+
+        // Their tree: reading kept, writing gone; the roster shows until when.
+        const Frame mutedTree = newestTree(m, 2500);
+        QVERIFY2(!mutedTree.payload.isEmpty(), "the timed-out member was not sent their tree");
+        QVERIFY(permsIn(mutedTree, room) & ViewChannel);
+        QVERIFY(!(permsIn(mutedTree, room) & SendMessages));
+        QVERIFY(rosterUntil(owner, [&] { return !rosterEntryOf(owner, mId).value("timedOutUntil").toString().isEmpty(); }));
+        const qint64 until = rosterEntryOf(owner, mId).value("timedOutUntil").toString().toLongLong();
+        QVERIFY(until > QDateTime::currentMSecsSinceEpoch() + 590 * 1000);
+
+        // Nothing that reaches others: messages, reactions, threads, a public profile, a new conversation.
+        QCOMPARE(trySend(m, room, QStringLiteral("muted")), QStringLiteral("TIMED_OUT"));
+
+        owner.forget();
+        const QString ownerMessage = [&] {
+            owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("react to me")}, {"channelId", room} });
+            Frame heard;
+            return owner.await(MAGIC_CHAT_MESSAGE, &heard) ? heard.payload.value("message").toObject().value("id").toString() : QString();
+        }();
+        QVERIFY(!ownerMessage.isEmpty());
+        m.forget();
+        m.send(MAGIC_REACTION_SET, { {"messageId", ownerMessage}, {"key", QStringLiteral("\U0001F44D")}, {"on", true} });
+        QVERIFY(m.await(MAGIC_REACTION_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TIMED_OUT"));
+
+        m.send(MAGIC_THREAD_CREATE, { {"channelId", room}, {"name", QStringLiteral("muted thread")} });
+        QVERIFY(m.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TIMED_OUT"));
+
+        m.send(MAGIC_UPDATE, { {"username", mName}, {"bio", QStringLiteral("buy my stuff")} });
+        QVERIFY(m.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TIMED_OUT"));
+
+        m.forget();
+        m.send(MAGIC_DM_REQUEST, { {"toUserId", ownerId}, {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+                                   {"spkKeyId", QStringLiteral("42")}, {"ephemeral", false} });
+        QVERIFY(m.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TIMED_OUT"));
+
+        // A timed-out moderator moderates nobody: their own powers are cut down too.
+        QCOMPARE(userAction(owner, timeout(nId, 600)), QString());
+        QCOMPARE(userAction(n, { {"action", "end_timeout"}, {"userId", mId} }), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(userAction(owner, { {"action", "end_timeout"}, {"userId", nId} }), QString());
+
+        // On the record, the reason one line.
+        QVERIFY(auditPage(owner, { {"action", "member.timeout"} }, &f));
+        const QList<QJsonObject> entries = aboutTarget(f, mId);
+        QVERIFY(!entries.isEmpty());
+        QCOMPARE(entries.first().value("details").toObject().value("reason").toString(), QStringLiteral("spam in #general"));
+
+        // Lifted early: writing again, the badge gone.
+        m.forget();
+        QCOMPARE(userAction(owner, { {"action", "end_timeout"}, {"userId", mId} }), QString());
+        const Frame freedTree = newestTree(m, 2500);
+        QVERIFY(permsIn(freedTree, room) & SendMessages);
+        QCOMPARE(trySend(m, room, QStringLiteral("free")), QStringLiteral("OK"));
+        QVERIFY(rosterUntil(owner, [&] { return rosterEntryOf(owner, mId).value("timedOutUntil").toString().isEmpty(); }));
+        QVERIFY(auditPage(owner, { {"action", "member.timeout_end"} }, &f));
+        QVERIFY(!aboutTarget(f, mId).isEmpty());
+
+        QCOMPARE(batchError(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }), QString());
+        dropRoles(owner, { timer, admin });
+    }
+
+    void slowModeSpacesOutWrites() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        QString category;
+        const QString room = makeRoom(owner, QStringLiteral("slow-room"), &category);
+        QVERIFY(!room.isEmpty());
+
+        const auto slow = [&](QJsonValue seconds) {
+            return QJsonArray{ QJsonObject{ {"type", "set_slowmode"}, {"id", room}, {"seconds", seconds} } };
+        };
+        QCOMPARE(batchError(owner, slow(7)), QStringLiteral("INVALID_SLOW_MODE"));
+        QCOMPARE(batchError(owner, slow(QStringLiteral("5"))), QStringLiteral("INVALID_SLOW_MODE"));
+        QCOMPARE(batchError(owner, { QJsonObject{ {"type", "set_slowmode"}, {"id", room}, {"seconds", 5} },
+                                     QJsonObject{ {"type", "update_channel"}, {"id", room}, {"name", "renamed"} } }),
+                 QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(batchError(owner, { QJsonObject{ {"type", "set_slowmode"}, {"id", "999999999"}, {"seconds", 5} } }),
+                 QStringLiteral("FORBIDDEN"));
+        QCOMPARE(batchError(owner, slow(5)), QString());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("slow"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(login(m, mName, mPass, &f));
+        QCOMPARE(channelIn(f, room).value("slowSeconds").toInt(), 5);
+        m.collect(300); m.forget();
+
+        // Not a manager: no slow mode of their own to set.
+        QCOMPARE(batchError(m, slow(0)), QStringLiteral("FORBIDDEN"));
+
+        int wait = 0;
+        QCOMPARE(trySend(m, room, QStringLiteral("one")), QStringLiteral("OK"));
+        QCOMPARE(trySend(m, room, QStringLiteral("two"), &wait), QStringLiteral("SLOW_MODE"));
+        QVERIFY2(wait >= 1 && wait <= 5, qPrintable(QString::number(wait)));
+
+        // Whoever manages the channel is not slowed.
+        QCOMPARE(trySend(owner, room, QStringLiteral("owner one")), QStringLiteral("OK"));
+        QCOMPARE(trySend(owner, room, QStringLiteral("owner two")), QStringLiteral("OK"));
+
+        QTest::qWait(5200);
+        QCOMPARE(trySend(m, room, QStringLiteral("three")), QStringLiteral("OK"));
+
+        QVERIFY(auditPage(owner, { {"action", "channel.slowmode"} }, &f));
+        QVERIFY(!aboutTarget(f, room).isEmpty());
+
+        QCOMPARE(batchError(owner, slow(0)), QString());
+        ProtocolClient again;
+        QVERIFY(login(again, mName, mPass, &f));
+        QVERIFY(!channelIn(f, room).contains("slowSeconds"));
+        QCOMPARE(batchError(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }), QString());
+    }
+
+    void lockKeepsAChannelReadOnly() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        QString category, why;
+        const QString room = makeRoom(owner, QStringLiteral("lock-room"), &category);
+        QVERIFY(!room.isEmpty());
+        const QString staff = makeRole(owner, QStringLiteral("Lock Staff"), 0);
+        QVERIFY(!staff.isEmpty());
+
+        QString mName, mPass, mId, sName, sPass, sId;
+        QVERIFY(registerThrowaway(QStringLiteral("locked"), &mName, &mPass, &mId));
+        QVERIFY(registerThrowaway(QStringLiteral("lstaff"), &sName, &sPass, &sId));
+        QVERIFY2(changeRole(sId, QStringLiteral("Lock Staff"), true, &why), qPrintable(why));
+
+        const auto lock = [&](QJsonValue locked, QJsonValue minutes, QJsonArray exempt) {
+            QJsonObject op{ {"type", "set_lock"}, {"id", room}, {"exempt", exempt} };
+            if (!locked.isUndefined()) op["locked"] = locked;
+            if (!minutes.isUndefined()) op["minutes"] = minutes;
+            return QJsonArray{ op };
+        };
+        QCOMPARE(batchError(owner, lock(QJsonValue(), 0, {})), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(batchError(owner, lock(true, 24 * 60 + 1, {})), QStringLiteral("INVALID_DURATION"));
+        QCOMPARE(batchError(owner, lock(true, 0, { QString::number(kEveryoneRoleId) })), QStringLiteral("ROLE_NOT_FOUND"));
+        QJsonArray many;
+        for (int i = 0; i < 26; ++i) many.append(staff);
+        QCOMPARE(batchError(owner, lock(true, 0, many)), QStringLiteral("TOO_MANY_ROLES"));
+
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        QCOMPARE(batchError(m, lock(true, 0, {})), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(trySend(owner, room, QStringLiteral("before the lock")), QStringLiteral("OK"));
+
+        m.forget();
+        QCOMPARE(batchError(owner, lock(true, 0, { staff })), QString());
+
+        // Everyone sees the lock; the member keeps reading but not writing, the staff role writes on.
+        const Frame lockedTree = newestTree(m, 2500);
+        const QJsonObject shown = channelIn(lockedTree, room).value("lock").toObject();
+        QCOMPARE(shown.value("until").toString(), QStringLiteral("0"));
+        QVERIFY(shown.value("exempt").toArray().contains(staff));
+        QVERIFY(permsIn(lockedTree, room) & ViewChannel);
+        QVERIFY(!(permsIn(lockedTree, room) & SendMessages));
+        QCOMPARE(trySend(m, room, QStringLiteral("locked out")), QStringLiteral("CHANNEL_LOCKED"));
+
+        owner.forget();
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("react to me")}, {"channelId", room} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString ownerMessage = f.payload.value("message").toObject().value("id").toString();
+        m.forget();
+        m.send(MAGIC_REACTION_SET, { {"messageId", ownerMessage}, {"key", QStringLiteral("\U0001F44D")}, {"on", true} });
+        QVERIFY(m.await(MAGIC_REACTION_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_LOCKED"));
+
+        ProtocolClient s;
+        QVERIFY(login(s, sName, sPass, &f));
+        QVERIFY(permsIn(f, room) & SendMessages);
+        s.collect(300); s.forget();
+        QCOMPARE(trySend(s, room, QStringLiteral("staff writes")), QStringLiteral("OK"));
+
+        QVERIFY(auditPage(owner, { {"action", "channel.lock"} }, &f));
+        QVERIFY(!aboutTarget(f, room).isEmpty());
+
+        // Unlocked: everyone writes again.
+        QCOMPARE(batchError(owner, lock(false, QJsonValue(), {})), QString());
+        QTest::qWait(400);
+        QCOMPARE(trySend(m, room, QStringLiteral("unlocked")), QStringLiteral("OK"));
+        QVERIFY(auditPage(owner, { {"action", "channel.unlock"} }, &f));
+        QVERIFY(!aboutTarget(f, room).isEmpty());
+
+        QCOMPARE(batchError(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }), QString());
+        QCOMPARE(server_.query(QStringLiteral("SELECT COUNT(*) FROM channel_moderation WHERE channel_id = %1").arg(room), &why)
+                     .value(0).value(0).toInt(), 0);
+        dropRoles(owner, { staff });
+    }
+
+    void timeOutsAndLocksEndOnTheirOwn() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        QString category, why;
+        const QString room = makeRoom(owner, QStringLiteral("ending-room"), &category);
+        QVERIFY(!room.isEmpty());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("ending"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+
+        QCOMPARE(userAction(owner, { {"action", "timeout"}, {"userId", mId}, {"seconds", 60} }), QString());
+        QCOMPARE(batchError(owner, { QJsonObject{ {"type", "set_lock"}, {"id", room}, {"locked", true}, {"minutes", 1} } }), QString());
+        QCOMPARE(trySend(m, room, QStringLiteral("too soon")), QStringLiteral("TIMED_OUT"));
+
+        // Both end at their time with nobody touching them, and the member is told.
+        bool freed = false;
+        QElapsedTimer clock;
+        clock.start();
+        while (!freed && clock.elapsed() < 80'000) {
+            for (const Frame& fr : m.collect(1000))
+                if (fr.magic == MAGIC_CHANNEL_STRUCTURE && (permsIn(fr, room) & SendMessages) && !channelIn(fr, room).contains("lock"))
+                    freed = true;
+        }
+        QVERIFY2(freed, "the member was not sent a tree with the time-out and the lock over");
+        QCOMPARE(trySend(m, room, QStringLiteral("after")), QStringLiteral("OK"));
+        QVERIFY(rosterUntil(owner, [&] { return rosterEntryOf(owner, mId).value("timedOutUntil").toString().isEmpty(); }));
+        QCOMPARE(server_.query(QStringLiteral("SELECT COUNT(*) FROM member_timeouts WHERE user_id = %1").arg(mId), &why)
+                     .value(0).value(0).toInt(), 0);
+
+        QCOMPARE(batchError(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }), QString());
+    }
+
+    void invitePauseStopsRegistrationOnly() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        const auto pause = [&](ProtocolClient& c, const QJsonObject& body, Frame* answer) {
+            c.forget();
+            c.send(MAGIC_INVITE_PAUSE, body);
+            return c.await(MAGIC_INVITE_PAUSE_RESPONSE, answer);
+        };
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("nopause"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        QVERIFY(pause(m, { {"action", "pause"}, {"minutes", 15} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        m.send(MAGIC_INVITE_PAUSE_GET, QJsonObject{});
+        QVERIFY(m.await(MAGIC_INVITE_PAUSE_GET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        QVERIFY(pause(owner, { {"action", "pause"}, {"minutes", 24 * 60 + 1} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_DURATION"));
+        QVERIFY(pause(owner, { {"action", "pause"}, {"minutes", QStringLiteral("5")} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_DURATION"));
+        QVERIFY(pause(owner, { {"action", "stop"} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QVERIFY(pause(owner, { {"action", "resume"} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_PAUSED"));
+
+        owner.send(MAGIC_INVITE_CREATE, { {"hours", 1} });
+        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        const QString invite = f.payload.value("code").toString();
+        QVERIFY(!invite.isEmpty());
+
+        QVERIFY(pause(owner, { {"action", "pause"}, {"minutes", 0} }, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(f.payload.value("paused").toBool());
+        QVERIFY(f.payload.value("indefinite").toBool());
+        Frame changed;
+        QVERIFY2(owner.await(MAGIC_INVITE_PAUSE_CHANGED, &changed), "the pause was not sent to whoever sees the Invites page");
+        QVERIFY(changed.payload.value("paused").toBool());
+
+        // Refused before the invite is looked at: it is not spent.
+        const QString name = QStringLiteral("paused%1").arg(QDateTime::currentMSecsSinceEpoch());
+        const QString pass = sha256Hex(name + QStringLiteral(" password"));
+        {
+            ProtocolClient c;
+            QString error;
+            QVERIFY(c.open(server_.port(), &error));
+            c.send(MAGIC_REGISTER, registration(name, pass, invite));
+            QVERIFY(c.await(MAGIC_REGISTER_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVITES_PAUSED"));
+        }
+
+        owner.send(MAGIC_INVITE_PAUSE_GET, QJsonObject{});
+        QVERIFY(owner.await(MAGIC_INVITE_PAUSE_GET_RESPONSE, &f));
+        QVERIFY(f.payload.value("paused").toBool());
+
+        QVERIFY(pause(owner, { {"action", "resume"} }, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(!f.payload.value("paused").toBool());
+        {
+            ProtocolClient c;
+            QString error;
+            QVERIFY(c.open(server_.port(), &error));
+            c.send(MAGIC_REGISTER, registration(name, pass, invite));
+            QVERIFY(c.await(MAGIC_REGISTER_RESPONSE, &f));
+            QVERIFY2(f.status == 0, qPrintable(f.payload.value("error").toString()));
+        }
+
+        // One with an end says when.
+        QVERIFY(pause(owner, { {"action", "pause"}, {"minutes", 15} }, &f));
+        QVERIFY(f.payload.value("until").toString().toLongLong() > QDateTime::currentMSecsSinceEpoch() + 14 * 60 * 1000);
+        QVERIFY(pause(owner, { {"action", "resume"} }, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        QVERIFY(auditPage(owner, { {"action", "invite.pause"} }, &f));
+        QVERIFY(!f.payload.value("entries").toArray().isEmpty());
+        QVERIFY(auditPage(owner, { {"action", "invite.resume"} }, &f));
+        QVERIFY(!f.payload.value("entries").toArray().isEmpty());
+    }
 };
 
 QTEST_MAIN(TestProtocol)

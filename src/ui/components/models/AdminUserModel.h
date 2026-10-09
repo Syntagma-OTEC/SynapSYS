@@ -28,6 +28,7 @@ struct AdminUserEntry {
     QDateTime   createdAt;       ///< When it was created.
     bool        online = false;  ///< Whether it is currently connected.
     bool        banned = false;  ///< Whether it is banned or deactivated.
+    qint64      timedOutUntil = 0; ///< Until when it is timed out, in ms since the epoch; 0 when it is not.
 };
 
 /**
@@ -49,7 +50,8 @@ public:
         RankRole,                      ///< Its highest role's position, higher outranks lower.
         RoleColorRole,                 ///< Its highest coloured role's colour, invalid for none.
         RoleIdsRole,                   ///< The roles it holds, as a QVector<quint64>.
-        UsernameRole                   ///< Its username, which its picture is found by.
+        UsernameRole,                  ///< Its username, which its picture is found by.
+        TimedOutUntilRole              ///< Until when it is timed out, in ms since the epoch; 0 when it is not.
     };
 
     /**

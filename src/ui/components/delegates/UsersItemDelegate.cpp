@@ -2,8 +2,11 @@
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
 #include "src/utils/AvatarCache.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/ModerationGlyphs.h"
 
 #include <QApplication>
+#include <QDateTime>
 #include <QCryptographicHash>
 #include <QPainter>
 #include <QStyle>
@@ -54,7 +57,15 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const int textX = avatarRect.right() + 11;
     // right(), not width(): the row does not necessarily start at x = 0, and
     // subtracting an absolute x from a width collapses the rectangle when it does not.
-    const int textW = std::max(0, rect.right() - 8 - textX);
+    // A time-out in force: an amber clock at the right end, the text kept clear of it.
+    const bool timedOut = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();
+    const int clock = 14;
+    const int textW = std::max(0, rect.right() - 8 - textX - (timedOut ? clock + 6 : 0));
+    if (timedOut) {
+        const QColor amber = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-idle"));
+        painter->drawPixmap(rect.right() - 8 - clock, rect.top() + (rect.height() - clock) / 2,
+                            synapsys::ui::clockGlyph(clock, amber, host ? host->devicePixelRatioF() : qApp->devicePixelRatio()));
+    }
     const QString shown = index.data(UsersTreeModel::ShownNameRole).toString();
     const QString custom = index.data(UsersTreeModel::CustomStatusRole).toString();
 

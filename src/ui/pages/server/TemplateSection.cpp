@@ -860,7 +860,6 @@ void TemplateSection::refresh() {
     QStringList missing;
     for (const QString& key : facts.noCounterpart) {
         if (key == QLatin1String("manageServer")) missing << tr("label.templatePermManageServer");
-        else if (key == QLatin1String("timeout")) missing << tr("label.templatePermTimeout");
         else if (key == QLatin1String("nicknames")) missing << tr("label.templatePermNicknames");
         else if (key == QLatin1String("webhooks")) missing << tr("label.templatePermWebhooks");
         else if (key == QLatin1String("voice")) missing << tr("label.templatePermVoice");

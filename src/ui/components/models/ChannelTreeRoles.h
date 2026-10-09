@@ -15,6 +15,12 @@ const int PersistentIdRole = Qt::UserRole + 10;
 /** @brief A channel's kind, as the int of a synapsys::model::ChannelType; categories have none. */
 const int ChannelTypeRole = Qt::UserRole + 11;
 
+/** @brief Whether a channel has a slow mode, as the tree said. */
+const int ChannelSlowModeRole = Qt::UserRole + 12;
+
+/** @brief Whether a channel is locked now, as the tree said. */
+const int ChannelLockedRole = Qt::UserRole + 13;
+
 /**
  * @brief Whether a row of the channel tree is a thread.
  *

@@ -11,6 +11,8 @@
 #include <QFontDatabase>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QJsonObject>
+#include <QStyle>
 #include <QLabel>
 #include <QPushButton>
 #include <QSpinBox>
@@ -66,8 +68,62 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     intro->setWordWrap(true);
     v->addWidget(intro);
 
+    // Whether invites register accounts at all: a raid measure, for whoever may ban.
+    pauseCard_ = card(tr("label.invitePauseHeading"), this);
+    auto* pauseLayout = static_cast<QVBoxLayout*>(pauseCard_->layout());
+    pauseTitle_ = static_cast<QLabel*>(pauseLayout->itemAt(0)->widget());
+
+    pauseNote_ = new QLabel(pauseCard_);
+    pauseNote_->setObjectName("memberNote");
+    pauseNote_->setWordWrap(true);
+    pauseLayout->addWidget(pauseNote_);
+
+    pauseChoices_ = new QWidget(pauseCard_);
+    pauseChoices_->setObjectName("invitePauseChoices");
+    auto* pauseRow = new QHBoxLayout(pauseChoices_);
+    pauseRow->setContentsMargins(0, 0, 0, 0);
+    pauseRow->setSpacing(6);
+    pauseLengths_ = new QButtonGroup(this);
+    const QList<QPair<int, QString>> pauseLengths = {
+        {15, tr("button.pause15Minutes")}, {60, tr("button.pause1Hour")}, {360, tr("button.pause6Hours")},
+        {1440, tr("button.pause24Hours")}, {0, tr("button.pauseUntilResumed")},
+    };
+    for (const auto& [minutes, text] : pauseLengths) {
+        auto* chip = new QPushButton(text, pauseChoices_);
+        chip->setProperty("class", "chip");
+        chip->setCheckable(true);
+        chip->setCursor(Qt::PointingHandCursor);
+        pauseLengths_->addButton(chip, minutes);
+        pauseRow->addWidget(chip);
+    }
+    pauseLengths_->button(60)->setChecked(true);
+    pauseRow->addStretch(1);
+    pauseLayout->addWidget(pauseChoices_);
+
+    pause_ = new QPushButton(tr("button.pauseInvites"), pauseCard_);
+    pause_->setProperty("class", "destructive");
+    resume_ = new QPushButton(tr("button.resumeInvites"), pauseCard_);
+    resume_->setProperty("class", "secondary");
+    auto* pauseButtons = new QHBoxLayout;
+    pauseButtons->addWidget(pause_);
+    pauseButtons->addWidget(resume_);
+    pauseButtons->addStretch(1);
+    pauseLayout->addLayout(pauseButtons);
+
+    connect(pause_, &QPushButton::clicked, this, [this] {
+        pause_->setEnabled(false);
+        emit requestInvitePause(pauseLengths_->checkedId());
+    });
+    connect(resume_, &QPushButton::clicked, this, [this] {
+        resume_->setEnabled(false);
+        emit requestInviteResume();
+    });
+    v->addWidget(pauseCard_);
+    refreshPause();
+
     // How long it lasts, and the button that asks for it.
     auto* create = card(tr("label.inviteValidFor"), this);
+    createCard_ = create;
     auto* createLayout = static_cast<QVBoxLayout*>(create->layout());
 
     auto* chips = new QHBoxLayout;
@@ -166,6 +222,59 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     earlier_->setVisible(false);
     v->addWidget(earlier_);
     v->addStretch(1);
+}
+
+void InvitesSection::setPermissions(bool mayCreate, bool mayPause) {
+    createCard_->setVisible(mayCreate);
+    mayPause_ = mayPause;
+    refreshPause();
+}
+
+void InvitesSection::setPause(const QJsonObject& state) {
+    paused_ = state["paused"].toBool();
+    pausedIndefinitely_ = paused_ && state["indefinite"].toBool();
+    pausedUntil_ = paused_ ? state["until"].toString().toLongLong() : 0;
+    pause_->setEnabled(true);
+    resume_->setEnabled(true);
+    refreshPause();
+}
+
+void InvitesSection::onPauseFailed(const QString& error) {
+    pause_->setEnabled(true);
+    resume_->setEnabled(true);
+    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.invitePauseFailed.title"), error);
+}
+
+void InvitesSection::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    emit requestInvitePauseState();
+}
+
+void InvitesSection::refreshPause() {
+    // Paused, everyone who sees the page is told; not paused, only whoever may pause sees the card.
+    pauseCard_->setVisible(paused_ || mayPause_);
+    pauseChoices_->setVisible(!paused_ && mayPause_);
+    pause_->setVisible(!paused_ && mayPause_);
+    resume_->setVisible(paused_ && mayPause_);
+
+    if (paused_) {
+        const QDateTime until = QDateTime::fromMSecsSinceEpoch(pausedUntil_).toLocalTime();
+        pauseTitle_->setText(pausedIndefinitely_ ? tr("label.invitesPausedIndefinitely")
+            : tr("label.invitesPausedUntil").arg(DateTimeFormat::instance().formatDate(until.date()),
+                                                 DateTimeFormat::instance().formatTime(until.time())));
+        pauseNote_->setText(tr("label.invitesPausedNote"));
+    } else {
+        pauseTitle_->setText(tr("label.invitePauseHeading"));
+        pauseNote_->setText(tr("label.invitePauseNote"));
+    }
+
+    // Drawn in the warning colour while it holds.
+    const QString tone = paused_ ? QStringLiteral("paused") : QString();
+    if (pauseCard_->property("tone").toString() != tone) {
+        pauseCard_->setProperty("tone", tone);
+        pauseCard_->style()->unpolish(pauseCard_);
+        pauseCard_->style()->polish(pauseCard_);
+    }
 }
 
 int InvitesSection::hours() const {

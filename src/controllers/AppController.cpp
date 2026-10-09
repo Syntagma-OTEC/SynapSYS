@@ -242,6 +242,16 @@ void AppController::connectSignals() {
             socketManager, &SocketManager::sendRoleManage);
     connect(uiController, &UiController::requestInviteCreate,
             socketManager, &SocketManager::sendInviteCreate);
+    connect(uiController, &UiController::requestTimeout,
+            socketManager, &SocketManager::sendTimeout);
+    connect(uiController, &UiController::requestInvitePause, socketManager, [this](int minutes) {
+        socketManager->sendInvitePause(QJsonObject{ {"action", QStringLiteral("pause")}, {"minutes", minutes} });
+    });
+    connect(uiController, &UiController::requestInviteResume, socketManager, [this] {
+        socketManager->sendInvitePause(QJsonObject{ {"action", QStringLiteral("resume")} });
+    });
+    connect(uiController, &UiController::requestInvitePauseState,
+            socketManager, &SocketManager::sendInvitePauseGet);
     connect(uiController, &UiController::requestAuditLog,
             socketManager, &SocketManager::sendAuditLogRequest);
 

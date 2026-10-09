@@ -42,6 +42,7 @@ public:
         DisplayNameRole,                 ///< The name they chose to be shown by, empty for none.
         ShownNameRole,                   ///< What they are shown as: their display name, or their username without one.
         GroupNameRole,                   ///< On a group's row: its name, without the count its heading carries.
+        TimedOutUntilRole,               ///< Until when they are timed out, in ms since the epoch; 0 when they are not.
     };
 
     /** @brief How a user is shown in the tree. */

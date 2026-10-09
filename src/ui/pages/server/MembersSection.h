@@ -53,7 +53,18 @@ public:
          */
         void requestUserAction(const QString& action, const QString& userId, const QString& roleId);
 
+        /**
+         * @brief The user chose to time a member out.
+         * @param userId Who.
+         * @param seconds For how long.
+         * @param reason Why, for the audit log; empty for none.
+         */
+        void requestTimeout(const QString& userId, int seconds, const QString& reason);
+
 private:
+    /** @return How long is left, as the status line says it: minutes, hours or days, rounded up. */
+    static QString leftText(qint64 ms);
+
     /** @brief The accounts being listed. */
     AdminUserModel* model_;
 
@@ -102,6 +113,7 @@ private:
     QWidget*     dangerSection_ = nullptr;
 
     QPushButton *btnKick_ = nullptr, *btnBan_ = nullptr, *btnUnban_ = nullptr, *btnDelete_ = nullptr;
+    QPushButton *btnTimeout_ = nullptr, *btnEndTimeout_ = nullptr;
 
     /** @brief Rebuilds the member's role chips and the "+" after them. */
     void refreshRoles(const AdminUserEntry& e);

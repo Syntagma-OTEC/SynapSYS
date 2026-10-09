@@ -10,6 +10,7 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/model/ChannelType.h"
 #include "src/utils/NCCrypt.h"
@@ -23,6 +24,9 @@
 #include <QPersistentModelIndex>
 #include <QStandardItem>
 #include <QTimer>
+#include <QDateTime>
+
+#include "src/utils/DateTimeFormat.h"
 
 namespace synapsys::controller {
 
@@ -94,6 +98,19 @@ void ChannelController::connectSignals() {
     // A role change, or a new tree, changes what the open channel allows.
     connect(session_, &session::ClientSession::permissionsChanged,
             this, &ChannelController::applyChannelPermissions);
+
+    // Slow mode, a lock and a time-out count down where they are shown.
+    moderationTick_ = new QTimer(this);
+    moderationTick_->setInterval(1000);
+    connect(moderationTick_, &QTimer::timeout, this, &ChannelController::refreshModeration);
+
+    // The server refused one sent too soon, a race the composer's own count lost: its figure wins.
+    connect(messageController_, &MessageController::slowModeRefused, this, [this](int seconds) {
+        const quint64 open = session_->currentChannelId();
+        if (open == 0) return;
+        slowReadyAt_.insert(slowChannelOf(open), QDateTime::currentMSecsSinceEpoch() + qint64(seconds) * 1000);
+        refreshModeration();
+    });
     connect(session_, &session::ClientSession::rulesChanged,
             this, &ChannelController::applyChannelPermissions);
 
@@ -293,6 +310,7 @@ void ChannelController::applyChannelPermissions() {
 
     const quint64 channel = session_->currentChannelId();
     auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    refreshModeration();
     if (channel == 0) {
         delegate->setCanManageMessages(false);
         delegate->setCanManageItems(false);
@@ -304,11 +322,12 @@ void ChannelController::applyChannelPermissions() {
     const bool send = session_->canIn(channel, SendMessages);
     ui_->inputMessage->setEnabled(send);
 
-    // Held back by the rules: says so, and where they are.
+    // Held back by the rules: says so, and where they are. A time-out and a
+    // lock say why and until when; refreshModeration() keeps that current.
     if (!send && session_->mustAgreeToRules())
         ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
             .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
-    else
+    else if (send || (!session_->isTimedOut() && !session_->moderation(channel).lockActive(QDateTime::currentMSecsSinceEpoch())))
         ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
             send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
 
@@ -327,8 +346,120 @@ void ChannelController::applyChannelPermissions() {
     ui_->listMessages->viewport()->update();
 }
 
+namespace {
+    /** @return A length as the composer says it: seconds, minutes, hours or days, rounded up. */
+    QString lengthText(qint64 ms) {
+        const qint64 seconds = std::max<qint64>(1, (ms + 999) / 1000);
+        if (seconds < 60) return QCoreApplication::translate("ChannelController", "label.lengthSeconds").arg(seconds);
+        if (seconds < 3600) return QCoreApplication::translate("ChannelController", "label.lengthMinutes").arg((seconds + 59) / 60);
+        if (seconds < 2 * 86400) return QCoreApplication::translate("ChannelController", "label.lengthHours").arg((seconds + 3599) / 3600);
+        return QCoreApplication::translate("ChannelController", "label.lengthDays").arg((seconds + 86399) / 86400);
+    }
+
+    /** @return A moment as the reader writes it: the time today, else the date and the time. */
+    QString momentText(qint64 ms) {
+        const QDateTime at = QDateTime::fromMSecsSinceEpoch(ms).toLocalTime();
+        const QString time = DateTimeFormat::instance().formatTime(at.time());
+        if (at.date() == QDate::currentDate()) return time;
+        return QStringLiteral("%1 %2").arg(DateTimeFormat::instance().formatDate(at.date()), time);
+    }
+}
+
+quint64 ChannelController::slowChannelOf(quint64 channelId) const {
+    const quint64 parent = session_->threadParent(channelId);
+    return parent != 0 ? parent : channelId;
+}
+
+int ChannelController::slowModeWait(quint64 channelId) const {
+    using namespace model;
+    if (channelId == 0) return 0;
+    if (session_->moderation(channelId).slowSeconds == 0) return 0;
+    if (session_->canIn(channelId, ManageMessages) || session_->canIn(channelId, ManageChannels)) return 0;
+
+    const qint64 left = slowReadyAt_.value(slowChannelOf(channelId)) - QDateTime::currentMSecsSinceEpoch();
+    return left > 0 ? static_cast<int>((left + 999) / 1000) : 0;
+}
+
+void ChannelController::noteSent(quint64 channelId) {
+    using namespace model;
+    const int slow = session_->moderation(channelId).slowSeconds;
+    if (slow == 0 || session_->canIn(channelId, ManageMessages) || session_->canIn(channelId, ManageChannels)) return;
+
+    slowReadyAt_.insert(slowChannelOf(channelId), QDateTime::currentMSecsSinceEpoch() + qint64(slow) * 1000);
+    refreshModeration();
+}
+
+void ChannelController::refreshModeration() {
+    using namespace model;
+    ChannelBar* bar = uiController_->chatPage()->channelBar();
+    const quint64 channel = session_->currentDmPeerId().isEmpty() ? session_->currentChannelId() : 0;
+    if (channel == 0) {
+        uiController_->chatPage()->clearComposerNotice();
+        moderationTick_->stop();
+        return;
+    }
+
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const session::ClientSession::ChannelModeration m = session_->moderation(channel);
+    const bool send = session_->canIn(channel, SendMessages);
+    bool ticking = false;
+
+    // Slow mode, with this account's wait while it lasts.
+    QString slow;
+    if (m.slowSeconds > 0) {
+        slow = QCoreApplication::translate("ChannelController", "label.slowModeChip").arg(lengthText(qint64(m.slowSeconds) * 1000));
+        if (const int wait = slowModeWait(channel); wait > 0 && send) {
+            slow += QStringLiteral(" · ") + QCoreApplication::translate("ChannelController", "label.slowModeWait")
+                                                .arg(lengthText(qint64(wait) * 1000));
+            ticking = true;
+        }
+    }
+
+    // A lock, and whether it leaves this account writing.
+    QString lock;
+    const bool locked = m.lockActive(now);
+    if (locked) {
+        lock = m.lockUntilMs == 0 ? QCoreApplication::translate("ChannelController", "label.lockedChip")
+                                  : QCoreApplication::translate("ChannelController", "label.lockedUntilChip").arg(momentText(m.lockUntilMs));
+        if (send) lock += QStringLiteral(" · ") + QCoreApplication::translate("ChannelController", "label.lockYouCanPost");
+        ticking = ticking || m.lockUntilMs != 0;
+    }
+    bar->setModeration(slow, lock, locked && !send);
+
+    // Why the composer is closed, in its place: a time-out first, then the lock.
+    ChatPage* page = uiController_->chatPage();
+    if (!send && !session_->mustAgreeToRules() && session_->timedOutUntil()) {
+        const qint64 until = session_->timedOutUntil();
+        page->setComposerNotice(ui::ModerationTone::TimedOut, QCoreApplication::translate("ChannelController", "notice.timedOut")
+            .arg(momentText(until), lengthText(until - now)));
+        ticking = true;
+    } else if (!send && !session_->mustAgreeToRules() && locked) {
+        QString who = uiController_->getMessageModel()->nameForUserId(m.lockedBy);
+        if (who.isEmpty()) who = QCoreApplication::translate("ChannelController", "label.aModerator");
+
+        QStringList open;
+        for (quint64 role : m.exempt)
+            if (const auto def = session_->role(role)) open << def->name;
+
+        QStringList text;
+        text << (m.lockUntilMs == 0
+            ? QCoreApplication::translate("ChannelController", "notice.lockedOpenEnded").arg(who)
+            : QCoreApplication::translate("ChannelController", "notice.lockedUntil").arg(who, momentText(m.lockUntilMs)));
+        if (!open.isEmpty())
+            text << QCoreApplication::translate("ChannelController", "notice.lockedOpenTo").arg(open.join(QStringLiteral(", ")));
+        text << QCoreApplication::translate("ChannelController", "notice.lockedRead");
+        page->setComposerNotice(ui::ModerationTone::Locked, text.join(QLatin1Char(' ')));
+    } else {
+        page->clearComposerNotice();
+    }
+
+    if (ticking && !moderationTick_->isActive()) moderationTick_->start();
+    else if (!ticking) moderationTick_->stop();
+}
+
 void ChannelController::resetToNoChannelState() {
     uiController_->chatPage()->channelBar()->clear();
+    uiController_->chatPage()->clearComposerNotice();
     uiController_->chatPage()->showMessages();
     emit composerResetRequested();
     emit typingResetRequested();

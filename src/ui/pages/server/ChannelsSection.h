@@ -38,6 +38,7 @@
 namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
 class ChannelPermissionsPane;
+class ChannelModerationEditor;
 class QLabel;
 class QPushButton;
 class QToolButton;
@@ -210,6 +211,9 @@ private:
     QLabel* overviewType_ = nullptr;
     ChannelPermissionsPane* permissionsPane_ = nullptr;
 
+    /** @brief The Overview's slow mode and lock, saved on their own; see moderationSaving_. */
+    ChannelModerationEditor* moderation_ = nullptr;
+
     /** @brief The roles and members to add, opened from the Permissions tab. */
     SubjectPicker* picker_ = nullptr;
 
@@ -238,6 +242,9 @@ private:
 
     /** @brief True from a save until the server answers it. */
     bool saving_ = false;
+
+    /** @brief True while the Overview's slow mode and lock are on their way: the answer is theirs, not the tree's. */
+    bool moderationSaving_ = false;
 
     /** @brief True once something was moved, so the order goes with the next save. */
     bool layoutChanged_ = false;

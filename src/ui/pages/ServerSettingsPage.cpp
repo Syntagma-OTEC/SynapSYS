@@ -41,6 +41,10 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     connect(roles_, &RolesSection::requestRoleManage, this, &ServerSettingsPage::requestRoleManage);
     connect(members_, &MembersSection::requestUserAction, this, &ServerSettingsPage::requestUserAction);
     connect(invites_, &InvitesSection::requestInvite, this, &ServerSettingsPage::requestInvite);
+    connect(members_, &MembersSection::requestTimeout, this, &ServerSettingsPage::requestTimeout);
+    connect(invites_, &InvitesSection::requestInvitePause, this, &ServerSettingsPage::requestInvitePause);
+    connect(invites_, &InvitesSection::requestInviteResume, this, &ServerSettingsPage::requestInviteResume);
+    connect(invites_, &InvitesSection::requestInvitePauseState, this, &ServerSettingsPage::requestInvitePauseState);
     connect(auditLog_, &AuditLogSection::requestAuditLog, this, &ServerSettingsPage::requestAuditLog);
     connect(limits_, &LimitsSection::requestSettings, this, &ServerSettingsPage::requestSettings);
     connect(limits_, &LimitsSection::requestSettingUpdate, this, &ServerSettingsPage::requestSettingUpdate);
@@ -58,7 +62,9 @@ bool ServerSettingsPage::updatePermissions() {
     setSectionVisible(channelsSection_, in && (session_->can(ManageChannels) || session_->can(ManagePermissions)));
     setSectionVisible(rolesSection_, in && session_->can(ManageRoles));
     setSectionVisible(membersSection_, in && session_->mayOpenMembersPage());
-    setSectionVisible(invitesSection_, in && session_->can(CreateInvites));
+    // Minting invites, or pausing them against a raid.
+    setSectionVisible(invitesSection_, in && (session_->can(CreateInvites) || session_->can(BanMembers)));
+    if (in) invites_->setPermissions(session_->can(CreateInvites), session_->can(BanMembers));
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
     setSectionVisible(expressionsSection_, in && session_->can(ManageExpressions));
     setSectionVisible(limitsSection_, in && session_->can(Administrator));

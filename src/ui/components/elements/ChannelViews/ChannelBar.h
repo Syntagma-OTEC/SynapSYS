@@ -20,6 +20,8 @@ class QLabel;
 class QPushButton;
 class QSpacerItem;
 
+namespace synapsys::ui { class ModerationChip; }
+
 /**
  * @class ChannelBar
  * @brief Says which channel or conversation the middle of the chat shows.
@@ -80,6 +82,19 @@ public:
     /** @brief Says something about the open channel after its name and a line, muted, as "When are you free? · asked by misato"; empty for none. */
     void setNote(const QString& note);
 
+    /**
+     * @brief Shows a channel's slow mode and lock as chips before the buttons.
+     *
+     * Kept across setChannel(), which the tree reloads call: the channel's
+     * own controller sets them for whatever channel is open. A conversation
+     * or nothing shown clears them.
+     *
+     * @param slow The slow mode chip's text, empty for none.
+     * @param lock The lock chip's text, empty for none.
+     * @param lockedOut Whether the lock keeps this account from writing, which draws that chip in the warning colour.
+     */
+    void setModeration(const QString& slow, const QString& lock, bool lockedOut);
+
 signals:
     /** @brief The channel's name before a trail was clicked: back to the channel. */
     void backRequested();
@@ -118,6 +133,9 @@ private:
     QStringList tabNames_;
     QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;
+    QWidget* chips_ = nullptr;      ///< The slow mode and lock chips; see setModeration().
+    synapsys::ui::ModerationChip* slowChip_ = nullptr;
+    synapsys::ui::ModerationChip* lockChip_ = nullptr;
 
     /** @brief The navigator, after the name and a line, and the room the name takes before it. */
     QWidget* navigator_ = nullptr;

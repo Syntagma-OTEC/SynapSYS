@@ -14,6 +14,8 @@
 #include <QWidget>
 
 class QButtonGroup;
+class QFrame;
+class QJsonObject;
 class QLabel;
 class QPushButton;
 class QSpinBox;
@@ -49,12 +51,37 @@ public:
     /** @return How long the next code should last, in hours. */
     int hours() const;
 
+    /**
+     * @brief What the viewer may do here, as the server checks it.
+     * @param mayCreate Create Invites: the card that mints them.
+     * @param mayPause Ban Members: pausing and resuming invites.
+     */
+    void setPermissions(bool mayCreate, bool mayPause);
+
+    /** @brief Shows whether invites are paused, as the server said: {paused, until, indefinite, by}. */
+    void setPause(const QJsonObject& state);
+
+    /** @brief A pause or resume was refused. */
+    void onPauseFailed(const QString& error);
+
 signals:
     /**
      * @brief The user asked for a code.
      * @param hours How long it should be redeemable for.
      */
     void requestInvite(int hours);
+
+    /** @brief Pause invites, for minutes; 0 until someone resumes them. */
+    void requestInvitePause(int minutes);
+
+    /** @brief Resume invites now. */
+    void requestInviteResume();
+
+    /** @brief Ask whether invites are paused; sent whenever the page is shown. */
+    void requestInvitePauseState();
+
+protected:
+    void showEvent(QShowEvent* event) override;
 
 private:
     /**
@@ -70,6 +97,22 @@ private:
      * @param expires When it stops working, as shown.
      */
     void addEarlier(const QString& code, const QString& expires);
+
+    /** @brief Shows the pause card for what is set and who is looking. */
+    void refreshPause();
+
+    QFrame* createCard_ = nullptr;      ///< Minting invites; Create Invites only.
+    QFrame* pauseCard_ = nullptr;       ///< Pausing them, or that they are paused.
+    QLabel* pauseTitle_ = nullptr;
+    QLabel* pauseNote_ = nullptr;
+    QWidget* pauseChoices_ = nullptr;   ///< The lengths and the Pause button, while not paused.
+    QButtonGroup* pauseLengths_ = nullptr;
+    QPushButton* pause_ = nullptr;
+    QPushButton* resume_ = nullptr;
+    bool mayPause_ = false;
+    bool paused_ = false;
+    bool pausedIndefinitely_ = false;
+    qint64 pausedUntil_ = 0;
 
     /** @brief The lengths to choose from, one checked at a time. */
     QButtonGroup* lengths_ = nullptr;

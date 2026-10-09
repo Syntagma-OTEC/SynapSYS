@@ -1,5 +1,7 @@
 #include "ClientSession.h"
 
+#include <QDateTime>
+
 #include <sodium.h>
 
 namespace synapsys::session {
@@ -49,7 +51,19 @@ std::optional<model::RoleDef> ClientSession::role(quint64 id) const {
 }
 
 quint64 ClientSession::serverPermissions() const {
-    return model::serverPermissions(roles_, user_.roles(), isOwner());
+    // As the server decides them: a time-out leaves reading only. The tree's
+    // channel permissions already come that way.
+    return model::restricted(model::serverPermissions(roles_, user_.roles(), isOwner()), isOwner(), isTimedOut(), false);
+}
+
+qint64 ClientSession::timedOutUntil() const {
+    return timedOutUntil_ > QDateTime::currentMSecsSinceEpoch() ? timedOutUntil_ : 0;
+}
+
+void ClientSession::setTimedOutUntil(qint64 untilMs) {
+    if (timedOutUntil_ == untilMs) return;
+    timedOutUntil_ = untilMs;
+    emit permissionsChanged();
 }
 
 void ClientSession::setChannelPermissions(const QHash<quint64, quint64>& permissions,

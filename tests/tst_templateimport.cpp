@@ -437,7 +437,8 @@ private slots:
                  quint64(KickMembers | BanMembers | ManageChannels | ViewAuditLog | ManageExpressions));
         QCOMPARE(templates::serverPermissions(kRoles, true), quint64(ManageRoles | ManagePermissions));
         QCOMPARE(templates::serverPermissions(kInvite, true), quint64(CreateInvites));
-        QCOMPARE(templates::serverPermissions(kServer | kTimeout | kConnect | kHistory, true), quint64(0));
+        QCOMPARE(templates::serverPermissions(kTimeout, true), quint64(TimeoutMembers));
+        QCOMPARE(templates::serverPermissions(kServer | kConnect | kHistory, true), quint64(0));
 
         QCOMPARE(templates::channelPermissions(kView | kSend | kAttach | kMention, true),
                  quint64(ViewChannel | SendMessages | AttachFiles | MentionEveryone));

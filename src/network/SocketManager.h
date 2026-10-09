@@ -284,6 +284,20 @@ namespace synapsys::network {
         void sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId = {});
 
         /**
+         * @brief Times a member out.
+         * @param userId Who.
+         * @param seconds For how long; the server takes a minute to 28 days.
+         * @param reason Why, for the audit log; left out when empty.
+         */
+        void sendTimeout(const QString& userId, int seconds, const QString& reason);
+
+        /** @brief Pauses or resumes invites: {action: pause, minutes} or {action: resume}. */
+        void sendInvitePause(const QJsonObject& body);
+
+        /** @brief Asks whether invites are paused. */
+        void sendInvitePauseGet();
+
+        /**
          * @brief Sends a role change: create, update, delete or reorder.
          * @param body The request as the server reads it: action plus the fields it takes.
          */

@@ -256,6 +256,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     // A conversation is not a channel, and has no welcome.
     ui_->listMessages->setChannelName(QString());
     uiController_->chatPage()->channelBar()->setConversation(shownNameForUserId(peerUserId));
+    uiController_->chatPage()->clearComposerNotice();
     uiController_->chatPage()->showMessages();
 
     ui_->channelTree->clearSelection();

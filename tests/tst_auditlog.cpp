@@ -132,8 +132,8 @@ private slots:
         QCOMPARE(AuditLogSection::summary(unseen), QString("alice deleted a message by someone"));
 
         // Something this version has not heard of is still shown, not dropped.
-        QCOMPARE(AuditLogSection::summary(entry("member.timeout", person("alice"))),
-                 QString("alice did something this version does not know yet (member.timeout)"));
+        QCOMPARE(AuditLogSection::summary(entry("member.nickname", person("alice"))),
+                 QString("alice did something this version does not know yet (member.nickname)"));
     }
 
     void aRecoveryIsShownWithHowItWasDone() {

@@ -97,6 +97,18 @@ signals:
     /** @brief See InvitesSection::requestInvite(). */
     void requestInvite(int hours);
 
+    /** @brief See MembersSection::requestTimeout(). */
+    void requestTimeout(const QString& userId, int seconds, const QString& reason);
+
+    /** @brief See InvitesSection::requestInvitePause(). */
+    void requestInvitePause(int minutes);
+
+    /** @brief See InvitesSection::requestInviteResume(). */
+    void requestInviteResume();
+
+    /** @brief See InvitesSection::requestInvitePauseState(). */
+    void requestInvitePauseState();
+
     /** @brief See AuditLogSection::requestAuditLog(). */
     void requestAuditLog(const QJsonObject& query);
 

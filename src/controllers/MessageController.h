@@ -256,6 +256,18 @@ namespace synapsys::controller {
         void inviteCreateFailed(const QString& error);
 
         /**
+         * @brief Whether invites are paused, as the server last said: asked, changed or told.
+         * @param state {paused, until, indefinite, by}.
+         */
+        void invitePauseReceived(const QJsonObject& state);
+
+        /**
+         * @brief A pause or a resume was refused.
+         * @param error The translated reason.
+         */
+        void invitePauseFailed(const QString& error);
+
+        /**
          * @brief A page of the audit log, or a refusal, arrived.
          * @param response {ref, entries, hasMore} or {ref, error}, as sent.
          */
@@ -725,6 +737,12 @@ namespace synapsys::controller {
          * @param reasonCode Why: a kick, a ban, or a deleted account.
          */
         void forcedDisconnectReceived(const QString& reasonCode);
+
+        /**
+         * @brief A message was refused under the channel's slow mode.
+         * @param seconds How long the server says to wait.
+         */
+        void slowModeRefused(int seconds);
 
         /**
          * @brief Another user started or stopped typing.

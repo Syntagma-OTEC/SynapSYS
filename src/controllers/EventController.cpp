@@ -100,6 +100,10 @@ void EventController::connectSignals() {
             uiController, &UiController::onInviteCreated);
     connect(messageController, &MessageController::inviteCreateFailed,
             uiController, &UiController::onInviteCreateFailed);
+    connect(messageController, &MessageController::invitePauseReceived,
+            uiController, &UiController::onInvitePauseReceived);
+    connect(messageController, &MessageController::invitePauseFailed,
+            uiController, &UiController::onInvitePauseFailed);
     connect(messageController, &MessageController::auditLogReceived,
             uiController, &UiController::onAuditLogReceived);
     connect(messageController, &MessageController::imagesStored,
@@ -324,6 +328,9 @@ void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
             const QJsonObject entry = v.toObject();
             if (entry["userId"].toString().toLongLong() != ownUserId) continue;
 
+            // Our own time-out, for what the client offers and the notice in the composer.
+            session_->setTimedOutUntil(entry["timedOutUntil"].toString().toLongLong());
+
             QVector<quint64> held;
             for (const QJsonValue& r : entry["roles"].toArray()) {
                 const quint64 id = r.toString().toULongLong();
@@ -417,6 +424,8 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
             auto* chItem = new QStandardItem(nameOf(chObj));
             chItem->setData(chObj["id"].toString(), PersistentIdRole);
             chItem->setData(static_cast<int>(model::storedChannelType(chObj["type"].toString())), ChannelTypeRole);
+            chItem->setData(chObj.contains("slowSeconds"), ChannelSlowModeRole);
+            chItem->setData(!chObj["lock"].toObject().isEmpty(), ChannelLockedRole);
             catItem->appendRow(chItem);
         }
 
@@ -431,6 +440,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     QHash<QString, QVector<model::Overwrite>> overwrites;
     QSet<quint64> ownSets;
     QHash<quint64, quint64> categories;
+    QHash<quint64, session::ClientSession::ChannelModeration> moderation;
 
     auto readOverwrites = [](const QJsonArray& arr) {
         QVector<model::Overwrite> out;
@@ -455,11 +465,25 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
             // Only managers are told; a channel not said to hold its own follows its category.
             if (ch.contains("synced") && !ch["synced"].toBool()) ownSets.insert(chId);
+
+            // Slow mode and a lock, told to everyone who sees the channel; the lock only while it holds.
+            const QJsonObject lock = ch["lock"].toObject();
+            if (ch.contains("slowSeconds") || !lock.isEmpty()) {
+                session::ClientSession::ChannelModeration m;
+                m.slowSeconds = model::isSlowModeChoice(ch["slowSeconds"].toInt()) ? ch["slowSeconds"].toInt() : 0;
+                m.locked = !lock.isEmpty();
+                m.lockUntilMs = std::max<qint64>(0, lock["until"].toString().toLongLong());
+                m.lockedBy = lock["by"].toString().toULongLong();
+                for (const QJsonValue& r : lock["exempt"].toArray())
+                    if (const quint64 role = r.toString().toULongLong()) m.exempt.append(role);
+                moderation.insert(chId, m);
+            }
         }
     }
 
     uiController->getMessageModel()->setChannelNames(channelNames);
     session_->setChannelTypes(types);
+    session_->setModeration(moderation);
     session_->setChannelPermissions(permissions, overwrites, ownSets, categories);
 
     // A channel deleted while open is left unselected here; ChannelController

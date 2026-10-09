@@ -126,6 +126,7 @@ void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
     item->setData(u["customStatus"].toString(), CustomStatusRole);
     item->setData(u["bannerHash"].toString(), BannerHashRole);
     item->setData(QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate), CreatedAtRole);
+    item->setData(u["timedOutUntil"].toString().toLongLong(), TimedOutUntilRole);
 
     // Roles group only who is there to see; everyone else is simply offline.
     (isPresent(status) ? groupFor(held) : offline_)->appendRow(item);

@@ -370,13 +370,18 @@ MemberCard* UiController::memberCard() {
             emit requestUserManagementAction(QStringLiteral("add_role"), QString::number(userId), QString::number(roleId));
         });
         connect(memberCard_, &MemberCard::roleRemoveRequested, this, &UiController::removeRoleFromCard);
+        connect(memberCard_, &MemberCard::endTimeoutRequested, this, [this](quint64 userId) {
+            emit requestUserManagementAction(QStringLiteral("end_timeout"), QString::number(userId), QString());
+        });
 
         // The card follows the member's roles while it is open: what was just
         // given or taken shows as soon as the server says so.
         connect(usersTreeModel, &UsersTreeModel::treeRebuilt, memberCard_, [this] {
             if (!memberCard_->isVisible()) return;
             const QModelIndex row = usersTreeModel->indexOfUser(memberCard_->userId());
-            if (row.isValid()) memberCard_->setRoles(row.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>());
+            if (!row.isValid()) return;
+            memberCard_->setRoles(row.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>());
+            memberCard_->setTimedOutUntil(row.data(UsersTreeModel::TimedOutUntilRole).toLongLong());
         });
     }
 
@@ -463,6 +468,10 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestRoleManage, this, &UiController::requestRoleManage);
     connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
     connect(page, &ServerSettingsPage::requestInvite, this, &UiController::requestInviteCreate);
+    connect(page, &ServerSettingsPage::requestTimeout, this, &UiController::requestTimeout);
+    connect(page, &ServerSettingsPage::requestInvitePause, this, &UiController::requestInvitePause);
+    connect(page, &ServerSettingsPage::requestInviteResume, this, &UiController::requestInviteResume);
+    connect(page, &ServerSettingsPage::requestInvitePauseState, this, &UiController::requestInvitePauseState);
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
@@ -544,6 +553,14 @@ void UiController::onInviteCreated(const QString& code, const QString& expiresAt
     if (serverSettings_) serverSettings_->invites()->onInviteCreated(code, expiresAt);
 }
 
+void UiController::onInvitePauseReceived(const QJsonObject& state) {
+    if (serverSettings_) serverSettings_->invites()->setPause(state);
+}
+
+void UiController::onInvitePauseFailed(const QString& error) {
+    if (serverSettings_) serverSettings_->invites()->onPauseFailed(error);
+}
+
 void UiController::onInviteCreateFailed(const QString& error) {
     if (serverSettings_) serverSettings_->invites()->onInviteFailed(error);
 }
@@ -609,6 +626,7 @@ MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
     info.customStatus = index.data(UsersTreeModel::CustomStatusRole).toString();
     info.roles        = index.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>();
     info.createdAt    = index.data(UsersTreeModel::CreatedAtRole).toDateTime();
+    info.timedOutUntil = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong();
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     info.mark   = UsersTreeModel::markFor(status);
     info.banned = status == UsersTreeModel::UserStatus::Banned;

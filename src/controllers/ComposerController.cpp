@@ -594,6 +594,10 @@ void ComposerController::sendMessage() {
 
     if (typed.isEmpty() && attachments_->isEmpty()) return;
 
+    // Under a slow mode the text waits in the composer until the turn comes;
+    // the countdown is in the channel bar.
+    if (dmPeer().isEmpty() && channelController_->slowModeWait(channelId()) > 0) return;
+
     // Held back while images are still uploading, and sent the moment the
     // last one is in; a failed one has to be taken off or it would go missing.
     sendWhenReady_ = false;
@@ -660,6 +664,7 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
         Message(session_->user().username(), content, QString::number(channelId())),
         ids
     );
+    channelController_->noteSent(channelId());
 
     images->commitSent(false, true);
     if (previewImage) previewImage->commitSent(false, true);
@@ -709,7 +714,9 @@ void ComposerController::sendSticker(quint64 id) {
     }
 
     if (channelId() == 0 || !channelController_->canEncryptFor(QString::number(channelId()))) return;
+    if (channelController_->slowModeWait(channelId()) > 0) return;
     socketManager_->sendMessage(Message(session_->user().username(), content, QString::number(channelId())), {});
+    channelController_->noteSent(channelId());
 }
 
 void ComposerController::sendQueuedGifs() {

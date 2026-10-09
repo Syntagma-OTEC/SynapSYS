@@ -22,6 +22,7 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
     });
     connect(view_, &MemberCardView::presenceChosen, this, &MemberCard::presenceChosen);
     connect(view_, &MemberCardView::roleAddRequested, this, &MemberCard::roleAddRequested);
+    connect(view_, &MemberCardView::endTimeoutRequested, this, &MemberCard::endTimeoutRequested);
     connect(view_, &MemberCardView::roleRemoveRequested, this, &MemberCard::roleRemoveRequested);
     connect(view_, &MemberCardView::editProfileRequested, this, [this] {
         emit editProfileRequested();

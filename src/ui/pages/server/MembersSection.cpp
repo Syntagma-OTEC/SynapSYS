@@ -7,7 +7,9 @@
 #include "src/ui/components/elements/MemberCard/RolePicker.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/models/FilterProxyModel.h"
+#include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/server/TimeoutDialog.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
@@ -16,6 +18,7 @@
 #include <algorithm>
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -306,10 +309,14 @@ QWidget* MembersSection::buildDetailPane() {
     modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), modSection_));
 
     auto* modButtons = new QHBoxLayout;
+    btnTimeout_ = actionButton(tr("dialog.manageUsers.timeout.button"), modSection_);
+    btnEndTimeout_ = actionButton(tr("dialog.manageUsers.endTimeout.button"), modSection_);
     btnKick_  = actionButton(tr("dialog.manageUsers.kick.button"), modSection_);
     btnBan_   = actionButton(tr("dialog.manageUsers.ban.button"), modSection_);
     btnUnban_ = actionButton(tr("dialog.manageUsers.unban.button"), modSection_);
 
+    modButtons->addWidget(btnTimeout_);
+    modButtons->addWidget(btnEndTimeout_);
     modButtons->addWidget(btnKick_);
     modButtons->addWidget(btnBan_);
     modButtons->addWidget(btnUnban_);
@@ -334,6 +341,19 @@ QWidget* MembersSection::buildDetailPane() {
 
     detailPages_->addWidget(page);
 
+    connect(btnTimeout_, &QPushButton::clicked, this, [this] {
+        const AdminUserEntry* e = selectedEntry();
+        if (!e) return;
+
+        // Held by id: the roster can change while the dialog is up.
+        const qint64 target = e->userId;
+        auto* dialog = new TimeoutDialog(e->displayName.isEmpty() ? e->username : e->displayName);
+        connect(dialog, &QDialog::accepted, this, [this, dialog, target] {
+            if (selectedUserId_ == target) emit requestTimeout(QString::number(target), dialog->seconds(), dialog->reason());
+        });
+        synapsys::ui::Overlay::open(dialog, this);
+    });
+    connect(btnEndTimeout_, &QPushButton::clicked, this, [this] { act(QStringLiteral("end_timeout")); });
     connect(btnKick_,    &QPushButton::clicked, this, [this] { act(QStringLiteral("kick")); });
     connect(btnBan_,     &QPushButton::clicked, this, [this] { act(QStringLiteral("ban")); });
     connect(btnUnban_,   &QPushButton::clicked, this, [this] { act(QStringLiteral("unban")); });
@@ -416,6 +436,13 @@ const AdminUserEntry* MembersSection::selectedEntry() const {
     for (int row = 0; row < model_->rowCount(); ++row)
         if (const AdminUserEntry* e = model_->entryAt(row); e && e->userId == selectedUserId_) return e;
     return nullptr;
+}
+
+QString MembersSection::leftText(qint64 ms) {
+    const qint64 minutes = std::max<qint64>(1, (ms + 59999) / 60000);
+    if (minutes < 60) return tr("label.leftMinutes").arg(minutes);
+    if (minutes < 48 * 60) return tr("label.leftHours").arg((minutes + 59) / 60);
+    return tr("label.leftDays").arg((minutes + 1439) / 1440);
 }
 
 void MembersSection::offer(QPushButton* button, bool allowed, const QString& reason) {
@@ -576,6 +603,11 @@ void MembersSection::refreshDetail() {
     joined_->setVisible(e->createdAt.isValid());
     status_->setText(e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline"));
 
+    // A time-out in force, and how long it has left.
+    const qint64 timeoutLeft = e->timedOutUntil - QDateTime::currentMSecsSinceEpoch();
+    const bool timedOut = !e->banned && timeoutLeft > 0;
+    if (timedOut) status_->setText(status_->text() + QStringLiteral(" · ") + tr("label.statusTimedOut").arg(leftText(timeoutLeft)));
+
     userId_->setText(QString::number(e->userId));
     accountRow_->setVisible(session_->can(ViewAccountIds) && !e->accountId.isEmpty());
     accountId_->setText(e->accountId);
@@ -590,8 +622,16 @@ void MembersSection::refreshDetail() {
     roleSection_->setVisible(session_->can(ManageRoles));
     refreshRoles(*e);
 
-    const bool mayKick = session_->can(KickMembers), mayBan = session_->can(BanMembers);
-    modSection_->setVisible(mayKick || mayBan);
+    const bool mayKick = session_->can(KickMembers), mayBan = session_->can(BanMembers), mayTimeout = session_->can(TimeoutMembers);
+    modSection_->setVisible(mayKick || mayBan || mayTimeout);
+
+    // Nobody times out the owner or an administrator: the server refuses it too.
+    const bool admin = e->roles.contains(kOwnerRoleId)
+                    || hasPermission(serverPermissions(session_->roles(), e->roles, false), Administrator);
+    btnTimeout_->setVisible(mayTimeout && !timedOut && !e->banned);
+    btnEndTimeout_->setVisible(mayTimeout && timedOut);
+    offer(btnTimeout_, inReach && !admin, admin && inReach ? tr("reason.adminNoTimeout") : why);
+    offer(btnEndTimeout_, inReach, why);
     btnKick_->setVisible(mayKick);
     btnBan_->setVisible(mayBan && !e->banned);
     btnUnban_->setVisible(mayBan && e->banned);

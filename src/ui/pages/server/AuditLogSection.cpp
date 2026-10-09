@@ -413,6 +413,20 @@ void AuditLogSection::changeEvent(QEvent* event) {
     QWidget::changeEvent(event);
 }
 
+QString AuditLogSection::moment(const QJsonValue& msText) {
+    const qint64 ms = msText.toString().toLongLong();
+    if (ms <= 0) return QStringLiteral("?");
+    const QDateTime at = QDateTime::fromMSecsSinceEpoch(ms).toLocalTime();
+    return QStringLiteral("%1 %2").arg(DateTimeFormat::instance().formatDate(at.date()), DateTimeFormat::instance().formatTime(at.time()));
+}
+
+QString AuditLogSection::slowLength(int seconds) {
+    if (seconds <= 0) return tr("audit.detail.slowOff");
+    if (seconds < 60) return tr("audit.detail.seconds").arg(seconds);
+    if (seconds < 3600) return tr("audit.detail.minutes").arg(seconds / 60);
+    return tr("audit.detail.hours").arg(seconds / 3600);
+}
+
 QString AuditLogSection::summary(const QJsonObject& entry) {
     const QString action = entry["action"].toString();
     const QString actor = who(entry["actor"].toObject(), true);
@@ -442,14 +456,14 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     static const QStringList known = {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
         "member.recover",
-        "member.owner", "member.force_password",
+        "member.owner", "member.force_password", "member.timeout", "member.timeout_end",
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
-        "channel.rules", "channel.forum", "channel.list",
+        "channel.rules", "channel.forum", "channel.list", "channel.slowmode", "channel.lock", "channel.unlock",
         "thread.rename", "thread.delete",
         "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
-        "invite.create", "invite.revoke",
+        "invite.create", "invite.revoke", "invite.pause", "invite.resume",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
         "message.page_delete", "message.item_delete", "message.reaction_clear", "message.forum_tags", "message.item_edit",
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",
@@ -556,6 +570,20 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (by == QLatin1String("backupCode")) lines << tr("audit.detail.byBackupCode");
     } else if (action == QLatin1String("invite.create")) {
         if (d["hours"].toInt() > 0) lines << tr("audit.detail.validFor").arg(d["hours"].toInt());
+    } else if (action == QLatin1String("member.timeout")) {
+        lines << tr("audit.detail.until").arg(moment(d["until"]));
+        if (!d["reason"].toString().isEmpty()) lines << tr("audit.detail.reason").arg(clean(d["reason"].toString()));
+    } else if (action == QLatin1String("channel.slowmode")) {
+        lines << tr("audit.detail.slowMode").arg(slowLength(d["from"].toInt()), slowLength(d["to"].toInt()));
+    } else if (action == QLatin1String("channel.lock")) {
+        lines << (d["minutes"].toInt() == 0 ? tr("audit.detail.untilLifted") : tr("audit.detail.until").arg(moment(d["until"])));
+
+        // The roles it was left open to, by the names they had then.
+        QStringList open;
+        for (const QJsonValue& v : d["exempt"].toArray()) open << roleName(v.toObject());
+        if (!open.isEmpty()) lines << tr("audit.detail.stillOpenTo").arg(open.join(QStringLiteral(", ")));
+    } else if (action == QLatin1String("invite.pause")) {
+        lines << (d["minutes"].toInt() == 0 ? tr("audit.detail.untilResumed") : tr("audit.detail.until").arg(moment(d["until"])));
     } else if (action == QLatin1String("message.delete")) {
         if (d.contains("inChannel")) lines << tr("audit.detail.channel").arg(bare(d["inChannel"].toObject(), false));
     } else if (action == QLatin1String("message.reaction_clear")) {

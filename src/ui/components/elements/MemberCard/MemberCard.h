@@ -59,6 +59,9 @@ public:
      */
     void setRoles(const QVector<quint64>& roles) { view_->setRoles(roles); }
 
+    /** @brief See MemberCardView::setTimedOutUntil(). */
+    void setTimedOutUntil(qint64 untilMs) { view_->setTimedOutUntil(untilMs); }
+
 signals:
     /**
      * @brief The user asked to message this member.
@@ -78,6 +81,9 @@ signals:
 
     /** @brief See MemberCardView::roleAddRequested(). */
     void roleAddRequested(quint64 userId, quint64 roleId);
+
+    /** @brief See MemberCardView::endTimeoutRequested(). */
+    void endTimeoutRequested(quint64 userId);
 
     /** @brief See MemberCardView::roleRemoveRequested(). */
     void roleRemoveRequested(quint64 userId, quint64 roleId);

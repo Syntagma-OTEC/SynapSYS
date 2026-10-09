@@ -275,6 +275,17 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"MESSAGE_NOT_FOUND",  "messageBox.messageNotFound.error"},
         {"CARD_CLOSED",        "messageBox.cardClosed.error"},
         {"RULES_NOT_AGREED",   "messageBox.rulesNotAgreed.error"},
+        {"TIMED_OUT",          "messageBox.timedOut.error"},
+        {"CHANNEL_LOCKED",     "messageBox.channelLocked.error"},
+        {"SLOW_MODE",          "messageBox.slowMode.error"},
+        {"INVITES_PAUSED",     "messageBox.invitesPaused.error"},
+        {"CANNOT_TIME_OUT_ADMIN", "messageBox.cannotTimeOutAdmin.error"},
+        {"NOT_TIMED_OUT",      "messageBox.notTimedOut.error"},
+        {"NOT_PAUSED",         "messageBox.notPaused.error"},
+        {"INVALID_DURATION",   "messageBox.invalidDuration.error"},
+        {"INVALID_REASON",     "messageBox.invalidReason.error"},
+        {"INVALID_SLOW_MODE",  "messageBox.invalidSlowMode.error"},
+        {"TOO_MANY_ROLES",     "messageBox.tooManyRoles.error"},
         {"RULES_CHANGED",      "messageBox.rulesChanged.error"},
         {"RULES_EXISTS",       "messageBox.rulesExists.error"},
         {"NO_RULES",           "messageBox.noRules.error"},
@@ -946,6 +957,12 @@ void MessageController::handleServerUnreachable(const QByteArray& rawData) {
 
 void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
     QString code = obj["error"].toString();
+
+    // Waiting is shown where the message is written, not in a box to dismiss.
+    if (code == QLatin1String("SLOW_MODE")) {
+        emit slowModeRefused(std::clamp(obj["retryAfterSeconds"].toInt(), 1, 6 * 3600));
+        return;
+    }
     emit forcedDisconnectReceived(code);
 }
 
@@ -1471,6 +1488,12 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CHANNEL_VIEWERS_RESPONSE:    emit channelViewersAnswered(obj["channelId"].toString(), obj); break;
     case MAGIC_ROLE_MANAGE_RESPONSE:        handleRoleManageResponse(obj); break;
     case MAGIC_INVITE_CREATE_RESPONSE:      handleInviteCreateResponse(obj); break;
+    case MAGIC_INVITE_PAUSE_RESPONSE:
+    case MAGIC_INVITE_PAUSE_GET_RESPONSE:
+        if (isSuccessStatus(obj)) emit invitePauseReceived(obj);
+        else emit invitePauseFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
+        break;
+    case MAGIC_INVITE_PAUSE_CHANGED:        emit invitePauseReceived(obj); break;
     case MAGIC_AUDIT_LOG_RESPONSE:          emit auditLogReceived(obj); break;
     case MAGIC_PRESENCE_CHOICE:             emit presenceChoiceReceived(obj["choice"].toString()); break;
     default:                                handleUnhandledMagic(magic, obj); break;

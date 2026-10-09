@@ -2,6 +2,8 @@
 #include "UnreadBadge.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/ModerationGlyphs.h"
 
 #include <QHoverEvent>
 #include <QPainter>
@@ -106,4 +108,16 @@ void ChannelTreeView::drawRow(QPainter* painter,
     QTreeView::drawRow(painter, opt, index);
 
     UnreadBadge::paint(painter, opt.rect, mentions, opt.font);
+
+    // Slow mode and a lock, before the badge.
+    const bool slow = !isCategory && index.data(ChannelSlowModeRole).toBool();
+    const bool locked = !isCategory && index.data(ChannelLockedRole).toBool();
+    if (slow || locked) {
+        QColor muted = opt.palette.text().color();
+        muted.setAlpha(150);
+        const QColor danger = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
+        synapsys::ui::paintModerationMarks(painter, opt.rect.right() - 8 - UnreadBadge::width(opt.rect, mentions, opt.font),
+                                           opt.rect.center().y(), slow, locked, muted, danger.isValid() ? danger : muted,
+                                           devicePixelRatioF());
+    }
 }

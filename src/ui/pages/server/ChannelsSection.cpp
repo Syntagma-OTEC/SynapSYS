@@ -1,6 +1,9 @@
 #include "ChannelsSection.h"
 #include "ui_channelsSection.h"
 #include "ChannelPermissionsPane.h"
+#include "ChannelModerationEditor.h"
+#include "src/ui/ModerationGlyphs.h"
+#include "src/theme/ThemeColors.h"
 #include "SubjectPicker.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/dialogs/CreateChannelDialog.h"
@@ -10,6 +13,7 @@
 #include "src/ui/PlainText.h"
 #include "src/session/ClientSession.h"
 #include <QButtonGroup>
+#include <QDateTime>
 #include <QCoreApplication>
 #include <QLabel>
 #include <QMessageBox>
@@ -76,7 +80,20 @@ namespace {
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             ChannelItemDelegate::paint(painter, option, index);
-            if (!index.data(kPrivateRole).toBool()) return;
+
+            // Slow mode and a lock, before the padlock of a private one.
+            const bool priv = index.data(kPrivateRole).toBool();
+            const bool slow = index.data(ChannelSlowModeRole).toBool();
+            const bool locked = index.data(ChannelLockedRole).toBool();
+            if (slow || locked) {
+                QColor muted = option.palette.text().color();
+                muted.setAlpha(150);
+                const QColor danger = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
+                const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+                synapsys::ui::paintModerationMarks(painter, option.rect.right() - 10 - (priv ? 18 : 0), option.rect.center().y(),
+                                                   slow, locked, muted, danger.isValid() ? danger : muted, ratio);
+            }
+            if (!priv) return;
 
             // The wireframe's lock, on its 24-unit grid: a body, and the shackle over it.
             constexpr qreal kSize = 12;
@@ -152,6 +169,22 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     overviewType_ = synapsys::ui::plainLabel(new QLabel(ui->overviewPage));
     ui->overviewForm->addRow(tr("label.itemName"), overviewName_);
     ui->overviewForm->addRow(tr("label.itemType"), overviewType_);
+
+    // A channel's slow mode and lock, under what it is.
+    moderation_ = new ChannelModerationEditor(session_, ui->overviewPage);
+    moderation_->setNameLookup([this](quint64 userId) {
+        for (int r = 0; members_ && r < members_->rowCount(); ++r) {
+            const AdminUserEntry* entry = members_->entryAt(r);
+            if (entry && static_cast<quint64>(entry->userId) == userId)
+                return entry->displayName.isEmpty() ? entry->username : entry->displayName;
+        }
+        return QString();
+    });
+    ui->overviewLayout->insertWidget(1, moderation_);
+    connect(moderation_, &ChannelModerationEditor::saveRequested, this, [this](const QByteArray& payload) {
+        moderationSaving_ = true;
+        emit requestChannelUpdate(payload);
+    });
 
     // The Permissions: the pane draws, this section decides and records.
     permissionsPane_ = new ChannelPermissionsPane(ui->itemPages);
@@ -394,6 +427,12 @@ void ChannelsSection::save() {
 }
 
 void ChannelsSection::onSaveFailed() {
+    if (moderationSaving_ && !saving_) {
+        moderationSaving_ = false;
+        moderation_->saved(false);
+        return;
+    }
+
     // Only an answer to a save made here: another admin's failed batch is not ours.
     if (!saving_) return;
 
@@ -1034,6 +1073,12 @@ void ChannelsSection::refreshPane() {
     overviewName_->setText(item->text());
     overviewType_->setText(category ? tr("label.typeCategory") : typeName(type));
 
+    // A saved channel's slow mode and lock; not a category's, nor one not yet saved. Edits on
+    // the same channel are kept while the tree comes again.
+    const QString persistent = item->data(PersistentIdRole).toString();
+    const quint64 channelId = category || persistent.startsWith(QLatin1String("temp-")) ? 0 : persistent.toULongLong();
+    if (!(moderation_->channel() == channelId && moderation_->dirty())) moderation_->showFor(channelId);
+
     tabOverview_->setChecked(!onPermissionsTab_);
     tabPermissions_->setChecked(onPermissionsTab_);
     if (!onPermissionsTab_) {
@@ -1101,6 +1146,13 @@ void ChannelsSection::refreshLocks() {
     const auto mark = [this](QStandardItem* item) {
         const bool locked = isPrivateSet(appliedSet(item));
         if (item->data(kPrivateRole).toBool() != locked) item->setData(locked, kPrivateRole);
+
+        // A channel's slow mode and lock, as the tree has them.
+        if (!item->parent() || !session_) return;
+        const auto m = session_->moderation(item->data(PersistentIdRole).toString().toULongLong());
+        const bool slow = m.slowSeconds > 0, held = m.lockActive(QDateTime::currentMSecsSinceEpoch());
+        if (item->data(ChannelSlowModeRole).toBool() != slow) item->setData(slow, ChannelSlowModeRole);
+        if (item->data(ChannelLockedRole).toBool() != held) item->setData(held, ChannelLockedRole);
     };
 
     for (int c = 0; c < workingModel->rowCount(); ++c) {
@@ -1361,6 +1413,13 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
 }
 
 void ChannelsSection::onSaved(const QHash<QString, uint64_t> &tempToReal) {
+    // The Overview's slow mode and lock: their answer, and the tree that follows shows them.
+    if (moderationSaving_ && !saving_) {
+        moderationSaving_ = false;
+        moderation_->saved(true);
+        return;
+    }
+
     // Only an answer to a save made here: a batch someone else saved must not
     // put this page's unsaved working copy in place of the server's tree.
     if (!saving_) return;

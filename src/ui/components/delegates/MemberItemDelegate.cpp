@@ -2,8 +2,11 @@
 
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/utils/AvatarCache.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/ModerationGlyphs.h"
 
 #include <QApplication>
+#include <QDateTime>
 #include <QPainter>
 
 #include <algorithm>
@@ -159,9 +162,18 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     painter->setPen(colours.text);
     painter->drawText(pill, Qt::AlignCenter, pfm.elidedText(pillText, Qt::ElideRight, pillW - 16));
 
+    // A time-out in force: an amber clock before the pill, and the status says so.
+    const bool timedOut = !banned && index.data(AdminUserModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();
+    const QColor amber = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-idle"));
+    const int clock = 14;
+    if (timedOut)
+        painter->drawPixmap(pill.left() - gap - clock, row.center().y() - clock / 2,
+                            synapsys::ui::clockGlyph(clock, amber, painter->device() ? painter->device()->devicePixelRatioF() : 1.0));
+    const int clockRoom = timedOut ? clock + gap : 0;
+
     QColor nameColour = text;
     if (banned) nameColour.setAlpha(130);
-    const QString shownName = nfm.elidedText(name, Qt::ElideRight, std::max(0, pill.left() - gap - tx - youWidth));
+    const QString shownName = nfm.elidedText(name, Qt::ElideRight, std::max(0, pill.left() - gap - tx - youWidth - clockRoom));
 
     painter->setFont(nameFont);
     painter->setPen(nameColour);
@@ -178,8 +190,9 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     }
 
     painter->setFont(small);
-    painter->setPen(muted);
-    const QString status = banned ? tr("label.statusBanned") : online ? tr("label.statusOnline") : tr("label.statusOffline");
+    painter->setPen(timedOut ? amber : muted);
+    const QString status = banned ? tr("label.statusBanned") : timedOut ? tr("label.statusTimedOutShort")
+                         : online ? tr("label.statusOnline") : tr("label.statusOffline");
     painter->drawText(tx, nameY + sfm.height() + 2, status);
 
     painter->restore();

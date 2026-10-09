@@ -1317,6 +1317,14 @@ QFrame#permissionBox {
     border-radius: 8px;
 }
 
+/* A channel's lock: its checkbox and the parts under it sit on the card, not on the window's colour. */
+QWidget#channelModeration QFrame#permissionBox QCheckBox,
+QWidget#channelModerationLock,
+QWidget#channelModerationLock QLabel,
+QWidget#channelModerationPills {
+    background: transparent;
+}
+
 QFrame#permissionBox[warning="true"] {
     background-color: @hover-surface@;
     border: 1px solid @status-idle@;
@@ -2823,9 +2831,40 @@ QFrame#inviteCard {
     border-radius: 12px;
 }
 
+/* A member's time-out on their card: amber, like other warnings. */
+QFrame#memberCardTimeout {
+    background-color: transparent;
+    border: 1px solid @status-idle@;
+    border-radius: 8px;
+}
+
+QLabel#memberCardTimeoutText {
+    color: @status-idle@;
+    background: transparent;
+    font-size: 12px;
+}
+
+QPushButton#memberCardTimeoutEnd {
+    background: transparent;
+    border: 1px solid @status-idle@;
+    border-radius: 6px;
+    color: @status-idle@;
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+QPushButton#memberCardTimeoutEnd:hover {
+    background-color: @hover-surface@;
+}
+
+QFrame#inviteCard[tone="paused"] {
+    border: 1px solid @status-idle@;
+}
+
 QFrame#inviteCard QLabel,
 QStackedWidget#inviteLatest,
-QWidget#inviteShown {
+QWidget#inviteShown,
+QWidget#invitePauseChoices {
     background: transparent;
 }
 
