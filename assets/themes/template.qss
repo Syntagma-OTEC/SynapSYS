@@ -1229,9 +1229,28 @@ QPushButton#memberCardAdd:hover {
     border-color: @border-hover@;
 }
 
+/* A "+" with nothing to give, on the server settings' Members page: it stays, and says why on hover. */
+QPushButton#memberCardAdd:disabled {
+    color: @text-disabled@;
+    border-color: @border-subtle@;
+}
+
+/* The moderators' copy button after a card's username: flat, a round behind it on hover. */
+QToolButton#memberCardCopyId {
+    background: transparent;
+    border: none;
+    border-radius: 11px;
+    padding: 0;
+}
+
+QToolButton#memberCardCopyId:hover {
+    background: @hover-surface@;
+}
+
 /* The list of roles a card's "+" opens: it paints its own rounded panel. */
 QFrame#rolePicker,
-QListWidget#rolePickerList {
+QListWidget#rolePickerList,
+QWidget#rolePickerFooter {
     background: transparent;
     border: none;
 }
@@ -2404,6 +2423,7 @@ QPushButton#formScaleButton:checked {
 QStackedWidget#memberDetailPages,
 QWidget#memberDetailPage,
 QWidget#memberDetailPage QLabel,
+QWidget#memberUserRow,
 QWidget#memberAccountRow,
 QWidget#memberRoleSection,
 QWidget#memberRoleChips,

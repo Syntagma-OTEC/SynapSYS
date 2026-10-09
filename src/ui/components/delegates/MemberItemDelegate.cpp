@@ -6,6 +6,8 @@
 #include <QApplication>
 #include <QPainter>
 
+#include <algorithm>
+
 namespace {
     constexpr int kRowHeight = 52;
     constexpr int kAvatar    = 32;
@@ -118,14 +120,34 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const int ax = row.left() + 8;
     painter->drawPixmap(QRect(ax, row.center().y() - kAvatar / 2, kAvatar, kAvatar), avatar);
 
-    // The role pill, right-aligned; the name gets what is left.
+    const int tx = ax + kAvatar + 10;
+    const int room = row.right() - 10 - tx;
+
+    QFont nameFont = option.font;
+    nameFont.setBold(true);
+    nameFont.setStrikeOut(banned);
+    const QFontMetrics nfm(nameFont);
+
+    QFont small = option.font;
+    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    const QFontMetrics sfm(small);
+    const int youWidth = self ? sfm.horizontalAdvance(tr("label.you")) + 6 : 0;
+
     QFont pillFont = option.font;
     pillFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
     pillFont.setBold(true);
     const QFontMetrics pfm(pillFont);
     QString pillText = index.data(AdminUserModel::TopRoleNameRole).toString();
     if (pillText == QLatin1String("@everyone")) pillText = QCoreApplication::translate("MemberItemDelegate", "label.roleMember");
-    const int pillW = pfm.horizontalAdvance(pillText) + 16;
+
+    // The name comes first and is cut last: the role pill, right-aligned, takes
+    // what the whole name leaves, and shortens down to a letter or two before
+    // the name gives up anything.
+    // A pixel or two over the advance: text measured to the exact width can still be cut.
+    const int gap = 8;
+    const int pillFull = pfm.horizontalAdvance(pillText) + 18;
+    const int pillLeast = std::min(pillFull, pfm.horizontalAdvance(pillText.left(1) + QChar(0x2026)) + 18);
+    const int pillW = std::clamp(room - gap - nfm.horizontalAdvance(name) - youWidth, pillLeast, pillFull);
     const int pillH = pfm.height() + 4;
     const QRect pill(row.right() - 10 - pillW, row.center().y() - pillH / 2, pillW, pillH);
     const Pill colours = pillFor(roleColour, pal);
@@ -135,27 +157,17 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     painter->drawRoundedRect(pill, pillH / 2.0, pillH / 2.0);
     painter->setFont(pillFont);
     painter->setPen(colours.text);
-    painter->drawText(pill, Qt::AlignCenter, pillText);
+    painter->drawText(pill, Qt::AlignCenter, pfm.elidedText(pillText, Qt::ElideRight, pillW - 16));
 
-    const int tx = ax + kAvatar + 10;
-    const int textW = pill.left() - 8 - tx;
-
-    QFont nameFont = option.font;
-    nameFont.setBold(true);
-    nameFont.setStrikeOut(banned);
-    const QFontMetrics nfm(nameFont);
     QColor nameColour = text;
     if (banned) nameColour.setAlpha(130);
-    const QString shownName = nfm.elidedText(name, Qt::ElideRight, std::max(0, textW - (self ? 40 : 0)));
+    const QString shownName = nfm.elidedText(name, Qt::ElideRight, std::max(0, pill.left() - gap - tx - youWidth));
 
     painter->setFont(nameFont);
     painter->setPen(nameColour);
     const int nameY = row.top() + row.height() / 2 - 2;
     painter->drawText(tx, nameY, shownName);
 
-    QFont small = option.font;
-    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
-    const QFontMetrics sfm(small);
     QColor muted = text;
     muted.setAlpha(140);
 

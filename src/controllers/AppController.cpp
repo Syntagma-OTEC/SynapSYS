@@ -407,6 +407,10 @@ void AppController::connectSignals() {
     reactionController_->connectSignals();
     threadController_->connectSignals();
 
+    channelViewersController_ = new ChannelViewersController(ui, messageController, socketManager, session_,
+                                                             threadController_, this);
+    channelViewersController_->connectSignals();
+
     cardController_ = new CardController(mainWindow, uiController, messageController, socketManager, session_, prompts_, this);
     cardController_->addList(uiController->getMessageModel(), static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate()));
     cardController_->addList(threadController_->model(),

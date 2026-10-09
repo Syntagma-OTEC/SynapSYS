@@ -36,6 +36,7 @@
 #include "src/controllers/SearchController.h"
 #include "src/controllers/ReactionController.h"
 #include "src/controllers/ThreadController.h"
+#include "src/controllers/ChannelViewersController.h"
 #include "src/controllers/CardController.h"
 #include "src/controllers/AnnouncementController.h"
 #include "src/controllers/DocsController.h"
@@ -234,6 +235,9 @@ private:
     /** @brief Threads: the open one, the tree's, the list; and the composer writing in the open one. */
     ThreadController*     threadController_     = nullptr;
     ComposerController*   threadComposer_       = nullptr;
+
+    /** @brief The members list, kept to who can see the open channel or thread. */
+    ChannelViewersController* channelViewersController_ = nullptr;
 
     /** @brief Polls and forms, in the channel's list and the open thread's. */
     CardController*       cardController_       = nullptr;

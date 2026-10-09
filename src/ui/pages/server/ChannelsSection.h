@@ -96,6 +96,17 @@ public:
      */
     void onSaveFailed();
 
+    /**
+     * @brief Selects a category or channel, as if it had been clicked.
+     *
+     * For opening the section at one, from the channel list's menu.
+     *
+     * @param id Its id.
+     * @param category Whether it is a category; a channel otherwise.
+     * @return false if the tree here has no such item.
+     */
+    bool selectItem(quint64 id, bool category);
+
 signals:
     /**
      * @brief The changes were saved and should go to the server.

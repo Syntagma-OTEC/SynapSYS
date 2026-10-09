@@ -1345,10 +1345,6 @@ You will be shown the new codes once. Continue?</translation>
             <translation>Account Deletion Confirmation</translation>
         </message>
         <message>
-            <source>dialog.manageUsers.addRole.button</source>
-            <translation>Add Role</translation>
-        </message>
-        <message>
             <source>label.noRoles</source>
             <translation>No roles</translation>
         </message>
@@ -1371,6 +1367,22 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>tooltip.removeRole</source>
             <translation>Remove %1</translation>
+        </message>
+        <message>
+            <source>label.userId</source>
+            <translation>User ID</translation>
+        </message>
+        <message>
+            <source>label.accountId</source>
+            <translation>Account ID</translation>
+        </message>
+        <message>
+            <source>tooltip.copyUserId</source>
+            <translation>Copy the user id</translation>
+        </message>
+        <message>
+            <source>tooltip.addRoles</source>
+            <translation>Add roles</translation>
         </message>
     </context>
     <context>
@@ -2333,6 +2345,22 @@ Open it in your mail app?</translation>
         <message>
             <source>contextAction.removeReaction.text</source>
             <translation>Remove This Reaction for Everyone</translation>
+        </message>
+        <message>
+            <source>contextAction.editChannel.text</source>
+            <translation>Edit Channel</translation>
+        </message>
+        <message>
+            <source>contextAction.editCategory.text</source>
+            <translation>Edit Category</translation>
+        </message>
+        <message>
+            <source>contextAction.copyChannelId.text</source>
+            <translation>Copy Channel ID</translation>
+        </message>
+        <message>
+            <source>contextAction.copyCategoryId.text</source>
+            <translation>Copy Category ID</translation>
         </message>
     </context>
     <context>
@@ -3497,6 +3525,10 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.addRole</source>
             <translation>Add a role</translation>
+        </message>
+        <message>
+            <source>action.copyUserId</source>
+            <translation>Copy user ID</translation>
         </message>
     </context>
     <context>
@@ -8116,7 +8148,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.rolePickerNote</source>
-            <translation>Only roles you can give are listed.</translation>
+            <translation>Only roles you can give are listed. Enter adds the ticked ones.</translation>
         </message>
         <message>
             <source>label.rolePickerNoMatch</source>
@@ -8125,6 +8157,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.rolePickerNothing</source>
             <translation>There&apos;s no role you can give this member.</translation>
+        </message>
+        <message>
+            <source>button.addRoles</source>
+            <translation>Add roles</translation>
+        </message>
+        <message>
+            <source>button.addRolesCount</source>
+            <translation>Add roles (%1)</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
         </message>
     </context>
     <context>

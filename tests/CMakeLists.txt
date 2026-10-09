@@ -134,6 +134,13 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/MembersSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/MembersSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCard.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCardView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCardView.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PresenceMenu.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
         ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.cpp ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.h
         ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.cpp ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.h
@@ -175,6 +182,11 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
 target_link_libraries(tst_channellayout PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_channellayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The members list kept to who can see the open channel, groups and counts with it.
+synapsys_add_test(tst_channelviewers
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.h)
+target_link_libraries(tst_channelviewers PRIVATE Qt6::Gui)
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
 # LocalVault::dataDir goes through AppPaths, so anything linking the vault

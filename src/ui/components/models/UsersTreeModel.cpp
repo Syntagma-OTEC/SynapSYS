@@ -14,6 +14,7 @@ QStandardItem *UsersTreeModel::makeCategory(const QString &label) {
     auto* item = new QStandardItem(label);
     item->setEditable(false);
     item->setSelectable(false);
+    item->setData(label, GroupNameRole);
     return item;
 }
 

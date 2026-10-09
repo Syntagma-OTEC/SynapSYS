@@ -25,6 +25,7 @@
     </qresource>
     <qresource prefix="/icons">
         <file>assets/pencil.svg</file>
+        <file>assets/copy.svg</file>
         <file>assets/trashbin.svg</file>
         <file>assets/reply.svg</file>
         <file>assets/attach.svg</file>

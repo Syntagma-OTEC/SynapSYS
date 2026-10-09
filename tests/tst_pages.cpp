@@ -23,6 +23,9 @@
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/MembersSection.h"
+#include "src/ui/components/elements/MemberCard/MemberCard.h"
+#include "src/ui/components/elements/MemberCard/RolePicker.h"
+#include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/session/ClientSession.h"
 #include "src/model/Role.h"
@@ -40,7 +43,9 @@
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QHelpEvent>
 #include <QListView>
+#include <QListWidget>
 #include <QMenu>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -58,6 +63,8 @@
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QTimer>
+#include <QToolButton>
+#include <QToolTip>
 #include <QTranslator>
 #include <QVBoxLayout>
 
@@ -214,6 +221,8 @@ private slots:
     void settingsHeadingsAreText();
 
     void membersShowRoleNamesAsText();
+    void rolePickerTicksSeveralAndAddsThem();
+    void memberCardGrowsForSeveralRolesAndCopiesTheId();
 
 private:
     /** @return The page the stack shows. */
@@ -1711,19 +1720,199 @@ void TestPages::membersShowRoleNamesAsText() {
             QCOMPARE(l->textFormat(), Qt::PlainText);
     }
 
-    // The chip that removes the role: '&' shown, not a shortcut; the tooltip escaped.
-    QPushButton* chip = nullptr;
-    for (auto* b : section.findChildren<QPushButton*>())
-        if (b->text().startsWith(QStringLiteral("<img"))) chip = b;
-    QVERIFY(chip);
-    QVERIFY(chip->toolTip().contains(QStringLiteral("&lt;img src=&quot;//host/x&quot;&gt;mods")));
-    QVERIFY(!chip->toolTip().contains(QStringLiteral("<img")));
+    // The chip that removes the role: the name painted, the tooltip escaped.
+    QVERIFY(!section.findChildren<RolePill*>().isEmpty());
+    RolePill* chip = section.findChildren<RolePill*>().constFirst();
+    QHelpEvent help(QEvent::ToolTip, QPoint(4, chip->height() / 2), chip->mapToGlobal(QPoint(4, chip->height() / 2)));
+    QApplication::sendEvent(chip, &help);
+    QVERIFY(QToolTip::text().contains(QStringLiteral("&lt;img src=&quot;//host/x&quot;&gt;mods")));
+    QVERIFY(!QToolTip::text().contains(QStringLiteral("<img")));
+    QToolTip::hideText();
 
-    // The menu of roles to give: "R&D" keeps its '&'.
-    QMenu* menu = nullptr;
-    for (auto* b : section.findChildren<QPushButton*>()) if (b->menu()) menu = b->menu();
-    QVERIFY(menu);
-    QStringList texts;
-    for (QAction* a : menu->actions()) texts << a->text();
-    QVERIFY(texts.contains(QStringLiteral("R&&D")));
+    // Both ids, the user id first, each with a button that copies it.
+    QLabel* userId = nullptr;
+    for (QLabel* l : section.findChild<QWidget*>("memberUserRow")->findChildren<QLabel*>())
+        if (l->text() == QLatin1String("20")) userId = l;
+    QVERIFY(userId);
+    auto* userRow = section.findChild<QWidget*>("memberUserRow");
+    auto* accountRow = section.findChild<QWidget*>("memberAccountRow");
+    QVERIFY(userRow->isVisible() && accountRow->isVisible());
+    QVERIFY(userRow->y() < accountRow->y());
+    userRow->findChild<QToolButton*>()->click();
+    QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("20"));
+    accountRow->findChild<QToolButton*>()->click();
+    QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("<img src=x>"));
+
+    // The "+" opens the picker: "R&D" listed, its tooltip escaped; Space
+    // ticks it and Enter gives it, one add_role for it.
+    QSignalSpy asked(&section, &MembersSection::requestUserAction);
+    auto* plus = section.findChild<QPushButton*>("memberCardAdd");
+    QVERIFY(plus && plus->isEnabled());
+    plus->click();
+    auto* picker = section.findChild<RolePicker*>();
+    QVERIFY(picker && picker->isVisible());
+    auto* rows = picker->findChild<QListWidget*>("rolePickerList");
+    QVERIFY(rows);
+    bool listed = false;
+    for (int i = 0; i < rows->count(); ++i)
+        if (rows->item(i)->toolTip().contains(QStringLiteral("R&amp;D"))) listed = true;
+    QVERIFY(listed);
+
+    auto* find = picker->findChild<QLineEdit*>("rolePickerSearch");
+    QTest::keyClick(find, Qt::Key_Space);
+    QTest::keyClick(find, Qt::Key_Return);
+    QVERIFY(!picker->isVisible());
+    QCOMPARE(asked.size(), 1);
+    QCOMPARE(asked.at(0).at(0).toString(), QStringLiteral("add_role"));
+    QCOMPARE(asked.at(0).at(1).toString(), QStringLiteral("20"));
+    QCOMPARE(asked.at(0).at(2).toString(), QStringLiteral("501"));
+}
+
+namespace {
+    /** @brief A role for the picker tests. */
+    synapsys::model::RoleDef pickerRole(quint64 id, int position, const QString& name, bool divider = false) {
+        synapsys::model::RoleDef r;
+        r.id = id;
+        r.position = position;
+        r.name = name;
+        r.divider = divider;
+        return r;
+    }
+
+    /** @brief Clicks a row of the picker's list, as the pointer would. */
+    void clickPickerRow(QListWidget* rows, int row) {
+        QTest::mouseClick(rows->viewport(), Qt::LeftButton, {}, rows->visualItemRect(rows->item(row)).center());
+    }
+}
+
+void TestPages::rolePickerTicksSeveralAndAddsThem() {
+    EnglishStrings english;
+    QVERIFY(english.loaded);
+
+    // Alpha and Beta, then the divider "About" over Gamma.
+    const QVector<synapsys::model::RoleDef> roles = {
+        pickerRole(1, 10, "Alpha"), pickerRole(2, 9, "Beta"), pickerRole(3, 8, "About", true), pickerRole(4, 7, "Gamma") };
+    RolePicker picker;
+    QSignalSpy picked(&picker, &RolePicker::picked);
+    auto* rows = picker.findChild<QListWidget*>("rolePickerList");
+    auto* add = picker.findChild<QPushButton*>("rolePickerAdd");
+    auto* find = picker.findChild<QLineEdit*>("rolePickerSearch");
+    QVERIFY(rows && add && find);
+
+    picker.popUp(roles, { 1, 2, 4 }, QRect(100, 100, 10, 10));
+    QVERIFY(picker.isVisible());
+    QCOMPARE(rows->count(), 4);
+    QVERIFY(!add->isEnabled());
+
+    // Clicks tick, and the picker stays open; the heading is not a role.
+    clickPickerRow(rows, 2);
+    clickPickerRow(rows, 3);
+    clickPickerRow(rows, 1);
+    QVERIFY(picker.isVisible());
+    QVERIFY(picked.isEmpty());
+    QVERIFY(add->isEnabled());
+    QCOMPARE(add->text(), QStringLiteral("Add roles (2)"));
+
+    // A second click unticks; the button then gives the rest, highest first.
+    clickPickerRow(rows, 0);
+    clickPickerRow(rows, 0);
+    QCOMPARE(add->text(), QStringLiteral("Add roles (2)"));
+    add->click();
+    QVERIFY(!picker.isVisible());
+    QCOMPARE(picked.size(), 1);
+    QCOMPARE(picked.at(0).at(0).value<QVector<quint64>>(), (QVector<quint64>{ 2, 4 }));
+
+    // Each opening starts with nothing ticked; Enter then gives the role under the cursor.
+    picker.popUp(roles, { 1, 2, 4 }, QRect(100, 100, 10, 10));
+    QVERIFY(!add->isEnabled());
+    QTest::keyClick(find, Qt::Key_Down);
+    QTest::keyClick(find, Qt::Key_Return);
+    QCOMPARE(picked.size(), 2);
+    QCOMPARE(picked.at(1).at(0).value<QVector<quint64>>(), (QVector<quint64>{ 2 }));
+
+    // A search keeps what was ticked: Alpha by Space, then Gamma found and clicked.
+    picker.popUp(roles, { 1, 2, 4 }, QRect(100, 100, 10, 10));
+    QTest::keyClick(find, Qt::Key_Space);
+    QTest::keyClicks(find, QStringLiteral("gam"));
+    QCOMPARE(rows->count(), 2);
+    clickPickerRow(rows, 1);
+    QCOMPARE(add->text(), QStringLiteral("Add roles (2)"));
+    find->clear();
+    QTest::keyClick(find, Qt::Key_Enter);
+    QCOMPARE(picked.size(), 3);
+    QCOMPARE(picked.at(2).at(0).value<QVector<quint64>>(), (QVector<quint64>{ 1, 4 }));
+
+    // Typed after a search, a space is part of the name looked for.
+    picker.popUp(roles, { 1, 2, 4 }, QRect(100, 100, 10, 10));
+    QTest::keyClicks(find, QStringLiteral("al"));
+    QTest::keyClick(find, Qt::Key_Space);
+    QCOMPARE(find->text(), QStringLiteral("al "));
+    QVERIFY(!add->isEnabled());
+
+    // Esc gives nothing.
+    find->clear();
+    QTest::keyClick(find, Qt::Key_Space);
+    QTest::keyClick(&picker, Qt::Key_Escape);
+    QVERIFY(!picker.isVisible());
+    QCOMPARE(picked.size(), 3);
+}
+
+void TestPages::memberCardGrowsForSeveralRolesAndCopiesTheId() {
+    using namespace synapsys::model;
+    EnglishStrings english;
+    QVERIFY(english.loaded);
+
+    // The owner looks at someone else's card.
+    synapsys::session::ClientSession session;
+    session.setUser(User::fromJsonObject(QJsonObject{
+        {"userId", "10"}, {"username", "admin"}, {"roles", QJsonArray{ QString::number(kOwnerRoleId) }} }));
+
+    RoleDef everyone; everyone.id = kEveryoneRoleId; everyone.name = "@everyone"; everyone.position = 0;
+    RoleDef owner; owner.id = kOwnerRoleId; owner.name = "Owner"; owner.position = 100; owner.permissions = Administrator;
+    QVector<RoleDef> roles = { everyone, owner };
+    for (int i = 0; i < 6; ++i) roles.append(pickerRole(600 + i, 20 - i, QStringLiteral("Quite a long role %1").arg(i)));
+    session.setRoles(roles);
+
+    MemberCard card(&session);
+    QSignalSpy given(&card, &MemberCard::roleAddRequested);
+    MemberCard::Info info;
+    info.userId = 20;
+    info.username = QStringLiteral("misato");
+    info.roles = { 600 };
+    card.showFor(info, QRect(600, 300, 1, 1));
+    QVERIFY(card.isVisible());
+    const int before = card.height();
+
+    // Several given at once: the card is taller at once, every chip inside it.
+    card.setRoles({ 600, 601, 602, 603, 604 });
+    QVERIFY(card.height() > before);
+    for (RolePill* pill : card.findChildren<RolePill*>()) {
+        if (!pill->isVisible()) continue;
+        QVERIFY(pill->mapTo(&card, QPoint(0, pill->height())).y() <= card.height());
+    }
+
+    // Two ticked in the picker: one request each.
+    card.findChild<QPushButton*>("memberCardAdd")->click();
+    auto* picker = card.findChild<RolePicker*>();
+    QVERIFY(picker && picker->isVisible());
+    auto* rows = picker->findChild<QListWidget*>("rolePickerList");
+    QCOMPARE(rows->count(), 1);
+    clickPickerRow(rows, 0);
+    picker->findChild<QPushButton*>("rolePickerAdd")->click();
+    QCOMPARE(given.size(), 1);
+    QCOMPARE(given.at(0).at(1).toULongLong(), quint64(605));
+
+    // A moderator copies the id from beside the username.
+    auto* copy = card.findChild<QToolButton*>("memberCardCopyId");
+    QVERIFY(copy && copy->isVisible());
+    QCOMPARE(copy->toolTip(), QStringLiteral("Copy user ID"));
+    copy->click();
+    QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("20"));
+    card.hide();
+
+    // Someone with no say over members does not see it.
+    session.setUser(User::fromJsonObject(QJsonObject{
+        {"userId", "11"}, {"username", "shinji"}, {"roles", QJsonArray{}} }));
+    card.showFor(info, QRect(600, 300, 1, 1));
+    QVERIFY(!copy->isVisible());
 }

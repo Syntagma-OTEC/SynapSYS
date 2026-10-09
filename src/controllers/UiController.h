@@ -473,6 +473,12 @@ namespace synapsys::controller {
          */
         void onMessageContextMenu(UiMessageView* view, const QPoint& pos);
 
+        /**
+         * @brief Opens the channel tree's context menu, for those who may manage channels.
+         * @param pos Where the menu was asked for, in view coordinates.
+         */
+        void onChannelTreeContextMenu(const QPoint& pos);
+
         /** @brief The chat page's Designer form, for its widgets. */
         Ui::ChatPage* ui;
 

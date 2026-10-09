@@ -12,6 +12,8 @@
  * Someone who may change the member's roles sees an X on each one they may
  * take away and a "+" that lists the ones they may give, by the rules the
  * server applies: the card offers nothing the server would refuse.
+ * A moderator can also copy the member's id: a small button after the
+ * username, and the card's right-click menu.
  *
  * A plain widget, so it can float beside the members list as a popup or
  * sit inside the user settings as a live preview of one's own card.
@@ -30,7 +32,9 @@
 namespace synapsys::session { class ClientSession; }
 
 class QLabel;
+class QHBoxLayout;
 class QPushButton;
+class QToolButton;
 class QWidget;
 class RolePicker;
 
@@ -181,6 +185,9 @@ protected:
     /** @brief Pauses them, and folds the roles for the next time. */
     void hideEvent(QHideEvent* event) override;
 
+    /** @brief A moderator's menu: copy the member's id. */
+    void contextMenuEvent(QContextMenuEvent* event) override;
+
 private:
     /** @brief The login. */
     synapsys::session::ClientSession* session_;
@@ -229,6 +236,16 @@ private:
 
     /** @brief On one's own card: the presence shown, and a click to choose another. */
     QPushButton* presence_  = nullptr;
+
+    /** @brief The rows of the name and of the username, so the copy button can follow the username. */
+    QHBoxLayout* nameRow_   = nullptr;
+    QHBoxLayout* handleRow_ = nullptr;
+
+    /** @brief For moderators, after the username: copies the member's id. */
+    QToolButton* copyId_    = nullptr;
+
+    /** @return Whether the member's id is offered: to moderators, on any card that shows a member. */
+    bool mayCopyId() const;
 
     /** @brief Brings one's own card's mark and presence button up to date with the session. */
     void refreshOwnPresence();

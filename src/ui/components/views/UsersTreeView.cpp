@@ -28,15 +28,29 @@ UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
 
 void UsersTreeView::setUsersModel(UsersTreeModel* model) {
     model_ = model;
-    setModel(model_);
+
+    // Shown through the open channel's viewers; everyone until it is known.
+    viewers_ = new ChannelViewersProxy(this);
+    viewers_->setSourceModel(model_);
+    setModel(viewers_);
+
     connect(model_, &UsersTreeModel::treeRebuilt, this, &UsersTreeView::refreshCategoryVisibility);
     expandAll();
 }
 
+void UsersTreeView::setViewers(const ChannelViewersProxy::Filter& filter) {
+    if (!viewers_ || filter == viewers_->filter()) return;
+
+    viewers_->setFilter(filter);
+    refreshCategoryVisibility();
+}
+
 void UsersTreeView::refreshCategoryVisibility() {
     expandAll();
-    for (int i = 0; i < model_->rowCount(); ++i) {
-        bool empty = model_->rowCount(model_->index(i, 0)) == 0;
+
+    // Counted as shown: a group with nobody here who can see the channel goes too.
+    for (int i = 0; i < viewers_->rowCount(); ++i) {
+        bool empty = viewers_->rowCount(viewers_->index(i, 0)) == 0;
         setRowHidden(i, QModelIndex(), empty);
     }
 }

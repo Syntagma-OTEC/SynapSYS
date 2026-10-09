@@ -1340,6 +1340,12 @@ void SocketManager::sendViewing(quint64 channelId) {
                                          .toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendChannelViewers(quint64 channelId) {
+    if (!isConnected() || !sessionReady) return;
+    sendSecureRequest(MAGIC_CHANNEL_VIEWERS, QJsonDocument(QJsonObject{ {"channelId", QString::number(channelId)} })
+                                                 .toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::uploadDmPublicKey(const QString& publicKeyHex) {
     if (!isConnected() || !sessionReady) return;
     QJsonObject obj;

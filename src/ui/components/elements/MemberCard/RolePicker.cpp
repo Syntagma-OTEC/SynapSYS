@@ -3,6 +3,7 @@
 #include "src/theme/ThemeColors.h"
 
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -10,6 +11,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPushButton>
 #include <QScreen>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
@@ -25,6 +27,7 @@ namespace {
     constexpr int kMostRows = 10;
     constexpr int kRadius = 10;
     constexpr int kDot = 10;
+    constexpr int kBox = 16;
 
     /** @brief Where a list item keeps the index of its row. */
     constexpr int kRowIndex = Qt::UserRole + 1;
@@ -32,7 +35,7 @@ namespace {
 
 /**
  * @class RolePickerDelegate
- * @brief A heading in small capitals with a line after it, or a role's dot and name.
+ * @brief A heading in small capitals with a line after it, or a role's tick box, dot and name.
  */
 class RolePickerDelegate : public QStyledItemDelegate {
 public:
@@ -78,13 +81,31 @@ public:
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 1, -4, -1), 6, 6);
         }
 
+        // The tick box: filled in the accent colour with a white tick when ticked.
+        const bool on = picker_->ticked_.contains(row.roleId);
+        const QRectF box(r.left() + 0.5, r.center().y() - kBox / 2.0 + 1, kBox - 1, kBox - 1);
+        p->setPen(QPen(on ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("border-hover")), 1));
+        p->setBrush(on ? colors.color(QStringLiteral("accent")) : QColor(Qt::transparent));
+        p->drawRoundedRect(box, 4, 4);
+
+        if (on) {
+            QPainterPath tick;
+            tick.moveTo(box.left() + 4, box.center().y() + 0.5);
+            tick.lineTo(box.left() + 6.5, box.bottom() - 4);
+            tick.lineTo(box.right() - 3.5, box.top() + 4.5);
+            p->setPen(QPen(colors.color(QStringLiteral("selected-text")), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p->setBrush(Qt::NoBrush);
+            p->drawPath(tick);
+        }
+
         // A role without a colour of its own shows the one names have.
+        const int dotLeft = r.left() + kBox + 8;
         const QColor dot = row.color ? QColor::fromRgb(row.color) : colors.color(QStringLiteral("text-muted"));
         p->setPen(Qt::NoPen);
         p->setBrush(dot);
-        p->drawEllipse(QRectF(r.left(), r.center().y() - kDot / 2.0 + 0.5, kDot, kDot));
+        p->drawEllipse(QRectF(dotLeft, r.center().y() - kDot / 2.0 + 0.5, kDot, kDot));
 
-        const QRect text(r.left() + kDot + 8, r.top(), r.width() - kDot - 8, r.height());
+        const QRect text(dotLeft + kDot + 8, r.top(), r.right() - dotLeft - kDot - 8, r.height());
         p->setFont(option.font);
         p->setPen(colors.color(QStringLiteral("text-primary")));
         p->drawText(text, Qt::AlignLeft | Qt::AlignVCenter, option.fontMetrics.elidedText(row.name, Qt::ElideRight, text.width()));
@@ -95,6 +116,8 @@ public:
         if (event->type() != QEvent::MouseButtonRelease) return false;
         if (static_cast<QMouseEvent*>(event)->button() != Qt::LeftButton) return false;
 
+        // The cursor follows the click, so the keys go on from there.
+        if (index.flags() != Qt::NoItemFlags) picker_->list_->setCurrentRow(index.row());
         picker_->pickRow(index.row());
         return true;
     }
@@ -138,11 +161,37 @@ RolePicker::RolePicker(QWidget* parent) : QFrame(parent) {
     none_->setWordWrap(true);
     column->addWidget(none_);
 
+    // Nothing is given until this is pressed. The search keeps the focus, so
+    // the keys go on working there; Enter and Esc stand in for the buttons.
+    footer_ = new QWidget(this);
+    footer_->setObjectName(QStringLiteral("rolePickerFooter"));
+    auto* buttons = new QHBoxLayout(footer_);
+    buttons->setContentsMargins(0, 2, 0, 0);
+    buttons->setSpacing(6);
+
+    add_ = new QPushButton(footer_);
+    add_->setObjectName(QStringLiteral("rolePickerAdd"));
+    add_->setFocusPolicy(Qt::NoFocus);
+    add_->setCursor(Qt::PointingHandCursor);
+    connect(add_, &QPushButton::clicked, this, &RolePicker::accept);
+
+    auto* cancel = new QPushButton(tr("button.cancel"), footer_);
+    cancel->setProperty("class", "secondary");
+    cancel->setFocusPolicy(Qt::NoFocus);
+    cancel->setCursor(Qt::PointingHandCursor);
+    connect(cancel, &QPushButton::clicked, this, &QWidget::hide);
+
+    buttons->addWidget(add_, 1);
+    buttons->addWidget(cancel);
+    column->addWidget(footer_);
+
     note_ = new QLabel(tr("label.rolePickerNote"), this);
     note_->setObjectName(QStringLiteral("rolePickerNote"));
     note_->setTextFormat(Qt::PlainText);
     note_->setWordWrap(true);
     column->addWidget(note_);
+
+    updateAddButton();
 }
 
 void RolePicker::popUp(const QVector<RoleDef>& everyRole, const QVector<quint64>& offered, const QRect& anchor) {
@@ -156,6 +205,10 @@ void RolePicker::popUp(const QVector<RoleDef>& everyRole, const QVector<quint64>
         if (r.divider) rows_.append({ r.name, 0, 0 });
         else if (offered.contains(r.id)) rows_.append({ r.name, r.color, r.id });
     }
+
+    // Each opening starts with nothing ticked.
+    ticked_.clear();
+    updateAddButton();
 
     search_->clear();
     filter();
@@ -180,6 +233,7 @@ void RolePicker::popUp(const QVector<RoleDef>& everyRole, const QVector<quint64>
 void RolePicker::filter() {
     const QString wanted = search_->text().trimmed();
     list_->clear();
+    stepping_ = false;
 
     int pendingHeading = -1;
     int roles = 0;
@@ -212,7 +266,7 @@ void RolePicker::filter() {
         ++roles;
     }
 
-    // The first role is the one Enter picks.
+    // The first role is the one Enter and Space start from.
     for (int i = 0; i < list_->count(); ++i)
         if (list_->item(i)->flags() != Qt::NoItemFlags) { list_->setCurrentRow(i); break; }
 
@@ -222,6 +276,7 @@ void RolePicker::filter() {
     list_->setVisible(roles > 0);
     list_->setFixedHeight(listHeight + 2);
     search_->setVisible(anyAtAll);
+    footer_->setVisible(anyAtAll);
     note_->setVisible(anyAtAll);
     adjustSize();
 }
@@ -233,8 +288,26 @@ void RolePicker::pickRow(int row) {
     const quint64 roleId = rows_.value(item->data(kRowIndex).toInt()).roleId;
     if (roleId == 0) return;
 
+    if (!ticked_.remove(roleId)) ticked_.insert(roleId);
+    updateAddButton();
+    list_->viewport()->update();
+}
+
+void RolePicker::updateAddButton() {
+    const int count = int(ticked_.size());
+    add_->setText(count > 0 ? tr("button.addRolesCount").arg(count) : tr("button.addRoles"));
+    add_->setEnabled(count > 0);
+}
+
+void RolePicker::accept() {
+    // Highest first, as the list shows them, the ones the search hides as well.
+    QVector<quint64> roleIds;
+    for (const Row& row : std::as_const(rows_))
+        if (row.roleId != 0 && ticked_.contains(row.roleId)) roleIds.append(row.roleId);
+    if (roleIds.isEmpty()) return;
+
     hide();
-    emit picked(roleId);
+    emit picked(roleIds);
 }
 
 bool RolePicker::eventFilter(QObject* watched, QEvent* event) {
@@ -242,6 +315,16 @@ bool RolePicker::eventFilter(QObject* watched, QEvent* event) {
 
     const auto* key = static_cast<QKeyEvent*>(event);
     if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) {
+        // With nothing ticked, the role under the cursor is the one meant.
+        if (ticked_.isEmpty()) pickRow(list_->currentRow());
+        accept();
+        return true;
+    }
+
+    // Space ticks before anything is typed, or once the arrows have moved
+    // the cursor; otherwise it is part of a name being looked for.
+    if (key->key() == Qt::Key_Space && key->modifiers() == Qt::NoModifier
+        && (search_->text().isEmpty() || stepping_)) {
         pickRow(list_->currentRow());
         return true;
     }
@@ -255,6 +338,7 @@ bool RolePicker::eventFilter(QObject* watched, QEvent* event) {
             list_->setCurrentRow(i);
             break;
         }
+    stepping_ = true;
     return true;
 }
 

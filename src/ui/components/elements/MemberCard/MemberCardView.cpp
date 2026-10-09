@@ -13,11 +13,17 @@
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/PictureMovie.h"
 
+#include <QApplication>
+#include <QClipboard>
+#include <QContextMenuEvent>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
 #include <QTextLayout>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -31,6 +37,37 @@ namespace {
     constexpr int kDot     = 16;
     constexpr int kPad     = 14;
     constexpr int kRadius  = 10;
+
+    /** @brief The copy button: its glyph, and the area that takes the click. */
+    constexpr int kCopyGlyph = 16;
+    constexpr int kCopyHit   = 22;
+
+    /**
+     * @brief Two sheets, one over the other: the copy glyph.
+     * @param colour The lines' colour.
+     * @return The icon, kCopyGlyph square.
+     */
+    QIcon copyIcon(const QColor& colour) {
+        const qreal dpr = qApp ? qApp->devicePixelRatio() : 1.0;
+        QPixmap pixmap(QSize(kCopyGlyph, kCopyGlyph) * dpr);
+        pixmap.setDevicePixelRatio(dpr);
+        pixmap.fill(Qt::transparent);
+
+        QPainter p(&pixmap);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(QPen(colour, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+
+        // The sheet in front, then what shows of the one behind it.
+        p.drawRoundedRect(QRectF(6, 6, 8, 8), 1.5, 1.5);
+        QPainterPath behind;
+        behind.moveTo(3, 10);
+        behind.lineTo(3, 3.5);
+        behind.quadTo(3, 2, 4.5, 2);
+        behind.lineTo(10, 2);
+        p.drawPath(behind);
+        return QIcon(pixmap);
+    }
 
     /** @brief The status bubble: its left edge, padding, and the most lines it shows. */
     constexpr int kBubbleX     = kPad + kAvatar + 14;
@@ -136,10 +173,39 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     handle_->setTextFormat(Qt::PlainText);
     handle_->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
+    // For moderators, the member's id one click away; showNames() puts it
+    // after whichever line shows the username.
+    copyId_ = new QToolButton(this);
+    copyId_->setObjectName("memberCardCopyId");
+    copyId_->setCursor(Qt::PointingHandCursor);
+    copyId_->setIconSize(QSize(kCopyGlyph, kCopyGlyph));
+    copyId_->setFixedSize(kCopyHit, kCopyHit);
+    copyId_->setToolTip(tr("action.copyUserId"));
+    copyId_->setAccessibleName(tr("action.copyUserId"));
+    copyId_->hide();
+    connect(copyId_, &QToolButton::clicked, this, [this] { QApplication::clipboard()->setText(QString::number(info_.userId)); });
+
+    // The glyph in the muted text colour, kept to the theme.
+    auto paintCopy = [this] { copyId_->setIcon(copyIcon(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")))); };
+    paintCopy();
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, copyId_, paintCopy);
+
+    // A long name wraps short of the button; the stretch after takes what a short one leaves.
+    nameRow_ = new QHBoxLayout;
+    nameRow_->setSpacing(4);
+    nameRow_->addWidget(name_);
+    nameRow_->addStretch(1);
+
+    handleRow_ = new QHBoxLayout;
+    handleRow_->setSpacing(4);
+    handleRow_->addWidget(handle_);
+    handleRow_->addWidget(copyId_, 0, Qt::AlignVCenter);
+    handleRow_->addStretch(1);
+
     auto* names = new QVBoxLayout;
     names->setSpacing(0);
-    names->addWidget(name_);
-    names->addWidget(handle_);
+    names->addLayout(nameRow_);
+    names->addLayout(handleRow_);
     v->addLayout(names);
 
     bio_ = new QLabel(this);
@@ -303,6 +369,14 @@ void MemberCardView::rebuildPills() {
     }
 
     pills_->setVisible(groups->count() > 0);
+
+    // Added to a card already on screen, the new chips are only shown at the
+    // next turn of the event loop, and until then the layout leaves them out:
+    // shown now, so the card is measured with them in it.
+    if (isVisible())
+        for (QWidget* w : pills_->findChildren<QWidget*>())
+            if (!w->testAttribute(Qt::WA_WState_ExplicitShowHide)) w->show();
+
     fitToContents();
 }
 
@@ -323,7 +397,12 @@ void MemberCardView::fitToContents() {
 void MemberCardView::openPicker(QWidget* anchor) {
     if (!picker_) {
         picker_ = new RolePicker(this);
-        connect(picker_, &RolePicker::picked, this, [this](quint64 roleId) { emit roleAddRequested(info_.userId, roleId); });
+
+        // One request to the server for each role ticked, one after another.
+        connect(picker_, &RolePicker::picked, this, [this](const QVector<quint64>& roleIds) {
+            const quint64 member = info_.userId;
+            for (quint64 roleId : roleIds) emit roleAddRequested(member, roleId);
+        });
     }
 
     // Worked out again on each opening: roles and rights may have changed since the card was filled.
@@ -439,6 +518,13 @@ void MemberCardView::showNames() {
     name_->setText(info_.displayName.isEmpty() ? info_.username : info_.displayName);
     handle_->setText(info_.username);
     handle_->setVisible(!info_.displayName.isEmpty());
+
+    // The copy button follows the username: under a display name, or the name itself.
+    QHBoxLayout* row = info_.displayName.isEmpty() ? nameRow_ : handleRow_;
+    if (row->indexOf(copyId_) < 0) {
+        (row == nameRow_ ? handleRow_ : nameRow_)->removeWidget(copyId_);
+        row->insertWidget(1, copyId_, 0, Qt::AlignVCenter);
+    }
 }
 
 void MemberCardView::setDisplayName(const QString& displayName) {
@@ -515,6 +601,27 @@ void MemberCardView::updateButtons() {
     message_->setVisible(actionsEnabled_ && !self && !info_.banned && info_.userId != 0);
     edit_->setVisible(actionsEnabled_ && self && info_.userId != 0);
     presence_->setVisible(actionsEnabled_ && self && info_.userId != 0);
+
+    copyId_->setVisible(mayCopyId());
+}
+
+bool MemberCardView::mayCopyId() const {
+    // A moderator's, on every card, their own included; never on a preview.
+    return actionsEnabled_ && info_.userId != 0 && session_->mayOpenMembersPage();
+}
+
+void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
+    if (!mayCopyId()) {
+        QFrame::contextMenuEvent(event);
+        return;
+    }
+
+    // Read now: the menu runs its own loop, and the card may be refilled before it closes.
+    const QString userId = QString::number(info_.userId);
+
+    QMenu menu(this);
+    const QAction* copy = menu.addAction(tr("action.copyUserId"));
+    if (menu.exec(event->globalPos()) == copy) QApplication::clipboard()->setText(userId);
 }
 
 void MemberCardView::paintEvent(QPaintEvent* event) {

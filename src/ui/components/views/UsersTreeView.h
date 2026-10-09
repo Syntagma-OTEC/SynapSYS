@@ -7,6 +7,7 @@
 #pragma once
 
 #include <QTreeView>
+#include "src/ui/components/models/ChannelViewersProxy.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 
 /**
@@ -27,6 +28,12 @@ public:
      * @param model The roster to show.
      */
     void setUsersModel(UsersTreeModel* model);
+
+    /**
+     * @brief Lists only the members who can see the open channel.
+     * @param filter Who they are; Mode::All for everyone.
+     */
+    void setViewers(const ChannelViewersProxy::Filter& filter);
 
 signals:
     /**
@@ -53,4 +60,7 @@ private slots:
 private:
     /** @brief The roster being shown, null until setUsersModel(). */
     UsersTreeModel* model_ = nullptr;
+
+    /** @brief The roster as the open channel shows it; what the view shows. */
+    ChannelViewersProxy* viewers_ = nullptr;
 };

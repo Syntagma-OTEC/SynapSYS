@@ -7546,6 +7546,65 @@ private:
 private slots:
     // --- MAGIC_REACTION_SET and the server's emoji and stickers ---
 
+    void channelViewersNameWhoSeesAChannelToThoseWhoSeeIt() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Viewers"}, {"client_id", "temp-vc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "lobby"}, {"client_id", "temp-vo"}, {"category_id", "temp-vc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "backroom"}, {"client_id", "temp-vh"}, {"category_id", "temp-vc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-vh"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString open = f.payload.value("mappings").toObject().value("temp-vo").toString();
+        const QString hidden = f.payload.value("mappings").toObject().value("temp-vh").toString();
+        owner.collect(400); owner.forget();
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("viewer"), &mName, &mPass, &mId));
+        ProtocolClient member;
+        QVERIFY(loginAs(member, mName, mPass));
+        member.collect(300); member.forget();
+
+        auto ask = [&](ProtocolClient& who, const QString& channel, Frame* out) {
+            who.send(MAGIC_CHANNEL_VIEWERS, { {"channelId", channel} });
+            return who.await(MAGIC_CHANNEL_VIEWERS_RESPONSE, out);
+        };
+        auto lists = [](const Frame& fr, const QString& key) {
+            QStringList out;
+            for (const QJsonValue& v : fr.payload.value(key).toArray()) out << v.toString();
+            return out;
+        };
+
+        // A channel everyone sees: everyone, in a few bytes.
+        QVERIFY(ask(member, open, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(f.payload.value("all").toBool());
+
+        // One the member does not see answers as one that is not there.
+        QVERIFY(ask(member, hidden, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // The owner sees it, and is told the member does not.
+        QVERIFY(ask(owner, hidden, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(!f.payload.value("all").toBool());
+        if (f.payload.contains("viewers")) {
+            QVERIFY(lists(f, "viewers").contains(ownerId_));
+            QVERIFY(!lists(f, "viewers").contains(mId));
+        } else {
+            QVERIFY(lists(f, "hidden").contains(mId));
+            QVERIFY(!lists(f, "hidden").contains(ownerId_));
+        }
+    }
+
     void reactionsAndTheServersEmojiAndStickers() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

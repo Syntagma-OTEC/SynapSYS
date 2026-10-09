@@ -3,6 +3,9 @@
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/components/elements/MemberCard/RolePicker.h"
+#include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/models/FilterProxyModel.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
@@ -17,7 +20,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
-#include <QMenu>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -265,32 +267,24 @@ QWidget* MembersSection::buildDetailPane() {
     v->addWidget(joined_);
     v->addWidget(status_);
 
-    accountRow_ = new QWidget(page);
+    // The user id, for whoever may open this page; the account id only with
+    // View Account IDs, as the server redacts it for everyone else.
+    QWidget* userRow = idBlock(tr("label.userId"), tr("tooltip.copyUserId"), &userId_, [this] {
+        const AdminUserEntry* e = selectedEntry();
+        return e ? QString::number(e->userId) : QString();
+    }, page);
+    userRow->setObjectName("memberUserRow");
+    v->addWidget(userRow);
+
+    accountRow_ = idBlock(tr("label.accountId"), tr("tooltip.copyAccountId"), &accountId_, [this] {
+        const AdminUserEntry* e = selectedEntry();
+        return e ? e->accountId : QString();
+    }, page);
     accountRow_->setObjectName("memberAccountRow");
-    auto* acc = new QHBoxLayout(accountRow_);
-    acc->setContentsMargins(0, 0, 0, 0);
-
-    accountId_ = synapsys::ui::plainLabel(new QLabel(accountRow_));
-    accountId_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    QFont mono(QStringLiteral("monospace"));
-    mono.setStyleHint(QFont::Monospace);
-    accountId_->setFont(mono);
-
-    copyAccountId_ = new QToolButton(accountRow_);
-    copyAccountId_->setText(tr("button.copy"));
-    copyAccountId_->setToolTip(tr("tooltip.copyAccountId"));
-
-    connect(copyAccountId_, &QToolButton::clicked, this, [this] {
-        if (const AdminUserEntry* e = selectedEntry()) QApplication::clipboard()->setText(e->accountId);
-    });
-
-    acc->addWidget(accountId_);
-    acc->addWidget(copyAccountId_);
-    acc->addStretch(1);
     v->addWidget(accountRow_);
 
-    // Roles: the ones the member holds as chips, each removable, and a menu
-    // of the ones the actor may hand out.
+    // Roles: the ones the member holds as chips under their dividers, as a
+    // member card shows them, and a "+" for the ones the actor may hand out.
     roleSection_ = new QWidget(page);
     roleSection_->setObjectName("memberRoleSection");
     auto* roleLayout = new QVBoxLayout(roleSection_);
@@ -299,28 +293,10 @@ QWidget* MembersSection::buildDetailPane() {
 
     roleChips_ = new QWidget(roleSection_);
     roleChips_->setObjectName("memberRoleChips");
-    auto* chipsLayout = new QHBoxLayout(roleChips_);
-    chipsLayout->setContentsMargins(0, 0, 0, 0);
-    chipsLayout->setSpacing(6);
+    auto* groups = new QVBoxLayout(roleChips_);
+    groups->setContentsMargins(0, 0, 0, 0);
+    groups->setSpacing(8);
     roleLayout->addWidget(roleChips_);
-
-    auto* roleButtons = new QHBoxLayout;
-    btnAddRole_ = actionButton(tr("dialog.manageUsers.addRole.button"), roleSection_);
-    addRoleMenu_ = new QMenu(btnAddRole_);
-    btnAddRole_->setMenu(addRoleMenu_);
-
-    // A roster or role update that came while the menu was open rebuilds it
-    // once it has closed; later, so the entry just chosen is still there to fire.
-    connect(addRoleMenu_, &QMenu::aboutToHide, this, [this] {
-        if (!addRoleMenuStale_) return;
-        QMetaObject::invokeMethod(this, [this] {
-            if (addRoleMenuStale_ && !addRoleMenu_->isVisible()) refreshDetail();
-        }, Qt::QueuedConnection);
-    });
-
-    roleButtons->addWidget(btnAddRole_);
-    roleButtons->addStretch(1);
-    roleLayout->addLayout(roleButtons);
     v->addWidget(roleSection_);
 
     modSection_ = new QWidget(page);
@@ -377,6 +353,40 @@ QWidget* MembersSection::buildDetailPane() {
     return frame;
 }
 
+QWidget* MembersSection::idBlock(const QString& heading, const QString& copyTip, QLabel** value,
+                                 std::function<QString()> copy, QWidget* parent) {
+    auto* block = new QWidget(parent);
+    auto* column = new QVBoxLayout(block);
+    column->setContentsMargins(0, 6, 0, 0);
+    column->setSpacing(2);
+    column->addWidget(sectionLabel(heading, block));
+
+    auto* row = new QHBoxLayout;
+    row->setSpacing(10);
+
+    // The ids come from the server: plain text, never markup.
+    *value = synapsys::ui::plainLabel(new QLabel(block));
+    (*value)->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    QFont mono(QStringLiteral("monospace"));
+    mono.setStyleHint(QFont::Monospace);
+    (*value)->setFont(mono);
+
+    auto* button = new QToolButton(block);
+    button->setText(tr("button.copy"));
+    button->setToolTip(copyTip);
+    button->setCursor(Qt::PointingHandCursor);
+    connect(button, &QToolButton::clicked, this, [copy] {
+        const QString text = copy();
+        if (!text.isEmpty()) QApplication::clipboard()->setText(text);
+    });
+
+    row->addWidget(*value);
+    row->addWidget(button);
+    row->addStretch(1);
+    column->addLayout(row);
+    return block;
+}
+
 void MembersSection::updateChipCounts() {
     const QStringList labels = { tr("label.filterAll"), tr("label.filterOnline"), tr("label.filterStaff"), tr("label.filterBanned") };
     for (int id = 0; id < labels.size(); ++id) {
@@ -419,9 +429,9 @@ void MembersSection::act(const QString& action, const QString& roleId) {
 }
 
 void MembersSection::refreshRoles(const AdminUserEntry& e) {
-    auto* chips = static_cast<QHBoxLayout*>(roleChips_->layout());
-    // Later, not now: this can run from inside a chip's own clicked().
-    while (QLayoutItem* item = chips->takeAt(0)) {
+    // Taken out at once and deleted later: this can run from a click on one of them.
+    QLayout* groups = roleChips_->layout();
+    while (QLayoutItem* item = groups->takeAt(0)) {
         if (QWidget* w = item->widget()) {
             w->hide();
             w->deleteLater();
@@ -429,68 +439,113 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
         delete item;
     }
 
-    // Never under the user's pointer: clearing an open menu deletes the entry
-    // they are about to choose, and rebuilding it moves the rest under them.
-    const bool menuOpen = addRoleMenu_->isVisible();
-    addRoleMenuStale_ = menuOpen;
-    if (!menuOpen) addRoleMenu_->clear();
-
-    const QPalette pal = palette();
-
     // As the server decides it: Manage Roles, and a rank above the member's
     // unless they are oneself; then each role by its own place and permissions.
     const bool mayManage = session_->mayChangeRolesOf(static_cast<quint64>(e.userId), e.roles);
     const QString whyNot = !session_->can(ManageRoles) ? tr("reason.noPermission") : tr("reason.outranked");
 
-    // Held roles, highest first; the owner role is shown but never removable.
-    QVector<RoleDef> held;
-    for (const RoleDef& r : session_->roles())
-        if (!r.isEveryone() && (e.roles.contains(r.id) || (r.isOwner() && e.roles.contains(kOwnerRoleId)))) held.append(r);
-    std::sort(held.begin(), held.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
+    QVector<RoleDef> roles = session_->roles();
+    std::sort(roles.begin(), roles.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
 
-    for (const RoleDef& r : held) {
-        const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(r.color ? QColor::fromRgb(r.color) : QColor(), pal);
-        const bool removable = mayManage && session_->mayTake(r);
-        const QString label = synapsys::ui::literalMnemonic(r.name);
+    // Each divider heads the roles below it, down to the next one, as on a
+    // member card; the roles above the first divider have no heading.
+    struct Group {
+        QString heading;
+        QVector<RoleDef> roles;
+    };
+    QVector<Group> all{ Group{} };
+    bool anyToGive = false;
 
-        auto* chip = new QPushButton(removable ? label + QStringLiteral("  \u2715") : label, roleChips_);
-        chip->setFlat(true);
-        chip->setCursor(removable ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        chip->setEnabled(removable);
-        chip->setToolTip(removable ? synapsys::ui::plainToolTip(tr("tooltip.removeRole").arg(r.name))
-                                   : mayManage ? tr("reason.roleAboveYou") : whyNot);
-        chip->setStyleSheet(QStringLiteral("QPushButton { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
-                                           " padding: 2px 10px; font-weight: bold; border: none; }"
-                                           "QPushButton:disabled { color: %5; }")
-            .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
-            .arg(pill.text.name()));
-
-        const QString roleId = QString::number(r.id);
-        connect(chip, &QPushButton::clicked, this, [this, roleId] { act(QStringLiteral("remove_role"), roleId); });
-        chips->addWidget(chip);
-    }
-
-    if (held.isEmpty()) {
-        auto* none = new QLabel(tr("label.noRoles"), roleChips_);
-        none->setObjectName("memberNote");
-        chips->addWidget(none);
-    }
-    chips->addStretch(1);
-
-    // What may be handed out: roles that can be held, below the actor's top,
-    // with no permission the actor lacks, and not already held.
-    if (!menuOpen && mayManage) {
-        for (const RoleDef& r : session_->roles()) {
-            if (e.roles.contains(r.id) || !session_->mayGive(r)) continue;
-
-            QAction* add = addRoleMenu_->addAction(synapsys::ui::literalMnemonic(r.name));
-            const QString roleId = QString::number(r.id);
-            connect(add, &QAction::triggered, this, [this, roleId] { act(QStringLiteral("add_role"), roleId); });
+    for (const RoleDef& r : roles) {
+        if (r.divider) {
+            all.append(Group{ r.name, {} });
+            continue;
         }
+        if (r.isEveryone()) continue;
+
+        // The owner role is shown but never removable.
+        if (e.roles.contains(r.id) || (r.isOwner() && e.roles.contains(kOwnerRoleId))) all.last().roles.append(r);
+        else if (mayManage && session_->mayGive(r)) anyToGive = true;
+    }
+    all.erase(std::remove_if(all.begin(), all.end(), [](const Group& g) { return g.roles.isEmpty(); }), all.end());
+
+    QWidget* lastFlow = nullptr;
+    for (const Group& group : std::as_const(all)) {
+        if (!group.heading.isEmpty()) groups->addWidget(RolePill::dividerHeading(group.heading, roleChips_));
+
+        auto* flow = new QWidget(roleChips_);
+        flow->setObjectName("memberRoleChips");
+        new FlowLayout(flow, 6);
+
+        for (const RoleDef& r : group.roles) {
+            std::function<void()> remove;
+            if (mayManage && session_->mayTake(r)) {
+                const QString roleId = QString::number(r.id);
+                remove = [this, roleId] { act(QStringLiteral("remove_role"), roleId); };
+            }
+
+            auto* pill = new RolePill(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), remove, flow);
+            if (!remove) pill->setNote(mayManage ? tr("reason.roleAboveYou") : whyNot);
+            flow->layout()->addWidget(pill);
+        }
+
+        groups->addWidget(flow);
+        lastFlow = flow;
     }
 
-    btnAddRole_->setEnabled(mayManage && !addRoleMenu_->isEmpty());
-    btnAddRole_->setToolTip(mayManage ? (addRoleMenu_->isEmpty() ? tr("reason.noRolesToGive") : QString()) : whyNot);
+    if (!lastFlow) {
+        lastFlow = new QWidget(roleChips_);
+        lastFlow->setObjectName("memberRoleChips");
+        new FlowLayout(lastFlow, 6);
+        groups->addWidget(lastFlow);
+
+        auto* none = new QLabel(tr("label.noRoles"), lastFlow);
+        none->setObjectName("memberNote");
+        lastFlow->layout()->addWidget(none);
+    }
+
+    // The "+" after the last chip, as on a member card; one that cannot be
+    // used says why rather than going away.
+    auto* plus = new QPushButton(QStringLiteral("+"), lastFlow);
+    plus->setObjectName("memberCardAdd");
+    plus->setCursor(Qt::PointingHandCursor);
+    plus->setAccessibleName(tr("tooltip.addRoles"));
+    plus->setEnabled(mayManage && anyToGive);
+    plus->setToolTip(!mayManage ? whyNot
+                     : anyToGive ? tr("tooltip.addRoles")
+                     : tr("reason.noRolesToGive"));
+    connect(plus, &QPushButton::clicked, this, [this, plus] { openPicker(plus); });
+    lastFlow->layout()->addWidget(plus);
+
+    // On a page already on screen, the new chips show only at the next turn
+    // of the event loop, and until then the layout leaves them out.
+    if (isVisible())
+        for (QWidget* w : roleChips_->findChildren<QWidget*>())
+            if (!w->testAttribute(Qt::WA_WState_ExplicitShowHide)) w->show();
+}
+
+void MembersSection::openPicker(QWidget* anchor) {
+    const AdminUserEntry* e = selectedEntry();
+    if (!e) return;
+
+    if (!picker_) {
+        picker_ = new RolePicker(this);
+
+        // One request to the server for each role ticked, one after another.
+        connect(picker_, &RolePicker::picked, this, [this](const QVector<quint64>& roleIds) {
+            for (quint64 roleId : roleIds)
+                emit requestUserAction(QStringLiteral("add_role"), QString::number(pickerFor_), QString::number(roleId));
+        });
+    }
+
+    // Worked out on each opening, by the rules refreshRoles() offers the "+" by.
+    QVector<quint64> offered;
+    if (session_->mayChangeRolesOf(static_cast<quint64>(e->userId), e->roles))
+        for (const RoleDef& r : session_->roles())
+            if (!r.isEveryone() && !r.divider && !e->roles.contains(r.id) && session_->mayGive(r)) offered.append(r.id);
+
+    pickerFor_ = e->userId;
+    picker_->popUp(session_->roles(), offered, QRect(anchor->mapToGlobal(QPoint(0, 0)), anchor->size()));
 }
 
 void MembersSection::refreshDetail() {
@@ -521,6 +576,7 @@ void MembersSection::refreshDetail() {
     joined_->setVisible(e->createdAt.isValid());
     status_->setText(e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline"));
 
+    userId_->setText(QString::number(e->userId));
     accountRow_->setVisible(session_->can(ViewAccountIds) && !e->accountId.isEmpty());
     accountId_->setText(e->accountId);
 

@@ -334,6 +334,12 @@ namespace synapsys::network {
         void sendViewing(quint64 channelId);
 
         /**
+         * @brief Asks who can see a channel, for the members list beside it.
+         * @param channelId The channel, or a thread, which the server answers for by its channel.
+         */
+        void sendChannelViewers(quint64 channelId);
+
+        /**
          * @brief Uploads this account's DM public key.
          * @param publicKeyHex The X25519 public key, hex encoded.
          */

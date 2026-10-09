@@ -248,7 +248,8 @@ void UiController::setupUiComponents() {
     ui->channelTree->setModel(channelModel);
     ui->channelTree->setHeaderHidden(true);
     ui->channelTree->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    ui->channelTree->setContextMenuPolicy(Qt::ActionsContextMenu);
+    ui->channelTree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->channelTree, &QWidget::customContextMenuRequested, this, &UiController::onChannelTreeContextMenu);
 
     ui->channelTree->setDragEnabled(false);
     ui->channelTree->setAcceptDrops(false);
@@ -430,8 +431,7 @@ void UiController::updateAdminAccess() {
     // The same permissions the server settings page lists its sections by.
     const bool in = session_ && session_->isAuthenticated();
     const bool any = in && (session_->can(ManageChannels) || session_->can(ManagePermissions)
-                            || session_->can(KickMembers) || session_->can(BanMembers) || session_->can(DeleteAccounts)
-                            || session_->can(ManageRoles) || session_->can(ViewAccountIds) || session_->can(CreateInvites)
+                            || session_->mayOpenMembersPage() || session_->can(CreateInvites)
                             || session_->can(ViewAuditLog));
     serverHeader_->setSettingsVisible(any);
 
@@ -500,6 +500,38 @@ void UiController::openServerSettings() {
 void UiController::openServerSettingsAt(ServerSettingsPage::Section section) {
     openServerSettings();
     if (serverSettings_) serverSettings_->showSection(section);
+}
+
+void UiController::onChannelTreeContextMenu(const QPoint& pos) {
+    // Only for those who may manage channels; nobody else gets a menu at all.
+    if (!session_ || !session_->isAuthenticated() || !session_->can(model::ManageChannels)) return;
+
+    // A category or a channel; a thread is neither edited nor copied from here.
+    const QModelIndex index = ui->channelTree->indexAt(pos);
+    if (!index.isValid() || isThreadRow(index)) return;
+
+    const quint64 id = index.data(PersistentIdRole).toString().toULongLong();
+    if (id == 0) return;
+    const bool category = !index.parent().isValid();
+
+    QMenu menu;
+    QAction* edit = menu.addAction(QIcon(QStringLiteral(":/icons/assets/pencil.svg")),
+        QCoreApplication::translate("UiController", category ? "contextAction.editCategory.text"
+                                                             : "contextAction.editChannel.text"));
+    connect(edit, &QAction::triggered, this, [this, id, category] {
+        openServerSettingsAt(ServerSettingsPage::Section::Channels);
+        if (serverSettings_) serverSettings_->channels()->selectItem(id, category);
+    });
+
+    menu.addSeparator();
+
+    // On the clipboard, and nothing more said.
+    QAction* copy = menu.addAction(QIcon(QStringLiteral(":/icons/assets/copy.svg")),
+        QCoreApplication::translate("UiController", category ? "contextAction.copyCategoryId.text"
+                                                             : "contextAction.copyChannelId.text"));
+    connect(copy, &QAction::triggered, this, [id] { QApplication::clipboard()->setText(QString::number(id)); });
+
+    menu.exec(ui->channelTree->viewport()->mapToGlobal(pos));
 }
 
 void UiController::onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {

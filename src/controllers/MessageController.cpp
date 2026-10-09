@@ -660,6 +660,7 @@ void MessageController::handleUserListUpdate(const QJsonObject& obj) {
     lastUserList = obj;
     lastUserList["activeUsers"]   = cleanAccounts(obj["activeUsers"].toArray());
     lastUserList["inactiveUsers"] = cleanAccounts(obj["inactiveUsers"].toArray());
+    noteMemberRoles();
     emitResolvedUserList();
 }
 
@@ -699,7 +700,28 @@ void MessageController::handleUserListDelta(const QJsonObject& obj) {
 
     lastUserList["activeUsers"]   = active;
     lastUserList["inactiveUsers"] = inactive;
+    noteMemberRoles();
     emitResolvedUserList();
+}
+
+void MessageController::noteMemberRoles() {
+    QHash<QString, QJsonArray> roles;
+    for (const char* key : { "activeUsers", "inactiveUsers" })
+        for (const QJsonValue& v : lastUserList[QLatin1String(key)].toArray()) {
+            const QJsonObject u = v.toObject();
+            roles.insert(u["userId"].toString(), u["roles"].toArray());
+        }
+
+    // Presence moves people between the two lists and changes nothing here;
+    // someone gone needs nothing either, since their row goes with them.
+    bool changed = false;
+    for (auto it = roles.constBegin(); it != roles.constEnd() && !changed; ++it) {
+        const auto before = memberRoles_.constFind(it.key());
+        changed = before == memberRoles_.constEnd() || *before != it.value();
+    }
+
+    memberRoles_ = std::move(roles);
+    if (changed) emit memberRolesChanged();
 }
 
 void MessageController::emitResolvedUserList() {
@@ -1446,6 +1468,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_MSG_BULK_DELETE_BROADCAST:
     case MAGIC_MSG_BULK_MOVE_BROADCAST:     handleBulkMessagesBroadcast(obj);  break;
     case MAGIC_ROLE_LIST:                   handleRoleList(obj); break;
+    case MAGIC_CHANNEL_VIEWERS_RESPONSE:    emit channelViewersAnswered(obj["channelId"].toString(), obj); break;
     case MAGIC_ROLE_MANAGE_RESPONSE:        handleRoleManageResponse(obj); break;
     case MAGIC_INVITE_CREATE_RESPONSE:      handleInviteCreateResponse(obj); break;
     case MAGIC_AUDIT_LOG_RESPONSE:          emit auditLogReceived(obj); break;

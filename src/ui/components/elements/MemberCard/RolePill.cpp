@@ -77,7 +77,9 @@ bool RolePill::event(QEvent* event) {
             : name_;
 
         // A tooltip decides for itself whether it is rich text; escaped, it never is.
-        QToolTip::showText(help->globalPos(), QStringLiteral("<p>%1</p>").arg(text.toHtmlEscaped()), this);
+        QString shown = text.toHtmlEscaped();
+        if (!note_.isEmpty() && !overCross(help->pos())) shown += QStringLiteral("<br>") + note_.toHtmlEscaped();
+        QToolTip::showText(help->globalPos(), QStringLiteral("<p>%1</p>").arg(shown), this);
         return true;
     }
     return QWidget::event(event);

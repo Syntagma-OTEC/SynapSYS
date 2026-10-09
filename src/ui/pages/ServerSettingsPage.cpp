@@ -57,9 +57,7 @@ bool ServerSettingsPage::updatePermissions() {
 
     setSectionVisible(channelsSection_, in && (session_->can(ManageChannels) || session_->can(ManagePermissions)));
     setSectionVisible(rolesSection_, in && session_->can(ManageRoles));
-    setSectionVisible(membersSection_, in && (session_->can(KickMembers) || session_->can(BanMembers)
-                                              || session_->can(DeleteAccounts) || session_->can(ManageRoles)
-                                              || session_->can(ViewAccountIds)));
+    setSectionVisible(membersSection_, in && session_->mayOpenMembersPage());
     setSectionVisible(invitesSection_, in && session_->can(CreateInvites));
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
     setSectionVisible(expressionsSection_, in && session_->can(ManageExpressions));

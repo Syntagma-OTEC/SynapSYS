@@ -563,6 +563,22 @@ namespace synapsys::controller {
         void userListUpdated(const QJsonObject& users);
 
         /**
+         * @brief Someone new is in the roster, or someone was given or lost a role.
+         *
+         * Not for a change of presence or profile, which the roster also
+         * carries, nor for someone leaving it: only what can change who sees
+         * which channel among those listed.
+         */
+        void memberRolesChanged();
+
+        /**
+         * @brief The server said who can see a channel.
+         * @param channelId The channel or thread asked about, as asked.
+         * @param answer The MAGIC_CHANNEL_VIEWERS_RESPONSE body; a refusal carries "error".
+         */
+        void channelViewersAnswered(const QString& channelId, const QJsonObject& answer);
+
+        /**
          * @brief The roster names avatars this client does not hold.
          *
          * Wired to SocketManager::requestAvatars by whoever owns both.
@@ -975,6 +991,9 @@ namespace synapsys::controller {
          * lands, so a picture appears without waiting for the next roster.
          */
         void emitResolvedUserList();
+
+        /** @brief Emits memberRolesChanged() when someone joined the roster or holds other roles than before. */
+        void noteMemberRoles();
         /**
          * @brief Reads the channel structure, or the ids assigned to new channels.
          * @param obj The parsed payload.
@@ -1176,6 +1195,9 @@ namespace synapsys::controller {
          * immediately instead of at the next one.
          */
         QJsonObject lastUserList;
+
+        /** @brief The roles each member held as of the last roster, by user id; see noteMemberRoles(). */
+        QHash<QString, QJsonArray> memberRoles_;
 
         /**
          * @brief Avatar hashes already asked for on this connection.

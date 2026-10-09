@@ -4,8 +4,9 @@
  * @author SashexSRB
  *
  * A dot of the role's colour and its name on a quiet rounded chip, with an
- * X to take it away when the viewer may. Used on member cards and in the
- * roles settings' preview of a divider, so both look the same.
+ * X to take it away when the viewer may. Used on member cards, on the
+ * server settings' Members page and in the roles settings' preview of a
+ * divider, so all of them look the same.
  */
 
 #pragma once
@@ -38,6 +39,12 @@ public:
     QSize minimumSizeHint() const override { return sizeHint(); }
 
     /**
+     * @brief A line the tooltip adds under the name: why there is no X, say.
+     * @param note The app's own words; empty for none.
+     */
+    void setNote(const QString& note) { note_ = note; }
+
+    /**
      * @brief A divider's heading: its name in small capitals, then a line to the edge.
      * @param name The divider's name, shown as plain text.
      * @param parent Parent widget.
@@ -68,6 +75,7 @@ private:
     bool overCross(const QPoint& at) const;
 
     QString name_;
+    QString note_;
     QColor colour_;
     std::function<void()> remove_;
     bool hovered_ = false;

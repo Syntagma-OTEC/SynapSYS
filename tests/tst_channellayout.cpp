@@ -140,6 +140,21 @@ private slots:
         delete source_;
     }
 
+    void selectItemPicksTheCategoryOrChannelByItsId() {
+        // As the channel list's menu opens the section: the item picked, the buttons for it.
+        QVERIFY(section_->selectItem(201, false));
+        QCOMPARE(tree()->currentIndex(), channel(1, 0));
+
+        QVERIFY(section_->selectItem(100, true));
+        QCOMPARE(tree()->currentIndex(), category(0));
+
+        // A category's id is not a channel's, nor the other way round; nothing unknown is picked.
+        QVERIFY(!section_->selectItem(100, false));
+        QVERIFY(!section_->selectItem(101, true));
+        QVERIFY(!section_->selectItem(999, false));
+        QCOMPARE(tree()->currentIndex(), category(0));
+    }
+
     void channelsReorderWithinTheirCategory() {
         QCOMPARE(layout(), (QStringList{ "Text:general,random", "Other:memes" }));
         QVERIFY(!section_->hasUnsavedChanges());

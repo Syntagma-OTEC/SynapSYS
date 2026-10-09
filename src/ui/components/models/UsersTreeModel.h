@@ -41,6 +41,7 @@ public:
         CustomStatusRole,                ///< The line they chose to show under their name, empty for none.
         DisplayNameRole,                 ///< The name they chose to be shown by, empty for none.
         ShownNameRole,                   ///< What they are shown as: their display name, or their username without one.
+        GroupNameRole,                   ///< On a group's row: its name, without the count its heading carries.
     };
 
     /** @brief How a user is shown in the tree. */

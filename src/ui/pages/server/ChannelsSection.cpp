@@ -133,6 +133,29 @@ void ChannelsSection::onSaveFailed() {
                              tr("messageBox.channelSaveFailed.body"));
 }
 
+bool ChannelsSection::selectItem(quint64 id, bool category) {
+    const QString wanted = QString::number(id);
+
+    // Categories at the top, their channels one level down; threads are never copied here.
+    QStandardItem* found = nullptr;
+    for (int c = 0; c < workingModel->rowCount() && !found; ++c) {
+        QStandardItem* cat = workingModel->item(c);
+        if (category) {
+            if (getItemIdString(cat) == wanted) found = cat;
+            continue;
+        }
+
+        for (int r = 0; r < cat->rowCount() && !found; ++r)
+            if (getItemIdString(cat->child(r)) == wanted) found = cat->child(r);
+    }
+    if (!found) return false;
+
+    if (found->parent()) ui->tree->expand(found->parent()->index());
+    ui->tree->setCurrentIndex(found->index());
+    ui->tree->scrollTo(found->index());
+    return true;
+}
+
 void ChannelsSection::updateSaveButtons() {
     ui->btnSave->setEnabled(hasMeaningfulChanges() && !saving_);
     ui->btnDiscard->setEnabled(hasMeaningfulChanges() && !saving_);

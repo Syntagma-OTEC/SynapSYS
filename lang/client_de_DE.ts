@@ -1345,10 +1345,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Bestätigung der Kontolöschung</translation>
         </message>
         <message>
-            <source>dialog.manageUsers.addRole.button</source>
-            <translation>Rolle hinzufügen</translation>
-        </message>
-        <message>
             <source>label.noRoles</source>
             <translation>Keine Rollen</translation>
         </message>
@@ -1371,6 +1367,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>tooltip.removeRole</source>
             <translation>%1 entfernen</translation>
+        </message>
+        <message>
+            <source>label.userId</source>
+            <translation>Benutzer-ID</translation>
+        </message>
+        <message>
+            <source>label.accountId</source>
+            <translation>Konto-ID</translation>
+        </message>
+        <message>
+            <source>tooltip.copyUserId</source>
+            <translation>Benutzer-ID kopieren</translation>
+        </message>
+        <message>
+            <source>tooltip.addRoles</source>
+            <translation>Rollen hinzufügen</translation>
         </message>
     </context>
     <context>
@@ -2333,6 +2345,22 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>contextAction.removeReaction.text</source>
             <translation>Diese Reaktion für alle entfernen</translation>
+        </message>
+        <message>
+            <source>contextAction.editChannel.text</source>
+            <translation>Kanal bearbeiten</translation>
+        </message>
+        <message>
+            <source>contextAction.editCategory.text</source>
+            <translation>Kategorie bearbeiten</translation>
+        </message>
+        <message>
+            <source>contextAction.copyChannelId.text</source>
+            <translation>Kanal-ID kopieren</translation>
+        </message>
+        <message>
+            <source>contextAction.copyCategoryId.text</source>
+            <translation>Kategorie-ID kopieren</translation>
         </message>
     </context>
     <context>
@@ -3497,6 +3525,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.addRole</source>
             <translation>Rolle hinzufügen</translation>
+        </message>
+        <message>
+            <source>action.copyUserId</source>
+            <translation>Benutzer-ID kopieren</translation>
         </message>
     </context>
     <context>
@@ -8116,7 +8148,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.rolePickerNote</source>
-            <translation>Hier stehen nur Rollen, die du vergeben darfst.</translation>
+            <translation>Hier stehen nur Rollen, die du vergeben darfst. Enter fügt die angehakten hinzu.</translation>
         </message>
         <message>
             <source>label.rolePickerNoMatch</source>
@@ -8125,6 +8157,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.rolePickerNothing</source>
             <translation>Es gibt keine Rolle, die du diesem Mitglied geben darfst.</translation>
+        </message>
+        <message>
+            <source>button.addRoles</source>
+            <translation>Rollen hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.addRolesCount</source>
+            <translation>Rollen hinzufügen (%1)</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
         </message>
     </context>
     <context>

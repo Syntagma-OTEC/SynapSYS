@@ -406,6 +406,20 @@ public:
         return mayTake(role) && model::canGrant(serverPermissions(), role.permissions);
     }
 
+    /**
+     * @brief Whether the logged-in account may open the server settings' Members page.
+     *
+     * Any permission something there needs will do: to kick, ban, delete
+     * accounts, give roles or see account ids. Whoever may is a moderator,
+     * and sees the moderators' extras elsewhere too.
+     *
+     * @return true if signed in and holding one of them.
+     */
+    bool mayOpenMembersPage() const {
+        return isAuthenticated() && (can(model::KickMembers) || can(model::BanMembers) || can(model::DeleteAccounts)
+                                     || can(model::ManageRoles) || can(model::ViewAccountIds));
+    }
+
     // --- DM ephemeral conversation state ---------------------------------------
 
     /**

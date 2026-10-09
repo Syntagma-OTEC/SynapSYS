@@ -13,20 +13,21 @@
 
 #include <QWidget>
 
+#include <functional>
+
 #include "src/ui/components/models/AdminUserModel.h"
 
 namespace synapsys::session { class ClientSession; }
 
 class QButtonGroup;
-class QMenu;
 class QLabel;
 class QLineEdit;
 class QListView;
 class QPushButton;
 class QStackedWidget;
-class QToolButton;
 class QWidget;
 class MemberFilterProxy;
+class RolePicker;
 
 /**
  * @class MembersSection
@@ -82,25 +83,43 @@ private:
     QLabel*      rolePill_      = nullptr;
     QLabel*      joined_        = nullptr;
     QLabel*      status_        = nullptr;
+    QLabel*      userId_        = nullptr;
     QWidget*     accountRow_    = nullptr;
     QLabel*      accountId_     = nullptr;
-    QToolButton* copyAccountId_ = nullptr;
 
     QWidget*     roleSection_   = nullptr;
-    QWidget*     roleChips_     = nullptr;
-    QPushButton* btnAddRole_    = nullptr;
-    QMenu*       addRoleMenu_   = nullptr;
 
-    /** @brief The add-role menu was left as it was while open, and is rebuilt once it closes. */
-    bool addRoleMenuStale_ = false;
+    /** @brief The member's roles as chips, grouped under their dividers, and the "+" after them. */
+    QWidget*     roleChips_     = nullptr;
+
+    /** @brief The list the "+" opens; made the first time. */
+    RolePicker*  picker_        = nullptr;
+
+    /** @brief Who the roles picked go to: the member selected when the "+" was clicked. */
+    qint64       pickerFor_     = 0;
 
     QWidget*     modSection_    = nullptr;
     QWidget*     dangerSection_ = nullptr;
 
     QPushButton *btnKick_ = nullptr, *btnBan_ = nullptr, *btnUnban_ = nullptr, *btnDelete_ = nullptr;
 
-    /** @brief Rebuilds the member's role chips and the add-role menu. */
+    /** @brief Rebuilds the member's role chips and the "+" after them. */
     void refreshRoles(const AdminUserEntry& e);
+
+    /** @brief Opens the list of roles that may be given to the selected member, under the "+". */
+    void openPicker(QWidget* anchor);
+
+    /**
+     * @brief One id as the details show it: a heading over the id and a button that copies it.
+     * @param heading The heading.
+     * @param copyTip What the button's tooltip says.
+     * @param value Set to the label the id goes in.
+     * @param copy Called for the text to copy.
+     * @param parent Parent widget.
+     * @return The block.
+     */
+    QWidget* idBlock(const QString& heading, const QString& copyTip, QLabel** value,
+                     std::function<QString()> copy, QWidget* parent);
 
     /** @brief Builds the search, the chips and the list. */
     QWidget* buildListPane();
