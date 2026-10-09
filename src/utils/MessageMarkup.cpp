@@ -161,10 +161,11 @@ namespace {
         return QString::fromLatin1(QUrl::toPercentEncoding(v.simplified().left(max)));
     }
 
+    // Someone else's words: nothing that breaks the line or hides, C1 and
+    // bidirectional controls included, cut between characters.
     QString decodeField(const QString& value, int max) {
-        QString v = QUrl::fromPercentEncoding(value.toLatin1());
-        v.replace(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")), QStringLiteral(" "));
-        return v.simplified().left(max);
+        const QString v = QUrl::fromPercentEncoding(value.toLatin1());
+        return synapsys::text::displayName(v, max);
     }
 
     bool isHttpsLink(const QString& link) {
@@ -205,6 +206,25 @@ LinkPreview linkPreview(const QString& text) {
     p.description = decodeField(m.captured(4), kPreviewDescriptionMax);
     p.imageId = m.captured(5);
     return p.isValid() ? p : LinkPreview{};
+}
+
+bool previewFitsBody(const LinkPreview& preview, const QString& body) {
+    const QString host = QUrl(preview.url).host(QUrl::FullyEncoded);
+    if (host.isEmpty()) return false;
+
+    static const QRegularExpression link(QStringLiteral("(?<![A-Za-z0-9])https://[^\\s<>\"'`]+"), QRegularExpression::CaseInsensitiveOption);
+    auto it = link.globalMatch(body);
+    while (it.hasNext())
+        if (QUrl(it.next().captured(0)).host(QUrl::FullyEncoded).compare(host, Qt::CaseInsensitive) == 0) return true;
+    return false;
+}
+
+QString previewSiteLine(const LinkPreview& preview) {
+    const QString host = QUrl(preview.url).host(QUrl::FullyEncoded);
+    const QString claimed = preview.site;
+
+    if (claimed.isEmpty() || claimed.compare(host, Qt::CaseInsensitive) == 0) return host;
+    return host + QStringLiteral(" \u00B7 ") + claimed;
 }
 
 QString firstPreviewableLink(const QString& body) {

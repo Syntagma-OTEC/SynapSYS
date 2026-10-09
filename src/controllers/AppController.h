@@ -93,6 +93,14 @@ public slots:
     /** @brief Tears down the session across every controller and returns to the auth UI. */
     void disconnectFromServer();
 
+    /**
+     * @brief Signs out because the user asked to.
+     *
+     * Unless the login is remembered, the server is told first, so the
+     * session's resume tokens end with it; then disconnectFromServer().
+     */
+    void signOut();
+
     /** @brief Opens the user settings page, or brings it forward if it is open. */
     void onChangeProfileTriggered();
 
@@ -125,6 +133,13 @@ private:
      * Those details close into the owner's first steps; see showOwnerWelcome().
      */
     bool ownerWelcomeDue_ = false;
+
+    /**
+     * @brief True from issuing new recovery details after a recovery until they are shown.
+     *
+     * The old ones stopped working with the recovery, which the page says.
+     */
+    bool recoveryReplacementDue_ = false;
 
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */
     void showOwnerWelcome();

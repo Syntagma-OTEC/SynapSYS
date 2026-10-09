@@ -131,6 +131,12 @@ void TestDmPeerIdentity::aKnownNameUnderAnotherAccountIsNoticed() {
     QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("Bob")));
     QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QString()));
 
+    // Nor by a name that only looks like it: a digit, another script, a stroke for an l.
+    QVERIFY(DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("a1ice")));
+    QVERIFY(DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("аlice")));
+    QVERIFY(DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("a|ice")));
+    QVERIFY(DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("ᴀlice")));
+
     // Renamed since: the old name is free, the new one is theirs.
     DmPeerIdentityStore::noteName(kAccount, kPeer, master_, QStringLiteral("Alicia"));
     QVERIFY(!DmPeerIdentityStore::nameTakenByAnother(kAccount, QStringLiteral("8008"), master_, QStringLiteral("Alice")));

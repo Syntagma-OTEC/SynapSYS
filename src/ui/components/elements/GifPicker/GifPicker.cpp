@@ -3,6 +3,7 @@
 #include "src/network/GifFavorites.h"
 #include "src/network/GifService.h"
 #include "src/ui/PlainText.h"
+#include "src/utils/PictureMovie.h"
 
 #include <QBuffer>
 #include <QDateTime>
@@ -22,6 +23,7 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSet>
 #include <QStyleOption>
 #include <QTimer>
 #include <QToolTip>
@@ -235,8 +237,16 @@ private:
         const Tile& t = tiles_[i];
         auto it = movies_.find(t.key);
         if (it == movies_.end()) {
+            if (refused_.contains(t.key)) return nullptr;
             const QByteArray bytes = bytesFor ? bytesFor(t) : QByteArray();
             if (bytes.isEmpty()) return nullptr;
+
+            // Previews were checked as they came. A favourite may have been
+            // kept before that was so, and is checked here, once.
+            if (t.favorite && !PictureMovie::decodable(bytes, 0)) {
+                refused_.insert(t.key);
+                return nullptr;
+            }
 
             Movie m;
             m.buffer = new QBuffer(this);
@@ -283,6 +293,7 @@ private:
     QVector<Tile> tiles_;
     QVector<QRect> rects_;
     QHash<QString, Movie> movies_;
+    QSet<QString> refused_;   ///< Files that failed the check: not played, not checked again.
     QTimer sweep_;
     int hover_ = -1;
     QPointF hoverPos_;

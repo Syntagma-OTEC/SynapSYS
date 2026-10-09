@@ -37,6 +37,7 @@ void ReactionController::connectSignals() {
     connect(delegate, &UiMessageDelegate::reactionToggled, this, &ReactionController::toggle);
     connect(delegate, &UiMessageDelegate::reactionPickerRequested, this, &ReactionController::openPicker);
     connect(uiController_, &UiController::reactionPickerRequested, this, &ReactionController::openPicker);
+    connect(uiController_, &UiController::reactionClearRequested, this, &ReactionController::clearForEveryone);
 
     // What the server says changed, in the channel that is open.
     connect(messageController_, &MessageController::reactionChanged, this,
@@ -44,11 +45,20 @@ void ReactionController::connectSignals() {
         if (!session_->currentDmPeerId().isEmpty() || channelId != QString::number(session_->currentChannelId())) return;
         uiController_->getMessageModel()->setReaction(messageId, key, userId, on);
     });
+    connect(messageController_, &MessageController::reactionCleared, this,
+            [this](const QString& channelId, const QString& messageId, const QString& key) {
+        if (!session_->currentDmPeerId().isEmpty() || channelId != QString::number(session_->currentChannelId())) return;
+        uiController_->getMessageModel()->clearReaction(messageId, key);
+    });
     connect(messageController_, &MessageController::reactionRefused, this, [this](const QString& error, int max) {
-        prompts_->warn(QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.title"),
-                       error == QLatin1String("REACTION_LIMIT")
-                           ? QCoreApplication::translate("ReactionController", "messageBox.reactionLimit.body").arg(max)
-                           : QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.body"));
+        QString body;
+        if (error == QLatin1String("REACTION_LIMIT"))
+            body = QCoreApplication::translate("ReactionController", "messageBox.reactionLimit.body").arg(max);
+        else if (error == QLatin1String("TOO_MANY_OWN_REACTIONS"))
+            body = QCoreApplication::translate("ReactionController", "messageBox.tooManyOwnReactions.body").arg(max > 0 ? max : 10);
+        else
+            body = QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.body");
+        prompts_->warn(QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.title"), body);
     });
 }
 
@@ -108,6 +118,14 @@ void ReactionController::sendToChannel(const QString& messageId, const QString& 
     if (messageId.isEmpty() || !ex::isReactionKey(key) || !socketManager_->isConnected()) return;
     socketManager_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
         {"messageId", messageId}, {"key", key}, {"on", on} }).toJson(QJsonDocument::Compact));
+}
+
+void ReactionController::clearForEveryone(const QString& messageId, const QString& key) {
+    if (messageId.isEmpty() || !ex::isReactionKey(key) || !socketManager_->isConnected()) return;
+
+    // Shown gone once the server says so, to everyone at once.
+    socketManager_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
+        {"messageId", messageId}, {"key", key}, {"on", false}, {"all", true} }).toJson(QJsonDocument::Compact));
 }
 
 void ReactionController::pick(const QRect& anchor, std::function<void(const QString&)> chosen) {

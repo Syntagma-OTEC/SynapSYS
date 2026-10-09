@@ -232,6 +232,42 @@ private slots:
         QVERIFY(!MessageMarkup::linkPreview(QStringLiteral("<link:http%3A%2F%2Fexample.org::t::>x")).isValid());
     }
 
+    void aPreviewIsOnlyForALinkTheMessageShows() {
+        MessageMarkup::LinkPreview p;
+        p.url = QStringLiteral("https://bank.example/login");
+        p.title = QStringLiteral("Sign in");
+
+        QVERIFY(MessageMarkup::previewFitsBody(p, QStringLiteral("see https://bank.example/login")));
+        // A mention inside the path became a token; the host is still the one shown.
+        QVERIFY(MessageMarkup::previewFitsBody(p, QStringLiteral("https://BANK.example/<@123>")));
+
+        QVERIFY(!MessageMarkup::previewFitsBody(p, QStringLiteral("no link at all")));
+        QVERIFY(!MessageMarkup::previewFitsBody(p, QStringLiteral("https://bank.example.elsewhere.test/login")));
+        QVERIFY(!MessageMarkup::previewFitsBody(p, QStringLiteral("http://bank.example/login")));
+        QVERIFY(!MessageMarkup::previewFitsBody(p, QStringLiteral("https://bank.example@elsewhere.test/")));
+    }
+
+    void aPreviewShowsItsRealHostFirst() {
+        MessageMarkup::LinkPreview p;
+        p.url = QStringLiteral("https://elsewhere.test/x");
+        p.title = QStringLiteral("t");
+
+        p.site = QStringLiteral("Your Bank");
+        QCOMPARE(MessageMarkup::previewSiteLine(p), QStringLiteral("elsewhere.test · Your Bank"));
+        p.site = QStringLiteral("ELSEWHERE.test");
+        QCOMPARE(MessageMarkup::previewSiteLine(p), QStringLiteral("elsewhere.test"));
+
+        // Another script's letters are shown as punycode, which passes for nothing.
+        p.url = QStringLiteral("https://bаnk.example/");
+        p.site.clear();
+        QVERIFY(MessageMarkup::previewSiteLine(p).startsWith(QStringLiteral("xn--")));
+
+        // The fields come back on one line, without anything that hides or turns text around.
+        p.url = QStringLiteral("https://example.org");
+        p.title = QStringLiteral("gpj") + QChar(0x202E) + QStringLiteral(".exe") + QChar(0x2028) + QStringLiteral("x");
+        QCOMPARE(MessageMarkup::linkPreview(MessageMarkup::withLinkPreview(p, QString())).title, QStringLiteral("gpj.exe x"));
+    }
+
     void theFirstPreviewableLinkIsHttpsAndOutsideCode() {
         QCOMPARE(MessageMarkup::firstPreviewableLink(QStringLiteral("look (https://example.org/a_(b)) now.")),
                  QStringLiteral("https://example.org/a_(b)"));

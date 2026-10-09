@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <QByteArray>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -69,6 +70,9 @@ public:
     /** @brief Attempts a saved-credentials login. No-op after the first call or if none are saved. */
     void tryAutoLogin();
 
+    /** @return Whether the session that is up is a remembered one, whose newest token is saved. */
+    bool isRememberedSession() const { return rememberedSession_; }
+
 public slots:
     /** @brief Reads the login fields and connects. */
     void handleLogin();
@@ -95,6 +99,14 @@ public slots:
      */
     void forgetRememberedLoginFor(const QString& serverId, const QString& username);
 
+    /**
+     * @brief Forgets the remembered login, whatever account it is.
+     *
+     * For one whose device key no longer opens the vault: the password is
+     * needed once more, and remembering it then starts afresh.
+     */
+    void forgetRememberedLogin();
+
     /** @brief Shows the login page's form for recovering an account. */
     void openRecovery();
 
@@ -117,14 +129,19 @@ signals:
     /**
      * @brief The server accepted an account; DM identity can be provisioned.
      *
-     * The secret is derived from the password under its own domain, identically
-     * by login, registration and auto-login, so all three seal the stores the
-     * same way. It is not the value the server receives.
+     * A login or registration with the password carries the storage secret,
+     * derived from it under its own domain, identically by both; it is not
+     * the value the server receives. A remembered login carries no secret,
+     * only its device key.
      *
      * @param accountId The account that was accepted.
-     * @param storageSecret The secret the local DM stores are sealed under.
+     * @param storageSecret The secret the vault's password wrap opens under;
+     *        empty for a remembered login.
+     * @param deviceKey The remembered login's device key, or empty when the
+     *        login is not remembered. With a storage secret it is to be
+     *        wrapped; without, it opens the vault.
      */
-    void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret);
+    void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret, QByteArray deviceKey);
 
     /**
      * @brief A backup-code recovery was submitted to the server.
@@ -150,11 +167,26 @@ signals:
      */
     void seedPhraseRecoverySubmitted(const QString& accountId);
 
-private slots:
-    /** @brief Asks whether to save the credentials that just logged in. */
-    void confirmRememberedLogin();
-
 private:
+    /**
+     * @brief Saves the login that just went through, if it was asked to be remembered, or forgets the one saved.
+     * @param accountId The account it logged in to.
+     * @return The device key the login is remembered with, empty if it is not.
+     */
+    QByteArray confirmRememberedLogin(const QString& accountId);
+
+    /** @brief What the credential store holds for a remembered login. */
+    struct RememberedLogin {
+        QString    token;      ///< The resume token; empty when there is nothing usable.
+        QByteArray deviceKey;  ///< The key of the vault's device wrap.
+        QString    accountId;  ///< The account whose vault holds that wrap.
+    };
+
+    /**
+     * @brief Reads the remembered login.
+     * @return It, or one with an empty token when there is none of this version.
+     */
+    static RememberedLogin loadRememberedLogin();
     /**
      * @brief The wait from confirming a registration or a login until it is through; made on first use.
      *
@@ -194,20 +226,21 @@ private:
     QMainWindow*            mainWindow_;
 
     /**
-     * @brief Saves what logs in again for auto-login.
+     * @brief Saves what logs in again for auto-login: the resume token and the device key.
      *
-     * The resume token where the server hands them out, and the credential
-     * only where it does not.
+     * Nothing derived from the password is kept: the device key opens a
+     * wrap of its own on the vault.
      *
      * @param serverId The server they belong to.
      * @param username The account name.
-     * @param resumeToken The token the login handed out, or empty.
-     * @param credential The login credential, bound to that server, for a server without tokens.
-     * @param storageSecret The local vault secret derived from the password.
+     * @param accountId The account, whose vault holds the device wrap.
+     * @param resumeToken The token the login handed out.
+     * @param deviceKey The key of the device wrap.
+     * @return false if the store refused, which forgets the login instead.
      */
-    void persistRememberedCredentials(const QString& serverId, const QString& username,
-                                      const QString& resumeToken, const QString& credential,
-                                      const QString& storageSecret);
+    bool persistRememberedCredentials(const QString& serverId, const QString& username,
+                                      const QString& accountId, const QString& resumeToken,
+                                      const QByteArray& deviceKey);
 
     /**
      * @brief Saves the token a login that was not asked for handed out, a retry's.
@@ -229,10 +262,10 @@ private:
     bool selectedServer(model::SavedServer& server);
 
 
-    /** @brief Zeroes and drops both pending vault secrets. */
+    /** @brief Zeroes and drops the pending storage secret and device key. */
     void clearPendingSecrets();
 
-    /** @brief Forgets any saved credentials. */
+    /** @brief Forgets any saved credentials, and the device wrap they opened. */
     void clearRememberedCredentials();
 
     /** @brief True once tryAutoLogin() has run, so it runs only once. */
@@ -253,11 +286,11 @@ private:
     /** @brief Server of the pending login, saved if it succeeds. */
     QString pendingRememberServerId_;
 
-    /** @brief Storage secret of the pending login, saved if it succeeds. */
-    QString pendingRememberStorageSecret_;
-
-    /** @brief Storage secret of the pending login, emitted once it succeeds. */
+    /** @brief Storage secret of the pending login with a password, emitted once it succeeds. */
     QString pendingStorageSecret_;
+
+    /** @brief Device key of the pending remembered login, which opens the vault once it succeeds. */
+    QByteArray pendingDeviceKey_;
 };
 
 } // namespace synapsys::controller

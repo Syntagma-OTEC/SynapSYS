@@ -1,6 +1,8 @@
 #include "UiMessageModel.h"
 
+#include "src/utils/AnimatedPicture.h"
 #include "src/utils/AppPaths.h"
+#include "src/utils/UsernamePolicy.h"
 #include "src/utils/CardText.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
@@ -8,16 +10,35 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 
 #include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QPoint>
+
+#include <algorithm>
 #include "src/utils/DateTimeFormat.h"
 
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
+namespace {
+    /** @brief The largest avatar the server takes, as base64. */
+    constexpr qsizetype kMaxAvatarBase64 = (synapsys::utils::AnimatedPicture::kMaxAvatarBytes + 2) / 3 * 4;
+
+    /**
+     * @brief Whether an entry may go into the avatar cache.
+     *
+     * Keyed by a username, which has no tab or line break to split a line
+     * of the file with, and holding no more than any avatar can be.
+     */
+    bool fitsAvatarCache(const QString& username, const QString& base64) {
+        return synapsys::utils::isValidUsername(username) && !base64.isEmpty() && base64.size() <= kMaxAvatarBase64
+            && !base64.contains(QLatin1Char('\t')) && !base64.contains(QLatin1Char('\n')) && !base64.contains(QLatin1Char('\r'));
+    }
+}
+
 UiMessageModel::UiMessageModel(QObject *parent)
     : QAbstractListModel(parent)
 {
-    loadProfilePictureCache();
-
     // A new format, or midnight turning "Today" into "Yesterday", rewrites
     // every timestamp and separator.
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, [this] {
@@ -160,6 +181,10 @@ void UiMessageModel::followContextOf(UiMessageModel* source) {
     savesAvatars_ = false;
 
     auto take = [this, source] {
+        // The source's pictures and no others: what another server's names had goes with it.
+        for (auto it = profilePictureCache.begin(); it != profilePictureCache.end();)
+            it = source->profilePictureCache.contains(it.key()) ? std::next(it) : profilePictureCache.erase(it);
+
         QMap<QString, QString> avatars;
         for (auto it = source->profilePictureCache.constBegin(); it != source->profilePictureCache.constEnd(); ++it)
             avatars.insert(it.key(), it.value());
@@ -238,8 +263,12 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
     m.body = item ? synapsys::utils::cards::mediaOf(msg).title : MessageMarkup::body(source);
     m.attachments = MessageMarkup::attachments(source);
 
-    // The preview's picture is drawn in its card, not among the images.
+    // A card for a link the message does not show is not shown either. A
+    // media item's card is the item itself, with no words around it.
     m.preview = MessageMarkup::linkPreview(source);
+    if (!item && m.preview.isValid() && !MessageMarkup::previewFitsBody(m.preview, m.body)) m.preview = {};
+
+    // The preview's picture is drawn in its card, not among the images.
     if (m.preview.isValid() && !m.preview.imageId.isEmpty()) {
         for (int i = 0; i < m.attachments.size(); ++i) {
             if (m.attachments[i].id != m.preview.imageId) continue;
@@ -391,9 +420,10 @@ QString UiMessageModel::newestMessageId() const {
 void UiMessageModel::setProfilePictureCache(const QMap<QString, QString>& cache) {
     bool changed = false;
     for (auto it = cache.constBegin(); it != cache.constEnd(); ++it) {
-        if (it.key().isEmpty() || it.value().isEmpty()) continue;
+        if (!fitsAvatarCache(it.key(), it.value())) continue;
 
         auto existing = profilePictureCache.constFind(it.key());
+        if (existing == profilePictureCache.constEnd() && profilePictureCache.size() >= kMaxCachedAvatars) continue;
         if (existing == profilePictureCache.constEnd() || existing.value() != it.value()) {
             profilePictureCache[it.key()] = it.value();
             changed = true;
@@ -499,7 +529,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case LinkPreviewRole: {
         const MessageMarkup::LinkPreview& p = markupFor(msg).preview;
         if (!p.isValid()) return QVariantMap();
-        return QVariantMap{ {"url", p.url}, {"site", p.site}, {"title", p.title}, {"description", p.description} };
+        return QVariantMap{ {"url", p.url}, {"site", MessageMarkup::previewSiteLine(p)}, {"title", p.title}, {"description", p.description} };
     }
 
     case LinkPreviewImageRole: {
@@ -573,49 +603,77 @@ void UiMessageModel::clear() {
     if (hadLine) emit newMessagesLineChanged();
 }
 
-QString UiMessageModel::profilePictureCachePath() {
+QString UiMessageModel::profilePictureCachePath(const QString& serverTag) {
+    static const QRegularExpression tagShape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+    if (!tagShape.match(serverTag).hasMatch()) return {};
+
     // Under the app's own data, not wherever the process happened to start.
-    return synapsys::utils::appDataDir() + QStringLiteral("/profilePictureCache.cch");
+    return synapsys::utils::appDataDir() + QStringLiteral("/profilePictures/") + serverTag + QStringLiteral(".cch");
+}
+
+void UiMessageModel::setAvatarScope(const QString& serverTag) {
+    if (serverTag == avatarScope_) return;
+
+    // What the old one learned is written out under its own name first.
+    if (m_saveTimer->isActive()) {
+        m_saveTimer->stop();
+        saveProfilePictureCache();
+    }
+
+    // Unscoped is this login before its server was known: what it learned
+    // is the new server's. Anything else is another server's, and goes.
+    const QHash<QString, QString> carried = avatarScope_.isEmpty() ? profilePictureCache : QHash<QString, QString>();
+    avatarScope_ = serverTag;
+    profilePictureCache.clear();
+    loadProfilePictureCache();
+
+    for (auto it = carried.constBegin(); it != carried.constEnd(); ++it)
+        if (profilePictureCache.size() < kMaxCachedAvatars || profilePictureCache.contains(it.key()))
+            profilePictureCache.insert(it.key(), it.value());
+
+    if (!carried.isEmpty() && savesAvatars_) scheduleProfilePictureCacheSave();
+    if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
+    emit contextChanged();
 }
 
 void UiMessageModel::loadProfilePictureCache() {
-    QFile file(profilePictureCachePath());
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return; // File doesn't exist or can't be opened; start with empty cache
-    }
+    // The one file every server once shared goes: its names were not told apart by server.
+    QFile::remove(synapsys::utils::appDataDir() + QStringLiteral("/profilePictureCache.cch"));
 
+    const QString path = profilePictureCachePath(avatarScope_);
+    if (path.isEmpty()) return;
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return; // none yet
+
+    // Held to the same rules as what comes in, in case the file was not written by this client.
     QTextStream in(&file);
-    while (!in.atEnd()) {
-        QString line = in.readLine();
-        if (line.isEmpty()) continue;
-
-        int sep = line.indexOf('\t'); // the first tab only
+    while (!in.atEnd() && profilePictureCache.size() < kMaxCachedAvatars) {
+        const QString line = in.readLine(kMaxAvatarBase64 + 64);
+        const qsizetype sep = line.indexOf(QLatin1Char('\t'));
         if (sep < 1) continue;
 
-        QString key = line.left(sep);
-        QString value = line.mid(sep + 1); // everything after it
-
-        if (!key.isEmpty() && !value.isEmpty())
-            profilePictureCache[key] = value;
+        const QString key = line.left(sep);
+        const QString value = line.mid(sep + 1);
+        if (fitsAvatarCache(key, value)) profilePictureCache.insert(key, value);
     }
-
-    file.close();
 }
 
 void UiMessageModel::saveProfilePictureCache() {
-    QFile file(profilePictureCachePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        return; // Cannot open file for writing
-    }
+    const QString path = profilePictureCachePath(avatarScope_);
+    if (path.isEmpty()) return;
+    synapsys::utils::makePrivateDir(QFileInfo(path).absolutePath());
+
+    // Written whole or not at all: a write cut short leaves the last good file.
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return;
 
     QTextStream out(&file);
-    for (auto it = profilePictureCache.constBegin(); it != profilePictureCache.constEnd(); ++it) {
-        if (!it.key().isEmpty() && !it.value().isEmpty()) {
-            out << it.key() << "\t" << it.value() << "\n";
-        }
-    }
+    for (auto it = profilePictureCache.constBegin(); it != profilePictureCache.constEnd(); ++it)
+        if (fitsAvatarCache(it.key(), it.value())) out << it.key() << "\t" << it.value() << "\n";
+    out.flush();
 
-    file.close();
+    if (file.commit()) synapsys::utils::makePrivateFile(path);
 }
 
 void UiMessageModel::prependMessages(const QList<Message>& all) {
@@ -752,6 +810,21 @@ void UiMessageModel::refreshThreadChips() {
 bool UiMessageModel::setReaction(const QString& messageId, const QString& key, quint64 userId, bool on) {
     const int row = rowForMessageId(messageId);
     if (row < 0 || !m_messages[row].setReaction(key, userId, on)) return false;
+
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ReactionsRole});
+    return true;
+}
+
+bool UiMessageModel::clearReaction(const QString& messageId, const QString& key) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0) return false;
+
+    QVector<synapsys::model::Reaction> reactions = m_messages[row].reactions();
+    const auto gone = std::remove_if(reactions.begin(), reactions.end(), [&key](const auto& r) { return r.key == key; });
+    if (gone == reactions.end()) return false;
+    reactions.erase(gone, reactions.end());
+    m_messages[row].setReactions(reactions);
 
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ReactionsRole});

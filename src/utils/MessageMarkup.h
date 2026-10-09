@@ -250,6 +250,34 @@ namespace synapsys::utils::MessageMarkup {
     LinkPreview linkPreview(const QString& text);
 
     /**
+     * @brief Whether a preview is for a link the message itself shows.
+     *
+     * The card is the sender's word, and nothing ties it to the text: a
+     * message could say one address and carry a card for another. The
+     * card's host must be the host of an https link in the body. Hosts and
+     * not whole links, because the composer turns an @name or a #channel
+     * inside a link's path into a token of its own.
+     *
+     * @param preview The preview the message carries.
+     * @param body The message's body, after its tokens.
+     * @return true if the card may be shown.
+     */
+    bool previewFitsBody(const LinkPreview& preview, const QString& body);
+
+    /**
+     * @brief The line a preview card shows above its title.
+     *
+     * The link's real host first, in ASCII (punycode for any other script),
+     * since that is what the card is for; then the name the site gave
+     * itself, if it says anything more. That name is whatever the sender's
+     * client was told and may claim to be anyone.
+     *
+     * @param preview The preview.
+     * @return The line.
+     */
+    QString previewSiteLine(const LinkPreview& preview);
+
+    /**
      * @brief The first link worth a preview in what was typed.
      *
      * An https link outside code, with trailing punctuation that belongs to

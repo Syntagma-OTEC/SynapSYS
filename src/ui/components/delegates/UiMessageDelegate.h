@@ -237,6 +237,15 @@ public:
     bool isClickableAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
 
     /**
+     * @brief The reaction whose chip is under the pointer, for its context menu.
+     * @param itemRect The row's rectangle.
+     * @param index The message.
+     * @param pos The pointer, in viewport coordinates.
+     * @return Its key; empty anywhere else.
+     */
+    QString reactionKeyAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
+
+    /**
      * @brief Which of a message's images is under the pointer.
      * @param itemRect The row's rectangle.
      * @param index The message.
@@ -288,6 +297,13 @@ public:
      * @param anchor What was clicked, in global coordinates.
      */
     void authorClicked(const QModelIndex& index, const QRect& anchor);
+
+    /**
+     * @brief A mention of a person was clicked: their card should open.
+     * @param userId Whom it mentions.
+     * @param anchor Where it was clicked, in global coordinates.
+     */
+    void userMentionClicked(quint64 userId, const QRect& anchor);
 
     /**
      * @brief The notice of a pin was clicked.

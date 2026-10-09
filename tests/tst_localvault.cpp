@@ -6,13 +6,15 @@
  * DmSessionStore file: a password change re-wraps the master key and must
  * leave every store readable.
  *
- * Argon2id at INTERACTIVE limits costs ~100ms per derivation, and unlock()
- * does one per attempt, so these cases are slower than the rest of the suite.
+ * Argon2id costs up to a second per derivation (the password's wrap is at the
+ * MODERATE setting), and unlock() does one per attempt, so these cases are
+ * slower than the rest of the suite.
  */
 
 #include <QtTest>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
@@ -21,10 +23,14 @@
 
 #include "src/utils/LoginCredential.h"
 #include "src/network/LocalVault.h"
+#include "src/network/KnownAccounts.h"
+#include "src/network/DmIdentityService.h"
 #include "src/network/DmSessionStore.h"
 #include "src/utils/DmRatchet.h"
 
 using synapsys::network::LocalVault;
+using synapsys::network::KnownAccounts;
+using synapsys::network::DmIdentityService;
 using synapsys::network::DmSessionStore;
 
 namespace {
@@ -97,6 +103,12 @@ private slots:
     void unopenableVaultResetsAndReportsIt();
     void anAccountIdThatCouldBeAPathIsRefused();
     void purgeTouchesNothingOutsideTheDataDirectory();
+
+    void aDeviceKeyOpensTheVaultThroughAPasswordChange();
+    void aWrongDeviceKeyOpensNothingAndSetsNothingAside();
+    void thePasswordWrapKeepsItsSettingAndAnOldOneIsMadeAgain();
+    void aServerNamingAnotherAccountIsCaught();
+    void anIdentityFileWithForeignPublicKeysIsRefused();
 
 private:
     static void wipeAccountFiles();
@@ -485,6 +497,152 @@ void TestLocalVault::unopenableVaultResetsAndReportsIt() {
     const auto again = LocalVault::unlock(kAccount, kSecret2, kServer);
     QCOMPARE(again.reset, false);
     QCOMPARE(again.masterKey, unlocked.masterKey);
+}
+
+void TestLocalVault::aDeviceKeyOpensTheVaultThroughAPasswordChange() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    const QByteArray deviceKey = LocalVault::newDeviceKey();
+    QCOMPARE(deviceKey.size(), LocalVault::kDeviceKeyBytes);
+
+    QVERIFY(!LocalVault::hasDeviceWrap(kAccount));
+    LocalVault::setDeviceWrap(kAccount, masterKey, deviceKey);
+    QVERIFY(LocalVault::hasDeviceWrap(kAccount));
+    QCOMPARE(LocalVault::unlockWithDeviceKey(kAccount, deviceKey), masterKey);
+
+    // A password change re-wraps the password's wrap only: the remembered
+    // login keeps working, and the new password opens the same key.
+    LocalVault::rekey(kAccount, kSecret, kSecret2);
+    QCOMPARE(LocalVault::unlockWithDeviceKey(kAccount, deviceKey), masterKey);
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).masterKey, masterKey);
+
+    // One device wrap at a time: a new key replaces the old.
+    const QByteArray next = LocalVault::newDeviceKey();
+    LocalVault::setDeviceWrap(kAccount, masterKey, next);
+    QVERIFY(LocalVault::unlockWithDeviceKey(kAccount, deviceKey).isEmpty());
+    QCOMPARE(LocalVault::unlockWithDeviceKey(kAccount, next), masterKey);
+
+    // Forgetting the login takes the wrap with it.
+    LocalVault::removeDeviceWrap(kAccount);
+    QVERIFY(!LocalVault::hasDeviceWrap(kAccount));
+    QVERIFY(LocalVault::unlockWithDeviceKey(kAccount, next).isEmpty());
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).masterKey, masterKey);
+}
+
+void TestLocalVault::aWrongDeviceKeyOpensNothingAndSetsNothingAside() {
+    // No vault: nothing opens, and none is made.
+    QVERIFY(LocalVault::unlockWithDeviceKey(kAccount, LocalVault::newDeviceKey()).isEmpty());
+    QVERIFY(!LocalVault::exists(kAccount));
+
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    LocalVault::setDeviceWrap(kAccount, masterKey, LocalVault::newDeviceKey());
+
+    // Another key, or one of the wrong size, opens nothing and leaves the vault be.
+    QVERIFY(LocalVault::unlockWithDeviceKey(kAccount, LocalVault::newDeviceKey()).isEmpty());
+    QVERIFY(LocalVault::unlockWithDeviceKey(kAccount, QByteArray(16, 'x')).isEmpty());
+    QVERIFY(LocalVault::exists(kAccount));
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
+}
+
+void TestLocalVault::thePasswordWrapKeepsItsSettingAndAnOldOneIsMadeAgain() {
+    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
+
+    // A new wrap says what it was made under.
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    QJsonObject wrap = LocalVault::readJson(path)["wraps"].toArray().first().toObject();
+    QCOMPARE(wrap["type"].toString(), QStringLiteral("password"));
+    QCOMPARE(static_cast<unsigned long long>(wrap["ops"].toDouble()), static_cast<unsigned long long>(crypto_pwhash_OPSLIMIT_MODERATE));
+    QCOMPARE(static_cast<size_t>(wrap["mem"].toDouble()), static_cast<size_t>(crypto_pwhash_MEMLIMIT_MODERATE));
+
+    // As an older version wrote it: the interactive setting, and none stored.
+    QByteArray salt(crypto_pwhash_SALTBYTES, 0);
+    randombytes_buf(salt.data(), static_cast<size_t>(salt.size()));
+    QByteArray wrappingKey(crypto_secretbox_KEYBYTES, 0);
+    const QByteArray secret = kSecret.toUtf8();
+    QCOMPARE(crypto_pwhash(reinterpret_cast<unsigned char*>(wrappingKey.data()), static_cast<unsigned long long>(wrappingKey.size()),
+                           secret.constData(), static_cast<unsigned long long>(secret.size()),
+                           reinterpret_cast<const unsigned char*>(salt.constData()),
+                           crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE,
+                           crypto_pwhash_ALG_DEFAULT), 0);
+    QJsonObject legacy = LocalVault::seal(wrappingKey, masterKey);
+    legacy["type"] = QStringLiteral("password");
+    legacy["salt"] = QString::fromLatin1(salt.toBase64());
+
+    QJsonObject vault = LocalVault::readJson(path);
+    vault["version"] = 1;
+    vault["wraps"] = QJsonArray{ legacy };
+    LocalVault::writeJsonAtomically(path, vault);
+
+    // Still opens, and is made again under today's setting.
+    const auto unlocked = LocalVault::unlock(kAccount, kSecret, kServer);
+    QCOMPARE(unlocked.reset, false);
+    QCOMPARE(unlocked.masterKey, masterKey);
+
+    wrap = LocalVault::readJson(path)["wraps"].toArray().first().toObject();
+    QCOMPARE(static_cast<unsigned long long>(wrap["ops"].toDouble()), static_cast<unsigned long long>(crypto_pwhash_OPSLIMIT_MODERATE));
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
+
+    // A setting far past any this version makes is not run at all.
+    vault = LocalVault::readJson(path);
+    QJsonArray wraps = vault["wraps"].toArray();
+    wrap = wraps.first().toObject();
+    wrap["mem"] = 64.0 * 1024 * 1024 * 1024;
+    wraps[0] = wrap;
+    vault["wraps"] = wraps;
+    LocalVault::writeJsonAtomically(path, vault);
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).reset, true);
+}
+
+void TestLocalVault::aServerNamingAnotherAccountIsCaught() {
+    QFile::remove(KnownAccounts::path());
+    const QString other = QStringLiteral("0123456789abcdef0123456789abcdef");
+    const QString elsewhere = QStringLiteral("1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b");
+
+    QCOMPARE(KnownAccounts::check(kServer, "7", "Alice", kAccount), KnownAccounts::Verdict::New);
+    KnownAccounts::remember(kServer, "7", "Alice", kAccount);
+    QCOMPARE(KnownAccounts::check(kServer, "7", "alice", kAccount.toLower()), KnownAccounts::Verdict::Same);
+
+    // The same user, or the same name, as another account.
+    QCOMPARE(KnownAccounts::check(kServer, "7", "Alice", other), KnownAccounts::Verdict::Changed);
+    QCOMPARE(KnownAccounts::check(kServer, "8", "ALICE", other), KnownAccounts::Verdict::Changed);
+
+    // Somebody else entirely, and the same names on another server, are new.
+    QCOMPARE(KnownAccounts::check(kServer, "8", "Bob", other), KnownAccounts::Verdict::New);
+    QCOMPARE(KnownAccounts::check(elsewhere, "7", "Alice", other), KnownAccounts::Verdict::New);
+
+    // A rename takes the name along: the old one is free for whoever has it now.
+    KnownAccounts::remember(kServer, "7", "Alicia", kAccount);
+    QCOMPARE(KnownAccounts::check(kServer, "9", "Alice", other), KnownAccounts::Verdict::New);
+    QCOMPARE(KnownAccounts::check(kServer, "7", "Alicia", kAccount), KnownAccounts::Verdict::Same);
+
+    // Forgotten only when the user starts over with the server, or deletes the account.
+    KnownAccounts::forgetAccount(kServer, kAccount);
+    QCOMPARE(KnownAccounts::check(kServer, "7", "Alicia", other), KnownAccounts::Verdict::New);
+    KnownAccounts::remember(kServer, "7", "Alicia", kAccount);
+    KnownAccounts::forgetServer(kServer);
+    QCOMPARE(KnownAccounts::check(kServer, "7", "Alicia", other), KnownAccounts::Verdict::New);
+
+    QFile::remove(KnownAccounts::path());
+}
+
+void TestLocalVault::anIdentityFileWithForeignPublicKeysIsRefused() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    const auto made = DmIdentityService::generateAndStore(kAccount, masterKey);
+
+    // Read back, the public keys are the ones the private keys make.
+    const auto loaded = DmIdentityService::load(kAccount, masterKey);
+    QCOMPARE(loaded.dhPublicKey, made.dhPublicKey);
+    QCOMPARE(loaded.signPublicKey, made.signPublicKey);
+
+    // Somebody else's public key in the clear part of the file is not taken.
+    const QString path = LocalVault::dataDir() + "/dm_identity_" + kAccount + ".json";
+    QVERIFY(QFile::exists(path));
+    QJsonObject obj = LocalVault::readJson(path);
+    QByteArray foreign(crypto_box_PUBLICKEYBYTES, 0);
+    randombytes_buf(foreign.data(), static_cast<size_t>(foreign.size()));
+    obj["dhPublicKey"] = QString::fromLatin1(foreign.toBase64());
+    LocalVault::writeJsonAtomically(path, obj);
+
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmIdentityService::load(kAccount, masterKey));
 }
 
 QTEST_APPLESS_MAIN(TestLocalVault)

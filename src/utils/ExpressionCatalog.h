@@ -39,7 +39,10 @@ namespace synapsys::utils {
 
         static ExpressionCatalog& instance();
 
-        /** @brief Takes the server's list, as the protocol carries it. */
+        /** @brief Most emoji and stickers taken from a server; far more than any server allows. */
+        static constexpr int kMaxExpressions = 5000;
+
+        /** @brief Takes the server's list, as the protocol carries it: each id once, at most kMaxExpressions. */
         void setAll(const QJsonArray& expressions);
 
         /** @brief Forgets the list: no server is open. */

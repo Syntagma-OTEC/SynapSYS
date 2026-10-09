@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QSaveFile>
 #include <QFontDatabase>
 #include <QFrame>
 #include <QGridLayout>
@@ -147,11 +148,15 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
 
 void RecoveryDetailsPage::retranslate() {
     const bool codesOnly = occasion_ == Occasion::NewBackupCodes;
-    setTitle(occasion_ == Occasion::NewAccount  ? tr("label.dialogTitle")
-           : occasion_ == Occasion::NewRecovery ? tr("label.newRecoveryTitle")
-                                                : tr("label.newBackupCodesTitle"));
+    setTitle(occasion_ == Occasion::NewAccount     ? tr("label.dialogTitle")
+           : occasion_ == Occasion::NewBackupCodes ? tr("label.newBackupCodesTitle")
+                                                   : tr("label.newRecoveryTitle"));
 
-    warning_->setText(codesOnly ? tr("label.newBackupCodesWarning") : tr("label.warningBanner"));
+    // After a recovery, said first: whatever the user kept from before is no use now.
+    const QString warning = codesOnly ? tr("label.newBackupCodesWarning") : tr("label.warningBanner");
+    warning_->setText(occasion_ == Occasion::ReplacedAfterRecovery
+                      ? tr("label.replacedAfterRecovery") + QStringLiteral("<br><br>") + warning
+                      : warning);
     if (accountIdLabel_) accountIdLabel_->setText(tr("label.accountIdHeader"));
     if (copyAccountId_) copyAccountId_->setText(tr("button.copy"));
 
@@ -178,8 +183,12 @@ void RecoveryDetailsPage::saveToFile() {
     synapsys::ui::OverlayOptions options;
     options.scope = synapsys::ui::Scope::App;
 
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    // The phrase and the codes open the account: readable by the owner only
+    // from the first byte, and the file complete or not there at all.
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
+        || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        file.cancelWriting();
         synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
         return;
     }
@@ -201,7 +210,11 @@ void RecoveryDetailsPage::saveToFile() {
     out << "\n========================================\n";
     out << tr("fileExport.securityWarning1") << "\n";
     out << tr("fileExport.securityWarning2") << "\n";
-    file.close();
+    out.flush();
+    if (!file.commit()) {
+        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
+        return;
+    }
 
     synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.savedTitle"),
                              codesOnly ? tr("label.backupCodesSavedBody") : tr("label.savedBody"), options);

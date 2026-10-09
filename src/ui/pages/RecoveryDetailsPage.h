@@ -30,6 +30,7 @@ public:
     enum class Occasion {
         NewAccount,      ///< Just registered: account id, backup codes and seed phrase.
         NewRecovery,     ///< A new seed phrase and codes for an account that had none, or replaced them.
+        ReplacedAfterRecovery, ///< Issued at the first login after a recovery, which spent the old ones.
         NewBackupCodes   ///< A new set of backup codes only.
     };
 

@@ -1,4 +1,5 @@
 #include "DmHandshakeService.h"
+#include "SecureProtocol.h"
 
 #include <sodium.h>
 
@@ -38,18 +39,9 @@ void DmHandshakeService::verifyBundle(
         throw std::runtime_error("Signed prekey signature invalid — refusing to trust this bundle");
     }
 
-    QByteArray signedPayload;
-    signedPayload += userIdBytes;
-    signedPayload += dhPublicKey;
-    signedPayload += signPublicKey;
-    signedPayload += spkPublicKey;
-    signedPayload += spkSignature;
-    signedPayload += QByteArray::number(spkKeyId);
-    if (hasOpk) {
-        signedPayload += opkPublicKey;
-        signedPayload += QByteArray::number(opkKeyId);
-    }
-    signedPayload += QByteArray::number(timestampMs);
+    const QByteArray signedPayload = synapsys::network::dmBundleTranscript(
+        userIdBytes, dhPublicKey, signPublicKey, spkPublicKey, spkSignature, spkKeyId,
+        hasOpk ? opkPublicKey : QByteArray(), opkKeyId, timestampMs);
 
     if (crypto_sign_verify_detached(
             reinterpret_cast<const unsigned char*>(serverSignature.constData()),

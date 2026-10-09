@@ -1,6 +1,7 @@
 #include "ForumDialogs.h"
 
 #include "src/model/Post.h"
+#include "src/ui/PlainText.h"
 
 #include <QButtonGroup>
 #include <QCoreApplication>
@@ -101,7 +102,8 @@ ForumPostDialog::ForumPostDialog(const QVector<QPair<QString, QString>>& tags, c
         tagGroup_->setExclusive(false);
 
         for (const auto& t : tags) {
-            auto* b = new QPushButton(t.second, chips);
+            // A moderator's text: every '&' in it shown, none a shortcut.
+            auto* b = new QPushButton(synapsys::ui::literalMnemonic(t.second), chips);
             b->setObjectName(QStringLiteral("forumTag"));
             b->setCheckable(true);
             b->setChecked(chosen.contains(t.first));

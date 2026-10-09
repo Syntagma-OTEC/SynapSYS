@@ -107,7 +107,7 @@ namespace synapsys::network {
                         const QString& name = QString());
 
         /**
-         * @brief Whether a peer other than @p peerUserId was pinned under @p name.
+         * @brief Whether a peer other than @p peerUserId was pinned under @p name, or one that looks like it.
          *
          * Names come from the server, and so does which account goes by
          * which. A new account under the name of someone already talked to
@@ -117,7 +117,7 @@ namespace synapsys::network {
          * @param ownAccountId The local account.
          * @param peerUserId The account now going by @p name.
          * @param masterKey The local account's master key.
-         * @param name The name, compared without regard to case.
+         * @param name The name, compared by utils::lookAlikeKey().
          */
         static bool nameTakenByAnother(const QString& ownAccountId, const QString& peerUserId,
                                        const QByteArray& masterKey, const QString& name);

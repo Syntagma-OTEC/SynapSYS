@@ -531,7 +531,7 @@ void ComposerController::showLinkPreview() {
         return;
     }
 
-    input_->setLinkPreview(preview_.site, preview_.title.isEmpty() ? preview_.description : preview_.title,
+    input_->setLinkPreview(MessageMarkup::previewSiteLine(preview_), preview_.title.isEmpty() ? preview_.description : preview_.title,
                                       previewImage_->firstThumb());
 }
 

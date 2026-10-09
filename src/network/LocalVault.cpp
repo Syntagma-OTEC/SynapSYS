@@ -20,13 +20,23 @@ using synapsys::utils::appDataDir;
 namespace synapsys::network {
 
 namespace {
-    constexpr int   kVaultVersion = 1;
+    constexpr int   kVaultVersion = 2;
     constexpr auto  kWrapPassword = "password";
     constexpr auto  kWrapBackup   = "backup";
+    constexpr auto  kWrapDevice   = "device";
 
     // Versioned, so a future change to the derivation is distinguishable rather
     // than silently producing wraps that no longer open.
     constexpr auto  kBackupDomain = "synapsys-dm-vault-backup-v1";
+    constexpr auto  kDeviceDomain = "synapsys-dm-vault-device-v1";
+
+    // A password is the one secret here a person chose, so its wrap costs the
+    // most to guess. A backup code and a device key are random already, and a
+    // vault holds ten of the codes; they keep the lighter setting.
+    constexpr unsigned long long kPasswordOps = crypto_pwhash_OPSLIMIT_MODERATE;
+    constexpr size_t             kPasswordMem = crypto_pwhash_MEMLIMIT_MODERATE;
+    constexpr unsigned long long kBackupOps   = crypto_pwhash_OPSLIMIT_INTERACTIVE;
+    constexpr size_t             kBackupMem   = crypto_pwhash_MEMLIMIT_INTERACTIVE;
 
     QByteArray b64(const QJsonObject& obj, const char* key) {
         return QByteArray::fromBase64(obj[QLatin1String(key)].toString().toLatin1());
@@ -47,9 +57,23 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     const QString path = vaultPathFor(accountId);
 
     if (QFile::exists(path)) {
-        const QJsonObject vault = readJson(path);
-        result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret);
-        if (result.masterKey.size() == crypto_secretbox_KEYBYTES) return result;
+        QJsonObject vault = readJson(path);
+        bool outdated = false;
+        result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret, nullptr, &outdated);
+        if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
+            // Made under a lighter setting than today's: wrapped again under
+            // this one, now that the password is at hand. Not fatal if it
+            // cannot be written; the old wrap still opens.
+            if (outdated) {
+                try {
+                    replacePasswordWrap(vault, result.masterKey, storageSecret);
+                    writeJsonAtomically(path, vault);
+                } catch (const std::exception& e) {
+                    qWarning() << "LocalVault: could not re-wrap under the current setting:" << e.what();
+                }
+            }
+            return result;
+        }
 
         // The password changed somewhere this device did not see, or the
         // server named an account whose vault this password never opened.
@@ -72,7 +96,7 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     randombytes_buf(result.masterKey.data(), static_cast<size_t>(result.masterKey.size()));
 
     QJsonArray wraps;
-    wraps.push_back(makeWrap(result.masterKey, storageSecret, kWrapPassword));
+    wraps.push_back(makeWrap(result.masterKey, storageSecret, kWrapPassword, kPasswordOps, kPasswordMem));
 
     // Bound to its server from the start; see serverTag().
     QJsonObject vault;
@@ -99,6 +123,94 @@ void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const
     replacePasswordWrap(vault, masterKey, newSecret);
     sodium_memzero(masterKey.data(), static_cast<size_t>(masterKey.size()));
     writeJsonAtomically(path, vault);
+}
+
+// --- The device wrap ---
+
+QByteArray LocalVault::unlockWithDeviceKey(const QString& accountId, const QByteArray& deviceKey) {
+    if (!isAccountId(accountId) || deviceKey.size() != kDeviceKeyBytes) return {};
+
+    const QString path = vaultPathFor(accountId);
+    if (!QFile::exists(path)) return {};
+
+    // Never sets anything aside, nor starts a vault: without the password
+    // there would be no password wrap, and the next login would lose it all.
+    QByteArray wrappingKey = deviceWrappingKey(deviceKey);
+    QByteArray masterKey;
+    for (const QJsonValue& v : readJson(path)["wraps"].toArray()) {
+        const QJsonObject wrap = v.toObject();
+        if (wrap["type"].toString() != QLatin1String(kWrapDevice)) continue;
+
+        try {
+            masterKey = open(wrappingKey, wrap);
+        } catch (const std::exception&) {
+            // Another device key's, or a damaged one.
+        }
+        if (masterKey.size() == crypto_secretbox_KEYBYTES) break;
+        masterKey.clear();
+    }
+
+    sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
+    return masterKey;
+}
+
+void LocalVault::setDeviceWrap(const QString& accountId, const QByteArray& masterKey, const QByteArray& deviceKey) {
+    if (deviceKey.size() != kDeviceKeyBytes || masterKey.size() != crypto_secretbox_KEYBYTES)
+        throw std::invalid_argument("LocalVault: device key or master key of the wrong size");
+
+    const QString path = vaultPathFor(accountId);
+    if (path.isEmpty() || !QFile::exists(path))
+        throw std::runtime_error("No vault to add a device wrap to");
+
+    QJsonObject vault = readJson(path);
+
+    // One remembered login at a time, so one device wrap.
+    QJsonArray kept;
+    for (const QJsonValue& v : vault["wraps"].toArray()) {
+        if (v.toObject()["type"].toString() != QLatin1String(kWrapDevice))
+            kept.push_back(v);
+    }
+
+    QByteArray wrappingKey = deviceWrappingKey(deviceKey);
+    QJsonObject wrap = seal(wrappingKey, masterKey);
+    sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
+    wrap["type"] = QLatin1String(kWrapDevice);
+    kept.push_back(wrap);
+
+    vault["version"] = kVaultVersion;
+    vault["wraps"]   = kept;
+    writeJsonAtomically(path, vault);
+}
+
+void LocalVault::removeDeviceWrap(const QString& accountId) {
+    const QString path = vaultPathFor(accountId);
+    if (path.isEmpty() || !QFile::exists(path)) return;
+
+    QJsonObject vault = readJson(path);
+    QJsonArray kept;
+    for (const QJsonValue& v : vault["wraps"].toArray()) {
+        if (v.toObject()["type"].toString() != QLatin1String(kWrapDevice))
+            kept.push_back(v);
+    }
+
+    // Nothing to write for a vault that had none.
+    if (kept.size() == vault["wraps"].toArray().size()) return;
+
+    vault["wraps"] = kept;
+    writeJsonAtomically(path, vault);
+}
+
+bool LocalVault::hasDeviceWrap(const QString& accountId) {
+    for (const QJsonValue& v : readJson(vaultPathFor(accountId))["wraps"].toArray()) {
+        if (v.toObject()["type"].toString() == QLatin1String(kWrapDevice)) return true;
+    }
+    return false;
+}
+
+QByteArray LocalVault::newDeviceKey() {
+    QByteArray key(kDeviceKeyBytes, 0);
+    randombytes_buf(key.data(), static_cast<size_t>(key.size()));
+    return key;
 }
 
 // --- Backup-code wraps ---
@@ -135,7 +247,7 @@ void LocalVault::setBackupCodeWraps(const QString& accountId,
     for (const QString& code : codes) {
         const QString secret = backupCodeSecret(code);
         if (secret.isEmpty()) continue;
-        kept.push_back(makeWrap(masterKey, secret, kWrapBackup));
+        kept.push_back(makeWrap(masterKey, secret, kWrapBackup, kBackupOps, kBackupMem));
     }
 
     vault["version"] = kVaultVersion;
@@ -399,21 +511,48 @@ QStringList LocalVault::storeFilesFor(const QString& accountId) {
 
 // --- Key derivation ---
 
-QJsonObject LocalVault::makeWrap(const QByteArray& masterKey, const QString& secret, const char* type) {
+QJsonObject LocalVault::makeWrap(const QByteArray& masterKey, const QString& secret, const char* type,
+                                 unsigned long long opsLimit, size_t memLimit)
+{
     QByteArray salt(crypto_pwhash_SALTBYTES, 0);
     randombytes_buf(salt.data(), static_cast<size_t>(salt.size()));
 
-    QByteArray wrappingKey = deriveWrappingKey(secret, salt);
+    QByteArray wrappingKey = deriveWrappingKey(secret, salt, opsLimit, memLimit);
     QJsonObject wrap = seal(wrappingKey, masterKey);
     sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
 
+    // The setting goes with the wrap, so a later version can raise it and
+    // still open what this one made.
     wrap["type"] = QLatin1String(type);
     wrap["salt"] = toB64(salt);
+    wrap["ops"]  = static_cast<double>(opsLimit);
+    wrap["mem"]  = static_cast<double>(memLimit);
     return wrap;
 }
 
+bool LocalVault::wrapCost(const QJsonObject& wrap, unsigned long long& opsLimit, size_t& memLimit) {
+    // A wrap from before the setting was stored was made under the light one.
+    if (!wrap.contains("ops") && !wrap.contains("mem")) {
+        opsLimit = crypto_pwhash_OPSLIMIT_INTERACTIVE;
+        memLimit = crypto_pwhash_MEMLIMIT_INTERACTIVE;
+        return true;
+    }
+
+    // The file is this device's own, but a setting far beyond any made here
+    // would stall the login on it: no lighter than the light one, no heavier
+    // than the heaviest libsodium names.
+    const double ops = wrap["ops"].toDouble(-1);
+    const double mem = wrap["mem"].toDouble(-1);
+    if (ops < crypto_pwhash_OPSLIMIT_INTERACTIVE || ops > crypto_pwhash_OPSLIMIT_SENSITIVE) return false;
+    if (mem < crypto_pwhash_MEMLIMIT_INTERACTIVE || mem > crypto_pwhash_MEMLIMIT_SENSITIVE) return false;
+
+    opsLimit = static_cast<unsigned long long>(ops);
+    memLimit = static_cast<size_t>(mem);
+    return true;
+}
+
 QByteArray LocalVault::openWrapOfType(const QJsonObject& vault, const char* type,
-                                      const QString& secret, int* indexOut)
+                                      const QString& secret, int* indexOut, bool* outdatedOut)
 {
     const QJsonArray wraps = vault["wraps"].toArray();
     for (int i = 0; i < wraps.size(); ++i) {
@@ -423,7 +562,11 @@ QByteArray LocalVault::openWrapOfType(const QJsonObject& vault, const char* type
         const QByteArray salt = b64(wrap, "salt");
         if (salt.size() != crypto_pwhash_SALTBYTES) continue;
 
-        QByteArray wrappingKey = deriveWrappingKey(secret, salt);
+        unsigned long long opsLimit = 0;
+        size_t memLimit = 0;
+        if (!wrapCost(wrap, opsLimit, memLimit)) continue;
+
+        QByteArray wrappingKey = deriveWrappingKey(secret, salt, opsLimit, memLimit);
         QByteArray masterKey;
         try {
             masterKey = open(wrappingKey, wrap);
@@ -434,6 +577,8 @@ QByteArray LocalVault::openWrapOfType(const QJsonObject& vault, const char* type
 
         if (masterKey.size() == crypto_secretbox_KEYBYTES) {
             if (indexOut) *indexOut = i;
+            if (outdatedOut && QLatin1String(type) == QLatin1String(kWrapPassword))
+                *outdatedOut = opsLimit < kPasswordOps || memLimit < kPasswordMem;
             return masterKey;
         }
 
@@ -455,13 +600,15 @@ void LocalVault::replacePasswordWrap(QJsonObject& vault, const QByteArray& maste
             kept.push_back(v);
     }
 
-    kept.push_back(makeWrap(masterKey, newSecret, kWrapPassword));
+    kept.push_back(makeWrap(masterKey, newSecret, kWrapPassword, kPasswordOps, kPasswordMem));
 
     vault["version"] = kVaultVersion;
     vault["wraps"]   = kept;
 }
 
-QByteArray LocalVault::deriveWrappingKey(const QString& secret, const QByteArray& salt) {
+QByteArray LocalVault::deriveWrappingKey(const QString& secret, const QByteArray& salt,
+                                         unsigned long long opsLimit, size_t memLimit)
+{
     QByteArray key(crypto_secretbox_KEYBYTES, 0);
     QByteArray secretBytes = secret.toUtf8();
 
@@ -469,15 +616,28 @@ QByteArray LocalVault::deriveWrappingKey(const QString& secret, const QByteArray
         reinterpret_cast<unsigned char*>(key.data()), static_cast<unsigned long long>(key.size()),
         secretBytes.constData(), static_cast<unsigned long long>(secretBytes.size()),
         reinterpret_cast<const unsigned char*>(salt.constData()),
-        crypto_pwhash_OPSLIMIT_INTERACTIVE,
-        crypto_pwhash_MEMLIMIT_INTERACTIVE,
-        crypto_pwhash_ALG_DEFAULT
+        opsLimit,
+        memLimit,
+        crypto_pwhash_ALG_ARGON2ID13
     );
     sodium_memzero(secretBytes.data(), static_cast<size_t>(secretBytes.size()));
 
     if (rc != 0)
         throw std::runtime_error("Argon2id key derivation failed (out of memory?)");
 
+    return key;
+}
+
+QByteArray LocalVault::deviceWrappingKey(const QByteArray& deviceKey) {
+    // The device key is random, so no stretching: a keyed hash under a
+    // domain of its own, so it is never the very key another use has.
+    QByteArray key(crypto_secretbox_KEYBYTES, 0);
+    const QByteArray domain(kDeviceDomain);
+    crypto_generichash(
+        reinterpret_cast<unsigned char*>(key.data()), static_cast<size_t>(key.size()),
+        reinterpret_cast<const unsigned char*>(domain.constData()), static_cast<unsigned long long>(domain.size()),
+        reinterpret_cast<const unsigned char*>(deviceKey.constData()), static_cast<size_t>(deviceKey.size())
+    );
     return key;
 }
 

@@ -182,6 +182,26 @@ namespace synapsys::network {
         void disconnectFromServer();
 
         /**
+         * @brief Tells the server this session is over, before disconnectFromServer().
+         *
+         * The server ends the session's chain of resume tokens, so the last
+         * one handed out logs nobody back in. For signing out; not for a
+         * session whose login is remembered, whose token is still needed.
+         */
+        void sendLogout();
+
+        /**
+         * @brief Issues a new seed phrase and backup codes, if the login said they were due.
+         *
+         * Due when the account has no recovery key, as after a recovery, and
+         * the login was made with the password, whose credential is held for
+         * this alone until it is called. Answered by recoveryProvisioned().
+         *
+         * @return true if the request went out.
+         */
+        bool provisionRecoveryIfDue();
+
+        /**
          * @brief Sends a channel message.
          * @param msg The message to send.
          * @param attachmentIds The uploads its text names, listed in clear so the
@@ -761,6 +781,24 @@ namespace synapsys::network {
 
         /** @brief The resume token the answer to the login in flight handed out. */
         QString issuedResumeToken_;
+
+        /** @brief Whether the login in flight was made with the password, not a token or a kept credential. */
+        bool pendingByPassword_ = false;
+
+        /** @brief The credential provisionRecoveryIfDue() sends; empty when nothing is due. */
+        QString recoveryCredential_;
+
+        /**
+         * @brief Checks the account a successful login names against the one known for the user.
+         *
+         * Remembers it when it is new or the same. When the server names
+         * another one, ends the connection and answers the login with
+         * ACCOUNT_CHANGED instead.
+         *
+         * @param login The login's answer.
+         * @return false if the login was refused.
+         */
+        bool acceptLoginAccount(const QJsonObject& login);
 
         /** @brief See lastLoginRefusalPasses(). */
         bool lastLoginRefusalPasses_ = false;

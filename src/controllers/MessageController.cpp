@@ -5,6 +5,8 @@
 #include "src/network/LocalVault.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/NCCrypt.h"
+#include "src/utils/TextSanitize.h"
+#include "src/utils/UsernamePolicy.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -31,6 +33,42 @@ namespace {
      * is used.
      */
     bool sized(const QByteArray& bytes, int expected) { return bytes.size() == expected; }
+
+    /**
+     * @brief An account as the server sent it, made fit to show; false if its username is not one.
+     *
+     * The username is what the identity, request and safety-number questions
+     * name a person by. One no server may accept (a line break, a letter
+     * from another script, a name that is someone's account id) is a server
+     * putting words in that question, so the whole entry goes. The names and
+     * words people chose themselves are made one line and capped here, where
+     * they come in, so every view shows the same thing.
+     *
+     * @param u The account; cleaned in place.
+     * @return true if it may be kept.
+     */
+    bool cleanAccount(QJsonObject& u) {
+        if (!synapsys::utils::isValidUsername(u["username"].toString())) return false;
+
+        if (u.contains("displayName"))
+            u["displayName"] = synapsys::text::displayName(u["displayName"].toString(), synapsys::model::User::kDisplayNameMaxLength);
+        if (u.contains("customStatus"))
+            u["customStatus"] = synapsys::text::displayName(u["customStatus"].toString(), synapsys::model::User::kStatusMaxLength);
+        if (u.contains("bio"))
+            u["bio"] = synapsys::text::withoutControlsKeepingLines(u["bio"].toString(), synapsys::model::User::kBioMaxLength);
+        return true;
+    }
+
+    /** @brief The accounts of a roster array that cleanAccount() keeps, cleaned. */
+    QJsonArray cleanAccounts(const QJsonArray& accounts) {
+        QJsonArray kept;
+        for (const QJsonValue& v : accounts) {
+            QJsonObject u = v.toObject();
+            if (cleanAccount(u)) kept.append(u);
+            else qWarning() << "Dropped a roster entry whose username no server may accept";
+        }
+        return kept;
+    }
 
     // Appends a "(Ns)" retry hint when the server sent a TOO_MANY_ATTEMPTS error
     // with a retryAfterSeconds field.
@@ -68,22 +106,25 @@ QString MessageController::getProfilePicture(const QString& username) const {
 }
 
 void MessageController::cacheProfilePicture(const QString& username, const QString& profilePicture) {
-    if (!username.isEmpty() && !profilePicture.isEmpty()) {
-        profilePictureCache[username] = profilePicture;
-    }
+    if (username.isEmpty() || profilePicture.isEmpty()) return;
+
+    // As many names as the model keeps, and no more.
+    if (!profilePictureCache.contains(username) && profilePictureCache.size() >= UiMessageModel::kMaxCachedAvatars) return;
+    profilePictureCache[username] = profilePicture;
 }
 
 void MessageController::updateProfilePictureCache(const User& user) {
-    QString username = user.username();
-    QString profilePic = user.profilePicture();
-    if (!username.isEmpty() && !profilePic.isEmpty()) {
-        cacheProfilePicture(username, profilePic);
-        messageModel->setProfilePictureCache(profilePictureCache);
+    const QString username = user.username();
+    const QString profilePic = user.profilePicture();
+    if (username.isEmpty() || profilePic.isEmpty()) return;
 
-        // Own record, and the only one that still arrives with the image inline, which
-        // is why nobody fetches their own avatar back out of the roster.
-        AvatarStore::instance().put(user.profilePictureHash(), profilePic);
-    }
+    // Own record, and the only one that still arrives with the image inline, which
+    // is why nobody fetches their own avatar back out of the roster. Kept only
+    // once the store has taken it: named by its hash, no larger than any avatar.
+    if (!AvatarStore::instance().put(user.profilePictureHash(), profilePic)) return;
+
+    cacheProfilePicture(username, profilePic);
+    messageModel->setProfilePictureCache(profilePictureCache);
 }
 
 void MessageController::loadChannelKeys(const QJsonArray& structure) {
@@ -177,6 +218,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
     static const QHash<QString, QString> kErrorKeys = {
         {"CREDENTIALS",        "messageBox.invalidCredentials.error"},
         {"BAD_ACCOUNT_ID",     "messageBox.badAccountId.error"},
+        {"ACCOUNT_CHANGED",    "messageBox.accountChanged.error"},
         {"USER_NOT_FOUND",     "messageBox.userNotFound.error"},
         {"MISSING_FIELDS",     "messageBox.missingFields.error"},
         {"INVALID_JSON",       "messageBox.invalidJSON.error"},
@@ -262,10 +304,19 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ANSWER_REQUIRED",    "messageBox.answerRequired.error"},
         {"ANSWER_TOO_LONG",    "messageBox.answerTooLong.error"},
         {"TOO_MANY_ANSWERS",   "messageBox.invalidJSON.error"},
+        {"TOO_MANY_THREADS",   "messageBox.tooManyThreads.error"},
+        {"ROLE_CHANGED",       "messageBox.roleChanged.error"},
     };
 
+    // A code this client does not know is the server's own words, and those
+    // are not shown: they could say anything, in any voice. The log keeps
+    // them, on one line, for whoever looks into it.
     auto it = kErrorKeys.find(codeOrMsg);
-    if (it == kErrorKeys.end()) return codeOrMsg;
+    if (it == kErrorKeys.end()) {
+        qWarning() << "Unknown error code from the server:"
+                   << synapsys::text::leftCodePoints(synapsys::text::withoutControls(codeOrMsg), 64);
+        return QApplication::translate("MessageController", "messageBox.unknownError.error");
+    }
     return QApplication::translate("MessageController", it->toUtf8().constData());
 }
 
@@ -273,11 +324,14 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj)) {
         if (obj.contains("user") && obj["user"].isObject()) {
             QJsonObject userObj = obj["user"].toObject();
+            const bool usernameFits = cleanAccount(userObj);
             User user = User::fromJsonObject(userObj);
 
             // The account id names this device's files for the account; one
             // that is not shaped like an id is a server not to log in to.
-            if (!user.username().isEmpty() && !synapsys::network::LocalVault::isAccountId(user.accountId())) {
+            // Nor is one that names the account in a way no server may.
+            if (!user.username().isEmpty()
+                && (!usernameFits || !synapsys::network::LocalVault::isAccountId(user.accountId()))) {
                 emit loginFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
                 return;
             }
@@ -288,6 +342,10 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 requestedAvatars.clear();
                 deferredAsks_.clear();
                 lastUserList = QJsonObject();
+                // Pictures are known by username, and names are per server:
+                // nothing learned on the last login carries into this one.
+                profilePictureCache.clear();
+                messageModel->setAvatarScope(QString());
                 // Nothing said while away reached the pages kept.
                 historyCache_.clear();
                 passwordChangeRequired_ = user.mustChangePassword();
@@ -333,10 +391,12 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
 void MessageController::handleRegisterResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj, {"success", "register_ok"})) {
         if (obj.contains("user") && obj["user"].isObject()) {
-            User user = User::fromJsonObject(obj["user"].toObject());
+            QJsonObject userObj = obj["user"].toObject();
+            const bool usernameFits = cleanAccount(userObj);
+            User user = User::fromJsonObject(userObj);
             const QString givenId = obj["accountId"].toString();
             if (!user.username().isEmpty()
-                && (!synapsys::network::LocalVault::isAccountId(givenId) || user.accountId() != givenId)) {
+                && (!usernameFits || !synapsys::network::LocalVault::isAccountId(givenId) || user.accountId() != givenId)) {
                 emit registerFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
                 return;
             }
@@ -355,7 +415,10 @@ void MessageController::handleRegisterResponse(const QJsonObject& obj) {
 void MessageController::handleUpdateResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj, {"success", "update_ok"})) {
         if (obj.contains("user")) {
-            User user = User::fromJsonObject(obj["user"].toObject());
+            QJsonObject userObj = obj["user"].toObject();
+            if (!cleanAccount(userObj)) return;
+
+            User user = User::fromJsonObject(userObj);
             if (!user.username().isEmpty()) {
                 updateProfilePictureCache(user);
                 emit updateSuccessful(user);
@@ -595,6 +658,8 @@ void MessageController::handleLookupResponse(const QJsonObject& obj) {
 
 void MessageController::handleUserListUpdate(const QJsonObject& obj) {
     lastUserList = obj;
+    lastUserList["activeUsers"]   = cleanAccounts(obj["activeUsers"].toArray());
+    lastUserList["inactiveUsers"] = cleanAccounts(obj["inactiveUsers"].toArray());
     emitResolvedUserList();
 }
 
@@ -608,13 +673,14 @@ void MessageController::handleUserListDelta(const QJsonObject& obj) {
         if (!id.isEmpty()) replaced.insert(id);
     }
 
+    // An entry that cannot be kept still takes the old one out of the list.
     QVector<QJsonObject> changed;
     for (const QJsonValue& v : obj["changed"].toArray()) {
-        const QJsonObject entry = v.toObject();
+        QJsonObject entry = v.toObject();
         const QString id = entry["userId"].toString();
         if (id.isEmpty()) continue;
         replaced.insert(id);
-        changed.append(entry);
+        if (cleanAccount(entry)) changed.append(entry);
     }
     if (replaced.isEmpty()) return;
 
@@ -677,7 +743,11 @@ void MessageController::emitResolvedUserList() {
     auto cacheFromArray = [&](const QJsonArray& arr) {
         for (const auto& item : arr) {
             QJsonObject u = item.toObject();
-            cacheProfilePicture(u["username"].toString(), u["profilePicture"].toString());
+
+            // Only a picture the store holds under the hash the roster names:
+            // an image sent inline instead is shown, but never kept.
+            const QString hash = u["avatarHash"].toString();
+            if (!hash.isEmpty()) cacheProfilePicture(u["username"].toString(), AvatarStore::instance().get(hash));
 
             const quint64 id = u["userId"].toString().toULongLong();
             if (id != 0) {
@@ -820,7 +890,7 @@ void MessageController::handleTypingIndicator(const QJsonObject& obj) {
     const QString shown = userId != 0 && !messageModel->usernameForUserId(userId).isEmpty()
         ? messageModel->nameForUserId(userId) : username;
 
-    if (!channelId.isEmpty() && !username.isEmpty())
+    if (!channelId.isEmpty() && synapsys::utils::isValidUsername(username))
         emit typingStatusChanged(channelId, username, shown, isTyping);
 }
 
@@ -841,6 +911,8 @@ void MessageController::handleServerBroadcast(const QJsonObject& obj) {
 
 void MessageController::handleLogout(const QByteArray& rawData) {
     historyCache_.clear();
+    profilePictureCache.clear();
+    messageModel->setAvatarScope(QString());
     QString reason = QString::fromUtf8(rawData);
     emit logoutReceived(reason.isEmpty() ? "Disconnected from server" : reason);
 }
@@ -1322,8 +1394,12 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_EXPRESSION_DELETE_RESPONSE:  emit expressionAnswered(QStringLiteral("delete"), obj); break;
 
     case MAGIC_REACTION_BROADCAST:
-        emit reactionChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["key"].toString(),
-                             obj["userId"].toString().toULongLong(), obj["on"].toBool());
+        // One person's reaction, or one reaction taken off for everyone by a moderator.
+        if (obj["cleared"].toBool())
+            emit reactionCleared(obj["channelId"].toString(), obj["messageId"].toString(), obj["key"].toString());
+        else
+            emit reactionChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["key"].toString(),
+                                 obj["userId"].toString().toULongLong(), obj["on"].toBool());
         break;
 
     case MAGIC_REACTION_SET_RESPONSE:

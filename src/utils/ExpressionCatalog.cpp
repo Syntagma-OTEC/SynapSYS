@@ -35,12 +35,18 @@ qint64 ExpressionCatalog::now() const {
 }
 
 void ExpressionCatalog::setAll(const QJsonArray& expressions) {
+    // Each one once, and only so many: every lookup and every picture asked
+    // for walks this list, so its length is the server's to choose no longer.
     QVector<Expression> fresh;
+    QSet<quint64> ids;
     QSet<QString> hashes;
     for (const QJsonValue& v : expressions) {
+        if (fresh.size() >= kMaxExpressions) break;
+
         const auto e = Expression::fromJson(v.toObject());
-        if (!e) continue;
+        if (!e || ids.contains(e->id)) continue;
         fresh.append(*e);
+        ids.insert(e->id);
         hashes.insert(e->hash);
     }
 
@@ -124,8 +130,12 @@ QString ExpressionCatalog::withNames(const QString& body) {
 
 QStringList ExpressionCatalog::missingPictures() const {
     QStringList out;
-    for (const Expression& e : all_)
-        if (AvatarStore::instance().get(e.hash).isEmpty() && !out.contains(e.hash)) out << e.hash;
+    QSet<QString> seen;
+    for (const Expression& e : all_) {
+        if (seen.contains(e.hash)) continue;
+        seen.insert(e.hash);
+        if (AvatarStore::instance().get(e.hash).isEmpty()) out << e.hash;
+    }
     return out;
 }
 

@@ -53,6 +53,15 @@ private slots:
         QVERIFY(text::serverName(QStringLiteral("\n\t ")).isEmpty());
     }
 
+    void aBioKeepsItsOwnLineBreaksOnly() {
+        const QString bio = QStringLiteral("first\r\nsecond") + QChar(0x2028) + QStringLiteral("third\n")
+                          + QChar(0x202E) + QStringLiteral("fourth\tend\r");
+        QCOMPARE(text::withoutControlsKeepingLines(bio, 190), QStringLiteral("first\nsecond third\nfourth end "));
+
+        QCOMPARE(text::withoutControlsKeepingLines(QString(500, QLatin1Char('x')), 190).size(), 190);
+        QCOMPARE(text::withoutControlsKeepingLines(QString(), 190), QString());
+    }
+
     void cutsFallBetweenCharacters() {
         const QString emoji = QString::fromUcs4(U"\U0001F600");
         bool cut = false;

@@ -107,14 +107,37 @@ public:
      */
     QMap<QString, QString> profilePictureCacheMap() const;
 
-    /** @return Where the avatar cache file lives, under the app data directory. */
-    static QString profilePictureCachePath();
+    /**
+     * @brief Where one server's avatar cache lives, under the app data directory.
+     * @param serverTag The server's LocalVault::serverTag().
+     * @return The file, or empty for a tag that is not one.
+     */
+    static QString profilePictureCachePath(const QString& serverTag);
 
     /**
-     * @brief Replaces the avatar cache.
+     * @brief Adds to the avatar cache.
+     *
+     * Usernames that are not one, pictures larger than any avatar, and new
+     * names past kMaxCachedAvatars are left out.
+     *
      * @param cache Username to base64 avatar.
      */
     void setProfilePictureCache(const QMap<QString, QString>& cache);
+
+    /**
+     * @brief Which server's avatars are cached, read and saved.
+     *
+     * The same username on two servers is two people, so each server has a
+     * cache of its own. Changing it writes out the one in use and reads the
+     * other; empty is none, held in memory only, and what it holds is kept
+     * when a server is chosen after it, being that login's own.
+     *
+     * @param serverTag The server's LocalVault::serverTag(), or empty.
+     */
+    void setAvatarScope(const QString& serverTag);
+
+    /** @brief Most usernames the avatar cache holds. */
+    static constexpr int kMaxCachedAvatars = 2000;
 
 
     /**
@@ -302,7 +325,7 @@ public:
     /** @brief Removes every message from the model. */
     void clear();
 
-    /** @brief Reads the avatar cache from disk. */
+    /** @brief Reads the avatar cache of the server in scope from disk. */
     void loadProfilePictureCache();
 
     /** @brief Writes the avatar cache to disk. */
@@ -387,6 +410,12 @@ public:
     bool setReaction(const QString& messageId, const QString& key, quint64 userId, bool on);
 
     /**
+     * @brief Takes one reaction off a loaded message, everyone's who chose it.
+     * @return Whether anything changed.
+     */
+    bool clearReaction(const QString& messageId, const QString& key);
+
+    /**
      * @brief Sets how a card stands, as the server last said.
      *
      * A state sent to everyone carries nobody's own vote or answer; the one
@@ -430,6 +459,9 @@ private:
 
     /** @brief Avatar per username, as base64. */
     QHash<QString, QString> profilePictureCache;
+
+    /** @brief The server whose avatars these are; see setAvatarScope(). */
+    QString avatarScope_;
 
     /** @brief Roles held per user id; see setUserRoles(). */
     QHash<quint64, QVector<quint64>> rolesByUserId_;

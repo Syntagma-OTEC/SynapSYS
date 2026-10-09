@@ -13,6 +13,8 @@
 
 #include "src/utils/Bip39.h"
 #include "src/utils/LoginCredential.h"
+#include "src/network/KnownAccounts.h"
+#include "src/network/LocalVault.h"
 #include "src/utils/TextSanitize.h"
 #include <QDebug>
 #include <memory>
@@ -43,6 +45,15 @@ namespace {
 namespace {
     /** @brief Most bytes held from a server that has not yet proved who it is. */
     constexpr int kMaxHandshakeBytes = 4 * 1024 * 1024;
+
+    /**
+     * @brief Most bytes held before the key is agreed.
+     *
+     * All that comes then is the server's ephemeral key and its version, or
+     * a refusal, a few hundred bytes. The whole buffer is parsed again with
+     * every read, so it is kept small.
+     */
+    constexpr int kMaxPreKeyBytes = 16 * 1024;
 
     /**
      * @brief Most frames waiting to be handed on.
@@ -202,6 +213,7 @@ void SocketManager::beginConnection(
     pendingPassword_    = password;
     pendingCredential_  = credential;
     pendingResumeToken_ = resumeToken;
+    pendingByPassword_  = false;
     pendingLoginSalt_.clear();
 
     connect(socket, &QTcpSocket::connected, this, [this]() {
@@ -227,9 +239,9 @@ void SocketManager::beginConnection(
 
         if (!keyAgreed_) {
             // Before the identity is checked the peer is nobody in particular,
-            // and what it may make this side hold is bounded: a handshake with
-            // an icon is well under this, and anything larger is not one.
-            if (rxBuffer.size() > kMaxHandshakeBytes) {
+            // and what it may make this side hold is bounded: the answer to
+            // the handshake is well under this, and anything larger is not one.
+            if (rxBuffer.size() > kMaxPreKeyBytes) {
                 qWarning() << "Dropping the connection - too much data before a handshake";
                 rxBuffer.clear();
                 disconnectFromServer();
@@ -370,6 +382,19 @@ void SocketManager::beginConnection(
                     if (!success && reconnecting_) {
                         onReconnectLoginFailed(login.value("error").toString());
                         return;
+                    }
+
+                    // The account this server names for the user has to be
+                    // the one it named before; refused, the connection is gone.
+                    if (success && !acceptLoginAccount(login)) return;
+
+                    // Logged in with the password, to an account the server
+                    // says has no recovery key: issued anew once the DM
+                    // identity is up, under the credential just sent.
+                    wipe(recoveryCredential_);
+                    if (success && pendingByPassword_ && login.value("recoveryUnset").toBool()
+                        && !User::fromJsonObject(login.value("user").toObject()).mustChangePassword()) {
+                        recoveryCredential_ = pendingCredential_;
                     }
 
                     // The salt the session derives its credential with, for
@@ -695,6 +720,7 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
     login["password"] = pendingCredential_;
     // A token to log back in with, instead of keeping the credential for it.
     login["resume"] = true;
+    pendingByPassword_ = true;
     wipe(pendingPassword_);
     sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
 }
@@ -713,8 +739,57 @@ void SocketManager::wipePendingSecrets() {
     wipe(pendingBackupCode);
     wipe(pendingBackupNewPassword);
     wipe(pendingRecoveryNewPassword);
+    wipe(recoveryCredential_);
     pendingRecoveryPhrase.clear();
     wipePendingBackupCodes();
+}
+
+bool SocketManager::acceptLoginAccount(const QJsonObject& login) {
+    const QJsonObject user = login.value("user").toObject();
+    const QString accountId = user.value("accountId").toString();
+    const QString userId = user.value("userId").toString();
+    const QString username = user.value("username").toString();
+
+    // One not shaped like an account is MessageController's to refuse.
+    if (!LocalVault::isAccountId(accountId) || userId.isEmpty() || username.isEmpty()) return true;
+
+    const QString tag = LocalVault::serverTag(currentServerIdentityKey());
+    if (KnownAccounts::check(tag, userId, username, accountId) != KnownAccounts::Verdict::Changed) {
+        KnownAccounts::remember(tag, userId, username, accountId);
+        return true;
+    }
+
+    // The server says this user is another account than it said before.
+    // Going on would open a fresh vault under the new id, with a new DM
+    // identity and no verified contacts, and take whatever keys it hands
+    // out for them on trust. Refused, and said why.
+    qWarning() << "The server names another account for this user than it did before; not logging in.";
+    lastLoginRefusalPasses_ = false;
+    if (reconnecting_) onReconnectLoginFailed(QStringLiteral("ACCOUNT_CHANGED"));
+    else disconnectFromServer();
+
+    queueFrame(MAGIC_LOGIN_RESPONSE, QByteArrayLiteral("{\"status\":\"error\",\"error\":\"ACCOUNT_CHANGED\"}"));
+    return false;
+}
+
+bool SocketManager::provisionRecoveryIfDue() {
+    if (recoveryCredential_.isEmpty()) return false;
+
+    // Taken, so it is asked for once and not held after.
+    QString credential = recoveryCredential_;
+    recoveryCredential_.clear();
+    const bool sent = isConnected() && sessionReady;
+    if (sent) sendRecoveryProvision(credential);
+    wipe(credential);
+    return sent;
+}
+
+void SocketManager::sendLogout() {
+    if (!isConnected() || !sessionReady) return;
+
+    // Ends the session's chain of resume tokens on the server, which closes
+    // the connection without an answer.
+    secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), MAGIC_LOGOUT, 0, QJsonObject());
 }
 
 QString SocketManager::credentialFor(const QString& password) const {
@@ -1245,6 +1320,10 @@ void SocketManager::sendAuditLogRequest(const QJsonObject& query) {
 }
 
 void SocketManager::forgetServerIdentity(const QString &serverId) {
+    // The accounts known for it go with it: the user chose to start over
+    // with this server.
+    if (trustStore.hasPinnedKey(serverId))
+        KnownAccounts::forgetServer(LocalVault::serverTag(trustStore.pinnedKey(serverId)));
     trustStore.forget(serverId);
 }
 

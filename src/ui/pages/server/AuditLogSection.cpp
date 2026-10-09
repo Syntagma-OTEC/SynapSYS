@@ -4,6 +4,7 @@
 #include "src/model/Role.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/model/Expressions.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QRegularExpression>
@@ -434,6 +435,10 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
             return tr(sticker ? "audit.expression.delete.sticker" : "audit.expression.delete.emoji").arg(actor, clean(d["name"].toString()));
     }
 
+    // An answer marked, or no longer marked, on someone else's forum post.
+    if (action == QLatin1String("message.forum_solve"))
+        return tr(d["solved"].toBool() ? "audit.message.forum_solve.on" : "audit.message.forum_solve.off").arg(actor, target(entry));
+
     static const QStringList known = {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
         "member.recover",
@@ -446,7 +451,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "overwrite.set", "overwrite.clear",
         "invite.create", "invite.revoke",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
-        "message.page_delete", "message.item_delete",
+        "message.page_delete", "message.item_delete", "message.reaction_clear", "message.forum_tags", "message.item_edit",
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",
         "settings.update", "settings.template_import",
     };
@@ -541,6 +546,13 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d["hours"].toInt() > 0) lines << tr("audit.detail.validFor").arg(d["hours"].toInt());
     } else if (action == QLatin1String("message.delete")) {
         if (d.contains("inChannel")) lines << tr("audit.detail.channel").arg(bare(d["inChannel"].toObject(), false));
+    } else if (action == QLatin1String("message.reaction_clear")) {
+        // Which reaction: an emoji as itself; one of the server's own as just that.
+        const QString key = d["key"].toString();
+        if (synapsys::model::expressions::customReactionId(key) != 0)
+            lines << tr("audit.detail.reaction").arg(tr("audit.detail.serverEmoji"));
+        else if (synapsys::model::expressions::isEmojiReaction(key))
+            lines << tr("audit.detail.reaction").arg(clean(key));
     } else if (action == QLatin1String("message.bulk_delete")) {
         lines << tr("audit.detail.channel").arg(bare(entry["target"].toObject(), false));
         if (d["count"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["count"].toInt());

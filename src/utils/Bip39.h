@@ -39,7 +39,8 @@ QStringList generateMnemonic();
      * @brief Derives the recovery keypair from a phrase and an explicit salt.
      *
      * The salt is chosen at registration and stored by the server, so it does
-     * not move when the username does.
+     * not move when the username does. The phrase is read as
+     * normalizedMnemonic() reads it.
      *
      * @param words The mnemonic.
      * @param salt Exactly crypto_pwhash_SALTBYTES bytes.
@@ -66,9 +67,23 @@ QByteArray signChallenge(const QByteArray& challenge, const QByteArray& privKey)
 
 /**
  * @brief Checks that a phrase is usable before deriving anything from it.
+ *
+ * Reads the phrase as normalizedMnemonic() does, as derivation does too.
+ *
  * @param words The phrase to check.
  * @return true if all words are valid BIP39 words and the count is exactly 10.
  */
 bool validateMnemonic(const QStringList& words);
+
+/**
+ * @brief A phrase however it was typed, in the one form it is derived from.
+ *
+ * Every word trimmed and in lower case, and one word per entry, however the
+ * spaces fell: the phrase checked and the phrase derived are the same one.
+ *
+ * @param words The phrase as typed.
+ * @return The words.
+ */
+QStringList normalizedMnemonic(const QStringList& words);
 
 } // namespace synapsys::crypto

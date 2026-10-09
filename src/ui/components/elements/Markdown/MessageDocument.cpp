@@ -949,6 +949,14 @@ namespace {
                     const bool broadcast = target == QLatin1String("everyone") || target == QLatin1String("here");
                     shown = QLatin1Char('@') + (broadcast ? target : (nameForId ? nameForId(target.toULongLong()) : target));
                     if (!broadcast || allowEveryone) f.merge(mention);
+
+                    // A person is a link to their card too, which says whose
+                    // username stands behind the name the pill shows.
+                    if (!broadcast) {
+                        f.setAnchor(true);
+                        f.setAnchorHref(QLatin1String(kUserLinkScheme) + target);
+                        f.setFontUnderline(false);
+                    }
                 }
 
                 c.insertText(shown, f);

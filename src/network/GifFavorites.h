@@ -47,6 +47,9 @@ namespace synapsys::network {
         /** @brief Most GIFs kept; starring one more drops the oldest. */
         static constexpr int kMaxEntries = 200;
 
+        /** @brief The largest GIF kept, and the largest the server fetches. */
+        static constexpr qint64 kMaxFileBytes = 10ll * 1024 * 1024;
+
         /** @return The process-wide store. */
         static GifFavorites& instance();
 

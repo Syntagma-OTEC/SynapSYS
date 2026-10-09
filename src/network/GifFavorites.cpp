@@ -86,7 +86,7 @@ QString GifFavorites::hashForSource(const QString& source) const {
 }
 
 bool GifFavorites::add(const QByteArray& file, const QString& name, const QSize& size, const QString& source) {
-    if (!isOpen() || !file.startsWith("GIF8")) return false;
+    if (!isOpen() || !file.startsWith("GIF8") || file.size() > kMaxFileBytes) return false;
 
     const QString hash = hashOf(file);
     const QString dir = dirFor(accountId_);

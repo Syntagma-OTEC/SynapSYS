@@ -14,6 +14,11 @@
  *   - BACKUP wraps  - one per unused backup code. Recovering with a backup
  *                     code reopens the master key, so the account keeps its
  *                     DM identity, session keys and history.
+ *   - DEVICE wrap   - at most one, while the login is remembered on this
+ *                     device: a random key kept in the system's credential
+ *                     store opens it, so nothing derived from the password
+ *                     is kept anywhere. Forgetting the login removes it, and
+ *                     a password change leaves it as it is.
  *
  * Seed-phrase recovery has no wrap, deliberately. It is the nuclear option:
  * it restores access to the account and destroys the DM material on the
@@ -88,7 +93,7 @@ namespace synapsys::network {
          * @brief Re-wraps the master key under @p newSecret.
          *
          * The master key does not change, so nothing else on disk is touched.
-         * Backup-code wraps are preserved.
+         * Backup-code wraps and the device wrap are preserved.
          *
          * @param accountId The account whose vault to re-wrap.
          * @param oldSecret The storage secret currently on the vault.
@@ -99,6 +104,55 @@ namespace synapsys::network {
         static void rekey(const QString& accountId,
                           const QString& oldSecret,
                           const QString& newSecret);
+
+        // --- The device wrap -----------------------------------------------------
+
+        /** @brief Size of a device key, in bytes. */
+        static constexpr int kDeviceKeyBytes = 32;
+
+        /**
+         * @brief A new random device key.
+         * @return kDeviceKeyBytes random bytes.
+         */
+        static QByteArray newDeviceKey();
+
+        /**
+         * @brief Opens the master key with the remembered login's device key.
+         *
+         * Unlike unlock(), never sets anything aside and never starts a vault:
+         * without the password there would be no password wrap to open it
+         * again at the next login.
+         *
+         * @param accountId The account whose vault to open.
+         * @param deviceKey The key setDeviceWrap() was given.
+         * @return The master key, or empty if there is no vault or no device
+         *         wrap that this key opens.
+         */
+        static QByteArray unlockWithDeviceKey(const QString& accountId, const QByteArray& deviceKey);
+
+        /**
+         * @brief Wraps the master key under @p deviceKey, replacing any device wrap.
+         * @param accountId The account whose vault to rewrite.
+         * @param masterKey The master key to wrap.
+         * @param deviceKey A key from newDeviceKey().
+         * @throws std::runtime_error if there is no vault; std::invalid_argument
+         *         for a key of the wrong size.
+         */
+        static void setDeviceWrap(const QString& accountId, const QByteArray& masterKey,
+                                  const QByteArray& deviceKey);
+
+        /**
+         * @brief Removes the device wrap, if there is one.
+         * @param accountId The account whose vault to rewrite.
+         */
+        static void removeDeviceWrap(const QString& accountId);
+
+        /**
+         * @brief Whether this account's vault holds a device wrap.
+         * @param accountId The account.
+         * @return true if it does.
+         */
+        static bool hasDeviceWrap(const QString& accountId);
 
         /**
          * @brief Whether this account already has a vault on this device.
@@ -306,20 +360,47 @@ namespace synapsys::network {
          * @brief Argon2id, for the wraps.
          * @param secret The secret to stretch.
          * @param salt The salt stored alongside the wrap.
+         * @param opsLimit Argon2id's operations limit, as stored with the wrap.
+         * @param memLimit Argon2id's memory limit in bytes, likewise.
          * @return The wrapping key.
          */
-        static QByteArray deriveWrappingKey(const QString& secret, const QByteArray& salt);
+        static QByteArray deriveWrappingKey(const QString& secret, const QByteArray& salt,
+                                            unsigned long long opsLimit, size_t memLimit);
+
+        /**
+         * @brief The key a device wrap is sealed under.
+         * @param deviceKey The remembered login's device key.
+         * @return A key of its own domain.
+         */
+        static QByteArray deviceWrappingKey(const QByteArray& deviceKey);
+
+        /**
+         * @brief The Argon2id setting a wrap was made under.
+         *
+         * A wrap that stores none is from before the setting was stored, and
+         * was made under the interactive one.
+         *
+         * @param wrap The wrap.
+         * @param opsLimit Receives the operations limit.
+         * @param memLimit Receives the memory limit.
+         * @return false for a setting outside what this version would ever use.
+         */
+        static bool wrapCost(const QJsonObject& wrap, unsigned long long& opsLimit, size_t& memLimit);
 
         /**
          * @brief Builds a fresh wrap around the master key.
          * @param masterKey The key to wrap.
          * @param secret The secret that will open it.
          * @param type Which kind of wrap this is, password or backup.
+         * @param opsLimit Argon2id's operations limit, stored with the wrap.
+         * @param memLimit Argon2id's memory limit, likewise.
          * @return The wrap, ready to append to the vault.
          */
         static QJsonObject makeWrap(const QByteArray& masterKey,
                                     const QString& secret,
-                                    const char* type);
+                                    const char* type,
+                                    unsigned long long opsLimit,
+                                    size_t memLimit);
 
         /**
          * @brief Tries every wrap of one type against a secret.
@@ -328,12 +409,15 @@ namespace synapsys::network {
          * @param secret The secret to try them with.
          * @param indexOut Optional: receives the index of the wrap that opened,
          *        so the caller can remove it.
+         * @param outdatedOut Optional: set for a password wrap made under a
+         *        lighter setting than today's, which the caller re-wraps.
          * @return The master key, or an empty QByteArray if none opened.
          */
         static QByteArray openWrapOfType(const QJsonObject& vault,
                                          const char* type,
                                          const QString& secret,
-                                         int* indexOut = nullptr);
+                                         int* indexOut = nullptr,
+                                         bool* outdatedOut = nullptr);
 
         /**
          * @brief Swaps @p vault's password wrap for a fresh one under

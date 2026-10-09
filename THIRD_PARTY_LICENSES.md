@@ -11,7 +11,8 @@ are in the `licenses/` directory installed alongside the application.
 Copyright (C) The Qt Company Ltd. and other contributors.
 
 This application uses the Qt framework (modules: Core, Gui, Network, Widgets,
-Svg, Concurrent) under the LGPL version 3.
+Svg, Concurrent, Multimedia, MultimediaWidgets, and DBus on Linux) under the
+LGPL version 3.
 
 Qt is used **unmodified** and is **dynamically linked**. You may replace the
 Qt libraries distributed with this application with your own build, and you
@@ -27,6 +28,17 @@ LGPLv3 section 4(d)(1).
 > Static linking of Qt would replace the obligation above with one requiring
 > distribution of relinkable object files (LGPLv3 4(d)(0)). This build is
 > dynamically linked deliberately. Do not change that without review.
+
+## FFmpeg — GNU Lesser General Public License v2.1 or later
+
+Copyright (c) the FFmpeg developers.
+
+Qt Multimedia plays videos and their sound through FFmpeg's libraries, as Qt
+ships them. Used unmodified and dynamically linked.
+
+- Homepage: https://ffmpeg.org
+- License: LGPL version 2.1 or later
+- License text: `licenses/LGPL-2.1.txt`
 
 ## libsodium — ISC License
 

@@ -110,6 +110,9 @@ namespace synapsys::controller {
         /** @brief A link asked for, its preview fetched, then added. */
         void addLink();
 
+        /** @brief Adds the pending link with nothing the site said: by its host, named as it was asked to be. */
+        void sendPlainLink();
+
         /** @brief Sends an item: its words sealed, what it is in clear, and the files it names. */
         void sendItem(const QString& channelId, const QString& kind, const QString& title, const QString& markup,
                       const QStringList& attachmentIds);

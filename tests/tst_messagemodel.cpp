@@ -33,7 +33,9 @@ class TestMessageModel : public QObject {
 
 private slots:
     void initTestCase() {
-        // The model loads its picture cache from the working directory.
+        // The model keeps its picture cache under the app's data, which in a
+        // test is the test location, never the user's own.
+        QStandardPaths::setTestModeEnabled(true);
         QVERIFY(dir_.isValid());
         QDir::setCurrent(dir_.path());
     }
@@ -179,6 +181,45 @@ private slots:
         model.setUserNames({ {10, "alice"} });
         model.setMessages({ message("1", 0, "[SERVER]") });
         QCOMPARE(nameAt(model, 0), QStringLiteral("[SERVER]"));
+    }
+
+    void theAvatarCacheTakesOnlyUsernamesAndAvatarSizedPictures() {
+        UiMessageModel model;
+        model.setProfilePictureCache({
+            { QStringLiteral("alice"), QStringLiteral("iVBORw0KGgo=") },
+            { QStringLiteral("bad\tname"), QStringLiteral("iVBORw0KGgo=") },
+            { QStringLiteral("evil\nline"), QStringLiteral("iVBORw0KGgo=") },
+            { QStringLiteral("bob"), QString(2 * 1024 * 1024, QLatin1Char('A')) },
+        });
+
+        QCOMPARE(model.profilePictureCacheMap().keys(), QStringList{ QStringLiteral("alice") });
+
+        // Each server keeps its own: another one's names are not this one's people.
+        model.setAvatarScope(QString(32, QLatin1Char('a')));
+        QVERIFY(model.profilePictureCacheMap().contains(QStringLiteral("alice")));
+        model.setAvatarScope(QString(32, QLatin1Char('b')));
+        QVERIFY(model.profilePictureCacheMap().isEmpty());
+        model.setAvatarScope(QString());
+    }
+
+    void aPreviewForALinkTheMessageDoesNotShowIsDropped() {
+        namespace MM = synapsys::utils::MessageMarkup;
+        MM::LinkPreview p;
+        p.url = QStringLiteral("https://elsewhere.test/login");
+        p.site = QStringLiteral("Your Bank");
+        p.title = QStringLiteral("Sign in");
+
+        Message lying = message("1", 10, "alice");
+        lying.setContent(MM::withLinkPreview(p, QStringLiteral("see https://bank.example/login")));
+        Message honest = message("2", 10, "alice");
+        honest.setContent(MM::withLinkPreview(p, QStringLiteral("see https://elsewhere.test/login")));
+
+        UiMessageModel model;
+        model.setMessages({ lying, honest });
+
+        QVERIFY(model.data(model.index(0), UiMessageModel::LinkPreviewRole).toMap().isEmpty());
+        const QVariantMap shown = model.data(model.index(1), UiMessageModel::LinkPreviewRole).toMap();
+        QCOMPARE(shown.value(QStringLiteral("site")).toString(), QStringLiteral("elsewhere.test · Your Bank"));
     }
 
 private:

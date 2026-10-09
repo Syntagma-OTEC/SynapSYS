@@ -213,7 +213,8 @@ void RecoveryForm::submit() {
         return;
     }
 
-    const QStringList words = phraseRaw.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+    // In the one form it is checked and derived in, however it was typed.
+    const QStringList words = synapsys::crypto::normalizedMnemonic({ phraseRaw });
     if (!synapsys::crypto::validateMnemonic(words)) {
         warn(tr("label.invalidPhraseTitle"), tr("errorMsg.invalidPhrase"));
         return;

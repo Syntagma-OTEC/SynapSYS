@@ -1,7 +1,9 @@
 #include "GifService.h"
 
+#include "GifFavorites.h"
 #include "SocketManager.h"
 #include "SecureProtocol.h"
+#include "src/utils/PictureMovie.h"
 
 #include <QJsonArray>
 
@@ -10,6 +12,12 @@ namespace synapsys::network {
 namespace {
     /** @brief Previews asked for in one request, the most the server takes. */
     constexpr int kPreviewBatch = 24;
+
+    /** @brief The largest preview kept, as the server fetches them. */
+    constexpr qsizetype kMaxPreviewBytes = 3 * 1024 * 1024;
+
+    /** @brief Widest and tallest a preview may be: a tile is never larger. */
+    constexpr int kMaxPreviewCanvas = 640;
 }
 
 GifService::GifService(SocketManager* socket, QObject* parent)
@@ -96,8 +104,12 @@ void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
         const bool full = obj["full"].toBool();
         const QByteArray data = QByteArray::fromBase64(obj["data"].toString().toLatin1());
 
-        // Only GIFs are asked for, and only GIFs are taken.
-        const bool ok = error.isEmpty() && data.startsWith("GIF8");
+        // Only GIFs are asked for, and only GIFs are taken: fetched from
+        // elsewhere by the server, so held to the limits of any received
+        // picture before a decoder sees them, a preview to a tile's size.
+        const bool ok = error.isEmpty()
+            && (full ? data.size() <= GifFavorites::kMaxFileBytes && PictureMovie::decodable(data, 0)
+                     : data.size() <= kMaxPreviewBytes && PictureMovie::decodable(data, kMaxPreviewCanvas));
         if (full) {
             if (!fullPending_.remove(id)) return;
             if (ok) emit fullReady(id, data);

@@ -15,6 +15,8 @@
 #include <QSettings>
 
 #include "src/controllers/MessageController.h"
+#include "src/network/KnownAccounts.h"
+#include "src/network/LocalVault.h"
 #include "src/network/SocketManager.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/utils/LoginCredential.h"
@@ -94,7 +96,7 @@ private slots:
         QCoreApplication::setApplicationName(QStringLiteral("tst_clientflows"));
         QSettings().clear();
 
-        server_.setExtraEnv({ {"RECOVERY_RATE_LIMIT", "100"}, {"MAX_SESSIONS_PER_ACCOUNT", "12"} });
+        server_.setExtraEnv({ {"RECOVERY_RATE_LIMIT", "100"}, {"MAX_SESSIONS_PER_ACCOUNT", "12"}, {"LOGIN_RATE_LIMIT", "100000"} });
         usable_ = server_.start(&skipReason_);
         if (!usable_) {
             qInfo().noquote() << "client flow test skipped:" << skipReason_;
@@ -283,6 +285,27 @@ private slots:
         QVERIFY(socket_->sessionCredential().isEmpty());
     }
 
+    void signingOutEndsTheTokens() {
+        REQUIRE_SERVER();
+
+        QString why;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        const QString token = socket_->sessionResumeToken();
+        QVERIFY(synapsys::auth::isResumeToken(token));
+
+        // Told, the server ends the chain: the last token logs nobody back in.
+        // Straight before the disconnect, as signing out does it.
+        socket_->sendLogout();
+        socket_->disconnectFromServer();
+
+        QSignalSpy ok(messages_, &MessageController::loginSuccessful);
+        QSignalSpy failed(messages_, &MessageController::loginFailed);
+        socket_->connectWithResumeToken(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                        name_, token);
+        QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty() || !failed.isEmpty(), 15000);
+        QVERIFY(ok.isEmpty());
+    }
+
     void freshCodesReplaceTheOldOnes() {
         REQUIRE_SERVER();
 
@@ -309,6 +332,38 @@ private slots:
         codes_ = fresh;
     }
 
+    void aRecoverySpendsThePhraseAndThePasswordLoginIssuesANewOne() {
+        REQUIRE_SERVER();
+        QVERIFY(!phrase_.isEmpty());
+
+        // The code recovery before this spent the phrase as well.
+        QSignalSpy spentOk(messages_, &MessageController::recoverySuccessful);
+        QSignalSpy spent(messages_, &MessageController::recoveryFailed);
+        socket_->sendSeedPhraseRecoveryRequest(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                               accountId_, phrase_, QStringLiteral("never set by the old phrase"));
+        QTRY_VERIFY_WITH_TIMEOUT(!spentOk.isEmpty() || !spent.isEmpty(), 20000);
+        QVERIFY(spentOk.isEmpty());
+
+        // A login with the password hears that the account has none, and
+        // issues a new phrase and codes, once.
+        QString why;
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        QSignalSpy issued(socket_, &SocketManager::recoveryProvisioned);
+        QVERIFY(socket_->provisionRecoveryIfDue());
+        QVERIFY(!socket_->provisionRecoveryIfDue());
+        QTRY_VERIFY_WITH_TIMEOUT(!issued.isEmpty(), 20000);
+
+        const QStringList fresh = issued.first().at(1).toStringList();
+        QCOMPARE(fresh.size(), 10);
+        QVERIFY(fresh != phrase_);
+        phrase_ = fresh;
+        codes_ = issued.first().at(0).toStringList();
+
+        // Not again once it has them.
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        QVERIFY(!socket_->provisionRecoveryIfDue());
+    }
+
     void theRecoveryPhraseSignsForThisServerAccountAndPassword() {
         REQUIRE_SERVER();
         QVERIFY(!phrase_.isEmpty());
@@ -324,6 +379,30 @@ private slots:
         password_ = recovered;
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
+    }
+
+    void aServerNamingAnotherAccountForTheUserIsRefused() {
+        REQUIRE_SERVER();
+        using synapsys::network::KnownAccounts;
+        using synapsys::network::LocalVault;
+
+        // Known here, by the logins before, as the account it is.
+        const QString tag = LocalVault::serverTag(socket_->currentServerIdentityKey());
+        QCOMPARE(KnownAccounts::check(tag, userId_, name_, accountId_), KnownAccounts::Verdict::Same);
+
+        // As if this device had known the user as another account.
+        KnownAccounts::forgetServer(tag);
+        KnownAccounts::remember(tag, userId_, name_, QStringLiteral("0123456789abcdef0123456789abcdef"));
+
+        QString why;
+        QVERIFY(!login(name_, password_, &why));
+        QCOMPARE(why, messages_->getErrorMessage(QStringLiteral("ACCOUNT_CHANGED")));
+        QVERIFY(!socket_->isConnected());
+
+        // Forgotten, as removing the server does, it is the account it is again.
+        KnownAccounts::forgetServer(tag);
+        QVERIFY2(login(name_, password_, &why), qPrintable(why));
+        QCOMPARE(KnownAccounts::check(tag, userId_, name_, accountId_), KnownAccounts::Verdict::Same);
     }
 };
 

@@ -1,6 +1,7 @@
 #include "Bip39.h"
 
 #include <sodium.h>
+#include <QRegularExpression>
 
 #include <array>
 #include <stdexcept>
@@ -247,22 +248,25 @@ namespace synapsys::crypto {
         if (salt.size() != crypto_pwhash_SALTBYTES)
             throw std::runtime_error("Recovery salt has the wrong length");
 
-        // Join words into a single passphrase string
-        std::string passphrase = words.join(" ").toStdString();
+        // One space between lower-case words, however they were typed: the
+        // phrase that was checked is the phrase that is derived.
+        QByteArray passphrase = normalizedMnemonic(words).join(QLatin1Char(' ')).toUtf8();
 
         // Derive 32-byte seed via Argon2id
         QByteArray seed(crypto_sign_SEEDBYTES, 0);
         if (crypto_pwhash(
                 reinterpret_cast<unsigned char*>(seed.data()),
                 seed.size(),
-                passphrase.c_str(), passphrase.size(),
+                passphrase.constData(), static_cast<unsigned long long>(passphrase.size()),
                 reinterpret_cast<const unsigned char*>(salt.constData()),
                 crypto_pwhash_OPSLIMIT_MODERATE,
                 crypto_pwhash_MEMLIMIT_MODERATE,
                 crypto_pwhash_ALG_ARGON2ID13
             ) != 0) {
+            sodium_memzero(passphrase.data(), static_cast<size_t>(passphrase.size()));
             throw std::runtime_error("Argon2id key derivation failed (out of memory?)");
         }
+        sodium_memzero(passphrase.data(), static_cast<size_t>(passphrase.size()));
 
         // Derive Ed25519 keypair from seed
         pubKeyOut.resize(crypto_sign_PUBLICKEYBYTES);
@@ -297,11 +301,21 @@ namespace synapsys::crypto {
         return sig;
     }
 
-    bool validateMnemonic(const QStringList& words) {
+    QStringList normalizedMnemonic(const QStringList& words) {
+        static const QRegularExpression spaces(QStringLiteral("\\s+"));
+        QStringList out;
+        for (const QString& word : words)
+            for (const QString& part : word.split(spaces, Qt::SkipEmptyParts))
+                out << part.toLower();
+        return out;
+    }
+
+    bool validateMnemonic(const QStringList& typed) {
+        const QStringList words = normalizedMnemonic(typed);
         if (words.size() != 10) return false;
 
         for (const QString& word : words) {
-            std::string w = word.toLower().toStdString();
+            std::string w = word.toStdString();
             bool found = false;
             for (const char* entry : BIP39_WORDLIST) {
                 if (w == entry) { found = true; break; }

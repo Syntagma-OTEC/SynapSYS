@@ -104,6 +104,34 @@ namespace synapsys::text {
         return leftCodePoints(withoutControls(text).simplified(), maxCodePoints).trimmed();
     }
 
+    /**
+     * @brief Text of several lines as it may be shown: its own line breaks kept, nothing else that breaks or hides.
+     *
+     * For a bio and the like, where a line break is the writer's. Every
+     * line is cleaned as withoutControls() cleans one, and the whole is
+     * capped.
+     *
+     * @param text The text as a server or a person sent it.
+     * @param maxCodePoints The most it may hold once cleaned.
+     * @return The cleaned text, lines joined by '\n'.
+     */
+    inline QString withoutControlsKeepingLines(const QString& text, qsizetype maxCodePoints) {
+        QString unified = text;
+        unified.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+
+        QString out;
+        out.reserve(unified.size());
+        for (qsizetype start = 0; start <= unified.size();) {
+            qsizetype end = unified.indexOf(QLatin1Char('\n'), start);
+            if (end < 0) end = unified.size();
+
+            if (start > 0) out += QLatin1Char('\n');
+            out += withoutControls(unified.mid(start, end - start));
+            start = end + 1;
+        }
+        return leftCodePoints(out, maxCodePoints);
+    }
+
     /** @brief The longest server name shown anywhere, in code points. */
     inline constexpr qsizetype kServerNameMax = 64;
 

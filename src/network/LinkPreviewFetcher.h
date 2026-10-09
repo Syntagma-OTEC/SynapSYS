@@ -7,6 +7,8 @@
  * inside the message and never touch it. The fetch is kept small and dull on
  * purpose: https only, no cookies, no referrer, a few redirects that must stay
  * https, a size and a time limit, and nothing from the page run or rendered.
+ * Every host, the first and each one redirected to, has to be public by name
+ * and by every address it resolves to before it is asked anything.
  * Of the page only a handful of tags are read (og:title, og:description,
  * og:image, og:site_name and <title>), as plain text.
  */
@@ -21,6 +23,9 @@
 #include <QString>
 #include <QUrl>
 
+#include <functional>
+
+class QHostAddress;
 class QNetworkAccessManager;
 class QNetworkReply;
 
@@ -41,6 +46,9 @@ namespace synapsys::network {
 
         /** @brief How long one request may take, in milliseconds. */
         static constexpr int kTimeoutMs = 8000;
+
+        /** @brief Most redirects followed for a page, and again for its picture. */
+        static constexpr int kMaxRedirects = 3;
 
         /**
          * @brief Builds the fetcher, with a network manager of its own.
@@ -70,6 +78,17 @@ namespace synapsys::network {
         static bool isPublicHost(const QString& host);
 
         /**
+         * @brief Whether an address is on the internet at large.
+         *
+         * Not loopback, link-local, private, shared (100.64/10), unique
+         * local, multicast or unspecified, IPv4 written as IPv6 included.
+         *
+         * @param address The address.
+         * @return false for anything local.
+         */
+        static bool isPublicAddress(const QHostAddress& address);
+
+        /**
          * @brief Reads the preview out of a page's HTML.
          * @param html The page, or the start of it.
          * @param pageUrl Where it came from, for the site's host and relative image links.
@@ -94,14 +113,36 @@ namespace synapsys::network {
         void failed(const QString& link);
 
     private:
-        /** @brief Makes a request with the fetch's rules applied. */
+        /** @brief Makes a request with the fetch's rules applied; redirects come back to be checked. */
         QNetworkReply* get(const QUrl& url);
 
-        /** @brief The page arrived, whole or cut at the limit. */
-        void onPage(QNetworkReply* reply);
+        /**
+         * @brief Runs @p go once every address the url's host has is public, @p refuse otherwise.
+         *
+         * Answered later, or not at all if the fetch was dropped meanwhile.
+         */
+        void resolveThen(const QUrl& url, std::function<void()> go, std::function<void()> refuse);
 
-        /** @brief The picture arrived, or did not. */
-        void onImage(QNetworkReply* reply);
+        /** @brief Whether a redirect may be followed: https, and a public name. */
+        static bool mayFollow(const QUrl& to);
+
+        /** @brief Asks for the page, once its host is known to be public. */
+        void requestPage(const QUrl& url, int redirectsLeft);
+
+        /** @brief Asks for the picture, once its host is known to be public. */
+        void requestImage(const QUrl& url, int redirectsLeft);
+
+        /** @brief The page arrived, whole or cut at the limit, or a redirect did. */
+        void onPage(QNetworkReply* reply, int redirectsLeft);
+
+        /** @brief The picture arrived, or a redirect did, or nothing. */
+        void onImage(QNetworkReply* reply, int redirectsLeft);
+
+        /** @brief Reports the fetch in flight as failed, and ends it. */
+        void fail();
+
+        /** @brief Reports the preview in hand, with the picture if there is one, and ends the fetch. */
+        void finish(const QByteArray& image);
 
         QNetworkAccessManager* net_;
 
@@ -119,6 +160,12 @@ namespace synapsys::network {
 
         /** @brief Whether the page was cut at the limit, which is not a failure. */
         bool pageCut_ = false;
+
+        /** @brief Changes on every cancel(), so an answer for a dropped fetch is told apart. */
+        quint64 generation_ = 0;
+
+        /** @brief The host lookup in flight, -1 for none. */
+        int lookupId_ = -1;
     };
 
 }

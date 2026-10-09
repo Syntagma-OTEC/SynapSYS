@@ -24,6 +24,9 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 option(ENABLE_LTO "Enable interprocedural/link-time optimization in Release builds" ON)
 option(ENABLE_PACKAGING "Include CPack packaging rules" ON)
+# Release builds keep the client out of core files, which would hold its keys;
+# ON keeps them, for a build that is to be debugged from its crashes.
+option(SYNAPSYS_ALLOW_CORE_DUMPS "Let Release builds of the client write core dumps" OFF)
 
 # ---------------------------------------------------------------------------
 # Compiler warnings & hardening
@@ -64,7 +67,8 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent
 
 # The remembered login lives in the OS credential store: the Secret Service
 # over D-Bus on Linux, DPAPI on Windows. Optional on Linux so a build without
-# D-Bus still works; CredentialStore then falls back to the settings file.
+# D-Bus still works; CredentialStore then keeps nothing, and "remember me" is
+# not offered.
 if(UNIX AND NOT APPLE)
     find_package(Qt6 COMPONENTS DBus)
 endif()
@@ -115,6 +119,9 @@ target_include_directories(SynapSYS_Client PRIVATE
 
 target_compile_definitions(SynapSYS_Client PRIVATE
         SYNAPSYS_VERSION="${PROJECT_VERSION}")
+if(SYNAPSYS_ALLOW_CORE_DUMPS)
+    target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_ALLOW_CORE_DUMPS=1)
+endif()
 
 target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::Core

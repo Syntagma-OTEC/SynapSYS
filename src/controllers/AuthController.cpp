@@ -16,6 +16,7 @@
 #include "ui_loginPage.h"
 
 #include "src/utils/CredentialStore.h"
+#include "src/network/LocalVault.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -25,6 +26,37 @@
 #include <sodium.h>
 
 using synapsys::model::User;
+
+namespace {
+    constexpr auto kRememberedLoginKey = "remembered-login";
+
+    /**
+     * @brief What a remembered login holds: a resume token, and the device
+     *        key that opens the vault's device wrap.
+     *
+     * Nothing derived from the password. Versions 2 and 3 held the storage
+     * secret, and 2 the login credential too; they are read only to be
+     * forgotten.
+     */
+    constexpr int kRememberedLoginVersion = 4;
+
+    /** @brief Overwrites a buffer that held a secret. */
+    void wipeBytes(QByteArray& bytes) {
+        if (bytes.isEmpty()) return;
+        bytes.detach();
+        sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
+        bytes.clear();
+    }
+
+    QByteArray packRememberedLogin(const QString& resumeToken, const QByteArray& deviceKey, const QString& accountId) {
+        QJsonObject o;
+        o["v"]           = kRememberedLoginVersion;
+        o["resumeToken"] = resumeToken;
+        o["deviceKey"]   = QString::fromLatin1(deviceKey.toBase64());
+        o["accountId"]   = accountId;
+        return QJsonDocument(o).toJson(QJsonDocument::Compact);
+    }
+}
 
 namespace synapsys::controller {
 
@@ -110,10 +142,14 @@ void AuthController::connectSignals() {
     connect(messageController_, &MessageController::loginSuccessful,
         this, [this](const User& user) {
             // A login the user asked for has its server noted; a retry does not.
-            if (!pendingRememberServerId_.isEmpty()) confirmRememberedLogin();
+            QByteArray deviceKey;
+            if (!pendingRememberServerId_.isEmpty()) deviceKey = confirmRememberedLogin(user.accountId());
             else refreshRememberedToken();
 
-            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_);
+            // With the password, the vault opens under it and takes the
+            // remembered login's device key; remembered, under that key alone.
+            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_, deviceKey);
+            wipeBytes(deviceKey);
             clearPendingSecrets();
 
             // Not for an account that is about to choose a new password anyway.
@@ -138,7 +174,7 @@ void AuthController::connectSignals() {
     connect(messageController_, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
             Q_UNUSED(user);
-            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_);
+            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_, QByteArray());
             clearPendingSecrets();
         });
 
@@ -151,8 +187,6 @@ void AuthController::connectSignals() {
 
             pendingRememberFlag_ = false;
             pendingRememberUsername_.clear();
-            pendingRememberStorageSecret_.fill(QChar(u'0'));
-            pendingRememberStorageSecret_.clear();
             pendingRememberServerId_.clear();
             clearPendingSecrets();
         });
@@ -161,13 +195,45 @@ void AuthController::connectSignals() {
 void AuthController::clearPendingSecrets() {
     pendingStorageSecret_.fill(QChar(u'0'));
     pendingStorageSecret_.clear();
+    wipeBytes(pendingDeviceKey_);
+}
+
+AuthController::RememberedLogin AuthController::loadRememberedLogin() {
+    RememberedLogin out;
+    QByteArray packed;
+    if (!utils::CredentialStore::load(QLatin1String(kRememberedLoginKey), packed)) return out;
+
+    const QJsonObject o = QJsonDocument::fromJson(packed).object();
+    wipeBytes(packed);
+    if (o.value("v").toInt() != kRememberedLoginVersion) return out;
+
+    // All three, each in its shape, or none of them.
+    const QString token = o.value("resumeToken").toString();
+    QByteArray deviceKey = QByteArray::fromBase64(o.value("deviceKey").toString().toLatin1());
+    const QString accountId = o.value("accountId").toString();
+    if (!synapsys::auth::isResumeToken(token) || deviceKey.size() != network::LocalVault::kDeviceKeyBytes
+        || !network::LocalVault::isAccountId(accountId)) {
+        wipeBytes(deviceKey);
+        return out;
+    }
+
+    out.token = token;
+    out.deviceKey = deviceKey;
+    out.accountId = accountId;
+    return out;
 }
 
 void AuthController::handleLogin() {
-    emit aboutToLogin();   // synchronous: AppController::disconnectFromServer runs before we continue
-
+    // Read first: the disconnect below brings the login page back, which
+    // empties the password field.
     const QString username = ui_->inputUname->text().trimmed();
     const QString password = ui_->inputPass->text();
+
+    // Read once and gone from the form: a login page left open, or shown
+    // again after a disconnect, holds no password for anyone to take.
+    ui_->inputPass->clear();
+
+    emit aboutToLogin();   // synchronous: AppController::disconnectFromServer runs before we continue
 
     if (username.isEmpty() || password.isEmpty()) {
         prompts_->warn(
@@ -192,13 +258,13 @@ void AuthController::handleLogin() {
     // Judged now, while the password is at hand; only the verdict is kept until the login is through.
     pendingWeakPassword_ = !synapsys::utils::checkPassword(password, username).passes();
 
-    // stash intent, written to qsettings once login is confirmed
-    // successful via confirmRememberedLogin(), so a wrong password is never persisted,
-    pendingRememberFlag_          = ui_->chkAutoLogin->isChecked();
-    pendingRememberUsername_      = username;
-    pendingRememberStorageSecret_ = storageSecret;
-    pendingRememberServerId_      = serverId;
+    // Only the wish is kept until the login is through: what is remembered
+    // is what the login hands out, so a wrong password is never kept.
+    pendingRememberFlag_     = ui_->chkAutoLogin->isChecked();
+    pendingRememberUsername_ = username;
+    pendingRememberServerId_ = serverId;
 
+    clearPendingSecrets();
     pendingStorageSecret_ = storageSecret;
 
     // The password itself: the credential can only be derived once the
@@ -231,6 +297,7 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         return;
     }
 
+    clearPendingSecrets();
     pendingStorageSecret_ = QString::fromStdString(storageSecretFor(password.toStdString()));
 
     socketManager_->connectAndAuthenticate(
@@ -274,17 +341,16 @@ void AuthController::openRecovery() {
     page_->showRecovery();
 }
 
-void AuthController::confirmRememberedLogin() {
-    // The token the login handed out, or, from a server without them, the
-    // credential the login was made with, which is only known once the
-    // server has said the salt.
+QByteArray AuthController::confirmRememberedLogin(const QString& accountId) {
+    // The token the login handed out, and the key that opens the vault
+    // without the password: the one remembered already, or for a login
+    // asked to be remembered now, a new one, wrapped once the vault is open.
     const QString token = socketManager_->sessionResumeToken();
-    const QString credential = token.isEmpty() ? socketManager_->sessionCredential() : QString();
-    if (pendingRememberFlag_ && (!token.isEmpty() || !credential.isEmpty())) {
-        persistRememberedCredentials(
-            pendingRememberServerId_, pendingRememberUsername_,
-            token, credential, pendingRememberStorageSecret_
-        );
+    QByteArray deviceKey;
+    if (pendingRememberFlag_ && synapsys::auth::isResumeToken(token)) {
+        deviceKey = pendingDeviceKey_.isEmpty() ? network::LocalVault::newDeviceKey() : pendingDeviceKey_;
+        if (!persistRememberedCredentials(pendingRememberServerId_, pendingRememberUsername_, accountId, token, deviceKey))
+            wipeBytes(deviceKey);
     } else {
         clearRememberedCredentials();
     }
@@ -292,64 +358,31 @@ void AuthController::confirmRememberedLogin() {
     // Asked once per login: a retry that follows only keeps the token up.
     pendingRememberFlag_ = false;
     pendingRememberUsername_.clear();
-    pendingRememberStorageSecret_.fill(QChar(u'0'));
-    pendingRememberStorageSecret_.clear();
     pendingRememberServerId_.clear();
+    return deviceKey;
 }
 
-namespace {
-    constexpr auto kRememberedLoginKey = "remembered-login";
-
-    /**
-     * @brief What a remembered login holds: a resume token.
-     *
-     * Version 2 held the credential of LoginCredential.h, and still does for
-     * a server that hands out no tokens; it is read, and replaced by a token
-     * at the first login with one. Anything else in the store is forgotten
-     * rather than used.
-     */
-    constexpr int kRememberedLoginVersion = 3;
-
-    /** @brief The version that holds the credential. */
-    constexpr int kRememberedCredentialVersion = 2;
-
-    QByteArray packSecrets(const QString& resumeToken, const QString& credential, const QString& storageSecret) {
-        QJsonObject o;
-        if (!resumeToken.isEmpty()) {
-            o["v"]           = kRememberedLoginVersion;
-            o["resumeToken"] = resumeToken;
-        } else {
-            o["v"]          = kRememberedCredentialVersion;
-            o["credential"] = credential;
-        }
-        o["storageSecret"] = storageSecret;
-        return QJsonDocument(o).toJson(QJsonDocument::Compact);
-    }
-
-    /** @brief Overwrites a buffer that held a secret. */
-    void wipeBytes(QByteArray& bytes) {
-        if (bytes.isEmpty()) return;
-        bytes.detach();
-        sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
-}
-
-void AuthController::persistRememberedCredentials(
-    const QString& serverId, const QString& username,
-    const QString& resumeToken, const QString& credential, const QString& storageSecret)
+bool AuthController::persistRememberedCredentials(
+    const QString& serverId, const QString& username, const QString& accountId,
+    const QString& resumeToken, const QByteArray& deviceKey)
 {
+    // Another account's remembered login is given up for this one, and
+    // with it the wrap its key opened.
+    RememberedLogin before = loadRememberedLogin();
+    if (!before.accountId.isEmpty() && before.accountId != accountId)
+        network::LocalVault::removeDeviceWrap(before.accountId);
+    wipeBytes(before.deviceKey);
+
     // The secrets go to the OS credential store; only the non-secret half
-    // stays in the settings file. If there is no store, CredentialStore keeps
-    // them in the settings file itself and says so on the log.
-    QByteArray packed = packSecrets(resumeToken, credential, storageSecret);
+    // stays in the settings file. Where there is no store nothing is kept.
+    QByteArray packed = packRememberedLogin(resumeToken, deviceKey, accountId);
     const bool stored = utils::CredentialStore::store(QLatin1String(kRememberedLoginKey), packed,
                                                       QStringLiteral("SynapSYS remembered login"));
     wipeBytes(packed);
     if (!stored) {
         qWarning() << "Could not save the remembered login to the credential store; not remembering it.";
         clearRememberedCredentials();
-        return;
+        return false;
     }
 
     rememberedSession_ = true;
@@ -358,6 +391,7 @@ void AuthController::persistRememberedCredentials(
     settings.setValue("auth/autoLoginEnabled", true);
     settings.setValue("auth/rememberedServerId", serverId);
     settings.setValue("auth/rememberedUsername", username);
+    return true;
 }
 
 void AuthController::forgetRememberedLoginFor(const QString& serverId, const QString& username) {
@@ -367,21 +401,21 @@ void AuthController::forgetRememberedLoginFor(const QString& serverId, const QSt
     clearRememberedCredentials();
 }
 
+void AuthController::forgetRememberedLogin() {
+    clearRememberedCredentials();
+}
+
 void AuthController::refreshRememberedToken() {
     if (!rememberedSession_) return;
 
     const QString token = socketManager_->sessionResumeToken();
-    if (token.isEmpty()) return;
+    if (!synapsys::auth::isResumeToken(token)) return;
 
-    QByteArray packed;
-    if (!utils::CredentialStore::load(QLatin1String(kRememberedLoginKey), packed)) return;
+    RememberedLogin remembered = loadRememberedLogin();
+    if (remembered.token.isEmpty()) return;
 
-    QJsonObject o = QJsonDocument::fromJson(packed).object();
-    wipeBytes(packed);
-    if (o.value("v").toInt() != kRememberedLoginVersion) return;
-
-    o["resumeToken"] = token;
-    packed = QJsonDocument(o).toJson(QJsonDocument::Compact);
+    QByteArray packed = packRememberedLogin(token, remembered.deviceKey, remembered.accountId);
+    wipeBytes(remembered.deviceKey);
     const bool stored = utils::CredentialStore::store(QLatin1String(kRememberedLoginKey), packed,
                                                       QStringLiteral("SynapSYS remembered login"));
     wipeBytes(packed);
@@ -396,6 +430,13 @@ void AuthController::refreshRememberedToken() {
 
 void AuthController::clearRememberedCredentials() {
     rememberedSession_ = false;
+
+    // The wrap its key opened goes with it, so the key in the store, if a
+    // copy of it survives anywhere, opens nothing.
+    RememberedLogin remembered = loadRememberedLogin();
+    if (!remembered.accountId.isEmpty()) network::LocalVault::removeDeviceWrap(remembered.accountId);
+    wipeBytes(remembered.deviceKey);
+
     utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
 
     QSettings settings;
@@ -414,46 +455,37 @@ void AuthController::tryAutoLogin() {
     const QString serverId = settings.value("auth/rememberedServerId").toString();
     const QString username = settings.value("auth/rememberedUsername").toString();
 
-    QString token, credential, storageSecret;
-    QByteArray packed;
-    if (utils::CredentialStore::load(QLatin1String(kRememberedLoginKey), packed)) {
-        const QJsonObject o = QJsonDocument::fromJson(packed).object();
-        const int version = o.value("v").toInt();
-        if (version == kRememberedLoginVersion) {
-            token = o.value("resumeToken").toString();
-            if (!synapsys::auth::isResumeToken(token)) token.clear();
-        } else if (version == kRememberedCredentialVersion) {
-            credential = o.value("credential").toString();
-        }
-        if (!token.isEmpty() || !credential.isEmpty()) storageSecret = o.value("storageSecret").toString();
-        wipeBytes(packed);
-    }
-
-    // Nothing usable in the store: typing the password once remembers it afresh.
-    if ((token.isEmpty() && credential.isEmpty()) || storageSecret.isEmpty()) {
+    // Nothing usable in the store, or one kept by an older version, which
+    // held what the password derives: typing the password once remembers
+    // it afresh.
+    RememberedLogin remembered = loadRememberedLogin();
+    if (remembered.token.isEmpty()) {
         clearRememberedCredentials();
         return;
     }
 
-    if (serverId.isEmpty() || username.isEmpty()) return;
+    if (serverId.isEmpty() || username.isEmpty()) {
+        wipeBytes(remembered.deviceKey);
+        return;
+    }
 
     model::SavedServer server;
-    if (!serverListController_->serverManager().find(serverId, server)) return; // server was removed since, can't auto-login
+    if (!serverListController_->serverManager().find(serverId, server)) { // server was removed since, can't auto-login
+        wipeBytes(remembered.deviceKey);
+        return;
+    }
 
     ui_->chkAutoLogin->setChecked(true);
     ui_->inputUname->setText(username); // cosmetic, so the field isn't blank if this silently fails
 
-    pendingRememberFlag_          = true;
-    pendingRememberUsername_      = username;
-    pendingRememberStorageSecret_ = storageSecret;
-    pendingRememberServerId_      = serverId;
+    pendingRememberFlag_     = true;
+    pendingRememberUsername_ = username;
+    pendingRememberServerId_ = serverId;
 
-    pendingStorageSecret_ = storageSecret;
+    clearPendingSecrets();
+    pendingDeviceKey_ = remembered.deviceKey;
 
-    if (!token.isEmpty())
-        socketManager_->connectWithResumeToken(server.id, server.host, server.port, username, token);
-    else
-        socketManager_->connectWithCredential(server.id, server.host, server.port, username, credential);
+    socketManager_->connectWithResumeToken(server.id, server.host, server.port, username, remembered.token);
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
 }
 

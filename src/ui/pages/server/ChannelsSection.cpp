@@ -104,6 +104,10 @@ void ChannelsSection::save() {
 
     const QByteArray payload = buildBatchUpdatePayload();
 
+    // A batch of nothing is refused, and would only make the server send
+    // everyone the tree again: what changed may have come to nothing.
+    if (QJsonDocument::fromJson(payload).object()["ops"].toArray().isEmpty()) return;
+
     // Nothing more is changed here until the server has answered.
     saving_ = true;
     setEnabled(false);

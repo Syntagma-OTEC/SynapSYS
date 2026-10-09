@@ -1,4 +1,5 @@
 #include "DesktopNotifier.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QApplication>
 #include <QDir>
@@ -46,7 +47,12 @@ DesktopNotifier::DesktopNotifier(QWidget* window, QObject* parent)
 #endif
 }
 
-void DesktopNotifier::notify(const QString& key, const QString& title, const QString& body) {
+void DesktopNotifier::notify(const QString& key, const QString& rawTitle, const QString& rawBody) {
+    // Names and words from other people: nothing that breaks a line, hides
+    // or turns text around, whichever way the desktop shows them.
+    const QString title = text::withoutControls(rawTitle);
+    const QString body = text::withoutControls(rawBody);
+
     if (dbus_) notifyDbus(key, title, body);
     else if (QSystemTrayIcon::isSystemTrayAvailable() && QSystemTrayIcon::supportsMessages()) notifyTray(key, title, body);
 
@@ -61,10 +67,12 @@ void DesktopNotifier::notifyDbus(const QString& key, const QString& title, const
     hints.insert(QStringLiteral("desktop-entry"), QStringLiteral("synapsys"));
     hints.insert(QStringLiteral("category"), QStringLiteral("im.received"));
 
+    // Some services read markup in the title as well as the body, whatever
+    // they say; escaped together, neither can carry a tag.
     call << QStringLiteral("SynapSYS")
          << idForKey_.value(key, 0u)
          << appIcon()
-         << title
+         << (bodyMarkup_ ? title.toHtmlEscaped() : title)
          << (bodyMarkup_ ? body.toHtmlEscaped() : body)
          << QStringList{ QStringLiteral("default"), QCoreApplication::translate("DesktopNotifier", "label.notificationOpen") }
          << hints

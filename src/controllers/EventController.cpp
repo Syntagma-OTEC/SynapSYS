@@ -16,13 +16,30 @@
 #include <QStandardItem>
 
 #include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/NCCrypt.h"
+#include "src/utils/TextSanitize.h"
 #include "src/session/ClientSession.h"
 #include "src/network/LocalVault.h"
 #include "src/ui/prompts/IUserPrompts.h"
 
 
 using synapsys::controller::EventController;
+
+namespace {
+    /** @brief The longest channel or category name the server takes, in characters. */
+    constexpr int kMaxChannelName = 100;
+
+    /**
+     * @brief What a server says in a message box, as it may be shown there.
+     *
+     * One line, nothing invisible, and short enough that the box stays a
+     * box: the server could otherwise write a page of its own into it.
+     */
+    QString serverWords(const QString& text) {
+        return synapsys::text::leftCodePoints(synapsys::text::withoutControls(text).trimmed(), 300);
+    }
+}
 
 EventController::EventController(
     Ui::ChatPage* ui,
@@ -107,6 +124,10 @@ void EventController::connectSignals() {
         uiController->chatPage()->serverHeader()->setMessage(motd);
     });
 
+    // What the server takes is also the most any file it relays can be.
+    connect(messageController, &MessageController::attachmentLimitReceived,
+            &utils::AttachmentFiles::instance(), &utils::AttachmentFiles::setServerMaxBytes);
+
     connect(messageController, &MessageController::channelMappingsReceived,
             this, &EventController::onChannelMappingsReceived);
     connect(messageController, &MessageController::channelBatchFailed,
@@ -142,6 +163,10 @@ void EventController::connectSignals() {
 // ---------------------------------------------------------------------------------
 
 void EventController::onLoginSuccessful(const User& user) {
+    // Avatars are kept per server: the same username elsewhere is someone else.
+    uiController->getMessageModel()->setAvatarScope(
+        synapsys::network::LocalVault::serverTag(socketManager->currentServerIdentityKey()));
+
     session_->setUser(user);
     session_->setCurrentChannelId(0);
     // A fresh login opens the channel last open on this server, once the
@@ -187,7 +212,7 @@ void EventController::applyIdentityToUi(const User& user) {
 void EventController::onLoginFailed(const QString& error) {
     prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.loginFailed.title"),
-        error
+        serverWords(error)
     );
 }
 
@@ -323,7 +348,9 @@ void EventController::onRolesReceived(const QJsonArray& roles) {
     QVector<model::RoleDef> parsed;
     for (const QJsonValue& v : roles) {
         if (!v.isObject()) continue;
-        const model::RoleDef r = model::RoleDef::fromJson(v.toObject());
+        model::RoleDef r = model::RoleDef::fromJson(v.toObject());
+        // Shown in pills, menus and sentences: one line, nothing invisible.
+        r.name = text::displayName(r.name, model::kRoleNameMaxLength);
         if (r.id != 0) parsed.append(r);
     }
 
@@ -339,14 +366,14 @@ void EventController::onSystemMessageReceived(const QString& msg) {
     } else if (msg.startsWith("ERROR ")) {
         prompts_->warn(
             QCoreApplication::translate("EventController", "messageBox.error.title"),
-            msg.mid(6)
+            serverWords(msg.mid(6))
         );
     } else {
         // What the server or its operator says to everyone, or to this
         // account: the shutdown notice, a message from the console.
         prompts_->info(
             QCoreApplication::translate("EventController", "messageBox.serverMessage.title"),
-            msg
+            serverWords(msg)
         );
     }
 }
@@ -371,11 +398,15 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
     uiController->getChannelModel()->clear();
 
+    // Names as they may be shown: one line, nothing invisible, no longer
+    // than the server lets anyone make them.
+    auto nameOf = [](const QJsonObject& o) { return text::displayName(o["name"].toString(), kMaxChannelName); };
+
     for (const auto& catVal : channelsArray) {
         if (!catVal.isObject()) continue;
         const QJsonObject catObj = catVal.toObject();
 
-        auto* catItem = new QStandardItem(catObj["name"].toString());
+        auto* catItem = new QStandardItem(nameOf(catObj));
         catItem->setData(catObj["id"].toString(), PersistentIdRole);
 
         const QJsonArray chArray = catObj["channels"].toArray();
@@ -383,7 +414,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
             if (!chVal.isObject()) continue;
             const QJsonObject chObj = chVal.toObject();
 
-            auto* chItem = new QStandardItem(chObj["name"].toString());
+            auto* chItem = new QStandardItem(nameOf(chObj));
             chItem->setData(chObj["id"].toString(), PersistentIdRole);
             chItem->setData(static_cast<int>(model::storedChannelType(chObj["type"].toString())), ChannelTypeRole);
             catItem->appendRow(chItem);
@@ -411,7 +442,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
         if (catId != 0) overwrites.insert(session::ClientSession::overwriteKey(catId, true), readOverwrites(cat["overwrites"].toArray()));
         for (const auto& chVal : cat["channels"].toArray()) {
             const QJsonObject ch = chVal.toObject();
-            channelNames.insert(ch["id"].toString(), ch["name"].toString());
+            channelNames.insert(ch["id"].toString(), nameOf(ch));
             const quint64 chId = ch["id"].toString().toULongLong();
             if (chId == 0) continue;
             // What this account may do there, decided by the server with the tree.

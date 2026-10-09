@@ -69,6 +69,13 @@ namespace synapsys::controller {
          */
         void sendToChannel(const QString& messageId, const QString& key, bool on);
 
+        /**
+         * @brief Takes a reaction off a channel's message for everyone; for those who manage its messages.
+         * @param messageId The message.
+         * @param key The reaction.
+         */
+        void clearForEveryone(const QString& messageId, const QString& key);
+
     private:
         /** @brief Sends one change, to the server or to the other side of the conversation. */
         void send(const QString& messageId, const QString& key, bool on);

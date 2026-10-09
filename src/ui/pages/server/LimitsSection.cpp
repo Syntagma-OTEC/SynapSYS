@@ -1,4 +1,5 @@
 #include "LimitsSection.h"
+#include "src/ui/PlainText.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -8,12 +9,12 @@
 #include <QVBoxLayout>
 
 namespace {
-    /** @return A setting's name as the reader sees it; the protocol's for one this client does not know. */
+    /** @return A setting's name as the reader sees it; empty for one this client does not know. */
     QString titleOf(const QString& name) {
         if (name == QLatin1String("maxEmoji")) return LimitsSection::tr("label.limitMaxEmoji");
         if (name == QLatin1String("maxAnimatedEmoji")) return LimitsSection::tr("label.limitMaxAnimatedEmoji");
         if (name == QLatin1String("maxStickers")) return LimitsSection::tr("label.limitMaxStickers");
-        return name;
+        return {};
     }
 
     /** @return What a setting does, in a sentence; empty for one this client does not know. */
@@ -43,7 +44,8 @@ LimitsSection::LimitsSection(QWidget* parent) : QWidget(parent) {
     rows_->setSpacing(14);
     v->addWidget(card);
 
-    status_ = new QLabel(this);
+    // What a refusal says comes from the server: shown as text, never as markup.
+    status_ = synapsys::ui::plainLabel(new QLabel(this));
     status_->setObjectName("memberNote");
     status_->setWordWrap(true);
     v->addWidget(status_);
@@ -70,9 +72,13 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
     }
     boxes_.clear();
 
+    // Only the settings this client knows how to explain. One it does not
+    // would show the server's own words for it, and could not be told apart
+    // from a real setting by anyone reading.
     for (auto it = settings.constBegin(); it != settings.constEnd(); ++it) {
         const QString name = it.key();
         const QJsonObject s = it.value().toObject();
+        if (titleOf(name).isEmpty()) continue;
 
         auto* title = new QLabel(titleOf(name), this);
         title->setObjectName("sectionHeader");

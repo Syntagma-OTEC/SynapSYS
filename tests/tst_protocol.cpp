@@ -552,6 +552,9 @@ private slots:
             // pre-login cap has to leave room for the crowd cases, which
             // handshake two dozen clients before logging any of them in.
             {"MAX_PRELOGIN_PER_ADDRESS", "30"},
+            // Every case connects from the loopback, many times a second at times.
+            {"ACCEPT_RATE_LIMIT", "100000"},
+            {"LOGIN_RATE_LIMIT", "100000"},
         });
 
         usable_ = server_.start(&skipReason_);
@@ -1087,11 +1090,16 @@ private slots:
         QVERIFY(!stored.isEmpty());
         QVERIFY2(!stored.contains(QStringLiteral("Alice")), "the display name is stored in the clear");
 
-        // Never another member's username, whatever the script, case or spacing; one's own is fine.
-        const QString lookAlike = QStringLiteral("B\u041EB ") + userB_.mid(3);
+        // Never another member's username, whatever the case, spacing or look-alike letters; one's own is fine.
+        const QString lookAlike = QString::fromUcs4(U"\u0299\u1D0F\u0299 ") + userB_.mid(3);
         a.send(MAGIC_UPDATE, { {"displayName", lookAlike} });
         QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
         QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("DISPLAY_NAME_TAKEN"));
+
+        // Nor a name mixing Latin letters with another script's look-alikes.
+        a.send(MAGIC_UPDATE, { {"displayName", QStringLiteral("B\u041EB ") + userB_.mid(3)} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.payload.value("error").toString(), QStringLiteral("DISPLAY_NAME_INVALID"));
 
         a.send(MAGIC_UPDATE, { {"displayName", userA_.toUpper()} });
         QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
@@ -2809,6 +2817,41 @@ private slots:
         QCOMPARE(places.value(start), qMakePair(QStringLiteral("0"), 1));
         QCOMPARE(places.value(setup), qMakePair(QStringLiteral("0"), 2));
 
+        // Making pages is not deleting other people's: a page of one's own
+        // goes alone, and one with someone else's inside it does not go at all.
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "set_permissions"}, {"kind", "channel"}, {"id", wiki},
+                                  {"roleId", QString::number(kEveryoneRoleId)}, {"allow", QString::number(CreatePages)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        for (ProtocolClient* c : { &owner, &other, &a }) { c->collect(500); c->forget(); }
+
+        QVERIFY(create(a, "0", "Mine", &f));
+        const QString mine = f.payload.value("pageId").toString();
+        QVERIFY2(!mine.isEmpty(), qPrintable(f.payload.value("error").toString()));
+
+        a.send(MAGIC_DOCS_MOVE, { {"pageId", setup}, {"parentId", mine}, {"index", 0} });
+        QVERIFY(a.await(MAGIC_DOCS_MOVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+
+        a.send(MAGIC_DOCS_DELETE, { {"pageId", mine} });
+        QVERIFY(a.await(MAGIC_DOCS_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_DOCS_HISTORY, { {"pageId", setup} });
+        QVERIFY(a.await(MAGIC_DOCS_HISTORY_RESPONSE, &f));
+        QVERIFY2(!f.payload.contains("error"), "someone else's page went with a page it was moved into");
+
+        owner.send(MAGIC_DOCS_MOVE, { {"pageId", setup}, {"parentId", "0"}, {"index", 2} });
+        QVERIFY(owner.await(MAGIC_DOCS_MOVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+
+        a.send(MAGIC_DOCS_DELETE, { {"pageId", mine} });
+        QVERIFY(a.await(MAGIC_DOCS_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("removed").toInt(), 1);
+
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "clear_permissions"}, {"kind", "channel"}, {"id", wiki},
+                                  {"roleId", QString::number(kEveryoneRoleId)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        for (ProtocolClient* c : { &owner, &other, &a }) { c->collect(500); c->forget(); }
+
         // A page's files go where the page goes, and with it.
         QString error;
         const QString file = uploadBlob(owner, randomBlob(2048), QString(), &error);
@@ -4438,6 +4481,7 @@ private slots:
             ids << relayed.payload.value("message").toObject().value("id").toString();
         }
 
+        // The same channel twice is answered once, as first asked.
         const QString nowhere = QStringLiteral("999999999999");
         b.send(MAGIC_CHANNEL_UNREAD_QUERY, { {"channels", QJsonArray{
             QJsonObject{ {"channelId", channelId_}, {"after", ids.at(0)} },
@@ -4448,8 +4492,8 @@ private slots:
         Frame f;
         QVERIFY(b.await(MAGIC_CHANNEL_UNREAD_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
-        const QJsonArray channels = f.payload.value("channels").toArray();
-        QCOMPARE(channels.size(), 3);
+        QJsonArray channels = f.payload.value("channels").toArray();
+        QCOMPARE(channels.size(), 2);
 
         const QJsonObject afterFirst = channels.at(0).toObject();
         QCOMPARE(afterFirst.value("newestId").toString(), ids.at(1));
@@ -4458,14 +4502,18 @@ private slots:
         QCOMPARE(arrived.at(0).toObject().value("id").toString(), ids.at(1));
         QCOMPARE(afterFirst.value("more").toBool(), false);
 
-        // Never read: only where to start from.
-        const QJsonObject neverRead = channels.at(1).toObject();
-        QCOMPARE(neverRead.value("newestId").toString(), ids.at(1));
-        QVERIFY(neverRead.value("messages").toArray().isEmpty());
-
-        const QJsonObject empty = channels.at(2).toObject();
+        const QJsonObject empty = channels.at(1).toObject();
         QVERIFY(empty.value("newestId").toString().isEmpty());
         QVERIFY(empty.value("messages").toArray().isEmpty());
+
+        // Never read: only where to start from.
+        b.send(MAGIC_CHANNEL_UNREAD_QUERY, { {"channels", QJsonArray{ QJsonObject{ {"channelId", channelId_}, {"after", QString()} } }} });
+        QVERIFY(b.await(MAGIC_CHANNEL_UNREAD_RESPONSE, &f));
+        channels = f.payload.value("channels").toArray();
+        QCOMPARE(channels.size(), 1);
+        const QJsonObject neverRead = channels.at(0).toObject();
+        QCOMPARE(neverRead.value("newestId").toString(), ids.at(1));
+        QVERIFY(neverRead.value("messages").toArray().isEmpty());
     }
 
     void unreadFollowsWritesMovesAndDeletions() {
@@ -4875,6 +4923,11 @@ private slots:
         QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
         QCOMPARE(made.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
 
+        // Nor one that only looks the same, in another script's letters.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("St\u0430ff")}, {"permissions", "0"} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QCOMPARE(made.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
+
         // Bob becomes staff and is told so on his live connection.
         QString why;
         QVERIFY2(changeRole(idB_, QStringLiteral("Staff"), true, &why), qPrintable(why));
@@ -4952,6 +5005,30 @@ private slots:
         QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
         b.collect(300); b.forget();
+
+        // A role that keeps its holders out of somewhere is not staff's to
+        // drop, from themselves or by deleting it: that lets them in.
+        if (!channelId_.isEmpty()) {
+            QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "set_permissions"}, {"kind", "channel"}, {"id", channelId_},
+                                      {"roleId", crewId}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+            QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+            QVERIFY2(changeRole(idB_, QStringLiteral("Crew"), true, &why), qPrintable(why));
+            b.collect(500); b.forget(); owner.collect(300); owner.forget();
+
+            b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("remove_role")}, {"userId", idB_}, {"roleId", crewId} });
+            QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+
+            b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", crewId} });
+            QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+
+            QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "clear_permissions"}, {"kind", "channel"}, {"id", channelId_},
+                                      {"roleId", crewId} } }, &f));
+            QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+            QVERIFY2(changeRole(idB_, QStringLiteral("Crew"), false, &why), qPrintable(why));
+            b.collect(500); b.forget(); owner.collect(300); owner.forget();
+        }
 
         // Kicking needs the permission and the rank: an administrator is above
         // staff, and nobody is above the owner.
@@ -7193,8 +7270,11 @@ private slots:
         QVERIFY2(rows.size() == 1, qPrintable(why));
         const QString stored = rows.first().at(0).toString();
         for (const QString& v : verifiers) QVERIFY2(!stored.contains(v), "a verifier is stored as it was sent");
-        QCOMPARE(QJsonDocument::fromJson(stored.toUtf8()).array().size(), synapsys::auth::kBackupCodeCount - 1);
+        // And a recovery voids every other way back in: whoever forced it may have set them up.
+        QCOMPARE(QJsonDocument::fromJson(stored.toUtf8()).array().size(), 0);
         QCOMPARE(rows.first().at(1).toString(), newSalt);
+        const auto key = server_.query(QStringLiteral("SELECT recovery_public_key IS NULL FROM users WHERE user_id = %1").arg(id.toULongLong()), &why);
+        QVERIFY2(key.size() == 1 && key.first().at(0).toInt() == 1, qPrintable(why));
 
         // The account logs in with what it was given, under the salt it was given.
         ProtocolClient again;
@@ -7203,6 +7283,9 @@ private slots:
         ProtocolClient relog;
         QVERIFY(login(relog, name, newCredential, &f));
         QCOMPARE(f.status, quint8(0));
+
+        // Told it has none, so the app makes new ones.
+        QVERIFY(f.payload.value("recoveryUnset").toBool());
     }
 
     void theLoginSaltSaysNothingOfWhetherAnAccountExists() {
@@ -7563,28 +7646,62 @@ private slots:
         QVERIFY(react(member, msg, QStringLiteral("c:999999999"), true, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_KEY"));
 
-        // Twenty kinds at most.
-        const QStringList kinds = { "😀","😃","😄","😁","😆","😅","🤣","😂","🙂","🙃","😉","😊","😇","🥰","😍","🤩","😘","😗" };
-        for (const QString& k : kinds) {
+        // Ten of one member's own at most, leaving room for everyone else's.
+        const QStringList mine = { "😀","😃","😄","😁","😆","😅","🤣","😂","🙂" };
+        for (const QString& k : mine) {
             QVERIFY(react(member, msg, k, true, &f));
             QVERIFY2(!f.payload.contains("error"), qPrintable(f.payload.value("error").toString()));
         }
-        QVERIFY(react(member, msg, QStringLiteral("🎉"), true, &f));
+        QVERIFY(react(member, msg, QStringLiteral("🎈"), true, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_MANY_OWN_REACTIONS"));
+        QCOMPARE(f.payload.value("max").toInt(), ex::kMaxOwnReactionsPerMessage);
+
+        // Invisible tag characters ride along with nothing; a flag of a region takes them.
+        QVERIFY(react(member, msg, QString::fromUcs4(U"\U0001F44D\U000E0041\U000E007F"), true, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_KEY"));
+
+        // Twenty kinds at most, among everyone's: a second member fills the rest.
+        QString sName, sPass, sId;
+        QVERIFY(registerThrowaway(QStringLiteral("reactor"), &sName, &sPass, &sId));
+        ProtocolClient second;
+        QVERIFY(loginAs(second, sName, sPass));
+        second.collect(300); second.forget();
+
+        const QStringList theirs = { "🙃","😉","😊","😇","🥰","😍","🤩","😘","😗" };
+        for (const QString& k : theirs) {
+            QVERIFY(react(second, msg, k, true, &f));
+            QVERIFY2(!f.payload.contains("error"), qPrintable(f.payload.value("error").toString()));
+        }
+        QVERIFY(react(second, msg, QStringLiteral("🎉"), true, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("REACTION_LIMIT"));
         QCOMPARE(f.payload.value("max").toInt(), ex::kMaxReactionsPerMessage);
 
         // Taking one back makes room; the last one out takes its kind with it.
-        QVERIFY(react(member, msg, QStringLiteral("😗"), false, &f));
-        QVERIFY(react(member, msg, QStringLiteral("🎉"), true, &f));
+        QVERIFY(react(second, msg, QStringLiteral("😗"), false, &f));
+        QVERIFY(react(second, msg, QStringLiteral("🎉"), true, &f));
         QVERIFY(!f.payload.contains("error"));
 
-        member.collect(500); member.forget(); owner.collect(500); owner.forget();
+        member.collect(500); member.forget(); owner.collect(500); owner.forget(); second.collect(300); second.forget();
         reactions = reactionsOf(member, open, msg);
         QCOMPARE(reactions.size(), 20);
 
         bool sawKissing = false;
         for (const QJsonValue& v : reactions) sawKissing |= v.toObject().value("key").toString() == QLatin1String("😗");
         QVERIFY(!sawKissing);
+
+        // Taking one off for everyone is a moderator's, and told to all.
+        member.send(MAGIC_REACTION_SET, { {"messageId", msg}, {"key", QStringLiteral("🎉")}, {"on", false}, {"all", true} });
+        QVERIFY(member.await(MAGIC_REACTION_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        owner.send(MAGIC_REACTION_SET, { {"messageId", msg}, {"key", QStringLiteral("🎉")}, {"on", false}, {"all", true} });
+        QVERIFY(owner.await(MAGIC_REACTION_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY2(member.await(MAGIC_REACTION_BROADCAST, &f), "the cleared reaction was not told");
+        QVERIFY(f.payload.value("cleared").toBool());
+        QVERIFY(!f.payload.contains("userId"));
+        member.collect(300); member.forget(); owner.collect(300); owner.forget();
+        QCOMPARE(reactionsOf(member, open, msg).size(), 19);
 
         // The server's emoji: only for those who may manage them, and only pictures.
         const QString png = QStringLiteral("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
@@ -7653,9 +7770,9 @@ private slots:
         QVERIFY(react(member, msg, ex::customReactionKey(stickerId), true, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_KEY"));
 
-        // Reacted with, renamed, and gone with its reactions.
-        QVERIFY(react(member, msg, QStringLiteral("😗"), false, &f));
-        QVERIFY(react(member, msg, QStringLiteral("🎉"), false, &f));
+        // Reacted with, renamed, and gone with its reactions. One of the
+        // member's own taken back first, to be within their ten.
+        QVERIFY(react(member, msg, QStringLiteral("🙂"), false, &f));
         QVERIFY(react(member, msg, ex::customReactionKey(added->id), true, &f));
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
 
@@ -8086,26 +8203,28 @@ private slots:
 
     // --- MAGIC_LOGOUT, and what an unknown magic does ---
 
-    void logoutIsNotActuallyHandledByTheServer() {
+    void logoutEndsTheSessionAndItsResumeTokens() {
         REQUIRE_SERVER();
 
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("logout"), &name, &pass, &id));
+
+        // Logged in on a token, as a remembered device is.
         ProtocolClient client;
-        Frame ignored;
-        QVERIFY(login(client, userA_, passA_, &ignored));
+        const QString token = loginForToken(client, name, pass);
+        QVERIFY2(synapsys::auth::isResumeToken(token), qPrintable(token));
         client.collect(400); client.forget();
 
+        // Logging out ends the connection...
         client.send(MAGIC_LOGOUT, {});
-        client.collect(1000);
+        QVERIFY2(client.awaitDisconnect(), "the server kept the session after a logout");
 
-        // SecureProtocol.h documents MAGIC_LOGOUT as client -> server, but
-        // ClientController::dispatch has no case for it: the server logs an
-        // unknown magic and carries on. In practice the client tears its own
-        // session down and the server notices the socket closing.
-        //
-        // This asserts what the server does, not what the header claims. If a
-        // handler is ever added, this case is the one that should fail.
-        QVERIFY2(client.connected(),
-                 "the server now acts on MAGIC_LOGOUT; SecureProtocol.h and this test need updating");
+        // ...and the chain: a copy of the token taken before is worth nothing.
+        ProtocolClient copy;
+        Frame f;
+        QVERIFY(resume(copy, token, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
+        QCOMPARE(server_.query(QStringLiteral("SELECT chain_id FROM resume_chains WHERE user_id = %1").arg(id)).size(), 0);
     }
 
     void anUnknownMagicIsIgnoredWithoutDroppingTheConnection() {

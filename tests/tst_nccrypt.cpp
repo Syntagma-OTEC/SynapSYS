@@ -140,6 +140,11 @@ void TestNCCrypt::truncatedCiphertextThrows() {
     NCCrypt crypt(1u);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, crypt.msgDecrypt(""));
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, crypt.msgDecrypt("\x41"));  // one code point, header needs two
+
+    // Every caller catches std::exception around a decrypt, so a broken
+    // sequence must surface as one too, never as anything else.
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, crypt.msgDecrypt("\xC3"));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, crypt.msgDecrypt("\x41\x42\xFF"));
 }
 
 QTEST_APPLESS_MAIN(TestNCCrypt)

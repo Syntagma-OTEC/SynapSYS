@@ -122,6 +122,9 @@ namespace MessageDocument {
     /** @brief The address a channel link carries, followed by the channel's id. */
     inline constexpr const char* kChannelLinkScheme = "synapsys-channel:";
 
+    /** @brief The address a mention of a person carries, followed by their user id; it opens their card. */
+    inline constexpr const char* kUserLinkScheme = "synapsys-user:";
+
     /**
      * @brief Builds text that is not Markdown, such as the deleted-message label.
      * @param text The text.

@@ -378,6 +378,13 @@ namespace synapsys::controller {
         void reactionPickerRequested(const QModelIndex& index, const QRect& anchor);
 
         /**
+         * @brief A reaction is to be taken off a message for everyone, from its chip's context menu.
+         * @param messageId The message.
+         * @param key The reaction.
+         */
+        void reactionClearRequested(const QString& messageId, const QString& key);
+
+        /**
          * @brief The user asked for a moderation action.
          * @param action Which action: kick, ban, unban, delete, add_role or remove_role.
          * @param userId Who it is aimed at.

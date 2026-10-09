@@ -10,6 +10,8 @@
 #include <QtTest>
 #include "src/network/LinkPreviewFetcher.h"
 
+#include <QHostAddress>
+
 using synapsys::network::LinkPreviewFetcher;
 
 class TestLinkPreview : public QObject {
@@ -80,6 +82,16 @@ private slots:
 
         for (const char* host : { "example.org", "www.youtube.com", "8.8.8.8", "2606:4700::1111", "sub.domain.co.uk" })
             QVERIFY2(LinkPreviewFetcher::isPublicHost(QString::fromLatin1(host)), host);
+    }
+
+    void aResolvedAddressIsJudgedAsWhatItIs() {
+        // What a public name resolves to is held to the same rule, IPv4 written as IPv6 too.
+        for (const char* address : { "127.0.0.1", "10.0.0.1", "::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1",
+                                     "::ffff:192.168.1.1", "fc00::1", "100.100.0.1" })
+            QVERIFY2(!LinkPreviewFetcher::isPublicAddress(QHostAddress(QString::fromLatin1(address))), address);
+
+        for (const char* address : { "8.8.8.8", "::ffff:8.8.8.8", "2606:4700::1111" })
+            QVERIFY2(LinkPreviewFetcher::isPublicAddress(QHostAddress(QString::fromLatin1(address))), address);
     }
 };
 

@@ -193,6 +193,22 @@ New Identity: %3</translation>
             <source>button.later</source>
             <translation>Later</translation>
         </message>
+        <message>
+            <source>messageBox.dmIdentityReplaced.title</source>
+            <translation>Direct Messages Started Afresh</translation>
+        </message>
+        <message>
+            <source>messageBox.dmIdentityReplaced.body</source>
+            <translation>This device could not open what it kept for this account&apos;s direct messages, usually because the password was changed or the account recovered elsewhere. The old history and your verified contacts were set aside, not deleted, and a new key was made for you. Everyone you write to will see a new safety number for you; compare it with them again.</translation>
+        </message>
+        <message>
+            <source>messageBox.rememberedLoginRejected.title</source>
+            <translation>Sign In Again</translation>
+        </message>
+        <message>
+            <source>messageBox.rememberedLoginRejected.body</source>
+            <translation>The remembered sign-in on this device no longer opens your direct messages, so you were signed out. Sign in with your password once to open them again.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -489,7 +505,9 @@ Stop saving?</translation>
         <name>DmSessionController</name>
         <message>
             <source>messageBox.dmIdentityChanged.body</source>
-            <translation>%1's encryption key is not the one you saw before.
+            <translation>The encryption key of this person is not the one you saw before:
+
+%1
 
 This happens when someone reinstalls the app or recovers their account. It is also exactly what it looks like when a server operator substitutes their own key in order to read your messages.
 
@@ -541,7 +559,11 @@ If you did not expect this, check with them on another channel before accepting.
         </message>
         <message>
             <source>messageBox.dmRequestReplacesSession.body</source>
-            <translation>%1 asked to start a new conversation, but you already have one with them. Accepting ends the current one, and messages still on their way in it can no longer be read. If %1 did not just reinstall or reset their app, the request may not be from them.</translation>
+            <translation>This person asked to start a new conversation, but you already have one with them:
+
+%1
+
+Accepting ends the current one, and messages still on their way in it can no longer be read. If they did not just reinstall or reset their app, the request may not be from them.</translation>
         </message>
         <message>
             <source>messageBox.dmSameNameNewAccount.title</source>
@@ -549,7 +571,11 @@ If you did not expect this, check with them on another channel before accepting.
         </message>
         <message>
             <source>messageBox.dmSameNameNewAccount.body</source>
-            <translation>This is not the %1 you talked to before: it is a different account under the same name, with keys of its own. Continue only if you know why %1 has a new account.</translation>
+            <translation>This account goes by a name that looks like the name of an account you talked to before:
+
+%1
+
+It is a different account, with keys of its own. Continue only if you know why this person has a new account.</translation>
         </message>
     </context>
     <context>
@@ -1502,7 +1528,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>messageBox.cannotGrant.error</source>
-            <translation>You can only grant permissions you hold yourself.</translation>
+            <translation>You can only grant permissions, or lift limits on them, that you hold yourself.</translation>
         </message>
         <message>
             <source>messageBox.cannotTargetSelf.error</source>
@@ -1716,6 +1742,22 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.displayNameInvalid.error</source>
             <translation>That display name can&apos;t be used: it would read like a mention of everyone, or has nothing to show.</translation>
         </message>
+        <message>
+            <source>messageBox.accountChanged.error</source>
+            <translation>The server now says this user is a different account than it did before on this device, so the login was stopped. Going on would replace your direct message keys and trust whatever keys the server hands out for your contacts. Only if you know the account was deleted and made again: remove the server from your list and add it again.</translation>
+        </message>
+        <message>
+            <source>messageBox.unknownError.error</source>
+            <translation>The server refused this. Please try again.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyThreads.error</source>
+            <translation>You have too many empty threads here. Write in one first.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleChanged.error</source>
+            <translation>This role was changed by someone else just now. Try again.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1776,7 +1818,11 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>messageBox.dmRequest.body</source>
-            <translation>%1 wants to start a direct conversation with you. Accept?</translation>
+            <translation>This person wants to start a direct conversation with you:
+
+%1
+
+Accept?</translation>
         </message>
         <message>
             <source>messageBox.dmRequest.title</source>
@@ -2071,6 +2117,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>button.copy</source>
             <translation>Copy</translation>
         </message>
+        <message>
+            <source>label.replacedAfterRecovery</source>
+            <translation>Your account was recovered, so the seed phrase and backup codes you had before no longer work. These are the new ones.</translation>
+        </message>
     </context>
     <context>
         <name>SafetyNumberDialog</name>
@@ -2080,7 +2130,10 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.safetyNumberIntro</source>
-            <translation>Read this number to %1 over something the server does not control — in person, or a phone call you recognize their voice on. If you both see the same number, nobody is reading this conversation.</translation>
+            <translation>Your conversation with
+%1
+
+Read this number to them over something the server does not control — in person, or a phone call you recognize their voice on. If you both see the same number, nobody is reading this conversation.</translation>
         </message>
         <message>
             <source>label.safetyNumberIsVerified</source>
@@ -2118,9 +2171,12 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>messageBox.openLink.body</source>
-            <translation>This link goes to:
+            <translation>This link goes to the site
 
 %1
+
+Full address:
+%2
 
 Open it in your browser?</translation>
         </message>
@@ -2273,6 +2329,10 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.removeOwnRole.body</source>
             <translation>Removing %1 may take away your right to manage roles. If it does, only someone above you can give it back.</translation>
+        </message>
+        <message>
+            <source>contextAction.removeReaction.text</source>
+            <translation>Remove This Reaction for Everyone</translation>
         </message>
     </context>
     <context>
@@ -3685,6 +3745,18 @@ Open it in your mail app?</translation>
             <source>dialog.saveFile.title</source>
             <translation>Save File</translation>
         </message>
+        <message>
+            <source>messageBox.saveRunnable.title</source>
+            <translation>Save a program?</translation>
+        </message>
+        <message>
+            <source>messageBox.saveRunnable.body</source>
+            <translation>This file can run programs on your computer when it is opened:
+
+%1
+
+Open it only if you trust the person who sent it. Save it anyway?</translation>
+        </message>
     </context>
     <context>
         <name>Page</name>
@@ -4325,6 +4397,34 @@ Open it in your mail app?</translation>
             <source>audit.detail.nowDivider</source>
             <translation>Turned into a divider; %1 members stopped holding it</translation>
         </message>
+        <message>
+            <source>audit.message.reaction_clear</source>
+            <translation>%1 removed a reaction from a message in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_solve.on</source>
+            <translation>%1 marked the answer on someone else&apos;s post in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_solve.off</source>
+            <translation>%1 unmarked the answer on someone else&apos;s post in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_tags</source>
+            <translation>%1 changed the tags of someone else&apos;s post in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.item_edit</source>
+            <translation>%1 edited someone else&apos;s item in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.reaction</source>
+            <translation>Reaction: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverEmoji</source>
+            <translation>an emoji of this server</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4731,6 +4831,10 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.reactionFailed.body</source>
             <translation>The reaction could not be added.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyOwnReactions.body</source>
+            <translation>You can add up to %1 different reactions to one message.</translation>
         </message>
     </context>
     <context>
@@ -6342,6 +6446,10 @@ Open it in your mail app?</translation>
             <source>messageBox.docsPageGone.body</source>
             <translation>That page was deleted, or is in another channel.</translation>
         </message>
+        <message>
+            <source>label.docsUnreadable</source>
+            <translation>(unreadable)</translation>
+        </message>
     </context>
     <context>
         <name>ListView</name>
@@ -6765,6 +6873,10 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.listFailed.title</source>
             <translation>List</translation>
+        </message>
+        <message>
+            <source>label.listUnreadable</source>
+            <translation>(unreadable)</translation>
         </message>
     </context>
     <context>
@@ -8070,6 +8182,17 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.hidePassword</source>
             <translation>Hide password</translation>
+        </message>
+    </context>
+    <context>
+        <name>App</name>
+        <message>
+            <source>messageBox.alreadyRunning.title</source>
+            <translation>SynapSYS Is Already Running</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyRunning.body</source>
+            <translation>SynapSYS is already open for this user. Use the window that is open, or close it before starting it again.</translation>
         </message>
     </context>
 </TS>

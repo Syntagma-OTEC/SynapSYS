@@ -193,6 +193,22 @@ Neue Identität: %3</translation>
             <source>button.later</source>
             <translation>Später</translation>
         </message>
+        <message>
+            <source>messageBox.dmIdentityReplaced.title</source>
+            <translation>Direktnachrichten neu begonnen</translation>
+        </message>
+        <message>
+            <source>messageBox.dmIdentityReplaced.body</source>
+            <translation>Dieses Gerät konnte nicht öffnen, was es für die Direktnachrichten dieses Kontos aufbewahrt hat, meist weil das Passwort anderswo geändert oder das Konto wiederhergestellt wurde. Der alte Verlauf und deine verifizierten Kontakte wurden beiseitegelegt, nicht gelöscht, und für dich wurde ein neuer Schlüssel erzeugt. Alle, denen du schreibst, sehen eine neue Sicherheitsnummer für dich; vergleicht sie erneut.</translation>
+        </message>
+        <message>
+            <source>messageBox.rememberedLoginRejected.title</source>
+            <translation>Erneut anmelden</translation>
+        </message>
+        <message>
+            <source>messageBox.rememberedLoginRejected.body</source>
+            <translation>Die gespeicherte Anmeldung auf diesem Gerät öffnet deine Direktnachrichten nicht mehr, daher wurdest du abgemeldet. Melde dich einmal mit deinem Passwort an, um sie wieder zu öffnen.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -489,7 +505,9 @@ Nicht mehr speichern?</translation>
         <name>DmSessionController</name>
         <message>
             <source>messageBox.dmIdentityChanged.body</source>
-            <translation>Der Schlüssel von %1 ist nicht der, den du zuvor gesehen hast.
+            <translation>Der Schlüssel dieser Person ist nicht der, den du zuvor gesehen hast:
+
+%1
 
 Das passiert, wenn jemand die App neu installiert oder sein Konto wiederherstellt. Genauso sieht es aber auch aus, wenn ein Serverbetreiber seinen eigenen Schlüssel unterschiebt, um deine Nachrichten mitzulesen.
 
@@ -541,7 +559,11 @@ Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du z
         </message>
         <message>
             <source>messageBox.dmRequestReplacesSession.body</source>
-            <translation>%1 möchte eine neue Unterhaltung beginnen, obwohl ihr bereits eine habt. Wenn du annimmst, endet die bestehende, und Nachrichten, die darin noch unterwegs sind, können nicht mehr gelesen werden. Hat %1 die App nicht gerade neu installiert oder zurückgesetzt, stammt die Anfrage womöglich nicht von %1.</translation>
+            <translation>Diese Person möchte eine neue Unterhaltung beginnen, obwohl ihr bereits eine habt:
+
+%1
+
+Wenn du annimmst, endet die bestehende, und Nachrichten, die darin noch unterwegs sind, können nicht mehr gelesen werden. Hat die Person die App nicht gerade neu installiert oder zurückgesetzt, stammt die Anfrage womöglich nicht von ihr.</translation>
         </message>
         <message>
             <source>messageBox.dmSameNameNewAccount.title</source>
@@ -549,7 +571,11 @@ Wenn du das nicht erwartet hast, frag über einen anderen Kanal nach, bevor du z
         </message>
         <message>
             <source>messageBox.dmSameNameNewAccount.body</source>
-            <translation>Dieses %1 ist nicht das Konto, mit dem du zuvor geschrieben hast: Es ist ein anderes Konto unter demselben Namen, mit eigenen Schlüsseln. Fahre nur fort, wenn du weißt, warum %1 ein neues Konto hat.</translation>
+            <translation>Dieses Konto trägt einen Namen, der wie der eines Kontos aussieht, mit dem du zuvor geschrieben hast:
+
+%1
+
+Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weißt, warum diese Person ein neues Konto hat.</translation>
         </message>
     </context>
     <context>
@@ -1502,7 +1528,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>messageBox.cannotGrant.error</source>
-            <translation>Du kannst nur Berechtigungen vergeben, die du selbst hast.</translation>
+            <translation>Du kannst nur Berechtigungen vergeben oder ihre Sperren aufheben, die du selbst hast.</translation>
         </message>
         <message>
             <source>messageBox.cannotTargetSelf.error</source>
@@ -1716,6 +1742,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.displayNameInvalid.error</source>
             <translation>Dieser Anzeigename geht nicht: Er läse sich wie eine Erwähnung aller oder zeigt nichts an.</translation>
         </message>
+        <message>
+            <source>messageBox.accountChanged.error</source>
+            <translation>Der Server gibt für diesen Benutzer jetzt ein anderes Konto an als zuvor auf diesem Gerät, daher wurde die Anmeldung abgebrochen. Weiterzumachen würde deine Schlüssel für Direktnachrichten ersetzen und allen Schlüsseln vertrauen, die der Server für deine Kontakte ausgibt. Nur wenn du sicher weißt, dass das Konto gelöscht und neu angelegt wurde: Entferne den Server aus deiner Liste und füge ihn erneut hinzu.</translation>
+        </message>
+        <message>
+            <source>messageBox.unknownError.error</source>
+            <translation>Der Server hat das abgelehnt. Bitte versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyThreads.error</source>
+            <translation>Du hast hier zu viele leere Threads. Schreib zuerst in einen davon.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleChanged.error</source>
+            <translation>Diese Rolle wurde gerade von jemand anderem geändert. Versuche es noch einmal.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -1776,7 +1818,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>messageBox.dmRequest.body</source>
-            <translation>%1 möchte eine Direktunterhaltung mit dir beginnen. Annehmen?</translation>
+            <translation>Diese Person möchte eine Direktunterhaltung mit dir beginnen:
+
+%1
+
+Annehmen?</translation>
         </message>
         <message>
             <source>messageBox.dmRequest.title</source>
@@ -2071,6 +2117,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>button.copy</source>
             <translation>Kopieren</translation>
         </message>
+        <message>
+            <source>label.replacedAfterRecovery</source>
+            <translation>Dein Konto wurde wiederhergestellt, daher funktionieren deine bisherige Wiederherstellungsphrase und deine bisherigen Backup-Codes nicht mehr. Dies sind die neuen.</translation>
+        </message>
     </context>
     <context>
         <name>SafetyNumberDialog</name>
@@ -2080,7 +2130,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.safetyNumberIntro</source>
-            <translation>Lies %1 diese Nummer über einen Weg vor, den der Server nicht kontrolliert — persönlich oder in einem Telefonat, in dem du die Stimme erkennst. Wenn ihr beide dieselbe Nummer seht, liest niemand mit.</translation>
+            <translation>Deine Unterhaltung mit
+%1
+
+Lies dieser Person die Nummer über einen Weg vor, den der Server nicht kontrolliert — persönlich oder in einem Telefonat, in dem du die Stimme erkennst. Wenn ihr beide dieselbe Nummer seht, liest niemand mit.</translation>
         </message>
         <message>
             <source>label.safetyNumberIsVerified</source>
@@ -2118,9 +2171,12 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>messageBox.openLink.body</source>
-            <translation>Dieser Link führt zu:
+            <translation>Dieser Link führt zur Seite
 
 %1
+
+Vollständige Adresse:
+%2
 
 Im Browser öffnen?</translation>
         </message>
@@ -2273,6 +2329,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.removeOwnRole.body</source>
             <translation>Ohne %1 darfst du vielleicht keine Rollen mehr verwalten. Dann kann sie dir nur jemand über dir zurückgeben.</translation>
+        </message>
+        <message>
+            <source>contextAction.removeReaction.text</source>
+            <translation>Diese Reaktion für alle entfernen</translation>
         </message>
     </context>
     <context>
@@ -3685,6 +3745,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>dialog.saveFile.title</source>
             <translation>Datei speichern</translation>
         </message>
+        <message>
+            <source>messageBox.saveRunnable.title</source>
+            <translation>Ein Programm speichern?</translation>
+        </message>
+        <message>
+            <source>messageBox.saveRunnable.body</source>
+            <translation>Diese Datei kann beim Öffnen Programme auf deinem Computer ausführen:
+
+%1
+
+Öffne sie nur, wenn du der Person vertraust, die sie geschickt hat. Trotzdem speichern?</translation>
+        </message>
     </context>
     <context>
         <name>Page</name>
@@ -4325,6 +4397,34 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.nowDivider</source>
             <translation>In einen Trenner umgewandelt; %1 Mitglieder haben sie nicht mehr</translation>
         </message>
+        <message>
+            <source>audit.message.reaction_clear</source>
+            <translation>%1 hat eine Reaktion von einer Nachricht in %2 entfernt</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_solve.on</source>
+            <translation>%1 hat in %2 die Antwort auf den Beitrag einer anderen Person markiert</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_solve.off</source>
+            <translation>%1 hat in %2 die Markierung der Antwort auf den Beitrag einer anderen Person aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_tags</source>
+            <translation>%1 hat in %2 die Tags des Beitrags einer anderen Person geändert</translation>
+        </message>
+        <message>
+            <source>audit.message.item_edit</source>
+            <translation>%1 hat in %2 den Eintrag einer anderen Person bearbeitet</translation>
+        </message>
+        <message>
+            <source>audit.detail.reaction</source>
+            <translation>Reaktion: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverEmoji</source>
+            <translation>ein Emoji dieses Servers</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -4731,6 +4831,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.reactionFailed.body</source>
             <translation>Die Reaktion konnte nicht hinzugefügt werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyOwnReactions.body</source>
+            <translation>Du kannst einer Nachricht höchstens %1 verschiedene Reaktionen geben.</translation>
         </message>
     </context>
     <context>
@@ -6342,6 +6446,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>messageBox.docsPageGone.body</source>
             <translation>Diese Seite wurde gelöscht oder liegt in einem anderen Kanal.</translation>
         </message>
+        <message>
+            <source>label.docsUnreadable</source>
+            <translation>(nicht lesbar)</translation>
+        </message>
     </context>
     <context>
         <name>ListView</name>
@@ -6765,6 +6873,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.listFailed.title</source>
             <translation>Liste</translation>
+        </message>
+        <message>
+            <source>label.listUnreadable</source>
+            <translation>(nicht lesbar)</translation>
         </message>
     </context>
     <context>
@@ -8070,6 +8182,17 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.hidePassword</source>
             <translation>Passwort verbergen</translation>
+        </message>
+    </context>
+    <context>
+        <name>App</name>
+        <message>
+            <source>messageBox.alreadyRunning.title</source>
+            <translation>SynapSYS läuft bereits</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyRunning.body</source>
+            <translation>SynapSYS ist für diesen Benutzer bereits geöffnet. Verwende das offene Fenster oder schließe es, bevor du SynapSYS erneut startest.</translation>
         </message>
     </context>
 </TS>

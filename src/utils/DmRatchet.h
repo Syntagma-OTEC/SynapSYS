@@ -94,6 +94,14 @@ namespace synapsys::crypto {
             QList<QString> skippedOrder;
 
             /**
+             * @brief When each key in skipped was put there, in ms since the epoch.
+             *
+             * Kept no longer than kSkippedKeyLifetimeMs. A key read from a
+             * store written before this was kept counts from when it was read.
+             */
+            QHash<QString, qint64> skippedAtMs;
+
+            /**
              * @brief Whether this state was ever initialised.
              * @return true if it holds a root key of the right size.
              */
@@ -157,6 +165,16 @@ namespace synapsys::crypto {
         static void consumeSkipped(State& state, const Header& header);
 
         /**
+         * @brief Drops the skipped keys held longer than kSkippedKeyLifetimeMs.
+         *
+         * receivingKey() does this first, with the time now.
+         *
+         * @param state The ratchet to edit.
+         * @param nowMs The time now, in ms since the epoch.
+         */
+        static void expireSkipped(State& state, qint64 nowMs);
+
+        /**
          * @brief Serialises a state for DmSessionStore.
          * @param state The state to write.
          * @return Its JSON form.
@@ -181,6 +199,14 @@ namespace synapsys::crypto {
          * which a server can make by withholding messages.
          */
         static constexpr int kMaxSkippedKeys = 2000;
+
+        /**
+         * @brief Longest a skipped key is held: a week.
+         *
+         * A message that has not come in a week most likely never will, and
+         * its key is one more that a stolen session file would open.
+         */
+        static constexpr qint64 kSkippedKeyLifetimeMs = 7LL * 24 * 60 * 60 * 1000;
 
     private:
         /**

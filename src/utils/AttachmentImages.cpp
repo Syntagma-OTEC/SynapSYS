@@ -14,6 +14,7 @@
 #include <QGuiApplication>
 #include <QMovie>
 #include <QSaveFile>
+#include <QThreadPool>
 #include <QtConcurrent>
 #include <algorithm>
 
@@ -65,6 +66,20 @@ namespace {
         bool ok = false;
     };
 
+    /**
+     * @brief Where received pictures are opened and decoded, two at a time.
+     *
+     * A picture within the limits can still take a couple of gigabytes to
+     * decode at full size; on the shared pool, a channel of them would take
+     * every core and that much memory per core at once.
+     */
+    QThreadPool* decodePool() {
+        static QThreadPool pool;
+        static const bool sized = (pool.setMaxThreadCount(2), true);
+        Q_UNUSED(sized)
+        return &pool;
+    }
+
     Opened openBlob(const QByteArray& blob, const MessageMarkup::Attachment& a) {
         Opened out;
         out.file = crypto::AttachmentCrypto::open(blob, a.key);
@@ -74,6 +89,20 @@ namespace {
         if (out.ok) out.animated = ImagePrep::isAnimated(out.file, a.type);
         else out.file.clear();
         return out;
+    }
+}
+
+namespace {
+    /** @brief Whether the sealed file stored at @p path opens under @p key. */
+    bool storedOpensUnder(const QString& path, const QByteArray& key) {
+        if (path.isEmpty()) return false;
+
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return false;
+        QByteArray file = crypto::AttachmentCrypto::open(f.readAll(), key);
+        const bool opens = !file.isEmpty();
+        file.fill('\0');
+        return opens;
     }
 }
 
@@ -282,7 +311,7 @@ void AttachmentImages::open(const Attachment& a, const QByteArray& blob, bool fr
         }
         emit changed(a.id);
     });
-    watcher->setFuture(QtConcurrent::run([blob, a, keepAt]() {
+    watcher->setFuture(QtConcurrent::run(decodePool(), [blob, a, keepAt]() {
         Opened opened = openBlob(blob, a);
         // Written only once opened, over whatever was there: a stored file is
         // replaced by one known to be right, never deleted for failing a key.
@@ -319,7 +348,7 @@ void AttachmentImages::decode(const Attachment& a, const QSize& size) {
     const QByteArray bytes = *file;
     const QString type = a.type;
     const QSize bound = size * ratio;
-    watcher->setFuture(QtConcurrent::run([bytes, type, bound]() {
+    watcher->setFuture(QtConcurrent::run(decodePool(), [bytes, type, bound]() {
         QImage img = ImagePrep::decode(bytes, type, bound);
 
         // Exactly the size asked for: the caller crops a covering image itself.
@@ -415,11 +444,17 @@ void AttachmentImages::forget(const QVector<Attachment>& attachments, bool relea
         if (foreignKey(a)) continue;
 
         if (release && transfer_) transfer_->release(a.id);
+
+        // And only one this key is known to open: by now, or by opening what
+        // is stored. A token that merely names an id, with a key of its own,
+        // deletes nothing that is somebody else's.
+        const QString path = pathFor(a.id, true);
+        if (verifiedKey_.value(a.id) != a.key && !storedOpensUnder(path, a.key)) continue;
+
         files_.remove(a.id);
         verifiedKey_.remove(a.id);
         if (auto it = movies_.find(a.id); it != movies_.end()) dropMovie(it);
 
-        const QString path = pathFor(a.id, true);
         if (!path.isEmpty()) QFile::remove(path);
     }
 }

@@ -38,6 +38,19 @@ public:
     static bool playable(const QByteArray& gif);
 
     /**
+     * @brief Whether bytes are a GIF, still or moving, that may be handed to a decoder.
+     *
+     * The same checks as playable() and as every received picture: what it
+     * says it is, a canvas within @p maxCanvas, and frames and pixels within
+     * the animation limits. For GIFs a server fetched from elsewhere.
+     *
+     * @param gif The bytes.
+     * @param maxCanvas Widest and tallest it may be; 0 for the picture limits alone.
+     * @return true if it may be played.
+     */
+    static bool decodable(const QByteArray& gif, int maxCanvas);
+
+    /**
      * @brief Holds the bytes, ready to play. Check playable() first.
      * @param gif The bytes.
      * @param parent Qt parent object.

@@ -2,6 +2,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/PlainText.h"
 #include "src/utils/DateTimeFormat.h"
 
 #include <QAbstractListModel>
@@ -410,7 +411,8 @@ void ForumView::setTags(const QVector<QPair<QString, QString>>& tags) {
     };
 
     chip(QString(), text("button.allTags"));
-    for (const auto& t : tags) chip(t.first, t.second);
+    // A tag's name is a moderator's text: every '&' in it shown, none a shortcut.
+    for (const auto& t : tags) chip(t.first, synapsys::ui::literalMnemonic(t.second));
     tagRow_->setVisible(!tags.isEmpty());
 }
 

@@ -5,6 +5,7 @@
 #include <sodium.h>
 
 #include "src/session/ClientSession.h"
+#include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/network/DmHandshakeService.h"
 #include "src/network/DmPeerIdentityStore.h"
@@ -396,7 +397,7 @@ void DmSessionController::onDmIdentityReceived(
         return;
     }
 
-    QByteArray payload = userId.toUtf8() + dhPublicKey + signPublicKey + QByteArray::number(timestampMs);
+    const QByteArray payload = synapsys::network::dmIdentityTranscript(userId.toUtf8(), dhPublicKey, signPublicKey, timestampMs);
     if (crypto_sign_verify_detached(
             reinterpret_cast<const unsigned char*>(serverSignature.constData()),
             reinterpret_cast<const unsigned char*>(payload.constData()), payload.size(),

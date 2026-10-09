@@ -1094,7 +1094,14 @@ QString DocsController::seal(const QString& plain, const QString& channelId) con
 
 QString DocsController::unseal(const QString& sealed, const QString& channelId) const {
     if (sealed.isEmpty() || !messageController_->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
+
+    // Text that will not open is shown as such. An exception let out of a
+    // slot would end the client of everyone who opens the channel.
+    try {
+        return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
+    } catch (const std::exception&) {
+        return text("label.docsUnreadable");
+    }
 }
 
 QString DocsController::nameOf(quint64 userId) const {

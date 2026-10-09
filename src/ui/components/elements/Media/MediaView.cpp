@@ -800,7 +800,7 @@ void MediaView::showOpen() {
         case Kind::Link:
             linkPicture_->setPicture(item->picture);
             linkPicture_->setVisible(!item->picture.id.isEmpty());
-            linkSite_->setText(item->link.site);
+            linkSite_->setText(synapsys::utils::MessageMarkup::previewSiteLine(item->link));
             linkTitle_->setText(item->link.title);
             linkDescription_->setText(item->link.description);
             linkDescription_->setVisible(!item->link.description.isEmpty());

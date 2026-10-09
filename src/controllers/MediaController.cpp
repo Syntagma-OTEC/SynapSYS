@@ -22,6 +22,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/CardText.h"
+#include "src/utils/LinkPreviewPrefs.h"
 #include "src/utils/NCCrypt.h"
 
 #include <QCoreApplication>
@@ -198,6 +199,17 @@ void MediaController::connectSignals() {
         it->setReactions(reactions);
         page_->mediaView()->updateItem(itemFrom(*it));
     });
+    connect(messageController_, &MessageController::reactionCleared, this,
+            [this](const QString& channelId, const QString& id, const QString& key) {
+        const auto it = sealed_.find(id);
+        if (channelId != channel_ || it == sealed_.end()) return;
+
+        QVector<model::Reaction> reactions = it->reactions();
+        reactions.erase(std::remove_if(reactions.begin(), reactions.end(), [&key](const model::Reaction& r) { return r.key == key; }),
+                        reactions.end());
+        it->setReactions(reactions);
+        page_->mediaView()->updateItem(itemFrom(*it));
+    });
 
     // Its comments: a thread started from it, made, written in or deleted.
     connect(messageController_, &MessageController::threadChanged, this,
@@ -245,16 +257,7 @@ void MediaController::connectSignals() {
     });
     connect(fetcher_, &network::LinkPreviewFetcher::failed, this, [this](const QString& link) {
         if (!link_ || link != link_->link) return;
-
-        // Nothing the site would say: the link alone, by its host, named as it was asked to be.
-        const QUrl url(link);
-        LinkPreview plain;
-        plain.url = link;
-        plain.site = url.host();
-        plain.title = link_->title.isEmpty() ? url.host() : link_->title;
-        sendItem(link_->channelId, QStringLiteral("link"), plain.title, markup::withLinkPreview(plain, QString()), {});
-        link_.reset();
-        refreshStatus();
+        sendPlainLink();
     });
     connect(linkPicture_, &ComposerAttachments::allUploaded, this, [this] {
         if (!link_) {
@@ -618,9 +621,30 @@ void MediaController::addLink() {
 
         link_ = PendingLink{ channelId, link, dialog->title(), LinkPreview{} };
         refreshStatus();
+
+        // Fetching tells the site the link is being shared; with previews
+        // off, this device never asks, here no more than in the composer.
+        if (!utils::LinkPreviewPrefs::enabled()) {
+            sendPlainLink();
+            return;
+        }
         fetcher_->fetch(link);
     });
     synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void MediaController::sendPlainLink() {
+    if (!link_) return;
+
+    // Nothing the site would say: the link alone, by its host, named as it was asked to be.
+    const QUrl url(link_->link);
+    LinkPreview plain;
+    plain.url = link_->link;
+    plain.site = url.host();
+    plain.title = link_->title.isEmpty() ? url.host() : link_->title;
+    sendItem(link_->channelId, QStringLiteral("link"), plain.title, markup::withLinkPreview(plain, QString()), {});
+    link_.reset();
+    refreshStatus();
 }
 
 void MediaController::sendItem(const QString& channelId, const QString& kind, const QString& title, const QString& markupText,

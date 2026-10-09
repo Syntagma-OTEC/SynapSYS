@@ -1,6 +1,7 @@
 #include "DmIdentityController.h"
 
 #include <QDebug>
+#include <QScopeGuard>
 #include <sodium.h>
 #include <algorithm>
 
@@ -202,11 +203,19 @@ void DmIdentityController::forgetPendingRecovery() {
     pendingRecoveryNewSecret_.clear();
 }
 
-void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret) {
-    if (accountId.isEmpty() || storageSecret.isEmpty()) {
+void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret, QByteArray deviceKey) {
+    // Whatever way this ends, nothing it was handed outlives it.
+    const auto forgetSecrets = qScopeGuard([&storageSecret, &deviceKey] {
         storageSecret.fill(QChar(u'0'));
-        return;
-    }
+        storageSecret.clear();
+        if (!deviceKey.isEmpty()) {
+            deviceKey.detach();
+            sodium_memzero(deviceKey.data(), static_cast<size_t>(deviceKey.size()));
+            deviceKey.clear();
+        }
+    });
+
+    if (accountId.isEmpty() || (storageSecret.isEmpty() && deviceKey.isEmpty())) return;
 
     // The account id is the server's to name, and names this device's files
     // for it. A vault this device keeps for another server's account is not
@@ -214,16 +223,36 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
     // that records no server is nobody's to open.
     const QString serverTag = LocalVault::serverTag(socketManager_->currentServerIdentityKey());
     if (serverTag.isEmpty() || (LocalVault::exists(accountId) && LocalVault::boundServer(accountId) != serverTag)) {
-        storageSecret.fill(QChar(u'0'));
         qWarning() << "DM: the vault for account" << accountId << "belongs to another server; not opened.";
         emit identityFailed(QStringLiteral("VAULT_OF_ANOTHER_SERVER"));
         return;
     }
 
     try {
-        const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, serverTag);
-        storageSecret.fill(QChar(u'0'));
-        storageSecret.clear();
+        LocalVault::Unlocked vault;
+        if (!storageSecret.isEmpty()) {
+            vault = LocalVault::unlock(accountId, storageSecret, serverTag);
+
+            // Remembered on this device: from now on its key opens the vault
+            // without the password. Not fatal if it cannot be written; the
+            // next start then asks for the password.
+            if (!deviceKey.isEmpty()) {
+                try {
+                    LocalVault::setDeviceWrap(accountId, vault.masterKey, deviceKey);
+                } catch (const std::exception& e) {
+                    qWarning() << "DM: could not add the remembered login's wrap:" << e.what();
+                }
+            }
+        } else {
+            // A remembered login opens what is there or nothing: without the
+            // password there is no starting over.
+            vault.masterKey = LocalVault::unlockWithDeviceKey(accountId, deviceKey);
+            if (vault.masterKey.size() != crypto_secretbox_KEYBYTES) {
+                qWarning() << "DM: the remembered login's key does not open the vault for account" << accountId;
+                emit identityFailed(QStringLiteral("DEVICE_KEY_REJECTED"));
+                return;
+            }
+        }
 
         if (vault.reset) {
             qWarning() << "DM: local key material for this account could not be unlocked and was"
@@ -255,8 +284,11 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         applyPendingBackupCodeWraps();
 
         emit identityReady();
+
+        // Said once everything is up: what this device had for the account
+        // was set aside, and the people it talked to will see a new key.
+        if (vault.reset) emit identityReplaced(vault.discarded);
     } catch (const std::exception& e) {
-        storageSecret.fill(QChar(u'0'));
         qWarning() << "DM identity setup failed:" << e.what();
         emit identityFailed(QString::fromUtf8(e.what()));
     }

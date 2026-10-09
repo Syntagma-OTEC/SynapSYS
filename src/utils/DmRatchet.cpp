@@ -1,5 +1,7 @@
 #include "DmRatchet.h"
 
+#include <QDateTime>
+
 #include <QSet>
 
 #include <sodium.h>
@@ -170,6 +172,7 @@ void DmRatchet::skipMessageKeys(State& state, quint32 until) {
 
             sodium_memzero(it.value().data(), static_cast<size_t>(it.value().size()));
             state.skipped.erase(it);
+            state.skippedAtMs.remove(oldest);
         }
 
         QByteArray messageKey;
@@ -177,6 +180,7 @@ void DmRatchet::skipMessageKeys(State& state, quint32 until) {
         const QString id = skippedKeyFor(state.receivePublicKey, state.receiveCount);
         state.skipped.insert(id, messageKey);
         state.skippedOrder.append(id);
+        state.skippedAtMs.insert(id, QDateTime::currentMSecsSinceEpoch());
         ++state.receiveCount;
     }
 }
@@ -202,6 +206,8 @@ void DmRatchet::stepDhRatchet(State& state, const Header& header) {
 }
 
 QByteArray DmRatchet::receivingKey(State& state, const Header& header) {
+    expireSkipped(state, QDateTime::currentMSecsSinceEpoch());
+
     const QString skippedKey = skippedKeyFor(header.ratchetPublicKey, header.messageNumber);
     if (const auto it = state.skipped.constFind(skippedKey); it != state.skipped.constEnd())
         return it.value();   // removed by consumeSkipped, once it has actually decrypted
@@ -236,6 +242,24 @@ void DmRatchet::consumeSkipped(State& state, const Header& header) {
     sodium_memzero(it.value().data(), static_cast<size_t>(it.value().size()));
     state.skipped.erase(it);
     state.skippedOrder.removeOne(id);
+    state.skippedAtMs.remove(id);
+}
+
+void DmRatchet::expireSkipped(State& state, qint64 nowMs) {
+    // Not stopping at the first one still in time: keys read from an older
+    // store count from when they were read, so the order is not the age.
+    for (auto it = state.skipped.begin(); it != state.skipped.end(); ) {
+        const qint64 at = state.skippedAtMs.value(it.key(), nowMs);
+        if (nowMs - at < kSkippedKeyLifetimeMs) {
+            ++it;
+            continue;
+        }
+
+        sodium_memzero(it.value().data(), static_cast<size_t>(it.value().size()));
+        state.skippedOrder.removeOne(it.key());
+        state.skippedAtMs.remove(it.key());
+        it = state.skipped.erase(it);
+    }
 }
 
 QJsonObject DmRatchet::toJson(const State& state) {
@@ -260,6 +284,7 @@ QJsonObject DmRatchet::toJson(const State& state) {
         QJsonObject entry;
         entry["id"]  = id;
         entry["key"] = QString::fromLatin1(b64(it.value()));
+        entry["at"]  = QString::number(state.skippedAtMs.value(id, QDateTime::currentMSecsSinceEpoch()));
         skipped.append(entry);
         written.insert(id);
     };
@@ -283,13 +308,18 @@ DmRatchet::State DmRatchet::fromJson(const QJsonObject& obj) {
     state.receiveCount      = obj["receiveCount"].toString().toUInt();
     state.previousSendCount = obj["previousSendCount"].toString().toUInt();
 
+    // A key stored before the time was kept with it counts from now.
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     for (const QJsonValue& v : obj["skipped"].toArray()) {
         const QJsonObject entry = v.toObject();
         const QString id = entry["id"].toString();
         if (state.skipped.contains(id)) continue;
 
+        bool dated = false;
+        const qint64 at = entry["at"].toString().toLongLong(&dated);
         state.skipped.insert(id, unb64(entry["key"].toString()));
         state.skippedOrder.append(id);
+        state.skippedAtMs.insert(id, dated && at <= now ? at : now);
     }
 
     return state;

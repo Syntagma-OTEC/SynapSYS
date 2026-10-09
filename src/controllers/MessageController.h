@@ -431,6 +431,14 @@ namespace synapsys::controller {
         void reactionChanged(const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on);
 
         /**
+         * @brief A moderator took one reaction off a message, everyone's at once.
+         * @param channelId Where the message is.
+         * @param messageId The message.
+         * @param key Which reaction.
+         */
+        void reactionCleared(const QString& channelId, const QString& messageId, const QString& key);
+
+        /**
          * @brief The server would not take a reaction.
          * @param error Why, as the server said it: REACTION_LIMIT, BAD_KEY, MESSAGE_NOT_FOUND, ...
          * @param max For REACTION_LIMIT, the most kinds a message may have.

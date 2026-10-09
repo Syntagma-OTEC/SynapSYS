@@ -12,11 +12,41 @@
 #include <QSaveFile>
 #include <QtConcurrent>
 
+#include <algorithm>
+
 #include <sodium.h>
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace synapsys::utils {
 
 namespace {
+    /**
+     * @brief Marks a saved file as come from the internet, as a browser marks a download.
+     *
+     * Windows then asks before running it and opens a document from it in
+     * protected view. Nothing to do elsewhere, and nothing lost if it fails.
+     */
+    void markFromInternet(const QString& path) {
+#ifdef Q_OS_WIN
+        const std::wstring stream = QDir::toNativeSeparators(path + QStringLiteral(":Zone.Identifier")).toStdWString();
+        HANDLE h = CreateFileW(stream.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h == INVALID_HANDLE_VALUE) return;
+
+        static const char zone[] = "[ZoneTransfer]\r\nZoneId=3\r\n";
+        DWORD written = 0;
+        WriteFile(h, zone, DWORD(sizeof(zone) - 1), &written, nullptr);
+        CloseHandle(h);
+#else
+        Q_UNUSED(path)
+#endif
+    }
+
     /** @brief Disk budget for channel files; DM files are not counted, they are not a cache. */
     constexpr qint64 kCacheBytes = 1024ll * 1024 * 1024;
 
@@ -162,6 +192,10 @@ AttachmentFiles::Status AttachmentFiles::statusFor(const File& f, bool dm) {
     return s;
 }
 
+void AttachmentFiles::setServerMaxBytes(qint64 bytes) {
+    serverMaxBytes_ = bytes;
+}
+
 void AttachmentFiles::fetch(const File& f, bool dm) {
     const Status s = statusFor(f, dm);
     if (s.state == State::Ready || s.state == State::Loading || foreignKey(f)) return;
@@ -169,6 +203,18 @@ void AttachmentFiles::fetch(const File& f, bool dm) {
     const QString slot = slotOf(f);
     Status& st = status_[slot];
     const QString path = pathFor(f.id, dm);
+
+    // The download is held to the size the message claims, so the claim is
+    // held to what could have been sent: no more than the server takes, and
+    // never more than the client fetches from anyone. Asking again will not
+    // make it smaller.
+    const qint64 limit = serverMaxBytes_ > 0 ? std::min(serverMaxBytes_, kHardMaxBytes) : kHardMaxBytes;
+    if (f.bytes < 0 || f.bytes > limit) {
+        st.state = State::Failed;
+        failed_.insert(slot, true);
+        emit changed(f.id);
+        return;
+    }
 
     // One download per id, whichever tokens wait for it; a few keys at most.
     const bool underway = waiting_.contains(f.id);
@@ -387,7 +433,10 @@ void AttachmentFiles::decryptTo(const File& f, const QString& sealed, const QStr
             out.cancelWriting();
             return false;
         }
-        return out.commit();
+        if (!out.commit()) return false;
+
+        markFromInternet(path);
+        return true;
     }));
 }
 
@@ -411,8 +460,13 @@ void AttachmentFiles::forget(const QVector<File>& files, bool release) {
         if (foreignKey(f)) continue;
 
         if (release && transfer_) transfer_->release(f.id);
+
+        // And only one this key is known to open: by now, or by opening it.
+        // A token that merely names an id, with a key of its own, deletes
+        // nothing that is somebody else's.
+        const bool known = verifiedKey_.value(f.id) == f.key;
         for (const QString& p : { pathFor(f.id, true), ephemeralDir() + QLatin1Char('/') + f.id })
-            if (!p.isEmpty()) QFile::remove(p);
+            if (!p.isEmpty() && QFile::exists(p) && (known || verify(p, f))) QFile::remove(p);
 
         const QString slot = slotOf(f);
         status_.remove(slot);

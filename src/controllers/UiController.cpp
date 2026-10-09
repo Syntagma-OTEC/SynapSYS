@@ -6,6 +6,7 @@
 #include "src/utils/AttachmentImages.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/RevealInFolder.h"
+#include "src/utils/TextSanitize.h"
 #include "src/controllers/InlineVideo.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/network/GifFavorites.h"
@@ -74,6 +75,31 @@ namespace {
         if (previous.isValid()) view->viewport()->update(view->visualRect(previous));
         if (under.isValid()) view->viewport()->update(view->visualRect(under));
     }
+
+    /** @brief The most of an address a question shows; the rest would only push the question out of sight. */
+    constexpr qsizetype kMaxShownAddress = 1000;
+
+    /** @brief An address as a question shows it: every character plain ASCII, nothing that breaks a line. */
+    QString shownAddress(const QUrl& url) {
+        return synapsys::text::leftCodePoints(synapsys::text::withoutControls(url.toString(QUrl::FullyEncoded)), kMaxShownAddress);
+    }
+
+    /**
+     * @brief Whether a link's host is written in anything but plain ASCII.
+     *
+     * Such a host can be drawn exactly like another; in its punycode form
+     * (xn--) it cannot. A host already sent as punycode counts too.
+     */
+    bool foreignHost(const QUrl& url) {
+        const QString ascii = url.host(QUrl::FullyEncoded);
+        for (const QString& label : ascii.split(QLatin1Char('.')))
+            if (label.startsWith(QLatin1String("xn--"), Qt::CaseInsensitive)) return true;
+
+        const QString decoded = url.host(QUrl::FullyDecoded);
+        for (const QChar c : decoded)
+            if (c.unicode() > 0x7E) return true;
+        return false;
+    }
 }
 using synapsys::theme::ThemeInfo;
 using synapsys::i18n::LanguageInfo;
@@ -94,10 +120,11 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     lists_.append({ view, model, composer, std::move(channel), main, {} });
     auto msgDelegate = new UiMessageDelegate(view);
 
-    // An author's name or picture opens their card beside it.
+    // An author's name or picture opens their card beside it, and so does a mention of someone.
     connect(msgDelegate, &UiMessageDelegate::authorClicked, this, [this](const QModelIndex& index, const QRect& anchor) {
         showCardFor(index.data(UiMessageModel::UserIdRole).toString().toULongLong(), anchor);
     });
+    connect(msgDelegate, &UiMessageDelegate::userMentionClicked, this, &UiController::showCardFor);
 
     view->setModel(model);
     view->setItemDelegate(msgDelegate);
@@ -591,6 +618,12 @@ void UiController::showAuthUI() {
 
     pages_->setBase(loginPage_);
 
+    // The page comes back as it was left; the password typed into it does not.
+    loginUi_->inputPass->clear();
+
+    // Nor the last server's avatars, which are written out and let go.
+    if (messageModel) messageModel->setAvatarScope(QString());
+
     if (emojiPicker) {
         emojiPicker->hide();
         emojiPicker->deleteLater();
@@ -704,6 +737,17 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
                                                                    : "contextAction.pinMessage.text"),
                 [=]{ emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(), !pinned); }
             );
+        }
+
+        // On a reaction's chip, those who manage a channel's messages may take
+        // that reaction off for everyone; the server checks the same.
+        if (!deleted && !inDm && channel != 0 && session_ && session_->canIn(channel, model::ManageMessages)) {
+            auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+            const QString key = delegate->reactionKeyAt(view->visualRect(index), index, pos);
+            const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+            if (!key.isEmpty())
+                menu.addAction(QCoreApplication::translate("UiController", "contextAction.removeReaction.text"),
+                               [=]{ emit reactionClearRequested(messageId, key); });
         }
 
         if (!deleted && !event && (isOwn || manages))
@@ -841,6 +885,13 @@ void UiController::setBulkSelectModeActive(bool active) {
 }
 
 void UiController::openMessageLink(const QString& href, const QString& text) {
+    // A mention opens its person's card, by the pointer, wherever it was clicked.
+    if (href.startsWith(QLatin1String(MessageDocument::kUserLinkScheme))) {
+        const quint64 id = href.mid(int(qstrlen(MessageDocument::kUserLinkScheme))).toULongLong();
+        if (id != 0) showCardFor(id, QRect(QCursor::pos(), QSize(1, 1)));
+        return;
+    }
+
     // A channel link opens the channel, here, and never leaves the app.
     if (href.startsWith(QLatin1String(MessageDocument::kChannelLinkScheme))) {
         const QString id = href.mid(int(qstrlen(MessageDocument::kChannelLinkScheme)));
@@ -868,7 +919,8 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
                            && scheme != QLatin1String("mailto"))) {
         synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
             QCoreApplication::translate("UiController", "messageBox.linkRefused.title"),
-            QCoreApplication::translate("UiController", "messageBox.linkRefused.body").arg(href));
+            QCoreApplication::translate("UiController", "messageBox.linkRefused.body")
+                .arg(synapsys::text::leftCodePoints(synapsys::text::withoutControls(href), kMaxShownAddress)));
         return;
     }
 
@@ -889,18 +941,23 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
 
         synapsys::ui::askToConfirm(mainWindow,
             QCoreApplication::translate("UiController", "messageBox.openLink.title"),
-            QCoreApplication::translate("UiController", "messageBox.openMailLink.body").arg(mail.toDisplayString()),
+            QCoreApplication::translate("UiController", "messageBox.openMailLink.body").arg(shownAddress(mail)),
             [mail] { QDesktopServices::openUrl(mail); });
         return;
     }
 
-    // A link whose text is not its address is the classic disguise, so it
-    // shows where it really goes before anything opens.
+    // A link whose text is not its address is the classic disguise. So are
+    // a host in letters that pass for others, a name and password before
+    // the host ("bank.example@elsewhere"), and an address that is not
+    // encrypted on its way. Each shows where it really goes, host first and
+    // in plain ASCII, before anything opens.
     const bool masked = text.trimmed() != href && text.trimmed() != url.toDisplayString();
-    if (masked) {
+    const bool unclear = foreignHost(url) || !url.userInfo().isEmpty() || scheme != QLatin1String("https");
+    if (masked || unclear) {
         synapsys::ui::askToConfirm(mainWindow,
             QCoreApplication::translate("UiController", "messageBox.openLink.title"),
-            QCoreApplication::translate("UiController", "messageBox.openLink.body").arg(url.toDisplayString()),
+            QCoreApplication::translate("UiController", "messageBox.openLink.body")
+                .arg(url.host(QUrl::FullyEncoded), shownAddress(url)),
             [url] { QDesktopServices::openUrl(url); });
         return;
     }

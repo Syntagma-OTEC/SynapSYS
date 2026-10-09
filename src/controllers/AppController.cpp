@@ -18,6 +18,7 @@
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/network/GifFavorites.h"
+#include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
@@ -127,7 +128,7 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::registerButtonClicked,
             authController_, &AuthController::openRegistration);
     connect(uiController, &UiController::disconnectActionTriggered,
-            this, &AppController::disconnectFromServer);
+            this, &AppController::signOut);
     connect(uiController, &UiController::editProfileActionTriggered,
             this, &AppController::onChangeProfileTriggered);
 
@@ -294,6 +295,33 @@ void AppController::connectSignals() {
         if (why != QLatin1String("VAULT_OF_ANOTHER_SERVER")) return;
         prompts_->warn(text("messageBox.vaultOfAnotherServer.title"), text("messageBox.vaultOfAnotherServer.body"));
     });
+
+    // The remembered login's key no longer opens this account's vault, and
+    // without the password nothing could be started in its place: signed
+    // out, and asked for the password, which remembers the login afresh.
+    // Queued, so the login it came from has run its course first.
+    connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
+        if (why != QLatin1String("DEVICE_KEY_REJECTED")) return;
+
+        authController_->forgetRememberedLogin();
+        signOut();
+        prompts_->warn(text("messageBox.rememberedLoginRejected.title"), text("messageBox.rememberedLoginRejected.body"));
+    }, Qt::QueuedConnection);
+
+    // Not only in the log: what this device had for the account is set
+    // aside, and everyone it wrote to will see a new safety number.
+    connect(dmIdentityController_, &DmIdentityController::identityReplaced, this, [this](int) {
+        prompts_->warn(text("messageBox.dmIdentityReplaced.title"), text("messageBox.dmIdentityReplaced.body"));
+    }, Qt::QueuedConnection);
+
+    // After a recovery the server holds no recovery key for the account, and
+    // the old phrase and codes work no more. A login with the password issues
+    // new ones, once the vault is open to wrap the codes, or failed to open.
+    auto provisionRecovery = [this] {
+        if (socketManager->provisionRecoveryIfDue()) recoveryReplacementDue_ = true;
+    };
+    connect(dmIdentityController_, &DmIdentityController::identityReady, this, provisionRecovery);
+    connect(dmIdentityController_, &DmIdentityController::identityFailed, this, provisionRecovery);
 
     // What is said about a conversation's end is said inside it.
     connect(dmMessageController_, &DmMessageController::sessionEndedByPeer,
@@ -476,6 +504,7 @@ void AppController::disconnectFromServer() {
     // A deletion asked for on this connection is not answered on the next.
     accountDeletionAsked_ = false;
     ownerWelcomeDue_ = false;
+    recoveryReplacementDue_ = false;
 
     typingController_->resetAll();
     channelUnreadController_->reset();
@@ -508,6 +537,12 @@ void AppController::disconnectFromServer() {
     uiController->showAuthUI();
 }
 
+void AppController::signOut() {
+    // A remembered session's token is the one the next start logs in with.
+    if (!authController_->isRememberedSession()) socketManager->sendLogout();
+    disconnectFromServer();
+}
+
 // --- Profile ---
 
 void AppController::onChangeProfileTriggered() {
@@ -535,7 +570,7 @@ void AppController::onChangeProfileTriggered() {
             });
 
     connect(page, &UserSettingsPage::disconnectRequested,
-            this, &AppController::disconnectFromServer);
+            this, &AppController::signOut);
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,
@@ -571,6 +606,9 @@ void AppController::onAccountDeleted() {
         synapsys::network::LocalVault::purge(accountId);
         QFile::remove(synapsys::network::ReadStateStore::pathFor(accountId));
     }
+
+    // Gone, so its name may be somebody's new account.
+    synapsys::network::KnownAccounts::forgetAccount(serverTag, accountId);
 
     authController_->forgetRememberedLoginFor(serverId, account.username());
 
@@ -610,7 +648,12 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
     const QString accountId = session_->dmAccountId();
     dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
 
-    auto* details = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewRecovery, accountId, backupCodes, mnemonic);
+    // Issued because a recovery left none: the page says the old ones are spent.
+    const auto occasion = recoveryReplacementDue_ ? RecoveryDetailsPage::Occasion::ReplacedAfterRecovery
+                                                  : RecoveryDetailsPage::Occasion::NewRecovery;
+    recoveryReplacementDue_ = false;
+
+    auto* details = new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
     if (ownerWelcomeDue_) {
         ownerWelcomeDue_ = false;
         // Once they are saved, and only if the session they were for is

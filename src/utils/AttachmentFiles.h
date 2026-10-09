@@ -79,6 +79,19 @@ namespace synapsys::utils {
         void setTransfer(network::AttachmentTransfer* transfer);
 
         /**
+         * @brief The largest file the server takes, as it said at login.
+         *
+         * Nobody can have sent a larger one through it, so a message that
+         * claims one is not fetched.
+         *
+         * @param bytes The limit; 0 or less when the server named none.
+         */
+        void setServerMaxBytes(qint64 bytes);
+
+        /** @brief The largest file fetched from any server, whatever it says. */
+        static constexpr qint64 kHardMaxBytes = 2ll * 1024 * 1024 * 1024;
+
+        /**
          * @brief Names the account whose DM files are on this machine.
          * @param accountId The local account; empty while logged out.
          */
@@ -222,6 +235,7 @@ namespace synapsys::utils {
 
         network::AttachmentTransfer* transfer_ = nullptr;
         QString dmAccount_;
+        qint64 serverMaxBytes_ = 0;                ///< See setServerMaxBytes(); 0 for none named.
 
         QHash<QString, QByteArray> verifiedKey_;  ///< The key each id's file opened with.
         QMultiHash<QString, File> waiting_;       ///< Descriptors waiting on a download, by id.

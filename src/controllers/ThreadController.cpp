@@ -286,6 +286,17 @@ void ThreadController::connectSignals() {
         if (lead) lead_.setReaction(key, userId, on);
         if (lead || (open_ != 0 && channelId == QString::number(open_))) model_->setReaction(messageId, key, userId, on);
     });
+    connect(messageController_, &MessageController::reactionCleared, this,
+            [this](const QString& channelId, const QString& messageId, const QString& key) {
+        const bool lead = forumOpen() && messageId == lead_.id() && channelId == lead_.channelId();
+        if (lead) {
+            QVector<model::Reaction> reactions = lead_.reactions();
+            reactions.erase(std::remove_if(reactions.begin(), reactions.end(), [&key](const auto& r) { return r.key == key; }),
+                            reactions.end());
+            lead_.setReactions(reactions);
+        }
+        if (lead || (open_ != 0 && channelId == QString::number(open_))) model_->clearReaction(messageId, key);
+    });
     connect(panel_->view()->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
         if (value == panel_->view()->verticalScrollBar()->minimum()) requestHistory(true);
     });

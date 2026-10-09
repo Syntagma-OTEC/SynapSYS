@@ -460,17 +460,19 @@ void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind k
     recordEvent(fromUserId, step.event, false, false);
 
     // Asked after this returns: the prompt runs its own event loop, and more
-    // of this conversation may arrive while it is open.
+    // of this conversation may arrive while it is open. A question names the
+    // person by username, which nobody else can wear.
     const bool keep = step.askKeep;
+    const QString askedBy = usernameForUserId(fromUserId);
     QPointer<DmMessageController> self(this);
-    QTimer::singleShot(0, this, [self, fromUserId, keep, peerName] {
+    QTimer::singleShot(0, this, [self, fromUserId, keep, askedBy] {
         if (!self) return;
 
         const bool yes = self->prompts_->confirm(
             QCoreApplication::translate("DmMessageController", keep ? "messageBox.historyOnRequest.title"
                                                                      : "messageBox.historyOffRequest.title"),
             QCoreApplication::translate("DmMessageController", keep ? "messageBox.historyOnRequest.body"
-                                                                     : "messageBox.historyOffRequest.body").arg(peerName));
+                                                                     : "messageBox.historyOffRequest.body").arg(askedBy));
 
         DmSessionStore::Session now;
         try { now = DmSessionStore::load(self->session_->dmAccountId(), fromUserId, self->session_->dmMasterKey()); }
@@ -668,7 +670,11 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
             m.setEdited(true);
             m.setEditedAt(QDateTime::currentDateTime());
         });
-        DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), ownUserId, messageId, newPlaintext);
+
+        // On disk only as a message sent now would be: a conversation that
+        // keeps nothing any more does not have its new text written down.
+        if (dmSession.keepOutgoing)
+            DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), ownUserId, messageId, newPlaintext);
 
         if (toUserId == session_->currentDmPeerId())
             uiController_->getMessageModel()->editMessage(messageId, newPlaintext);
@@ -788,7 +794,14 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
             m.setEdited(true);
             m.setEditedAt(QDateTime::currentDateTime());
         });
-        DmHistoryStore::editMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), fromUserId, messageId, plaintext);
+
+        // On disk only as a message received now would be: kept if the
+        // sender keeps it and this side keeps what it is sent. Otherwise the
+        // new text is shown and not written down.
+        const bool keep = opened->keep && dmSession.keepIncoming;
+        noteKeepBit(fromUserId, opened->keep, dmSession.keepIncoming);
+        if (keep)
+            DmHistoryStore::editMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), fromUserId, messageId, plaintext);
 
         if (fromUserId == session_->currentDmPeerId())
             uiController_->getMessageModel()->editMessage(messageId, plaintext);

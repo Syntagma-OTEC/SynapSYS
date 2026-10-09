@@ -30,6 +30,7 @@ private slots:
     void rejectsWrongWordCount_data();
     void rejectsWrongWordCount();
     void validationIsCaseInsensitive();
+    void derivationReadsThePhraseAsValidationDoes();
 
     void derivationIsDeterministic();
     void derivationIsStable();
@@ -118,6 +119,24 @@ void TestBip39::validationIsCaseInsensitive() {
     QStringList shouty;
     for (const QString& w : kPhrase) shouty << w.toUpper();
     QVERIFY(validateMnemonic(shouty));
+}
+
+void TestBip39::derivationReadsThePhraseAsValidationDoes() {
+    // Typed in capitals, with stray spaces and two words in one entry: the
+    // phrase that passes the check derives the same key as the clean one.
+    QStringList typed;
+    for (const QString& w : kPhrase) typed << w.toUpper();
+    typed[0] = QStringLiteral("  ") + typed[0] + QStringLiteral("\t");
+    typed[1] = typed[1] + QStringLiteral("   ") + typed[2];
+    typed.removeAt(2);
+
+    QVERIFY(validateMnemonic(typed));
+    QCOMPARE(normalizedMnemonic(typed), kPhrase);
+
+    QByteArray pub1, priv1, pub2, priv2;
+    deriveKeypairFromMnemonic(kPhrase, kSalt, pub1, priv1);
+    deriveKeypairFromMnemonic(typed, kSalt, pub2, priv2);
+    QCOMPARE(pub2, pub1);
 }
 
 void TestBip39::derivationIsDeterministic() {

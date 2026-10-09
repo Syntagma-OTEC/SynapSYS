@@ -640,6 +640,28 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     return canEdit(index) && MessageDocument::taskAt(layout->built, local) >= 0;
 }
 
+QString UiMessageDelegate::reactionKeyAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+    for (const ReactionChip& chip : reactionChipsOnScreen(itemRect, index))
+        if (chip.rect.contains(pos)) return chip.key;
+    return {};
+}
+
+namespace {
+    /**
+     * @brief A person as a tooltip names them: the name they chose, and the username nobody else can wear.
+     * @param model Where the names are known.
+     * @param userId Whom.
+     * @return "Name (@username)", "@username" when the two are one, or what the model calls them without a username.
+     */
+    QString personTip(const UiMessageModel& model, quint64 userId) {
+        const QString username = model.usernameForUserId(userId);
+        const QString shown = model.nameForUserId(userId);
+        if (username.isEmpty()) return shown;
+        if (shown.isEmpty() || shown == username) return QLatin1Char('@') + username;
+        return QStringLiteral("%1 (@%2)").arg(shown, username);
+    }
+}
+
 bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
                                   const QStyleOptionViewItem& rowOption, const QModelIndex& index)
 {
@@ -678,7 +700,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
                 QStringList names;
                 for (const QJsonValue& v : voters) {
                     if (names.size() == 10) break;
-                    names << (model ? model->nameForUserId(v.toString().toULongLong()) : v.toString());
+                    names << (model ? personTip(*model, v.toString().toULongLong()) : v.toString());
                 }
 
                 const int count = state["counts"].toArray().at(hit.option).toInt();
@@ -704,7 +726,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             QStringList names;
             for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>()) {
                 if (r.key != chip.key) continue;
-                for (quint64 id : r.users) names << (model ? model->nameForUserId(id) : QString::number(id));
+                for (quint64 id : r.users) names << (model ? personTip(*model, id) : QString::number(id));
             }
 
             const int shown = std::min<int>(3, names.size());
@@ -749,7 +771,17 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
 
         CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect, index));
         const auto link = MessageDocument::linkAt(layout->built, event->pos() - contentOrigin(option, index));
-        if (!link.href.isEmpty()) {
+        if (link.href.startsWith(QLatin1String(MessageDocument::kUserLinkScheme))) {
+            // A mention shows the name its person chose, which anyone could
+            // choose; the username behind it is theirs alone.
+            const auto* model = qobject_cast<const UiMessageModel*>(index.model());
+            const quint64 id = link.href.mid(int(qstrlen(MessageDocument::kUserLinkScheme))).toULongLong();
+            const QString tip = model ? personTip(*model, id) : QString();
+            if (!tip.isEmpty()) {
+                QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tip), view);
+                return true;
+            }
+        } else if (!link.href.isEmpty()) {
             // A channel link's address means nothing to a person; its name says it all.
             const bool channel = link.href.startsWith(QLatin1String(MessageDocument::kChannelLinkScheme));
             // The address is the author's text: shown as it is, never as markup.
@@ -3272,6 +3304,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
 
             const auto link = MessageDocument::linkAt(layout->built, local);
+            if (link.href.startsWith(QLatin1String(MessageDocument::kUserLinkScheme))) {
+                // A mention opens its person's card beside the pointer, as their name over a message does.
+                const quint64 id = link.href.mid(int(qstrlen(MessageDocument::kUserLinkScheme))).toULongLong();
+                if (id != 0) emit userMentionClicked(id, globalRect(QRect(me->pos(), QSize(1, 1))));
+                return true;
+            }
             if (!link.href.isEmpty()) {
                 emit linkActivated(link.href, link.text);
                 return true;

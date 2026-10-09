@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QJsonArray>
 
 #include "src/utils/DmRatchet.h"
 
@@ -395,6 +396,63 @@ private slots:
         DmRatchet::Header reply;
         const QByteArray k = restored.send(reply);
         QCOMPARE(alice.receive(reply), k);
+    }
+
+    void skippedKeysExpireAfterAWeek() {
+        Party alice, bob;
+        freshPair(alice, bob);
+
+        QVector<Wire> sent;
+        for (int i = 0; i < 3; ++i) {
+            Wire w;
+            w.messageKey = alice.send(w.header);
+            sent.append(w);
+        }
+        QCOMPARE(bob.receive(sent[2].header), sent[2].messageKey);   // leaves 2 skipped
+        QCOMPARE(bob.state.skipped.size(), 2);
+
+        // Still held a moment short of a week, and gone after it.
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        DmRatchet::expireSkipped(bob.state, now + DmRatchet::kSkippedKeyLifetimeMs - 60000);
+        QCOMPARE(bob.state.skipped.size(), 2);
+
+        DmRatchet::expireSkipped(bob.state, now + DmRatchet::kSkippedKeyLifetimeMs + 60000);
+        QVERIFY(bob.state.skipped.isEmpty());
+        QVERIFY(bob.state.skippedOrder.isEmpty());
+        QVERIFY(bob.state.skippedAtMs.isEmpty());
+    }
+
+    void skippedKeysStoredWithoutATimeCountFromWhenTheyAreRead() {
+        Party alice, bob;
+        freshPair(alice, bob);
+
+        QVector<Wire> sent;
+        for (int i = 0; i < 3; ++i) {
+            Wire w;
+            w.messageKey = alice.send(w.header);
+            sent.append(w);
+        }
+        QCOMPARE(bob.receive(sent[2].header), sent[2].messageKey);
+
+        // As a store from before the time was kept: no "at" on any entry.
+        QJsonObject json = DmRatchet::toJson(bob.state);
+        QJsonArray skipped = json["skipped"].toArray();
+        for (int i = 0; i < skipped.size(); ++i) {
+            QJsonObject entry = skipped[i].toObject();
+            QVERIFY(entry.contains("at"));
+            entry.remove("at");
+            skipped[i] = entry;
+        }
+        json["skipped"] = skipped;
+
+        Party restored;
+        restored.state = DmRatchet::fromJson(json);
+        QCOMPARE(restored.state.skipped.size(), 2);
+        QCOMPARE(restored.state.skippedAtMs.size(), 2);
+
+        // Read now, so still good, and the late messages still open.
+        QCOMPARE(restored.receive(sent[0].header), sent[0].messageKey);
+        QCOMPARE(restored.receive(sent[1].header), sent[1].messageKey);
     }
 
     void twoConversationsNeverAgree() {

@@ -13,6 +13,7 @@
 #include <QtTest>
 #include <sodium.h>
 #include "src/network/DmHandshakeService.h"
+#include "src/network/SecureProtocol.h"
 
 using synapsys::network::DmHandshakeService;
 
@@ -69,17 +70,10 @@ struct Fixture {
         serverSignature = sign(signedPayload(), serverIdentity.priv);
     }
 
+    // What the server signs, as the server builds it.
     QByteArray signedPayload() const {
-        QByteArray p;
-        p += userId;
-        p += identityDh.pub;
-        p += identitySign.pub;
-        p += spk.pub;
-        p += spkSignature;
-        p += QByteArray::number(spkKeyId);
-        if (hasOpk) { p += opk.pub; p += QByteArray::number(opkKeyId); }
-        p += QByteArray::number(timestampMs);
-        return p;
+        return synapsys::network::dmBundleTranscript(userId, identityDh.pub, identitySign.pub, spk.pub, spkSignature,
+                                                     spkKeyId, hasOpk ? opk.pub : QByteArray(), opkKeyId, timestampMs);
     }
 
     void verify() const {

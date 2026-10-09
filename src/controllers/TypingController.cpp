@@ -9,6 +9,11 @@
 
 namespace synapsys::controller {
 
+namespace {
+    /** @brief Most people shown as typing at once; see onTypingStatusChanged(). */
+    constexpr int kMaxTrackedTypists = 50;
+}
+
 TypingController::TypingController(
     Ui::ChatPage*          ui,
     MessageController*       messageController,
@@ -98,6 +103,10 @@ void TypingController::onTypingStatusChanged(const QString& channelId, const QSt
     if (username == session_->user().username()) return; // ignore self, defensive
 
     if (isTyping) {
+        // A timer per name: the server could name thousands. Past a few
+        // dozen the label says "several" anyway, so the rest are not tracked.
+        if (!remoteTypingTimers_.contains(username) && remoteTypingTimers_.size() >= kMaxTrackedTypists) return;
+
         shownNames_.insert(username, shownName.isEmpty() ? username : shownName);
         if (!remoteTypingTimers_.contains(username)) {
             auto* t = new QTimer(this);

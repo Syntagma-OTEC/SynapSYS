@@ -277,10 +277,23 @@ void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
             else prompts_->warn(text("messageBox.listFailed.title"), error);
             break;
 
+        case MAGIC_LIST_VOTE_RESPONSE:
+            // Whether this account voted comes back only to it: the count
+            // goes to everyone, who voted to nobody.
+            if (ok) {
+                const QString id = obj["itemId"].toString();
+                if (!items_.contains(id)) break;
+                items_[id].info.votes = std::max(0, obj["votes"].toInt());
+                items_[id].info.voted = obj["on"].toBool();
+                refreshView();
+                if (id == open_) refreshPanel();
+                break;
+            }
+            [[fallthrough]];
+
         case MAGIC_LIST_EDIT_RESPONSE:
         case MAGIC_LIST_MOVE_RESPONSE:
         case MAGIC_LIST_CHECK_RESPONSE:
-        case MAGIC_LIST_VOTE_RESPONSE:
         case MAGIC_LIST_DELETE_RESPONSE:
         case MAGIC_LIST_SETTINGS_SAVE_RESPONSE:
             if (!ok) {
@@ -367,7 +380,6 @@ void ListController::applyUpdate(const QJsonObject& update) {
         const QString id = update["itemId"].toString();
         if (!items_.contains(id)) return;
         items_[id].info.votes = std::max(0, update["votes"].toInt());
-        if (update["userId"].toString().toULongLong() == me) items_[id].info.voted = update["on"].toBool();
         refreshView();
         if (id == open_) refreshPanel();
         return;
@@ -746,7 +758,14 @@ QString ListController::seal(const QString& plain) const {
 
 QString ListController::unseal(const QString& sealed) const {
     if (sealed.isEmpty() || !messageController_->hasChannelKey(channel_)) return {};
-    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel_)).msgDecrypt(sealed.toStdString()));
+
+    // Text that will not open is shown as such. An exception let out of a
+    // slot would end the client of everyone who opens the list.
+    try {
+        return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel_)).msgDecrypt(sealed.toStdString()));
+    } catch (const std::exception&) {
+        return text("label.listUnreadable");
+    }
 }
 
 QString ListController::nameOf(quint64 userId) const {

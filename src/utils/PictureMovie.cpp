@@ -18,6 +18,16 @@ bool PictureMovie::playable(const QByteArray& gif) {
         && !ImagePrep::decode(gif, QStringLiteral("gif"), QSize(64, 64)).isNull();
 }
 
+bool PictureMovie::decodable(const QByteArray& gif, int maxCanvas) {
+    if (ImagePrep::sniff(gif) != QLatin1String("gif")) return false;
+
+    const QSize canvas = ImagePrep::imageSize(gif, QStringLiteral("gif"));
+    if (!canvas.isValid() || (maxCanvas > 0 && (canvas.width() > maxCanvas || canvas.height() > maxCanvas))) return false;
+
+    // decode() refuses one over the animation limits, its first frame included.
+    return !ImagePrep::decode(gif, QStringLiteral("gif"), QSize(64, 64)).isNull();
+}
+
 PictureMovie::PictureMovie(const QByteArray& gif, QObject* parent)
     : QObject(parent), bytes_(gif) {
     buffer_.setData(bytes_);

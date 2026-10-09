@@ -2,3 +2,8 @@ cmake-build-debug/
 build/
 .idea/
 
+cmake-build-*/
+*.log
+*.log.[0-9]
+invite_codes.json
+console-secrets.txt

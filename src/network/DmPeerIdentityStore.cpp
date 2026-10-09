@@ -2,6 +2,7 @@
 
 #include "LocalVault.h"
 #include "IdentityFingerprint.h"
+#include "src/utils/UsernamePolicy.h"
 
 #include <sodium.h>
 
@@ -126,10 +127,15 @@ bool DmPeerIdentityStore::nameTakenByAnother(const QString& ownAccountId, const 
                                              const QByteArray& masterKey, const QString& name) {
     if (name.isEmpty()) return false;
 
+    // Compared by how the names look, not by their letters: a name that
+    // only passes for one talked to before is the same trick as the same name.
+    const QString key = utils::lookAlikeKey(name);
+    if (key.isEmpty()) return false;
+
     const QJsonObject peers = readPeers(pathFor(ownAccountId), masterKey);
     for (auto it = peers.constBegin(); it != peers.constEnd(); ++it) {
         if (it.key() == peerUserId) continue;
-        if (it.value().toObject().value("name").toString().compare(name, Qt::CaseInsensitive) == 0) return true;
+        if (utils::lookAlikeKey(it.value().toObject().value("name").toString()) == key) return true;
     }
     return false;
 }

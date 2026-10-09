@@ -59,14 +59,17 @@ public slots:
     /**
      * @brief Generates or loads this account's DM identity and provisions prekeys.
      *
-     * Scrubs its own copy of @p storageSecret before returning; the caller
-     * scrubs theirs.
+     * Opens the vault with the password's storage secret, adding a device
+     * wrap when @p deviceKey comes with it; or, for a remembered login, with
+     * @p deviceKey alone, which never sets anything aside. Scrubs its own
+     * copies of both before returning; the caller scrubs theirs.
      *
      * @param accountId Store key for this account's local identity and prekey files.
      * @param storageSecret The account's storage secret, derived identically by
-     *        login, registration and auto-login.
+     *        login and registration; empty for a remembered login.
+     * @param deviceKey The remembered login's device key, or empty.
      */
-    void ensureDmIdentity(const QString& accountId, QString storageSecret);
+    void ensureDmIdentity(const QString& accountId, QString storageSecret, QByteArray deviceKey);
 
     /**
      * @brief The private half of one signed prekey.
@@ -163,6 +166,17 @@ signals:
      * @param error What went wrong.
      */
     void identityFailed(const QString& error);
+
+    /**
+     * @brief What this device had for the account would not open and was set
+     *        aside, and a new DM identity was made in its place.
+     *
+     * Emitted after identityReady(). The local DM history and verified
+     * contacts are gone from view, and peers will see a new safety number.
+     *
+     * @param discarded How many store files were set aside.
+     */
+    void identityReplaced(int discarded);
 
 private:
     /** @brief The per-login session state. */

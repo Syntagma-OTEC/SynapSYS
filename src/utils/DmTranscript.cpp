@@ -299,7 +299,8 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
                        .arg(esc(f.name.isEmpty() ? f.id : f.name), esc(tr("label.transcriptFileNotIncluded").arg(size)));
         }
 
-        if (preview.isValid())
+        // As in the conversation: only a card for a link the message shows.
+        if (preview.isValid() && MessageMarkup::previewFitsBody(preview, MessageMarkup::body(e.text)))
             out += QStringLiteral("<div class=\"card\"><a href=\"%1\">%2</a><br>%3</div>\n")
                        .arg(esc(preview.url), esc(preview.title.isEmpty() ? preview.url : preview.title), esc(preview.description));
         out += QStringLiteral("</div>\n");
