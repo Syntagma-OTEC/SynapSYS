@@ -1,6 +1,7 @@
 #include "TemplateImportController.h"
 
 #include "src/controllers/MessageController.h"
+#include "src/controllers/ReflexController.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Forum.h"
 #include "src/network/SecureProtocol.h"
@@ -51,7 +52,26 @@ TemplateImportController::TemplateImportController(MessageController* messageCon
     exportWait_ = new QTimer(this);
     exportWait_->setSingleShot(true);
     exportWait_->setInterval(kExportWaitMs);
-    connect(exportWait_, &QTimer::timeout, this, &TemplateImportController::finishExport);
+    connect(exportWait_, &QTimer::timeout, this, [this] {
+        // Waited long enough for this part: on to the next, or written with what came.
+        if (exportPhase_ == ExportPhase::Forums) finishExport();
+        else writeExport();
+    });
+
+    reflexWait_ = new QTimer(this);
+    reflexWait_->setSingleShot(true);
+    reflexWait_->setInterval(kExportWaitMs);
+    connect(reflexWait_, &QTimer::timeout, this, [this] {
+        // An answer that never came counts as refused, and the rest go on.
+        if (valuesWaiting_ > 0) {
+            valuesWaiting_ = 0;
+            saveNextReflex();
+        } else if (reflexWaiting_) {
+            reflexWaiting_ = false;
+            ++reflexesFailed_;
+            saveNextReflex();
+        }
+    });
     connect(messageController_, &MessageController::forumSettingsReceived, this, &TemplateImportController::onForumSettings);
 
     // A logout ends whatever was under way.
@@ -112,6 +132,8 @@ void TemplateImportController::handleFrame(quint32 magic, const QJsonObject& obj
 
 void TemplateImportController::onImported(const QJsonObject& obj) {
     const QJsonObject channels = obj["channels"].toObject();
+    importedRoles_ = obj["roles"].toObject();
+    importedChannels_ = channels;
     emit imported(obj["roles"].toObject().size(), obj["categories"].toObject().size(), channels.size());
 
     // The forums that have something to set, by the ids their references were given.
@@ -186,6 +208,60 @@ void TemplateImportController::finishForums() {
     if (!busy_) return;
     busy_ = false;
     emit forumsSettled(saved_, failed_);
+    importReflexes();
+}
+
+void TemplateImportController::importReflexes() {
+    if (!reflexes_ || draft_.reflexes.isEmpty()) return;
+
+    // The template's references, as the server named what it made of them.
+    QHash<QString, QString> roles{ { tmpl::everyoneRef(), QString::number(synapsys::model::kEveryoneRoleId) } };
+    for (int i = 0; i < draft_.roles.size(); ++i) {
+        const QString id = importedRoles_.value(templates::roleRef(i)).toString();
+        if (!id.isEmpty() && !draft_.roles[i].nativeRef.isEmpty()) roles.insert(draft_.roles[i].nativeRef, id);
+    }
+    QHash<QString, QString> channels;
+    for (int i = 0; i < draft_.items.size(); ++i) {
+        const QString id = importedChannels_.value(templates::itemRef(draft_, i)).toString();
+        if (!id.isEmpty() && !draft_.items[i].nativeRef.isEmpty()) channels.insert(draft_.items[i].nativeRef, id);
+    }
+
+    pendingReflexes_.clear();
+    for (const QJsonObject& definition : std::as_const(draft_.reflexes))
+        pendingReflexes_.append(templates::remapReflex(definition, [&](const QString& ref) { return roles.value(ref); },
+                                                       [&](const QString& ref) { return channels.value(ref); }));
+    reflexesSaved_ = reflexesFailed_ = 0;
+
+    // The saved values first, so the reflexes that use them can be saved; those there already are refused, which is fine.
+    valuesWaiting_ = 0;
+    for (const QJsonValue& v : std::as_const(draft_.values)) {
+        QJsonObject value = v.toObject();
+        value.remove("id");
+        reflexes_->saveValue(value);
+        ++valuesWaiting_;
+    }
+    if (valuesWaiting_ > 0) reflexWait_->start();
+    else saveNextReflex();
+}
+
+void TemplateImportController::saveNextReflex() {
+    if (!reflexes_ || pendingReflexes_.isEmpty()) {
+        finishReflexes();
+        return;
+    }
+
+    // Switched off: whoever imports looks each one over and switches it on, the server checking it as theirs.
+    const QJsonObject definition = pendingReflexes_.takeFirst();
+    reflexWaiting_ = true;
+    reflexWait_->start();
+    reflexes_->save(QString(), definition, false, QString(), true);
+}
+
+void TemplateImportController::finishReflexes() {
+    reflexWait_->stop();
+    if (reflexesSaved_ + reflexesFailed_ == 0) return;
+    emit reflexesImported(reflexesSaved_, reflexesFailed_);
+    reflexesSaved_ = reflexesFailed_ = 0;
 }
 
 QString TemplateImportController::refusalText(const QJsonObject& obj) const {
@@ -212,6 +288,7 @@ void TemplateImportController::exportTemplate(const templates::ServerShape& shap
     exportShape_ = shape;
     exportPath_ = path;
     exportForums_.clear();
+    exportPhase_ = ExportPhase::Forums;
 
     // A forum's guidelines and tags are sealed on the server: asked for, then unsealed.
     for (const auto& category : std::as_const(exportShape_.categories))
@@ -254,8 +331,86 @@ void TemplateImportController::onForumSettings(const QJsonObject& obj) {
     if (exportForums_.isEmpty()) finishExport();
 }
 
+void TemplateImportController::setReflexController(ReflexController* reflexes) {
+    reflexes_ = reflexes;
+    if (!reflexes_) return;
+
+    // On export: the saved values, the list, then each reflex whole.
+    connect(reflexes_, &ReflexController::valuesReceived, this, [this](const QJsonArray& values, int) {
+        if (exportPath_.isEmpty() || exportPhase_ != ExportPhase::Reflexes) return;
+        QJsonArray kept;
+        for (const QJsonValue& v : values) {
+            const QJsonObject o = v.toObject();
+            QJsonObject value{ {"key", o.value("key")}, {"kind", o.value("kind")}, {"scope", o.value("scope")} };
+            for (const char* k : { "min", "max", "start" })
+                if (o.contains(QLatin1String(k))) value[QLatin1String(k)] = o.value(QLatin1String(k));
+            kept.append(value);
+        }
+        exportShape_.values = kept;
+    });
+    connect(reflexes_, &ReflexController::listReceived, this, [this](const QJsonArray& list, bool, int) {
+        if (exportPath_.isEmpty() || exportPhase_ != ExportPhase::Reflexes || !exportListAsked_) return;
+        exportListAsked_ = false;
+        for (const QJsonValue& v : list) {
+            const QString id = v.toObject().value("id").toString();
+            if (!id.isEmpty() && exportReflexIds_.size() < templates::kMaxTemplateReflexes) exportReflexIds_ << id;
+        }
+        if (exportReflexIds_.isEmpty()) {
+            writeExport();
+            return;
+        }
+        for (const QString& id : std::as_const(exportReflexIds_)) reflexes_->requestReflex(id);
+    });
+    connect(reflexes_, &ReflexController::reflexReceived, this, [this](const QString& id, const QJsonObject& definition, const QJsonObject&) {
+        if (exportPath_.isEmpty() || !exportReflexIds_.contains(id)) return;
+        exportReflexIds_.removeAll(id);
+        exportShape_.reflexes.append(definition);
+        if (exportReflexIds_.isEmpty()) writeExport();
+    });
+
+    // On import: each answer, in order.
+    connect(reflexes_, &ReflexController::valueAnswered, this, [this](const QString& what, const QString&, const QJsonObject&) {
+        if (valuesWaiting_ <= 0 || what != QLatin1String("save")) return;
+        if (--valuesWaiting_ == 0) {
+            reflexWait_->stop();
+            saveNextReflex();
+        }
+    });
+    connect(reflexes_, &ReflexController::saved, this, [this](const QString&) {
+        if (!reflexWaiting_) return;
+        reflexWaiting_ = false;
+        ++reflexesSaved_;
+        saveNextReflex();
+    });
+    connect(reflexes_, &ReflexController::saveFailed, this, [this](const QString&, const QJsonObject&) {
+        if (!reflexWaiting_) return;
+        reflexWaiting_ = false;
+        ++reflexesFailed_;
+        saveNextReflex();
+    });
+}
+
 void TemplateImportController::finishExport() {
+    // The forums are in: the reflexes next, where there is someone to ask.
     exportWait_->stop();
+    if (exportPath_.isEmpty()) return;
+    if (exportPhase_ == ExportPhase::Forums && reflexes_ && socketManager_->isConnected()) {
+        exportPhase_ = ExportPhase::Reflexes;
+        exportReflexIds_.clear();
+        exportListAsked_ = true;
+        reflexes_->requestValues();
+        reflexes_->requestList();
+        exportWait_->start();
+        return;
+    }
+    writeExport();
+}
+
+void TemplateImportController::writeExport() {
+    exportWait_->stop();
+    exportPhase_ = ExportPhase::Forums;
+    exportReflexIds_.clear();
+    exportListAsked_ = false;
     if (exportPath_.isEmpty()) return;
     const QString path = exportPath_;
     exportPath_.clear();

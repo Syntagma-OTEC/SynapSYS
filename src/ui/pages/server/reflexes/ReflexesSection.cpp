@@ -234,6 +234,8 @@ void ReflexesSection::showTab(int tab) {
 
 void ReflexesSection::prepareEditor() {
     editor_->setChannels(textChannels(), textChannels(true));
+    editor_->setOtherChannels(channelsOf(synapsys::model::ChannelType::Calendar), channelsOf(synapsys::model::ChannelType::List),
+                              channelsOf(synapsys::model::ChannelType::Forum));
     editor_->setNames(names());
     if (valuesPage_) editor_->setSavedValues(valuesPage_->infos());
 }
@@ -600,11 +602,12 @@ void ReflexesSection::onReflexFailed(const QString& id, const QString& error) {
 }
 
 void ReflexesSection::onSaved(const QString& id) {
-    editor_->saved(id);
+    // Only the editor's own save: a template's reflexes are saved through the same controller.
+    if (editor_->busy()) editor_->saved(id);
 }
 
 void ReflexesSection::onSaveFailed(const QString& error, const QJsonObject& details) {
-    editor_->saveFailed(rx::saveErrorText(error, details, names()));
+    if (editor_->busy()) editor_->saveFailed(rx::saveErrorText(error, details, names()));
 }
 
 void ReflexesSection::onRemoved(const QString& id) {
@@ -638,6 +641,22 @@ QVector<QPair<QString, quint64>> ReflexesSection::textChannels(bool chat) const 
     for (int c = 0; c < channels_->rowCount(); ++c) {
         QStandardItem* category = channels_->item(c);
         for (int r = 0; r < category->rowCount(); ++r) take(category->child(r));
+    }
+    return out;
+}
+
+QVector<QPair<QString, quint64>> ReflexesSection::channelsOf(synapsys::model::ChannelType type) const {
+    QVector<QPair<QString, quint64>> out;
+    if (!channels_) return out;
+    for (int c = 0; c < channels_->rowCount(); ++c) {
+        QStandardItem* category = channels_->item(c);
+        for (int r = 0; r < category->rowCount(); ++r) {
+            QStandardItem* item = category->child(r);
+            const quint64 id = item->data(PersistentIdRole).toULongLong();
+            if (id == 0 || static_cast<synapsys::model::ChannelType>(item->data(ChannelTypeRole).toInt()) != type) continue;
+            if (session_ && !session_->canIn(id, synapsys::model::ViewChannel)) continue;
+            out.append({ item->text(), id });
+        }
     }
     return out;
 }

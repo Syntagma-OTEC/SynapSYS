@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QTimeZone>
 #include <QVBoxLayout>
 
@@ -17,7 +18,8 @@ namespace rx = synapsys::ui::reflexes;
 
 namespace {
     enum Choice { ScratchEvent, ScratchCommand, ScratchAction, Welcome, Goodbye, EightBall, Report,
-                  ScratchSchedule, Warnings, Quotes, Levels, Rank, Weekly, Faq, Alert, Reminders };
+                  ScratchSchedule, Warnings, Quotes, Levels, Rank, Weekly, Faq, Alert, Reminders,
+                  RoleButtons, Tickets, Applications, RaidAlarm, FloodGuard, MassMentions, NewLinks, Countdown };
 
     /** @brief @everyone: anyone may use what a template makes, until its maker says otherwise. */
     const QString kEveryone = QStringLiteral("1");
@@ -139,6 +141,14 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
         { Faq, rx::Glyph::Reply, "template.faq", "template.faqLine", "label.kindChipEvent" },
         { Alert, rx::Glyph::Flag, "template.alert", "template.alertLine", "label.kindChipEvent" },
         { Reminders, rx::Glyph::Clock, "template.reminders", "template.remindersLine", "label.kindChipCommand" },
+        { RoleButtons, rx::Glyph::Button, "template.roleButtons", "template.roleButtonsLine", "label.kindChipCommand" },
+        { Tickets, rx::Glyph::Thread, "template.tickets", "template.ticketsLine", "label.kindChipCommand" },
+        { Applications, rx::Glyph::Form, "template.applications", "template.applicationsLine", "label.kindChipCommand" },
+        { RaidAlarm, rx::Glyph::Shield, "template.raidAlarm", "template.raidAlarmLine", "label.kindChipProtection" },
+        { FloodGuard, rx::Glyph::Shield, "template.flood", "template.floodLine", "label.kindChipProtection" },
+        { MassMentions, rx::Glyph::Person, "template.mentions", "template.mentionsLine", "label.kindChipProtection" },
+        { NewLinks, rx::Glyph::Lock, "template.newLinks", "template.newLinksLine", "label.kindChipProtection" },
+        { Countdown, rx::Glyph::Calendar, "template.countdown", "template.countdownLine", "label.kindChipEvent" },
     };
     QVector<QPushButton*> all{ welcome, goodbye, eightBall, report };
     for (const More& m : more) {
@@ -148,7 +158,19 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     }
     for (int i = 0; i < all.size(); ++i) templates->addWidget(all[i], i / 4, i % 4);
     for (int c = 0; c < 4; ++c) templates->setColumnStretch(c, 1);
-    v->addLayout(templates);
+
+    // Twenty of them: they scroll, so the dialog fits the window.
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("reflexScroll"));
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* grid = new QWidget(scroll);
+    grid->setObjectName(QStringLiteral("reflexRows"));
+    grid->setLayout(templates);
+    scroll->setWidget(grid);
+    scroll->setMinimumHeight(330);
+    v->addWidget(scroll, 1);
     welcome->setChecked(true);
 
     auto* footer = new QFrame(this);
@@ -190,6 +212,14 @@ void NewReflexDialog::describe() {
         case Faq: about_->setText(rx::text("label.aboutFaq")); break;
         case Alert: about_->setText(rx::text("label.aboutAlert")); break;
         case Reminders: about_->setText(rx::text("label.aboutReminders")); break;
+        case RoleButtons: about_->setText(rx::text("label.aboutRoleButtons")); break;
+        case Tickets: about_->setText(rx::text("label.aboutTickets")); break;
+        case Applications: about_->setText(rx::text("label.aboutApplications")); break;
+        case RaidAlarm: about_->setText(rx::text("label.aboutRaidAlarm")); break;
+        case FloodGuard: about_->setText(rx::text("label.aboutFlood")); break;
+        case MassMentions: about_->setText(rx::text("label.aboutMentions")); break;
+        case NewLinks: about_->setText(rx::text("label.aboutNewLinks")); break;
+        case Countdown: about_->setText(rx::text("label.aboutCountdown")); break;
         case ScratchAction: about_->setText(rx::text("label.aboutScratchAction")); break;
         default:      about_->setText(rx::text("label.aboutScratch")); break;
     }
@@ -214,6 +244,18 @@ QJsonObject NewReflexDialog::chosen() const {
     const auto post = [](const QString& text, const QString& pings) {
         return QJsonObject{ {"kind", "post"}, {"channel", QString()}, {"text", text}, {"pings", pings} };
     };
+
+    // Buttons the roles chosen may press (none chosen yet: the editor asks), and what a press runs.
+    const auto button = [](const QString& label, const char* style, bool again, const QJsonArray& steps, bool forRoles = true) {
+        Q_UNUSED(forRoles);
+        return QJsonObject{ {"label", label}, {"style", QString::fromLatin1(style)}, {"roles", QJsonArray()}, {"again", again},
+                            {"steps", steps} };
+    };
+    const auto withButtons = [](QJsonObject step, const QJsonArray& buttons) {
+        step["buttons"] = buttons;
+        return step;
+    };
+    const auto mark = [](const QString& text) { return QJsonObject{ {"kind", "mark"}, {"text", text} }; };
 
     // Filled in for its purpose, in the words of whoever makes it; the channel and role are theirs to choose.
     switch (choices_->checkedId()) {
@@ -246,9 +288,108 @@ QJsonObject NewReflexDialog::chosen() const {
                                 {"trigger", QJsonObject{ {"kind", "message_action"}, {"label", rx::text("template.reportLabel")},
                                                          {"roles", QJsonArray{ kEveryone }},
                                                          {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 30} }} }},
-                                {"steps", QJsonArray{ post(rx::text("template.reportText"), QStringLiteral("none")),
+                                {"steps", QJsonArray{ withButtons(post(rx::text("template.reportText"), QStringLiteral("none")), QJsonArray{
+                                                          button(rx::text("template.reportDelete"), "danger", false, QJsonArray{
+                                                              QJsonObject{ {"kind", "delete"}, {"what", "message"} },
+                                                              mark(rx::text("template.reportDeleted")) }),
+                                                          button(rx::text("template.reportDismiss"), "secondary", false, QJsonArray{
+                                                              mark(rx::text("template.reportDismissed")) }) }),
                                                       QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", rx::text("template.reportThanks")},
                                                                    {"pings", "none"} } }} };
+        case RoleButtons: {
+            // Pressed, the role; pressed again, gone. The role is theirs to choose.
+            const QJsonObject toggle{ {"kind", "if"}, {"condition", QJsonObject{ {"kind", "has_role"}, {"subject", "user"}, {"role", QString()} }},
+                                      {"then", QJsonArray{ QJsonObject{ {"kind", "take_role"}, {"role", QString()}, {"target", "user"} } }},
+                                      {"else", QJsonArray{ QJsonObject{ {"kind", "give_role"}, {"role", QString()}, {"target", "user"} } }} };
+            return QJsonObject{ {"name", rx::text("template.roleButtons")}, {"persona", rx::text("template.roleButtonsPersona")},
+                {"trigger", QJsonObject{ {"kind", "command"}, {"name", "rolemenu"}, {"description", rx::text("template.roleButtonsDescription")},
+                                         {"roles", QJsonArray()} }},
+                {"steps", QJsonArray{ withButtons(post(rx::text("template.roleButtonsText"), QStringLiteral("none")), QJsonArray{
+                    button(rx::text("template.roleButtonsButton"), "primary", true, QJsonArray{ toggle }, false) }) }} };
+        }
+        case Tickets: {
+            const QString about = QStringLiteral("option.") + rx::text("template.optionAbout");
+            return QJsonObject{ {"name", rx::text("template.tickets")}, {"persona", rx::text("template.ticketsPersona")},
+                {"trigger", QJsonObject{ {"kind", "command"}, {"name", "ticket"}, {"description", rx::text("template.ticketsDescription")},
+                                         {"roles", QJsonArray{ kEveryone }},
+                                         {"options", QJsonArray{ QJsonObject{ {"name", rx::text("template.optionAbout")}, {"type", "text"},
+                                                                              {"required", true}, {"maxLength", 200} } }},
+                                         {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 300} }} }},
+                {"steps", QJsonArray{
+                    QJsonObject{ {"kind", "create_thread"}, {"channel", QString()}, {"title", rx::text("template.ticketsName")},
+                                 {"text", rx::text("template.ticketsFirst").arg(about)} },
+                    QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.ticketsReply")} } }} };
+        }
+        case Applications: {
+            const QJsonArray questions{
+                QJsonObject{ {"label", rx::text("template.applicationsWhy")}, {"type", "paragraph"}, {"required", true} },
+                QJsonObject{ {"label", rx::text("template.applicationsHours")}, {"type", "number"}, {"required", true} },
+                QJsonObject{ {"label", rx::text("template.applicationsZone")}, {"type", "short"}, {"required", false} } };
+            QJsonObject card = post(QString(), QStringLiteral("none"));
+            card["style"] = QStringLiteral("card");
+            card["title"] = rx::text("template.applicationsTitle");
+            card["color"] = QStringLiteral("teal");
+            card["fields"] = QJsonArray{ QJsonObject{ {"name", rx::text("template.applicationsWhy")}, {"value", "{form.1}"} },
+                                         QJsonObject{ {"name", rx::text("template.applicationsHours")}, {"value", "{form.2}"} },
+                                         QJsonObject{ {"name", rx::text("template.applicationsZone")}, {"value", "{form.3}"} } };
+            return QJsonObject{ {"name", rx::text("template.applications")}, {"persona", rx::text("template.applicationsPersona")},
+                {"trigger", QJsonObject{ {"kind", "command"}, {"name", "apply"}, {"description", rx::text("template.applicationsDescription")},
+                                         {"roles", QJsonArray{ kEveryone }}, {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 3600} }} }},
+                {"steps", QJsonArray{
+                    QJsonObject{ {"kind", "ask_form"}, {"title", rx::text("template.applicationsForm")},
+                                 {"description", rx::text("template.applicationsFormLine")}, {"questions", questions} },
+                    withButtons(card, QJsonArray{
+                        button(rx::text("template.applicationsAccept"), "primary", false, QJsonArray{
+                            QJsonObject{ {"kind", "give_role"}, {"role", QString()}, {"target", "member"} },
+                            mark(rx::text("template.applicationsAccepted")) }),
+                        button(rx::text("template.applicationsReject"), "danger", false, QJsonArray{
+                            mark(rx::text("template.applicationsRejected")) }) }),
+                    QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.applicationsThanks")} } }} };
+        }
+        case RaidAlarm: {
+            QJsonObject alarm = post(rx::text("template.raidAlarmText"), QStringLiteral("none"));
+            alarm["style"] = QStringLiteral("card");
+            alarm["title"] = rx::text("template.raidAlarm");
+            alarm["color"] = QStringLiteral("red");
+            return QJsonObject{ {"name", rx::text("template.raidAlarm")}, {"persona", rx::text("template.raidAlarmPersona")},
+                {"trigger", QJsonObject{ {"kind", "join_wave"}, {"count", 10}, {"seconds", 10},
+                                         {"cooldown", QJsonObject{ {"per", "all"}, {"seconds", 1800} }} }},
+                {"steps", QJsonArray{
+                    QJsonObject{ {"kind", "slow_mode"}, {"seconds", 30}, {"channels", QJsonArray()}, {"minutes", 15} },
+                    QJsonObject{ {"kind", "pause_invites"}, {"minutes", 15} },
+                    withButtons(alarm, QJsonArray{
+                        button(rx::text("template.raidAlarmEnd"), "danger", false, QJsonArray{
+                            QJsonObject{ {"kind", "slow_mode"}, {"seconds", 0}, {"channels", QJsonArray()} },
+                            QJsonObject{ {"kind", "pause_invites"}, {"minutes", 0} },
+                            mark(rx::text("template.raidAlarmEnded")) }) }) }} };
+        }
+        case FloodGuard: {
+            return QJsonObject{ {"name", rx::text("template.flood")}, {"persona", rx::text("template.guardPersona")},
+                {"trigger", QJsonObject{ {"kind", "flood"}, {"count", 6}, {"seconds", 10}, {"scope", "channel"},
+                                         {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 60} }} }},
+                {"steps", QJsonArray{
+                    QJsonObject{ {"kind", "delete"}, {"what", "recent"}, {"target", "user"}, {"count", 10} },
+                    QJsonObject{ {"kind", "timeout"}, {"target", "user"}, {"seconds", 2 * 3600} },
+                    post(rx::text("template.floodText"), QStringLiteral("none")) }} };
+        }
+        case MassMentions:
+            return QJsonObject{ {"name", rx::text("template.mentions")}, {"persona", rx::text("template.guardPersona")},
+                {"trigger", QJsonObject{ {"kind", "mentions"}, {"count", 5} }},
+                {"steps", QJsonArray{
+                    QJsonObject{ {"kind", "delete"}, {"what", "message"} },
+                    QJsonObject{ {"kind", "timeout"}, {"target", "user"}, {"seconds", 600} },
+                    QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.mentionsReply")} } }} };
+        case NewLinks:
+            return QJsonObject{ {"name", rx::text("template.newLinks")}, {"persona", rx::text("template.guardPersona")},
+                {"trigger", QJsonObject{ {"kind", "new_links"}, {"seconds", 86400} }},
+                {"steps", QJsonArray{
+                    QJsonObject{ {"kind", "delete"}, {"what", "message"} },
+                    QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.newLinksReply")} },
+                    post(rx::text("template.newLinksText"), QStringLiteral("none")) }} };
+        case Countdown:
+            return QJsonObject{ {"name", rx::text("template.countdown")}, {"persona", rx::text("template.countdownPersona")},
+                {"trigger", QJsonObject{ {"kind", "event_soon"}, {"minutes", 60} }},
+                {"steps", QJsonArray{ post(rx::text("template.countdownText"), QStringLiteral("none")) }} };
         case ScratchCommand:
             return QJsonObject{ {"name", QString()}, {"persona", QString()},
                                 {"trigger", QJsonObject{ {"kind", "command"}, {"name", QString()}, {"description", QString()},

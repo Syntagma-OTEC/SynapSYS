@@ -443,6 +443,13 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         if (action == QLatin1String("reflex.pause_all")) return tr("audit.reflex.pause_all").arg(actor);
         if (action == QLatin1String("reflex.resume_all")) return tr("audit.reflex.resume_all").arg(actor);
         if (action == QLatin1String("reflex.post")) return tr("audit.reflex.post").arg(actor, reflex, target(entry));
+        if (action == QLatin1String("reflex.press")) return tr("audit.reflex.press").arg(actor, clean(d["button"].toString()), reflex);
+        if (action == QLatin1String("reflex.restore")) return tr("audit.reflex.restore").arg(actor, reflex);
+        if (action == QLatin1String("reflex.value_create") || action == QLatin1String("reflex.value_update")
+            || action == QLatin1String("reflex.value_delete") || action == QLatin1String("reflex.value_set")) {
+            const QString key = QStringLiteral("audit.") + action;
+            return tr(key.toLatin1().constData()).arg(actor, clean(d["value"].toString()));
+        }
         static const QStringList known = { "reflex.create", "reflex.update", "reflex.delete", "reflex.enable", "reflex.disable",
                                            "reflex.paused" };
         if (known.contains(action)) {

@@ -47,6 +47,10 @@ public:
      */
     void setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat);
 
+    /** @brief Calendars, lists and forums: where its steps can make an event, an item or a post. */
+    void setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
+                          const QVector<QPair<QString, quint64>>& forums);
+
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
 
@@ -83,6 +87,9 @@ public:
     /** @return Whether something was changed and not saved. */
     bool dirty() const;
 
+    /** @return Whether it waits for its own save's answer: another's save is none of its business. */
+    bool busy() const { return busy_; }
+
     /** @brief It was saved under @p id: what is shown is now what is kept. */
     void saved(const QString& id);
 
@@ -114,6 +121,8 @@ private:
     QWidget* buildUse(QWidget* parent);
     QWidget* buildSchedule(QWidget* parent);
     QWidget* buildListen(QWidget* parent);
+    QWidget* buildProtect(QWidget* parent);
+    QWidget* buildSoon(QWidget* parent);
     QWidget* buildOnlyIf();
     QWidget* buildValues();
     void buildFooter(QVBoxLayout* page);
@@ -138,6 +147,13 @@ private:
 
     /** @brief The values panel, for what sets it off and its options. */
     void refreshValues();
+
+    /** @return The most questions its forms ask (-1 for none), and whether it has buttons. */
+    QPair<int, bool> stepsAsk() const;
+
+    /** @return Whether a button anyone may press gives or takes roles, or moderates: asked before saving. */
+    bool anyonePresses() const;
+    QPair<int, bool> valuesShown_{ -1, false };
 
     /** @brief The footer's line, the step count, and the warning about borrowed permissions. */
     void refreshFooter();
@@ -197,6 +213,19 @@ private:
     QSpinBox* monthDay_ = nullptr;
     QDateEdit* date_ = nullptr;
     QComboBox* zone_ = nullptr;
+
+    QWidget* protectBox_ = nullptr;
+    QLabel* protectBefore_ = nullptr;
+    QSpinBox* protectCount_ = nullptr;
+    QLabel* protectMiddle_ = nullptr;
+    QSpinBox* protectSeconds_ = nullptr;
+    QLabel* protectAfter_ = nullptr;
+    QComboBox* protectScope_ = nullptr;
+    QComboBox* protectAge_ = nullptr;
+
+    QWidget* soonBox_ = nullptr;
+    QComboBox* soonLead_ = nullptr;
+    synapsys::ui::reflexes::IdPills* soonIn_ = nullptr;
 
     QWidget* listenBox_ = nullptr;
     synapsys::ui::reflexes::IdPills* listenIn_ = nullptr;

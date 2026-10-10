@@ -261,6 +261,11 @@ QWidget* ReflexEditor::buildWhen() {
     trigger_->addItem(rx::text("trigger.schedule"), QStringLiteral("schedule"));
     trigger_->addItem(rx::text("trigger.message"), QStringLiteral("message"));
     trigger_->addItem(rx::text("trigger.reaction"), QStringLiteral("reaction"));
+    trigger_->addItem(rx::text("trigger.flood"), QStringLiteral("flood"));
+    trigger_->addItem(rx::text("trigger.mentions"), QStringLiteral("mentions"));
+    trigger_->addItem(rx::text("trigger.newLinks"), QStringLiteral("new_links"));
+    trigger_->addItem(rx::text("trigger.joinWave"), QStringLiteral("join_wave"));
+    trigger_->addItem(rx::text("trigger.eventSoon"), QStringLiteral("event_soon"));
     line->layout()->addWidget(trigger_);
 
     triggerRole_ = rx::picker(line);
@@ -285,6 +290,10 @@ QWidget* ReflexEditor::buildWhen() {
     v->addWidget(useBox_);
     scheduleBox_ = buildSchedule(card);
     v->addWidget(scheduleBox_);
+    protectBox_ = buildProtect(card);
+    v->addWidget(protectBox_);
+    soonBox_ = buildSoon(card);
+    v->addWidget(soonBox_);
     listenBox_ = buildListen(card);
     v->addWidget(listenBox_);
 
@@ -576,6 +585,66 @@ QWidget* ReflexEditor::buildListen(QWidget* parent) {
     return box;
 }
 
+QWidget* ReflexEditor::buildProtect(QWidget* parent) {
+    // One sentence, its words as the trigger has them: "5 messages within 10 seconds, in one channel".
+    QWidget* box = rx::sentence(parent);
+    protectBefore_ = rx::word(QString(), box);
+    box->layout()->addWidget(protectBefore_);
+    protectCount_ = new QSpinBox(box);
+    protectCount_->setObjectName(QStringLiteral("reflexSpin"));
+    protectCount_->setRange(3, 100);
+    protectCount_->setValue(5);
+    protectCount_->setAccessibleName(rx::text("label.howMany"));
+    box->layout()->addWidget(protectCount_);
+    protectMiddle_ = rx::word(QString(), box);
+    box->layout()->addWidget(protectMiddle_);
+    protectSeconds_ = new QSpinBox(box);
+    protectSeconds_->setObjectName(QStringLiteral("reflexSpin"));
+    protectSeconds_->setRange(2, 300);
+    protectSeconds_->setValue(10);
+    protectSeconds_->setAccessibleName(rx::text("unit.seconds"));
+    box->layout()->addWidget(protectSeconds_);
+    protectAfter_ = rx::word(rx::text("unit.seconds"), box);
+    box->layout()->addWidget(protectAfter_);
+    protectScope_ = rx::picker(box);
+    protectScope_->addItem(rx::text("scope.oneChannel"), QStringLiteral("channel"));
+    protectScope_->addItem(rx::text("scope.allChannels"), QStringLiteral("all"));
+    box->layout()->addWidget(protectScope_);
+    protectAge_ = rx::picker(box);
+    for (int seconds : { 3600, 86400, 3 * 86400, 7 * 86400, 30 * 86400 }) protectAge_->addItem(rx::lengthText(seconds), seconds);
+    choose(protectAge_, 86400);
+    box->layout()->addWidget(protectAge_);
+
+    connect(protectCount_, qOverload<int>(&QSpinBox::valueChanged), this, &ReflexEditor::edited);
+    connect(protectSeconds_, qOverload<int>(&QSpinBox::valueChanged), this, &ReflexEditor::edited);
+    connect(protectScope_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
+    connect(protectAge_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
+    return box;
+}
+
+QWidget* ReflexEditor::buildSoon(QWidget* parent) {
+    auto* box = new QWidget(parent);
+    box->setObjectName(QStringLiteral("reflexSentence"));
+    auto* v = new QVBoxLayout(box);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(8);
+    QWidget* line = rx::sentence(box);
+    soonLead_ = rx::picker(line);
+    for (int minutes : { 5, 15, 30, 60, 120, 360, 1440 }) soonLead_->addItem(rx::lengthText(minutes * 60), minutes);
+    choose(soonLead_, 60);
+    line->layout()->addWidget(soonLead_);
+    line->layout()->addWidget(rx::word(rx::text("label.beforeItStarts"), line));
+    v->addWidget(line);
+    soonIn_ = new rx::IdPills([this] { return ctx_.calendars; },
+                              [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); },
+                              rx::text("tooltip.addChannel"), box);
+    soonIn_->setEmptyText(rx::text("label.everyCalendar"));
+    v->addWidget(labelled(rx::text("label.inCalendars"), soonIn_, box));
+    connect(soonLead_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
+    connect(soonIn_, &rx::IdPills::changed, this, &ReflexEditor::edited);
+    return box;
+}
+
 QWidget* ReflexEditor::buildOnlyIf() {
     auto* card = new QFrame(this);
     card->setObjectName(QStringLiteral("reflexCard"));
@@ -726,8 +795,8 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
             emit saveRequested(id_, definition(), enabled_->isChecked(), pictureToSave_, confirmEveryone);
         };
 
-        // Anyone may use it, and it gives or takes roles with the saver's permissions: asked first.
-        if (rx::isUsed(triggerKind()) && roles_->ids().contains(kEveryoneRoleId) && steps_->handsOutRoles()) {
+        // Anyone may use it or press its button, and it gives or takes roles or moderates with the saver's permissions: asked first.
+        if ((rx::isUsed(triggerKind()) && roles_->ids().contains(kEveryoneRoleId) && steps_->handsOutRoles()) || anyonePresses()) {
             synapsys::ui::askToConfirm(this, rx::text("messageBox.everyone.title"), rx::text("messageBox.everyone.body"),
                                        [send] { send(true); });
             return;
@@ -741,6 +810,13 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
 void ReflexEditor::setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat) {
     ctx_.postChannels = post;
     ctx_.chatChannels = chat;
+}
+
+void ReflexEditor::setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
+                                    const QVector<QPair<QString, quint64>>& forums) {
+    ctx_.calendars = calendars;
+    ctx_.lists = lists;
+    ctx_.forums = forums;
 }
 
 void ReflexEditor::openReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary) {
@@ -853,7 +929,19 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     for (const QJsonValue& c : trigger.value("channels").toArray()) where.append(c.toString().toULongLong());
     roles_->setIds(roles);
     where_->setIds(where);
-    listenIn_->setIds(kind == QLatin1String("message") || kind == QLatin1String("reaction") ? where : QVector<quint64>());
+    const bool listening = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
+    listenIn_->setIds(listening ? where : QVector<quint64>());
+    soonIn_->setIds(kind == QLatin1String("event_soon") ? where : QVector<quint64>());
+
+    // What a protection trigger counts, and how long before an event.
+    {
+        const QSignalBlocker a(protectCount_), b(protectSeconds_), c(protectScope_), d(protectAge_), e(soonLead_);
+        protectCount_->setValue(trigger.value("count").toInt(5));
+        if (kind == QLatin1String("new_links")) choose(protectAge_, trigger.value("seconds").toInt(86400));
+        else protectSeconds_->setValue(trigger.value("seconds").toInt(10));
+        choose(protectScope_, trigger.value("scope").toString(QStringLiteral("channel")));
+        choose(soonLead_, trigger.value("minutes").toInt(60));
+    }
 
     // Only if, then the steps.
     for (const auto& [row, condition] : conditions_) {
@@ -885,12 +973,31 @@ void ReflexEditor::refreshWhen() {
     const bool command = kind == QLatin1String("command");
 
     const bool schedule = kind == QLatin1String("schedule");
-    const bool listens = kind == QLatin1String("message") || kind == QLatin1String("reaction");
+    const bool soon = kind == QLatin1String("event_soon");
+    const bool listens = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
     triggerRole_->setVisible(kind == QLatin1String("role_given") || kind == QLatin1String("role_taken"));
-    cooldown_->setVisible(!used && !schedule);
-    cooldownLength_->setVisible(!used && !schedule && cooldown_->currentData().toString() != QLatin1String("none"));
+    cooldown_->setVisible(!used && !schedule && !soon);
+    cooldownLength_->setVisible(!used && !schedule && !soon && cooldown_->currentData().toString() != QLatin1String("none"));
     scheduleBox_->setVisible(schedule);
     listenBox_->setVisible(listens);
+    soonBox_->setVisible(soon);
+
+    // A protection trigger's sentence, in its own words.
+    const bool flood = kind == QLatin1String("flood"), mentions = kind == QLatin1String("mentions");
+    const bool links = kind == QLatin1String("new_links"), wave = kind == QLatin1String("join_wave");
+    protectBox_->setVisible(flood || mentions || links || wave);
+    protectBefore_->setText(mentions ? rx::text("protect.moreThan") : links ? rx::text("protect.linkFrom") : QString());
+    protectBefore_->setVisible(mentions || links);
+    protectCount_->setVisible(!links);
+    protectCount_->setMaximum(wave ? 100 : 50);
+    protectMiddle_->setText(flood ? rx::text("protect.messagesWithin") : mentions ? rx::text("protect.mentionsInOne")
+                            : wave ? rx::text("protect.joinWithin") : QString());
+    protectMiddle_->setVisible(!links);
+    protectSeconds_->setVisible(flood || wave);
+    protectSeconds_->setRange(flood ? 2 : 5, flood ? 120 : 300);
+    protectAfter_->setVisible(flood || wave);
+    protectScope_->setVisible(flood);
+    protectAge_->setVisible(links);
     wordsRow_->parentWidget()->setVisible(kind == QLatin1String("message"));
     emojiRow_->parentWidget()->setVisible(kind == QLatin1String("reaction"));
     versionsButton_->setEnabled(!id_.isEmpty());
@@ -915,6 +1022,54 @@ void ReflexEditor::refreshWhen() {
     refreshFooter();
 }
 
+bool ReflexEditor::anyonePresses() const {
+    // A button no role guards whose steps give or take roles, or moderate.
+    const QStringList powers{ QStringLiteral("give_role"), QStringLiteral("take_role"), QStringLiteral("timeout"), QStringLiteral("slow_mode"),
+                              QStringLiteral("lock"), QStringLiteral("pause_invites"), QStringLiteral("delete") };
+    std::function<bool(const QJsonArray&)> powerful = [&](const QJsonArray& steps) {
+        for (const QJsonValue& v : steps) {
+            const QJsonObject s = v.toObject();
+            if (powers.contains(s.value("kind").toString()) || powerful(s.value("then").toArray()) || powerful(s.value("else").toArray()))
+                return true;
+        }
+        return false;
+    };
+    std::function<bool(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
+        for (const QJsonValue& v : steps) {
+            const QJsonObject s = v.toObject();
+            for (const QJsonValue& b : s.value("buttons").toArray()) {
+                const QJsonArray roles = b.toObject().value("roles").toArray();
+                if ((roles.isEmpty() || roles.contains(QString::number(kEveryoneRoleId))) && powerful(b.toObject().value("steps").toArray()))
+                    return true;
+            }
+            if (walk(s.value("then").toArray()) || walk(s.value("else").toArray())) return true;
+        }
+        return false;
+    };
+    return walk(steps_->steps());
+}
+
+QPair<int, bool> ReflexEditor::stepsAsk() const {
+    // The most questions a form asks, and whether there is a button: the values the panel then offers.
+    int forms = -1;
+    bool presser = false;
+    std::function<void(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
+        for (const QJsonValue& v : steps) {
+            const QJsonObject s = v.toObject();
+            if (s.value("kind").toString() == QLatin1String("ask_form"))
+                forms = std::max(forms, static_cast<int>(s.value("questions").toArray().size()));
+            walk(s.value("then").toArray());
+            walk(s.value("else").toArray());
+            for (const QJsonValue& b : s.value("buttons").toArray()) {
+                presser = true;
+                walk(b.toObject().value("steps").toArray());
+            }
+        }
+    };
+    walk(steps_->steps());
+    return { forms, presser };
+}
+
 void ReflexEditor::refreshValues() {
     QLayout* list = valuesHolder_->layout();
     while (QLayoutItem* item = list->takeAt(0)) {
@@ -925,7 +1080,9 @@ void ReflexEditor::refreshValues() {
         delete item;
     }
 
-    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options, ctx_.saved)) {
+    const auto [forms, presser] = stepsAsk();
+    valuesShown_ = qMakePair(forms, presser);
+    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options, ctx_.saved, forms, presser)) {
         auto* label = new QLabel(heading, valuesHolder_);
         label->setObjectName(QStringLiteral("reflexValuesGroup"));
         list->addWidget(label);
@@ -1003,6 +1160,9 @@ void ReflexEditor::edited() {
     if (loading_) return;
     error_->clear();
     refreshFooter();
+
+    // A form or a button added or taken out changes what the values panel offers.
+    if (stepsAsk() != valuesShown_) refreshValues();
 }
 
 QJsonObject ReflexEditor::definition() const {
@@ -1041,10 +1201,21 @@ QJsonObject ReflexEditor::definition() const {
         if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
         if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
-        if (kind == QLatin1String("message") || kind == QLatin1String("reaction")) {
+        if (kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind)) {
             QJsonArray in;
             for (quint64 id : listenIn_->ids()) in.append(QString::number(id));
             if (!in.isEmpty()) trigger["channels"] = in;
+        }
+        if (kind == QLatin1String("flood") || kind == QLatin1String("mentions") || kind == QLatin1String("join_wave"))
+            trigger["count"] = protectCount_->value();
+        if (kind == QLatin1String("flood") || kind == QLatin1String("join_wave")) trigger["seconds"] = protectSeconds_->value();
+        if (kind == QLatin1String("flood")) trigger["scope"] = protectScope_->currentData().toString();
+        if (kind == QLatin1String("new_links")) trigger["seconds"] = protectAge_->currentData().toInt();
+        if (kind == QLatin1String("event_soon")) {
+            QJsonArray in;
+            for (quint64 id : soonIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+            trigger["minutes"] = soonLead_->currentData().toInt();
         }
         if (kind == QLatin1String("message")) {
             QJsonArray words;
@@ -1058,7 +1229,7 @@ QJsonObject ReflexEditor::definition() const {
             for (const QString& e : emoji_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts)) emoji.append(e);
             if (!emoji.isEmpty()) trigger["emoji"] = emoji;
         }
-        if (cooldown_->currentData().toString() != QLatin1String("none"))
+        if (kind != QLatin1String("event_soon") && cooldown_->currentData().toString() != QLatin1String("none"))
             trigger["cooldown"] = QJsonObject{ {"per", cooldown_->currentData().toString()}, {"seconds", cooldownLength_->currentData().toInt()} };
     }
 

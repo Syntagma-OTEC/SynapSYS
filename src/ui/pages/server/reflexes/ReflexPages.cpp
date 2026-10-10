@@ -160,10 +160,11 @@ namespace synapsys::ui::reflexes {
             h->addWidget(plain(whenText(static_cast<qint64>(run.value("at").toDouble())), "reflexRowMeta", head));
             const quint64 who = run.value("actor").toString().toULongLong() ? run.value("actor").toString().toULongLong()
                                                                            : run.value("member").toString().toULongLong();
-            // A schedule's run is nobody's doing.
+            // A schedule's run, a join wave's, a calendar event's are nobody's doing.
             const QString trigger = run.value("trigger").toString();
             QString what = text(QStringLiteral("who.%1").arg(trigger).toLatin1().constData());
-            if (trigger != QLatin1String("schedule")) what = what.arg(names_.member ? names_.member(who) : QString());
+            if (trigger != QLatin1String("schedule") && trigger != QLatin1String("join_wave") && trigger != QLatin1String("event_soon"))
+                what = what.arg(names_.member ? names_.member(who) : QString());
             if (reflexName_) what = reflexName_(run.value("reflex").toString()) + QStringLiteral(" · ") + what;
             h->addWidget(plain(what, "reflexWord", head), 1);
 
@@ -342,7 +343,9 @@ namespace synapsys::ui::reflexes {
             optionFields_.append({ option.value("name").toString(), field });
         }
         optionsBox_->setVisible(!optionFields_.isEmpty());
-        text_->setVisible(hasMessage(kind));
+        // A message's words; for a calendar event, its title.
+        text_->setVisible(hasMessage(kind) || kind == QLatin1String("event_soon"));
+        text_->setPlaceholderText(kind == QLatin1String("event_soon") ? text("placeholder.eventTitle") : text("placeholder.testText"));
         text_->clear();
 
         clear(results_);

@@ -66,6 +66,9 @@ public:
      */
     void setCanManageMessages(bool can) { canManageMessages_ = can; }
 
+    /** @brief Whether this account may press a button only these roles may; empty roles are for anyone. */
+    void setReflexPressRule(std::function<bool(const QVector<quint64>&)> mayPress) { mayPress_ = std::move(mayPress); }
+
     /**
      * @brief Records whether the logged-in account may manage the channel's own kind of content: its posts.
      * @param can true if other people's posts here are this account's to delete.
@@ -297,6 +300,9 @@ public:
      */
     void privateAnswerDismissed(const QString& messageId);
 
+    /** @brief A button under a reflex's post was pressed. */
+    void reflexButtonClicked(const QString& messageId, int button);
+
     /**
      * @brief The author's name or picture was clicked: their card should open.
      * @param index The message.
@@ -438,6 +444,7 @@ private:
 
     /** @brief Role of the logged-in account, lowercase. */
     bool        canManageMessages_ = false;
+    std::function<bool(const QVector<quint64>&)> mayPress_;
     bool        canManageItems_ = false;
 
     /** @brief Whether the channel shown allows this account to pin. */
@@ -481,6 +488,7 @@ private:
         QString signature;              ///< Everything the document was built from.
         QSize size;                     ///< Its measured size.
         int cardHeight = 0;             ///< A poll's or a form's card, as tall as it is at this width; 0 for none.
+        int reflexHeight = 0;           ///< A reflex's card and buttons under its words, as tall as they are; 0 for none.
         MessageDocument::Built built;   ///< The laid-out document.
         MessageDocument::Style style;   ///< What it was built and is painted with.
     };
@@ -973,6 +981,26 @@ private:
     /** @brief What on a card is at @p pos, in a row on screen. */
     struct CardHit { enum Kind { None, Option, Fill, Answers } kind = None; int option = -1; };
     CardHit cardHitAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
+
+    /** @brief A reflex's card and buttons, laid out: their height and the buttons, from where they start. */
+    struct ReflexGeometry {
+        int height = 0;
+        QVector<QRect> buttons;
+        QVector<bool> enabled;
+    };
+
+    /**
+     * @brief Lays out, and with @p painter paints, a reflex's card, buttons and decision under its words.
+     * @param at Where it starts; @p hover the pointer, both in the painter's coordinates.
+     */
+    ReflexGeometry layReflexPost(const QModelIndex& index, const QFont& font, int width, QPainter* painter,
+                                 const QPoint& at, const QPoint& hover) const;
+
+    /** @return Where a reflex's part starts below its words, from the content's top. */
+    int reflexTop(const CachedLayout* layout, const QModelIndex& index) const;
+
+    /** @return The button of a reflex's post at @p pos, in a row on screen; -1 for none, or one this account may not press. */
+    int reflexButtonAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
 
     /** @brief Paints a sticker message: the sticker, or where it was. */
     void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;

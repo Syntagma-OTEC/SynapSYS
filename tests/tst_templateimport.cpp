@@ -715,6 +715,48 @@ private slots:
         QVERIFY(tmpl::Plan::fromJson(less.toJson()));
     }
 
+    void reflexesTravelByReference() {
+        templates::ServerShape shape;
+        shape.name = QStringLiteral("Home");
+        RoleDef mod;
+        mod.id = 41; mod.name = "Mod"; mod.position = 1; mod.permissions = ManageMessages;
+        shape.roles = { everyoneRole(), ownerRole(), mod };
+        templates::ServerShape::Category talk;
+        talk.id = 7; talk.name = "Talk";
+        templates::ServerShape::Channel general;
+        general.id = 8; general.name = "general";
+        talk.channels = { general };
+        shape.categories = { talk };
+
+        // A role, a channel, a channel linked in words, @everyone, and a channel the template doesn't carry.
+        shape.reflexes = { QJsonObject{
+            {"name", "Report"}, {"persona", "Reports"},
+            {"trigger", QJsonObject{ {"kind", "message_action"}, {"label", "Report"}, {"roles", QJsonArray{ "1", "41" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", "8"}, {"text", "In {channel:8}, not {channel:99}."},
+                                               {"buttons", QJsonArray{ QJsonObject{ {"label", "Delete"}, {"roles", QJsonArray{ "41", "500" }},
+                                                                                    {"steps", QJsonArray()} } }} } }} } };
+        shape.values = QJsonArray{ QJsonObject{ {"key", "warnings"}, {"kind", "number"}, {"scope", "member"} } };
+
+        const QByteArray saved = templates::exportTemplate(shape);
+        QVERIFY(!saved.contains("\"41\"") && !saved.contains("{channel:8}"));
+        const auto result = templates::read(saved, { "Owner" }, "General");
+        QVERIFY(result.draft);
+        const templates::Draft& d = *result.draft;
+        QCOMPARE(d.reflexes.size(), 1);
+        QCOMPARE(d.values.size(), 1);
+
+        // Back to ids, as an import names them: role 41 is now 141, the channel 108.
+        QHash<QString, QString> roles{ { tmpl::everyoneRef(), "1" }, { d.roles[0].nativeRef, "141" } };
+        QHash<QString, QString> channels{ { d.items[1].nativeRef, "108" } };
+        const QJsonObject back = templates::remapReflex(d.reflexes[0], [&](const QString& r) { return roles.value(r); },
+                                                        [&](const QString& c) { return channels.value(c); });
+        QCOMPARE(back["trigger"].toObject()["roles"].toArray(), (QJsonArray{ "1", "141" }));
+        const QJsonObject post = back["steps"].toArray()[0].toObject();
+        QCOMPARE(post["channel"].toString(), QStringLiteral("108"));
+        QCOMPARE(post["text"].toString(), QStringLiteral("In {channel:108}, not ."));
+        QCOMPARE(post["buttons"].toArray()[0].toObject()["roles"].toArray(), (QJsonArray{ "141" }));
+    }
+
     void versionTwoKeepsSyncedAndOwnSets() {
         templates::ServerShape shape;
         shape.name = QStringLiteral("Home");

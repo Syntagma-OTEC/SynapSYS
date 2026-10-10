@@ -497,6 +497,7 @@ void UiController::openServerSettings() {
         connect(templateImporter_, &TemplateImportController::importFailed, templates, &TemplateSection::onImportFailed);
         connect(templateImporter_, &TemplateImportController::imported, templates, &TemplateSection::onImported);
         connect(templateImporter_, &TemplateImportController::forumsSettled, templates, &TemplateSection::onForumsSettled);
+        connect(templateImporter_, &TemplateImportController::reflexesImported, templates, &TemplateSection::onReflexesImported);
         connect(templates, &TemplateSection::requestExport, templateImporter_, &TemplateImportController::exportTemplate);
         connect(templateImporter_, &TemplateImportController::exported, templates, &TemplateSection::onExported);
         connect(templateImporter_, &TemplateImportController::exportFailed, templates, &TemplateSection::onExportFailed);

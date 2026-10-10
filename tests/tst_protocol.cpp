@@ -11249,6 +11249,345 @@ private slots:
 
         dropRoles(owner, { mods });
     }
+
+    // --- Phase 11e: buttons, forms, protection, moderation, the other kinds of channel ---
+
+    void buttonsAndFormsAnswerAsTheyWerePosted() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("apply-room"), &category, &key);
+        const QString deciders = makeRole(owner, QStringLiteral("Deciders"), 0);
+        QVERIFY(!room.isEmpty() && !deciders.isEmpty());
+
+        // /apply asks with a form, then posts a card only Deciders may decide; anyone may wave at it, again and again.
+        const QJsonObject apply{
+            {"name", "Applications"}, {"persona", "Applications"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "apply"}, {"description", "Apply"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{
+                QJsonObject{ {"kind", "ask_form"}, {"title", "Staff application"},
+                             {"questions", QJsonArray{ QJsonObject{ {"label", "Why?"}, {"type", "paragraph"}, {"required", true} } }} },
+                QJsonObject{ {"kind", "post"}, {"channel", room}, {"style", "card"}, {"title", "{user.name} applied"}, {"text", ""},
+                             {"pings", "none"}, {"fields", QJsonArray{ QJsonObject{ {"name", "Why"}, {"value", "{form.1}"} } }},
+                             {"buttons", QJsonArray{
+                                 QJsonObject{ {"label", "Accept"}, {"style", "primary"}, {"roles", QJsonArray{ deciders }},
+                                              {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", "Thanks, {user.name}"} },
+                                                                    QJsonObject{ {"kind", "mark"}, {"text", "Accepted by {user.name}"} } }} },
+                                 QJsonObject{ {"label", "Wave"}, {"again", true},
+                                              {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", "{user.name} waved"} } }} } }} } }} };
+        QVERIFY(!saveReflex(owner, apply).value("id").toString().isEmpty());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("applicant"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+
+        // The form comes to whoever used it; only they may answer, once.
+        quint8 status = 1;
+        useCommand(m, room, QStringLiteral("apply"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        Frame asked;
+        QVERIFY2(m.await(MAGIC_REFLEX_FORM, &asked), "the form never came");
+        const QString runId = asked.payload.value("runId").toString();
+        QCOMPARE(asked.payload.value("form").toObject().value("title").toString(), QStringLiteral("Staff application"));
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_FORM_ANSWER, MAGIC_REFLEX_FORM_ANSWER_RESPONSE,
+                           { {"runId", runId}, {"answers", QJsonArray{ QJsonObject{ {"q", 0}, {"text", "Mine now"} } }} }).value("error").toString(),
+                 QStringLiteral("NOT_FOUND"));
+        QCOMPARE(reflexAsk(m, MAGIC_REFLEX_FORM_ANSWER, MAGIC_REFLEX_FORM_ANSWER_RESPONSE, { {"runId", runId}, {"answers", QJsonArray()} })
+                     .value("error").toString(), QStringLiteral("ANSWER_REQUIRED"));
+        owner.forget();
+        reflexAsk(m, MAGIC_REFLEX_FORM_ANSWER, MAGIC_REFLEX_FORM_ANSWER_RESPONSE,
+                  { {"runId", runId}, {"answers", QJsonArray{ QJsonObject{ {"q", 0}, {"text", "I like helping"} } }} }, &status);
+        QCOMPARE(status, quint8(0));
+
+        // The card: sealed words with its buttons, kind rcard.
+        const QJsonObject post = reflexPostIn(owner, room, 5000);
+        QCOMPARE(post.value("kind").toString(), QStringLiteral("rcard"));
+        const QJsonObject words = QJsonDocument::fromJson(QByteArray::fromStdString(
+            NCCrypt(key).msgDecrypt(post.value("content").toString().toStdString()))).object();
+        QCOMPARE(words.value("title").toString(), QStringLiteral("%1 applied").arg(mName));
+        QCOMPARE(words.value("fields").toArray().first().toObject().value("value").toString(), QStringLiteral("I like helping"));
+        QCOMPARE(words.value("buttons").toArray().size(), 2);
+        const QString postId = post.value("id").toString();
+
+        // Accept is for Deciders only; Wave for anyone, though not twice in a breath.
+        const auto pressed = [&](ProtocolClient& c, int button) {
+            return reflexAsk(c, MAGIC_REFLEX_BUTTON, MAGIC_REFLEX_BUTTON_RESPONSE, { {"messageId", postId}, {"button", button} });
+        };
+        QCOMPARE(pressed(m, 0).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(!pressed(m, 1).contains("error"));
+        Frame waved;
+        QVERIFY(m.await(MAGIC_REFLEX_EPHEMERAL, &waved));
+        QCOMPARE(waved.payload.value("text").toString(), QStringLiteral("%1 waved").arg(mName));
+        QCOMPARE(pressed(m, 1).value("error").toString(), QStringLiteral("COOLDOWN"));
+
+        // The owner decides: everyone sees it decided, then the note it was marked with.
+        m.forget();
+        QVERIFY(!pressed(owner, 0).contains("error"));
+        Frame decided;
+        QVERIFY(m.await(MAGIC_REFLEX_POST_UPDATE, &decided));
+        QCOMPARE(decided.payload.value("card").toObject().value("decided").toObject().value("button").toInt(), 0);
+        QVERIFY(m.await(MAGIC_REFLEX_POST_UPDATE, &decided));
+        const QString note = decided.payload.value("card").toObject().value("decided").toObject().value("note").toString();
+        QVERIFY(QString::fromStdString(NCCrypt(key).msgDecrypt(note.toStdString())).startsWith(QStringLiteral("Accepted by ")));
+        QTest::qWait(3100);
+        QCOMPARE(pressed(m, 1).value("error").toString(), QStringLiteral("DECIDED"));
+
+        // History says so too, to anyone reading it later.
+        m.forget();
+        m.send(MAGIC_CHANNEL_HISTORY, { {"channelId", room} });
+        QVERIFY(m.await(MAGIC_CHANNEL_HISTORY, &f));
+        QJsonObject kept;
+        for (const QJsonValue& v : f.payload.value("messages").toArray())
+            if (v.toObject().value("id").toString() == postId) kept = v.toObject();
+        QCOMPARE(kept.value("card").toObject().value("decided").toObject().value("by").toString(), ownerId_);
+    }
+
+    void protectionCountsAndModerationEnds() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("guard-room"), &category, &key);
+        QVERIFY(!room.isEmpty());
+
+        // Three messages in ten seconds: they go, slow mode comes, and the channel is told why.
+        const QJsonObject flood{
+            {"name", "Flood"}, {"persona", "Guard"},
+            {"trigger", QJsonObject{ {"kind", "flood"}, {"count", 3}, {"seconds", 10}, {"scope", "channel"}, {"channels", QJsonArray{ room }} }},
+            {"steps", QJsonArray{
+                QJsonObject{ {"kind", "delete"}, {"what", "recent"}, {"target", "member"}, {"count", 10} },
+                QJsonObject{ {"kind", "slow_mode"}, {"seconds", 5}, {"channels", QJsonArray{ room }}, {"minutes", 1} },
+                QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "none"}, {"text", "{user.name}, slow down: {trigger.count}"} } }} };
+        QVERIFY(!saveReflex(owner, flood).value("id").toString().isEmpty());
+
+        // More than three mentions in one message: it goes.
+        const QJsonObject mentions{
+            {"name", "Mentions"}, {"persona", "Guard"},
+            {"trigger", QJsonObject{ {"kind", "mentions"}, {"count", 3}, {"channels", QJsonArray{ room }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "delete"}, {"what", "message"} } }} };
+        QVERIFY(!saveReflex(owner, mentions).value("id").toString().isEmpty());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("flooder"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+        const auto say = [&](const QString& words) {
+            m.forget();
+            m.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(words.toStdString()))}, {"channelId", room} });
+            Frame sent;
+            return m.await(MAGIC_CHAT_MESSAGE, &sent) ? sent.payload.value("message").toObject().value("id").toString() : QString();
+        };
+
+        const QString pinged = say(QStringLiteral("<@1> <@2> <@3> <@%1> look").arg(mId));
+        QVERIFY(!pinged.isEmpty());
+        Frame gone1;
+        QVERIFY2(m.await(MAGIC_MSG_DELETE_BROADCAST, &gone1), "four mentions stayed");
+        QCOMPARE(gone1.payload.value("messageId").toString(), pinged);
+
+        owner.forget();
+        QVERIFY(!say(QStringLiteral("one")).isEmpty());
+        QVERIFY(!say(QStringLiteral("two")).isEmpty());
+        m.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt("three"))}, {"channelId", room} });
+        int deleted = 0;
+        bool slowed = false;
+        QString told;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 6000 && (told.isEmpty() || !slowed || deleted < 3)) {
+            for (const Frame& fr : owner.collect(200)) {
+                deleted += fr.magic == MAGIC_MSG_DELETE_BROADCAST ? 1 : 0;
+                if (fr.magic == MAGIC_CHANNEL_STRUCTURE) slowed |= channelIn(fr, room).value("slowSeconds").toInt() == 5;
+                const QJsonObject msg = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && msg.contains("reflex"))
+                    told = QString::fromStdString(NCCrypt(key).msgDecrypt(msg.value("content").toString().toStdString()));
+            }
+        }
+        QCOMPARE(told, QStringLiteral("%1, slow down: 3").arg(mName));
+        QVERIFY2(deleted >= 3, qPrintable(QStringLiteral("%1 deleted").arg(deleted)));
+        QVERIFY(slowed);
+
+        // The owner, a moderator, is never counted.
+        dropReflexes(owner);
+        QVERIFY(saveReflex(owner, flood).value("id").toString().size() > 0);
+        owner.forget();
+        for (const char* words : { "a", "b", "c" })
+            owner.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(words))}, {"channelId", room} });
+        QVERIFY2(reflexWordsIn(owner, room, key, 2000).isEmpty(), "a moderator set the flood guard off");
+
+        // Slow mode back off by hand, for whoever comes next.
+        channelBatch(owner, { QJsonObject{ {"type", "set_slowmode"}, {"id", room}, {"seconds", 0} } }, &f);
+    }
+
+    void aJoinWaveLocksAndAButtonUnlocks() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("raid-room"), &category, &key);
+        QVERIFY(!room.isEmpty());
+
+        // Three joins within a minute: the room is locked, and a post asks whether to end it.
+        const QJsonObject raid{
+            {"name", "Raid"}, {"persona", "Alarm"},
+            {"trigger", QJsonObject{ {"kind", "join_wave"}, {"count", 3}, {"seconds", 60}, {"cooldown", QJsonObject{ {"per", "all"}, {"seconds", 600} }} }},
+            {"steps", QJsonArray{
+                QJsonObject{ {"kind", "lock"}, {"locked", true}, {"channels", QJsonArray{ room }}, {"minutes", 5} },
+                QJsonObject{ {"kind", "post"}, {"channel", room}, {"pings", "none"}, {"text", "{trigger.count} joined: {trigger.joined}"},
+                             {"buttons", QJsonArray{ QJsonObject{ {"label", "End it"}, {"roles", QJsonArray{ makeRole(owner, QStringLiteral("Wardens"), 0) }},
+                                 {"steps", QJsonArray{ QJsonObject{ {"kind", "lock"}, {"locked", false}, {"channels", QJsonArray{ room }} } }} } }} } }} };
+        QVERIFY(!saveReflex(owner, raid).value("id").toString().isEmpty());
+
+        // Links from accounts under a day old are answered privately.
+        const QJsonObject links{
+            {"name", "Links"}, {"persona", "Guard"},
+            {"trigger", QJsonObject{ {"kind", "new_links"}, {"seconds", 86400}, {"channels", QJsonArray{ room }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", "Not yet, {user.name}."} } }} };
+        QVERIFY(!saveReflex(owner, links).value("id").toString().isEmpty());
+
+        owner.forget();
+        QStringList names;
+        for (int i = 0; i < 3; ++i) {
+            QString n, p, id;
+            QVERIFY(registerThrowaway(QStringLiteral("wave%1").arg(i), &n, &p, &id));
+            names << n;
+        }
+        bool locked = false;
+        QString said, postId;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 6000 && (!locked || said.isEmpty())) {
+            for (const Frame& fr : owner.collect(200)) {
+                if (fr.magic == MAGIC_CHANNEL_STRUCTURE) locked |= channelIn(fr, room).contains("lock");
+                const QJsonObject msg = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && msg.contains("reflex") && msg.value("channelId").toString() == room) {
+                    postId = msg.value("id").toString();
+                    said = QJsonDocument::fromJson(QByteArray::fromStdString(
+                        NCCrypt(key).msgDecrypt(msg.value("content").toString().toStdString()))).object().value("text").toString();
+                }
+            }
+        }
+        QVERIFY(locked);
+        QVERIFY2(said.startsWith(QStringLiteral("3 joined: ")) && said.contains(names.last()), qPrintable(said));
+
+        // The owner ends it: unlocked for everyone.
+        owner.forget();
+        quint8 status = 1;
+        reflexAsk(owner, MAGIC_REFLEX_BUTTON, MAGIC_REFLEX_BUTTON_RESPONSE, { {"messageId", postId}, {"button", 0} }, &status);
+        QCOMPARE(status, quint8(0));
+        bool unlocked = false;
+        clock.restart();
+        while (clock.elapsed() < 5000 && !unlocked)
+            for (const Frame& fr : owner.collect(200))
+                if (fr.magic == MAGIC_CHANNEL_STRUCTURE && !channelIn(fr, room).isEmpty()) unlocked = !channelIn(fr, room).contains("lock");
+        QVERIFY(unlocked);
+
+        // A new account's link.
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("linker"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+        m.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt("see https://example.org/free"))}, {"channelId", room} });
+        Frame answer;
+        QVERIFY2(m.await(MAGIC_REFLEX_EPHEMERAL, &answer), "a new account's link went unanswered");
+        QCOMPARE(answer.payload.value("text").toString(), QStringLiteral("Not yet, %1.").arg(mName));
+    }
+
+    void channelKindsAndTheCalendar() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("plan-room"), &category, &key);
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "create_channel"}, {"name", "plans"}, {"client_id", "temp-cal"},
+                                                   {"category_id", category}, {"channel_type", "calendar"} } }, &f));
+        const QString calendar = f.payload.value("mappings").toObject().value("temp-cal").toString();
+        QVERIFY(!room.isEmpty() && !calendar.isEmpty());
+        owner.collect(500); owner.forget();
+
+        // Before an event starts, an hour ahead: it is posted with its title.
+        const QJsonObject soon{
+            {"name", "Countdown"}, {"persona", "Calendar"},
+            {"trigger", QJsonObject{ {"kind", "event_soon"}, {"channels", QJsonArray{ calendar }}, {"minutes", 60} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"pings", "none"}, {"text", "Soon: {event.title}"} } }} };
+        QVERIFY(!saveReflex(owner, soon).value("id").toString().isEmpty());
+
+        // /plan makes a poll, a thread and an event: the event, starting within the hour, sets the countdown off.
+        const QJsonObject plan{
+            {"name", "Plan"}, {"persona", "Planner"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "plan"}, {"description", "Plan"}, {"roles", QJsonArray{ "1" }},
+                                     {"options", QJsonArray{ QJsonObject{ {"name", "what"}, {"type", "text"}, {"required", true} } }} }},
+            {"steps", QJsonArray{
+                QJsonObject{ {"kind", "create_poll"}, {"channel", room}, {"title", "Coming to {option.what}?"},
+                             {"choices", QJsonArray{ "Yes", "No" }}, {"multiple", false}, {"closesIn", 3600} },
+                QJsonObject{ {"kind", "create_thread"}, {"channel", room}, {"title", "{option.what}"}, {"text", "Talk about it here."} },
+                QJsonObject{ {"kind", "create_event"}, {"channel", calendar}, {"title", "{option.what}"}, {"minutes", 0}, {"duration", 60} } }} };
+        QVERIFY(!saveReflex(owner, plan).value("id").toString().isEmpty());
+
+        quint8 status = 1;
+        useCommand(owner, room, QStringLiteral("plan"), QJsonObject{ {"what", "Movie night"} }, &status);
+        QCOMPARE(status, quint8(0));
+        bool poll = false, thread = false, event = false;
+        QString countdown;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 8000 && (!poll || !thread || !event || countdown.isEmpty())) {
+            for (const Frame& fr : owner.collect(200)) {
+                const QJsonObject msg = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && msg.value("kind").toString() == QLatin1String("poll")) {
+                    const QJsonObject words = QJsonDocument::fromJson(QByteArray::fromStdString(
+                        NCCrypt(key).msgDecrypt(msg.value("content").toString().toStdString()))).object();
+                    poll = words.value("question").toString() == QLatin1String("Coming to Movie night?") && msg.contains("reflex");
+                }
+                if (fr.magic == MAGIC_CHAT_MESSAGE && msg.value("channelId").toString() == room && msg.contains("reflex")
+                    && msg.value("kind").toString().isEmpty())
+                    countdown = QString::fromStdString(NCCrypt(key).msgDecrypt(msg.value("content").toString().toStdString()));
+                if (fr.magic == MAGIC_THREAD_UPDATE && fr.payload.value("op").toString() == QLatin1String("created")) thread = true;
+                if (fr.magic == MAGIC_EVENT_UPDATE && fr.payload.value("change").toString() == QLatin1String("event")) event = true;
+            }
+        }
+        QVERIFY(poll);
+        QVERIFY(thread);
+        QVERIFY(event);
+        QCOMPARE(countdown, QStringLiteral("Soon: Movie night"));
+    }
+
 };
 
 QTEST_MAIN(TestProtocol)

@@ -8,6 +8,9 @@
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/components/elements/Cards/CardDialogs.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/model/Card.h"
 #include "src/ui/components/elements/CommandForm/CommandForm.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
@@ -121,6 +124,62 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
     auto* delegate = static_cast<UiMessageDelegate*>(page->form()->listMessages->itemDelegate());
     connect(delegate, &UiMessageDelegate::privateAnswerDismissed, this, [this](const QString& id) {
         reflexes_->dismissAnswer(session_->currentChannelId(), id);
+    });
+
+    // Buttons under reflex posts: greyed where the roles they ask for aren't this account's, pressed on the server.
+    delegate->setReflexPressRule([this](const QVector<quint64>& roles) {
+        if (!session_ || session_->isOwner() || session_->can(synapsys::model::Administrator)) return true;
+        const auto held = session_->user().roles();
+        for (quint64 role : roles)
+            if (held.contains(role)) return true;
+        return false;
+    });
+    connect(delegate, &UiMessageDelegate::reflexButtonClicked, reflexes_, &ReflexController::press);
+    connect(messages_, &MessageController::reflexPostDecided, this, [this](const QString& messageId, const QJsonObject& decided) {
+        if (ui_ && ui_->getMessageModel()) ui_->getMessageModel()->setReflexDecided(messageId, decided);
+    });
+    connect(reflexes_, &ReflexController::buttonRefused, this, [this](const QString& error, int) {
+        // Pressed again too soon says nothing: the first press is on its way.
+        if (error == QLatin1String("COOLDOWN")) return;
+        const QString text = error == QLatin1String("FORBIDDEN") ? rx::text("press.forbidden")
+                           : error == QLatin1String("DECIDED")   ? rx::text("press.decided")
+                           : error == QLatin1String("NOT_FOUND") ? rx::text("press.gone")
+                                                                 : rx::useErrorText(error, QString(), 0);
+        prompts_->warn(rx::text("messageBox.pressRefused.title"), text);
+    });
+
+    // A reflex asks with a form: the app's own, answered or closed; the run waits for it.
+    connect(reflexes_, &ReflexController::formAsked, this, [this](const QString& runId, const QJsonObject& reflex, const QJsonObject& form, qint64) {
+        namespace cards = synapsys::model::cards;
+        const cards::FormText words = cards::FormText::fromJson(form);
+        cards::FormSpec spec;
+        for (const QJsonValue& v : form.value("questions").toArray()) {
+            const QJsonObject q = v.toObject();
+            cards::Question question;
+            bool known = false;
+            question.type = cards::questionTypeFrom(q.value("type").toString(), &known);
+            if (!known) return;
+            question.required = q.value("required").toBool();
+            question.choices = cards::hasChoices(question.type) ? static_cast<int>(q.value("choices").toArray().size()) : 0;
+            spec.questions.append(question);
+        }
+        if (spec.questions.isEmpty()) return;
+
+        auto* dialog = new FormFillDialog(words, spec, QJsonArray());
+        dialog->setWindowTitle(rx::text("dialog.reflexForm.title").arg(reflex.value("name").toString()));
+        QPointer<ReflexController> reflexes = reflexes_;
+        connect(dialog, &QDialog::accepted, this, [reflexes, dialog, runId] {
+            if (reflexes) reflexes->answerForm(runId, dialog->answers());
+        });
+        connect(dialog, &QDialog::rejected, this, [reflexes, runId] {
+            if (reflexes) reflexes->cancelForm(runId);
+        });
+        if (ui_ && ui_->chatPage()) synapsys::ui::Overlay::open(dialog, ui_->chatPage()->window());
+        else dialog->deleteLater();
+    });
+    connect(reflexes_, &ReflexController::formAnswered, this, [this](const QString&, const QString& error) {
+        if (!error.isEmpty() && error != QLatin1String("NOT_FOUND"))
+            prompts_->warn(rx::text("messageBox.formRefused.title"), rx::text("press.formRefused"));
     });
 
     // The REFLEXES part of the menus.

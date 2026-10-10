@@ -553,6 +553,10 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
                                                 {"state", msg.card()} });
     }
 
+    case ReflexCardRole:
+        if (msg.kind() != QLatin1String("rcard") || msg.deleted() || msg.card().isEmpty()) return QVariant();
+        return QVariant::fromValue(msg.card());
+
     case DividerRole: return isDivider(msg);
     case PinnedRole: return msg.pinned();
     case ReactionsRole: return QVariant::fromValue(msg.reactions());
@@ -928,6 +932,19 @@ bool UiMessageModel::setCard(const QString& messageId, const QJsonObject& state)
     m_messages[row].setCard(next);
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {CardRole});
+    return true;
+}
+
+bool UiMessageModel::setReflexDecided(const QString& messageId, const QJsonObject& decided) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || m_messages[row].kind() != QLatin1String("rcard") || decided.isEmpty()) return false;
+    QJsonObject card = m_messages[row].card();
+    if (card.value("decided").toObject() == decided) return true;
+
+    card["decided"] = decided;
+    m_messages[row].setCard(card);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ReflexCardRole});
     return true;
 }
 

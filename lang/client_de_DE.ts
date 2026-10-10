@@ -2833,6 +2833,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>button.dismiss</source>
             <translation>Ausblenden</translation>
         </message>
+        <message>
+            <source>label.onlyRoles</source>
+            <translation>Nur %1</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -4841,6 +4845,30 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.reflexReason.ROLE_GONE</source>
             <translation>Eine Rolle, die er nutzt, wurde gelöscht</translation>
+        </message>
+        <message>
+            <source>audit.reflex.press</source>
+            <translation>%1 hat „%2“ an einem Beitrag des Reflexes %3 gedrückt</translation>
+        </message>
+        <message>
+            <source>audit.reflex.restore</source>
+            <translation>%1 hat eine frühere Version des Reflexes %2 wiederhergestellt</translation>
+        </message>
+        <message>
+            <source>audit.reflex.value_create</source>
+            <translation>%1 hat den gespeicherten Wert %2 angelegt</translation>
+        </message>
+        <message>
+            <source>audit.reflex.value_update</source>
+            <translation>%1 hat den gespeicherten Wert %2 geändert</translation>
+        </message>
+        <message>
+            <source>audit.reflex.value_delete</source>
+            <translation>%1 hat den gespeicherten Wert %2 gelöscht</translation>
+        </message>
+        <message>
+            <source>audit.reflex.value_set</source>
+            <translation>%1 hat einen Eintrag des gespeicherten Werts %2 von Hand geändert</translation>
         </message>
     </context>
     <context>
@@ -8469,6 +8497,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>button.templateDividers</source>
             <translation>Die %1 als Trenner gezeichneten Rollen in Trenner umwandeln</translation>
         </message>
+        <message>
+            <source>label.templateForumsReflexes</source>
+            <translation>Foren und Reflexe</translation>
+        </message>
+        <message>
+            <source>label.templateReflexesSaved</source>
+            <translation>%1 Reflexe sind mitgekommen, ausgeschaltet: Sieh dir jeden unter Reflexe an und schalte ihn dann ein.</translation>
+        </message>
+        <message>
+            <source>label.templateReflexesFailed</source>
+            <translation>%1 Reflexe konnten hier nicht gespeichert werden.</translation>
+        </message>
     </context>
     <context>
         <name>TemplateImportController</name>
@@ -11841,6 +11881,986 @@ Die besten 5:
         <message>
             <source>state.stopped</source>
             <translation>Angehalten</translation>
+        </message>
+        <message>
+            <source>trigger.flood</source>
+            <translation>Jemand schickt schnell viele Nachrichten</translation>
+        </message>
+        <message>
+            <source>trigger.mentions</source>
+            <translation>Eine Nachricht erwähnt viele</translation>
+        </message>
+        <message>
+            <source>trigger.newLinks</source>
+            <translation>Ein neues Konto postet einen Link</translation>
+        </message>
+        <message>
+            <source>trigger.joinWave</source>
+            <translation>Viele Mitglieder treten auf einmal bei</translation>
+        </message>
+        <message>
+            <source>trigger.eventSoon</source>
+            <translation>Ein Kalendertermin beginnt bald</translation>
+        </message>
+        <message>
+            <source>protect.moreThan</source>
+            <translation>mehr als</translation>
+        </message>
+        <message>
+            <source>protect.messagesWithin</source>
+            <translation>Nachrichten innerhalb von</translation>
+        </message>
+        <message>
+            <source>protect.mentionsInOne</source>
+            <translation>Erwähnungen in einer Nachricht</translation>
+        </message>
+        <message>
+            <source>protect.joinWithin</source>
+            <translation>Mitglieder treten bei innerhalb von</translation>
+        </message>
+        <message>
+            <source>protect.linkFrom</source>
+            <translation>ein Link von einem Konto jünger als</translation>
+        </message>
+        <message>
+            <source>unit.seconds</source>
+            <translation>Sekunden</translation>
+        </message>
+        <message>
+            <source>label.howMany</source>
+            <translation>Wie viele</translation>
+        </message>
+        <message>
+            <source>scope.oneChannel</source>
+            <translation>in einem Kanal</translation>
+        </message>
+        <message>
+            <source>scope.allChannels</source>
+            <translation>über alle Kanäle</translation>
+        </message>
+        <message>
+            <source>label.beforeItStarts</source>
+            <translation>bevor ein Termin beginnt</translation>
+        </message>
+        <message>
+            <source>label.inCalendars</source>
+            <translation>In</translation>
+        </message>
+        <message>
+            <source>label.everyCalendar</source>
+            <translation>Jedem Kalender</translation>
+        </message>
+        <message>
+            <source>label.everyChatChannel</source>
+            <translation>jedem Chat-Kanal</translation>
+        </message>
+        <message>
+            <source>label.nobodyElse</source>
+            <translation>niemanden sonst</translation>
+        </message>
+        <message>
+            <source>label.kindChipProtection</source>
+            <translation>Schutz</translation>
+        </message>
+        <message>
+            <source>subject.presser</source>
+            <translation>Wer gedrückt hat</translation>
+        </message>
+        <message>
+            <source>look.style</source>
+            <translation>Aussehen</translation>
+        </message>
+        <message>
+            <source>look.plain</source>
+            <translation>Einfach</translation>
+        </message>
+        <message>
+            <source>look.card</source>
+            <translation>Karte</translation>
+        </message>
+        <message>
+            <source>look.title</source>
+            <translation>Titel</translation>
+        </message>
+        <message>
+            <source>look.fields</source>
+            <translation>Felder</translation>
+        </message>
+        <message>
+            <source>look.colour</source>
+            <translation>Farbe</translation>
+        </message>
+        <message>
+            <source>look.progress</source>
+            <translation>Balken</translation>
+        </message>
+        <message>
+            <source>look.noProgress</source>
+            <translation>keiner</translation>
+        </message>
+        <message>
+            <source>look.outOf</source>
+            <translation>von</translation>
+        </message>
+        <message>
+            <source>look.footer</source>
+            <translation>Fußzeile</translation>
+        </message>
+        <message>
+            <source>look.button</source>
+            <translation>Knopf</translation>
+        </message>
+        <message>
+            <source>look.newButton</source>
+            <translation>Drück mich</translation>
+        </message>
+        <message>
+            <source>look.pressedBy</source>
+            <translation>nur</translation>
+        </message>
+        <message>
+            <source>look.anyone</source>
+            <translation>jeder, der ihn sieht</translation>
+        </message>
+        <message>
+            <source>look.again</source>
+            <translation>kann erneut gedrückt werden</translation>
+        </message>
+        <message>
+            <source>button.addField</source>
+            <translation>+ Feld hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.addButton</source>
+            <translation>+ Knopf hinzufügen · bis zu fünf</translation>
+        </message>
+        <message>
+            <source>placeholder.fieldName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.fieldValue</source>
+            <translation>Wert</translation>
+        </message>
+        <message>
+            <source>tooltip.removeField</source>
+            <translation>Dieses Feld entfernen</translation>
+        </message>
+        <message>
+            <source>tooltip.removeButton</source>
+            <translation>Diesen Knopf entfernen</translation>
+        </message>
+        <message>
+            <source>colour.accent</source>
+            <translation>Akzent</translation>
+        </message>
+        <message>
+            <source>colour.teal</source>
+            <translation>Petrol</translation>
+        </message>
+        <message>
+            <source>colour.amber</source>
+            <translation>Bernstein</translation>
+        </message>
+        <message>
+            <source>colour.red</source>
+            <translation>Rot</translation>
+        </message>
+        <message>
+            <source>colour.green</source>
+            <translation>Grün</translation>
+        </message>
+        <message>
+            <source>colour.blue</source>
+            <translation>Blau</translation>
+        </message>
+        <message>
+            <source>colour.purple</source>
+            <translation>Lila</translation>
+        </message>
+        <message>
+            <source>colour.grey</source>
+            <translation>Grau</translation>
+        </message>
+        <message>
+            <source>buttonStyle.primary</source>
+            <translation>Haupt</translation>
+        </message>
+        <message>
+            <source>buttonStyle.secondary</source>
+            <translation>Einfach</translation>
+        </message>
+        <message>
+            <source>buttonStyle.danger</source>
+            <translation>Warnung</translation>
+        </message>
+        <message>
+            <source>menu.stepMark</source>
+            <translation>Entscheidung vermerken</translation>
+        </message>
+        <message>
+            <source>menu.stepAskForm</source>
+            <translation>Mit einem Formular fragen</translation>
+        </message>
+        <message>
+            <source>menu.stepSlowMode</source>
+            <translation>Langsamer Modus</translation>
+        </message>
+        <message>
+            <source>menu.stepLock</source>
+            <translation>Kanal sperren oder entsperren</translation>
+        </message>
+        <message>
+            <source>menu.stepPauseInvites</source>
+            <translation>Einladungen pausieren oder fortsetzen</translation>
+        </message>
+        <message>
+            <source>menu.stepDeleteMessage</source>
+            <translation>Die Nachricht löschen</translation>
+        </message>
+        <message>
+            <source>menu.stepDeleteRecent</source>
+            <translation>Die letzten Nachrichten von jemandem löschen</translation>
+        </message>
+        <message>
+            <source>menu.stepCreateThread</source>
+            <translation>Thread starten</translation>
+        </message>
+        <message>
+            <source>menu.stepCreatePoll</source>
+            <translation>Umfrage starten</translation>
+        </message>
+        <message>
+            <source>menu.stepCreateEvent</source>
+            <translation>Kalendertermin hinzufügen</translation>
+        </message>
+        <message>
+            <source>menu.stepCreateListItem</source>
+            <translation>Listeneintrag hinzufügen</translation>
+        </message>
+        <message>
+            <source>menu.stepCreateForumPost</source>
+            <translation>Im Forum posten</translation>
+        </message>
+        <message>
+            <source>step.mark</source>
+            <translation>Beitrag als entschieden vermerken:</translation>
+        </message>
+        <message>
+            <source>step.askForm</source>
+            <translation>Mit einem Formular fragen</translation>
+        </message>
+        <message>
+            <source>placeholder.formTitle</source>
+            <translation>Titel des Formulars</translation>
+        </message>
+        <message>
+            <source>button.editQuestions</source>
+            <translation>Fragen (%1)…</translation>
+        </message>
+        <message>
+            <source>step.slowMode</source>
+            <translation>Langsamer Modus</translation>
+        </message>
+        <message>
+            <source>slow.off</source>
+            <translation>aus</translation>
+        </message>
+        <message>
+            <source>step.in</source>
+            <translation>in</translation>
+        </message>
+        <message>
+            <source>step.lock</source>
+            <translation>Sperre</translation>
+        </message>
+        <message>
+            <source>step.unlock</source>
+            <translation>Entsperre</translation>
+        </message>
+        <message>
+            <source>step.stillOpenTo</source>
+            <translation>· weiter offen für</translation>
+        </message>
+        <message>
+            <source>step.resumeInvites</source>
+            <translation>Einladungen fortsetzen</translation>
+        </message>
+        <message>
+            <source>step.pauseInvitesFor</source>
+            <translation>Einladungen für %1 pausieren</translation>
+        </message>
+        <message>
+            <source>step.deleteMessage</source>
+            <translation>Die Nachricht löschen</translation>
+        </message>
+        <message>
+            <source>step.deleteLast</source>
+            <translation>Lösche die letzten</translation>
+        </message>
+        <message>
+            <source>step.messagesBy</source>
+            <translation>Nachrichten von</translation>
+        </message>
+        <message>
+            <source>step.whereItHappened</source>
+            <translation>dort, wo es passiert ist</translation>
+        </message>
+        <message>
+            <source>step.startThread</source>
+            <translation>Starte einen Thread</translation>
+        </message>
+        <message>
+            <source>step.onTheMessage</source>
+            <translation>an der Nachricht</translation>
+        </message>
+        <message>
+            <source>look.threadName</source>
+            <translation>Sein Name</translation>
+        </message>
+        <message>
+            <source>look.firstMessage</source>
+            <translation>Seine erste Nachricht (optional)</translation>
+        </message>
+        <message>
+            <source>step.startPoll</source>
+            <translation>Starte eine Umfrage in</translation>
+        </message>
+        <message>
+            <source>look.question</source>
+            <translation>Die Frage</translation>
+        </message>
+        <message>
+            <source>placeholder.pollOption</source>
+            <translation>Option %1</translation>
+        </message>
+        <message>
+            <source>look.multiple</source>
+            <translation>Mehrere wählbar</translation>
+        </message>
+        <message>
+            <source>look.closes</source>
+            <translation>Endet</translation>
+        </message>
+        <message>
+            <source>look.never</source>
+            <translation>nie</translation>
+        </message>
+        <message>
+            <source>step.addEvent</source>
+            <translation>Füge einen Termin hinzu zu</translation>
+        </message>
+        <message>
+            <source>step.starting</source>
+            <translation>beginnend</translation>
+        </message>
+        <message>
+            <source>step.lasting</source>
+            <translation>Dauer</translation>
+        </message>
+        <message>
+            <source>look.rightAway</source>
+            <translation>sofort</translation>
+        </message>
+        <message>
+            <source>look.inTime</source>
+            <translation>in %1</translation>
+        </message>
+        <message>
+            <source>look.eventTitle</source>
+            <translation>Sein Titel</translation>
+        </message>
+        <message>
+            <source>step.addListItem</source>
+            <translation>Füge einen Eintrag hinzu zu</translation>
+        </message>
+        <message>
+            <source>step.postInForum</source>
+            <translation>Poste im Forum</translation>
+        </message>
+        <message>
+            <source>look.itemTitle</source>
+            <translation>Sein Titel</translation>
+        </message>
+        <message>
+            <source>step.unknown</source>
+            <translation>Ein Schritt, den diese Version nicht kennt: %1</translation>
+        </message>
+        <message>
+            <source>values.event</source>
+            <translation>DER TERMIN</translation>
+        </message>
+        <message>
+            <source>values.form</source>
+            <translation>DIE ANTWORTEN DES FORMULARS</translation>
+        </message>
+        <message>
+            <source>values.presser</source>
+            <translation>WER GEDRÜCKT HAT</translation>
+        </message>
+        <message>
+            <source>value.triggerCount</source>
+            <translation>Wie viele</translation>
+        </message>
+        <message>
+            <source>value.joined</source>
+            <translation>Wer beigetreten ist</translation>
+        </message>
+        <message>
+            <source>value.eventTitle</source>
+            <translation>Termin · Titel</translation>
+        </message>
+        <message>
+            <source>value.eventStart</source>
+            <translation>Termin · Beginn</translation>
+        </message>
+        <message>
+            <source>value.eventGoing</source>
+            <translation>Termin · Zusagen</translation>
+        </message>
+        <message>
+            <source>value.formAnswers</source>
+            <translation>Formular · Antworten</translation>
+        </message>
+        <message>
+            <source>value.formAnswer</source>
+            <translation>Formular · Antwort %1</translation>
+        </message>
+        <message>
+            <source>example.joined</source>
+            <translation>die Namen</translation>
+        </message>
+        <message>
+            <source>example.eventTitle</source>
+            <translation>Filmabend</translation>
+        </message>
+        <message>
+            <source>example.eventStart</source>
+            <translation>2026-10-11 20:00 UTC</translation>
+        </message>
+        <message>
+            <source>example.formAnswers</source>
+            <translation>je eine Zeile</translation>
+        </message>
+        <message>
+            <source>example.formAnswer</source>
+            <translation>was geschrieben wurde</translation>
+        </message>
+        <message>
+            <source>summary.whenFlood</source>
+            <translation>Wenn jemand %1 Nachrichten in %2 s schickt</translation>
+        </message>
+        <message>
+            <source>summary.whenMentions</source>
+            <translation>Wenn eine Nachricht mehr als %1 erwähnt</translation>
+        </message>
+        <message>
+            <source>summary.whenNewLinks</source>
+            <translation>Wenn ein Konto jünger als %1 einen Link postet</translation>
+        </message>
+        <message>
+            <source>summary.whenJoinWave</source>
+            <translation>Wenn %1 Mitglieder in %2 s beitreten</translation>
+        </message>
+        <message>
+            <source>summary.whenEventSoon</source>
+            <translation>%1 vor einem Kalendertermin</translation>
+        </message>
+        <message>
+            <source>summary.postButtons</source>
+            <translation>in %1 posten, mit %2 Knöpfen</translation>
+        </message>
+        <message>
+            <source>summary.askForm</source>
+            <translation>mit einem Formular fragen</translation>
+        </message>
+        <message>
+            <source>summary.slowMode</source>
+            <translation>langsamer Modus %1</translation>
+        </message>
+        <message>
+            <source>summary.slowModeOff</source>
+            <translation>langsamer Modus aus</translation>
+        </message>
+        <message>
+            <source>summary.lock</source>
+            <translation>Kanäle sperren</translation>
+        </message>
+        <message>
+            <source>summary.unlock</source>
+            <translation>Kanäle entsperren</translation>
+        </message>
+        <message>
+            <source>summary.pauseInvites</source>
+            <translation>Einladungen pausieren</translation>
+        </message>
+        <message>
+            <source>summary.resumeInvites</source>
+            <translation>Einladungen fortsetzen</translation>
+        </message>
+        <message>
+            <source>summary.deleteMessage</source>
+            <translation>die Nachricht löschen</translation>
+        </message>
+        <message>
+            <source>summary.deleteRecent</source>
+            <translation>die letzten Nachrichten löschen</translation>
+        </message>
+        <message>
+            <source>summary.createThread</source>
+            <translation>Thread starten</translation>
+        </message>
+        <message>
+            <source>summary.createPoll</source>
+            <translation>Umfrage starten</translation>
+        </message>
+        <message>
+            <source>summary.createEvent</source>
+            <translation>Termin hinzufügen</translation>
+        </message>
+        <message>
+            <source>summary.createListItem</source>
+            <translation>Listeneintrag hinzufügen</translation>
+        </message>
+        <message>
+            <source>summary.createForumPost</source>
+            <translation>im Forum posten</translation>
+        </message>
+        <message>
+            <source>pretend.flood</source>
+            <translation>so schnell Nachrichten geschickt hätte</translation>
+        </message>
+        <message>
+            <source>pretend.mentions</source>
+            <translation>so viele erwähnt hätte</translation>
+        </message>
+        <message>
+            <source>pretend.new_links</source>
+            <translation>einen Link gepostet hätte</translation>
+        </message>
+        <message>
+            <source>pretend.join_wave</source>
+            <translation>mit vielen anderen beigetreten wäre</translation>
+        </message>
+        <message>
+            <source>pretend.event_soon</source>
+            <translation>ein Termin bald begänne</translation>
+        </message>
+        <message>
+            <source>placeholder.eventTitle</source>
+            <translation>Titel des Termins</translation>
+        </message>
+        <message>
+            <source>test.joinWave</source>
+            <translation>Mitglieder treten in einer Welle bei</translation>
+        </message>
+        <message>
+            <source>test.eventSoon</source>
+            <translation>Ein Termin beginnt bald</translation>
+        </message>
+        <message>
+            <source>test.postButtons</source>
+            <translation>Würde in %1 posten, mit %2 Knöpfen</translation>
+        </message>
+        <message>
+            <source>test.askForm</source>
+            <translation>Würde mit einem Formular aus %1 Fragen fragen; macht mit gespielten Antworten weiter</translation>
+        </message>
+        <message>
+            <source>test.mark</source>
+            <translation>Würde den Beitrag als entschieden vermerken</translation>
+        </message>
+        <message>
+            <source>test.slowMode</source>
+            <translation>Würde langsamen Modus %1 für %2 setzen</translation>
+        </message>
+        <message>
+            <source>test.slowModeOff</source>
+            <translation>Würde den langsamen Modus ausschalten</translation>
+        </message>
+        <message>
+            <source>test.lock</source>
+            <translation>Würde für %1 sperren</translation>
+        </message>
+        <message>
+            <source>test.unlock</source>
+            <translation>Würde entsperren</translation>
+        </message>
+        <message>
+            <source>test.pauseInvites</source>
+            <translation>Würde Einladungen für %1 pausieren</translation>
+        </message>
+        <message>
+            <source>test.resumeInvites</source>
+            <translation>Würde Einladungen fortsetzen</translation>
+        </message>
+        <message>
+            <source>test.delete</source>
+            <translation>Würde %1 Nachrichten löschen</translation>
+        </message>
+        <message>
+            <source>test.createThread</source>
+            <translation>Würde einen Thread in %1 starten</translation>
+        </message>
+        <message>
+            <source>test.createPoll</source>
+            <translation>Würde eine Umfrage in %1 starten</translation>
+        </message>
+        <message>
+            <source>test.createEvent</source>
+            <translation>Würde einen Termin zu %1 hinzufügen</translation>
+        </message>
+        <message>
+            <source>test.createListItem</source>
+            <translation>Würde einen Eintrag zu %1 hinzufügen</translation>
+        </message>
+        <message>
+            <source>test.createForumPost</source>
+            <translation>Würde im Forum %1 posten</translation>
+        </message>
+        <message>
+            <source>who.button</source>
+            <translation>%1 hat einen Knopf gedrückt</translation>
+        </message>
+        <message>
+            <source>who.flood</source>
+            <translation>%1 hat schnell Nachrichten geschickt</translation>
+        </message>
+        <message>
+            <source>who.mentions</source>
+            <translation>%1 hat viele erwähnt</translation>
+        </message>
+        <message>
+            <source>who.new_links</source>
+            <translation>%1 hat einen Link gepostet</translation>
+        </message>
+        <message>
+            <source>who.join_wave</source>
+            <translation>Viele sind auf einmal beigetreten</translation>
+        </message>
+        <message>
+            <source>who.event_soon</source>
+            <translation>Ein Termin begann bald</translation>
+        </message>
+        <message>
+            <source>reason.formUnanswered</source>
+            <translation>Das Formular wurde nicht beantwortet.</translation>
+        </message>
+        <message>
+            <source>reason.messageGone</source>
+            <translation>Die Nachricht ist weg.</translation>
+        </message>
+        <message>
+            <source>reason.tagsRequired</source>
+            <translation>%1 verlangt Tags für jeden Beitrag.</translation>
+        </message>
+        <message>
+            <source>reason.threadExists</source>
+            <translation>Diese Nachricht hat schon einen Thread.</translation>
+        </message>
+        <message>
+            <source>reason.limitReached</source>
+            <translation>Es gibt schon so viele, wie es geben kann.</translation>
+        </message>
+        <message>
+            <source>reason.forbiddenThere</source>
+            <translation>Das kann in %1 nicht erstellt werden.</translation>
+        </message>
+        <message>
+            <source>reason.serverBusy</source>
+            <translation>Der Server war beschäftigt.</translation>
+        </message>
+        <message>
+            <source>error.invalidButton</source>
+            <translation>Ein Knopf braucht eine Beschriftung, ein Beitrag hat höchstens fünf; ein Druck kann keine weiteren Knöpfe posten.</translation>
+        </message>
+        <message>
+            <source>error.invalidCard</source>
+            <translation>Eine Karte stimmt nicht: Prüfe Felder, Farbe und Balken.</translation>
+        </message>
+        <message>
+            <source>error.invalidForm</source>
+            <translation>Das Formular braucht einen Titel und mindestens eine Frage.</translation>
+        </message>
+        <message>
+            <source>error.tagsRequired</source>
+            <translation>%1 verlangt Tags für jeden Beitrag, die ein Reflex nicht wählen kann.</translation>
+        </message>
+        <message>
+            <source>messageBox.pressRefused.title</source>
+            <translation>Das hat nicht geklappt</translation>
+        </message>
+        <message>
+            <source>press.forbidden</source>
+            <translation>Nur bestimmte Rollen dürfen das drücken.</translation>
+        </message>
+        <message>
+            <source>press.decided</source>
+            <translation>Das ist schon entschieden.</translation>
+        </message>
+        <message>
+            <source>press.gone</source>
+            <translation>Dieser Beitrag kann nicht mehr gedrückt werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.formRefused.title</source>
+            <translation>Das Formular wurde nicht angenommen</translation>
+        </message>
+        <message>
+            <source>press.formRefused</source>
+            <translation>Deine Antworten passen nicht zum Formular, oder es ist geschlossen.</translation>
+        </message>
+        <message>
+            <source>dialog.reflexForm.title</source>
+            <translation>%1 fragt</translation>
+        </message>
+        <message>
+            <source>template.roleButtons</source>
+            <translation>Rollenknöpfe</translation>
+        </message>
+        <message>
+            <source>template.roleButtonsLine</source>
+            <translation>Eine Nachricht mit Knopf: Ein Druck gibt eine Rolle, ein zweiter nimmt sie wieder.</translation>
+        </message>
+        <message>
+            <source>template.roleButtonsPersona</source>
+            <translation>Rollen</translation>
+        </message>
+        <message>
+            <source>template.roleButtonsDescription</source>
+            <translation>Den Rollenknopf posten</translation>
+        </message>
+        <message>
+            <source>template.roleButtonsText</source>
+            <translation>Drück den Knopf, um die Rolle zu bekommen; drück ihn noch einmal, um sie abzugeben.</translation>
+        </message>
+        <message>
+            <source>template.roleButtonsButton</source>
+            <translation>Rolle holen</translation>
+        </message>
+        <message>
+            <source>label.aboutRoleButtons</source>
+            <translation>Wähle, wer ihn posten darf, seinen Kanal und die Rolle. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.tickets</source>
+            <translation>Tickets</translation>
+        </message>
+        <message>
+            <source>template.ticketsLine</source>
+            <translation>/ticket öffnet einen Thread für das Mitglied und das Team.</translation>
+        </message>
+        <message>
+            <source>template.ticketsPersona</source>
+            <translation>Tickets</translation>
+        </message>
+        <message>
+            <source>template.ticketsDescription</source>
+            <translation>Ein Ticket öffnen</translation>
+        </message>
+        <message>
+            <source>template.optionAbout</source>
+            <translation>worum</translation>
+        </message>
+        <message>
+            <source>template.ticketsName</source>
+            <translation>Ticket · {user.name}</translation>
+        </message>
+        <message>
+            <source>template.ticketsFirst</source>
+            <translation>{user.mention} hat ein Ticket geöffnet: {%1}</translation>
+        </message>
+        <message>
+            <source>template.ticketsReply</source>
+            <translation>Dein Ticket ist offen: Du findest es bei den Threads.</translation>
+        </message>
+        <message>
+            <source>label.aboutTickets</source>
+            <translation>Wähle den Kanal, den dein Team liest. Jeder darf /ticket nutzen. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.applications</source>
+            <translation>Bewerbungen</translation>
+        </message>
+        <message>
+            <source>template.applicationsLine</source>
+            <translation>/apply fragt mit einem Formular; das Team nimmt per Knopf an oder lehnt ab.</translation>
+        </message>
+        <message>
+            <source>template.applicationsPersona</source>
+            <translation>Bewerbungen</translation>
+        </message>
+        <message>
+            <source>template.applicationsDescription</source>
+            <translation>Für das Team bewerben</translation>
+        </message>
+        <message>
+            <source>template.applicationsForm</source>
+            <translation>Bewerbung fürs Team</translation>
+        </message>
+        <message>
+            <source>template.applicationsFormLine</source>
+            <translation>Nur das Team sieht deine Antworten.</translation>
+        </message>
+        <message>
+            <source>template.applicationsWhy</source>
+            <translation>Warum möchtest du ins Team?</translation>
+        </message>
+        <message>
+            <source>template.applicationsHours</source>
+            <translation>Stunden pro Woche, die du geben kannst</translation>
+        </message>
+        <message>
+            <source>template.applicationsZone</source>
+            <translation>Zeitzone</translation>
+        </message>
+        <message>
+            <source>template.applicationsTitle</source>
+            <translation>{user.name} hat sich beworben</translation>
+        </message>
+        <message>
+            <source>template.applicationsAccept</source>
+            <translation>Annehmen</translation>
+        </message>
+        <message>
+            <source>template.applicationsAccepted</source>
+            <translation>Angenommen von {user.name}</translation>
+        </message>
+        <message>
+            <source>template.applicationsReject</source>
+            <translation>Ablehnen</translation>
+        </message>
+        <message>
+            <source>template.applicationsRejected</source>
+            <translation>Abgelehnt von {user.name}</translation>
+        </message>
+        <message>
+            <source>template.applicationsThanks</source>
+            <translation>Danke, deine Bewerbung ist eingegangen.</translation>
+        </message>
+        <message>
+            <source>label.aboutApplications</source>
+            <translation>Wähle den Kanal, wer entscheiden darf, und die Rolle. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.raidAlarm</source>
+            <translation>Raid-Alarm</translation>
+        </message>
+        <message>
+            <source>template.raidAlarmLine</source>
+            <translation>Viele Beitritte auf einmal: langsamer Modus, Einladungen pausiert, Moderatoren informiert.</translation>
+        </message>
+        <message>
+            <source>template.raidAlarmPersona</source>
+            <translation>Raid-Alarm</translation>
+        </message>
+        <message>
+            <source>template.raidAlarmText</source>
+            <translation>{trigger.count} Mitglieder sind kurz hintereinander beigetreten: {trigger.joined}. Langsamer Modus und Einladungspause für 15 Minuten.</translation>
+        </message>
+        <message>
+            <source>template.raidAlarmEnd</source>
+            <translation>Jetzt beenden</translation>
+        </message>
+        <message>
+            <source>template.raidAlarmEnded</source>
+            <translation>Beendet von {user.name}</translation>
+        </message>
+        <message>
+            <source>label.aboutRaidAlarm</source>
+            <translation>Wähle den Kanal der Moderatoren und wer es beenden darf. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.flood</source>
+            <translation>Nachrichtenflut</translation>
+        </message>
+        <message>
+            <source>template.floodLine</source>
+            <translation>Zu viele Nachrichten zu schnell: gelöscht, Stummschaltung, Moderatoren informiert.</translation>
+        </message>
+        <message>
+            <source>template.guardPersona</source>
+            <translation>Wächter</translation>
+        </message>
+        <message>
+            <source>template.floodText</source>
+            <translation>{user.name} hat in {here} zu viele Nachrichten geschickt und ist für 2 Stunden stummgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutFlood</source>
+            <translation>Wähle den Kanal der Moderatoren. Moderatoren werden nie gezählt. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.mentions</source>
+            <translation>Massenerwähnungen</translation>
+        </message>
+        <message>
+            <source>template.mentionsLine</source>
+            <translation>Eine Nachricht mit mehr als fünf Erwähnungen wird gelöscht, mit kurzer Stummschaltung.</translation>
+        </message>
+        <message>
+            <source>template.mentionsReply</source>
+            <translation>Zu viele Erwähnungen in einer Nachricht. Du bist für 10 Minuten stummgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutMentions</source>
+            <translation>Moderatoren werden nie gezählt. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.newLinks</source>
+            <translation>Links von neuen Konten</translation>
+        </message>
+        <message>
+            <source>template.newLinksLine</source>
+            <translation>Ein Link von einem Konto, das jünger als ein Tag ist, wird gelöscht; Moderatoren werden informiert.</translation>
+        </message>
+        <message>
+            <source>template.newLinksReply</source>
+            <translation>Neue Konten können noch keine Links posten.</translation>
+        </message>
+        <message>
+            <source>template.newLinksText</source>
+            <translation>{user.name} hat in {here} einen Link gepostet: {message.text}</translation>
+        </message>
+        <message>
+            <source>label.aboutNewLinks</source>
+            <translation>Wähle den Kanal der Moderatoren. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.countdown</source>
+            <translation>Termin-Countdown</translation>
+        </message>
+        <message>
+            <source>template.countdownLine</source>
+            <translation>Eine Stunde vor einem Kalendertermin ein Beitrag mit allen, die zugesagt haben.</translation>
+        </message>
+        <message>
+            <source>template.countdownPersona</source>
+            <translation>Kalender</translation>
+        </message>
+        <message>
+            <source>template.countdownText</source>
+            <translation>{event.title} beginnt um {event.start}. Dabei: {event.going}</translation>
+        </message>
+        <message>
+            <source>label.aboutCountdown</source>
+            <translation>Wähle den Kanal, in dem er postet. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.reportDelete</source>
+            <translation>Nachricht löschen</translation>
+        </message>
+        <message>
+            <source>template.reportDeleted</source>
+            <translation>Gelöscht von {user.name}</translation>
+        </message>
+        <message>
+            <source>template.reportDismiss</source>
+            <translation>Verwerfen</translation>
+        </message>
+        <message>
+            <source>template.reportDismissed</source>
+            <translation>Verworfen von {user.name}</translation>
         </message>
     </context>
     <context>

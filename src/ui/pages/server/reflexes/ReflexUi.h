@@ -63,7 +63,8 @@ namespace synapsys::ui::reflexes {
 
     /** @brief The glyphs these pages draw. */
     enum class Glyph { Join, Leave, Role, Message, Bolt, Pause, Plus, Back, More, Command, Reply, Branch, Flag, Person, Close,
-                       Clock, Smile, Database, Mute, Play, Check, Skip };
+                       Clock, Smile, Database, Mute, Play, Check, Skip, Lock, Trash, Calendar, List, Form, Shield, Button,
+                       Thread };
 
     /**
      * @brief A glyph, stroked in one colour on a transparent square.
@@ -103,7 +104,12 @@ namespace synapsys::ui::reflexes {
      */
     class CardButton : public QPushButton {
     public:
-        using QPushButton::QPushButton;
+        /** @brief As wide as there is room for, down to what its words need; as tall as they then are. */
+        explicit CardButton(QWidget* parent = nullptr) : QPushButton(parent) {
+            QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+            policy.setHeightForWidth(true);
+            setSizePolicy(policy);
+        }
 
         QSize sizeHint() const override { return layout() ? layout()->totalSizeHint() : QPushButton::sizeHint(); }
         QSize minimumSizeHint() const override { return layout() ? layout()->totalMinimumSize() : QPushButton::minimumSizeHint(); }
@@ -121,22 +127,31 @@ namespace synapsys::ui::reflexes {
     };
 
     /** @return Whether a trigger has a member a run is about: all but a schedule. */
-    inline bool hasMember(const QString& triggerKind) { return triggerKind != QLatin1String("schedule"); }
+    /** @return Whether a member's message sets it off, as protection counts them: a flood, mentions, a link. */
+    inline bool countsMessages(const QString& triggerKind) {
+        return triggerKind == QLatin1String("flood") || triggerKind == QLatin1String("mentions") || triggerKind == QLatin1String("new_links");
+    }
+
+    inline bool hasMember(const QString& triggerKind) {
+        return triggerKind != QLatin1String("schedule") && triggerKind != QLatin1String("join_wave") && triggerKind != QLatin1String("event_soon");
+    }
 
     /** @return Whether someone did what set it off, who can be answered. */
     inline bool hasUser(const QString& triggerKind) {
-        return isUsed(triggerKind) || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction");
+        return isUsed(triggerKind) || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction")
+            || countsMessages(triggerKind);
     }
 
     /** @return Whether it happened in a channel. */
     inline bool hasPlace(const QString& triggerKind) {
         return triggerKind == QLatin1String("command") || triggerKind == QLatin1String("message_action")
-            || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction");
+            || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction") || countsMessages(triggerKind);
     }
 
     /** @return Whether a message is what it is about. */
     inline bool hasMessage(const QString& triggerKind) {
-        return triggerKind == QLatin1String("message_action") || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction");
+        return triggerKind == QLatin1String("message_action") || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction")
+            || countsMessages(triggerKind);
     }
 
     /** @brief Names things by id, for sentences about a reflex. */
@@ -172,8 +187,13 @@ namespace synapsys::ui::reflexes {
     };
 
     /** @return The values a reflex set off by @p triggerKind, with these options, can use, by group heading. */
+    /**
+     * @param formQuestions The questions of the forms its steps ask with, the most; -1 for none.
+     * @param presser Whether its buttons' steps use these values: whoever pressed is then the user.
+     */
     QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options = {},
-                                                            const QVector<SavedValueInfo>& saved = {});
+                                                            const QVector<SavedValueInfo>& saved = {}, int formQuestions = -1,
+                                                            bool presser = false);
 
     /** @return A value's chip label, its format after it; a channel by its name. */
     QString valueLabel(const QString& key, const Names& names);

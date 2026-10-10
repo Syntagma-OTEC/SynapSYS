@@ -83,6 +83,17 @@ namespace synapsys::controller {
         /** @brief Dismisses one. */
         void dismissAnswer(quint64 channelId, const QString& localId);
 
+        // --- Buttons under reflex posts, and forms they ask with: for anyone ---
+
+        /** @brief Presses a post's button; buttonRefused() answers a refusal, the post's update everything else. */
+        void press(const QString& messageId, int button);
+
+        /** @brief Answers a form a reflex asked with, the text answers plain; formAnswered() answers. */
+        void answerForm(const QString& runId, const QJsonArray& answers);
+
+        /** @brief Closes a form unanswered: its run ends. */
+        void cancelForm(const QString& runId);
+
         // --- Test runs, history, schedules, versions and saved values: for managers ---
 
         /** @brief Runs a definition dry; testDone() or testFailed() answers. */
@@ -163,6 +174,15 @@ namespace synapsys::controller {
 
         /** @brief A saved value was made, changed, deleted or set by hand: @p error empty when it was. */
         void valueAnswered(const QString& what, const QString& error, const QJsonObject& details);
+
+        /** @brief A press was refused: @p retryAfterSeconds for a press too soon. */
+        void buttonRefused(const QString& error, int retryAfterSeconds);
+
+        /** @brief A reflex asks the user something: {title, description, questions}, answered by @p until (ms). */
+        void formAsked(const QString& runId, const QJsonObject& reflex, const QJsonObject& form, qint64 until);
+
+        /** @brief A form's answers or its closing were answered: @p error empty when taken. */
+        void formAnswered(const QString& runId, const QString& error);
 
     private:
         void handleFrame(quint32 magic, const QJsonObject& obj);

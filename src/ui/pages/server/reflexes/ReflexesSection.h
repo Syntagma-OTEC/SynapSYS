@@ -9,6 +9,8 @@
  */
 #pragma once
 
+#include "src/model/ChannelType.h"
+
 #include "ReflexPages.h"
 #include "ReflexUi.h"
 
@@ -76,6 +78,9 @@ private:
      * @param chat Only those with a composer, where a command can be used; else those shown as their messages.
      */
     QVector<QPair<QString, quint64>> textChannels(bool chat = false) const;
+
+    /** @return The channels of one kind the user sees: calendars, lists, forums. */
+    QVector<QPair<QString, quint64>> channelsOf(synapsys::model::ChannelType type) const;
 
     /** @brief Names for sentences about reflexes. */
     synapsys::ui::reflexes::Names names() const;

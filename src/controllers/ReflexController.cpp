@@ -158,6 +158,18 @@ void ReflexController::setValue(const QString& id, const QString& user, const QJ
     send(MAGIC_REFLEX_VALUE_SET, body);
 }
 
+void ReflexController::press(const QString& messageId, int button) {
+    send(MAGIC_REFLEX_BUTTON, QJsonObject{ {"messageId", messageId}, {"button", button} });
+}
+
+void ReflexController::answerForm(const QString& runId, const QJsonArray& answers) {
+    send(MAGIC_REFLEX_FORM_ANSWER, QJsonObject{ {"runId", runId}, {"answers", answers} });
+}
+
+void ReflexController::cancelForm(const QString& runId) {
+    send(MAGIC_REFLEX_FORM_CANCEL, QJsonObject{ {"runId", runId} });
+}
+
 void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
     const bool ok = obj.value("status").toString() == QLatin1String("success");
     switch (magic) {
@@ -276,6 +288,21 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
         case MAGIC_REFLEX_VALUE_SET_RESPONSE:
             emit valueAnswered(QStringLiteral("set"), ok ? QString() : obj.value("error").toString(), obj);
+            break;
+
+        case MAGIC_REFLEX_BUTTON_RESPONSE:
+            if (!ok) emit buttonRefused(obj.value("error").toString(), obj.value("retryAfterSeconds").toInt());
+            break;
+
+        case MAGIC_REFLEX_FORM:
+            if (obj.value("form").isObject())
+                emit formAsked(obj.value("runId").toString(), obj.value("reflex").toObject(), obj.value("form").toObject(),
+                               static_cast<qint64>(obj.value("until").toDouble()));
+            break;
+
+        case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
+        case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
+            emit formAnswered(obj.value("runId").toString(), ok ? QString() : obj.value("error").toString());
             break;
 
         case MAGIC_REFLEX_EPHEMERAL: {

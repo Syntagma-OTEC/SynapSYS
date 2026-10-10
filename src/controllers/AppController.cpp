@@ -486,6 +486,7 @@ void AppController::connectSignals() {
     // The reflexes: their section's requests, and word when one pauses itself, wherever the user is.
     reflexController_ = new ReflexController(messageController, socketManager, session_, this);
     uiController->setReflexController(reflexController_);
+    templateImportController_->setReflexController(reflexController_);
     connect(reflexController_, &ReflexController::pausedItself, this,
             [this](const QString&, const QString& name, const QString&, const QJsonObject&) {
         uiController->chatPage()->noticeBar()->showNotice(

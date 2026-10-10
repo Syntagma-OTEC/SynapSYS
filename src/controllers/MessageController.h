@@ -181,6 +181,9 @@ namespace synapsys::controller {
          */
         Message decryptForDisplay(const Message& msg) const;
 
+        /** @return A note a reflex sealed with the channel's key, in words; empty when it can't be opened. */
+        QString openNote(const QString& channelId, const QString& sealed) const;
+
         /**
          * @brief Fetches pictures by hash that are not held yet, as avatars are.
          * @param hashes Content hashes, as the server names them.
@@ -331,6 +334,9 @@ namespace synapsys::controller {
 
         /** @brief How a card stands now: with this account's own vote or answer after it gave one, without in a broadcast. */
         void cardChanged(const QString& channelId, const QString& messageId, const QJsonObject& state);
+
+        /** @brief A reflex's post was decided: {by, button, at, note}, the note in words. */
+        void reflexPostDecided(const QString& messageId, const QJsonObject& decided);
 
         /** @brief A vote, an answer, a close or a read was refused; @p error says why, translated. */
         void cardRefused(const QString& messageId, const QString& error);

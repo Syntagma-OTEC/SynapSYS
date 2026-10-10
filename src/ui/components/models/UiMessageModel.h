@@ -82,7 +82,8 @@ public:
         ShownNameRole,                      ///< What the sender is shown as: their display name, or their username without one.
         ReflexRole,                         ///< The reflex that posted it; empty for anything a person wrote.
         InvocationRole,                     ///< For a reflex's answer, who used what: a QVariantMap {name, used, args}; empty for none.
-        PrivateRole                         ///< Whether only this user sees it: a reflex's answer the server never kept.
+        PrivateRole,                        ///< Whether only this user sees it: a reflex's answer the server never kept.
+        ReflexCardRole                      ///< A reflex's post with more than words: {style, title, fields, footer, color, progress, buttons, decided}; invalid otherwise.
     };
 
     /**
@@ -434,6 +435,14 @@ public:
      * @return Whether the card is in the model.
      */
     bool setCard(const QString& messageId, const QJsonObject& state);
+
+    /**
+     * @brief A reflex's post decided: its buttons go, who decided and how shows in their place.
+     * @param messageId The post.
+     * @param decided {by, button, at, note}, the note already in words.
+     * @return Whether it was there to change.
+     */
+    bool setReflexDecided(const QString& messageId, const QJsonObject& decided);
 
     /**
      * @brief Gives a forum post its state as it stands now: its tags, replies, solution.

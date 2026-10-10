@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QJsonObject>
 #include <QSet>
 
@@ -372,6 +373,7 @@ namespace {
                 channel.type = ch.type;
                 channel.firstType = ch.type;
                 channel.category = categoryIndex;
+                channel.nativeRef = ch.ref;
 
                 // Version 1: a channel saying nothing followed its category; one saying
                 // something had it laid on the category's, which now makes a set of its own.
@@ -404,6 +406,17 @@ namespace {
         }
 
         freeCategoryNames(d.items, takenCategoryNames);
+
+        // Its reflexes and the saved values they use, as they are: the server reads each one whole when it is saved.
+        for (const QJsonValue& v : top["reflexes"].toArray()) {
+            if (d.reflexes.size() >= kMaxTemplateReflexes) break;
+            if (v.isObject()) d.reflexes.append(v.toObject());
+        }
+        for (const QJsonValue& v : top["values"].toArray()) {
+            if (d.values.size() >= kMaxTemplateValues) break;
+            if (v.isObject()) d.values.append(v);
+        }
+
         error = ReadError::None;
         return d;
     }
@@ -914,6 +927,51 @@ bool everyoneCreates(const tmpl::Plan& plan, const QString& ref, quint64 current
 
 // --- Saving -----------------------------------------------------------------------
 
+QJsonObject remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
+                        const std::function<QString(const QString&)>& channel) {
+    // Channel links in its words: {channel:<id or reference>}, gone when the channel does not come along.
+    static const QRegularExpression link(QStringLiteral("\\{channel:([A-Za-z0-9]{1,24})\\}"));
+    const auto words = [&](const QString& text) {
+        QString out;
+        int last = 0;
+        for (auto it = link.globalMatch(text); it.hasNext();) {
+            const auto m = it.next();
+            const QString to = channel(m.captured(1));
+            out += text.mid(last, m.capturedStart() - last) + (to.isEmpty() ? QString() : QStringLiteral("{channel:%1}").arg(to));
+            last = m.capturedEnd();
+        }
+        return out + text.mid(last);
+    };
+    const auto list = [](const QJsonValue& v, const std::function<QString(const QString&)>& map) {
+        QJsonArray out;
+        for (const QJsonValue& id : v.toArray())
+            if (const QString to = map(id.toString()); !to.isEmpty()) out.append(to);
+        return out;
+    };
+
+    // Everything the definition holds, at any depth: "role" and "roles", "channel" and "channels", and every text.
+    std::function<QJsonValue(const QJsonValue&)> walk = [&](const QJsonValue& v) -> QJsonValue {
+        if (v.isString()) return words(v.toString());
+        if (v.isArray()) {
+            QJsonArray out;
+            for (const QJsonValue& e : v.toArray()) out.append(walk(e));
+            return out;
+        }
+        if (!v.isObject()) return v;
+        QJsonObject out;
+        const QJsonObject o = v.toObject();
+        for (auto it = o.begin(); it != o.end(); ++it) {
+            if (it.key() == QLatin1String("role") && it->isString()) out[it.key()] = role(it->toString());
+            else if (it.key() == QLatin1String("roles") && it->isArray()) out[it.key()] = list(*it, role);
+            else if (it.key() == QLatin1String("channel") && it->isString()) out[it.key()] = channel(it->toString());
+            else if (it.key() == QLatin1String("channels") && it->isArray()) out[it.key()] = list(*it, channel);
+            else out[it.key()] = walk(*it);
+        }
+        return out;
+    };
+    return walk(definition).toObject();
+}
+
 QByteArray exportTemplate(const ServerShape& shape) {
     tmpl::Plan plan;
     plan.name = shape.name.left(tmpl::kMaxNameChars);
@@ -951,6 +1009,7 @@ QByteArray exportTemplate(const ServerShape& shape) {
     };
 
     QJsonObject forums;
+    QHash<QString, QString> refOfChannel;   // a channel's id → its reference, for the reflexes
     int n = 0;
     for (const ServerShape::Category& c : shape.categories) {
         const QString categoryRef = QLatin1Char('k') + QString::number(n++);
@@ -962,13 +1021,28 @@ QByteArray exportTemplate(const ServerShape& shape) {
             // Following its category it lists nothing; otherwise exactly its own set.
             const QVector<tmpl::PlanOverwrite> own = ch.synced ? QVector<tmpl::PlanOverwrite>() : byRef(ch.overwrites);
             plan.channels.append({ channelRef, categoryRef, ch.name, ch.type, own, ch.synced });
+            refOfChannel.insert(QString::number(ch.id), channelRef);
             if (ch.type == ChannelType::Forum && (!ch.guidelines.isEmpty() || !ch.tags.isEmpty()))
                 forums[channelRef] = QJsonObject{ {"guidelines", ch.guidelines}, {"tags", QJsonArray::fromStringList(ch.tags)} };
         }
     }
 
-    const QJsonObject out{ {"format", QLatin1String(kNativeFormat)}, {"version", kNativeVersion},
-                           {"plan", plan.toJson()}, {"forums", forums} };
+    // Reflexes, naming roles and channels by reference; one naming something left behind asks again on import.
+    QJsonArray reflexes;
+    QHash<QString, QString> refOfRole;
+    for (auto it = refOf.constBegin(); it != refOf.constEnd(); ++it) refOfRole.insert(QString::number(it.key()), it.value());
+    for (const QJsonObject& definition : shape.reflexes) {
+        if (reflexes.size() >= kMaxTemplateReflexes) break;
+        reflexes.append(remapReflex(definition, [&](const QString& id) { return refOfRole.value(id); },
+                                    [&](const QString& id) { return refOfChannel.value(id); }));
+    }
+
+    QJsonObject out{ {"format", QLatin1String(kNativeFormat)}, {"version", kNativeVersion},
+                     {"plan", plan.toJson()}, {"forums", forums} };
+    if (!reflexes.isEmpty()) {
+        out["reflexes"] = reflexes;
+        out["values"] = QJsonArray(shape.values).size() > kMaxTemplateValues ? QJsonArray() : shape.values;
+    }
     return QJsonDocument(out).toJson(QJsonDocument::Indented);
 }
 

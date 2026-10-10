@@ -3512,6 +3512,19 @@ QFrame#reflexBranch[tone="otherwise"] {
     border-left-color: @status-idle@;
 }
 
+/* Checkboxes in a step sit on the step's colour, not the window's. */
+QFrame#reflexStep QCheckBox,
+QFrame#reflexCard QCheckBox {
+    background: transparent;
+    color: @text-primary@;
+    font-size: 13px;
+}
+
+/* A button under a post, its steps under it: the accent down its side. */
+QFrame#reflexBranch[tone="button"] {
+    border-left-color: @accent@;
+}
+
 QLabel#reflexBranchLabel {
     color: @status-online@;
     font-size: 11px;

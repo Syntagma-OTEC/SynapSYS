@@ -160,6 +160,15 @@ void MessageController::handleChannelStructure(const QJsonObject& obj) {
     emit channelsLoaded(structure);
 }
 
+QString MessageController::openNote(const QString& channelId, const QString& sealed) const {
+    if (sealed.isEmpty() || !hasChannelKey(channelId)) return {};
+    try {
+        return QString::fromStdString(NCCrypt(getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
 Message MessageController::decryptForDisplay(const Message& msg) const {
     Message displayMsg = msg;
     // A notice carries no text, sealed or otherwise: what it says is written from who and which.
@@ -189,6 +198,16 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
                 args.clear();
             }
             displayMsg.setInvocation(displayMsg.invokerId(), displayMsg.invocationKind(), displayMsg.invocationName(), args);
+        }
+
+        // A reflex's post with more than words: its words become the message, the rest its card, with how it was decided.
+        if (displayMsg.kind() == QLatin1String("rcard") && displayMsg.userId() == Message::kReflexAuthorId) {
+            QJsonObject card = QJsonDocument::fromJson(displayMsg.content().toUtf8()).object();
+            displayMsg.setContent(card.take(QStringLiteral("text")).toString());
+            QJsonObject decided = msg.card().value("decided").toObject();
+            if (decided.contains("note")) decided["note"] = openNote(displayMsg.channelId(), decided.value("note").toString());
+            if (!decided.isEmpty()) card["decided"] = decided;
+            displayMsg.setCard(card);
         }
     }
 
@@ -1440,6 +1459,10 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_REFLEX_VALUE_DELETE_RESPONSE:
     case MAGIC_REFLEX_VALUE_SET_RESPONSE:
     case MAGIC_REFLEX_EPHEMERAL:
+    case MAGIC_REFLEX_BUTTON_RESPONSE:
+    case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
+    case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
+    case MAGIC_REFLEX_FORM:
         emit reflexFrame(magic, obj);
         break;
 
@@ -1459,6 +1482,14 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         if (!isSuccessStatus(obj))
             emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
+
+    // A reflex's post decided: shown so in every list that has it.
+    case MAGIC_REFLEX_POST_UPDATE: {
+        QJsonObject decided = obj["card"].toObject().value("decided").toObject();
+        if (decided.contains("note")) decided["note"] = openNote(obj["channelId"].toString(), decided.value("note").toString());
+        emit reflexPostDecided(obj["messageId"].toString(), decided);
+        break;
+    }
 
     case MAGIC_CARD_UPDATE:
         emit cardChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["card"].toObject());

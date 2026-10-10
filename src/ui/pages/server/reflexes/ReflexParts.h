@@ -44,6 +44,11 @@ namespace synapsys::ui::reflexes {
         QString trigger;                                 ///< What sets it off.
         QVector<OptionInfo> options;                     ///< A command's options.
         QVector<SavedValueInfo> saved;                   ///< The saved values there are.
+        QVector<QPair<QString, quint64>> calendars;      ///< Calendars, lists and forums: where those steps make things.
+        QVector<QPair<QString, quint64>> lists;
+        QVector<QPair<QString, quint64>> forums;
+        bool inButton = false;                           ///< A button's steps: whoever pressed is the user; no buttons, waits or forms.
+        int formQuestions = -1;                          ///< Questions of the forms it asks with, the most; -1 for none.
 
         std::function<int()> stepCount;                  ///< Every step there is, nested ones too.
         std::function<void(ReflexValueEdit*)> textFocused;
@@ -60,8 +65,20 @@ namespace synapsys::ui::reflexes {
 
     QComboBox* picker(QWidget* parent);
 
+    /** @brief A small text button in a sentence: "+ Add a button". */
+    QPushButton* linkButton(const QString& text, QWidget* parent);
+
+    /** @brief Chooses the item of a combo holding @p data, else its first. */
+    void chooseData(QComboBox* combo, const QVariant& data);
+
+    /** @return The muted text colour glyphs are drawn in. */
+    QColor mutedColour();
+
     /** @brief Fills a combo with the roles a reflex can hand on, the current one chosen; @everyone too when asked. */
     void fillRoles(QComboBox* combo, const EditorContext& ctx, quint64 chosen, bool everyone = false);
+
+    /** @return The roles that can be held, highest first, for pills to offer; @everyone too when asked. */
+    QVector<QPair<QString, quint64>> holdableRoles(const EditorContext& ctx, bool everyone = false);
 
     /** @brief Fills a combo with channels, the current one chosen. */
     void fillChannels(QComboBox* combo, const QVector<QPair<QString, quint64>>& channels, quint64 chosen);
@@ -230,6 +247,13 @@ namespace synapsys::ui::reflexes {
 
     private:
         void buildBranches(const QJsonObject& step, QVBoxLayout* middle);
+
+        /** @brief The steps added with buttons and forms: moderation, the other kinds of channel, a form, a mark (ReflexSteps.cpp). */
+        void buildMore(const QJsonObject& step, QVBoxLayout* middle, QWidget* line);
+
+        class LookEditor* look_ = nullptr;          ///< A post's or a reply's card and buttons.
+        std::function<QJsonObject()> reader_;       ///< The steps buildMore() makes read themselves back.
+        QJsonObject form_;                          ///< Ask with a form: the questions, as edited in the app's form builder.
 
         EditorContext* ctx_;
         QString kind_;
