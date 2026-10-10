@@ -432,6 +432,9 @@ namespace synapsys::controller {
         /** @brief An answer about importing a server template, as the server sent it (MAGIC_TEMPLATE_*). */
         void templateFrame(quint32 magic, const QJsonObject& obj);
 
+        /** @brief An answer or notice about the server's reflexes, as the server sent it (MAGIC_REFLEX_*). */
+        void reflexFrame(quint32 magic, const QJsonObject& obj);
+
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
          * @param channelId Where the message is.

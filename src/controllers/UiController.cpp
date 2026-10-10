@@ -53,6 +53,8 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/controllers/TemplateImportController.h"
+#include "src/controllers/ReflexController.h"
+#include "src/ui/pages/server/reflexes/ReflexesSection.h"
 #include "src/ui/pages/server/TemplateSection.h"
 
 using synapsys::controller::UiController;
@@ -118,6 +120,7 @@ UiController::~UiController() {
 void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                                    std::function<quint64()> channel, bool main) {
     lists_.append({ view, model, composer, std::move(channel), main, {} });
+    connect(model, &UiMessageModel::picturesNeeded, this, &UiController::picturesNeeded);
     auto msgDelegate = new UiMessageDelegate(view);
 
     // An author's name or picture opens their card beside it, and so does a mention of someone.
@@ -437,7 +440,7 @@ void UiController::updateAdminAccess() {
     const bool in = session_ && session_->isAuthenticated();
     const bool any = in && (session_->can(ManageChannels) || session_->can(ManagePermissions)
                             || session_->mayOpenMembersPage() || session_->can(CreateInvites)
-                            || session_->can(ViewAuditLog));
+                            || session_->can(ViewAuditLog) || session_->can(ManageReflexes));
     serverHeader_->setSettingsVisible(any);
 
     // An open page follows the change; with nothing left to show, it closes.
@@ -493,6 +496,25 @@ void UiController::openServerSettings() {
         connect(templates, &TemplateSection::requestExport, templateImporter_, &TemplateImportController::exportTemplate);
         connect(templateImporter_, &TemplateImportController::exported, templates, &TemplateSection::onExported);
         connect(templateImporter_, &TemplateImportController::exportFailed, templates, &TemplateSection::onExportFailed);
+    }
+    // The Reflexes section likewise: requests to its controller, answers back while the page is open.
+    if (reflexController_) {
+        using synapsys::controller::ReflexController;
+        ReflexesSection* reflexes = page->reflexes();
+        reflexes->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
+        connect(reflexes, &ReflexesSection::requestList, reflexController_, &ReflexController::requestList);
+        connect(reflexes, &ReflexesSection::requestReflex, reflexController_, &ReflexController::requestReflex);
+        connect(reflexes, &ReflexesSection::requestSave, reflexController_, &ReflexController::save);
+        connect(reflexes, &ReflexesSection::requestRemove, reflexController_, &ReflexController::remove);
+        connect(reflexes, &ReflexesSection::requestEnable, reflexController_, &ReflexController::setEnabled);
+        connect(reflexes, &ReflexesSection::requestPauseAll, reflexController_, &ReflexController::setPausedAll);
+        connect(reflexController_, &ReflexController::listReceived, reflexes, &ReflexesSection::onList);
+        connect(reflexController_, &ReflexController::reflexReceived, reflexes, &ReflexesSection::onReflex);
+        connect(reflexController_, &ReflexController::reflexFailed, reflexes, &ReflexesSection::onReflexFailed);
+        connect(reflexController_, &ReflexController::saved, reflexes, &ReflexesSection::onSaved);
+        connect(reflexController_, &ReflexController::saveFailed, reflexes, &ReflexesSection::onSaveFailed);
+        connect(reflexController_, &ReflexController::removed, reflexes, &ReflexesSection::onRemoved);
+        connect(reflexController_, &ReflexController::actionFailed, reflexes, &ReflexesSection::onActionFailed);
     }
     connect(page->templates(), &TemplateSection::nextRequested, page, [page](TemplateSection::Next where) {
         switch (where) {
@@ -598,6 +620,10 @@ void UiController::onChannelBatchFailed() {
 
 void UiController::onImagesStored() {
     if (memberCard_ && memberCard_->isVisible()) memberCard_->refreshImages();
+
+    // A reflex's picture, now here, in every list that shows its posts.
+    for (const MessageList& list : lists_)
+        if (list.model) list.model->refreshProfilePictures();
 }
 
 void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {

@@ -12,6 +12,7 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
+#include "src/ui/pages/ServerSettingsPage.h"
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -143,6 +144,11 @@ void AppController::connectSignals() {
                         text("button.changePassword"), text("button.later"));
     });
     connect(uiController->chatPage()->noticeBar(), &NoticeBar::acted, this, [this] {
+        // A reflex that paused itself: its list, which says why.
+        if (uiController->chatPage()->noticeBar()->key() == QLatin1String("reflex")) {
+            uiController->openServerSettingsAt(ServerSettingsPage::Section::Reflexes);
+            return;
+        }
         onChangeProfileTriggered();
         if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
             page->showSecurity();
@@ -476,6 +482,17 @@ void AppController::connectSignals() {
 
     templateImportController_ = new TemplateImportController(messageController, socketManager, session_, this);
     uiController->setTemplateImporter(templateImportController_);
+
+    // The reflexes: their section's requests, and word when one pauses itself, wherever the user is.
+    reflexController_ = new ReflexController(messageController, socketManager, session_, this);
+    uiController->setReflexController(reflexController_);
+    connect(reflexController_, &ReflexController::pausedItself, this,
+            [this](const QString&, const QString& name, const QString&, const QJsonObject&) {
+        uiController->chatPage()->noticeBar()->showNotice(
+            text("label.reflexPausedTitle").arg(name.isEmpty() ? text("label.aReflex") : name),
+            text("label.reflexPausedBody"), text("button.openReflexes"), text("button.later"), QStringLiteral("reflex"));
+    });
+    connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
 

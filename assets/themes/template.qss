@@ -3055,3 +3055,372 @@ QLabel#recoveryAccountId {
     border-radius: 8px;
     padding: 6px 10px;
 }
+
+/* =====================
+   Reflexes: the list, the editor and its steps
+   ===================== */
+
+/* Every container and line of words sits on the colour of what holds it, never on the window's. */
+QWidget#reflexesSection,
+QStackedWidget#reflexPages,
+QWidget#reflexListPage,
+QWidget#reflexEditor,
+QScrollArea#reflexScroll,
+QScrollArea#reflexScroll > QWidget > QWidget,
+QWidget#reflexColumn,
+QWidget#reflexRows,
+QFrame#reflexRow,
+QWidget#reflexRowLine,
+QWidget#reflexSentence,
+QWidget#reflexValuesList,
+QFrame#reflexTableHead,
+QFrame#reflexFooter,
+QLabel#reflexWord,
+QLabel#reflexHint,
+QLabel#reflexHeading,
+QLabel#reflexGlyph,
+QLabel#reflexCardLabel,
+QLabel#reflexPanelHeading,
+QLabel#reflexColumnHead,
+QLabel#reflexRowName,
+QLabel#reflexRowWhat,
+QLabel#reflexRowMeta,
+QLabel#reflexRowRuns,
+QLabel#reflexNoteText,
+QLabel#reflexValuesGroup,
+QLabel#reflexPersonaName,
+QLabel#reflexChoiceName,
+QLabel#reflexEmpty,
+QLabel#reflexError,
+QWidget#reflexesSection QLabel#memberNote,
+QDialog#newReflexDialog QLabel#memberNote,
+QDialog#reflexPersonaDialog QLabel#memberNote {
+    background: transparent;
+}
+
+QLabel#reflexWord {
+    color: @text-primary@;
+    font-size: 13px;
+}
+
+/* A sentence's pickers: small boxes in the run of its words. */
+QComboBox#reflexPicker {
+    background-color: @bg-panel@;
+    color: @text-bright@;
+    border: 1px solid @border-hover@;
+    border-radius: 6px;
+    padding: 0px 8px 0px 10px;
+    min-height: 26px;
+    font-size: 13px;
+}
+
+QComboBox#reflexPicker:hover {
+    border-color: @text-faint@;
+}
+
+QComboBox#reflexPicker:focus {
+    border: 1px solid @accent@;
+}
+
+QComboBox#reflexPicker::drop-down {
+    width: 20px;
+}
+
+QComboBox#reflexPicker::down-arrow {
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+}
+
+QLabel#reflexHint,
+QLabel#reflexEmpty {
+    color: @text-faint@;
+    font-size: 12px;
+}
+
+QLabel#reflexHint[over="true"],
+QLabel#reflexError {
+    color: @danger@;
+}
+
+QLabel#reflexEmpty {
+    padding: 24px 12px;
+}
+
+QLabel#reflexHeading,
+QLabel#reflexPanelHeading,
+QLabel#reflexColumnHead,
+QLabel#reflexValuesGroup {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+QLabel#reflexValuesGroup {
+    color: @text-faint@;
+    padding-top: 6px;
+}
+
+/* The list */
+QPushButton#reflexPauseAll {
+    background: transparent;
+    color: @danger@;
+    border: 1px solid @danger@;
+    border-radius: 8px;
+    padding: 6px 14px 6px 10px;
+}
+
+QPushButton#reflexPauseAll:hover {
+    background-color: @hover-surface@;
+}
+
+QLabel#reflexPausedBanner {
+    background: transparent;
+    color: @status-idle@;
+    border: 1px solid @status-idle@;
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+
+QFrame#reflexTable,
+QFrame#reflexNotes,
+QFrame#reflexValues,
+QFrame#reflexCard,
+QFrame#reflexStep {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#reflexTableHead {
+    border: none;
+    border-bottom: 1px solid @border@;
+}
+
+QFrame#reflexRow {
+    border: none;
+    border-bottom: 1px solid @border-subtle@;
+}
+
+QFrame#reflexRow:hover {
+    background-color: @hover-surface@;
+}
+
+QLabel#reflexIcon {
+    background-color: @hover-surface@;
+    border-radius: 8px;
+}
+
+QLabel#reflexRowName {
+    color: @text-bright@;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+QLabel#reflexRowWhat,
+QLabel#reflexRowMeta {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QLabel#reflexRowRuns {
+    color: @text-primary@;
+}
+
+QLabel#reflexChip,
+QLabel#reflexKind {
+    background-color: @hover-surface@;
+    color: @text-muted@;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 11px;
+}
+
+QLabel#reflexChip[tone="warn"] {
+    color: @status-idle@;
+    border-color: @status-idle@;
+}
+
+QLabel#reflexChip[tone="stop"] {
+    color: @danger@;
+    border-color: @danger@;
+}
+
+QLabel#reflexNoteDot {
+    background-color: @accent@;
+    border-radius: 3px;
+}
+
+QLabel#reflexNoteDot[tone="quiet"] {
+    background-color: @text-faint@;
+}
+
+QLabel#reflexNoteText {
+    color: @text-primary@;
+    font-size: 12px;
+}
+
+/* The editor */
+QPushButton#reflexBack {
+    background: transparent;
+    border: none;
+    color: @text-muted@;
+    padding: 4px 8px 4px 4px;
+}
+
+QPushButton#reflexBack:hover {
+    color: @text-primary@;
+}
+
+QLineEdit#reflexName {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+QLabel#reflexPersonaName {
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QLabel#reflexBadge {
+    background-color: @accent@;
+    color: @selected-text@;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+QPushButton#reflexSmallButton {
+    background: transparent;
+    color: @text-primary@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+QPushButton#reflexSmallButton:hover,
+QToolButton#reflexStepMenu:hover {
+    background-color: @hover-surface@;
+}
+
+QFrame#reflexCard[tone="when"] {
+    border-color: @accent@;
+}
+
+QLabel#reflexCardLabel {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+QLabel#reflexCardLabel[tone="when"] {
+    color: @danger@;
+}
+
+QLabel#reflexStepNumber {
+    background-color: @border@;
+    color: @text-primary@;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QToolButton#reflexStepMenu {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+QToolButton#reflexStepMenu::menu-indicator {
+    image: none;
+    width: 0;
+}
+
+QTextEdit#reflexText {
+    background-color: @bg-panel@;
+    color: @text-bright@;
+    font-size: 13px;
+    border: 2px solid @border@;
+    border-radius: 7px;
+    padding: 4px 6px;
+}
+
+QTextEdit#reflexText:focus {
+    border-color: @accent@;
+}
+
+/* Dashed as the docs' new page and the list's new item are. */
+QPushButton#reflexAddStep {
+    background: transparent;
+    color: @text-muted@;
+    border: 2px dashed @border-hover@;
+    border-radius: 10px;
+    min-height: 32px;
+}
+
+QPushButton#reflexAddStep:hover {
+    color: @text-primary@;
+}
+
+QPushButton#reflexAddStep:disabled {
+    color: @text-disabled@;
+}
+
+QPushButton#reflexValueButton {
+    background: transparent;
+    color: @text-faint@;
+    border: none;
+    border-radius: 5px;
+    padding: 2px 4px;
+    text-align: left;
+    font-size: 12px;
+}
+
+QPushButton#reflexValueButton:hover {
+    background-color: @hover-surface@;
+}
+
+QFrame#reflexFooter {
+    border: none;
+    border-top: 1px solid @border@;
+}
+
+/* A new reflex: what sets it off, or a template */
+QPushButton#reflexChoice {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+    text-align: left;
+}
+
+QPushButton#reflexChoice:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#reflexChoice:checked {
+    border: 2px solid @accent@;
+}
+
+QPushButton#reflexChoice QLabel {
+    background: transparent;
+}
+
+QPushButton#reflexChoice QLabel#reflexKind {
+    background-color: @hover-surface@;
+}
+
+QPushButton#reflexChoice QLabel#reflexChoiceIcon {
+    background-color: @hover-surface@;
+    border-radius: 8px;
+}
+
+QLabel#reflexChoiceName {
+    color: @text-bright@;
+    font-weight: 600;
+}

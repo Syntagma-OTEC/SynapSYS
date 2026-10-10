@@ -67,6 +67,8 @@ synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/ele
 target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_messagemodel     ${CMAKE_SOURCE_DIR}/src/ui/components/models/UiMessageModel.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MathFormula.cpp
         math.qrc

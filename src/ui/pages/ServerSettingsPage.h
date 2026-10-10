@@ -22,6 +22,7 @@ class LimitsSection;
 class ExpressionsSection;
 class ChannelsSection;
 class InvitesSection;
+class ReflexesSection;
 class MembersSection;
 class QStandardItemModel;
 class RolesSection;
@@ -67,13 +68,14 @@ public:
     RolesSection*    roles()    const { return roles_; }
     MembersSection*  members()  const { return members_; }
     InvitesSection*  invites()  const { return invites_; }
+    ReflexesSection* reflexes() const { return reflexes_; }
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
     ExpressionsSection* expressions() const { return expressions_; }
     TemplateSection* templates() const { return templates_; }
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, AuditLog, Limits, Expressions, Template };
+    enum class Section { Channels, Roles, Members, Invites, Reflexes, AuditLog, Limits, Expressions, Template };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -137,6 +139,7 @@ private:
     RolesSection*    roles_    = nullptr;
     MembersSection*  members_  = nullptr;
     InvitesSection*  invites_  = nullptr;
+    ReflexesSection* reflexes_ = nullptr;
     AuditLogSection* auditLog_ = nullptr;
     LimitsSection*   limits_   = nullptr;
     ExpressionsSection* expressions_ = nullptr;
@@ -148,6 +151,7 @@ private:
     int rolesSection_    = -1;
     int membersSection_  = -1;
     int invitesSection_  = -1;
+    int reflexesSection_ = -1;
     int auditLogSection_ = -1;
     int limitsSection_ = -1;
     int expressionsSection_ = -1;

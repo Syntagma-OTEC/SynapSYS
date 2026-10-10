@@ -1,0 +1,107 @@
+/**
+ * @file ReflexUi.h
+ * @brief What the Reflexes pages share: their words, their glyphs and the value chip.
+ * @author SashexSRB
+ *
+ * Every string of these pages is in the "ReflexesSection" context, so one
+ * place in the translations holds them all.
+ */
+#pragma once
+
+#include <QCoreApplication>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPixmap>
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+
+namespace synapsys::ui::reflexes {
+
+    /** @return A string of these pages, translated. */
+    inline QString text(const char* key) {
+        return QCoreApplication::translate("ReflexesSection", key);
+    }
+
+    /** @brief Limits the server holds them to; it checks them again. */
+    inline constexpr int kMaxSteps = 40;
+    inline constexpr int kMaxTextLength = 2000;
+    inline constexpr int kMaxNameLength = 64;
+    inline constexpr int kMaxPersonaLength = 32;
+
+    /** @brief The glyphs these pages draw. */
+    enum class Glyph { Join, Leave, Role, Message, Bolt, Pause, Plus, Back, More };
+
+    /**
+     * @brief A glyph, stroked in one colour on a transparent square.
+     * @param glyph Which.
+     * @param size Edge in logical pixels.
+     * @param colour Its colour.
+     * @param ratio Device pixel ratio.
+     */
+    QPixmap glyph(Glyph glyph, int size, const QColor& colour, qreal ratio);
+
+    /**
+     * @brief A reflex's picture in a circle, or the standard one: a lightning bolt on the accent.
+     * @param base64 A PNG as base64; empty for the standard one.
+     * @param size Edge in logical pixels.
+     * @param ratio Device pixel ratio.
+     */
+    QPixmap personaPixmap(const QString& base64, int size, qreal ratio);
+
+    /** @return The glyph for what sets a reflex off. */
+    Glyph triggerGlyph(const QString& triggerKind);
+
+    /** @return The words for what sets it off, as the list's kind chip says it. */
+    QString kindLabel(const QString& triggerKind);
+
+    /** @brief Names things by id, for sentences about a reflex. */
+    struct Names {
+        std::function<QString(quint64)> channel;   ///< "#general"
+        std::function<QString(quint64)> role;      ///< "Newcomer"
+        std::function<QString(quint64)> member;    ///< "Rei"
+    };
+
+    /** @return What a reflex does in a line, from its summary: "When a member joins → post in #welcome, give Newcomer". */
+    QString summaryLine(const QJsonObject& summary, const Names& names);
+
+    /** @return Why it is paused, for its chip; empty when it is not. */
+    QString pauseText(const QJsonObject& summary, const Names& names);
+
+    /** @return Whether its pause is the kind that ends on its own (amber), rather than until saved again (red). */
+    bool pauseEndsByItself(const QJsonObject& summary);
+
+    /** @return What a refused save means, in words. */
+    QString saveErrorText(const QString& error, const QJsonObject& details, const Names& names);
+
+    /** @return A length of time in words: "10 minutes", "1 day". */
+    QString lengthText(int seconds);
+
+    /** @return A moment relative to now, as the list says when one last ran. */
+    QString whenText(qint64 ms);
+
+    /** @brief A value a message can hold, as the editor offers it. */
+    struct ValueInfo {
+        QString key;       ///< As the template writes it, without braces: "member.mention", "channel:42".
+        QString label;     ///< As the chip says it: "Member · mention".
+        QString example;   ///< As the values panel says it beside the chip.
+    };
+
+    /** @return The values a reflex set off by @p triggerKind can use, by group heading; channels aside. */
+    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind);
+
+    /** @return A value's chip label; a channel by its name. */
+    QString valueLabel(const QString& key, const Names& names);
+
+    /**
+     * @brief A value's chip as a picture, for the text box and the values panel alike.
+     * @param label What it says.
+     * @param font The text's font; the chip is a little smaller.
+     * @param ratio Device pixel ratio.
+     * @param inText Drawn for a line of text set in @p font, mid-aligned: its label on that
+     *               line's baseline. Otherwise the label sits in the middle of the picture.
+     */
+    QPixmap valueChip(const QString& label, const QFont& font, qreal ratio, bool inText = false);
+}

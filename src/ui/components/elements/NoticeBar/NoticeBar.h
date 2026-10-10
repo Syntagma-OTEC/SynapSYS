@@ -34,8 +34,13 @@ public:
      * @param body What it means, and what acting on it does.
      * @param action What the button that acts on it says.
      * @param later What the button that puts it off says.
+     * @param key Which notice it is, for whoever acts on it; empty for the password one.
      */
-    void showNotice(const QString& title, const QString& body, const QString& action, const QString& later);
+    void showNotice(const QString& title, const QString& body, const QString& action, const QString& later,
+                    const QString& key = QString());
+
+    /** @return Which notice is shown, as showNotice() was given it. */
+    QString key() const { return key_; }
 
 signals:
     /** @brief The action was chosen; the bar has hidden. */
@@ -50,4 +55,5 @@ private:
     QLabel* body_ = nullptr;
     QPushButton* later_ = nullptr;
     QPushButton* action_ = nullptr;
+    QString key_;
 };

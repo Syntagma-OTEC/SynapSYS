@@ -10187,6 +10187,436 @@ private slots:
         QVERIFY(auditPage(owner, { {"action", "invite.resume"} }, &f));
         QVERIFY(!f.payload.value("entries").toArray().isEmpty());
     }
+
+    // --- Phase 11b: reflexes ---
+
+private:
+
+    /** @brief A 1x1 PNG, as base64: the smallest picture a reflex may have. */
+    static QString tinyPng() {
+        return QStringLiteral("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+    }
+
+    /** @brief One reflex request and its answer's payload; @p status set to the answer's status. */
+    static QJsonObject reflexAsk(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, quint8* status = nullptr) {
+        c.forget();
+        c.send(magic, body);
+        Frame f;
+        if (!c.await(answer, &f)) return QJsonObject{ {"error", "NO_ANSWER"} };
+        if (status) *status = f.status;
+        return f.payload;
+    }
+
+    /** @brief Saves a reflex; @return the answer: {status, id} or {error, where, ...}. */
+    static QJsonObject saveReflex(ProtocolClient& c, const QJsonObject& definition, bool enabled = true,
+                                  const QString& id = QString(), const QJsonValue& picture = QJsonValue::Undefined) {
+        QJsonObject body{ {"definition", definition}, {"enabled", enabled} };
+        if (!id.isEmpty()) body["id"] = id;
+        if (!picture.isUndefined()) body["picture"] = picture;
+        return reflexAsk(c, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE, body);
+    }
+
+    /** @brief A reflex that posts in @p channel when a member joins, and gives @p role when one is named. */
+    static QJsonObject greeting(const QString& persona, const QString& channel, const QString& text, const QString& role = QString()) {
+        QJsonArray steps{ QJsonObject{ {"kind", "post"}, {"channel", channel}, {"text", text}, {"pings", "member"} } };
+        if (!role.isEmpty()) steps.append(QJsonObject{ {"kind", "give_role"}, {"role", role}, {"seconds", 0} });
+        return QJsonObject{ {"name", persona + QStringLiteral(" message")}, {"persona", persona},
+                            {"trigger", QJsonObject{ {"kind", "member_join"} }}, {"steps", steps} };
+    }
+
+    /** @brief One summary from a list, by id. */
+    static QJsonObject reflexIn(const QJsonArray& summaries, const QString& id) {
+        for (const QJsonValue& v : summaries)
+            if (v.toObject().value("id").toString() == id) return v.toObject();
+        return {};
+    }
+
+    /** @brief The first post a reflex makes in @p channel within @p ms, or an empty object. */
+    static QJsonObject reflexPostIn(ProtocolClient& c, const QString& channel, int ms) {
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < ms) {
+            for (const Frame& fr : c.collect(200)) {
+                if (fr.magic != MAGIC_CHAT_MESSAGE) continue;
+                const QJsonObject msg = fr.payload.value("message").toObject();
+                if (msg.value("channelId").toString() == channel && msg.contains("reflex")) return msg;
+            }
+        }
+        return {};
+    }
+
+    /** @brief Deletes every reflex there is, as the owner: later cases register members and must set nothing off. */
+    void dropReflexes(ProtocolClient& owner) {
+        const QJsonObject list = reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {});
+        for (const QJsonValue& v : list.value("reflexes").toArray())
+            reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", v.toObject().value("id").toString()} });
+        reflexAsk(owner, MAGIC_REFLEX_PAUSE_ALL, MAGIC_REFLEX_PAUSE_ALL_RESPONSE, { {"paused", false} });
+        owner.collect(300); owner.forget();
+    }
+
+    struct ReflexesGone {
+        TestProtocol& test;
+        ProtocolClient& owner;
+        ~ReflexesGone() { test.dropReflexes(owner); }
+    };
+
+    /** @brief Makes a category with one text channel and waits for its key. @return The channel's id. */
+    QString makeKeyedRoom(ProtocolClient& owner, const QString& name, QString* category, uint32_t* key) {
+        Frame f;
+        if (!channelBatch(owner, {
+                QJsonObject{ {"type", "create_category"}, {"name", name + QStringLiteral(" cat")}, {"client_id", "temp-kc"} },
+                QJsonObject{ {"type", "create_channel"}, {"name", name}, {"client_id", "temp-k1"}, {"category_id", "temp-kc"} } }, &f)
+            || !f.payload.value("success").toBool())
+            return {};
+        *category = f.payload.value("mappings").toObject().value("temp-kc").toString();
+        const QString room = f.payload.value("mappings").toObject().value("temp-k1").toString();
+        Frame tree;
+        if (!owner.await(MAGIC_CHANNEL_STRUCTURE, &tree)) return {};
+        *key = keyIn(tree, room);
+        owner.collect(300); owner.forget();
+        return room;
+    }
+
+private slots:
+    void reflexesAreForManagersAndCheckedWhole() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        const QString room = makeRoom(owner, QStringLiteral("checked-room"), &category);
+        QVERIFY(!room.isEmpty());
+
+        // Without Manage Reflexes nothing is seen, let alone changed.
+        QString mName, mPass, mId, why;
+        QVERIFY(registerThrowaway(QStringLiteral("noreflex"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        quint8 status = 0;
+        QCOMPARE(reflexAsk(m, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}, &status).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(saveReflex(m, greeting(QStringLiteral("Sneaky"), room, QStringLiteral("hi"))).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+
+        const QJsonObject list = reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}, &status);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(list.value("limit").toInt(), 50);
+
+        // The shape: nothing unknown, no markup but mentions and links, channels that are there.
+        QJsonObject odd = greeting(QStringLiteral("Checker"), room, QStringLiteral("Hi {member.mention}"));
+        odd["script"] = QStringLiteral("rm -rf");
+        QCOMPARE(saveReflex(owner, odd).value("error").toString(), QStringLiteral("UNKNOWN_FIELD"));
+
+        QJsonObject answer = saveReflex(owner, greeting(QStringLiteral("Checker"), room, QStringLiteral("<img:abc:def> look")));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("TEMPLATE_MARKUP"));
+        QCOMPARE(answer.value("where").toString(), QStringLiteral("steps.0.text"));
+
+        answer = saveReflex(owner, greeting(QStringLiteral("Checker"), QStringLiteral("999999999"), QStringLiteral("Hi there")));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(answer.value("where").toString(), QStringLiteral("steps.0.channel"));
+
+        answer = saveReflex(owner, greeting(QStringLiteral("Checker"), room, QStringLiteral("Read {channel:999999999}")));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(answer.value("where").toString(), QStringLiteral("steps.0.text"));
+
+        // Its name never passes for a member's, nor for everyone.
+        QCOMPARE(saveReflex(owner, greeting(mName, room, QStringLiteral("Hi there"))).value("error").toString(), QStringLiteral("PERSONA_TAKEN"));
+        QCOMPARE(saveReflex(owner, greeting(QStringLiteral("everyone"), room, QStringLiteral("Hi there"))).value("error").toString(),
+                 QStringLiteral("PERSONA_INVALID"));
+        QCOMPARE(saveReflex(owner, greeting(QStringLiteral("Checker"), room, QStringLiteral("Hi there")), true, QString(),
+                            QStringLiteral("not a picture")).value("error").toString(),
+                 QStringLiteral("PICTURE_INVALID"));
+
+        // A manager saves only what they could do by hand: no handing on Administrator.
+        const QString reflexer = makeRole(owner, QStringLiteral("Reflexer"), ManageReflexes | ManageRoles);
+        const QString lofty = makeRole(owner, QStringLiteral("Lofty"), Administrator);
+        QVERIFY(!reflexer.isEmpty() && !lofty.isEmpty());
+        QString rName, rPass, rId;
+        QVERIFY(registerThrowaway(QStringLiteral("reflexer"), &rName, &rPass, &rId));
+        QVERIFY2(changeRole(rId, QStringLiteral("Reflexer"), true, &why), qPrintable(why));
+        ProtocolClient r;
+        QVERIFY(loginAs(r, rName, rPass));
+
+        answer = saveReflex(r, greeting(QStringLiteral("Lifter"), room, QStringLiteral("Hi {member.name}"), lofty));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
+        QCOMPARE(answer.value("role").toString(), lofty);
+
+        answer = saveReflex(r, greeting(QStringLiteral("Greeter"), room, QStringLiteral("Hi {member.name}")), false);
+        QVERIFY2(!answer.value("id").toString().isEmpty(), qPrintable(answer.value("error").toString()));
+
+        // Ids that are not there.
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_GET, MAGIC_REFLEX_GET_RESPONSE, { {"id", "123"} }).value("error").toString(),
+                 QStringLiteral("NOT_FOUND"));
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_ENABLE, MAGIC_REFLEX_ENABLE_RESPONSE, { {"id", "123"}, {"enabled", true} })
+                     .value("error").toString(), QStringLiteral("NOT_FOUND"));
+        QCOMPARE(saveReflex(owner, greeting(QStringLiteral("Checker"), room, QStringLiteral("Hi there")), true, QStringLiteral("123"))
+                     .value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+        dropRoles(owner, { reflexer, lofty });
+    }
+
+    void welcomeReflexGreetsAndGivesARole() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("welcome-room"), &category, &key);
+        QVERIFY(!room.isEmpty() && key != 0);
+        const QString newcomer = makeRole(owner, QStringLiteral("Newcomer"), 0);
+        QVERIFY(!newcomer.isEmpty());
+
+        const QString text = QStringLiteral("Welcome {member.mention}! Read {channel:%1} first, {member.name}.").arg(room);
+        QJsonObject answer = saveReflex(owner, greeting(QStringLiteral("Welcome"), room, text, newcomer), true, QString(), tinyPng());
+        const QString id = answer.value("id").toString();
+        QVERIFY2(!id.isEmpty(), qPrintable(answer.value("error").toString() + " " + answer.value("where").toString()));
+
+        // Every manager online hears of it, without its words.
+        Frame changed;
+        QVERIFY(owner.await(MAGIC_REFLEX_CHANGED, &changed));
+        const QJsonObject summary = reflexIn(changed.payload.value("reflexes").toArray(), id);
+        QCOMPARE(summary.value("persona").toString(), QStringLiteral("Welcome"));
+        QVERIFY(summary.value("enabled").toBool());
+        QCOMPARE(summary.value("steps").toArray().at(0).toObject().value("channel").toString(), room);
+        QVERIFY(!summary.value("steps").toArray().at(0).toObject().contains("text"));
+        const QString picture = summary.value("picture").toString();
+        QCOMPARE(picture.size(), 64);
+
+        const QJsonObject got = reflexAsk(owner, MAGIC_REFLEX_GET, MAGIC_REFLEX_GET_RESPONSE, { {"id", id} });
+        QCOMPARE(got.value("definition").toObject().value("steps").toArray().at(0).toObject().value("text").toString(), text);
+
+        // A member joins: the reflex greets them under its own name, and gives them the role.
+        owner.forget();
+        QString gName, gPass, gId;
+        QVERIFY(registerThrowaway(QStringLiteral("greeted"), &gName, &gPass, &gId));
+        const QJsonObject post = reflexPostIn(owner, room, 5000);
+        QVERIFY2(!post.isEmpty(), "the welcome was never posted");
+        QCOMPARE(post.value("userId").toString(), QStringLiteral("3"));
+        QCOMPARE(post.value("reflex").toObject().value("id").toString(), id);
+        QCOMPARE(post.value("reflex").toObject().value("name").toString(), QStringLiteral("Welcome"));
+        QCOMPARE(post.value("reflex").toObject().value("picture").toString(), picture);
+        QVERIFY(!post.value("mentionEveryone").toBool());
+        const QString shown = QString::fromStdString(NCCrypt(key).msgDecrypt(post.value("content").toString().toStdString()));
+        QCOMPARE(shown, QStringLiteral("Welcome <@%1>! Read <#%2> first, %3.").arg(gId, room, gName));
+
+        QVERIFY2(rosterUntil(owner, [&] { return rosterEntryOf(owner, gId).value("roles").toArray().contains(QJsonValue(newcomer)); }),
+                 "the role was never given");
+
+        // History names it too, and its picture is there for the asking.
+        const QJsonObject kept = messageById(historyOf(owner, room), post.value("id").toString());
+        QCOMPARE(kept.value("reflex").toObject().value("name").toString(), QStringLiteral("Welcome"));
+        owner.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ picture }} });
+        QVERIFY(owner.await(MAGIC_AVATAR_RESPONSE, &f));
+        QVERIFY(f.payload.value("avatars").toObject().contains(picture));
+
+        // In the audit log, under the reflexes.
+        owner.forget();
+        QVERIFY(auditPage(owner, { {"group", "reflexes"} }, &f));
+        QStringList actions;
+        for (const QJsonValue& v : f.payload.value("entries").toArray()) actions << v.toObject().value("action").toString();
+        QVERIFY2(actions.contains(QStringLiteral("reflex.create")) && actions.contains(QStringLiteral("reflex.post")),
+                 qPrintable(actions.join(", ")));
+
+        // Switched off, or everything paused: nothing.
+        quint8 status = 0;
+        reflexAsk(owner, MAGIC_REFLEX_ENABLE, MAGIC_REFLEX_ENABLE_RESPONSE, { {"id", id}, {"enabled", false} }, &status);
+        QCOMPARE(status, quint8(0));
+        QString xName, xPass, xId;
+        owner.forget();
+        QVERIFY(registerThrowaway(QStringLiteral("unseen"), &xName, &xPass, &xId));
+        QVERIFY2(reflexPostIn(owner, room, 1500).isEmpty(), "a reflex switched off still ran");
+
+        reflexAsk(owner, MAGIC_REFLEX_ENABLE, MAGIC_REFLEX_ENABLE_RESPONSE, { {"id", id}, {"enabled", true} });
+        reflexAsk(owner, MAGIC_REFLEX_PAUSE_ALL, MAGIC_REFLEX_PAUSE_ALL_RESPONSE, { {"paused", true} }, &status);
+        QCOMPARE(status, quint8(0));
+        QVERIFY(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("pausedAll").toBool());
+        owner.forget();
+        QVERIFY(registerThrowaway(QStringLiteral("unseen"), &xName, &xPass, &xId));
+        QVERIFY2(reflexPostIn(owner, room, 1500).isEmpty(), "a reflex ran with every reflex paused");
+        reflexAsk(owner, MAGIC_REFLEX_PAUSE_ALL, MAGIC_REFLEX_PAUSE_ALL_RESPONSE, { {"paused", false} });
+
+        // Deleted, it is gone, and its posts keep its name.
+        reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", id} }, &status);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_GET, MAGIC_REFLEX_GET_RESPONSE, { {"id", id} }).value("error").toString(),
+                 QStringLiteral("NOT_FOUND"));
+        QCOMPARE(messageById(historyOf(owner, room), post.value("id").toString()).value("reflex").toObject().value("name").toString(),
+                 QStringLiteral("Welcome"));
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+        dropRoles(owner, { newcomer });
+    }
+
+    void reflexesPauseForTheirSaverAndIgnoreEachOther() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        const QString ownerId = f.payload.value("user").toObject().value("userId").toVariant().toString();
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        const QString room = makeRoom(owner, QStringLiteral("loop-room"), &category);
+        QVERIFY(!room.isEmpty());
+        // Made last, so it sits lowest: below the role that may hand it on.
+        const QString reflexer = makeRole(owner, QStringLiteral("Reflexer"), ManageReflexes | ManageRoles);
+        const QString marked = makeRole(owner, QStringLiteral("Marked"), 0);
+        QVERIFY(!marked.isEmpty() && !reflexer.isEmpty());
+
+        QString rName, rPass, rId, why;
+        QVERIFY(registerThrowaway(QStringLiteral("saver"), &rName, &rPass, &rId));
+        QVERIFY2(changeRole(rId, QStringLiteral("Reflexer"), true, &why), qPrintable(why));
+        ProtocolClient r;
+        QVERIFY(loginAs(r, rName, rPass));
+
+        // A: marks whoever joins. B: says so when someone is marked.
+        const QJsonObject marker{ {"name", "Marker"}, {"persona", "Marker"}, {"trigger", QJsonObject{ {"kind", "member_join"} }},
+                                  {"steps", QJsonArray{ QJsonObject{ {"kind", "give_role"}, {"role", marked}, {"seconds", 0} } }} };
+        const QString a = saveReflex(r, marker).value("id").toString();
+        QVERIFY(!a.isEmpty());
+        const QJsonObject teller{ {"name", "Teller"}, {"persona", "Teller"},
+                                  {"trigger", QJsonObject{ {"kind", "role_given"}, {"role", marked} }},
+                                  {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"text", "{member.name} was marked"} } }} };
+        const QString b = saveReflex(owner, teller).value("id").toString();
+        QVERIFY(!b.isEmpty());
+
+        // What A does sets nothing off: B stays quiet.
+        owner.forget();
+        QString xName, xPass, xId;
+        QVERIFY(registerThrowaway(QStringLiteral("marked"), &xName, &xPass, &xId));
+        QVERIFY2(rosterUntil(owner, [&] { return rosterEntryOf(owner, xId).value("roles").toArray().contains(QJsonValue(marked)); }),
+                 "the reflex never gave the role");
+        QVERIFY2(reflexPostIn(owner, room, 1500).isEmpty(), "a reflex set another off");
+
+        // A person giving the role does.
+        QVERIFY2(changeRole(xId, QStringLiteral("Marked"), false, &why), qPrintable(why));
+        owner.forget();
+        QVERIFY2(changeRole(xId, QStringLiteral("Marked"), true, &why), qPrintable(why));
+        QVERIFY2(!reflexPostIn(owner, room, 5000).isEmpty(), "a role given by hand set nothing off");
+
+        // A's saver can no longer manage reflexes: A pauses at its next run, and the managers hear why.
+        QVERIFY2(changeRole(rId, QStringLiteral("Reflexer"), false, &why), qPrintable(why));
+        owner.collect(500); owner.forget();
+        QString yName, yPass, yId;
+        QVERIFY(registerThrowaway(QStringLiteral("unmarked"), &yName, &yPass, &yId));
+        Frame notice;
+        QVERIFY2(owner.await(MAGIC_REFLEX_NOTICE, &notice), "nobody was told the reflex paused");
+        QCOMPARE(notice.payload.value("id").toString(), a);
+        QCOMPARE(notice.payload.value("reason").toString(), QStringLiteral("SAVER_LOST"));
+        QCOMPARE(notice.payload.value("args").toObject().value("permission").toString(), QStringLiteral("manage_reflexes"));
+        QJsonObject listed = reflexIn(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray(), a);
+        QCOMPARE(listed.value("pause").toObject().value("reason").toString(), QStringLiteral("SAVER_LOST"));
+        QVERIFY(!rosterEntryOf(owner, yId).value("roles").toArray().contains(QJsonValue(marked)));
+
+        // Saved again, by someone who may: it acts as them, and runs.
+        const QJsonObject definition = reflexAsk(owner, MAGIC_REFLEX_GET, MAGIC_REFLEX_GET_RESPONSE, { {"id", a} }).value("definition").toObject();
+        QCOMPARE(saveReflex(owner, definition, true, a).value("id").toString(), a);
+        listed = reflexIn(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray(), a);
+        QVERIFY(!listed.contains("pause"));
+        QCOMPARE(listed.value("saver").toString(), ownerId);
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+        dropRoles(owner, { marked, reflexer });
+    }
+
+    void aGoodbyeIsPostedWhenAMemberLeaves() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        const QString room = makeRoom(owner, QStringLiteral("goodbye-room"), &category);
+        QVERIFY(!room.isEmpty());
+        const QJsonObject goodbye{ {"name", "Goodbye"}, {"persona", "Farewell"}, {"trigger", QJsonObject{ {"kind", "member_leave"} }},
+                                   {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"text", "{member.name} has left."},
+                                                                      {"pings", "none"} } }} };
+        const QJsonObject saved = saveReflex(owner, goodbye);
+        QVERIFY2(!saved.value("id").toString().isEmpty(), qPrintable(saved.value("error").toString()));
+
+        // Leaving by their own hand, traces kept.
+        QString xName, xPass, xId;
+        QVERIFY(registerThrowaway(QStringLiteral("leaver"), &xName, &xPass, &xId));
+        {
+            ProtocolClient x;
+            QVERIFY(loginAs(x, xName, xPass));
+            x.send(MAGIC_ACCOUNT_DELETE, { {"current", xPass}, {"removeMessages", false}, {"removeMetadata", false} });
+            QVERIFY(x.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+            QCOMPARE(f.status, quint8(0));
+        }
+        QVERIFY2(!reflexPostIn(owner, room, 5000).isEmpty(), "nothing was said when a member deleted their account");
+
+        // Deleted by someone who may.
+        QString yName, yPass, yId;
+        QVERIFY(registerThrowaway(QStringLiteral("removed"), &yName, &yPass, &yId));
+        owner.forget();
+        QCOMPARE(userAction(owner, { {"action", "delete"}, {"userId", yId} }), QString());
+        QVERIFY2(!reflexPostIn(owner, room, 5000).isEmpty(), "nothing was said when a member's account was deleted");
+
+        // Asked to leave no trace: nothing names them.
+        QString zName, zPass, zId;
+        QVERIFY(registerThrowaway(QStringLiteral("traceless"), &zName, &zPass, &zId));
+        {
+            ProtocolClient z;
+            QVERIFY(loginAs(z, zName, zPass));
+            z.send(MAGIC_ACCOUNT_DELETE, { {"current", zPass}, {"removeMessages", false}, {"removeMetadata", true} });
+            QVERIFY(z.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        }
+        owner.forget();
+        QVERIFY2(reflexPostIn(owner, room, 2000).isEmpty(), "a member who asked to leave no trace was named");
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+    }
+
+    void aRoleGivenForAWhileIsTakenBack() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        const QString trial = makeRole(owner, QStringLiteral("Trial"), 0);
+        QVERIFY(!trial.isEmpty());
+        const QJsonObject trialist{ {"name", "Trial period"}, {"persona", "Trialist"}, {"trigger", QJsonObject{ {"kind", "member_join"} }},
+                                    {"steps", QJsonArray{ QJsonObject{ {"kind", "give_role"}, {"role", trial}, {"seconds", 60} } }} };
+        QVERIFY(!saveReflex(owner, trialist).value("id").toString().isEmpty());
+
+        QString xName, xPass, xId;
+        QVERIFY(registerThrowaway(QStringLiteral("trial"), &xName, &xPass, &xId));
+        QVERIFY2(rosterUntil(owner, [&] { return rosterEntryOf(owner, xId).value("roles").toArray().contains(QJsonValue(trial)); }),
+                 "the role was never given");
+
+        // A minute later it is gone again, with nobody asking.
+        QVERIFY2(rosterUntil(owner, [&] { return !rosterEntryOf(owner, xId).value("roles").toArray().contains(QJsonValue(trial)); }, 75000),
+                 "the role was never taken back");
+
+        dropRoles(owner, { trial });
+    }
 };
 
 QTEST_MAIN(TestProtocol)

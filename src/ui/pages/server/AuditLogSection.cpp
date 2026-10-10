@@ -199,7 +199,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     v->addWidget(more_, 0, Qt::AlignHCenter);
     v->addStretch(1);
 
-    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions" })
+    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions", "reflexes" })
         group_->addItem(QString(), QString::fromLatin1(group));
 
     retranslate();
@@ -395,8 +395,8 @@ void AuditLogSection::retranslate() {
 
     const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
                              "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
-                             "label.auditGroupSettings", "label.auditGroupExpressions" };
-    for (int i = 0; i < group_->count() && i < 8; ++i) group_->setItemText(i, tr(groups[i]));
+                             "label.auditGroupSettings", "label.auditGroupExpressions", "label.auditGroupReflexes" };
+    for (int i = 0; i < group_->count() && i < 9; ++i) group_->setItemText(i, tr(groups[i]));
 
     if (actor_->count() >= 2) {
         actor_->setItemText(0, tr("label.auditAnyone"));
@@ -435,6 +435,20 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     if (action == QLatin1String("member.role_add") || action == QLatin1String("member.role_remove")) {
         const QString key = QStringLiteral("audit.") + action;
         return tr(key.toLatin1().constData()).arg(actor, target(entry), roleName(d["role"].toObject()));
+    }
+
+    // Reflexes, by the name they had: changed by someone, or acting for whoever saved them last.
+    if (action.startsWith(QLatin1String("reflex."))) {
+        const QString reflex = clean(d["reflex"].toObject()["name"].toString());
+        if (action == QLatin1String("reflex.pause_all")) return tr("audit.reflex.pause_all").arg(actor);
+        if (action == QLatin1String("reflex.resume_all")) return tr("audit.reflex.resume_all").arg(actor);
+        if (action == QLatin1String("reflex.post")) return tr("audit.reflex.post").arg(actor, reflex, target(entry));
+        static const QStringList known = { "reflex.create", "reflex.update", "reflex.delete", "reflex.enable", "reflex.disable",
+                                           "reflex.paused" };
+        if (known.contains(action)) {
+            const QString key = QStringLiteral("audit.") + action;
+            return tr(key.toLatin1().constData()).arg(actor, reflex);
+        }
     }
 
     // The server's emoji and stickers, by name and by kind.
@@ -613,6 +627,23 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         lines << tr("audit.detail.from").arg(bare(entry["target"].toObject(), false));
         lines << tr("audit.detail.to").arg(bare(d["toChannel"].toObject(), false));
         if (d["count"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["count"].toInt());
+    } else if (action == QLatin1String("reflex.create") || action == QLatin1String("reflex.update")) {
+        lines << tr(d["enabled"].toBool() ? "audit.detail.reflexOn" : "audit.detail.reflexOff");
+    } else if (action == QLatin1String("reflex.paused")) {
+        // Why, as the list said it; an unknown reason by its code.
+        static const QStringList reasons = { "RATE", "FAILING", "SAVER_LEFT", "SAVER_BANNED", "SAVER_LOST", "CHANNEL_GONE", "ROLE_GONE" };
+        const QString reason = d["reason"].toString();
+        if (reasons.contains(reason)) {
+            const QString key = QStringLiteral("audit.detail.reflexReason.") + reason;
+            lines << tr(key.toLatin1().constData());
+        } else if (!reason.isEmpty()) {
+            lines << clean(reason);
+        }
+        if (d.contains("until")) lines << tr("audit.detail.until").arg(moment(d["until"]));
     }
+
+    // Whatever a reflex did is under its saver, with the reflex named.
+    if (!action.startsWith(QLatin1String("reflex.")) && d["reflex"].isObject())
+        lines << tr("audit.detail.byReflex").arg(clean(d["reflex"].toObject()["name"].toString()));
     return lines;
 }

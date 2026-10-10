@@ -7,9 +7,16 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
 #include "src/model/Expressions.h"
+#include "src/utils/AvatarStore.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/ModerationGlyphs.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 
+#include <QBuffer>
 #include <QFile>
+#include <QImage>
+#include <QPainter>
+#include <QPainterPath>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -73,8 +80,60 @@ void UiMessageModel::refreshProfilePictures() {
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
 }
 
+bool UiMessageModel::isReflexPost(const Message& msg) {
+    return msg.userId() == Message::kReflexAuthorId && !msg.reflexId().isEmpty();
+}
+
+const QString& UiMessageModel::reflexAvatar() {
+    // A lightning bolt on the accent: a reflex's mark wherever it has no picture of its own.
+    static const QString avatar = [] {
+        constexpr int edge = 128;
+        QImage image(edge, edge, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const auto& theme = synapsys::theme::ThemeColors::instance();
+        p.setPen(Qt::NoPen);
+        p.setBrush(theme.color(QStringLiteral("accent")));
+        p.drawEllipse(QRectF(0, 0, edge, edge));
+
+        QPainterPath bolt;
+        const qreal u = edge / 24.0;
+        bolt.moveTo(13 * u, 4 * u);
+        bolt.lineTo(6 * u, 13.5 * u);
+        bolt.lineTo(11.2 * u, 13.5 * u);
+        bolt.lineTo(10.2 * u, 20 * u);
+        bolt.lineTo(17.5 * u, 10.5 * u);
+        bolt.lineTo(12.2 * u, 10.5 * u);
+        bolt.closeSubpath();
+        p.fillPath(bolt, theme.color(QStringLiteral("selected-text")));
+        p.end();
+
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        return QString::fromLatin1(png.toBase64());
+    }();
+    return avatar;
+}
+
+void UiMessageModel::askForReflexPictures(const QList<Message>& messages) {
+    QStringList wanted;
+    for (const Message& m : messages) {
+        const QString hash = m.personaPicture();
+        if (!isReflexPost(m) || hash.isEmpty() || askedPictures_.contains(hash)) continue;
+        askedPictures_.insert(hash);
+        if (synapsys::utils::AvatarStore::instance().get(hash).isEmpty()) wanted << hash;
+    }
+    if (!wanted.isEmpty()) emit picturesNeeded(wanted);
+}
+
 bool UiMessageModel::isFromDeletedAccount(const Message& msg) const {
     if (msg.userId() == static_cast<quint64>(synapsys::model::User::kDeletedUserId)) return true;
+    // A reflex has no account, and never had one.
+    if (msg.userId() == Message::kReflexAuthorId) return false;
     if (msg.userId() == 0) return false;
     if (rosterKnown_) return !currentNameByUserId_.contains(msg.userId());
     // Before the member list: the server names every author it still has.
@@ -90,6 +149,9 @@ const QString& UiMessageModel::deletedAccountAvatar() {
 }
 
 QString UiMessageModel::usernameFor(const Message& msg) const {
+    // A reflex goes by the name it posts under, which can never pass for a member's.
+    if (isReflexPost(msg)) return msg.personaName().isEmpty() ? tr("label.unnamedReflex") : msg.personaName();
+    if (msg.userId() == Message::kReflexAuthorId) return tr("label.unnamedReflex");
     if (isFromDeletedAccount(msg)) return tr("label.deletedUser");
     // Fall back to the stored name for anything predating user ids, and for
     // system messages that have no author.
@@ -98,7 +160,7 @@ QString UiMessageModel::usernameFor(const Message& msg) const {
 }
 
 QString UiMessageModel::shownNameFor(const Message& msg) const {
-    if (isFromDeletedAccount(msg) || msg.userId() == 0) return usernameFor(msg);
+    if (isFromDeletedAccount(msg) || msg.userId() == 0 || msg.userId() == Message::kReflexAuthorId) return usernameFor(msg);
     return displayNameByUserId_.value(msg.userId(), usernameFor(msg));
 }
 
@@ -446,6 +508,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     switch(role) {
     case UsernameRole: return usernameFor(msg);
     case ShownNameRole: return shownNameFor(msg);
+    case ReflexRole: return isReflexPost(msg) ? msg.reflexId() : QString();
 
     case ContentRole:
         // A channel's notice has no text of its own: it says who did what.
@@ -509,6 +572,10 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     }
 
     case ProfilePictureRole:
+        if (msg.userId() == Message::kReflexAuthorId) {
+            const QString own = msg.personaPicture().isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(msg.personaPicture());
+            return own.isEmpty() ? reflexAvatar() : own;
+        }
         return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(msg), QString());
 
     case MessageIdRole:  return msg.id();
@@ -517,7 +584,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case AuthorRoleRole: return msg.authorRole();
     case MentionEveryoneRole: return msg.mentionEveryone();
     case MentionRolesRole: return QVariant::fromValue(msg.mentionRoles());
-    case AuthorColorRole: return authorColor(msg.userId());
+    case AuthorColorRole: return msg.userId() == Message::kReflexAuthorId ? QVariant() : authorColor(msg.userId());
     case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
     case BodyRole:           return markupFor(msg).body;
     case MentionsMeRole:     return markupFor(msg).mentionsMe;
@@ -561,6 +628,7 @@ bool UiMessageModel::continuesPrevious(int row) const {
     // The line between them starts it again.
     if (!newMessagesId_.isEmpty() && msg.id() == newMessagesId_) return false;
     if (msg.userId() != above.userId() || usernameFor(msg) != usernameFor(above)) return false;
+    if (msg.reflexId() != above.reflexId()) return false;
     if (!markupFor(msg).replyRef.isEmpty()) return false;
 
     const qint64 gap = above.timestamp().secsTo(msg.timestamp());
@@ -571,6 +639,7 @@ bool UiMessageModel::continuesPrevious(int row) const {
 void UiMessageModel::addMessage(const Message &msg) {
     if (msg.deleted()) return;
 
+    askForReflexPictures({ msg });
     beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size());
     m_messages.append(msg);
     rowIndexDirty_ = true;
@@ -578,6 +647,7 @@ void UiMessageModel::addMessage(const Message &msg) {
 }
 
 void UiMessageModel::setMessages(const QList<Message> &messages) {
+    askForReflexPictures(messages);
     beginResetModel();
     m_messages.clear();
     for (const Message& m : messages)
@@ -681,6 +751,7 @@ void UiMessageModel::prependMessages(const QList<Message>& all) {
     for (const Message& m : all)
         if (!m.deleted()) messages.append(m);
     if (messages.isEmpty()) return;
+    askForReflexPictures(messages);
 
     beginInsertRows(QModelIndex(), 0, messages.size() - 1);
     m_messages = messages + m_messages;
@@ -754,6 +825,7 @@ void UiMessageModel::appendMessages(const QList<Message>& messages) {
     for (const Message& m : messages)
         if (!m.deleted() && rowForMessageId(m.id()) < 0) fresh.append(m);
     if (fresh.isEmpty()) return;
+    askForReflexPictures(fresh);
 
     beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size() + fresh.size() - 1);
     m_messages.append(fresh);

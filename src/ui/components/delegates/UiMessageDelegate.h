@@ -506,6 +506,17 @@ private:
     QPoint contentOrigin(const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /**
+     * @brief How far a message's name and text sit below the top padding.
+     *
+     * Its name is placed by its capitals and its last line ends in the
+     * text's descent, and a short message is as tall as its picture: so as
+     * much room shows over the name as under the last line, both move down
+     * by half the difference. Worked out with the row's height, in
+     * messageSizeHint(); 0 for one not measured at this width yet.
+     */
+    int headShift(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /**
      * @brief Paints a message without its day separator.
      * @param painter The painter.
      * @param option Style options, with the rectangle below any separator.
@@ -753,6 +764,9 @@ private:
 
     /** @brief Laid-out messages, by message id and width. */
     mutable QCache<QString, CachedLayout> m_layoutCache{300};
+
+    /** @brief headShift() by message id and width, as messageSizeHint() worked it out. */
+    mutable QHash<QString, int> headShifts_;
 
     /**
      * @brief Where the edit button sits in a row.

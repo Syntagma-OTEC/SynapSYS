@@ -136,6 +136,7 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
                 reasonCode == QLatin1String("PASSWORD_CHANGED") ||
                 reasonCode == QLatin1String("SESSION_REVOKED")) {
                 disarmReconnect();
+                endedByServer_ = true;
             }
         }
     );
@@ -175,6 +176,7 @@ void SocketManager::beginConnection(
     const QString& resumeToken
 ) {
     teardownSocket();
+    endedByServer_ = false;
 
     if (secureLayer) {
         delete secureLayer;
@@ -499,6 +501,9 @@ void SocketManager::beginConnection(
             scheduleReconnect();
             return;
         }
+
+        // The server ending the session closes it too; that was said already, and is no unreachable server.
+        if (endedByServer_) return;
 
         emit serverUnreachable("Failed to connect. Server is unreachable.");
         messageController->processMessage(

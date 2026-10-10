@@ -820,7 +820,8 @@ void ComposerController::beginReply(const QModelIndex& index) {
 
     // Offered where it means something: in a channel, and not on your own message.
     const bool offerMention = inChannel() && replyingToAuthor_ != 0
-        && replyingToAuthor_ != static_cast<quint64>(session_->user().userId());
+        && replyingToAuthor_ != static_cast<quint64>(session_->user().userId())
+        && replyingToAuthor_ != synapsys::model::Message::kReflexAuthorId;
     input_->setReplyIndicator(index.data(UiMessageModel::ShownNameRole).toString(), offerMention);
     input_->setFocus();
 }

@@ -620,7 +620,7 @@ void MessageController::noteForHistoryCache(quint32 magic, const QJsonObject& ob
     if ((magic & 0xF0000000u) != 0x20000000u) return;
 
     switch ((magic >> 16) & 0xFFu) {
-    case 0x0C: case 0x0D: case 0x10: case 0x12: case 0x13: case 0x15: case 0x16: case 0xEE:
+    case 0x0C: case 0x0D: case 0x10: case 0x12: case 0x13: case 0x15: case 0x16: case 0x18: case 0xEE:
         return;
     default:
         break;
@@ -1381,6 +1381,17 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_TEMPLATE_STATE_RESPONSE:
     case MAGIC_TEMPLATE_IMPORT_RESPONSE:
         emit templateFrame(magic, obj);
+        break;
+
+    case MAGIC_REFLEX_LIST_RESPONSE:
+    case MAGIC_REFLEX_GET_RESPONSE:
+    case MAGIC_REFLEX_SAVE_RESPONSE:
+    case MAGIC_REFLEX_DELETE_RESPONSE:
+    case MAGIC_REFLEX_ENABLE_RESPONSE:
+    case MAGIC_REFLEX_PAUSE_ALL_RESPONSE:
+    case MAGIC_REFLEX_CHANGED:
+    case MAGIC_REFLEX_NOTICE:
+        emit reflexFrame(magic, obj);
         break;
 
     case MAGIC_CARD_CREATE_RESPONSE:

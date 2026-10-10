@@ -221,6 +221,9 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
     if (index.data(UiMessageModel::DividerRole).toBool() || isPostCard(index) || continues(index)) return {};
     if (index.data(UiMessageModel::UserIdRole).toString().toULongLong() == 0) return {};
 
+    // A reflex has no card to open: its name is only a name.
+    if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) return {};
+
     // As paintMessage() lays them out.
     constexpr int padding       = 8;
     constexpr int avatarSize    = 40;
@@ -232,7 +235,9 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
 
     const int replyHeight = replyStripRect(body, index).isNull() ? 0 : REPLY_SPACE;
     const int textX = body.left() + kMessageInset + padding + avatarSize + avatarSpacing;
-    const int baseline = body.top() + padding + replyHeight + boldMetrics.capHeight();
+    QStyleOptionViewItem sized;
+    sized.rect = body;
+    const int baseline = body.top() + padding + replyHeight + headShift(sized, index) + boldMetrics.capHeight();
 
     if (picture) {
         const int head = std::max(avatarSize, boldMetrics.height() + QFontMetrics(font).height());
@@ -421,7 +426,13 @@ QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, cons
     if (isPostCard(index)) return postGeometry(option.rect, index, option.font, nullptr).body;
     if (continues(index)) return QPoint(x, option.rect.top() + CONTINUED_PAD);
     const int replyHeight = replyStripRect(option.rect, index).isNull() ? 0 : REPLY_SPACE;
-    return QPoint(x, option.rect.top() + padding + replyHeight + QFontMetrics(boldFont).height());
+    return QPoint(x, option.rect.top() + padding + replyHeight + headShift(option, index) + QFontMetrics(boldFont).height());
+}
+
+int UiMessageDelegate::headShift(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    if (continues(index) || isPostCard(index) || index.data(UiMessageModel::DividerRole).toBool()) return 0;
+    const int width = option.rect.width() > 0 ? availableContentWidth(option.rect, index) : 300;
+    return headShifts_.value(index.data(UiMessageModel::MessageIdRole).toString() + QLatin1Char('|') + QString::number(width), 0);
 }
 
 bool UiMessageDelegate::continues(const QModelIndex& index) const {
@@ -1712,13 +1723,18 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     int avatarX = rect.left() + kMessageInset + padding;
     int avatarY = rect.top() + replyHeight + std::max(0, (band - avatarSize) / 2);
 
-    // A message that names you is marked the whole way across, with a bar down
-    // its left edge, so it can be found again by scrolling past it.
+    // A message that names you is marked the whole way across, in the shape the
+    // hover takes, so it can be found again by scrolling past it; its bar down
+    // the left edge comes after the hover, which never hides it.
+    const QRect marked = rect.adjusted(4, 1, -4, -1);
     if (mentionsMe) {
         QColor wash = kMentionWash;
         wash.setAlpha(30);
-        painter->fillRect(rect.adjusted(0, 1, 0, -1), wash);
-        painter->fillRect(QRect(rect.left(), rect.top() + 1, 3, rect.height() - 2), kMentionWash);
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(wash);
+        painter->drawRoundedRect(marked, 6, 6);
+        painter->setRenderHint(QPainter::Antialiasing, false);
     }
 
     if (!flashedMessageId_.isEmpty() && flashedMessageId_ == messageId) {
@@ -1755,6 +1771,17 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
 
+    // The bar of a message that names you, within the rounded corners, over the hover.
+    if (mentionsMe) {
+        QPainterPath round;
+        round.addRoundedRect(QRectF(marked), 6, 6);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setClipPath(round);
+        painter->fillRect(QRect(marked.left(), marked.top(), 3, marked.height()), kMentionWash);
+        painter->restore();
+    }
+
     if (bulkModeActive_) paintBulkMark(painter, option, index);
 
     const bool continued = continues(index);
@@ -1775,7 +1802,10 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             painter->drawText(column, Qt::AlignRight | Qt::AlignVCenter, side);
         }
     } else if (!profileB64.isEmpty()) {
-        QPixmap avatar = AvatarCache::instance().get(username, profileB64, avatarSize);
+        // A reflex's picture under a key no member's name can be.
+        const QString reflex = index.data(UiMessageModel::ReflexRole).toString();
+        QPixmap avatar = AvatarCache::instance().get(reflex.isEmpty() ? username : QStringLiteral("reflex:") + reflex,
+                                                     profileB64, avatarSize);
         if (!avatar.isNull()) {
             painter->drawPixmap(QRect(avatarX, avatarY, avatarSize, avatarSize), avatar);
         }
@@ -1786,7 +1816,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
                         index.data(UiMessageModel::ReplyPreviewRole).toMap());
 
     if (!continued) {
-        int y = rect.top() + padding + replyHeight;
+        int y = rect.top() + padding + replyHeight + headShift(option, index);
         int headerBaselineY = y + boldMetrics.capHeight();
         painter->setFont(boldFont);
 
@@ -1796,6 +1826,30 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->drawText(textX, headerBaselineY, shownName);
 
         int tsX = textX + boldMetrics.horizontalAdvance(shownName) + usernameTimestampGap;
+
+        // A reflex's post says so beside its name, drawn here and never taken from its text.
+        if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) {
+            QFont badgeFont = smallFont;
+            badgeFont.setPixelSize(10);
+            badgeFont.setBold(true);
+            badgeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
+            const QFontMetrics bm(badgeFont);
+            const QString word = tr("label.reflexBadge");
+            const QRect badge(textX + boldMetrics.horizontalAdvance(shownName) + 8,
+                              headerBaselineY - boldMetrics.capHeight() / 2 - 8, bm.horizontalAdvance(word) + 10, 16);
+
+            const auto& colors = synapsys::theme::ThemeColors::instance();
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(colors.color(QStringLiteral("accent")));
+            painter->drawRoundedRect(badge, 4, 4);
+            painter->setFont(badgeFont);
+            painter->setPen(colors.color(QStringLiteral("selected-text")));
+            painter->drawText(badge, Qt::AlignCenter, word);
+            painter->restore();
+            tsX = badge.right() + 1 + usernameTimestampGap;
+        }
         painter->setFont(smallFont);
         painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
         painter->drawText(tsX, headerBaselineY, timestamp);
@@ -3133,6 +3187,14 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
                           + bodyHeight + imagesHeight + filesHeight + previewHeight;
         messageHeight = std::max(bodyEnd + CONTINUED_PAD, padding + replyHeight + avatarSize + CONTINUED_PAD);
     }
+
+    // As much room over the name's capitals as under the last line's baseline: what the row has
+    // to spare beyond its content, and the text's descent, split between above and below.
+    const bool followed = continues(index.sibling(index.row() + 1, 0));
+    const int spare = messageHeight - padding - (followed ? CONTINUED_PAD : padding) - contentHeight;
+    const int shift = std::max(0, (spare + QFontMetrics(option.font).descent()) / 2);
+    if (headShifts_.size() > 4000) headShifts_.clear();
+    headShifts_.insert(index.data(UiMessageModel::MessageIdRole).toString() + QLatin1Char('|') + QString::number(available), shift);
 
     return QSize(option.rect.width(), messageHeight);
 }

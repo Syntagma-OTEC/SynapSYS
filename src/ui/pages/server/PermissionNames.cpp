@@ -16,6 +16,7 @@ QString synapsys::ui::permissionLabel(Permission p) {
         case KickMembers:       return QCoreApplication::translate("RolesSection", "label.permissionKickMembers");
         case BanMembers:        return QCoreApplication::translate("RolesSection", "label.permissionBanMembers");
         case TimeoutMembers:    return QCoreApplication::translate("RolesSection", "label.permissionTimeoutMembers");
+        case ManageReflexes:    return QCoreApplication::translate("RolesSection", "label.permissionManageReflexes");
         case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "label.permissionDeleteAccounts");
         case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "label.permissionViewAccountIds");
         case ViewAuditLog:      return QCoreApplication::translate("RolesSection", "label.permissionViewAuditLog");
@@ -52,6 +53,7 @@ QString synapsys::ui::permissionHint(Permission p) {
         case KickMembers:       return QCoreApplication::translate("RolesSection", "tooltip.permissionKickMembers");
         case BanMembers:        return QCoreApplication::translate("RolesSection", "tooltip.permissionBanMembers");
         case TimeoutMembers:    return QCoreApplication::translate("RolesSection", "tooltip.permissionTimeoutMembers");
+        case ManageReflexes:    return QCoreApplication::translate("RolesSection", "tooltip.permissionManageReflexes");
         case DeleteAccounts:    return QCoreApplication::translate("RolesSection", "tooltip.permissionDeleteAccounts");
         case ViewAccountIds:    return QCoreApplication::translate("RolesSection", "tooltip.permissionViewAccountIds");
         case ViewAuditLog:      return QCoreApplication::translate("RolesSection", "tooltip.permissionViewAuditLog");

@@ -720,6 +720,9 @@ namespace synapsys::network {
          */
         bool reconnectArmed_ = false;
 
+        /** @brief The server ended the session (kicked, banned, deleted…): its closing the socket is no failure to report. */
+        bool endedByServer_ = false;
+
         /** @brief True from the first retry until the next successful login. */
         bool reconnecting_ = false;
 

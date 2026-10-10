@@ -11,6 +11,7 @@
 #include "src/ui/pages/server/MembersSection.h"
 #include "src/ui/pages/server/RolesSection.h"
 #include "src/ui/pages/server/TemplateSection.h"
+#include "src/ui/pages/server/reflexes/ReflexesSection.h"
 
 using namespace synapsys::model;
 
@@ -21,6 +22,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     roles_    = new RolesSection(session_);
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;
+    reflexes_ = new ReflexesSection(channels, session_);
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
     expressions_ = new ExpressionsSection(session_);
@@ -32,6 +34,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     rolesSection_    = addSection(roles_, tr("label.navRoles"));
     membersSection_  = addSection(members_, tr("label.navMembers"));
     invitesSection_  = addSection(invites_, tr("label.navInvites"));
+    reflexesSection_ = addSection(reflexes_, tr("label.navReflexes"));
     auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"));
     expressionsSection_ = addSection(expressions_, tr("label.navExpressions"));
     limitsSection_   = addSection(limits_, tr("label.navLimits"));
@@ -65,6 +68,7 @@ bool ServerSettingsPage::updatePermissions() {
     // Minting invites, or pausing them against a raid.
     setSectionVisible(invitesSection_, in && (session_->can(CreateInvites) || session_->can(BanMembers)));
     if (in) invites_->setPermissions(session_->can(CreateInvites), session_->can(BanMembers));
+    setSectionVisible(reflexesSection_, in && session_->can(ManageReflexes));
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
     setSectionVisible(expressionsSection_, in && session_->can(ManageExpressions));
     setSectionVisible(limitsSection_, in && session_->can(Administrator));
@@ -85,6 +89,7 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::Roles:    index = rolesSection_;    break;
         case Section::Members:  index = membersSection_;  break;
         case Section::Invites:  index = invitesSection_;  break;
+        case Section::Reflexes: index = reflexesSection_; break;
         case Section::AuditLog: index = auditLogSection_; break;
         case Section::Limits:   index = limitsSection_;   break;
         case Section::Expressions: index = expressionsSection_; break;
@@ -95,7 +100,7 @@ void ServerSettingsPage::showSection(Section section) {
 }
 
 bool ServerSettingsPage::canClose() {
-    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges())) return true;
+    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges() || reflexes_->hasUnsavedChanges())) return true;
 
     synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {
         leaveConfirmed_ = true;
@@ -109,6 +114,7 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(rolesSection_, tr("label.navRoles"));
     setSectionTitle(membersSection_, tr("label.navMembers"));
     setSectionTitle(invitesSection_, tr("label.navInvites"));
+    setSectionTitle(reflexesSection_, tr("label.navReflexes"));
     setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
     setSectionTitle(expressionsSection_, tr("label.navExpressions"));
     setSectionTitle(limitsSection_, tr("label.navLimits"));

@@ -63,6 +63,7 @@ namespace synapsys::controller {
 
     class InlineVideo;
     class TemplateImportController;
+    class ReflexController;
 
     /**
      * @class UiController
@@ -224,6 +225,9 @@ namespace synapsys::controller {
          */
         void setTemplateImporter(TemplateImportController* importer) { templateImporter_ = importer; }
 
+        /** @brief The reflexes' controller, which the Reflexes section talks to. */
+        void setReflexController(ReflexController* reflexes) { reflexController_ = reflexes; }
+
         /**
          * @brief The server answered a role change; forwarded to the server settings if open.
          * @param success Whether it was applied.
@@ -303,6 +307,9 @@ namespace synapsys::controller {
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
     signals:
+        /** @brief Pictures by hash that a list shows and has not got: reflexes' pictures. */
+        void picturesNeeded(const QStringList& hashes);
+
         /** @brief The connected server's name or icon changed. */
         void serverIdentityChanged(const QString& name, const QString& iconBase64);
 
@@ -553,6 +560,7 @@ namespace synapsys::controller {
 
         /** @brief Imports server templates for the Template section; null until set. */
         TemplateImportController* templateImporter_ = nullptr;
+        ReflexController* reflexController_ = nullptr;
 
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;

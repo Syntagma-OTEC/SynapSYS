@@ -1,0 +1,99 @@
+/**
+ * @file ReflexesSection.h
+ * @brief Server Settings › Reflexes: the server's reflexes, and the editor for one.
+ * @author SashexSRB
+ *
+ * Shown to whoever may manage reflexes. The list says what each does, when
+ * it last ran and why one is paused; a click opens it in the editor. Every
+ * change goes to the server, which checks it against the one making it.
+ */
+#pragma once
+
+#include "ReflexUi.h"
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPointer>
+#include <QWidget>
+
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QStackedWidget;
+class QStandardItemModel;
+class QVBoxLayout;
+class ReflexEditor;
+
+namespace synapsys::session { class ClientSession; }
+
+class ReflexesSection : public QWidget {
+    Q_OBJECT
+public:
+    ReflexesSection(QStandardItemModel* channels, synapsys::session::ClientSession* session, QWidget* parent = nullptr);
+
+    /** @brief How members are named: who saved a reflex. */
+    void setMemberNames(std::function<QString(quint64)> nameOf);
+
+    /** @return Whether leaving now would lose changes made in the editor. */
+    bool hasUnsavedChanges() const;
+
+public slots:
+    void onList(const QJsonArray& reflexes, bool pausedAll, int limit);
+    void onReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary);
+    void onReflexFailed(const QString& id, const QString& error);
+    void onSaved(const QString& id);
+    void onSaveFailed(const QString& error, const QJsonObject& details);
+    void onRemoved(const QString& id);
+    void onActionFailed(const QString& error);
+
+signals:
+    void requestList();
+    void requestReflex(const QString& id);
+    void requestSave(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture);
+    void requestRemove(const QString& id);
+    void requestEnable(const QString& id, bool enabled);
+    void requestPauseAll(bool paused);
+
+protected:
+    void showEvent(QShowEvent* event) override;
+
+private:
+    QWidget* buildList();
+
+    /** @brief The rows anew, for the search and the filter as they are. */
+    void showRows();
+
+    /** @brief The text channels it may post in, from the channel tree. */
+    QVector<QPair<QString, quint64>> textChannels() const;
+
+    /** @brief Names for sentences about reflexes. */
+    synapsys::ui::reflexes::Names names() const;
+
+    /** @brief Opens the editor on a reflex there is, once it has arrived. */
+    void openReflex(const QString& id);
+
+    /** @brief Back to the list. */
+    void showList();
+
+    QPointer<QStandardItemModel> channels_;
+    QPointer<synapsys::session::ClientSession> session_;
+    std::function<QString(quint64)> memberName_;
+
+    QJsonArray reflexes_;
+    bool pausedAll_ = false;
+    int limit_ = 50;
+    QString opening_;           ///< The reflex asked for, to open when it arrives.
+
+    QStackedWidget* pages_ = nullptr;
+    QWidget* listPage_ = nullptr;
+    ReflexEditor* editor_ = nullptr;
+    QPushButton* pauseAll_ = nullptr;
+    QLabel* pausedBanner_ = nullptr;
+    QLineEdit* search_ = nullptr;
+    QPushButton* allChip_ = nullptr;
+    QPushButton* eventsChip_ = nullptr;
+    QWidget* rows_ = nullptr;
+    QLabel* empty_ = nullptr;
+    QLabel* count_ = nullptr;
+    QLabel* error_ = nullptr;
+};

@@ -209,6 +209,22 @@ New Identity: %3</translation>
             <source>messageBox.rememberedLoginRejected.body</source>
             <translation>The remembered sign-in on this device no longer opens your direct messages, so you were signed out. Sign in with your password once to open them again.</translation>
         </message>
+        <message>
+            <source>label.reflexPausedTitle</source>
+            <translation>The reflex “%1” paused itself</translation>
+        </message>
+        <message>
+            <source>label.reflexPausedBody</source>
+            <translation>It does nothing until someone looks at it. Open Reflexes to see why.</translation>
+        </message>
+        <message>
+            <source>label.aReflex</source>
+            <translation>a reflex</translation>
+        </message>
+        <message>
+            <source>button.openReflexes</source>
+            <translation>Open Reflexes</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -2793,6 +2809,10 @@ Open it in your mail app?</translation>
             <source>tooltip.openThread</source>
             <translation>Open thread</translation>
         </message>
+        <message>
+            <source>label.reflexBadge</source>
+            <translation>REFLEX</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -2815,6 +2835,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.pinNotice</source>
             <translation>%1 pinned a message.</translation>
+        </message>
+        <message>
+            <source>label.unnamedReflex</source>
+            <translation>A reflex</translation>
         </message>
     </context>
     <context>
@@ -3509,6 +3533,14 @@ Open it in your mail app?</translation>
             <source>tooltip.permissionTimeoutMembers</source>
             <translation>Stop members below their own rank from writing anywhere, for up to 28 days.</translation>
         </message>
+        <message>
+            <source>label.permissionManageReflexes</source>
+            <translation>Manage reflexes</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManageReflexes</source>
+            <translation>Make, change and switch the server&apos;s reflexes. A reflex acts with the permissions of whoever saved it last.</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -3995,6 +4027,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.navTemplate</source>
             <translation>Template</translation>
+        </message>
+        <message>
+            <source>label.navReflexes</source>
+            <translation>Reflexes</translation>
         </message>
     </context>
     <context>
@@ -4705,6 +4741,86 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.detail.untilResumed</source>
             <translation>Until someone resumes them</translation>
+        </message>
+        <message>
+            <source>label.auditGroupReflexes</source>
+            <translation>Reflexes</translation>
+        </message>
+        <message>
+            <source>audit.reflex.create</source>
+            <translation>%1 made the reflex %2</translation>
+        </message>
+        <message>
+            <source>audit.reflex.update</source>
+            <translation>%1 changed the reflex %2</translation>
+        </message>
+        <message>
+            <source>audit.reflex.delete</source>
+            <translation>%1 deleted the reflex %2</translation>
+        </message>
+        <message>
+            <source>audit.reflex.enable</source>
+            <translation>%1 switched the reflex %2 on</translation>
+        </message>
+        <message>
+            <source>audit.reflex.disable</source>
+            <translation>%1 switched the reflex %2 off</translation>
+        </message>
+        <message>
+            <source>audit.reflex.pause_all</source>
+            <translation>%1 paused every reflex</translation>
+        </message>
+        <message>
+            <source>audit.reflex.resume_all</source>
+            <translation>%1 let every reflex run again</translation>
+        </message>
+        <message>
+            <source>audit.reflex.paused</source>
+            <translation>The reflex %2 paused itself; it acts for %1</translation>
+        </message>
+        <message>
+            <source>audit.reflex.post</source>
+            <translation>The reflex %2 posted in %3, acting for %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexOn</source>
+            <translation>Switched on</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexOff</source>
+            <translation>Switched off</translation>
+        </message>
+        <message>
+            <source>audit.detail.byReflex</source>
+            <translation>By the reflex %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexReason.RATE</source>
+            <translation>It ran 30 times in a minute</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexReason.FAILING</source>
+            <translation>It failed three times in a row</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexReason.SAVER_LEFT</source>
+            <translation>Whoever saved it left</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexReason.SAVER_BANNED</source>
+            <translation>Whoever saved it was banned</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexReason.SAVER_LOST</source>
+            <translation>Whoever saved it lost a permission it needs</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexReason.CHANNEL_GONE</source>
+            <translation>Its channel was deleted</translation>
+        </message>
+        <message>
+            <source>audit.detail.reflexReason.ROLE_GONE</source>
+            <translation>A role it uses was deleted</translation>
         </message>
     </context>
     <context>
@@ -8885,6 +9001,721 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.lockedBy</source>
             <translation>Locked by %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ReflexesSection</name>
+        <message>
+            <source>label.sectionIntro</source>
+            <translation>Things the server does on its own when something happens. More kinds, such as commands and schedules, are coming.</translation>
+        </message>
+        <message>
+            <source>button.pauseAll</source>
+            <translation>Pause all</translation>
+        </message>
+        <message>
+            <source>button.resumeAll</source>
+            <translation>Resume all</translation>
+        </message>
+        <message>
+            <source>button.newReflex</source>
+            <translation>New reflex</translation>
+        </message>
+        <message>
+            <source>label.pausedAllBanner</source>
+            <translation>Every reflex is paused. Nothing runs until you resume them.</translation>
+        </message>
+        <message>
+            <source>filter.all</source>
+            <translation>All  %1</translation>
+        </message>
+        <message>
+            <source>filter.events</source>
+            <translation>Events  %1</translation>
+        </message>
+        <message>
+            <source>placeholder.findReflex</source>
+            <translation>Find a reflex</translation>
+        </message>
+        <message>
+            <source>label.columnOn</source>
+            <translation>ON</translation>
+        </message>
+        <message>
+            <source>label.columnReflex</source>
+            <translation>REFLEX</translation>
+        </message>
+        <message>
+            <source>label.columnLastRun</source>
+            <translation>LAST RUN</translation>
+        </message>
+        <message>
+            <source>label.columnWeek</source>
+            <translation>7 DAYS</translation>
+        </message>
+        <message>
+            <source>label.noReflexes</source>
+            <translation>No reflexes yet. Make one with New reflex.</translation>
+        </message>
+        <message>
+            <source>label.noReflexMatches</source>
+            <translation>No reflex matches.</translation>
+        </message>
+        <message>
+            <source>label.reflexCount</source>
+            <translation>%1 of %2 reflexes. A click opens the editor.</translation>
+        </message>
+        <message>
+            <source>label.howTheyAct</source>
+            <translation>HOW REFLEXES ACT</translation>
+        </message>
+        <message>
+            <source>note.permissions</source>
+            <translation>A reflex can do only what the person who last saved it can do. If they lose a permission it needs, it pauses and says why.</translation>
+        </message>
+        <message>
+            <source>note.pauseAll</source>
+            <translation>Pause all stops every reflex at once. When one pauses itself, everyone with Manage Reflexes gets a notice.</translation>
+        </message>
+        <message>
+            <source>note.badge</source>
+            <translation>Its posts carry its own name and a REFLEX badge. It can never look like a member.</translation>
+        </message>
+        <message>
+            <source>note.noLoops</source>
+            <translation>Reflexes don&apos;t react to what other reflexes do, so they can&apos;t set each other off in a loop.</translation>
+        </message>
+        <message>
+            <source>note.rate</source>
+            <translation>Each one runs at most 30 times a minute; past that it pauses for 10 minutes.</translation>
+        </message>
+        <message>
+            <source>note.noDms</source>
+            <translation>They can&apos;t read direct messages: those are end-to-end encrypted.</translation>
+        </message>
+        <message>
+            <source>note.audit</source>
+            <translation>Everything a reflex does is in the audit log under its name and the person who saved it.</translation>
+        </message>
+        <message>
+            <source>tooltip.switchReflex</source>
+            <translation>Switch %1 on or off</translation>
+        </message>
+        <message>
+            <source>label.kindEvent</source>
+            <translation>When something happens</translation>
+        </message>
+        <message>
+            <source>label.unreadable</source>
+            <translation>This reflex can&apos;t be read any more. Delete it and make it again.</translation>
+        </message>
+        <message>
+            <source>label.unnamedReflex</source>
+            <translation>Unnamed reflex</translation>
+        </message>
+        <message>
+            <source>label.never</source>
+            <translation>Never</translation>
+        </message>
+        <message>
+            <source>label.justNow</source>
+            <translation>Just now</translation>
+        </message>
+        <message>
+            <source>label.minutesAgo</source>
+            <translation>%1 min ago</translation>
+        </message>
+        <message>
+            <source>label.hoursAgo</source>
+            <translation>%1 h ago</translation>
+        </message>
+        <message>
+            <source>summary.whenJoins</source>
+            <translation>When a member joins</translation>
+        </message>
+        <message>
+            <source>summary.whenLeaves</source>
+            <translation>When a member leaves</translation>
+        </message>
+        <message>
+            <source>summary.whenGiven</source>
+            <translation>When someone is given %1</translation>
+        </message>
+        <message>
+            <source>summary.whenTaken</source>
+            <translation>When someone loses %1</translation>
+        </message>
+        <message>
+            <source>summary.post</source>
+            <translation>post in %1</translation>
+        </message>
+        <message>
+            <source>summary.give</source>
+            <translation>give %1</translation>
+        </message>
+        <message>
+            <source>summary.giveFor</source>
+            <translation>give %1 for %2</translation>
+        </message>
+        <message>
+            <source>summary.take</source>
+            <translation>take %1</translation>
+        </message>
+        <message>
+            <source>pause.rate</source>
+            <translation>Paused until %1: ran 30 times in a minute</translation>
+        </message>
+        <message>
+            <source>pause.failing</source>
+            <translation>Paused: failed three times in a row</translation>
+        </message>
+        <message>
+            <source>pause.saverLeft</source>
+            <translation>Paused: whoever saved it left</translation>
+        </message>
+        <message>
+            <source>pause.saverBanned</source>
+            <translation>Paused: whoever saved it was banned</translation>
+        </message>
+        <message>
+            <source>pause.channelGone</source>
+            <translation>Paused: its channel was deleted</translation>
+        </message>
+        <message>
+            <source>pause.roleGone</source>
+            <translation>Paused: a role it uses was deleted</translation>
+        </message>
+        <message>
+            <source>pause.lostPermission</source>
+            <translation>Paused: %1 lost %2</translation>
+        </message>
+        <message>
+            <source>pause.lostRole</source>
+            <translation>Paused: %1 can no longer hand on %2</translation>
+        </message>
+        <message>
+            <source>pause.lostChannel</source>
+            <translation>Paused: %1 can no longer post in %2</translation>
+        </message>
+        <message>
+            <source>pause.other</source>
+            <translation>Paused</translation>
+        </message>
+        <message>
+            <source>label.someone</source>
+            <translation>someone</translation>
+        </message>
+        <message>
+            <source>label.unknownChannel</source>
+            <translation>#a channel you can&apos;t see</translation>
+        </message>
+        <message>
+            <source>label.unknownRole</source>
+            <translation>a role that is gone</translation>
+        </message>
+        <message>
+            <source>label.oneMinute</source>
+            <translation>1 minute</translation>
+        </message>
+        <message>
+            <source>label.minutes</source>
+            <translation>%1 minutes</translation>
+        </message>
+        <message>
+            <source>label.oneHour</source>
+            <translation>1 hour</translation>
+        </message>
+        <message>
+            <source>label.hours</source>
+            <translation>%1 hours</translation>
+        </message>
+        <message>
+            <source>label.oneDay</source>
+            <translation>1 day</translation>
+        </message>
+        <message>
+            <source>label.days</source>
+            <translation>%1 days</translation>
+        </message>
+        <message>
+            <source>dialog.newReflex.title</source>
+            <translation>New reflex</translation>
+        </message>
+        <message>
+            <source>label.newReflexIntro</source>
+            <translation>Start from scratch or from a template. A template is an ordinary reflex: open it and change anything.</translation>
+        </message>
+        <message>
+            <source>label.fromScratch</source>
+            <translation>FROM SCRATCH: WHAT SETS IT OFF?</translation>
+        </message>
+        <message>
+            <source>label.fromTemplate</source>
+            <translation>OR FROM A TEMPLATE</translation>
+        </message>
+        <message>
+            <source>kind.event</source>
+            <translation>Something happens</translation>
+        </message>
+        <message>
+            <source>kind.eventLine</source>
+            <translation>A member joins or leaves, or is given or loses a role.</translation>
+        </message>
+        <message>
+            <source>label.kindChipEvent</source>
+            <translation>Event</translation>
+        </message>
+        <message>
+            <source>template.welcome</source>
+            <translation>Welcome message</translation>
+        </message>
+        <message>
+            <source>template.welcomeLine</source>
+            <translation>Greets new members in a channel and gives them a starter role.</translation>
+        </message>
+        <message>
+            <source>template.welcomePersona</source>
+            <translation>Welcome</translation>
+        </message>
+        <message>
+            <source>template.welcomeText</source>
+            <translation>Welcome {member.mention}! You are member number {server.members} of {server.name}.</translation>
+        </message>
+        <message>
+            <source>template.goodbye</source>
+            <translation>Goodbye</translation>
+        </message>
+        <message>
+            <source>template.goodbyeLine</source>
+            <translation>Notes in a channel when someone leaves.</translation>
+        </message>
+        <message>
+            <source>template.goodbyePersona</source>
+            <translation>Goodbye</translation>
+        </message>
+        <message>
+            <source>template.goodbyeText</source>
+            <translation>{member.name} has left {server.name}.</translation>
+        </message>
+        <message>
+            <source>label.aboutWelcome</source>
+            <translation>Welcome message: opens in the editor for its channel and role. Starts switched off.</translation>
+        </message>
+        <message>
+            <source>label.aboutGoodbye</source>
+            <translation>Goodbye: opens in the editor for its channel. Starts switched off.</translation>
+        </message>
+        <message>
+            <source>label.aboutScratch</source>
+            <translation>Something happens: an empty reflex, set off when a member joins until you change it. Starts switched off.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.continue</source>
+            <translation>Continue</translation>
+        </message>
+        <message>
+            <source>button.backToReflexes</source>
+            <translation>Reflexes</translation>
+        </message>
+        <message>
+            <source>placeholder.reflexName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>label.on</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <source>label.postsAs</source>
+            <translation>Posts as</translation>
+        </message>
+        <message>
+            <source>label.reflexBadge</source>
+            <translation>REFLEX</translation>
+        </message>
+        <message>
+            <source>button.nameAndPicture</source>
+            <translation>Name and picture</translation>
+        </message>
+        <message>
+            <source>label.when</source>
+            <translation>WHEN</translation>
+        </message>
+        <message>
+            <source>label.whenHint</source>
+            <translation>what sets it off</translation>
+        </message>
+        <message>
+            <source>trigger.memberJoins</source>
+            <translation>A member joins</translation>
+        </message>
+        <message>
+            <source>trigger.memberLeaves</source>
+            <translation>A member leaves</translation>
+        </message>
+        <message>
+            <source>trigger.roleGiven</source>
+            <translation>A member is given</translation>
+        </message>
+        <message>
+            <source>trigger.roleTaken</source>
+            <translation>A member loses</translation>
+        </message>
+        <message>
+            <source>cooldown.none</source>
+            <translation>no cooldown</translation>
+        </message>
+        <message>
+            <source>cooldown.member</source>
+            <translation>once per member every</translation>
+        </message>
+        <message>
+            <source>cooldown.all</source>
+            <translation>once every</translation>
+        </message>
+        <message>
+            <source>label.thenInOrder</source>
+            <translation>THEN, IN ORDER</translation>
+        </message>
+        <message>
+            <source>button.addStep</source>
+            <translation>+ Add a step</translation>
+        </message>
+        <message>
+            <source>menu.stepPost</source>
+            <translation>Post a message</translation>
+        </message>
+        <message>
+            <source>menu.stepGiveRole</source>
+            <translation>Give a role</translation>
+        </message>
+        <message>
+            <source>menu.stepTakeRole</source>
+            <translation>Take a role</translation>
+        </message>
+        <message>
+            <source>step.postIn</source>
+            <translation>Post a message in</translation>
+        </message>
+        <message>
+            <source>step.give</source>
+            <translation>Give</translation>
+        </message>
+        <message>
+            <source>step.take</source>
+            <translation>Take</translation>
+        </message>
+        <message>
+            <source>step.toTheMember</source>
+            <translation>to the member</translation>
+        </message>
+        <message>
+            <source>step.fromTheMember</source>
+            <translation>from the member</translation>
+        </message>
+        <message>
+            <source>duration.untilTaken</source>
+            <translation>until taken back</translation>
+        </message>
+        <message>
+            <source>duration.for</source>
+            <translation>for %1</translation>
+        </message>
+        <message>
+            <source>label.message</source>
+            <translation>Message</translation>
+        </message>
+        <message>
+            <source>pings.member</source>
+            <translation>Pings: only the member</translation>
+        </message>
+        <message>
+            <source>pings.none</source>
+            <translation>Pings: nobody</translation>
+        </message>
+        <message>
+            <source>label.counter</source>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>tooltip.stepMenu</source>
+            <translation>Move, copy or delete this step</translation>
+        </message>
+        <message>
+            <source>menu.moveUp</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>menu.moveDown</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>menu.duplicate</source>
+            <translation>Duplicate</translation>
+        </message>
+        <message>
+            <source>menu.deleteStep</source>
+            <translation>Delete step</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseRole</source>
+            <translation>Choose a role</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseChannel</source>
+            <translation>Choose a channel</translation>
+        </message>
+        <message>
+            <source>label.values</source>
+            <translation>VALUES</translation>
+        </message>
+        <message>
+            <source>label.valuesNote</source>
+            <translation>Click one to put it where the cursor is in a message. It is filled in when the reflex runs.</translation>
+        </message>
+        <message>
+            <source>values.memberJoined</source>
+            <translation>THE MEMBER WHO JOINED</translation>
+        </message>
+        <message>
+            <source>values.memberLeft</source>
+            <translation>THE MEMBER WHO LEFT</translation>
+        </message>
+        <message>
+            <source>values.member</source>
+            <translation>THE MEMBER</translation>
+        </message>
+        <message>
+            <source>values.server</source>
+            <translation>SERVER</translation>
+        </message>
+        <message>
+            <source>values.thisRun</source>
+            <translation>THIS RUN</translation>
+        </message>
+        <message>
+            <source>value.memberMention</source>
+            <translation>Member · mention</translation>
+        </message>
+        <message>
+            <source>value.memberName</source>
+            <translation>Member · name</translation>
+        </message>
+        <message>
+            <source>value.memberUsername</source>
+            <translation>Member · username</translation>
+        </message>
+        <message>
+            <source>value.serverName</source>
+            <translation>Server · name</translation>
+        </message>
+        <message>
+            <source>value.serverMembers</source>
+            <translation>Server · member count</translation>
+        </message>
+        <message>
+            <source>value.channel</source>
+            <translation>Channel…</translation>
+        </message>
+        <message>
+            <source>value.date</source>
+            <translation>Date</translation>
+        </message>
+        <message>
+            <source>example.memberMention</source>
+            <translation>@Asuka</translation>
+        </message>
+        <message>
+            <source>example.memberName</source>
+            <translation>their name</translation>
+        </message>
+        <message>
+            <source>example.memberUsername</source>
+            <translation>@asuka</translation>
+        </message>
+        <message>
+            <source>example.serverName</source>
+            <translation>this server</translation>
+        </message>
+        <message>
+            <source>example.serverMembers</source>
+            <translation>128</translation>
+        </message>
+        <message>
+            <source>example.channel</source>
+            <translation>a link</translation>
+        </message>
+        <message>
+            <source>example.date</source>
+            <translation>2026-10-10</translation>
+        </message>
+        <message>
+            <source>tooltip.insertValue</source>
+            <translation>Put this value in the message</translation>
+        </message>
+        <message>
+            <source>label.stepCount</source>
+            <translation>%1 of %2 steps</translation>
+        </message>
+        <message>
+            <source>label.notSavedYet</source>
+            <translation>Not saved yet: it will act with your permissions</translation>
+        </message>
+        <message>
+            <source>label.savedBy</source>
+            <translation>Last saved by %1, and acts with their permissions</translation>
+        </message>
+        <message>
+            <source>button.deleteReflex</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>button.discard</source>
+            <translation>Discard</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteReflex.title</source>
+            <translation>Delete this reflex?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteReflex.body</source>
+            <translation>“%1” stops at once. What it posted stays, under its name.</translation>
+        </message>
+        <message>
+            <source>messageBox.leaveUnsaved.title</source>
+            <translation>Leave without saving?</translation>
+        </message>
+        <message>
+            <source>messageBox.leaveUnsaved.body</source>
+            <translation>Your changes to this reflex are lost.</translation>
+        </message>
+        <message>
+            <source>dialog.persona.title</source>
+            <translation>Name and picture</translation>
+        </message>
+        <message>
+            <source>label.personaWhat</source>
+            <translation>What its posts show: always with the REFLEX badge, and never a name that looks like a member&apos;s.</translation>
+        </message>
+        <message>
+            <source>label.personaName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>button.choosePicture</source>
+            <translation>Choose a picture…</translation>
+        </message>
+        <message>
+            <source>button.standardPicture</source>
+            <translation>Use the standard one</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>dialog.personaPicture.title</source>
+            <translation>Choose a picture</translation>
+        </message>
+        <message>
+            <source>label.imagesFilter</source>
+            <translation>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
+        </message>
+        <message>
+            <source>label.pictureNotUsedTitle</source>
+            <translation>Picture not used</translation>
+        </message>
+        <message>
+            <source>label.pictureNotUsed</source>
+            <translation>That file can&apos;t be read as a picture, or is larger than 10 MB.</translation>
+        </message>
+        <message>
+            <source>error.templateMarkup</source>
+            <translation>A message can mention members and roles and link channels, but not hold replies, pictures or emoji codes.</translation>
+        </message>
+        <message>
+            <source>error.templateValue</source>
+            <translation>A message names a value that doesn&apos;t exist.</translation>
+        </message>
+        <message>
+            <source>error.templateBrace</source>
+            <translation>A brace in a message isn&apos;t closed. Write {{ or }} for a brace itself.</translation>
+        </message>
+        <message>
+            <source>error.channelNotFound</source>
+            <translation>A channel it posts in or links is gone, or isn&apos;t one you can see.</translation>
+        </message>
+        <message>
+            <source>error.roleNotFound</source>
+            <translation>A role it uses is gone, or can&apos;t be held.</translation>
+        </message>
+        <message>
+            <source>error.cannotGrant</source>
+            <translation>You can&apos;t hand on or take away %1 yourself, so the reflex can&apos;t either.</translation>
+        </message>
+        <message>
+            <source>error.cannotPost</source>
+            <translation>You can&apos;t post in %1 yourself, so the reflex can&apos;t either.</translation>
+        </message>
+        <message>
+            <source>error.forbidden</source>
+            <translation>You can&apos;t manage reflexes.</translation>
+        </message>
+        <message>
+            <source>error.personaInvalid</source>
+            <translation>That name can&apos;t be used: it must read as a name, in one script, and not as everyone.</translation>
+        </message>
+        <message>
+            <source>error.personaTaken</source>
+            <translation>That name looks like a member&apos;s. A reflex can never look like a member.</translation>
+        </message>
+        <message>
+            <source>error.pictureInvalid</source>
+            <translation>The picture can&apos;t be used: it must be a still picture of at most 2048 × 2048.</translation>
+        </message>
+        <message>
+            <source>error.tooManyReflexes</source>
+            <translation>The server has 50 reflexes already.</translation>
+        </message>
+        <message>
+            <source>error.tooManySteps</source>
+            <translation>A reflex has 1 to 40 steps.</translation>
+        </message>
+        <message>
+            <source>error.invalidName</source>
+            <translation>Give it a name of up to 64 characters.</translation>
+        </message>
+        <message>
+            <source>error.invalidText</source>
+            <translation>Every message needs words, 2000 characters at most.</translation>
+        </message>
+        <message>
+            <source>error.chooseChannel</source>
+            <translation>Choose a channel for every message.</translation>
+        </message>
+        <message>
+            <source>error.chooseRole</source>
+            <translation>Choose a role where one is asked for.</translation>
+        </message>
+        <message>
+            <source>error.notFound</source>
+            <translation>That reflex was deleted meanwhile.</translation>
+        </message>
+        <message>
+            <source>error.rateLimited</source>
+            <translation>Too many changes at once. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>error.other</source>
+            <translation>The reflex could not be saved (%1).</translation>
         </message>
     </context>
 </TS>

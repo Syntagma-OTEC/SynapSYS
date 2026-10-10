@@ -79,7 +79,8 @@ public:
         PostCoverRole,                      ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
         PostLayoutRole,                     ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
         ForumStateRole,                     ///< A forum post's state as the server keeps it (model::forum::PostState), as a QJsonObject; invalid for anything else.
-        ShownNameRole                       ///< What the sender is shown as: their display name, or their username without one.
+        ShownNameRole,                      ///< What the sender is shown as: their display name, or their username without one.
+        ReflexRole                          ///< The reflex that posted it; empty for anything a person wrote.
     };
 
     /**
@@ -452,6 +453,9 @@ signals:
     /** @brief Who is who changed: names, roles, avatars, channel names or the logged-in account. */
     void contextChanged();
 
+    /** @brief Reflexes' pictures it shows and has not got, by hash: to be asked for. */
+    void picturesNeeded(const QStringList& hashes);
+
 
 private:
     /** @brief The messages on screen, oldest first. */
@@ -573,6 +577,18 @@ private:
 
     /** @brief The default picture, base64, shown for a deleted account. */
     static const QString& deletedAccountAvatar();
+
+    /** @return Whether a reflex posted it: the author no account has, and a reflex named. */
+    static bool isReflexPost(const Message& msg);
+
+    /** @brief The picture a reflex without one of its own is shown with, base64. */
+    static const QString& reflexAvatar();
+
+    /** @brief Asks once for the reflexes' pictures among these messages that are not stored yet. */
+    void askForReflexPictures(const QList<Message>& messages);
+
+    /** @brief Pictures already asked for, so each is asked for once. */
+    QSet<QString> askedPictures_;
 
     /** @brief Whether a member list has arrived, so an id missing from it is a deleted account. */
     bool rosterKnown_ = false;
