@@ -80,7 +80,9 @@ public:
         PostLayoutRole,                     ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
         ForumStateRole,                     ///< A forum post's state as the server keeps it (model::forum::PostState), as a QJsonObject; invalid for anything else.
         ShownNameRole,                      ///< What the sender is shown as: their display name, or their username without one.
-        ReflexRole                          ///< The reflex that posted it; empty for anything a person wrote.
+        ReflexRole,                         ///< The reflex that posted it; empty for anything a person wrote.
+        InvocationRole,                     ///< For a reflex's answer, who used what: a QVariantMap {name, used, args}; empty for none.
+        PrivateRole                         ///< Whether only this user sees it: a reflex's answer the server never kept.
     };
 
     /**
@@ -90,6 +92,11 @@ public:
      */
     static bool isDivider(const Message& msg) {
         return msg.id().startsWith(QStringLiteral("divider-")) || msg.isNotice();
+    }
+
+    /** @return Whether a message is an answer only this user sees, kept on this device until dismissed. */
+    static bool isPrivateAnswer(const Message& msg) {
+        return msg.id().startsWith(QStringLiteral("local-"));
     }
 
     /** @brief How long after the one above a message from the same sender still follows on from it. */

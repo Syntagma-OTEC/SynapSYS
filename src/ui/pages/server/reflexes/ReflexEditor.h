@@ -1,16 +1,17 @@
 /**
  * @file ReflexEditor.h
- * @brief One reflex, made or changed: what sets it off, and its steps in order.
+ * @brief One reflex, made or changed: what sets it off, when it may run, and its steps in order.
  * @author SashexSRB
  *
  * Built from blocks picked in menus, as sentences: "Post a message in
  * #welcome", "Give Newcomer to the member for 1 day". A message is written
- * with values as chips, picked from the panel beside the steps. What it
+ * with values as chips, picked from the panel beside the steps. A command or
+ * an action says who may use it; an If step holds steps of its own. What it
  * saves is checked again by the server, against what the one saving it may do.
  */
 #pragma once
 
-#include "ReflexUi.h"
+#include "ReflexParts.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -18,10 +19,12 @@
 #include <QVector>
 #include <QWidget>
 
+class QBoxLayout;
 class QComboBox;
 class QFrame;
 class QLabel;
 class QLineEdit;
+class QMenu;
 class QPushButton;
 class QVBoxLayout;
 class ReflexValueEdit;
@@ -34,11 +37,15 @@ class ReflexEditor : public QWidget {
 public:
     explicit ReflexEditor(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
-    /** @brief The text channels it may post in, by name and id. */
-    void setChannels(const QVector<QPair<QString, quint64>>& channels);
+    /**
+     * @brief The channels it can name.
+     * @param post Shown as their messages: where it may post.
+     * @param chat With a composer: where a command can be used.
+     */
+    void setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat);
 
     /** @brief How channels, roles and members are named. */
-    void setNames(const synapsys::ui::reflexes::Names& names) { names_ = names; }
+    void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
 
     /**
      * @brief Opens a reflex there is.
@@ -66,27 +73,21 @@ public:
 signals:
     void backRequested();
 
-    /** @param picture A PNG as base64, "" for the standard one; a null QString keeps it. */
-    void saveRequested(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture);
+    /**
+     * @param picture A PNG as base64, "" for the standard one; a null QString keeps it.
+     * @param confirmEveryone The saver agreed that anyone may use it though it hands out roles.
+     */
+    void saveRequested(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone);
 
     void deleteRequested(const QString& id);
 
 private:
-    /** @brief One step's widgets, by its kind. */
-    struct StepUi {
-        QString kind;
-        QFrame* card = nullptr;
-        QLabel* number = nullptr;
-        QComboBox* channel = nullptr;
-        ReflexValueEdit* text = nullptr;
-        QComboBox* pings = nullptr;
-        QLabel* counter = nullptr;
-        QComboBox* role = nullptr;
-        QComboBox* duration = nullptr;
-    };
-
     void buildHeader(QVBoxLayout* page);
     QWidget* buildWhen();
+    QWidget* buildCommand(QWidget* parent);
+    QWidget* buildAction(QWidget* parent);
+    QWidget* buildUse(QWidget* parent);
+    QWidget* buildOnlyIf();
     QWidget* buildValues();
     void buildFooter(QVBoxLayout* page);
 
@@ -96,34 +97,29 @@ private:
     /** @return What is shown, as a definition. */
     QJsonObject definition() const;
 
-    /** @brief Builds the steps anew from a list of them. */
-    void showSteps(const QJsonArray& steps);
+    /** @return The trigger kind as saved: an action is on messages or on members. */
+    QString triggerKind() const;
 
-    /** @brief One step's card. */
-    void addStepCard(const QJsonObject& step);
+    /** @brief A condition's row in ONLY IF, with an X. */
+    void addCondition(const QJsonObject& condition);
 
-    /** @return The steps as shown. */
-    QJsonArray steps() const;
+    /** @return The conditions as shown. */
+    QJsonArray conditions() const;
 
-    void moveStep(int index, int by);
-    void duplicateStep(int index);
-    void removeStep(int index);
-    void addStep(const QString& kind);
-
-    /** @brief Fills a combo with the roles a reflex can hand on, the current one chosen. */
-    void fillRoles(QComboBox* combo, quint64 chosen) const;
-
-    /** @brief Fills a combo with the channels it can post in. */
-    void fillChannels(QComboBox* combo, quint64 chosen) const;
-
-    /** @brief Shows the role picker only for the triggers that name a role, and the cooldown length only with a cooldown. */
+    /** @brief Shows what fits what sets it off, and tells every part. */
     void refreshWhen();
 
-    /** @brief The footer's line and the step count. */
+    /** @brief The values panel, for what sets it off and its options. */
+    void refreshValues();
+
+    /** @brief The footer's line, the step count, and the warning about borrowed permissions. */
     void refreshFooter();
 
     /** @brief The name and picture it posts under, in the header. */
     void refreshPersona();
+
+    /** @brief Something changed: the error goes, the counts follow. */
+    void edited();
 
     /** @brief Puts a value in the message box written in last. */
     void insertValue(const QString& key);
@@ -131,9 +127,7 @@ private:
     /** @return The state that would be saved, for telling whether anything changed. */
     QByteArray snapshot() const;
 
-    QPointer<synapsys::session::ClientSession> session_;
-    synapsys::ui::reflexes::Names names_;
-    QVector<QPair<QString, quint64>> channels_;
+    synapsys::ui::reflexes::EditorContext ctx_;
 
     QString id_;
     QString saver_;
@@ -143,18 +137,44 @@ private:
     QByteArray loaded_;
     QJsonObject loadedDefinition_;
     bool loadedEnabled_ = false;
+    bool loading_ = false;
 
     QLineEdit* name_ = nullptr;
     ToggleSwitch* enabled_ = nullptr;
     QLabel* personaPicture_ = nullptr;
     QLabel* personaName_ = nullptr;
+
+    QBoxLayout* topCards_ = nullptr;
+    QLabel* whenLabel_ = nullptr;
+    QLabel* whenHint_ = nullptr;
     QComboBox* trigger_ = nullptr;
     QComboBox* triggerRole_ = nullptr;
     QComboBox* cooldown_ = nullptr;
     QComboBox* cooldownLength_ = nullptr;
-    QWidget* triggerRoleRow_ = nullptr;
-    QVBoxLayout* stepsLayout_ = nullptr;
-    QVector<StepUi> steps_;
+
+    QWidget* commandBox_ = nullptr;
+    QLineEdit* command_ = nullptr;
+    QLineEdit* description_ = nullptr;
+    synapsys::ui::reflexes::OptionsTable* options_ = nullptr;
+
+    QWidget* actionBox_ = nullptr;
+    QLineEdit* label_ = nullptr;
+    QPushButton* onMessages_ = nullptr;
+    QPushButton* onMembers_ = nullptr;
+
+    QWidget* useBox_ = nullptr;
+    synapsys::ui::reflexes::IdPills* roles_ = nullptr;
+    QLabel* rolesHint_ = nullptr;
+    QWidget* whereRow_ = nullptr;
+    synapsys::ui::reflexes::IdPills* where_ = nullptr;
+    QComboBox* useCooldown_ = nullptr;
+    QLabel* warning_ = nullptr;
+
+    QVBoxLayout* conditionsLayout_ = nullptr;
+    QVector<QPair<QWidget*, synapsys::ui::reflexes::ConditionRow*>> conditions_;
+    QPushButton* addCondition_ = nullptr;
+
+    synapsys::ui::reflexes::StepList* steps_ = nullptr;
     QPushButton* addStep_ = nullptr;
     QWidget* valuesHolder_ = nullptr;
     QPointer<ReflexValueEdit> lastText_;

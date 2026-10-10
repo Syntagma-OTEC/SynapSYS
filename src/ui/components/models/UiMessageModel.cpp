@@ -509,6 +509,16 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case UsernameRole: return usernameFor(msg);
     case ShownNameRole: return shownNameFor(msg);
     case ReflexRole: return isReflexPost(msg) ? msg.reflexId() : QString();
+    case PrivateRole: return isPrivateAnswer(msg);
+
+    case InvocationRole: {
+        // Who used it, by the name they are shown by now; what they asked, as the server wrote it.
+        if (!isReflexPost(msg) || msg.invokerId() == 0) return QVariant();
+        const quint64 who = msg.invokerId();
+        const QString name = displayNameByUserId_.value(who, currentNameByUserId_.value(who));
+        return QVariantMap{ {"name", name.isEmpty() ? tr("label.deletedUser") : name}, {"used", msg.invocationName()},
+                            {"kind", msg.invocationKind()}, {"args", msg.invocationArgs()} };
+    }
 
     case ContentRole:
         // A channel's notice has no text of its own: it says who did what.
@@ -629,6 +639,8 @@ bool UiMessageModel::continuesPrevious(int row) const {
     if (!newMessagesId_.isEmpty() && msg.id() == newMessagesId_) return false;
     if (msg.userId() != above.userId() || usernameFor(msg) != usernameFor(above)) return false;
     if (msg.reflexId() != above.reflexId()) return false;
+    // An answer says who asked above it; one only this user sees stands in a box of its own.
+    if (msg.invokerId() != 0 || isPrivateAnswer(msg) || isPrivateAnswer(above)) return false;
     if (!markupFor(msg).replyRef.isEmpty()) return false;
 
     const qint64 gap = above.timestamp().secsTo(msg.timestamp());

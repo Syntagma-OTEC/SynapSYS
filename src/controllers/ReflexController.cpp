@@ -5,6 +5,9 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 
+#include "src/ui/pages/server/reflexes/ReflexUi.h"
+
+#include <QDateTime>
 #include <QJsonDocument>
 
 namespace synapsys::controller {
@@ -14,6 +17,21 @@ ReflexController::ReflexController(MessageController* messageController, synapsy
     : QObject(parent), messageController_(messageController), socketManager_(socketManager), session_(session) {
     Q_ASSERT(messageController_ && socketManager_ && session_);
     connect(messageController_, &MessageController::reflexFrame, this, &ReflexController::handleFrame);
+
+    // What may be used follows what the user may do; a new login starts with nothing.
+    connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, [this] {
+        commands_.clear();
+        requestActions();
+    });
+    connect(session_, &synapsys::session::ClientSession::cleared, this, &ReflexController::forget);
+}
+
+void ReflexController::forget() {
+    commands_.clear();
+    messageActions_ = {};
+    memberActions_ = {};
+    answers_.clear();
+    emit actionsChanged();
 }
 
 void ReflexController::requestList() {
@@ -24,8 +42,10 @@ void ReflexController::requestReflex(const QString& id) {
     send(MAGIC_REFLEX_GET, QJsonObject{ {"id", id} });
 }
 
-void ReflexController::save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture) {
+void ReflexController::save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture,
+                            bool confirmEveryone) {
     QJsonObject body{ {"definition", definition}, {"enabled", enabled} };
+    if (confirmEveryone) body["confirmEveryone"] = true;
     if (!id.isEmpty()) body["id"] = id;
     if (!picture.isNull()) body["picture"] = picture;
     send(MAGIC_REFLEX_SAVE, body);
@@ -41,6 +61,42 @@ void ReflexController::setEnabled(const QString& id, bool enabled) {
 
 void ReflexController::setPausedAll(bool paused) {
     send(MAGIC_REFLEX_PAUSE_ALL, QJsonObject{ {"paused", paused} });
+}
+
+QJsonArray ReflexController::commands(quint64 channelId) {
+    if (channelId == 0) return {};
+
+    // Half a minute old at most: one asked for since is on its way.
+    Commands& known = commands_[channelId];
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!known.asked && now - known.at > 30 * 1000) {
+        known.asked = true;
+        send(MAGIC_REFLEX_COMMANDS, QJsonObject{ {"channelId", QString::number(channelId)} });
+    }
+    return known.list;
+}
+
+void ReflexController::runCommand(quint64 channelId, const QString& name, const QJsonObject& options) {
+    send(MAGIC_REFLEX_COMMAND, QJsonObject{ {"channelId", QString::number(channelId)}, {"name", name}, {"options", options} });
+}
+
+void ReflexController::requestActions() {
+    if (session_->isAuthenticated()) send(MAGIC_REFLEX_ACTIONS, QJsonObject());
+}
+
+void ReflexController::runAction(const QString& id, const QString& messageId, const QString& userId) {
+    QJsonObject body{ {"id", id} };
+    if (!messageId.isEmpty()) body["messageId"] = messageId;
+    else body["userId"] = userId;
+    send(MAGIC_REFLEX_ACTION, body);
+}
+
+void ReflexController::dismissAnswer(quint64 channelId, const QString& localId) {
+    auto it = answers_.find(channelId);
+    if (it == answers_.end()) return;
+    it->erase(std::remove_if(it->begin(), it->end(), [&](const QJsonObject& a) { return a.value("localId").toString() == localId; }),
+              it->end());
+    emit privateAnswerDismissed(channelId, localId);
 }
 
 void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
@@ -80,6 +136,57 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             emit pausedItself(obj.value("id").toString(), obj.value("name").toString(), obj.value("reason").toString(),
                               obj.value("args").toObject());
             break;
+
+        case MAGIC_REFLEX_COMMANDS_RESPONSE: {
+            const quint64 channel = obj.value("channelId").toString().toULongLong();
+            if (channel == 0) break;
+            Commands& known = commands_[channel];
+            known.asked = false;
+            known.at = QDateTime::currentMSecsSinceEpoch();
+            known.list = ok ? obj.value("commands").toArray() : QJsonArray();
+            emit commandsReceived(channel);
+            break;
+        }
+
+        case MAGIC_REFLEX_COMMAND_RESPONSE:
+            emit commandAnswered(ok, ok ? QString()
+                                        : synapsys::ui::reflexes::useErrorText(obj.value("error").toString(), obj.value("option").toString(),
+                                                                               obj.value("retryAfter").toInt()));
+            break;
+
+        case MAGIC_REFLEX_ACTION_RESPONSE:
+            if (!ok)
+                emit actionRefused(synapsys::ui::reflexes::useErrorText(obj.value("error").toString(), QString(),
+                                                                        obj.value("retryAfter").toInt()));
+            break;
+
+        case MAGIC_REFLEX_ACTIONS_RESPONSE:
+            // Asked for, or told because the reflexes changed: the commands are asked for afresh too.
+            if (!ok) break;
+            commands_.clear();
+            messageActions_ = obj.value("messages").toArray();
+            memberActions_ = obj.value("members").toArray();
+            emit actionsChanged();
+            break;
+
+        case MAGIC_REFLEX_EPHEMERAL: {
+            // Kept here only, a few at a time per channel, and never written anywhere.
+            // An action on a member was used nowhere in particular: it answers where the user is.
+            quint64 channel = obj.value("channelId").toString().toULongLong();
+            if (channel == 0) channel = session_->currentChannelId();
+            if (channel == 0 || !obj.value("text").isString()) break;
+            QJsonObject answer = obj;
+            answer["channelId"] = QString::number(channel);
+            answer["localId"] = QStringLiteral("local-%1").arg(++nextAnswer_);
+            QVector<QJsonObject>& kept = answers_[channel];
+            kept.append(answer);
+            emit privateAnswerArrived(channel, answer);
+            if (kept.size() > 20) {
+                const QString oldest = kept.takeFirst().value("localId").toString();
+                emit privateAnswerDismissed(channel, oldest);
+            }
+            break;
+        }
 
         default:
             break;

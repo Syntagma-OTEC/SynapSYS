@@ -365,6 +365,7 @@ void UiController::setSession(session::ClientSession* session) {
 MemberCard* UiController::memberCard() {
     if (!memberCard_) {
         memberCard_ = new MemberCard(session_, mainWindow);
+        if (memberMenu_) memberCard_->setMenuExtension(memberMenu_);
         connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
         connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
@@ -735,6 +736,26 @@ void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attac
     else favorites.add(file, gif.name, QSize(gif.width, gif.height));
 }
 
+void UiController::setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend) {
+    memberMenu_ = std::move(extend);
+    if (memberCard_) memberCard_->setMenuExtension(memberMenu_);
+
+    // Taken back: the list's menu finds nothing to add, and the list itself may be gone already.
+    if (!memberMenu_) return;
+
+    // The members list: a right-click on a member, the same as on their card.
+    auto* tree = ui->usrTreeView;
+    tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    disconnect(tree, &QWidget::customContextMenuRequested, this, nullptr);
+    connect(tree, &QWidget::customContextMenuRequested, this, [this, tree](const QPoint& pos) {
+        const quint64 userId = tree->indexAt(pos).data(UsersTreeModel::UserIdRole).toULongLong();
+        if (userId == 0 || !memberMenu_) return;
+        QMenu menu;
+        memberMenu_(menu, userId);
+        if (!menu.isEmpty()) menu.exec(tree->viewport()->mapToGlobal(pos));
+    });
+}
+
 void UiController::setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend) {
     for (MessageList& list : lists_)
         if (list.view == view) list.extendMenu = std::move(extend);
@@ -763,6 +784,13 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         // A conversation's own events are this device's, and not anyone's to delete.
         const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
         const bool inDm = list->main && session_ && !session_->currentDmPeerId().isEmpty();
+
+        // An answer only this user sees is this device's alone: what can be done with it is its own part of the menu.
+        if (index.data(UiMessageModel::PrivateRole).toBool()) {
+            if (list->extendMenu) list->extendMenu(menu, index);
+            if (!menu.isEmpty()) menu.exec(view->viewport()->mapToGlobal(pos));
+            return;
+        }
 
         if (!deleted && !divider && list->composer && list->composer->isEnabled() && list->composer->isVisible())
             menu.addAction(

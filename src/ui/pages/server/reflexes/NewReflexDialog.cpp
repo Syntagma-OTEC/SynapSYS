@@ -15,7 +15,10 @@
 namespace rx = synapsys::ui::reflexes;
 
 namespace {
-    enum Choice { ScratchEvent, Welcome, Goodbye };
+    enum Choice { ScratchEvent, ScratchCommand, ScratchAction, Welcome, Goodbye, EightBall, Report };
+
+    /** @brief @everyone: anyone may use what a template makes, until its maker says otherwise. */
+    const QString kEveryone = QStringLiteral("1");
 
     /**
      * @brief A choice as a card: a glyph, a name, a line under it, and its kind beside the name for a template.
@@ -93,8 +96,14 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     auto* scratch = new QGridLayout;
     scratch->setSpacing(10);
     QPushButton* event = card(rx::Glyph::Bolt, rx::text("kind.event"), rx::text("kind.eventLine"), QString(), this);
+    QPushButton* command = card(rx::Glyph::Command, rx::text("kind.command"), rx::text("kind.commandLine"), QString(), this);
+    QPushButton* action = card(rx::Glyph::Flag, rx::text("kind.action"), rx::text("kind.actionLine"), QString(), this);
     choices_->addButton(event, ScratchEvent);
+    choices_->addButton(command, ScratchCommand);
+    choices_->addButton(action, ScratchAction);
     scratch->addWidget(event, 0, 0);
+    scratch->addWidget(command, 0, 1);
+    scratch->addWidget(action, 0, 2);
     for (int c = 0; c < 3; ++c) scratch->setColumnStretch(c, 1);
     v->addLayout(scratch);
 
@@ -105,10 +114,18 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     templates->setSpacing(10);
     QPushButton* welcome = card(rx::Glyph::Join, rx::text("template.welcome"), rx::text("template.welcomeLine"), rx::text("label.kindChipEvent"), this);
     QPushButton* goodbye = card(rx::Glyph::Leave, rx::text("template.goodbye"), rx::text("template.goodbyeLine"), rx::text("label.kindChipEvent"), this);
+    QPushButton* eightBall = card(rx::Glyph::Command, rx::text("template.eightBall"), rx::text("template.eightBallLine"),
+                                  rx::text("label.kindChipCommand"), this);
+    QPushButton* report = card(rx::Glyph::Flag, rx::text("template.report"), rx::text("template.reportLine"),
+                               rx::text("label.kindChipAction"), this);
     choices_->addButton(welcome, Welcome);
     choices_->addButton(goodbye, Goodbye);
+    choices_->addButton(eightBall, EightBall);
+    choices_->addButton(report, Report);
     templates->addWidget(welcome, 0, 0);
     templates->addWidget(goodbye, 0, 1);
+    templates->addWidget(eightBall, 0, 2);
+    templates->addWidget(report, 1, 0);
     for (int c = 0; c < 3; ++c) templates->setColumnStretch(c, 1);
     v->addLayout(templates);
     welcome->setChecked(true);
@@ -140,6 +157,10 @@ void NewReflexDialog::describe() {
     switch (choices_->checkedId()) {
         case Welcome: about_->setText(rx::text("label.aboutWelcome")); break;
         case Goodbye: about_->setText(rx::text("label.aboutGoodbye")); break;
+        case EightBall: about_->setText(rx::text("label.aboutEightBall")); break;
+        case Report: about_->setText(rx::text("label.aboutReport")); break;
+        case ScratchCommand: about_->setText(rx::text("label.aboutScratchCommand")); break;
+        case ScratchAction: about_->setText(rx::text("label.aboutScratchAction")); break;
         default:      about_->setText(rx::text("label.aboutScratch")); break;
     }
 }
@@ -160,6 +181,38 @@ QJsonObject NewReflexDialog::chosen() const {
             return QJsonObject{ {"name", rx::text("template.goodbye")}, {"persona", rx::text("template.goodbyePersona")},
                                 {"trigger", QJsonObject{ {"kind", "member_leave"} }},
                                 {"steps", QJsonArray{ post(rx::text("template.goodbyeText"), QStringLiteral("none")) }} };
+        case EightBall: {
+            // Twenty answers, one picked each time, in the words of whoever makes it.
+            QJsonArray answers;
+            for (const QString& a : rx::text("template.eightBallAnswers").split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+                answers.append(a.trimmed());
+            return QJsonObject{ {"name", rx::text("template.eightBall")}, {"persona", rx::text("template.eightBallPersona")},
+                                {"trigger", QJsonObject{ {"kind", "command"}, {"name", "8ball"},
+                                                         {"description", rx::text("template.eightBallDescription")},
+                                                         {"roles", QJsonArray{ kEveryone }},
+                                                         {"options", QJsonArray{ QJsonObject{ {"name", rx::text("template.eightBallOption")},
+                                                                                              {"type", "text"}, {"required", true} } }},
+                                                         {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 5} }} }},
+                                {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"choices", answers},
+                                                                   {"pings", "none"} } }} };
+        }
+        case Report:
+            return QJsonObject{ {"name", rx::text("template.report")}, {"persona", rx::text("template.reportPersona")},
+                                {"trigger", QJsonObject{ {"kind", "message_action"}, {"label", rx::text("template.reportLabel")},
+                                                         {"roles", QJsonArray{ kEveryone }},
+                                                         {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 30} }} }},
+                                {"steps", QJsonArray{ post(rx::text("template.reportText"), QStringLiteral("none")),
+                                                      QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", rx::text("template.reportThanks")},
+                                                                   {"pings", "none"} } }} };
+        case ScratchCommand:
+            return QJsonObject{ {"name", QString()}, {"persona", QString()},
+                                {"trigger", QJsonObject{ {"kind", "command"}, {"name", QString()}, {"description", QString()},
+                                                         {"roles", QJsonArray{ kEveryone }} }},
+                                {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", QString()}, {"pings", "member"} } }} };
+        case ScratchAction:
+            return QJsonObject{ {"name", QString()}, {"persona", QString()},
+                                {"trigger", QJsonObject{ {"kind", "message_action"}, {"label", QString()}, {"roles", QJsonArray{ kEveryone }} }},
+                                {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", QString()}, {"pings", "member"} } }} };
         default:
             return QJsonObject{ {"name", QString()}, {"persona", QString()},
                                 {"trigger", QJsonObject{ {"kind", "member_join"} }},

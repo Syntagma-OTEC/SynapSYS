@@ -26,6 +26,8 @@
 #include <QPixmap>
 #include <QVector>
 
+#include <functional>
+
 #include "src/model/Presence.h"
 #include "src/ui/components/delegates/PresenceAvatar.h"
 
@@ -33,6 +35,7 @@ namespace synapsys::session { class ClientSession; }
 
 class QLabel;
 class QHBoxLayout;
+class QMenu;
 class QPushButton;
 class QToolButton;
 class QWidget;
@@ -47,6 +50,12 @@ class PictureMovie;
 class MemberCardView : public QFrame {
     Q_OBJECT
 public:
+    /**
+     * @brief More for the card's context menu, after what the card offers itself.
+     * @param extend Adds to the menu for the member shown; empty for nothing more.
+     */
+    void setMenuExtension(std::function<void(QMenu&, quint64)> extend) { extendMenu_ = std::move(extend); }
+
     /**
      * @struct Info
      * @brief Everything the card shows, as the roster carried it.
@@ -263,6 +272,9 @@ private:
     QToolButton* copyId_    = nullptr;
 
     /** @return Whether the member's id is offered: to moderators, on any card that shows a member. */
+    /** @brief See setMenuExtension(). */
+    std::function<void(QMenu&, quint64)> extendMenu_;
+
     bool mayCopyId() const;
 
     /** @brief Brings one's own card's mark and presence button up to date with the session. */

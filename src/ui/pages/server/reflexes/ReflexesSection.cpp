@@ -143,7 +143,7 @@ QWidget* ReflexesSection::buildList() {
     connect(create, &QPushButton::clicked, this, [this] {
         auto* dialog = new NewReflexDialog;
         connect(dialog, &QDialog::accepted, this, [this, dialog] {
-            editor_->setChannels(textChannels());
+            editor_->setChannels(textChannels(), textChannels(true));
             editor_->setNames(names());
             editor_->openNew(dialog->chosen());
             pages_->setCurrentWidget(editor_);
@@ -174,7 +174,7 @@ QWidget* ReflexesSection::buildList() {
 
     auto* filters = new QHBoxLayout;
     filters->setSpacing(6);
-    for (QPushButton** b : { &allChip_, &eventsChip_ }) {
+    for (QPushButton** b : { &allChip_, &eventsChip_, &commandsChip_, &actionsChip_ }) {
         *b = new QPushButton(page);
         (*b)->setProperty("class", "chip");
         (*b)->setCheckable(true);
@@ -296,9 +296,20 @@ void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int lim
     pauseAll_->style()->polish(pauseAll_);
     pausedBanner_->setVisible(pausedAll_);
 
+    // Counted by what sets them off, as the filters split them.
+    int events = 0, commands = 0, actions = 0;
+    for (const QJsonValue& v : reflexes_) {
+        const QString kind = v.toObject().value("trigger").toObject().value("kind").toString();
+        if (kind == QLatin1String("command")) ++commands;
+        else if (rx::isUsed(kind)) ++actions;
+        else ++events;
+    }
     allChip_->setText(rx::text("filter.all").arg(reflexes_.size()));
-    eventsChip_->setText(rx::text("filter.events").arg(reflexes_.size()));
-    count_->setText(rx::text("label.reflexCount").arg(reflexes_.size()).arg(limit_));
+    eventsChip_->setText(rx::text("filter.events").arg(events));
+    commandsChip_->setText(rx::text("filter.commands").arg(commands));
+    actionsChip_->setText(rx::text("filter.actions").arg(actions));
+    count_->setText(rx::text("label.reflexCount").arg(reflexes_.size()).arg(limit_) + QStringLiteral(" · ")
+                    + rx::text("label.commandCount").arg(commands).arg(rx::kMaxCommands));
     showRows();
 }
 
@@ -323,6 +334,13 @@ void ReflexesSection::showRows() {
         const QString name = r.value("name").toString().isEmpty() ? rx::text("label.unnamedReflex") : r.value("name").toString();
         const QString what = rx::summaryLine(r, named);
         if (!wanted.isEmpty() && !name.contains(wanted, Qt::CaseInsensitive) && !what.contains(wanted, Qt::CaseInsensitive)) continue;
+
+        // Only those of the kind the filter shows.
+        const QString kind = r.value("trigger").toObject().value("kind").toString();
+        const bool command = kind == QLatin1String("command"), action = !command && rx::isUsed(kind);
+        if ((eventsChip_->isChecked() && (command || action)) || (commandsChip_->isChecked() && !command)
+            || (actionsChip_->isChecked() && !action))
+            continue;
         ++shown;
 
         auto* row = new ReflexRow([this, id] { openReflex(id); }, rows_);
@@ -343,7 +361,7 @@ void ReflexesSection::showRows() {
         icon->setObjectName(QStringLiteral("reflexIcon"));
         icon->setFixedSize(30, 30);
         icon->setAlignment(Qt::AlignCenter);
-        icon->setPixmap(rx::glyph(rx::triggerGlyph(r.value("trigger").toObject().value("kind").toString()), 16,
+        icon->setPixmap(rx::glyph(rx::triggerGlyph(kind), 16,
                                   theme.color(QStringLiteral("text-primary")), devicePixelRatioF()));
         h->addWidget(icon);
 
@@ -357,7 +375,7 @@ void ReflexesSection::showRows() {
         title->setObjectName(QStringLiteral("reflexRowName"));
         title->setTextFormat(Qt::PlainText);
         flow->addWidget(title);
-        flow->addWidget(chip(rx::kindLabel(QString()), QString(), line));
+        flow->addWidget(chip(rx::kindLabel(kind), QString(), line));
         if (!pause.isEmpty()) flow->addWidget(chip(pause, rx::pauseEndsByItself(r) ? QStringLiteral("warn") : QStringLiteral("stop"), line));
         middle->addWidget(line);
         auto* summary = new ElidedLabel(row);
@@ -397,7 +415,7 @@ void ReflexesSection::openReflex(const QString& id) {
 void ReflexesSection::onReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary) {
     if (id != opening_) return;
     opening_.clear();
-    editor_->setChannels(textChannels());
+    editor_->setChannels(textChannels(), textChannels(true));
     editor_->setNames(names());
     editor_->openReflex(id, definition, summary);
     pages_->setCurrentWidget(editor_);
@@ -433,7 +451,7 @@ void ReflexesSection::showList() {
 
 // --- What they name ---
 
-QVector<QPair<QString, quint64>> ReflexesSection::textChannels() const {
+QVector<QPair<QString, quint64>> ReflexesSection::textChannels(bool chat) const {
     QVector<QPair<QString, quint64>> out;
     if (!channels_) return out;
 
@@ -441,7 +459,7 @@ QVector<QPair<QString, quint64>> ReflexesSection::textChannels() const {
     const auto take = [&](QStandardItem* item) {
         const auto type = static_cast<synapsys::model::ChannelType>(item->data(ChannelTypeRole).toInt());
         const quint64 id = item->data(PersistentIdRole).toULongLong();
-        if (id == 0 || !synapsys::model::listsMessages(type)) return;
+        if (id == 0 || !(chat ? synapsys::model::takesChat(type) : synapsys::model::listsMessages(type))) return;
         if (session_ && !session_->canIn(id, synapsys::model::ViewChannel)) return;
         out.append({ item->text(), id });
     };

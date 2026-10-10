@@ -62,6 +62,9 @@ public:
     /** @brief See MemberCardView::setTimedOutUntil(). */
     void setTimedOutUntil(qint64 untilMs) { view_->setTimedOutUntil(untilMs); }
 
+    /** @brief See MemberCardView::setMenuExtension(). */
+    void setMenuExtension(std::function<void(QMenu&, quint64)> extend) { view_->setMenuExtension(std::move(extend)); }
+
 signals:
     /**
      * @brief The user asked to message this member.

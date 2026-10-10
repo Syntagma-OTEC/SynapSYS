@@ -292,6 +292,12 @@ public:
     void replyPreviewClicked(const QModelIndex& index);
 
     /**
+     * @brief "Dismiss" on an answer only this user sees was clicked.
+     * @param messageId Its local id.
+     */
+    void privateAnswerDismissed(const QString& messageId);
+
+    /**
      * @brief The author's name or picture was clicked: their card should open.
      * @param index The message.
      * @param anchor What was clicked, in global coordinates.
@@ -978,6 +984,15 @@ private:
      * @return The strip's rectangle, null if the message is not a reply.
      */
     QRect replyStripRect(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @return Whether a strip runs above the header: a reply's preview, or who used what an answer answers. */
+    static bool hasTopStrip(const QModelIndex& index);
+
+    /** @brief Draws who used the command or action a reflex's answer answers, in the strip above it. */
+    void paintInvocation(QPainter* painter, const QStyleOptionViewItem& option, const QRect& strip, const QVariantMap& invocation) const;
+
+    /** @return Where "Dismiss" is on an answer only this user sees; null for anything else. */
+    QRect privateDismissRect(const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /**
      * @brief Where a message shows who wrote it: the name over its first line, and the picture beside it.

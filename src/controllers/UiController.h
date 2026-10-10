@@ -192,6 +192,12 @@ namespace synapsys::controller {
          */
         void setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend);
 
+        /**
+         * @brief More for a member's context menu: on their card, and in the members list.
+         * @param extend Adds to the menu for a member, by id.
+         */
+        void setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend);
+
         /** @return The composer the emoji picker was last opened from, where what it picks goes. */
         DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
 
@@ -561,6 +567,9 @@ namespace synapsys::controller {
         /** @brief Imports server templates for the Template section; null until set. */
         TemplateImportController* templateImporter_ = nullptr;
         ReflexController* reflexController_ = nullptr;
+
+        /** @brief See setMemberMenuExtension(). */
+        std::function<void(QMenu&, quint64)> memberMenu_;
 
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;

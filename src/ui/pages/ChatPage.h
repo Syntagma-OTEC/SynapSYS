@@ -19,6 +19,7 @@
 #include <QWidget>
 
 class ChannelBar;
+class CommandForm;
 class NoticeBar;
 class ChannelPlaceholder;
 class QHBoxLayout;
@@ -92,6 +93,12 @@ public:
 
     /** @brief The composer back in place of the notice. */
     void clearComposerNotice();
+
+    /** @return The form a command is filled in on, in the composer's place while one is open. */
+    CommandForm* commandForm() const { return commandForm_; }
+
+    /** @brief Shows the command form in the composer's place, or the composer again. */
+    void setCommandFormShown(bool shown);
 
     /** @brief Shows what a channel of kind @p type shows in the middle, in place of messages. */
     void showChannelView(synapsys::model::ChannelType type);
@@ -241,6 +248,8 @@ private:
     synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
     bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.
     bool            noticeWanted_ = false;    ///< A time-out or lock closes the composer; see setComposerNotice().
+    CommandForm*    commandForm_ = nullptr;
+    bool            formWanted_ = false;      ///< A command is being filled in; see setCommandFormShown().
 
     /** @brief The composer or its notice, whichever applies, when the channel has a composer. */
     void refreshComposer();

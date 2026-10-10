@@ -30,9 +30,33 @@ namespace synapsys::ui::reflexes {
     inline constexpr int kMaxTextLength = 2000;
     inline constexpr int kMaxNameLength = 64;
     inline constexpr int kMaxPersonaLength = 32;
+    inline constexpr int kMaxDepth = 3;
+    inline constexpr int kMaxChoices = 100;
+    inline constexpr int kMaxCommands = 25;
+    inline constexpr int kMaxCommandName = 32;
+    inline constexpr int kMaxDescription = 100;
+    inline constexpr int kMaxOptions = 10;
+    inline constexpr int kMaxOptionChoices = 25;
+    inline constexpr int kMaxOptionChoiceLength = 100;
+    inline constexpr int kMaxOptionText = 500;
+    inline constexpr int kDefaultOptionText = 200;
+    inline constexpr qint64 kMaxOptionNumber = 1000000000;
+    inline constexpr int kMaxLabel = 40;
+    inline constexpr int kMaxListed = 25;
+    inline constexpr int kMaxConditions = 10;
+    inline constexpr int kMaxOperand = 200;
+
+    /** @return Whether a reflex is set off by a person using it: a command or an action. */
+    inline bool isUsed(const QString& triggerKind) {
+        return triggerKind == QLatin1String("command") || triggerKind == QLatin1String("message_action")
+            || triggerKind == QLatin1String("member_action");
+    }
+
+    /** @return Whether a name is a command's or an option's: lower case letters, digits, - and _. */
+    bool isCommandName(const QString& name);
 
     /** @brief The glyphs these pages draw. */
-    enum class Glyph { Join, Leave, Role, Message, Bolt, Pause, Plus, Back, More };
+    enum class Glyph { Join, Leave, Role, Message, Bolt, Pause, Plus, Back, More, Command, Reply, Branch, Flag, Person, Close };
 
     /**
      * @brief A glyph, stroked in one colour on a transparent square.
@@ -56,6 +80,12 @@ namespace synapsys::ui::reflexes {
 
     /** @return The words for what sets it off, as the list's kind chip says it. */
     QString kindLabel(const QString& triggerKind);
+
+    /** @brief A command's option, as the editor and the values panel need it. */
+    struct OptionInfo {
+        QString name;
+        QString type;   ///< text, number, member, role, channel, choice, yesno
+    };
 
     /** @brief Names things by id, for sentences about a reflex. */
     struct Names {
@@ -89,11 +119,17 @@ namespace synapsys::ui::reflexes {
         QString example;   ///< As the values panel says it beside the chip.
     };
 
-    /** @return The values a reflex set off by @p triggerKind can use, by group heading; channels aside. */
-    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind);
+    /** @return The values a reflex set off by @p triggerKind, with these options, can use, by group heading. */
+    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options = {});
 
-    /** @return A value's chip label; a channel by its name. */
+    /** @return A value's chip label, its format after it; a channel by its name. */
     QString valueLabel(const QString& key, const Names& names);
+
+    /** @return A format's name, as a chip shows it after the value: "UPPER", "1st". */
+    QString formatLabel(const QString& format);
+
+    /** @return Why a command or an action was refused, in words; @p option the option it is about. */
+    QString useErrorText(const QString& error, const QString& option, int retryAfterSeconds);
 
     /**
      * @brief A value's chip as a picture, for the text box and the values panel alike.

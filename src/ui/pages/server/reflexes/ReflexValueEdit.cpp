@@ -1,6 +1,10 @@
 #include "ReflexValueEdit.h"
 
 #include <QAbstractTextDocumentLayout>
+#include <QContextMenuEvent>
+#include <QInputDialog>
+#include <QMenu>
+#include <QRegularExpression>
 #include <QMimeData>
 #include <QTextBlock>
 #include <QTextDocument>
@@ -180,6 +184,80 @@ void ReflexValueEdit::resizeEvent(QResizeEvent* event) {
     QTextEdit::resizeEvent(event);
     // Its lines rewrap at the new width, and its height follows them.
     fitHeight();
+}
+
+int ReflexValueEdit::chipAt(const QPoint& pos, QString* key) const {
+    // The character the pointer is on: a chip is one character, read at its start.
+    const QTextCursor at = cursorForPosition(pos);
+    for (int p : { at.position(), at.position() - 1 }) {
+        if (p < 0) continue;
+        QTextCursor c(document());
+        c.setPosition(p);
+        c.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+        const QTextCharFormat format = c.charFormat();
+        if (!format.isImageFormat() || !format.toImageFormat().name().startsWith(kChipScheme)) continue;
+
+        // Only on the chip itself, not on words beside it.
+        QTextCursor from(document()), to(document());
+        from.setPosition(p);
+        to.setPosition(p + 1);
+        const int left = cursorRect(from).left(), right = cursorRect(to).left();
+        if (pos.x() < std::min(left, right) - 1 || pos.x() > std::max(left, right) + 1) continue;
+        if (key) *key = format.toImageFormat().name().mid(kChipScheme.size());
+        return p;
+    }
+    return -1;
+}
+
+void ReflexValueEdit::contextMenuEvent(QContextMenuEvent* event) {
+    QString key;
+    const int at = chipAt(event->pos(), &key);
+    if (at < 0 || key.startsWith(QLatin1String("channel:"))) {
+        QTextEdit::contextMenuEvent(event);
+        return;
+    }
+
+    // The value as it is, or in one of its formats; the chip says which.
+    const QString value = key.section(QLatin1Char('|'), 0, 0);
+    const QString current = key.contains(QLatin1Char('|')) ? key.section(QLatin1Char('|'), 1) : QString();
+    QMenu menu(this);
+    menu.addSection(rx::text("menu.showValueAs"));
+    const auto add = [&](const char* label, const QString& format) {
+        QAction* a = menu.addAction(rx::text(label));
+        a->setCheckable(true);
+        a->setChecked(format == current || (format == QLatin1String("plural:") && current.startsWith(QLatin1String("plural:"))));
+        a->setData(format);
+    };
+    add("format.asIs", QString());
+    add("format.upper", QStringLiteral("upper"));
+    add("format.lower", QStringLiteral("lower"));
+    add("format.thousands", QStringLiteral("thousands"));
+    add("format.ordinal", QStringLiteral("ordinal"));
+    add("format.plural", QStringLiteral("plural:"));
+
+    const QAction* picked = menu.exec(event->globalPos());
+    if (!picked) return;
+    QString format = picked->data().toString();
+
+    // A count names what it counts: one word for one, another for more.
+    if (format == QLatin1String("plural:")) {
+        static const QRegularExpression word(QStringLiteral("\\A[A-Za-z0-9 ]{1,20}\\z"));
+        bool ok = false;
+        const QString was = current.startsWith(QLatin1String("plural:")) ? current.mid(7).replace(QLatin1Char(':'), QLatin1Char('/')) : QString();
+        const QString words = QInputDialog::getText(this, rx::text("dialog.plural.title"), rx::text("dialog.plural.label"),
+                                                    QLineEdit::Normal, was, &ok).trimmed();
+        const QStringList pair = words.split(QLatin1Char('/'));
+        if (!ok || pair.size() != 2 || !word.match(pair[0].trimmed()).hasMatch() || !word.match(pair[1].trimmed()).hasMatch()) return;
+        format = QStringLiteral("plural:%1:%2").arg(pair[0].trimmed(), pair[1].trimmed());
+    }
+
+    // The chip is taken out and put back in its new form.
+    QTextCursor chip(document());
+    chip.setPosition(at);
+    chip.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+    chip.removeSelectedText();
+    setTextCursor(chip);
+    insertValue(format.isEmpty() ? value : value + QLatin1Char('|') + format);
 }
 
 void ReflexValueEdit::focusInEvent(QFocusEvent* event) {

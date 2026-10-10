@@ -49,7 +49,7 @@ public slots:
 signals:
     void requestList();
     void requestReflex(const QString& id);
-    void requestSave(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture);
+    void requestSave(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone);
     void requestRemove(const QString& id);
     void requestEnable(const QString& id, bool enabled);
     void requestPauseAll(bool paused);
@@ -63,8 +63,11 @@ private:
     /** @brief The rows anew, for the search and the filter as they are. */
     void showRows();
 
-    /** @brief The text channels it may post in, from the channel tree. */
-    QVector<QPair<QString, quint64>> textChannels() const;
+    /**
+     * @brief Channels from the channel tree that the user sees.
+     * @param chat Only those with a composer, where a command can be used; else those shown as their messages.
+     */
+    QVector<QPair<QString, quint64>> textChannels(bool chat = false) const;
 
     /** @brief Names for sentences about reflexes. */
     synapsys::ui::reflexes::Names names() const;
@@ -92,6 +95,8 @@ private:
     QLineEdit* search_ = nullptr;
     QPushButton* allChip_ = nullptr;
     QPushButton* eventsChip_ = nullptr;
+    QPushButton* commandsChip_ = nullptr;
+    QPushButton* actionsChip_ = nullptr;
     QWidget* rows_ = nullptr;
     QLabel* empty_ = nullptr;
     QLabel* count_ = nullptr;

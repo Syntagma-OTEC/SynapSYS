@@ -45,6 +45,12 @@ public:
     void setNote(const QString& note) { note_ = note; }
 
     /**
+     * @brief What the X's tooltip says, for a chip that is not a member's role.
+     * @param tip The app's own words; empty for the standard "Remove role".
+     */
+    void setRemoveTip(const QString& tip) { removeTip_ = tip; }
+
+    /**
      * @brief A divider's heading: its name in small capitals, then a line to the edge.
      * @param name The divider's name, shown as plain text.
      * @param parent Parent widget.
@@ -76,6 +82,7 @@ private:
 
     QString name_;
     QString note_;
+    QString removeTip_;
     QColor colour_;
     std::function<void()> remove_;
     bool hovered_ = false;

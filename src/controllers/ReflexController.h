@@ -1,17 +1,21 @@
 /**
  * @file ReflexController.h
- * @brief The server's reflexes over the wire: listed, read, saved, deleted, switched and paused.
+ * @brief The server's reflexes over the wire: managed, and used as commands and actions.
  * @author SashexSRB
  *
  * The Reflexes section asks through it and hears back from it. Notices that
  * a reflex paused itself arrive here whether the section is open or not, so
- * the chat page can say so.
+ * the chat page can say so. For everyone, it keeps the commands they may use
+ * in each channel and the actions they may use, and the answers only they
+ * see, which the server never keeps.
  */
 #pragma once
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QVector>
 
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::session { class ClientSession; }
@@ -39,7 +43,7 @@ namespace synapsys::controller {
          * @param enabled Whether it is on.
          * @param picture A PNG as base64, "" for the standard one; a null QString keeps it.
          */
-        void save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture);
+        void save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone);
 
         /** @brief Deletes one; removed() or actionFailed() answers. */
         void remove(const QString& id);
@@ -49,6 +53,35 @@ namespace synapsys::controller {
 
         /** @brief Pauses every reflex at once, or lets them run again. */
         void setPausedAll(bool paused);
+
+        // --- Commands and actions, for anyone ---
+
+        /**
+         * @return The commands the user may use in a channel, as last heard; asks again when it is
+         *         older than half a minute, and commandsReceived() tells when the answer is in.
+         */
+        QJsonArray commands(quint64 channelId);
+
+        /** @brief Uses a command; commandRefused() says why when it was not taken. */
+        void runCommand(quint64 channelId, const QString& name, const QJsonObject& options);
+
+        /** @brief Asks for the actions the user may use; actionsChanged() tells when they are in. */
+        void requestActions();
+
+        /** @return The actions the user may use on a message: {id, label}. */
+        QJsonArray messageActions() const { return messageActions_; }
+
+        /** @return The actions the user may use on a member: {id, label}. */
+        QJsonArray memberActions() const { return memberActions_; }
+
+        /** @brief Uses an action on a message (@p messageId) or on a member (@p userId). */
+        void runAction(const QString& id, const QString& messageId, const QString& userId);
+
+        /** @return The answers only the user sees, kept for a channel until dismissed. */
+        QVector<QJsonObject> privateAnswers(quint64 channelId) const { return answers_.value(channelId); }
+
+        /** @brief Dismisses one. */
+        void dismissAnswer(quint64 channelId, const QString& localId);
 
     signals:
         /** @brief Every reflex as the server has them now: its answer to a request, or because one changed. */
@@ -70,9 +103,43 @@ namespace synapsys::controller {
         /** @brief A reflex paused itself; @p args say what it can no longer do. */
         void pausedItself(const QString& id, const QString& name, const QString& reason, const QJsonObject& args);
 
+        /** @brief The commands for a channel are in. */
+        void commandsReceived(quint64 channelId);
+
+        /** @brief The server answered a command: taken, or why not in words. */
+        void commandAnswered(bool taken, const QString& text);
+
+        /** @brief An action was not taken; @p text says why in words. */
+        void actionRefused(const QString& text);
+
+        /** @brief The actions the user may use changed. */
+        void actionsChanged();
+
+        /** @brief An answer only the user sees came, for a channel: {localId, channelId, reflex, text, at, invocation}. */
+        void privateAnswerArrived(quint64 channelId, const QJsonObject& answer);
+
+        /** @brief One was dismissed. */
+        void privateAnswerDismissed(quint64 channelId, const QString& localId);
+
     private:
         void handleFrame(quint32 magic, const QJsonObject& obj);
         void send(quint32 magic, const QJsonObject& request);
+
+        /** @brief A channel's commands as last heard, and when. */
+        struct Commands {
+            QJsonArray list;
+            qint64 at = 0;
+            bool asked = false;
+        };
+
+        /** @brief Forgets what was kept for the last login. */
+        void forget();
+
+        QHash<quint64, Commands> commands_;
+        QJsonArray messageActions_;
+        QJsonArray memberActions_;
+        QHash<quint64, QVector<QJsonObject>> answers_;
+        int nextAnswer_ = 0;
 
         MessageController* messageController_ = nullptr;
         synapsys::network::SocketManager* socketManager_ = nullptr;

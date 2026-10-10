@@ -16,6 +16,7 @@
 #include "src/utils/DmRatchet.h"
 #include "src/network/SecureProtocol.h"
 #include <QObject>
+#include <functional>
 #include <QJsonObject>
 #include <QHash>
 #include <QMap>
@@ -140,6 +141,15 @@ namespace synapsys::controller {
          * @param msg The message to display.
          */
         void displayChatMessage(const Message& msg);
+
+        /** @brief Shows an answer only this user sees, under the open channel's messages. */
+        void showLocalMessage(const Message& msg);
+
+        /** @brief Takes one off the view again. */
+        void dropLocalMessage(const QString& id);
+
+        /** @brief Where a channel's history finds the answers only this user sees, for the open channel. */
+        void setLocalMessages(std::function<QVector<Message>()> provider) { localMessages_ = std::move(provider); }
 
         /**
          * @brief Decrypts and displays a full page of history in one update.
@@ -877,6 +887,9 @@ namespace synapsys::controller {
         void bulkMessagesChanged(const QString& channelId);
 
     private:
+        /** @brief See setLocalMessages(). */
+        std::function<QVector<Message>()> localMessages_;
+
         /**
          * @brief Caches one username and picture, if both are usable.
          *

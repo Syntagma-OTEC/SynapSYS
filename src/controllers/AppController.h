@@ -47,6 +47,7 @@
 #include "src/controllers/SchedulingController.h"
 #include "src/controllers/TemplateImportController.h"
 #include "src/controllers/ReflexController.h"
+#include "src/controllers/ReflexChatController.h"
 #include "src/controllers/RulesController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
@@ -256,6 +257,7 @@ private:
     /** @brief Server templates, imported from Server Settings by the owner. */
     TemplateImportController* templateImportController_ = nullptr;
     ReflexController* reflexController_ = nullptr;
+    ReflexChatController* reflexChatController_ = nullptr;
 
     /** @brief Moves attachment blobs; shared by the composer and the message images. */
     network::AttachmentTransfer* attachmentTransfer_ = nullptr;

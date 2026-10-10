@@ -492,6 +492,7 @@ void AppController::connectSignals() {
             text("label.reflexPausedTitle").arg(name.isEmpty() ? text("label.aReflex") : name),
             text("label.reflexPausedBody"), text("button.openReflexes"), text("button.later"), QStringLiteral("reflex"));
     });
+    reflexChatController_ = new ReflexChatController(uiController, messageController, reflexController_, session_, prompts_, this);
     connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);

@@ -203,8 +203,13 @@ QRect UiMessageDelegate::pinButtonRect(const QRect& r, const QModelIndex& index)
     return slot < 0 ? QRect() : actionSlotRect(barAnchor(r, index), slot);
 }
 
+bool UiMessageDelegate::hasTopStrip(const QModelIndex& index) {
+    // A reply's preview of its parent, or who used the command an answer answers.
+    return !index.data(UiMessageModel::ReplyRefRole).toString().isEmpty() || index.data(UiMessageModel::InvocationRole).isValid();
+}
+
 QRect UiMessageDelegate::replyStripRect(const QRect& r, const QModelIndex& index) const {
-    if (index.data(UiMessageModel::ReplyRefRole).toString().isEmpty()) return {};
+    if (!hasTopStrip(index)) return {};
 
     constexpr int padding       = 8;
     constexpr int avatarSize    = 40;
@@ -257,6 +262,8 @@ QRect UiMessageDelegate::barAnchor(const QRect& r, const QModelIndex& index) con
 }
 
 QRect UiMessageDelegate::actionBarRect(const QRect& row, const QModelIndex& index) const {
+    // An answer only this user sees is not the server's: nothing to reply to, pin or react to.
+    if (index.data(UiMessageModel::PrivateRole).toBool()) return {};
     const QRect r = barAnchor(row, index);
     const int buttons = (canReply(index) ? 1 : 0) + (canReact(index) ? 1 : 0) + (canThread(index) ? 1 : 0)
                       + (canPin(index) ? 1 : 0) + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
@@ -801,6 +808,60 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         }
     }
     return QStyledItemDelegate::helpEvent(event, view, option, index);
+}
+
+void UiMessageDelegate::paintInvocation(QPainter* painter, const QStyleOptionViewItem& option, const QRect& strip,
+                                        const QVariantMap& invocation) const {
+    // "Asuka used /8ball · question: …", the names as they are now, quieter than the message.
+    QFont smallFont = option.font;
+    smallFont.setPointSize(std::max(7, option.font.pointSize() - 1));
+    const QFontMetrics fm(smallFont);
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+
+    const QString name = invocation.value(QStringLiteral("name")).toString();
+    // An action by its label, in quotes; a command as it is typed.
+    const bool action = invocation.value(QStringLiteral("kind")).toString() == QLatin1String("action");
+    const QString used = action ? tr("label.invocationAction").arg(invocation.value(QStringLiteral("used")).toString())
+                                : invocation.value(QStringLiteral("used")).toString();
+    const QString args = invocation.value(QStringLiteral("args")).toString();
+    const QString verb = action ? tr("label.invocationPicked") : tr("label.invocationUsed");
+
+    painter->save();
+    painter->setFont(smallFont);
+    const int baseline = strip.center().y() + fm.ascent() / 2 - 1;
+    int x = strip.left();
+
+    // Across the row, not only the strip a reply's preview keeps to.
+    const int right = option.rect.right() - kMessageInset - 8;
+    const auto draw = [&](const QString& text, const QColor& colour) {
+        const QString shown = fm.elidedText(text, Qt::ElideRight, std::max(0, right - x));
+        painter->setPen(colour);
+        painter->drawText(x, baseline, shown);
+        x += fm.horizontalAdvance(shown);
+    };
+    const QColor strong = colors.color(QStringLiteral("text-primary"));
+    const QColor quiet = colors.color(QStringLiteral("text-muted"));
+    draw(name, strong);
+    draw(QLatin1Char(' ') + verb + QLatin1Char(' '), quiet);
+    draw(used, strong);
+    if (!args.isEmpty()) draw(QStringLiteral(" · ") + args, quiet);
+    painter->restore();
+}
+
+QRect UiMessageDelegate::privateDismissRect(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    if (!index.data(UiMessageModel::PrivateRole).toBool() || continues(index)) return {};
+
+    // On the name's line, at its far end, as paintMessage() lays the line out.
+    constexpr int padding = 8;
+    QFont smallFont = option.font;
+    smallFont.setPointSize(10);
+    const QFontMetrics fm(smallFont);
+    QFont boldFont = option.font;
+    boldFont.setBold(true);
+    const int replyHeight = hasTopStrip(index) ? REPLY_SPACE : 0;
+    const int baseline = option.rect.top() + padding + replyHeight + headShift(option, index) + QFontMetrics(boldFont).capHeight();
+    const int width = fm.horizontalAdvance(tr("button.dismiss")) + 8;
+    return QRect(option.rect.right() - kMessageInset - padding - width, baseline - fm.ascent() - 2, width, fm.height() + 4);
 }
 
 void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionViewItem& option, const QRect& strip,
@@ -1726,6 +1787,16 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     // A message that names you is marked the whole way across, in the shape the
     // hover takes, so it can be found again by scrolling past it; its bar down
     // the left edge comes after the hover, which never hides it.
+    // An answer only this user sees, in a box of its own, as the boards draw it.
+    if (index.data(UiMessageModel::PrivateRole).toBool()) {
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
+        painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+        painter->drawRoundedRect(QRectF(rect.adjusted(4, 1, -4, -1)).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+        painter->setRenderHint(QPainter::Antialiasing, false);
+    }
+
     const QRect marked = rect.adjusted(4, 1, -4, -1);
     if (mentionsMe) {
         QColor wash = kMentionWash;
@@ -1811,7 +1882,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         }
     }
 
-    if (!replyStrip.isNull())
+    if (!replyStrip.isNull() && index.data(UiMessageModel::InvocationRole).isValid())
+        paintInvocation(painter, option, replyStrip, index.data(UiMessageModel::InvocationRole).toMap());
+    else if (!replyStrip.isNull())
         paintReplyStrip(painter, option, replyStrip, avatarX + avatarSize / 2,
                         index.data(UiMessageModel::ReplyPreviewRole).toMap());
 
@@ -1871,6 +1944,20 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             painter->setFont(mark);
             painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online")));
             painter->drawText(afterX, headerBaselineY, tr("label.markedSolution"));
+        }
+
+        // Only this user sees it, and it goes when they say so.
+        if (const QRect dismiss = privateDismissRect(option, index); !dismiss.isNull()) {
+            const auto& colors = synapsys::theme::ThemeColors::instance();
+            const QString only = tr("label.onlyYouSee");
+            painter->setFont(smallFont);
+            painter->setPen(colors.color(QStringLiteral("text-muted")));
+            painter->drawText(dismiss.left() - 8 - smallMetrics.horizontalAdvance(only), headerBaselineY, only);
+            QFont link = smallFont;
+            link.setUnderline(true);
+            painter->setFont(link);
+            painter->setPen(dismiss.contains(hoveredPos_) ? colors.color(QStringLiteral("text-bright")) : colors.color(QStringLiteral("text-primary")));
+            painter->drawText(dismiss, Qt::AlignCenter, tr("button.dismiss"));
         }
     }
 
@@ -3138,7 +3225,7 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
 
     CachedLayout* layout = ensureContentLayout(index, option, available);
 
-    const int replyHeight = index.data(UiMessageModel::ReplyRefRole).toString().isEmpty() ? 0 : REPLY_SPACE;
+    const int replyHeight = hasTopStrip(index) ? REPLY_SPACE : 0;
     const int bodyHeight  = textHeight(layout, index);
 
     int imagesHeight = 0;
@@ -3275,8 +3362,13 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 return true;
             }
 
-            if (replyStripRect(option.rect, index).contains(me->pos())) {
+            if (!index.data(UiMessageModel::ReplyRefRole).toString().isEmpty() && replyStripRect(option.rect, index).contains(me->pos())) {
                 emit replyPreviewClicked(index);
+                return true;
+            }
+
+            if (privateDismissRect(option, index).contains(me->pos())) {
+                emit privateAnswerDismissed(index.data(UiMessageModel::MessageIdRole).toString());
                 return true;
             }
 

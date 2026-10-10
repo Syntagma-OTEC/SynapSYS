@@ -179,9 +179,29 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
         } catch (const std::exception&) {
             displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
         }
+
+        // What someone gave a command is sealed like the answer: shown as words, or not at all.
+        if (displayMsg.invokerId() != 0 && !displayMsg.invocationArgs().isEmpty()) {
+            QString args;
+            try {
+                args = QString::fromStdString(crypt.msgDecrypt(displayMsg.invocationArgs().toStdString()));
+            } catch (const std::exception&) {
+                args.clear();
+            }
+            displayMsg.setInvocation(displayMsg.invokerId(), displayMsg.invocationKind(), displayMsg.invocationName(), args);
+        }
     }
 
     return displayMsg;
+}
+
+void MessageController::showLocalMessage(const Message& msg) {
+    messageModel->addMessage(msg);
+    listMessages->scrollToBottom();
+}
+
+void MessageController::dropLocalMessage(const QString& id) {
+    messageModel->deleteMessage(id);
 }
 
 void MessageController::displayChatMessage(const Message& msg) {
@@ -208,7 +228,18 @@ void MessageController::displayChatHistory(const QVector<Message>& messages) {
     // What arrived live while the page was on its way stays, after it,
     // unless the page has it already.
     for (const Message& live : messageModel->messages())
-        if (!inPage.contains(live.id())) decrypted.append(live);
+        if (!inPage.contains(live.id())) {
+            decrypted.append(live);
+            inPage.insert(live.id());
+        }
+
+    // Answers only this user sees, among the rest where they were given.
+    if (localMessages_)
+        for (const Message& local : localMessages_()) {
+            if (inPage.contains(local.id())) continue;
+            auto at = std::find_if(decrypted.begin(), decrypted.end(), [&](const Message& m) { return m.timestamp() > local.timestamp(); });
+            decrypted.insert(at, local);
+        }
 
     messageModel->setMessages(decrypted);
     listMessages->scrollToBottom();
@@ -1391,6 +1422,11 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_REFLEX_PAUSE_ALL_RESPONSE:
     case MAGIC_REFLEX_CHANGED:
     case MAGIC_REFLEX_NOTICE:
+    case MAGIC_REFLEX_COMMANDS_RESPONSE:
+    case MAGIC_REFLEX_COMMAND_RESPONSE:
+    case MAGIC_REFLEX_ACTIONS_RESPONSE:
+    case MAGIC_REFLEX_ACTION_RESPONSE:
+    case MAGIC_REFLEX_EPHEMERAL:
         emit reflexFrame(magic, obj);
         break;
 

@@ -13,12 +13,15 @@
 #include <QPushButton>
 #include <QTextCursor>
 #include <QToolButton>
+#include <QJsonArray>
+
 #include <functional>
 
 class AttachmentTray;
 class QFrame;
 class EmojiPicker;
 class QListWidget;
+class CommandPopup;
 class MarkdownHighlighter;
 
 /**
@@ -118,6 +121,19 @@ public:
     void setMentionLabelProvider(std::function<QString(const QString&)> provider);
 
     /**
+     * @brief Supplies the commands the "/" list offers, for a message that starts with one.
+     *
+     * Asked each time the list opens, and again on refreshCommands(). Unset,
+     * as for a thread's composer, a "/" is only a slash.
+     *
+     * @param provider Returns the commands, as the server lists them: {name, description, options}.
+     */
+    void setCommandProvider(std::function<QJsonArray()> provider);
+
+    /** @brief The commands may have changed: an open list shows them again. */
+    void refreshCommands();
+
+    /**
      * @brief The row of images waiting to be sent, above the text.
      * @return The tray, owned by the composer.
      */
@@ -160,6 +176,12 @@ public:
     bool isSettingTextQuietly() const { return settingQuietly_; }
 
 signals:
+    /**
+     * @brief A command was picked from the "/" list; the composer is empty again.
+     * @param name The command's name, without the slash.
+     */
+    void commandChosen(const QString& name);
+
     /** @brief Return was pressed without a modifier, meaning send. */
     void enterPressed();
 
@@ -375,6 +397,18 @@ private:
 
     /** @brief The @ autocomplete list, a child of the window so it can sit above the composer. */
     QListWidget* mentionPopup_ = nullptr;
+
+    /** @brief The "/" list; see setCommandProvider(). */
+    CommandPopup* commandPopup_ = nullptr;
+
+    /** @brief See setCommandProvider(). */
+    std::function<QJsonArray()> commandCandidates_;
+
+    /** @brief Shows, filters or closes the "/" list; @return whether it is open. */
+    bool updateCommandPopup();
+
+    /** @brief Picks the command chosen in the "/" list. */
+    void acceptCommand();
 
     /** @brief Where the '@' or '#' being completed sits in the document, -1 when none. */
     int mentionStart_ = -1;

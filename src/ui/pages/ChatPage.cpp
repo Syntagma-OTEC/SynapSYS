@@ -1,4 +1,5 @@
 #include "ChatPage.h"
+#include "src/ui/components/elements/CommandForm/CommandForm.h"
 #include "ui_chatPage.h"
 
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
@@ -57,6 +58,9 @@ void ChatPage::buildMiddle() {
     composerNotice_ = new synapsys::ui::ComposerNotice(messagesPage_);
     composerNotice_->hide();
     messages->addWidget(composerNotice_);
+    commandForm_ = new CommandForm(messagesPage_);
+    commandForm_->hide();
+    messages->addWidget(commandForm_);
 
     placeholder_ = new ChannelPlaceholder(this);
     rulesView_ = new RulesView(this);
@@ -105,8 +109,15 @@ void ChatPage::clearComposerNotice() {
     refreshComposer();
 }
 
+void ChatPage::setCommandFormShown(bool shown) {
+    formWanted_ = shown;
+    refreshComposer();
+}
+
 void ChatPage::refreshComposer() {
-    ui_->inputMessage->setVisible(composerWanted_ && !noticeWanted_);
+    // A notice closes the composer and any command with it.
+    ui_->inputMessage->setVisible(composerWanted_ && !noticeWanted_ && !formWanted_);
+    commandForm_->setVisible(composerWanted_ && !noticeWanted_ && formWanted_);
     composerNotice_->setVisible(composerWanted_ && noticeWanted_);
 }
 

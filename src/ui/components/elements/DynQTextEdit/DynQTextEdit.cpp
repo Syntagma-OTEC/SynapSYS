@@ -1,4 +1,5 @@
 #include "DynQTextEdit.h"
+#include "src/ui/components/elements/CommandPopup/CommandPopup.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFrame>
@@ -365,6 +366,29 @@ void DynQTextEdit::setTextQuietly(const QString& text) {
 }
 
 void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
+    // The "/" list, likewise: Tab or Return picks a command rather than sending a slash.
+    if (commandPopup_ && commandPopup_->isVisible()) {
+        switch (e->key()) {
+            case Qt::Key_Up:
+            case Qt::Key_Down:
+                commandPopup_->move(e->key() == Qt::Key_Down ? 1 : -1);
+                e->accept();
+                return;
+            case Qt::Key_Tab:
+            case Qt::Key_Return:
+            case Qt::Key_Enter:
+                acceptCommand();
+                e->accept();
+                return;
+            case Qt::Key_Escape:
+                commandPopup_->hide();
+                e->accept();
+                return;
+            default:
+                break;
+        }
+    }
+
     // While the autocomplete is open it owns the navigation keys, so Return
     // picks a name rather than sending half a message.
     if (mentionPopup_ && mentionPopup_->isVisible()) {
@@ -632,6 +656,7 @@ void DynQTextEdit::setMentionLabelProvider(std::function<QString(const QString&)
 
 bool DynQTextEdit::focusNextPrevChild(bool next) {
     if (mentionPopup_ && mentionPopup_->isVisible()) return false;
+    if (commandPopup_ && commandPopup_->isVisible()) return false;
     return QTextEdit::focusNextPrevChild(next);
 }
 
@@ -773,8 +798,67 @@ void DynQTextEdit::changeEvent(QEvent* e) {
     }
 }
 
+void DynQTextEdit::setCommandProvider(std::function<QJsonArray()> provider) {
+    commandCandidates_ = std::move(provider);
+}
+
+void DynQTextEdit::refreshCommands() {
+    if (commandPopup_ && commandPopup_->isVisible()) updateCommandPopup();
+    else if (hasFocus()) updateMentionPopup();
+}
+
+bool DynQTextEdit::updateCommandPopup() {
+    // Only a message that is nothing yet but "/" and the start of a name.
+    static const QRegularExpression typed(QStringLiteral("\\A/([a-z0-9_-]{0,32})\\z"));
+    const QString text = document()->toPlainText();
+    const QRegularExpressionMatch m = commandCandidates_ && hasFocus() && !textCursor().hasSelection()
+                                    && textCursor().position() == text.size() ? typed.match(text) : QRegularExpressionMatch();
+    if (!m.hasMatch()) {
+        if (commandPopup_) commandPopup_->hide();
+        return false;
+    }
+
+    QJsonArray matches;
+    for (const QJsonValue& v : commandCandidates_())
+        if (v.toObject().value("name").toString().startsWith(m.captured(1))) matches.append(v);
+    if (matches.isEmpty()) {
+        if (commandPopup_) commandPopup_->hide();
+        return false;
+    }
+
+    if (!commandPopup_) {
+        commandPopup_ = new CommandPopup(window());
+        connect(commandPopup_, &CommandPopup::picked, this, [this](const QString&) { acceptCommand(); });
+    }
+    commandPopup_->setCommands(matches);
+
+    // Over the composer, as wide as it.
+    const QPoint topLeft = mapTo(window(), QPoint(0, 0));
+    const int height = commandPopup_->sizeHint().height();
+    commandPopup_->setGeometry(topLeft.x(), topLeft.y() - height - 6, width(), height);
+    commandPopup_->show();
+    commandPopup_->raise();
+    return true;
+}
+
+void DynQTextEdit::acceptCommand() {
+    const QString name = commandPopup_ ? commandPopup_->current() : QString();
+    if (commandPopup_) commandPopup_->hide();
+    if (name.isEmpty()) return;
+    clear();
+    emit commandChosen(name);
+}
+
 void DynQTextEdit::updateMentionPopup() {
-    if (!hasFocus()) { hideMentionPopup(); return; }
+    if (!hasFocus()) {
+        hideMentionPopup();
+        if (commandPopup_) commandPopup_->hide();
+        return;
+    }
+    if (updateCommandPopup()) {
+        hideMentionPopup();
+        return;
+    }
 
     const QTextCursor cursor = textCursor();
     if (cursor.hasSelection()) { hideMentionPopup(); return; }

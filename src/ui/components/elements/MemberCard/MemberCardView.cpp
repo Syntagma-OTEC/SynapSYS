@@ -675,17 +675,17 @@ bool MemberCardView::mayCopyId() const {
 }
 
 void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
-    if (!mayCopyId()) {
-        QFrame::contextMenuEvent(event);
-        return;
-    }
-
     // Read now: the menu runs its own loop, and the card may be refilled before it closes.
     const QString userId = QString::number(info_.userId);
 
     QMenu menu(this);
-    const QAction* copy = menu.addAction(tr("action.copyUserId"));
-    if (menu.exec(event->globalPos()) == copy) QApplication::clipboard()->setText(userId);
+    const QAction* copy = mayCopyId() ? menu.addAction(tr("action.copyUserId")) : nullptr;
+    if (extendMenu_ && actionsEnabled_ && info_.userId != 0) extendMenu_(menu, info_.userId);
+    if (menu.isEmpty()) {
+        QFrame::contextMenuEvent(event);
+        return;
+    }
+    if (const QAction* picked = menu.exec(event->globalPos()); picked && picked == copy) QApplication::clipboard()->setText(userId);
 }
 
 void MemberCardView::paintEvent(QPaintEvent* event) {

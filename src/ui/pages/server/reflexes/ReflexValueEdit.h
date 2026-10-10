@@ -42,6 +42,8 @@ signals:
 
 protected:
     void focusInEvent(QFocusEvent* event) override;
+    /** @brief On a value's chip: how it is shown, as a format. Elsewhere the usual menu. */
+    void contextMenuEvent(QContextMenuEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void changeEvent(QEvent* event) override;
     bool canInsertFromMimeData(const QMimeData* source) const override;
@@ -61,7 +63,11 @@ private:
     /** @return The template of a part of the document. */
     QString templateOf(const QTextCursor& range) const;
 
+    /** @return Where the chip under @p pos is, or -1 for none; @p key set to its value. */
+    int chipAt(const QPoint& pos, QString* key) const;
+
     /** @brief Grows to fit its text, up to a few lines more than a short message needs. */
+
     void fitHeight();
 
     synapsys::ui::reflexes::Names names_;

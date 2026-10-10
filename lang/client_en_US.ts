@@ -2813,6 +2813,26 @@ Open it in your mail app?</translation>
             <source>label.reflexBadge</source>
             <translation>REFLEX</translation>
         </message>
+        <message>
+            <source>label.invocationUsed</source>
+            <translation>used</translation>
+        </message>
+        <message>
+            <source>label.invocationPicked</source>
+            <translation>picked</translation>
+        </message>
+        <message>
+            <source>label.invocationAction</source>
+            <translation>“%1”</translation>
+        </message>
+        <message>
+            <source>label.onlyYouSee</source>
+            <translation>Only you can see this</translation>
+        </message>
+        <message>
+            <source>button.dismiss</source>
+            <translation>Dismiss</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -9007,7 +9027,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <name>ReflexesSection</name>
         <message>
             <source>label.sectionIntro</source>
-            <translation>Things the server does on its own when something happens. More kinds, such as commands and schedules, are coming.</translation>
+            <translation>Things the server does on its own when something happens, and commands and actions people use. Schedules and buttons are coming.</translation>
         </message>
         <message>
             <source>button.pauseAll</source>
@@ -9716,6 +9736,832 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>error.other</source>
             <translation>The reflex could not be saved (%1).</translation>
+        </message>
+        <message>
+            <source>trigger.command</source>
+            <translation>Someone uses a command</translation>
+        </message>
+        <message>
+            <source>trigger.action</source>
+            <translation>Someone picks an action</translation>
+        </message>
+        <message>
+            <source>label.whenCommand</source>
+            <translation>WHEN SOMEONE USES THE COMMAND</translation>
+        </message>
+        <message>
+            <source>label.whenAction</source>
+            <translation>WHEN SOMEONE PICKS AN ACTION</translation>
+        </message>
+        <message>
+            <source>label.commandName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>label.shownInList</source>
+            <translation>Shown in the list</translation>
+        </message>
+        <message>
+            <source>label.options</source>
+            <translation>Options the person fills in</translation>
+        </message>
+        <message>
+            <source>label.shownInMenu</source>
+            <translation>Shown in the menu as</translation>
+        </message>
+        <message>
+            <source>label.onMessages</source>
+            <translation>Messages</translation>
+        </message>
+        <message>
+            <source>label.onMembers</source>
+            <translation>Members</translation>
+        </message>
+        <message>
+            <source>label.whoCanUse</source>
+            <translation>Who can use it</translation>
+        </message>
+        <message>
+            <source>label.othersDontSee</source>
+            <translation>Others don&apos;t see %1 at all.</translation>
+        </message>
+        <message>
+            <source>label.where</source>
+            <translation>Where</translation>
+        </message>
+        <message>
+            <source>label.everyChannel</source>
+            <translation>Every channel</translation>
+        </message>
+        <message>
+            <source>label.cooldownPerPerson</source>
+            <translation>Cooldown per person</translation>
+        </message>
+        <message>
+            <source>label.borrowed</source>
+            <translation>Its steps give or take roles. Whoever uses it doesn&apos;t need that permission: the reflex acts with %1&apos;s.</translation>
+        </message>
+        <message>
+            <source>label.borrowedEveryone</source>
+            <translation>Its steps give or take roles, and @everyone may use it: anyone could do that with %1&apos;s permissions. Save asks first.</translation>
+        </message>
+        <message>
+            <source>label.you</source>
+            <translation>you</translation>
+        </message>
+        <message>
+            <source>placeholder.commandName</source>
+            <translation>name</translation>
+        </message>
+        <message>
+            <source>placeholder.description</source>
+            <translation>What it does, in a line</translation>
+        </message>
+        <message>
+            <source>placeholder.actionLabel</source>
+            <translation>Report this message</translation>
+        </message>
+        <message>
+            <source>tooltip.addRole</source>
+            <translation>Add a role</translation>
+        </message>
+        <message>
+            <source>tooltip.addChannel</source>
+            <translation>Add a channel</translation>
+        </message>
+        <message>
+            <source>tooltip.removeFromList</source>
+            <translation>Remove %1</translation>
+        </message>
+        <message>
+            <source>button.addOption</source>
+            <translation>+ Add an option · text, number, member, role, channel, choice, yes/no</translation>
+        </message>
+        <message>
+            <source>placeholder.optionName</source>
+            <translation>name</translation>
+        </message>
+        <message>
+            <source>optionType.text</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>optionType.number</source>
+            <translation>Number</translation>
+        </message>
+        <message>
+            <source>optionType.member</source>
+            <translation>Member</translation>
+        </message>
+        <message>
+            <source>optionType.role</source>
+            <translation>Role</translation>
+        </message>
+        <message>
+            <source>optionType.channel</source>
+            <translation>Channel</translation>
+        </message>
+        <message>
+            <source>optionType.choice</source>
+            <translation>Choice</translation>
+        </message>
+        <message>
+            <source>optionType.yesno</source>
+            <translation>Yes or no</translation>
+        </message>
+        <message>
+            <source>rule.upTo</source>
+            <translation>up to</translation>
+        </message>
+        <message>
+            <source>rule.characters</source>
+            <translation>characters</translation>
+        </message>
+        <message>
+            <source>rule.from</source>
+            <translation>from</translation>
+        </message>
+        <message>
+            <source>rule.to</source>
+            <translation>to</translation>
+        </message>
+        <message>
+            <source>rule.any</source>
+            <translation>any</translation>
+        </message>
+        <message>
+            <source>rule.notSelf</source>
+            <translation>not themselves</translation>
+        </message>
+        <message>
+            <source>rule.choices</source>
+            <translation>choices, separated by commas</translation>
+        </message>
+        <message>
+            <source>rule.choicesTip</source>
+            <translation>Up to 25 choices of up to 100 characters each.</translation>
+        </message>
+        <message>
+            <source>rule.role</source>
+            <translation>any role that can be held</translation>
+        </message>
+        <message>
+            <source>rule.channel</source>
+            <translation>any channel they see</translation>
+        </message>
+        <message>
+            <source>rule.yesno</source>
+            <translation>yes or no</translation>
+        </message>
+        <message>
+            <source>label.required</source>
+            <translation>required</translation>
+        </message>
+        <message>
+            <source>label.optional</source>
+            <translation>optional</translation>
+        </message>
+        <message>
+            <source>tooltip.removeOption</source>
+            <translation>Remove this option</translation>
+        </message>
+        <message>
+            <source>label.onlyIf</source>
+            <translation>ONLY IF</translation>
+        </message>
+        <message>
+            <source>label.onlyIfHint</source>
+            <translation>empty: every time</translation>
+        </message>
+        <message>
+            <source>button.addCondition</source>
+            <translation>+ Add a condition</translation>
+        </message>
+        <message>
+            <source>tooltip.removeCondition</source>
+            <translation>Remove this condition</translation>
+        </message>
+        <message>
+            <source>subject.member</source>
+            <translation>the member</translation>
+        </message>
+        <message>
+            <source>subject.author</source>
+            <translation>the message&apos;s author</translation>
+        </message>
+        <message>
+            <source>subject.picked</source>
+            <translation>the member picked</translation>
+        </message>
+        <message>
+            <source>subject.user</source>
+            <translation>the person who used it</translation>
+        </message>
+        <message>
+            <source>condition.aValue</source>
+            <translation>a value</translation>
+        </message>
+        <message>
+            <source>condition.theChannel</source>
+            <translation>the channel it&apos;s used in</translation>
+        </message>
+        <message>
+            <source>condition.isOneOf</source>
+            <translation>is one of</translation>
+        </message>
+        <message>
+            <source>condition.hasRole</source>
+            <translation>has the role</translation>
+        </message>
+        <message>
+            <source>condition.lacksRole</source>
+            <translation>doesn&apos;t have the role</translation>
+        </message>
+        <message>
+            <source>condition.olderThan</source>
+            <translation>has had an account for at least</translation>
+        </message>
+        <message>
+            <source>condition.newerThan</source>
+            <translation>has had an account for at most</translation>
+        </message>
+        <message>
+            <source>op.is</source>
+            <translation>is</translation>
+        </message>
+        <message>
+            <source>op.is_not</source>
+            <translation>is not</translation>
+        </message>
+        <message>
+            <source>op.contains</source>
+            <translation>contains</translation>
+        </message>
+        <message>
+            <source>op.at_least</source>
+            <translation>is at least</translation>
+        </message>
+        <message>
+            <source>op.at_most</source>
+            <translation>is at most</translation>
+        </message>
+        <message>
+            <source>placeholder.operand</source>
+            <translation>words or a number</translation>
+        </message>
+        <message>
+            <source>menu.stepReply</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>menu.stepIf</source>
+            <translation>If…</translation>
+        </message>
+        <message>
+            <source>step.reply</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>step.if</source>
+            <translation>If</translation>
+        </message>
+        <message>
+            <source>step.to</source>
+            <translation>to</translation>
+        </message>
+        <message>
+            <source>step.from</source>
+            <translation>from</translation>
+        </message>
+        <message>
+            <source>reply.toUser</source>
+            <translation>only to the person who used it</translation>
+        </message>
+        <message>
+            <source>reply.inChannel</source>
+            <translation>in the channel it was used in</translation>
+        </message>
+        <message>
+            <source>label.then</source>
+            <translation>THEN</translation>
+        </message>
+        <message>
+            <source>label.otherwise</source>
+            <translation>OTHERWISE</translation>
+        </message>
+        <message>
+            <source>button.addStepHere</source>
+            <translation>+ Add a step here</translation>
+        </message>
+        <message>
+            <source>button.addOtherwise</source>
+            <translation>+ Otherwise</translation>
+        </message>
+        <message>
+            <source>words.one</source>
+            <translation>this message</translation>
+        </message>
+        <message>
+            <source>words.random</source>
+            <translation>one of these at random</translation>
+        </message>
+        <message>
+            <source>button.addAnotherText</source>
+            <translation>+ Add another</translation>
+        </message>
+        <message>
+            <source>tooltip.removeText</source>
+            <translation>Remove this message</translation>
+        </message>
+        <message>
+            <source>label.counterChoices</source>
+            <translation>%1 messages · longest %2 / %3</translation>
+        </message>
+        <message>
+            <source>values.user</source>
+            <translation>THE PERSON WHO USED IT</translation>
+        </message>
+        <message>
+            <source>values.options</source>
+            <translation>ITS OPTIONS</translation>
+        </message>
+        <message>
+            <source>values.message</source>
+            <translation>THE MESSAGE</translation>
+        </message>
+        <message>
+            <source>values.memberPicked</source>
+            <translation>THE MEMBER PICKED</translation>
+        </message>
+        <message>
+            <source>values.messageAuthor</source>
+            <translation>THE MESSAGE&apos;S AUTHOR</translation>
+        </message>
+        <message>
+            <source>value.userMention</source>
+            <translation>User · mention</translation>
+        </message>
+        <message>
+            <source>value.userName</source>
+            <translation>User · name</translation>
+        </message>
+        <message>
+            <source>value.userUsername</source>
+            <translation>User · username</translation>
+        </message>
+        <message>
+            <source>value.messageText</source>
+            <translation>Message · words</translation>
+        </message>
+        <message>
+            <source>value.messageAuthor</source>
+            <translation>Message · author</translation>
+        </message>
+        <message>
+            <source>value.messageChannel</source>
+            <translation>Message · channel</translation>
+        </message>
+        <message>
+            <source>value.here</source>
+            <translation>Here</translation>
+        </message>
+        <message>
+            <source>value.option</source>
+            <translation>Option · %1</translation>
+        </message>
+        <message>
+            <source>part.mention</source>
+            <translation>mention</translation>
+        </message>
+        <message>
+            <source>part.name</source>
+            <translation>name</translation>
+        </message>
+        <message>
+            <source>part.username</source>
+            <translation>username</translation>
+        </message>
+        <message>
+            <source>example.userMention</source>
+            <translation>@Asuka</translation>
+        </message>
+        <message>
+            <source>example.userName</source>
+            <translation>Asuka Langley</translation>
+        </message>
+        <message>
+            <source>example.userUsername</source>
+            <translation>asuka</translation>
+        </message>
+        <message>
+            <source>example.messageText</source>
+            <translation>“see you at 9”</translation>
+        </message>
+        <message>
+            <source>example.option.text</source>
+            <translation>what they typed</translation>
+        </message>
+        <message>
+            <source>example.option.number</source>
+            <translation>42</translation>
+        </message>
+        <message>
+            <source>example.option.member</source>
+            <translation>@Shinji</translation>
+        </message>
+        <message>
+            <source>example.option.role</source>
+            <translation>@Pilots</translation>
+        </message>
+        <message>
+            <source>example.option.channel</source>
+            <translation>#general</translation>
+        </message>
+        <message>
+            <source>example.option.choice</source>
+            <translation>one of its choices</translation>
+        </message>
+        <message>
+            <source>example.option.yesno</source>
+            <translation>yes or no</translation>
+        </message>
+        <message>
+            <source>example.roleName</source>
+            <translation>Pilots</translation>
+        </message>
+        <message>
+            <source>example.channelName</source>
+            <translation>general</translation>
+        </message>
+        <message>
+            <source>menu.showValueAs</source>
+            <translation>SHOW IT AS</translation>
+        </message>
+        <message>
+            <source>format.asIs</source>
+            <translation>As it is</translation>
+        </message>
+        <message>
+            <source>format.upper</source>
+            <translation>UPPER CASE</translation>
+        </message>
+        <message>
+            <source>format.lower</source>
+            <translation>lower case</translation>
+        </message>
+        <message>
+            <source>format.thousands</source>
+            <translation>With thousands: 1,234</translation>
+        </message>
+        <message>
+            <source>format.ordinal</source>
+            <translation>As 1st, 2nd, 3rd</translation>
+        </message>
+        <message>
+            <source>format.plural</source>
+            <translation>With a word: 1 hug, 2 hugs…</translation>
+        </message>
+        <message>
+            <source>format.upperShort</source>
+            <translation>UPPER</translation>
+        </message>
+        <message>
+            <source>format.lowerShort</source>
+            <translation>lower</translation>
+        </message>
+        <message>
+            <source>format.thousandsShort</source>
+            <translation>1,234</translation>
+        </message>
+        <message>
+            <source>format.ordinalShort</source>
+            <translation>1st</translation>
+        </message>
+        <message>
+            <source>dialog.plural.title</source>
+            <translation>A word for the count</translation>
+        </message>
+        <message>
+            <source>dialog.plural.label</source>
+            <translation>The word for one and for more, with a slash between: hug/hugs</translation>
+        </message>
+        <message>
+            <source>label.oneSecond</source>
+            <translation>1 second</translation>
+        </message>
+        <message>
+            <source>label.seconds</source>
+            <translation>%1 seconds</translation>
+        </message>
+        <message>
+            <source>filter.commands</source>
+            <translation>Commands · %1</translation>
+        </message>
+        <message>
+            <source>filter.actions</source>
+            <translation>Actions · %1</translation>
+        </message>
+        <message>
+            <source>label.commandCount</source>
+            <translation>%1 of %2 commands</translation>
+        </message>
+        <message>
+            <source>label.kindCommand</source>
+            <translation>Command</translation>
+        </message>
+        <message>
+            <source>label.kindAction</source>
+            <translation>Action</translation>
+        </message>
+        <message>
+            <source>summary.whenCommand</source>
+            <translation>When someone uses /%1</translation>
+        </message>
+        <message>
+            <source>summary.whenMessageAction</source>
+            <translation>When someone picks “%1” on a message</translation>
+        </message>
+        <message>
+            <source>summary.whenMemberAction</source>
+            <translation>When someone picks “%1” on a member</translation>
+        </message>
+        <message>
+            <source>summary.replyToUser</source>
+            <translation>reply to them</translation>
+        </message>
+        <message>
+            <source>summary.replyInChannel</source>
+            <translation>answer in the channel</translation>
+        </message>
+        <message>
+            <source>summary.if</source>
+            <translation>check a condition</translation>
+        </message>
+        <message>
+            <source>kind.command</source>
+            <translation>A command</translation>
+        </message>
+        <message>
+            <source>kind.commandLine</source>
+            <translation>Someone types / and its name, fills in its options, and it answers.</translation>
+        </message>
+        <message>
+            <source>kind.action</source>
+            <translation>An action</translation>
+        </message>
+        <message>
+            <source>kind.actionLine</source>
+            <translation>An item in a message&apos;s or a member&apos;s menu.</translation>
+        </message>
+        <message>
+            <source>label.kindChipCommand</source>
+            <translation>Command</translation>
+        </message>
+        <message>
+            <source>label.kindChipAction</source>
+            <translation>Action</translation>
+        </message>
+        <message>
+            <source>template.eightBall</source>
+            <translation>Magic 8-ball</translation>
+        </message>
+        <message>
+            <source>template.eightBallLine</source>
+            <translation>/8ball answers a question with one of twenty answers.</translation>
+        </message>
+        <message>
+            <source>template.eightBallPersona</source>
+            <translation>Magic 8-ball</translation>
+        </message>
+        <message>
+            <source>template.eightBallDescription</source>
+            <translation>Ask the magic 8-ball</translation>
+        </message>
+        <message>
+            <source>template.eightBallOption</source>
+            <translation>question</translation>
+        </message>
+        <message>
+            <source>template.eightBallAnswers</source>
+            <translation>It is certain.
+It is decidedly so.
+Without a doubt.
+Yes, definitely.
+You may rely on it.
+As I see it, yes.
+Most likely.
+Outlook good.
+Yes.
+Signs point to yes.
+Reply hazy, try again.
+Ask again later.
+Better not tell you now.
+Cannot predict now.
+Concentrate and ask again.
+Don&apos;t count on it.
+My reply is no.
+My sources say no.
+Outlook not so good.
+Very doubtful.</translation>
+        </message>
+        <message>
+            <source>template.report</source>
+            <translation>Report a message</translation>
+        </message>
+        <message>
+            <source>template.reportLine</source>
+            <translation>“Report this message” in the menu tells the moderators, quoting it.</translation>
+        </message>
+        <message>
+            <source>template.reportPersona</source>
+            <translation>Reports</translation>
+        </message>
+        <message>
+            <source>template.reportLabel</source>
+            <translation>Report this message</translation>
+        </message>
+        <message>
+            <source>template.reportText</source>
+            <translation>{user.mention} reported a message by {message.author} in {message.channel}:
+&gt; {message.text}</translation>
+        </message>
+        <message>
+            <source>template.reportThanks</source>
+            <translation>Reported, thank you.</translation>
+        </message>
+        <message>
+            <source>label.aboutEightBall</source>
+            <translation>Anyone may use /8ball. It starts switched off.</translation>
+        </message>
+        <message>
+            <source>label.aboutReport</source>
+            <translation>Choose the channel your moderators read. It starts switched off.</translation>
+        </message>
+        <message>
+            <source>label.aboutScratchCommand</source>
+            <translation>Give it a name, the options it asks for, and who may use it. It starts switched off.</translation>
+        </message>
+        <message>
+            <source>label.aboutScratchAction</source>
+            <translation>Give it a label, say whether it is for messages or members, and who may use it. It starts switched off.</translation>
+        </message>
+        <message>
+            <source>messageBox.everyone.title</source>
+            <translation>Let anyone hand out roles?</translation>
+        </message>
+        <message>
+            <source>messageBox.everyone.body</source>
+            <translation>@everyone may use this, and its steps give or take roles with your permissions. Anyone on the server could then do that. Save anyway?</translation>
+        </message>
+        <message>
+            <source>error.templateFormat</source>
+            <translation>A value&apos;s format isn&apos;t one there is.</translation>
+        </message>
+        <message>
+            <source>error.commandTaken</source>
+            <translation>The server has a command of that name already.</translation>
+        </message>
+        <message>
+            <source>error.tooManyCommands</source>
+            <translation>The server has 25 commands already.</translation>
+        </message>
+        <message>
+            <source>error.invalidCommand</source>
+            <translation>A command&apos;s name is lower case letters, digits, - and _, up to 32.</translation>
+        </message>
+        <message>
+            <source>error.invalidDescription</source>
+            <translation>What the list shows is 100 characters at most.</translation>
+        </message>
+        <message>
+            <source>error.invalidOption</source>
+            <translation>An option isn&apos;t right: check its name, rule and choices.</translation>
+        </message>
+        <message>
+            <source>error.invalidLabel</source>
+            <translation>Give the action a label of up to 40 characters.</translation>
+        </message>
+        <message>
+            <source>error.invalidCondition</source>
+            <translation>A condition isn&apos;t finished: choose what it checks.</translation>
+        </message>
+        <message>
+            <source>error.tooDeep</source>
+            <translation>Ifs go three deep at most.</translation>
+        </message>
+        <message>
+            <source>error.invalidStep</source>
+            <translation>A step doesn&apos;t fit what sets it off: a member action can only reply to the person who used it.</translation>
+        </message>
+        <message>
+            <source>error.invalidDuration</source>
+            <translation>A length of time is out of range.</translation>
+        </message>
+        <message>
+            <source>error.needsConfirm</source>
+            <translation>Save again and agree that anyone may use it.</translation>
+        </message>
+        <message>
+            <source>use.cooldown</source>
+            <translation>Wait %1 seconds before using it again.</translation>
+        </message>
+        <message>
+            <source>use.optionRequired</source>
+            <translation>Fill in “%1”.</translation>
+        </message>
+        <message>
+            <source>use.invalidOption</source>
+            <translation>“%1” isn&apos;t filled in right.</translation>
+        </message>
+        <message>
+            <source>use.paused</source>
+            <translation>It&apos;s paused for now. Try again later.</translation>
+        </message>
+        <message>
+            <source>use.busy</source>
+            <translation>The server is busy. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>use.timedOut</source>
+            <translation>You&apos;re timed out.</translation>
+        </message>
+        <message>
+            <source>use.locked</source>
+            <translation>This channel is locked.</translation>
+        </message>
+        <message>
+            <source>use.messageGone</source>
+            <translation>That message is gone.</translation>
+        </message>
+        <message>
+            <source>use.memberGone</source>
+            <translation>That member is gone.</translation>
+        </message>
+        <message>
+            <source>use.notHere</source>
+            <translation>It can&apos;t be used here any more.</translation>
+        </message>
+        <message>
+            <source>messageBox.actionRefused.title</source>
+            <translation>That didn&apos;t work</translation>
+        </message>
+        <message>
+            <source>menu.reflexes</source>
+            <translation>REFLEXES</translation>
+        </message>
+        <message>
+            <source>menu.copyText</source>
+            <translation>Copy text</translation>
+        </message>
+        <message>
+            <source>menu.dismiss</source>
+            <translation>Dismiss</translation>
+        </message>
+        <message>
+            <source>label.borrowedYours</source>
+            <translation>Its steps give or take roles. Whoever uses it doesn&apos;t need that permission: the reflex acts with yours.</translation>
+        </message>
+        <message>
+            <source>label.borrowedEveryoneYours</source>
+            <translation>Its steps give or take roles, and @everyone may use it: anyone could do that with your permissions. Save asks first.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CommandPopup</name>
+        <message>
+            <source>label.commandsHere</source>
+            <translation>COMMANDS YOU CAN USE HERE</translation>
+        </message>
+        <message>
+            <source>label.commandsHint</source>
+            <translation>↑ ↓ to choose · Tab to fill in the options · Esc to close</translation>
+        </message>
+    </context>
+    <context>
+        <name>CommandForm</name>
+        <message>
+            <source>button.sendCommand</source>
+            <translation>Send</translation>
+        </message>
+        <message>
+            <source>tooltip.closeCommand</source>
+            <translation>Close (Esc)</translation>
+        </message>
+        <message>
+            <source>placeholder.pick</source>
+            <translation>Pick one</translation>
+        </message>
+        <message>
+            <source>placeholder.leaveOut</source>
+            <translation>—</translation>
+        </message>
+        <message>
+            <source>label.yes</source>
+            <translation>yes</translation>
+        </message>
+        <message>
+            <source>label.no</source>
+            <translation>no</translation>
         </message>
     </context>
 </TS>
