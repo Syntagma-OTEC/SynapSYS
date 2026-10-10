@@ -2,6 +2,7 @@
 
 #include "ReflexPersonaDialog.h"
 #include "ReflexValueEdit.h"
+#include "src/ui/PlainText.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
@@ -12,6 +13,10 @@
 
 #include <QBoxLayout>
 #include <QComboBox>
+#include <QDateEdit>
+#include <QSpinBox>
+#include <QTimeEdit>
+#include <QTimeZone>
 #include <QFrame>
 #include <QJsonDocument>
 #include <QLabel>
@@ -222,6 +227,12 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
         synapsys::ui::Overlay::open(dialog, this);
     });
     row->addWidget(persona);
+
+    versionsButton_ = new QPushButton(rx::text("button.notesAndVersions"), this);
+    versionsButton_->setObjectName(QStringLiteral("reflexSmallButton"));
+    versionsButton_->setCursor(Qt::PointingHandCursor);
+    connect(versionsButton_, &QPushButton::clicked, this, &ReflexEditor::versionsRequested);
+    row->addWidget(versionsButton_);
     page->addLayout(row);
 
     connect(name_, &QLineEdit::textEdited, this, [this] {
@@ -247,6 +258,9 @@ QWidget* ReflexEditor::buildWhen() {
     trigger_->addItem(rx::text("trigger.roleTaken"), QStringLiteral("role_taken"));
     trigger_->addItem(rx::text("trigger.command"), QStringLiteral("command"));
     trigger_->addItem(rx::text("trigger.action"), QStringLiteral("action"));
+    trigger_->addItem(rx::text("trigger.schedule"), QStringLiteral("schedule"));
+    trigger_->addItem(rx::text("trigger.message"), QStringLiteral("message"));
+    trigger_->addItem(rx::text("trigger.reaction"), QStringLiteral("reaction"));
     line->layout()->addWidget(trigger_);
 
     triggerRole_ = rx::picker(line);
@@ -269,6 +283,10 @@ QWidget* ReflexEditor::buildWhen() {
     v->addWidget(actionBox_);
     useBox_ = buildUse(card);
     v->addWidget(useBox_);
+    scheduleBox_ = buildSchedule(card);
+    v->addWidget(scheduleBox_);
+    listenBox_ = buildListen(card);
+    v->addWidget(listenBox_);
 
     // Whoever uses it acts with the saver's permissions: said where it is set up.
     warning_ = new QLabel(card);
@@ -442,6 +460,122 @@ QWidget* ReflexEditor::buildUse(QWidget* parent) {
     return box;
 }
 
+QWidget* ReflexEditor::buildSchedule(QWidget* parent) {
+    // "Every weekday at 09:30, on Mon Wed Fri, in Europe/Berlin": when, in the time zone it keeps.
+    auto* box = rx::sentence(parent);
+    auto* flow = box->layout();
+    every_ = rx::picker(box);
+    every_->addItem(rx::text("every.day"), QStringLiteral("day"));
+    every_->addItem(rx::text("every.weekdays"), QStringLiteral("weekdays"));
+    every_->addItem(rx::text("every.month"), QStringLiteral("month"));
+    every_->addItem(rx::text("every.once"), QStringLiteral("once"));
+    flow->addWidget(every_);
+
+    date_ = new QDateEdit(QDate::currentDate().addDays(1), box);
+    date_->setObjectName(QStringLiteral("reflexDate"));
+    date_->setCalendarPopup(true);
+    date_->setMinimumDate(QDate::currentDate());
+    flow->addWidget(date_);
+
+    monthDay_ = new QSpinBox(box);
+    monthDay_->setObjectName(QStringLiteral("reflexSpin"));
+    monthDay_->setRange(1, 31);
+    monthDay_->setPrefix(rx::text("label.onDay"));
+    flow->addWidget(monthDay_);
+
+    weekdays_ = new QWidget(box);
+    weekdays_->setObjectName(QStringLiteral("reflexSentence"));
+    auto* days = new QHBoxLayout(weekdays_);
+    days->setContentsMargins(0, 0, 0, 0);
+    days->setSpacing(4);
+    for (int d = 1; d <= 7; ++d) {
+        auto* b = new QPushButton(QLocale().dayName(d, QLocale::ShortFormat), weekdays_);
+        b->setObjectName(QStringLiteral("reflexDay"));
+        b->setCheckable(true);
+        b->setChecked(d <= 5);
+        b->setCursor(Qt::PointingHandCursor);
+        days->addWidget(b);
+        dayButtons_.append(b);
+        connect(b, &QPushButton::toggled, this, &ReflexEditor::edited);
+    }
+    flow->addWidget(weekdays_);
+
+    flow->addWidget(rx::word(rx::text("label.at"), box));
+    time_ = new QTimeEdit(QTime(9, 0), box);
+    time_->setObjectName(QStringLiteral("reflexTime"));
+    time_->setDisplayFormat(QStringLiteral("HH:mm"));
+    flow->addWidget(time_);
+
+    flow->addWidget(rx::word(rx::text("label.inZone"), box));
+    zone_ = rx::picker(box);
+    QList<QByteArray> zones = QTimeZone::availableTimeZoneIds();
+    std::sort(zones.begin(), zones.end());
+    for (const QByteArray& z : zones) zone_->addItem(QString::fromUtf8(z), QString::fromUtf8(z));
+    zone_->setMaxVisibleItems(16);
+    flow->addWidget(zone_);
+
+    const auto shown = [this] {
+        const QString every = every_->currentData().toString();
+        date_->setVisible(every == QLatin1String("once"));
+        monthDay_->setVisible(every == QLatin1String("month"));
+        weekdays_->setVisible(every == QLatin1String("weekdays"));
+    };
+    shown();
+    connect(every_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this, shown] {
+        shown();
+        edited();
+    });
+    connect(time_, &QTimeEdit::timeChanged, this, &ReflexEditor::edited);
+    connect(date_, &QDateEdit::dateChanged, this, &ReflexEditor::edited);
+    connect(monthDay_, qOverload<int>(&QSpinBox::valueChanged), this, &ReflexEditor::edited);
+    connect(zone_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
+    return box;
+}
+
+QWidget* ReflexEditor::buildListen(QWidget* parent) {
+    auto* box = new QWidget(parent);
+    box->setObjectName(QStringLiteral("reflexSentence"));
+    auto* v = new QVBoxLayout(box);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(8);
+
+    // Where it listens: chosen channels, or every one.
+    listenIn_ = new rx::IdPills([this] { return ctx_.chatChannels; },
+                                [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); },
+                                rx::text("tooltip.addChannel"), box);
+    listenIn_->setEmptyText(rx::text("label.everyChannel"));
+    v->addWidget(labelled(rx::text("label.where"), listenIn_, box));
+
+    // A message's words, plain: anywhere, or as words of their own. Never patterns.
+    wordsRow_ = new QWidget(box);
+    wordsRow_->setObjectName(QStringLiteral("reflexSentence"));
+    auto* words = new QHBoxLayout(wordsRow_);
+    words->setContentsMargins(0, 0, 0, 0);
+    words->setSpacing(8);
+    words_ = field(rx::kMaxWords * 102, rx::text("placeholder.words"), wordsRow_);
+    words_->setToolTip(rx::text("tooltip.words"));
+    words->addWidget(words_, 1);
+    match_ = rx::picker(wordsRow_);
+    match_->addItem(rx::text("match.contains"), QStringLiteral("contains"));
+    match_->addItem(rx::text("match.word"), QStringLiteral("word"));
+    words->addWidget(match_);
+    v->addWidget(labelled(rx::text("label.words"), wordsRow_, box));
+
+    emojiRow_ = new QWidget(box);
+    emojiRow_->setObjectName(QStringLiteral("reflexSentence"));
+    auto* emoji = new QHBoxLayout(emojiRow_);
+    emoji->setContentsMargins(0, 0, 0, 0);
+    emoji_ = field(25 * 66, rx::text("placeholder.emoji"), emojiRow_);
+    emoji->addWidget(emoji_, 1);
+    v->addWidget(labelled(rx::text("label.emoji"), emojiRow_, box));
+
+    connect(listenIn_, &rx::IdPills::changed, this, &ReflexEditor::edited);
+    connect(words_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
+    connect(match_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
+    connect(emoji_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
+    return box;
+}
+
 QWidget* ReflexEditor::buildOnlyIf() {
     auto* card = new QFrame(this);
     card->setObjectName(QStringLiteral("reflexCard"));
@@ -554,6 +688,13 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
     lines->addWidget(error_);
     row->addLayout(lines, 1);
 
+    auto* test = new QPushButton(rx::text("button.test"), footer);
+    test->setProperty("class", "secondary");
+    test->setIcon(QIcon(rx::glyph(rx::Glyph::Play, 14, muted(), devicePixelRatioF())));
+    test->setCursor(Qt::PointingHandCursor);
+    row->addWidget(test);
+    connect(test, &QPushButton::clicked, this, &ReflexEditor::testRequested);
+
     delete_ = new QPushButton(rx::text("button.deleteReflex"), footer);
     delete_->setProperty("class", "destructive");
     discard_ = new QPushButton(rx::text("button.discard"), footer);
@@ -611,6 +752,19 @@ void ReflexEditor::openReflex(const QString& id, const QJsonObject& definition, 
     loaded_ = snapshot();
 }
 
+void ReflexEditor::showDefinition(const QJsonObject& definition) {
+    // What is kept stays what Discard goes back to: this is shown as a change.
+    const QJsonObject kept = loadedDefinition_;
+    const bool keptOn = loadedEnabled_;
+    const QByteArray keptSnapshot = loaded_;
+    const QString picture = pictureToSave_;
+    load(definition, enabled_->isChecked(), pictureShown_);
+    loadedDefinition_ = kept;
+    loadedEnabled_ = keptOn;
+    loaded_ = keptSnapshot;
+    pictureToSave_ = picture;
+}
+
 void ReflexEditor::openNew(const QJsonObject& definition) {
     id_.clear();
     saver_.clear();
@@ -662,6 +816,36 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     command_->setText(trigger.value("name").toString());
     description_->setText(trigger.value("description").toString());
     label_->setText(trigger.value("label").toString());
+    // A schedule's when, in its time zone (the saver's own for a new one).
+    {
+        const QSignalBlocker a(every_), b(time_), c(monthDay_), d(date_), e(zone_);
+        choose(every_, trigger.value("every").toString(QStringLiteral("day")));
+        time_->setTime(QTime::fromString(trigger.value("time").toString(QStringLiteral("09:00")), QStringLiteral("HH:mm")));
+        monthDay_->setValue(trigger.value("day").toInt(1));
+        const QDate date = QDate::fromString(trigger.value("date").toString(), Qt::ISODate);
+        date_->setDate(date.isValid() ? date : QDate::currentDate().addDays(1));
+        choose(zone_, trigger.value("zone").toString(QString::fromUtf8(QTimeZone::systemTimeZoneId())));
+        const QJsonArray days = trigger.value("days").toArray();
+        for (int i = 0; i < dayButtons_.size(); ++i) {
+            const QSignalBlocker hold(dayButtons_[i]);
+            dayButtons_[i]->setChecked(days.isEmpty() ? i < 5 : days.contains(i + 1));
+        }
+    }
+    emit every_->currentIndexChanged(every_->currentIndex());   // which of its fields show; loading, so nothing is edited
+
+    // What a message or reaction trigger listens for.
+    {
+        QStringList words;
+        for (const QJsonValue& w : trigger.value("words").toArray()) words << w.toString();
+        words_->setText(words.join(QStringLiteral(", ")));
+        const QSignalBlocker hold(match_);
+        choose(match_, trigger.value("match").toString(QStringLiteral("contains")));
+        QStringList emoji;
+        for (const QJsonValue& e : trigger.value("emoji").toArray()) emoji << e.toString();
+        emoji_->setText(emoji.join(QLatin1Char(' ')));
+    }
+    notes_ = definition.value("notes").toString();
+
     options_->setOptions(trigger.value("options").toArray());
     ctx_.options = options_->infos();
     QVector<quint64> roles, where;
@@ -669,6 +853,7 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     for (const QJsonValue& c : trigger.value("channels").toArray()) where.append(c.toString().toULongLong());
     roles_->setIds(roles);
     where_->setIds(where);
+    listenIn_->setIds(kind == QLatin1String("message") || kind == QLatin1String("reaction") ? where : QVector<quint64>());
 
     // Only if, then the steps.
     for (const auto& [row, condition] : conditions_) {
@@ -699,16 +884,23 @@ void ReflexEditor::refreshWhen() {
     const bool used = rx::isUsed(kind);
     const bool command = kind == QLatin1String("command");
 
+    const bool schedule = kind == QLatin1String("schedule");
+    const bool listens = kind == QLatin1String("message") || kind == QLatin1String("reaction");
     triggerRole_->setVisible(kind == QLatin1String("role_given") || kind == QLatin1String("role_taken"));
-    cooldown_->setVisible(!used);
-    cooldownLength_->setVisible(!used && cooldown_->currentData().toString() != QLatin1String("none"));
+    cooldown_->setVisible(!used && !schedule);
+    cooldownLength_->setVisible(!used && !schedule && cooldown_->currentData().toString() != QLatin1String("none"));
+    scheduleBox_->setVisible(schedule);
+    listenBox_->setVisible(listens);
+    wordsRow_->parentWidget()->setVisible(kind == QLatin1String("message"));
+    emojiRow_->parentWidget()->setVisible(kind == QLatin1String("reaction"));
+    versionsButton_->setEnabled(!id_.isEmpty());
     commandBox_->setVisible(command);
     actionBox_->setVisible(used && !command);
     useBox_->setVisible(used);
     whereRow_->setVisible(command);
 
     whenLabel_->setText(command ? rx::text("label.whenCommand") : used ? rx::text("label.whenAction") : rx::text("label.when"));
-    whenHint_->setText(used ? QString() : rx::text("label.whenHint"));
+    whenHint_->setText(used ? QString() : schedule ? rx::text("label.scheduleHint") : rx::text("label.whenHint"));
 
     // What is used says more: its card over ONLY IF, not beside it.
     topCards_->setDirection(used ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
@@ -733,7 +925,7 @@ void ReflexEditor::refreshValues() {
         delete item;
     }
 
-    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options)) {
+    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options, ctx_.saved)) {
         auto* label = new QLabel(heading, valuesHolder_);
         label->setObjectName(QStringLiteral("reflexValuesGroup"));
         list->addWidget(label);
@@ -781,7 +973,7 @@ void ReflexEditor::refreshPersona() {
     // Without a name of its own it posts under the reflex's; a long one is cut short here, the dialog shows it whole.
     const QString shown = persona_.isEmpty() ? name_->text().trimmed().left(rx::kMaxPersonaLength) : persona_;
     personaName_->setText(personaName_->fontMetrics().elidedText(shown, Qt::ElideRight, personaName_->maximumWidth()));
-    personaName_->setToolTip(shown == personaName_->text() ? QString() : shown);
+    personaName_->setToolTip(shown == personaName_->text() ? QString() : synapsys::ui::plainToolTip(shown));
 }
 
 void ReflexEditor::refreshFooter() {
@@ -834,8 +1026,38 @@ QJsonObject ReflexEditor::definition() const {
         trigger["roles"] = roles;
         const int seconds = useCooldown_->currentData().toInt();
         if (seconds > 0) trigger["cooldown"] = QJsonObject{ {"per", "member"}, {"seconds", seconds} };
+    } else if (kind == QLatin1String("schedule")) {
+        const QString every = every_->currentData().toString();
+        trigger["every"] = every;
+        trigger["time"] = time_->time().toString(QStringLiteral("HH:mm"));
+        trigger["zone"] = zone_->currentData().toString();
+        if (every == QLatin1String("weekdays")) {
+            QJsonArray days;
+            for (int i = 0; i < dayButtons_.size(); ++i)
+                if (dayButtons_[i]->isChecked()) days.append(i + 1);
+            trigger["days"] = days;
+        }
+        if (every == QLatin1String("month")) trigger["day"] = monthDay_->value();
+        if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
         if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
+        if (kind == QLatin1String("message") || kind == QLatin1String("reaction")) {
+            QJsonArray in;
+            for (quint64 id : listenIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+        }
+        if (kind == QLatin1String("message")) {
+            QJsonArray words;
+            for (const QString& w : words_->text().split(QLatin1Char(','), Qt::SkipEmptyParts))
+                if (!w.trimmed().isEmpty() && words.size() < rx::kMaxWords) words.append(w.trimmed());
+            if (!words.isEmpty()) trigger["words"] = words;
+            trigger["match"] = match_->currentData().toString();
+        }
+        if (kind == QLatin1String("reaction")) {
+            QJsonArray emoji;
+            for (const QString& e : emoji_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts)) emoji.append(e);
+            if (!emoji.isEmpty()) trigger["emoji"] = emoji;
+        }
         if (cooldown_->currentData().toString() != QLatin1String("none"))
             trigger["cooldown"] = QJsonObject{ {"per", cooldown_->currentData().toString()}, {"seconds", cooldownLength_->currentData().toInt()} };
     }
@@ -846,7 +1068,17 @@ QJsonObject ReflexEditor::definition() const {
                      {"trigger", trigger}, {"steps", steps_->steps()} };
     const QJsonArray onlyIf = conditions();
     if (!onlyIf.isEmpty()) out["conditions"] = onlyIf;
+    if (!notes_.trimmed().isEmpty()) out["notes"] = notes_.trimmed();
     return out;
+}
+
+QString ReflexEditor::currentName() const {
+    return name_->text().trimmed();
+}
+
+void ReflexEditor::setNotes(const QString& notes) {
+    notes_ = notes.left(rx::kMaxNotes);
+    edited();
 }
 
 QByteArray ReflexEditor::snapshot() const {

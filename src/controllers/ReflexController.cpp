@@ -99,6 +99,65 @@ void ReflexController::dismissAnswer(quint64 channelId, const QString& localId) 
     emit privateAnswerDismissed(channelId, localId);
 }
 
+void ReflexController::test(const QString& id, const QJsonObject& definition, const QJsonObject& pretend) {
+    QJsonObject body{ {"definition", definition}, {"pretend", pretend} };
+    if (!id.isEmpty()) body["id"] = id;
+    send(MAGIC_REFLEX_TEST, body);
+}
+
+void ReflexController::requestHistory(const QString& id) {
+    send(MAGIC_REFLEX_HISTORY, id.isEmpty() ? QJsonObject() : QJsonObject{ {"id", id} });
+}
+
+void ReflexController::stopRun(const QString& id, const QString& runId) {
+    send(MAGIC_REFLEX_STOP_RUN, QJsonObject{ {"id", id}, {"runId", runId} });
+}
+
+void ReflexController::runAgain(const QString& id, const QString& runId) {
+    send(MAGIC_REFLEX_RUN_AGAIN, QJsonObject{ {"id", id}, {"runId", runId} });
+}
+
+void ReflexController::runNow(const QString& id) {
+    send(MAGIC_REFLEX_RUN_NOW, QJsonObject{ {"id", id} });
+}
+
+void ReflexController::requestVersions(const QString& id) {
+    send(MAGIC_REFLEX_VERSIONS, QJsonObject{ {"id", id} });
+}
+
+void ReflexController::requestVersion(const QString& id, int n) {
+    send(MAGIC_REFLEX_VERSION, QJsonObject{ {"id", id}, {"n", n} });
+}
+
+void ReflexController::restore(const QString& id, int n, bool confirmEveryone) {
+    QJsonObject body{ {"id", id}, {"n", n} };
+    if (confirmEveryone) body["confirmEveryone"] = true;
+    send(MAGIC_REFLEX_RESTORE, body);
+}
+
+void ReflexController::requestValues() {
+    send(MAGIC_REFLEX_VALUES, QJsonObject());
+}
+
+void ReflexController::requestValueEntries(const QString& id) {
+    send(MAGIC_REFLEX_VALUE_ENTRIES, QJsonObject{ {"id", id} });
+}
+
+void ReflexController::saveValue(const QJsonObject& value) {
+    send(MAGIC_REFLEX_VALUE_SAVE, value);
+}
+
+void ReflexController::deleteValue(const QString& id) {
+    send(MAGIC_REFLEX_VALUE_DELETE, QJsonObject{ {"id", id} });
+}
+
+void ReflexController::setValue(const QString& id, const QString& user, const QJsonObject& change) {
+    QJsonObject body = change;
+    body["id"] = id;
+    body["user"] = user;
+    send(MAGIC_REFLEX_VALUE_SET, body);
+}
+
 void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
     const bool ok = obj.value("status").toString() == QLatin1String("success");
     switch (magic) {
@@ -167,6 +226,56 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             messageActions_ = obj.value("messages").toArray();
             memberActions_ = obj.value("members").toArray();
             emit actionsChanged();
+            break;
+
+        case MAGIC_REFLEX_TEST_RESPONSE:
+            if (ok) emit testDone(obj.value("results").toArray());
+            else emit testFailed(obj.value("error").toString(), obj);
+            break;
+
+        case MAGIC_REFLEX_HISTORY_RESPONSE: {
+            // Every reflex's runs come back under id 0.
+            const QString id = obj.value("id").toString();
+            if (ok) emit historyReceived(id == QLatin1String("0") ? QString() : id, obj.value("runs").toArray());
+            break;
+        }
+
+        case MAGIC_REFLEX_STOP_RUN_RESPONSE:
+            emit runAnswered(QStringLiteral("stop"), ok ? QString() : obj.value("error").toString());
+            break;
+        case MAGIC_REFLEX_RUN_AGAIN_RESPONSE:
+            emit runAnswered(QStringLiteral("again"), ok ? QString() : obj.value("error").toString());
+            break;
+        case MAGIC_REFLEX_RUN_NOW_RESPONSE:
+            emit runAnswered(QStringLiteral("now"), ok ? QString() : obj.value("error").toString());
+            break;
+
+        case MAGIC_REFLEX_VERSIONS_RESPONSE:
+            if (ok) emit versionsReceived(obj.value("id").toString(), obj.value("versions").toArray());
+            break;
+        case MAGIC_REFLEX_VERSION_RESPONSE:
+            if (ok) emit versionReceived(obj.value("id").toString(), obj.value("n").toInt(), obj.value("definition").toObject(),
+                                         obj.value("enabled").toBool());
+            break;
+        case MAGIC_REFLEX_RESTORE_RESPONSE:
+            if (ok) emit restored(obj.value("id").toString());
+            else emit restoreFailed(obj.value("error").toString(), obj);
+            break;
+
+        case MAGIC_REFLEX_VALUES_RESPONSE:
+            if (ok) emit valuesReceived(obj.value("values").toArray(), obj.value("limit").toInt(20));
+            break;
+        case MAGIC_REFLEX_VALUE_ENTRIES_RESPONSE:
+            if (ok) emit valueEntriesReceived(obj.value("id").toString(), obj.value("entries").toArray());
+            break;
+        case MAGIC_REFLEX_VALUE_SAVE_RESPONSE:
+            emit valueAnswered(QStringLiteral("save"), ok ? QString() : obj.value("error").toString(), obj);
+            break;
+        case MAGIC_REFLEX_VALUE_DELETE_RESPONSE:
+            emit valueAnswered(QStringLiteral("delete"), ok ? QString() : obj.value("error").toString(), obj);
+            break;
+        case MAGIC_REFLEX_VALUE_SET_RESPONSE:
+            emit valueAnswered(QStringLiteral("set"), ok ? QString() : obj.value("error").toString(), obj);
             break;
 
         case MAGIC_REFLEX_EPHEMERAL: {

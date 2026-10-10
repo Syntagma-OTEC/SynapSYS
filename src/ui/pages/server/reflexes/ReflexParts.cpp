@@ -117,14 +117,18 @@ namespace synapsys::ui::reflexes {
         const QSignalBlocker hold(combo);
         combo->clear();
 
-        // A command's member is whoever used it: offered once, as them.
-        if (ctx.trigger != QLatin1String("command")) {
+        // A command's member is whoever used it, as a message's and a reaction's is: offered once, as them.
+        if (ctx.trigger != QLatin1String("command") && ctx.trigger != QLatin1String("message") && ctx.trigger != QLatin1String("reaction")
+            && hasMember(ctx.trigger)) {
             const char* member = ctx.trigger == QLatin1String("message_action") ? "subject.author"
                                : ctx.trigger == QLatin1String("member_action")  ? "subject.picked"
                                                                                 : "subject.member";
             combo->addItem(text(member), QStringLiteral("member"));
         }
-        if (isUsed(ctx.trigger)) combo->addItem(text("subject.user"), QStringLiteral("user"));
+        if (ctx.trigger == QLatin1String("schedule")) return;   // a schedule is about nobody
+        if (hasUser(ctx.trigger)) combo->addItem(text(ctx.trigger == QLatin1String("message") ? "subject.author"
+                                                      : ctx.trigger == QLatin1String("reaction") ? "subject.reactor" : "subject.user"),
+                                                 QStringLiteral("user"));
         if (ctx.trigger == QLatin1String("command"))
             for (const OptionInfo& o : ctx.options)
                 if (o.type == QLatin1String("member") && !o.name.isEmpty())
@@ -228,8 +232,7 @@ namespace synapsys::ui::reflexes {
         about_ = picker(line_);
         fillSubjects(about_, *ctx_, condition.value("subject").toString(QStringLiteral("member")));
         about_->addItem(text("condition.aValue"), QStringLiteral("value"));
-        if (ctx_->trigger == QLatin1String("command") || ctx_->trigger == QLatin1String("message_action"))
-            about_->addItem(text("condition.theChannel"), QStringLiteral("channel"));
+        if (hasPlace(ctx_->trigger)) about_->addItem(text("condition.theChannel"), QStringLiteral("channel"));
         if (kind == QLatin1String("compare")) choose(about_, QStringLiteral("value"));
         if (kind == QLatin1String("in_channel")) choose(about_, QStringLiteral("channel"));
         flow->addWidget(about_);
@@ -237,7 +240,7 @@ namespace synapsys::ui::reflexes {
         const QString about = about_->currentData().toString();
         if (about == QLatin1String("value")) {
             value_ = picker(line_);
-            for (const auto& group : valueGroups(ctx_->trigger, ctx_->options))
+            for (const auto& group : valueGroups(ctx_->trigger, ctx_->options, ctx_->saved))
                 for (const ValueInfo& info : group.second)
                     if (info.key != QLatin1String("channel:")) value_->addItem(info.label, info.key);
             choose(value_, condition.value("value").toString());
@@ -259,7 +262,7 @@ namespace synapsys::ui::reflexes {
             connect(operand_, &QLineEdit::textEdited, this, &ConditionRow::changed);
         } else if (about == QLatin1String("channel")) {
             flow->addWidget(word(text("condition.isOneOf"), line_));
-            const auto channels = ctx_->trigger == QLatin1String("command") ? ctx_->chatChannels : ctx_->postChannels;
+            const auto channels = ctx_->trigger == QLatin1String("message_action") ? ctx_->postChannels : ctx_->chatChannels;
             const Names names = ctx_->names;
             channels_ = new IdPills([channels] { return channels; },
                                     [names](quint64 id) { return names.channel ? names.channel(id) : QString(); },
@@ -715,6 +718,87 @@ namespace synapsys::ui::reflexes {
             middle->addWidget(head);
             connect(condition_, &ConditionRow::changed, this, changed);
             buildBranches(step, middle);
+        } else if (kind_ == QLatin1String("wait")) {
+            // As long as the step says, or as a number option of the command says, in minutes, hours or days.
+            flow->addWidget(glyphLabel(Glyph::Clock, line));
+            flow->addWidget(word(text("step.wait"), line));
+            waitFrom_ = picker(line);
+            waitFrom_->addItem(text("wait.for"), QString());
+            for (const OptionInfo& o : ctx_->options)
+                if (o.type == QLatin1String("number") && !o.name.isEmpty())
+                    waitFrom_->addItem(text("wait.asOption").arg(o.name), o.name);
+            choose(waitFrom_, step.value("option").toString());
+            flow->addWidget(waitFrom_);
+            const int seconds = step.value("seconds").toInt(86400);
+            const int unit = step.contains("option")
+                ? (step.value("unit").toString() == QLatin1String("days") ? 86400 : step.value("unit").toString() == QLatin1String("hours") ? 3600 : 60)
+                : seconds % 86400 == 0 ? 86400 : seconds % 3600 == 0 ? 3600 : 60;
+            amount_ = new QLineEdit(QString::number(std::max(1, seconds / unit)), line);
+            amount_->setObjectName(QStringLiteral("reflexField"));
+            amount_->setFixedWidth(56);
+            amount_->setValidator(new QIntValidator(1, 43200, amount_));
+            amount_->setAccessibleName(text("step.wait"));
+            flow->addWidget(amount_);
+            unit_ = picker(line);
+            unit_->addItem(text("unit.minutes"), 60);
+            unit_->addItem(text("unit.hours"), 3600);
+            unit_->addItem(text("unit.days"), 86400);
+            choose(unit_, unit);
+            flow->addWidget(unit_);
+            const auto shown = [this] { amount_->setVisible(waitFrom_->currentData().toString().isEmpty()); };
+            shown();
+            connect(waitFrom_, qOverload<int>(&QComboBox::currentIndexChanged), this, shown);
+            connect(amount_, &QLineEdit::textEdited, this, changed);
+            middle->addWidget(line);
+        } else if (kind_ == QLatin1String("change_value") || kind_ == QLatin1String("add_line")) {
+            const bool change = kind_ == QLatin1String("change_value");
+            flow->addWidget(glyphLabel(Glyph::Database, line));
+            line_ = line;
+            value_ = picker(line);
+            for (const SavedValueInfo& v : ctx_->saved)
+                if (v.number == change) value_->addItem(v.key, v.key);
+            choose(value_, step.value("value").toString());
+            target_ = picker(line);
+            fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
+
+            if (change) {
+                op_ = picker(line);
+                op_->addItem(text("op.add"), QStringLiteral("add"));
+                op_->addItem(text("op.set"), QStringLiteral("set"));
+                choose(op_, step.value("op").toString(QStringLiteral("add")));
+                amount_ = new QLineEdit(QString::number(static_cast<qint64>(step.value("amount").toDouble(1))), line);
+                amount_->setObjectName(QStringLiteral("reflexField"));
+                amount_->setFixedWidth(80);
+                amount_->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("-?[0-9]{0,10}")), amount_));
+                amount_->setAccessibleName(text("op.add"));
+                connect(op_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { arrangeValueStep(); });
+                connect(amount_, &QLineEdit::textEdited, this, changed);
+            }
+            connect(value_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { arrangeValueStep(); });
+            arrangeValueStep();
+            middle->addWidget(line);
+
+            if (!change) {
+                lineText_ = new ReflexValueEdit(this);
+                lineText_->setNames(ctx_->names);
+                lineText_->setTemplate(step.value("text").toString());
+                lineText_->setAccessibleName(text("label.line"));
+                middle->addWidget(lineText_);
+                connect(lineText_, &QTextEdit::textChanged, this, changed);
+                connect(lineText_, &ReflexValueEdit::focused, this, [this] { if (ctx_->textFocused) ctx_->textFocused(lineText_); });
+            }
+        } else if (kind_ == QLatin1String("timeout")) {
+            flow->addWidget(glyphLabel(Glyph::Mute, line));
+            flow->addWidget(word(text("step.timeout"), line));
+            target_ = picker(line);
+            fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
+            flow->addWidget(target_);
+            flow->addWidget(word(text("step.for"), line));
+            duration_ = picker(line);
+            for (int seconds : { 60, 300, 600, 3600, 86400, 7 * 86400, 28 * 86400 }) duration_->addItem(lengthText(seconds), seconds);
+            choose(duration_, step.value("seconds").toInt(3600));
+            flow->addWidget(duration_);
+            middle->addWidget(line);
         } else {
             const bool give = kind_ == QLatin1String("give_role");
             flow->addWidget(glyphLabel(Glyph::Role, line));
@@ -753,8 +837,59 @@ namespace synapsys::ui::reflexes {
         more->setMenu(menu);
         row->addWidget(more, 0, Qt::AlignTop);
 
-        for (QComboBox* c : { channel_, to_, role_, target_, duration_ })
+        for (QComboBox* c : { channel_, to_, role_, target_, duration_, waitFrom_, unit_, op_, value_ })
             if (c) connect(c, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+    }
+
+    void StepCard::arrangeValueStep() {
+        if (!line_ || !value_) return;
+        QLayout* flow = line_->layout();
+
+        // Taken out, words dropped, then put back in the order the op reads.
+        QWidget* glyphWidget = flow->itemAt(0) ? flow->itemAt(0)->widget() : nullptr;
+        while (QLayoutItem* item = flow->takeAt(0)) {
+            QWidget* w = item->widget();
+            if (w && w->objectName() == QLatin1String("reflexWord")) {
+                w->hide();
+                w->deleteLater();
+            }
+            delete item;
+        }
+
+        // A value for the server is nobody's: no "of whom".
+        bool perMember = true;
+        for (const SavedValueInfo& v : ctx_->saved)
+            if (v.key == value_->currentData().toString()) perMember = v.perMember;
+        target_->setVisible(perMember && target_->count() > 0);
+
+        const auto put = [&](QWidget* w) {
+            flow->addWidget(w);
+            w->setVisible(w != target_ || (perMember && target_->count() > 0));
+        };
+        const auto say = [&](const char* key) { flow->addWidget(word(text(key), line_)); };
+        if (glyphWidget) flow->addWidget(glyphWidget);
+
+        if (!op_) {
+            say("step.addLine");
+            put(value_);
+            if (perMember) say("step.of");
+            put(target_);
+            return;
+        }
+        put(op_);
+        if (op_->currentData().toString() == QLatin1String("add")) {
+            put(amount_);
+            say("step.to");
+            put(value_);
+            if (perMember) say("step.of");
+            put(target_);
+        } else {
+            put(value_);
+            if (perMember) say("step.of");
+            put(target_);
+            say("step.to");
+            put(amount_);
+        }
     }
 
     void StepCard::buildBranches(const QJsonObject& step, QVBoxLayout* middle) {
@@ -816,6 +951,30 @@ namespace synapsys::ui::reflexes {
         } else if (kind_ == QLatin1String("reply")) {
             o["to"] = to_->currentData().toString();
             words_->write(o);
+        } else if (kind_ == QLatin1String("wait")) {
+            const QString option = waitFrom_->currentData().toString();
+            const int unit = unit_->currentData().toInt();
+            if (!option.isEmpty()) {
+                o["option"] = option;
+                o["unit"] = unit == 86400 ? QStringLiteral("days") : unit == 3600 ? QStringLiteral("hours") : QStringLiteral("minutes");
+            } else {
+                o["seconds"] = std::clamp(amount_->text().toInt() * unit, 60, kMaxWaitSeconds);
+            }
+        } else if (kind_ == QLatin1String("change_value") || kind_ == QLatin1String("add_line")) {
+            o["value"] = value_->currentData().toString();
+            bool perMember = true;
+            for (const SavedValueInfo& v : ctx_->saved)
+                if (v.key == o["value"].toString()) perMember = v.perMember;
+            if (perMember) o["target"] = target_->currentData().toString();
+            if (op_) {
+                o["op"] = op_->currentData().toString();
+                o["amount"] = static_cast<double>(amount_->text().toLongLong());
+            } else {
+                o["text"] = lineText_->templateText();
+            }
+        } else if (kind_ == QLatin1String("timeout")) {
+            o["target"] = target_->currentData().toString();
+            o["seconds"] = duration_->currentData().toInt();
         } else if (kind_ == QLatin1String("if")) {
             o["condition"] = condition_->condition();
             o["then"] = then_->steps();
@@ -836,12 +995,13 @@ namespace synapsys::ui::reflexes {
     }
 
     bool StepCard::handsOutRoles() const {
-        if (kind_ == QLatin1String("give_role") || kind_ == QLatin1String("take_role")) return true;
+        if (kind_ == QLatin1String("give_role") || kind_ == QLatin1String("take_role") || kind_ == QLatin1String("timeout")) return true;
         return (then_ && then_->handsOutRoles()) || (otherwise_ && otherwise_->handsOutRoles());
     }
 
     ReflexValueEdit* StepCard::firstBox() const {
         if (words_) return words_->firstBox();
+        if (lineText_) return lineText_;
         if (ReflexValueEdit* box = then_ ? then_->firstBox() : nullptr) return box;
         return otherwise_ ? otherwise_->firstBox() : nullptr;
     }
@@ -910,16 +1070,32 @@ namespace synapsys::ui::reflexes {
             a->setEnabled(room);
         };
         add("menu.stepPost", "post");
-        if (isUsed(ctx_->trigger)) add("menu.stepReply", "reply");
-        add("menu.stepGiveRole", "give_role");
-        add("menu.stepTakeRole", "take_role");
+        if (hasUser(ctx_->trigger)) add("menu.stepReply", "reply");
+        if (hasMember(ctx_->trigger)) {
+            add("menu.stepGiveRole", "give_role");
+            add("menu.stepTakeRole", "take_role");
+            add("menu.stepTimeout", "timeout");
+        }
         if (depth_ < kMaxDepth) add("menu.stepIf", "if");
+        add("menu.stepWait", "wait");
+
+        // A value step for each kind there is a saved value of; those for a member only where there is one.
+        bool numbers = false, lists = false;
+        for (const SavedValueInfo& v : ctx_->saved) {
+            if (v.perMember && !hasMember(ctx_->trigger)) continue;
+            (v.number ? numbers : lists) = true;
+        }
+        if (numbers) add("menu.stepChangeValue", "change_value");
+        if (lists) add("menu.stepAddLine", "add_line");
     }
 
     void StepList::addStep(const QString& kind) {
         if (ctx_->stepCount && ctx_->stepCount() >= kMaxSteps) return;
         QJsonObject step{ {"kind", kind} };
         if (kind == QLatin1String("post") || kind == QLatin1String("reply")) step["pings"] = QStringLiteral("member");
+        if (kind == QLatin1String("wait")) step["seconds"] = 3600;
+        if (kind == QLatin1String("timeout")) step["seconds"] = 3600;
+        if (kind == QLatin1String("change_value")) step["amount"] = 1;
         addCard(step);
         renumber();
         if (ctx_->changed) ctx_->changed();

@@ -33,6 +33,9 @@
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/RolesSection.h"
+
+#include <algorithm>
+
 #include <QCheckBox>
 #include <QClipboard>
 #include <QCursor>
@@ -503,6 +506,24 @@ void UiController::openServerSettings() {
         using synapsys::controller::ReflexController;
         ReflexesSection* reflexes = page->reflexes();
         reflexes->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
+        reflexes->setController(reflexController_);
+
+        // Members to test as and to look up in saved values: everyone in the roster but the banned, by name.
+        reflexes->setMemberList([this] {
+            QVector<QPair<QString, QString>> out;
+            for (int g = 0; g < usersTreeModel->rowCount(); ++g) {
+                const QStandardItem* group = usersTreeModel->item(g);
+                for (int r = 0; group && r < group->rowCount(); ++r) {
+                    const QStandardItem* user = group->child(r);
+                    const auto status = static_cast<UsersTreeModel::UserStatus>(user->data(UsersTreeModel::StatusRole).toInt());
+                    if (status == UsersTreeModel::UserStatus::Banned) continue;
+                    out.append({ user->data(UsersTreeModel::ShownNameRole).toString(),
+                                 QString::number(user->data(UsersTreeModel::UserIdRole).toULongLong()) });
+                }
+            }
+            std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
+            return out;
+        });
         connect(reflexes, &ReflexesSection::requestList, reflexController_, &ReflexController::requestList);
         connect(reflexes, &ReflexesSection::requestReflex, reflexController_, &ReflexController::requestReflex);
         connect(reflexes, &ReflexesSection::requestSave, reflexController_, &ReflexController::save);

@@ -3591,6 +3591,224 @@ QLabel#reflexWarning {
     font-size: 12px;
 }
 
+/* The pages beside the list and the editor: tabs, test and history, notes and versions, saved values. */
+QWidget#reflexSubPage,
+QFrame#reflexHistoryRow,
+QPushButton#reflexHistoryHead,
+QFrame#reflexTestRow,
+QFrame#reflexChange,
+QLabel#reflexPageTitle,
+QLabel#reflexTestPlace,
+QLabel#reflexTestMark,
+QLabel#reflexTestSummary,
+QLabel#reflexThen,
+QLabel#reflexNow,
+QLabel#reflexRowNotes,
+QPushButton#reflexVersionRow QLabel,
+QPushButton#reflexValueCard QLabel,
+QPushButton#reflexHistoryHead QLabel,
+QDialog#newValueDialog QLabel {
+    background: transparent;
+}
+
+QPushButton#reflexTab {
+    background: transparent;
+    color: @text-muted@;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0px;
+    min-height: 32px;
+    padding: 0px 2px;
+    font-size: 14px;
+}
+
+QPushButton#reflexTab:hover {
+    color: @text-primary@;
+}
+
+QPushButton#reflexTab:checked {
+    color: @text-bright@;
+    border-bottom-color: @accent@;
+    font-weight: 600;
+}
+
+QLabel#reflexPageTitle {
+    color: @text-bright@;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+QLabel#reflexRowNotes {
+    color: @text-faint@;
+    font-size: 12px;
+    font-style: italic;
+}
+
+/* A run in the history: open, it says more; failed, in red. */
+QFrame#reflexHistoryRow {
+    border: 1px solid @border-subtle@;
+    border-radius: 8px;
+}
+
+QFrame#reflexHistoryRow[open="true"] {
+    background-color: @bg-panel@;
+    border-color: @border@;
+}
+
+QFrame#reflexHistoryRow[open="true"][tone="failed"] {
+    border-color: @danger@;
+}
+
+QPushButton#reflexHistoryHead {
+    border: none;
+    padding: 0px;
+    min-height: 22px;
+    text-align: left;
+}
+
+QLabel#reflexChip[tone="done"] {
+    color: @status-online@;
+    border-color: @status-online@;
+}
+
+QLabel#reflexChip[tone="waiting"] {
+    color: @text-primary@;
+}
+
+QLabel#reflexChip[tone="failed"] {
+    color: @danger@;
+    border-color: @danger@;
+}
+
+QLabel#reflexChip[tone="skipped"],
+QLabel#reflexChip[tone="stopped"] {
+    color: @text-faint@;
+}
+
+/* A test: a line per part, a mark for how it would go, a message as it would read. */
+QFrame#reflexTestRow {
+    background-color: @bg-panel@;
+    border: 1px solid @border-subtle@;
+    border-radius: 8px;
+    padding: 6px 8px;
+}
+
+QLabel#reflexTestMark {
+    background-color: @hover-surface@;
+    border-radius: 11px;
+}
+
+QLabel#reflexTestPlace {
+    color: @text-faint@;
+    font-size: 13px;
+}
+
+QLabel#reflexPreview {
+    background-color: @bg-elevated@;
+    color: @text-primary@;
+    border: 1px dashed @border-hover@;
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 13px;
+}
+
+QLabel#reflexTestSummary {
+    color: @status-online@;
+    font-size: 12px;
+}
+
+QLabel#reflexTestSummary[over="true"] {
+    color: @danger@;
+}
+
+/* Versions and saved values: picked, in red as the wireframes have it. */
+QPushButton#reflexVersionRow,
+QPushButton#reflexValueCard {
+    background-color: transparent;
+    border: 1px solid @border-subtle@;
+    border-radius: 8px;
+    padding: 0px;
+    text-align: left;
+}
+
+QPushButton#reflexValueCard {
+    background-color: @bg-elevated@;
+    border-color: @border@;
+    border-radius: 10px;
+}
+
+QPushButton#reflexVersionRow:hover,
+QPushButton#reflexValueCard:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#reflexVersionRow:checked,
+QPushButton#reflexValueCard:checked {
+    border: 2px solid @accent@;
+}
+
+QPlainTextEdit#reflexNotes {
+    background-color: @bg-panel@;
+    color: @text-bright@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 13px;
+}
+
+QFrame#reflexChange {
+    background-color: @bg-panel@;
+    border: 1px solid @border-subtle@;
+    border-radius: 8px;
+}
+
+QLabel#reflexThen {
+    color: @status-idle@;
+    font-size: 12px;
+}
+
+QLabel#reflexNow {
+    color: @status-online@;
+    font-size: 12px;
+}
+
+/* The schedule: days as toggles, the time, the date, the day of the month. */
+QPushButton#reflexDay {
+    background-color: @bg-panel@;
+    color: @text-muted@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    min-height: 26px;
+    min-width: 34px;
+    padding: 0px 6px;
+    font-size: 12px;
+}
+
+QPushButton#reflexDay:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#reflexDay:checked {
+    background-color: @accent@;
+    border-color: @accent@;
+    color: @selected-text@;
+}
+
+QTimeEdit#reflexTime,
+QDateEdit#reflexDate,
+QSpinBox#reflexSpin {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    min-height: 26px;
+    padding: 0px 6px;
+}
+
+QLineEdit#reflexSearch {
+    min-height: 28px;
+}
+
 /* The "/" list over the composer. */
 QFrame#commandPopup {
     background-color: @bg-elevated@;

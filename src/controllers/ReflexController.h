@@ -83,6 +83,32 @@ namespace synapsys::controller {
         /** @brief Dismisses one. */
         void dismissAnswer(quint64 channelId, const QString& localId);
 
+        // --- Test runs, history, schedules, versions and saved values: for managers ---
+
+        /** @brief Runs a definition dry; testDone() or testFailed() answers. */
+        void test(const QString& id, const QJsonObject& definition, const QJsonObject& pretend);
+
+        /** @brief Asks for a reflex's last runs, or every reflex's with an empty id; historyReceived() answers. */
+        void requestHistory(const QString& id);
+
+        void stopRun(const QString& id, const QString& runId);
+        void runAgain(const QString& id, const QString& runId);
+        void runNow(const QString& id);
+
+        void requestVersions(const QString& id);
+        void requestVersion(const QString& id, int n);
+        void restore(const QString& id, int n, bool confirmEveryone);
+
+        void requestValues();
+        void requestValueEntries(const QString& id);
+
+        /** @brief Makes a saved value (no id) or changes its range. */
+        void saveValue(const QJsonObject& value);
+        void deleteValue(const QString& id);
+
+        /** @brief Changes an entry by hand: {number} | {removeLine} | {reset: true}. */
+        void setValue(const QString& id, const QString& user, const QJsonObject& change);
+
     signals:
         /** @brief Every reflex as the server has them now: its answer to a request, or because one changed. */
         void listReceived(const QJsonArray& reflexes, bool pausedAll, int limit);
@@ -120,6 +146,23 @@ namespace synapsys::controller {
 
         /** @brief One was dismissed. */
         void privateAnswerDismissed(quint64 channelId, const QString& localId);
+
+        void testDone(const QJsonArray& results);
+        void testFailed(const QString& error, const QJsonObject& details);
+        void historyReceived(const QString& id, const QJsonArray& runs);
+        void versionsReceived(const QString& id, const QJsonArray& versions);
+        void versionReceived(const QString& id, int n, const QJsonObject& definition, bool enabled);
+        void restored(const QString& id);
+        void restoreFailed(const QString& error, const QJsonObject& details);
+
+        /** @brief Stop, run again or run now was answered: @p error empty when it was taken. */
+        void runAnswered(const QString& what, const QString& error);
+
+        void valuesReceived(const QJsonArray& values, int limit);
+        void valueEntriesReceived(const QString& id, const QJsonArray& entries);
+
+        /** @brief A saved value was made, changed, deleted or set by hand: @p error empty when it was. */
+        void valueAnswered(const QString& what, const QString& error, const QJsonObject& details);
 
     private:
         void handleFrame(quint32 magic, const QJsonObject& obj);

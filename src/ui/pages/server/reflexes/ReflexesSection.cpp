@@ -1,6 +1,8 @@
 #include "ReflexesSection.h"
 
 #include "NewReflexDialog.h"
+#include "src/controllers/ReflexController.h"
+#include "src/utils/DateTimeFormat.h"
 #include "ReflexEditor.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
@@ -9,14 +11,17 @@
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/pages/Overlay.h"
 
+#include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QStyle>
@@ -97,8 +102,36 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     pages_->setObjectName(QStringLiteral("reflexPages"));
     v->addWidget(pages_);
 
+    // The tabs over what they show: the reflexes, the saved values, every reflex's history.
+    browse_ = new QWidget(pages_);
+    browse_->setObjectName(QStringLiteral("reflexListPage"));
+    auto* bv = new QVBoxLayout(browse_);
+    bv->setContentsMargins(0, 0, 0, 0);
+    bv->setSpacing(10);
+    auto* tabRow = new QHBoxLayout;
+    tabRow->setSpacing(18);
+    for (int i = 0; i < 3; ++i) {
+        auto* b = new QPushButton(browse_);
+        b->setObjectName(QStringLiteral("reflexTab"));
+        b->setCheckable(true);
+        b->setAutoExclusive(true);
+        b->setCursor(Qt::PointingHandCursor);
+        connect(b, &QPushButton::clicked, this, [this, i] { showTab(i); });
+        tabRow->addWidget(b);
+        tabButtons_.append(b);
+    }
+    tabButtons_[0]->setChecked(true);
+    tabButtons_[2]->setText(rx::text("tab.history"));
+    tabRow->addStretch(1);
+    bv->addLayout(tabRow);
+    tabs_ = new QStackedWidget(browse_);
+    tabs_->setObjectName(QStringLiteral("reflexPages"));
+    bv->addWidget(tabs_, 1);
+    pages_->addWidget(browse_);
+
     listPage_ = buildList();
-    pages_->addWidget(listPage_);
+    listPage_->setParent(tabs_);
+    tabs_->addWidget(listPage_);
 
     editor_ = new ReflexEditor(session_, pages_);
     pages_->addWidget(editor_);
@@ -108,12 +141,110 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     connect(editor_, &ReflexEditor::deleteRequested, this, &ReflexesSection::requestRemove);
 }
 
+void ReflexesSection::setController(synapsys::controller::ReflexController* controller) {
+    if (controller_ || !controller) return;
+    controller_ = controller;
+    using synapsys::controller::ReflexController;
+
+    valuesPage_ = new rx::ValuesPage(controller, tabs_);
+    tabs_->addWidget(valuesPage_);
+    connect(valuesPage_, &rx::ValuesPage::valuesChanged, this, [this] {
+        editor_->setSavedValues(valuesPage_->infos());
+        tabButtons_[1]->setText(rx::text("tab.values").arg(valuesPage_->infos().size()));
+    });
+    connect(controller, &ReflexController::valuesReceived, this, [this](const QJsonArray& values) {
+        tabButtons_[1]->setText(rx::text("tab.values").arg(values.size()));
+        editor_->setSavedValues(valuesPage_->infos());
+    });
+
+    // Every reflex's last runs, each named.
+    auto* history = new QWidget(tabs_);
+    history->setObjectName(QStringLiteral("reflexSubPage"));
+    auto* hv = new QVBoxLayout(history);
+    hv->setContentsMargins(0, 0, 0, 0);
+    auto* intro = new QLabel(rx::text("label.allHistoryIntro"), history);
+    intro->setObjectName(QStringLiteral("memberNote"));
+    intro->setWordWrap(true);
+    hv->addWidget(intro);
+    allHistory_ = new rx::HistoryList(history);
+    allHistory_->setReflexNames([this](const QString& id) {
+        for (const QJsonValue& v : reflexes_)
+            if (v.toObject().value("id").toString() == id) return v.toObject().value("name").toString();
+        return rx::text("label.deletedReflex");
+    });
+    auto* scroll = new QScrollArea(history);
+    scroll->setObjectName(QStringLiteral("reflexScroll"));
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(allHistory_);
+    hv->addWidget(scroll, 1);
+    tabs_->addWidget(history);
+    connect(controller, &ReflexController::historyReceived, this, [this](const QString& id, const QJsonArray& runs) {
+        if (id.isEmpty()) allHistory_->setRuns(runs);
+    });
+    connect(allHistory_, &rx::HistoryList::stopRequested, controller, &ReflexController::stopRun);
+    connect(allHistory_, &rx::HistoryList::againRequested, controller, &ReflexController::runAgain);
+    connect(controller, &ReflexController::runAnswered, this, [this](const QString&, const QString& error) {
+        if (!error.isEmpty()) {
+            error_->setText(rx::saveErrorText(error, {}, names()));
+            error_->show();
+        }
+        if (tabs_->currentIndex() == 2 && controller_) controller_->requestHistory(QString());
+    });
+
+    // Beside the editor: its test and history, its notes and versions.
+    testPage_ = new rx::TestPage(controller, pages_);
+    pages_->addWidget(testPage_);
+    versionsPage_ = new rx::VersionsPage(controller, pages_);
+    pages_->addWidget(versionsPage_);
+    connect(testPage_, &rx::TestPage::backRequested, this, [this] { pages_->setCurrentWidget(editor_); });
+    connect(versionsPage_, &rx::VersionsPage::backRequested, this, [this] { pages_->setCurrentWidget(editor_); });
+    connect(versionsPage_, &rx::VersionsPage::notesChanged, editor_, &ReflexEditor::setNotes);
+    connect(versionsPage_, &rx::VersionsPage::openVersion, this, [this](const QJsonObject& definition) {
+        editor_->showDefinition(definition);
+        pages_->setCurrentWidget(editor_);
+    });
+    connect(versionsPage_, &rx::VersionsPage::restored, this, [this] { openReflex(editor_->reflexId()); });
+    connect(editor_, &ReflexEditor::testRequested, this, [this] {
+        testPage_->open(editor_->reflexId(), editor_->currentName(), editor_->currentDefinition(), names(), members_);
+        pages_->setCurrentWidget(testPage_);
+    });
+    connect(editor_, &ReflexEditor::versionsRequested, this, [this] {
+        versionsPage_->open(editor_->reflexId(), editor_->currentName(), editor_->notes(), editor_->currentDefinition(), names());
+        pages_->setCurrentWidget(versionsPage_);
+    });
+}
+
+void ReflexesSection::showTab(int tab) {
+    if (tab < 0 || tab >= tabButtons_.size()) return;
+    tabButtons_[tab]->setChecked(true);
+    if (tab == 1 && !valuesPage_) return;
+    if (tab == 2 && !allHistory_) return;
+    tabs_->setCurrentIndex(tab);
+    if (tab == 1) {
+        valuesPage_->setNames(names());
+        valuesPage_->setMembers(members_);
+        valuesPage_->refresh();
+    }
+    if (tab == 2) {
+        allHistory_->setNames(names());
+        if (controller_) controller_->requestHistory(QString());
+    }
+}
+
+void ReflexesSection::prepareEditor() {
+    editor_->setChannels(textChannels(), textChannels(true));
+    editor_->setNames(names());
+    if (valuesPage_) editor_->setSavedValues(valuesPage_->infos());
+}
+
 void ReflexesSection::setMemberNames(std::function<QString(quint64)> nameOf) {
     memberName_ = std::move(nameOf);
 }
 
 bool ReflexesSection::hasUnsavedChanges() const {
-    return pages_->currentWidget() == editor_ && editor_->dirty();
+    // The editor stays open behind its test and versions pages: what it holds is unsaved there too.
+    return pages_->currentWidget() != browse_ && editor_->dirty();
 }
 
 QWidget* ReflexesSection::buildList() {
@@ -143,8 +274,24 @@ QWidget* ReflexesSection::buildList() {
     connect(create, &QPushButton::clicked, this, [this] {
         auto* dialog = new NewReflexDialog;
         connect(dialog, &QDialog::accepted, this, [this, dialog] {
-            editor_->setChannels(textChannels(), textChannels(true));
-            editor_->setNames(names());
+            // A template's saved values are made first, so its steps can name them.
+            if (controller_)
+                for (const QJsonValue& v : dialog->neededValues()) {
+                    bool there = false;
+                    for (const rx::SavedValueInfo& known : valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>())
+                        there |= known.key == v.toObject().value("key").toString();
+                    if (!there) controller_->saveValue(v.toObject());
+                }
+            prepareEditor();
+            QVector<rx::SavedValueInfo> values = valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>();
+            for (const QJsonValue& v : dialog->neededValues()) {
+                const QJsonObject o = v.toObject();
+                bool there = false;
+                for (const rx::SavedValueInfo& known : values) there |= known.key == o.value("key").toString();
+                if (!there) values.append({ QString(), o.value("key").toString(), o.value("kind").toString() == QLatin1String("number"),
+                                            o.value("scope").toString() == QLatin1String("member") });
+            }
+            editor_->setSavedValues(values);
             editor_->openNew(dialog->chosen());
             pages_->setCurrentWidget(editor_);
         });
@@ -174,7 +321,7 @@ QWidget* ReflexesSection::buildList() {
 
     auto* filters = new QHBoxLayout;
     filters->setSpacing(6);
-    for (QPushButton** b : { &allChip_, &eventsChip_, &commandsChip_, &actionsChip_ }) {
+    for (QPushButton** b : { &allChip_, &eventsChip_, &commandsChip_, &actionsChip_, &schedulesChip_ }) {
         *b = new QPushButton(page);
         (*b)->setProperty("class", "chip");
         (*b)->setCheckable(true);
@@ -283,6 +430,7 @@ QWidget* ReflexesSection::buildList() {
 void ReflexesSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     emit requestList();
+    if (controller_) controller_->requestValues();
 }
 
 void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int limit) {
@@ -307,6 +455,10 @@ void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int lim
     allChip_->setText(rx::text("filter.all").arg(reflexes_.size()));
     eventsChip_->setText(rx::text("filter.events").arg(events));
     commandsChip_->setText(rx::text("filter.commands").arg(commands));
+    int schedules = 0;
+    for (const QJsonValue& v : reflexes_) schedules += v.toObject().value("trigger").toObject().value("kind").toString() == QLatin1String("schedule");
+    schedulesChip_->setText(rx::text("filter.schedules").arg(schedules));
+    if (!tabButtons_.isEmpty()) tabButtons_[0]->setText(rx::text("tab.reflexes").arg(reflexes_.size()));
     actionsChip_->setText(rx::text("filter.actions").arg(actions));
     count_->setText(rx::text("label.reflexCount").arg(reflexes_.size()).arg(limit_) + QStringLiteral(" · ")
                     + rx::text("label.commandCount").arg(commands).arg(rx::kMaxCommands));
@@ -338,8 +490,9 @@ void ReflexesSection::showRows() {
         // Only those of the kind the filter shows.
         const QString kind = r.value("trigger").toObject().value("kind").toString();
         const bool command = kind == QLatin1String("command"), action = !command && rx::isUsed(kind);
-        if ((eventsChip_->isChecked() && (command || action)) || (commandsChip_->isChecked() && !command)
-            || (actionsChip_->isChecked() && !action))
+        const bool schedule = kind == QLatin1String("schedule");
+        if ((eventsChip_->isChecked() && (command || action || schedule)) || (commandsChip_->isChecked() && !command)
+            || (actionsChip_->isChecked() && !action) || (schedulesChip_->isChecked() && !schedule))
             continue;
         ++shown;
 
@@ -353,7 +506,7 @@ void ReflexesSection::showRows() {
         auto* toggle = new ToggleSwitch(row);
         toggle->setChecked(r.value("enabled").toBool());
         toggle->setAccessibleName(rx::text("tooltip.switchReflex").arg(name));
-        toggle->setToolTip(rx::text("tooltip.switchReflex").arg(name));
+        toggle->setToolTip(synapsys::ui::plainToolTip(rx::text("tooltip.switchReflex").arg(name)));
         connect(toggle, &ToggleSwitch::clicked, this, [this, id](bool on) { emit requestEnable(id, on); });
         h->addWidget(toggle);
 
@@ -381,9 +534,29 @@ void ReflexesSection::showRows() {
         auto* summary = new ElidedLabel(row);
         summary->setObjectName(QStringLiteral("reflexRowWhat"));
         summary->setFullText(what);
-        summary->setToolTip(what);
+        summary->setToolTip(synapsys::ui::plainToolTip(what));
         middle->addWidget(summary);
+        if (r.contains("notes")) {
+            auto* notes = new ElidedLabel(row);
+            notes->setObjectName(QStringLiteral("reflexRowNotes"));
+            notes->setFullText(r.value("notes").toString());
+            notes->setToolTip(synapsys::ui::plainToolTip(r.value("notes").toString()));
+            middle->addWidget(notes);
+        }
         h->addLayout(middle, 1);
+
+        // A schedule runs now at a press, and says when it runs next.
+        if (schedule && r.value("enabled").toBool()) {
+            auto* now = new QPushButton(rx::text("button.runNow"), row);
+            now->setObjectName(QStringLiteral("reflexSmallButton"));
+            now->setCursor(Qt::PointingHandCursor);
+            now->setIcon(QIcon(rx::glyph(rx::Glyph::Play, 12, theme.color(QStringLiteral("text-muted")), devicePixelRatioF())));
+            if (r.contains("nextRun"))
+                now->setToolTip(rx::text("tooltip.nextRun").arg(DateTimeFormat::instance().messageTimestamp(
+                    QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(r.value("nextRun").toDouble())).toLocalTime())));
+            connect(now, &QPushButton::clicked, this, [this, id] { if (controller_) controller_->runNow(id); });
+            h->addWidget(now);
+        }
 
         auto* last = new QLabel(rx::whenText(static_cast<qint64>(r.value("lastRun").toDouble())), row);
         last->setObjectName(QStringLiteral("reflexRowMeta"));
@@ -415,8 +588,7 @@ void ReflexesSection::openReflex(const QString& id) {
 void ReflexesSection::onReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary) {
     if (id != opening_) return;
     opening_.clear();
-    editor_->setChannels(textChannels(), textChannels(true));
-    editor_->setNames(names());
+    prepareEditor();
     editor_->openReflex(id, definition, summary);
     pages_->setCurrentWidget(editor_);
 }
@@ -445,7 +617,7 @@ void ReflexesSection::onActionFailed(const QString& error) {
 }
 
 void ReflexesSection::showList() {
-    pages_->setCurrentWidget(listPage_);
+    pages_->setCurrentWidget(browse_);
     showRows();
 }
 

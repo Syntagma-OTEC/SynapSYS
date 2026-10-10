@@ -9,6 +9,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QJsonArray>
 #include <QJsonObject>
 
 class QButtonGroup;
@@ -21,6 +22,9 @@ public:
 
     /** @return The reflex chosen, to open in the editor. */
     QJsonObject chosen() const;
+
+    /** @return The saved values the chosen template uses, to make where they are not there yet: {key, kind, scope, min?, max?}. */
+    QJsonArray neededValues() const;
 
 private:
     /** @brief Says what the choice does, under the cards. */

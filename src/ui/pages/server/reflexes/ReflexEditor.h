@@ -21,11 +21,14 @@
 
 class QBoxLayout;
 class QComboBox;
+class QDateEdit;
 class QFrame;
 class QLabel;
 class QLineEdit;
 class QMenu;
 class QPushButton;
+class QSpinBox;
+class QTimeEdit;
 class QVBoxLayout;
 class ReflexValueEdit;
 class ToggleSwitch;
@@ -47,6 +50,19 @@ public:
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
 
+    /** @brief The saved values steps and messages can use. */
+    void setSavedValues(const QVector<synapsys::ui::reflexes::SavedValueInfo>& values) { ctx_.saved = values; }
+
+    /** @return What is shown, as a definition: for a test, saved or not. */
+    QJsonObject currentDefinition() const { return definition(); }
+
+    /** @return The name shown, for the pages beside the editor. */
+    QString currentName() const;
+
+    /** @return The notes for other admins; saved with the next save. */
+    QString notes() const { return notes_; }
+    void setNotes(const QString& notes);
+
     /**
      * @brief Opens a reflex there is.
      * @param id Its id.
@@ -54,6 +70,9 @@ public:
      * @param summary Its state: on, persona, picture, saver.
      */
     void openReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary);
+
+    /** @brief Shows another definition of the one open, unsaved: an old version to look at or change. */
+    void showDefinition(const QJsonObject& definition);
 
     /** @brief Opens a new one, switched off, from a template or from scratch. */
     void openNew(const QJsonObject& definition);
@@ -81,12 +100,20 @@ signals:
 
     void deleteRequested(const QString& id);
 
+    /** @brief Test and history, for what is shown now. */
+    void testRequested();
+
+    /** @brief Notes and versions. */
+    void versionsRequested();
+
 private:
     void buildHeader(QVBoxLayout* page);
     QWidget* buildWhen();
     QWidget* buildCommand(QWidget* parent);
     QWidget* buildAction(QWidget* parent);
     QWidget* buildUse(QWidget* parent);
+    QWidget* buildSchedule(QWidget* parent);
+    QWidget* buildListen(QWidget* parent);
     QWidget* buildOnlyIf();
     QWidget* buildValues();
     void buildFooter(QVBoxLayout* page);
@@ -161,6 +188,26 @@ private:
     QLineEdit* label_ = nullptr;
     QPushButton* onMessages_ = nullptr;
     QPushButton* onMembers_ = nullptr;
+
+    QWidget* scheduleBox_ = nullptr;
+    QComboBox* every_ = nullptr;
+    QTimeEdit* time_ = nullptr;
+    QWidget* weekdays_ = nullptr;
+    QVector<QPushButton*> dayButtons_;
+    QSpinBox* monthDay_ = nullptr;
+    QDateEdit* date_ = nullptr;
+    QComboBox* zone_ = nullptr;
+
+    QWidget* listenBox_ = nullptr;
+    synapsys::ui::reflexes::IdPills* listenIn_ = nullptr;
+    QWidget* wordsRow_ = nullptr;
+    QLineEdit* words_ = nullptr;
+    QComboBox* match_ = nullptr;
+    QWidget* emojiRow_ = nullptr;
+    QLineEdit* emoji_ = nullptr;
+
+    QString notes_;
+    QPushButton* versionsButton_ = nullptr;
 
     QWidget* useBox_ = nullptr;
     synapsys::ui::reflexes::IdPills* roles_ = nullptr;

@@ -12,7 +12,9 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QLayout>
 #include <QPixmap>
+#include <QPushButton>
 #include <QString>
 #include <QStringList>
 
@@ -45,6 +47,10 @@ namespace synapsys::ui::reflexes {
     inline constexpr int kMaxListed = 25;
     inline constexpr int kMaxConditions = 10;
     inline constexpr int kMaxOperand = 200;
+    inline constexpr int kMaxNotes = 500;
+    inline constexpr int kMaxSavedValues = 20;
+    inline constexpr int kMaxWords = 25;
+    inline constexpr int kMaxWaitSeconds = 30 * 24 * 3600;
 
     /** @return Whether a reflex is set off by a person using it: a command or an action. */
     inline bool isUsed(const QString& triggerKind) {
@@ -56,7 +62,8 @@ namespace synapsys::ui::reflexes {
     bool isCommandName(const QString& name);
 
     /** @brief The glyphs these pages draw. */
-    enum class Glyph { Join, Leave, Role, Message, Bolt, Pause, Plus, Back, More, Command, Reply, Branch, Flag, Person, Close };
+    enum class Glyph { Join, Leave, Role, Message, Bolt, Pause, Plus, Back, More, Command, Reply, Branch, Flag, Person, Close,
+                       Clock, Smile, Database, Mute, Play, Check, Skip };
 
     /**
      * @brief A glyph, stroked in one colour on a transparent square.
@@ -86,6 +93,51 @@ namespace synapsys::ui::reflexes {
         QString name;
         QString type;   ///< text, number, member, role, channel, choice, yesno
     };
+
+    /** @brief A saved value, as the editor offers it. */
+    /**
+     * @class CardButton
+     * @brief A button laid out as a card, as tall as what its layout holds at the width it has.
+     *
+     * A plain QPushButton sizes to its own text and never asks its layout, so words in it get cut off.
+     */
+    class CardButton : public QPushButton {
+    public:
+        using QPushButton::QPushButton;
+
+        QSize sizeHint() const override { return layout() ? layout()->totalSizeHint() : QPushButton::sizeHint(); }
+        QSize minimumSizeHint() const override { return layout() ? layout()->totalMinimumSize() : QPushButton::minimumSizeHint(); }
+        bool hasHeightForWidth() const override { return layout() ? layout()->hasHeightForWidth() : QPushButton::hasHeightForWidth(); }
+        int heightForWidth(int width) const override {
+            return layout() ? layout()->totalHeightForWidth(width) : QPushButton::heightForWidth(width);
+        }
+    };
+
+    struct SavedValueInfo {
+        QString id;
+        QString key;
+        bool number = true;
+        bool perMember = true;
+    };
+
+    /** @return Whether a trigger has a member a run is about: all but a schedule. */
+    inline bool hasMember(const QString& triggerKind) { return triggerKind != QLatin1String("schedule"); }
+
+    /** @return Whether someone did what set it off, who can be answered. */
+    inline bool hasUser(const QString& triggerKind) {
+        return isUsed(triggerKind) || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction");
+    }
+
+    /** @return Whether it happened in a channel. */
+    inline bool hasPlace(const QString& triggerKind) {
+        return triggerKind == QLatin1String("command") || triggerKind == QLatin1String("message_action")
+            || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction");
+    }
+
+    /** @return Whether a message is what it is about. */
+    inline bool hasMessage(const QString& triggerKind) {
+        return triggerKind == QLatin1String("message_action") || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction");
+    }
 
     /** @brief Names things by id, for sentences about a reflex. */
     struct Names {
@@ -120,13 +172,29 @@ namespace synapsys::ui::reflexes {
     };
 
     /** @return The values a reflex set off by @p triggerKind, with these options, can use, by group heading. */
-    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options = {});
+    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options = {},
+                                                            const QVector<SavedValueInfo>& saved = {});
 
     /** @return A value's chip label, its format after it; a channel by its name. */
     QString valueLabel(const QString& key, const Names& names);
 
     /** @return A format's name, as a chip shows it after the value: "UPPER", "1st". */
     QString formatLabel(const QString& format);
+
+    /** @return When a schedule runs, in words: "Every weekday at 09:30". */
+    QString scheduleText(const QJsonObject& trigger);
+
+    /** @return A step's place, as a test or a history says it: "Step 4 · then 1". */
+    QString stepPlace(const QJsonArray& path);
+
+    /** @return What a dry run says a line did, in words. */
+    QString testLineText(const QJsonObject& line, const Names& names);
+
+    /** @return Why a run failed, was skipped or stopped, in words. */
+    QString runReasonText(const QString& reason, const QJsonObject& args, const Names& names);
+
+    /** @return What changed in a version, in words. */
+    QString changesText(const QJsonArray& changes);
 
     /** @return Why a command or an action was refused, in words; @p option the option it is about. */
     QString useErrorText(const QString& error, const QString& option, int retryAfterSeconds);

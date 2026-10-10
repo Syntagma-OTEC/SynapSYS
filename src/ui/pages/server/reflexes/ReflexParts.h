@@ -43,6 +43,7 @@ namespace synapsys::ui::reflexes {
         QVector<QPair<QString, quint64>> chatChannels;   ///< Where a command can be used: channels with a composer.
         QString trigger;                                 ///< What sets it off.
         QVector<OptionInfo> options;                     ///< A command's options.
+        QVector<SavedValueInfo> saved;                   ///< The saved values there are.
 
         std::function<int()> stepCount;                  ///< Every step there is, nested ones too.
         std::function<void(ReflexValueEdit*)> textFocused;
@@ -240,6 +241,19 @@ namespace synapsys::ui::reflexes {
         QComboBox* target_ = nullptr;
         QComboBox* duration_ = nullptr;
         WordsBox* words_ = nullptr;
+
+        // Wait, change a value, add a line.
+        QComboBox* waitFrom_ = nullptr;     ///< "for" a while, or as long as a number option says.
+        QLineEdit* amount_ = nullptr;
+        QComboBox* unit_ = nullptr;
+        QComboBox* op_ = nullptr;
+        QComboBox* value_ = nullptr;
+        QWidget* line_ = nullptr;
+        QVector<QWidget*> order_;          ///< A value step's pieces, put in the order its op reads.
+        ReflexValueEdit* lineText_ = nullptr;
+
+        /** @brief A value step's words in the order its op reads: "Add 1 to points of …", "Set points of … to 0". */
+        void arrangeValueStep();
         ConditionRow* condition_ = nullptr;
         StepList* then_ = nullptr;
         StepList* otherwise_ = nullptr;

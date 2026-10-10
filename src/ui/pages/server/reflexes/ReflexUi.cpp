@@ -6,6 +6,7 @@
 #include "src/utils/DateTimeFormat.h"
 
 #include <QDateTime>
+#include <QLocale>
 #include <QRegularExpression>
 
 #include <cmath>
@@ -115,6 +116,34 @@ namespace synapsys::ui::reflexes {
                 path.moveTo(6, 6); path.lineTo(18, 18);
                 path.moveTo(18, 6); path.lineTo(6, 18);
                 break;
+            case Glyph::Clock:
+                path.addEllipse(QPointF(12, 12), 9, 9);
+                path.moveTo(12, 7); path.lineTo(12, 12); path.lineTo(15.5, 14);
+                break;
+            case Glyph::Smile:
+                path.addEllipse(QPointF(12, 12), 9, 9);
+                path.moveTo(8, 14); path.cubicTo(9.5, 17, 14.5, 17, 16, 14);
+                path.addEllipse(QPointF(9, 9.5), 0.6, 0.6);
+                path.addEllipse(QPointF(15, 9.5), 0.6, 0.6);
+                break;
+            case Glyph::Database:
+                path.addEllipse(QRectF(4, 3, 16, 6));
+                path.moveTo(4, 6); path.lineTo(4, 18); path.cubicTo(4, 22, 20, 22, 20, 18); path.lineTo(20, 6);
+                path.moveTo(4, 12); path.cubicTo(4, 16, 20, 16, 20, 12);
+                break;
+            case Glyph::Mute:
+                path.addEllipse(QPointF(12, 12), 9, 9);
+                path.moveTo(5.6, 5.6); path.lineTo(18.4, 18.4);
+                break;
+            case Glyph::Play:
+                path.moveTo(8, 5); path.lineTo(19, 12); path.lineTo(8, 19); path.closeSubpath();
+                break;
+            case Glyph::Check:
+                path.moveTo(5, 12.5); path.lineTo(9.5, 17); path.lineTo(19, 7);
+                break;
+            case Glyph::Skip:
+                path.moveTo(8, 6); path.lineTo(14, 12); path.lineTo(8, 18);
+                break;
         }
         p.drawPath(path);
         return pm;
@@ -156,12 +185,16 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("command")) return Glyph::Command;
         if (kind == QLatin1String("message_action")) return Glyph::Flag;
         if (kind == QLatin1String("member_action")) return Glyph::Person;
+        if (kind == QLatin1String("schedule")) return Glyph::Clock;
+        if (kind == QLatin1String("message")) return Glyph::Message;
+        if (kind == QLatin1String("reaction")) return Glyph::Smile;
         return Glyph::Join;
     }
 
     QString kindLabel(const QString& kind) {
         if (kind == QLatin1String("command")) return text("label.kindCommand");
         if (kind == QLatin1String("message_action") || kind == QLatin1String("member_action")) return text("label.kindAction");
+        if (kind == QLatin1String("schedule")) return text("label.kindSchedule");
         return text("label.kindEvent");
     }
 
@@ -202,6 +235,10 @@ namespace synapsys::ui::reflexes {
         else if (kind == QLatin1String("command"))        when = text("summary.whenCommand").arg(trigger.value("name").toString());
         else if (kind == QLatin1String("message_action")) when = text("summary.whenMessageAction").arg(trigger.value("label").toString());
         else if (kind == QLatin1String("member_action"))  when = text("summary.whenMemberAction").arg(trigger.value("label").toString());
+        else if (kind == QLatin1String("schedule"))       when = scheduleText(trigger);
+        else if (kind == QLatin1String("message"))
+            when = trigger.value("words").toInt() > 0 ? text("summary.whenWords").arg(trigger.value("words").toInt()) : text("summary.whenMessage");
+        else if (kind == QLatin1String("reaction"))       when = text("summary.whenReaction");
         else                                              when = text("summary.whenJoins");
 
         QStringList steps;
@@ -223,6 +260,15 @@ namespace synapsys::ui::reflexes {
                 steps << (s.value("to").toString() == QLatin1String("channel") ? text("summary.replyInChannel") : text("summary.replyToUser"));
             } else if (step == QLatin1String("if")) {
                 steps << text("summary.if");
+            } else if (step == QLatin1String("wait")) {
+                const int seconds = s.value("seconds").toInt();
+                steps << (seconds > 0 ? text("summary.wait").arg(lengthText(seconds)) : text("summary.waitOption"));
+            } else if (step == QLatin1String("change_value")) {
+                steps << text("summary.changeValue").arg(s.value("value").toString());
+            } else if (step == QLatin1String("add_line")) {
+                steps << text("summary.addLine").arg(s.value("value").toString());
+            } else if (step == QLatin1String("timeout")) {
+                steps << text("summary.timeout");
             }
         }
         return when + QStringLiteral(" → ") + steps.join(QStringLiteral(", "));
@@ -295,6 +341,23 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("INVALID_STEP")) return text("error.invalidStep");
         if (error == QLatin1String("INVALID_DURATION") || error == QLatin1String("INVALID_COOLDOWN")) return text("error.invalidDuration");
         if (error == QLatin1String("NEEDS_CONFIRM")) return text("error.needsConfirm");
+        if (error == QLatin1String("INVALID_SCHEDULE")) return text("error.invalidSchedule");
+        if (error == QLatin1String("INVALID_WORDS")) return text("error.invalidWords");
+        if (error == QLatin1String("INVALID_EMOJI")) return text("error.invalidEmoji");
+        if (error == QLatin1String("VALUE_NOT_FOUND")) return text("error.valueNotFound");
+        if (error == QLatin1String("INVALID_AMOUNT")) return text("error.invalidAmount");
+        if (error == QLatin1String("INVALID_NOTES")) return text("error.invalidNotes");
+        if (error == QLatin1String("VALUE_TAKEN")) return text("error.valueTaken");
+        if (error == QLatin1String("TOO_MANY_VALUES")) return text("error.tooManyValues");
+        if (error == QLatin1String("INVALID_RANGE")) return text("error.invalidRange");
+        if (error == QLatin1String("VALUE_FIXED")) return text("error.valueFixed");
+        if (error == QLatin1String("VALUE_IN_USE")) {
+            QStringList users;
+            for (const QJsonValue& v : details.value("usedBy").toArray()) users << QStringLiteral("“%1”").arg(v.toString());
+            return text("error.valueInUse").arg(users.join(QStringLiteral(", ")));
+        }
+        if (error == QLatin1String("OFF")) return text("error.off");
+        if (error == QLatin1String("COOLDOWN") || error == QLatin1String("PAUSED")) return useErrorText(error, QString(), 0);
         return text("error.other").arg(error);
     }
 
@@ -314,7 +377,8 @@ namespace synapsys::ui::reflexes {
         return text("error.other").arg(error);
     }
 
-    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options) {
+    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options,
+                                                            const QVector<SavedValueInfo>& saved) {
         QVector<QPair<QString, QVector<ValueInfo>>> groups;
         const bool used = isUsed(triggerKind);
 
@@ -344,15 +408,15 @@ namespace synapsys::ui::reflexes {
             groups.append({ text("values.options"), values });
         }
 
-        // The message an action was used on, and who wrote it.
-        if (triggerKind == QLatin1String("message_action"))
+        // The message an action was used on, written or reacted to, and who wrote it.
+        if (hasMessage(triggerKind))
             groups.append({ text("values.message"), {
                 { QStringLiteral("message.text"), text("value.messageText"), text("example.messageText") },
                 { QStringLiteral("message.author"), text("value.messageAuthor"), text("example.memberMention") },
                 { QStringLiteral("message.channel"), text("value.messageChannel"), text("example.channel") } } });
 
-        // The member it is about; a command's is whoever used it, so it has none of its own.
-        if (triggerKind != QLatin1String("command")) {
+        // The member it is about; a command's is whoever used it, so it has none of its own, and a schedule's nobody.
+        if (triggerKind != QLatin1String("command") && hasMember(triggerKind)) {
             const QString heading = triggerKind == QLatin1String("member_leave")   ? text("values.memberLeft")
                                   : triggerKind == QLatin1String("member_join")    ? text("values.memberJoined")
                                   : triggerKind == QLatin1String("member_action")  ? text("values.memberPicked")
@@ -371,9 +435,40 @@ namespace synapsys::ui::reflexes {
         groups.append({ text("values.server"), server });
 
         QVector<ValueInfo> run{ { QStringLiteral("date"), text("value.date"), text("example.date") } };
-        if (triggerKind == QLatin1String("command") || triggerKind == QLatin1String("message_action"))
-            run.append({ QStringLiteral("here"), text("value.here"), text("example.channel") });
+        if (hasPlace(triggerKind)) run.append({ QStringLiteral("here"), text("value.here"), text("example.channel") });
         groups.append({ text("values.thisRun"), run });
+
+        // Saved values: whoever the run is about, the server's, and a number's ranks.
+        const QString subject = triggerKind == QLatin1String("command") || !hasMember(triggerKind) ? QStringLiteral("user")
+                                                                                                  : QStringLiteral("member");
+        QVector<ValueInfo> remembered;
+        for (const SavedValueInfo& v : saved) {
+            if (!v.perMember) {
+                remembered.append({ QStringLiteral("server.value.") + v.key, valueLabel(QStringLiteral("server.value.") + v.key, {}),
+                                    text(v.number ? "example.savedNumber" : "example.savedLine") });
+                continue;
+            }
+            if (v.number) {
+                remembered.append({ QStringLiteral("top.") + v.key, valueLabel(QStringLiteral("top.") + v.key, {}), text("example.top") });
+                remembered.append({ QStringLiteral("count.") + v.key, valueLabel(QStringLiteral("count.") + v.key, {}), text("example.count") });
+            }
+            if (!hasMember(triggerKind)) continue;
+
+            // Whoever it is about, and each member a command's options name.
+            QStringList subjects{ subject };
+            if (triggerKind == QLatin1String("command"))
+                for (const OptionInfo& o : options)
+                    if (o.type == QLatin1String("member")) subjects << QStringLiteral("option.") + o.name;
+            for (const QString& s : subjects) {
+                const QString who = s + QStringLiteral(".value.") + v.key;
+                remembered.append({ who, valueLabel(who, {}), text(v.number ? "example.savedNumber" : "example.savedLine") });
+                if (v.number) {
+                    const QString rank = s + QStringLiteral(".rank.") + v.key;
+                    remembered.append({ rank, valueLabel(rank, {}), text("example.rank") });
+                }
+            }
+        }
+        if (!remembered.isEmpty()) groups.append({ text("values.saved"), remembered });
         return groups;
     }
 
@@ -393,6 +488,20 @@ namespace synapsys::ui::reflexes {
 
         if (key.startsWith(QLatin1String("channel:")))
             return names.channel ? names.channel(key.mid(8).toULongLong()) : QStringLiteral("#?");
+
+        // A saved value: whose, and which, as "Member · points", "Rank in points", "Top by points".
+        const QStringList dotted = key.split(QLatin1Char('.'));
+        if (dotted.size() == 2 && dotted[0] == QLatin1String("top")) return text("value.top").arg(dotted[1]);
+        if (dotted.size() == 2 && dotted[0] == QLatin1String("count")) return text("value.count").arg(dotted[1]);
+        if (dotted.size() >= 3 && (dotted[dotted.size() - 2] == QLatin1String("value") || dotted[dotted.size() - 2] == QLatin1String("rank"))) {
+            const QString owner = dotted.mid(0, dotted.size() - 2).join(QLatin1Char('.'));
+            const QString whose = owner == QLatin1String("server") ? text("value.server")
+                                : owner == QLatin1String("member") ? text("value.member")
+                                : owner == QLatin1String("user") ? text("value.user")
+                                : text("value.option").arg(dotted.value(1));
+            return dotted[dotted.size() - 2] == QLatin1String("rank") ? text("value.rankOf").arg(whose, dotted.last())
+                                                                    : QStringLiteral("%1 · %2").arg(whose, dotted.last());
+        }
 
         // An option by its name, and the part of it: "Option · who · mention".
         if (key.startsWith(QLatin1String("option."))) {
@@ -443,5 +552,116 @@ namespace synapsys::ui::reflexes {
         p.setPen(ink);
         p.drawText(QPointF((size.width() - fm.horizontalAdvance(label)) / 2.0, baseline), label);
         return pm;
+    }
+
+    QString scheduleText(const QJsonObject& t) {
+        const QString time = t.value("time").toString();
+        const QString every = t.value("every").toString();
+        if (every == QLatin1String("weekdays")) {
+            QStringList days;
+            for (const QJsonValue& d : t.value("days").toArray())
+                days << QLocale().dayName(d.toInt(), QLocale::ShortFormat);
+            return text("schedule.weekdays").arg(days.join(QStringLiteral(", ")), time);
+        }
+        if (every == QLatin1String("month")) return text("schedule.month").arg(t.value("day").toInt()).arg(time);
+        if (every == QLatin1String("once")) {
+            const QDate date = QDate::fromString(t.value("date").toString(), Qt::ISODate);
+            return text("schedule.once").arg(DateTimeFormat::instance().formatDate(date), time);
+        }
+        return text("schedule.day").arg(time);
+    }
+
+    QString stepPlace(const QJsonArray& path) {
+        if (path.isEmpty()) return {};
+        QString out = text("place.step").arg(path.at(0).toInt() + 1);
+        for (int i = 1; i + 1 < path.size(); i += 2)
+            out += QStringLiteral(" · ") + text(path.at(i).toInt() == 0 ? "place.then" : "place.otherwise").arg(path.at(i + 1).toInt() + 1);
+        return out;
+    }
+
+    QString runReasonText(const QString& reason, const QJsonObject& args, const Names& names) {
+        const auto member = [&] { return names.member ? names.member(args.value("member").toString().toULongLong()) : QString(); };
+        const auto role = [&] { return names.role ? names.role(args.value("role").toString().toULongLong()) : QString(); };
+        const auto channel = [&] { return names.channel ? names.channel(args.value("channel").toString().toULongLong()) : QString(); };
+        if (reason == QLatin1String("CONDITION")) return text("reason.condition").arg(args.value("index").toInt() + 1);
+        if (reason == QLatin1String("CHANNEL_GONE")) return text("reason.channelGone");
+        if (reason == QLatin1String("CHANNEL_LOCKED")) return text("reason.channelLocked").arg(channel());
+        if (reason == QLatin1String("SAVER_LOST")) return text("reason.saverLost");
+        if (reason == QLatin1String("SAVER_LEFT") || reason == QLatin1String("SAVER_BANNED")) return text("reason.saverLeft");
+        if (reason == QLatin1String("ROLE_GONE")) return text("reason.roleGone");
+        if (reason == QLatin1String("CANNOT_GRANT") || reason == QLatin1String("INSUFFICIENT_RANK"))
+            return args.contains("role") ? text("reason.roleAbove").arg(role(), member()) : text("reason.memberAbove").arg(member());
+        if (reason == QLatin1String("CANNOT_TIME_OUT_ADMIN")) return text("reason.admin").arg(member());
+        if (reason == QLatin1String("TEXT_EMPTY")) return text("reason.textEmpty");
+        if (reason == QLatin1String("POST_FAILED") || reason == QLatin1String("CANNOT_POST")) return text("reason.cannotPost");
+        if (reason == QLatin1String("NO_MEMBER")) return text("reason.noMember");
+        if (reason == QLatin1String("WAIT_OPTION")) return text("reason.waitOption");
+        if (reason == QLatin1String("TOO_MANY_WAITING")) return text("reason.tooManyWaiting");
+        if (reason == QLatin1String("VALUE_GONE")) return text("reason.valueGone");
+        if (reason == QLatin1String("LIST_FULL")) return text("reason.listFull");
+        if (reason == QLatin1String("TOO_MANY_STEPS")) return text("reason.tooManySteps");
+        if (reason == QLatin1String("REFLEX_OFF")) return text("reason.reflexOff");
+        if (reason == QLatin1String("CHANGED")) return text("reason.changed");
+        if (reason == QLatin1String("STOPPED_BY_HAND"))
+            return text("reason.stoppedBy").arg(names.member ? names.member(args.value("by").toString().toULongLong()) : QString());
+        return text("reason.other").arg(reason);
+    }
+
+    QString testLineText(const QJsonObject& line, const Names& names) {
+        const QString where = line.value("where").toString();
+        const QString what = line.value("what").toString();
+        const QJsonObject args = line.value("args").toObject();
+        const auto member = [&](const char* key) { return names.member ? names.member(args.value(QLatin1String(key)).toString().toULongLong()) : QString(); };
+
+        if (where == QLatin1String("when")) {
+            const QString who = member("member");
+            if (what == QLatin1String("member_join")) return text("test.joined").arg(who);
+            if (what == QLatin1String("member_leave")) return text("test.left").arg(who);
+            if (what == QLatin1String("role_given")) return text("test.given").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
+            if (what == QLatin1String("role_taken")) return text("test.taken").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
+            if (what == QLatin1String("schedule")) return text("test.schedule");
+            if (what == QLatin1String("message")) return text("test.message").arg(who);
+            if (what == QLatin1String("reaction")) return text("test.reaction").arg(who);
+            return text("test.used").arg(who);
+        }
+        if (where == QLatin1String("only_if"))
+            return text(line.value("ok").toBool() ? "test.conditionYes" : "test.conditionNo").arg(line.value("index").toInt() + 1);
+
+        if (what == QLatin1String("post"))
+            return text("test.post").arg(names.channel ? names.channel(args.value("channel").toString().toULongLong()) : QString());
+        if (what == QLatin1String("reply_user")) return text("test.replyUser");
+        if (what == QLatin1String("reply_channel")) return text("test.replyChannel");
+        if (what == QLatin1String("give_role") || what == QLatin1String("take_role"))
+            return text(what == QLatin1String("give_role") ? "test.give" : "test.take")
+                .arg(names.role ? names.role(args.value("role").toString().toULongLong()) : QString(), member("member"));
+        if (what == QLatin1String("if")) return text(args.value("holds").toBool() ? "test.ifYes" : "test.ifNo");
+        if (what == QLatin1String("wait")) return text("test.wait").arg(lengthText(static_cast<int>(args.value("seconds").toDouble())));
+        if (what == QLatin1String("change_value")) {
+            const QString whose = args.value("member").toString() == QLatin1String("0") ? text("value.server") : member("member");
+            // One call: a name holding "%3" stays as it is.
+            return text("test.changeValue").arg(args.value("value").toString(), whose,
+                                                QString::number(static_cast<qint64>(args.value("from").toDouble())),
+                                                QString::number(static_cast<qint64>(args.value("to").toDouble())));
+        }
+        if (what == QLatin1String("add_line")) return text("test.addLine").arg(args.value("value").toString());
+        if (what == QLatin1String("timeout"))
+            return text("test.timeout").arg(member("member"), lengthText(args.value("seconds").toInt()));
+        if (what == QLatin1String("fail")) return runReasonText(args.value("reason").toString(), args, names);
+        return what;
+    }
+
+    QString changesText(const QJsonArray& changes) {
+        QStringList out;
+        for (const QJsonValue& v : changes) {
+            const QString code = v.toString();
+            const QString kind = code.section(QLatin1Char(':'), 0, 0);
+            const int n = code.section(QLatin1Char(':'), 1, 1).toInt();
+            if (kind == QLatin1String("step")) out << text("change.step").arg(n);
+            else if (kind == QLatin1String("added")) out << text("change.added").arg(n);
+            else if (kind == QLatin1String("removed")) out << text("change.removed").arg(n);
+            else if (kind == QLatin1String("restored")) out << text("change.restored").arg(n);
+            else out << text(QStringLiteral("change.%1").arg(kind).toLatin1().constData());
+        }
+        return out.isEmpty() ? text("change.nothing") : out.join(QStringLiteral("; "));
     }
 }

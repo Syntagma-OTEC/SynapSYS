@@ -9027,7 +9027,7 @@ In deiner E-Mail-App öffnen?</translation>
         <name>ReflexesSection</name>
         <message>
             <source>label.sectionIntro</source>
-            <translation>Was der Server von selbst tut, wenn etwas passiert, und Befehle und Aktionen, die man nutzt. Zeitpläne und Schaltflächen kommen noch.</translation>
+            <translation>Was der Server von selbst tut: wenn etwas passiert, zu festen Zeiten und als Befehle und Aktionen, die man nutzt.</translation>
         </message>
         <message>
             <source>button.pauseAll</source>
@@ -9047,11 +9047,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>filter.all</source>
-            <translation>Alle  %1</translation>
+            <translation>Alle · %1</translation>
         </message>
         <message>
             <source>filter.events</source>
-            <translation>Ereignisse  %1</translation>
+            <translation>Ereignisse · %1</translation>
         </message>
         <message>
             <source>placeholder.findReflex</source>
@@ -9799,11 +9799,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.borrowed</source>
-            <translation>Seine Schritte vergeben oder entziehen Rollen. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit der von %1.</translation>
+            <translation>Seine Schritte ändern Rollen oder schalten Mitglieder stumm. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit der von %1.</translation>
         </message>
         <message>
             <source>label.borrowedEveryone</source>
-            <translation>Seine Schritte vergeben oder entziehen Rollen, und @everyone darf ihn nutzen: Jeder könnte das mit den Berechtigungen von %1. Speichern fragt vorher nach.</translation>
+            <translation>Seine Schritte ändern Rollen oder schalten Mitglieder stumm, und @everyone darf ihn nutzen: Jeder könnte das mit den Berechtigungen von %1. Speichern fragt vorher nach.</translation>
         </message>
         <message>
             <source>label.you</source>
@@ -10519,11 +10519,1328 @@ Sehr zweifelhaft.</translation>
         </message>
         <message>
             <source>label.borrowedYours</source>
-            <translation>Seine Schritte vergeben oder entziehen Rollen. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit deiner.</translation>
+            <translation>Seine Schritte ändern Rollen oder schalten Mitglieder stumm. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit deiner.</translation>
         </message>
         <message>
             <source>label.borrowedEveryoneYours</source>
-            <translation>Seine Schritte vergeben oder entziehen Rollen, und @everyone darf ihn nutzen: Jeder könnte das mit deinen Berechtigungen. Speichern fragt vorher nach.</translation>
+            <translation>Seine Schritte ändern Rollen oder schalten Mitglieder stumm, und @everyone darf ihn nutzen: Jeder könnte das mit deinen Berechtigungen. Speichern fragt vorher nach.</translation>
+        </message>
+        <message>
+            <source>tab.reflexes</source>
+            <translation>Reflexe · %1</translation>
+        </message>
+        <message>
+            <source>tab.values</source>
+            <translation>Gespeicherte Werte · %1</translation>
+        </message>
+        <message>
+            <source>tab.history</source>
+            <translation>Verlauf</translation>
+        </message>
+        <message>
+            <source>filter.schedules</source>
+            <translation>Zeitpläne · %1</translation>
+        </message>
+        <message>
+            <source>button.runNow</source>
+            <translation>Jetzt ausführen</translation>
+        </message>
+        <message>
+            <source>tooltip.nextRun</source>
+            <translation>Nächste Ausführung: %1</translation>
+        </message>
+        <message>
+            <source>label.allHistoryIntro</source>
+            <translation>Die letzten Ausführungen aller Reflexe, die neuesten zuerst. Eine Ausführung lässt sich aufklappen.</translation>
+        </message>
+        <message>
+            <source>label.deletedReflex</source>
+            <translation>Ein gelöschter Reflex</translation>
+        </message>
+        <message>
+            <source>label.kindSchedule</source>
+            <translation>Zeitplan</translation>
+        </message>
+        <message>
+            <source>label.kindChipSchedule</source>
+            <translation>Zeitplan</translation>
+        </message>
+        <message>
+            <source>kind.schedule</source>
+            <translation>Ein Zeitplan</translation>
+        </message>
+        <message>
+            <source>kind.scheduleLine</source>
+            <translation>Läuft zu den Zeiten, die du festlegst: täglich, an bestimmten Wochentagen, monatlich oder einmal.</translation>
+        </message>
+        <message>
+            <source>label.aboutScratchSchedule</source>
+            <translation>Leg fest, wann er läuft und was er postet. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutWarnings</source>
+            <translation>Wähle, wer verwarnen darf, und den Kanal, den deine Moderatoren lesen. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutQuotes</source>
+            <translation>Jeder darf /quote nutzen. Er legt den gespeicherten Wert „quotes“ an, falls es ihn nicht gibt. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutLevels</source>
+            <translation>Wähle die Rolle für 100 Punkte. Er legt den gespeicherten Wert „points“ an, falls es ihn nicht gibt. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutRank</source>
+            <translation>Jeder darf /rank nutzen. Er zeigt die Punkte, die Level vergibt. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutWeekly</source>
+            <translation>Wähle den Kanal, den Tag und die Uhrzeit. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutFaq</source>
+            <translation>Ändere die Wörter, auf die er hört, und seine Antwort. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutAlert</source>
+            <translation>Ändere die Wörter und wähle den Kanal, den deine Moderatoren lesen. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.aboutReminders</source>
+            <translation>Jeder darf /remindme nutzen, für bis zu 30 Tage. Er ist anfangs ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>template.warnings</source>
+            <translation>Verwarnungen</translation>
+        </message>
+        <message>
+            <source>template.warningsLine</source>
+            <translation>/warn zählt Verwarnungen; die dritte ist eine Stummschaltung für eine Stunde.</translation>
+        </message>
+        <message>
+            <source>template.warningsPersona</source>
+            <translation>Verwarnungen</translation>
+        </message>
+        <message>
+            <source>template.warningsDescription</source>
+            <translation>Ein Mitglied verwarnen</translation>
+        </message>
+        <message>
+            <source>template.optionMember</source>
+            <translation>mitglied</translation>
+        </message>
+        <message>
+            <source>template.optionReason</source>
+            <translation>grund</translation>
+        </message>
+        <message>
+            <source>template.warningsPost</source>
+            <translation>{user.name} hat {%1.mention} verwarnt: {%2}
+Verwarnungen: {%1.value.warnings}</translation>
+        </message>
+        <message>
+            <source>template.warningsReply</source>
+            <translation>Du hast {%1.name} verwarnt. Verwarnungen jetzt: {%1.value.warnings}. Die dritte ist eine Stummschaltung.</translation>
+        </message>
+        <message>
+            <source>template.quotes</source>
+            <translation>Zitate</translation>
+        </message>
+        <message>
+            <source>template.quotesLine</source>
+            <translation>/quote speichert eine Zeile oder postet eine zufällige.</translation>
+        </message>
+        <message>
+            <source>template.quotesPersona</source>
+            <translation>Zitate</translation>
+        </message>
+        <message>
+            <source>template.quotesDescription</source>
+            <translation>Ein Zitat speichern oder ein zufälliges zeigen</translation>
+        </message>
+        <message>
+            <source>template.optionLine</source>
+            <translation>zeile</translation>
+        </message>
+        <message>
+            <source>template.quotesLineText</source>
+            <translation>„{%1}“ · {user.name}</translation>
+        </message>
+        <message>
+            <source>template.quotesSaved</source>
+            <translation>Gespeichert.</translation>
+        </message>
+        <message>
+            <source>template.levels</source>
+            <translation>Level</translation>
+        </message>
+        <message>
+            <source>template.levelsLine</source>
+            <translation>Ein Punkt fürs Schreiben, einmal pro Minute; eine Rolle bei 100 Punkten.</translation>
+        </message>
+        <message>
+            <source>template.levelsPersona</source>
+            <translation>Level</translation>
+        </message>
+        <message>
+            <source>template.levelsUp</source>
+            <translation>{member.mention} hat 100 Punkte!</translation>
+        </message>
+        <message>
+            <source>template.rank</source>
+            <translation>Rang</translation>
+        </message>
+        <message>
+            <source>template.rankLine</source>
+            <translation>/rank zeigt die eigenen Punkte, den Rang und die besten 5.</translation>
+        </message>
+        <message>
+            <source>template.rankDescription</source>
+            <translation>Deine Punkte und die besten 5</translation>
+        </message>
+        <message>
+            <source>template.rankText</source>
+            <translation>{user.name}: {user.value.points|thousands} Punkte, Rang {user.rank.points}
+
+Die besten 5:
+{top.points|5}</translation>
+        </message>
+        <message>
+            <source>template.weekly</source>
+            <translation>Wöchentliche Erinnerung</translation>
+        </message>
+        <message>
+            <source>template.weeklyLine</source>
+            <translation>Postet jede Woche zu einer festen Zeit eine Nachricht.</translation>
+        </message>
+        <message>
+            <source>template.weeklyPersona</source>
+            <translation>Erinnerung</translation>
+        </message>
+        <message>
+            <source>template.weeklyText</source>
+            <translation>Auf {server.name} beginnt eine neue Woche. Viel Erfolg!</translation>
+        </message>
+        <message>
+            <source>template.faq</source>
+            <translation>FAQ-Antwort</translation>
+        </message>
+        <message>
+            <source>template.faqLine</source>
+            <translation>Antwortet, wenn eine Nachricht Wörter aus einer Liste enthält.</translation>
+        </message>
+        <message>
+            <source>template.faqPersona</source>
+            <translation>Hilfe</translation>
+        </message>
+        <message>
+            <source>template.faqWords</source>
+            <translation>regeln,faq</translation>
+        </message>
+        <message>
+            <source>template.faqText</source>
+            <translation>Hallo {member.mention}! Die Regeln und Antworten auf häufige Fragen findest du in den angehefteten Nachrichten.</translation>
+        </message>
+        <message>
+            <source>template.alert</source>
+            <translation>Stichwort-Alarm</translation>
+        </message>
+        <message>
+            <source>template.alertLine</source>
+            <translation>Meldet den Moderatoren in ihrem Kanal, wenn ein Wort fällt, mit Zitat.</translation>
+        </message>
+        <message>
+            <source>template.alertPersona</source>
+            <translation>Alarm</translation>
+        </message>
+        <message>
+            <source>template.alertWords</source>
+            <translation>betrug,spam</translation>
+        </message>
+        <message>
+            <source>template.alertText</source>
+            <translation>{message.author} in {message.channel}:
+&gt; {message.text}</translation>
+        </message>
+        <message>
+            <source>template.reminders</source>
+            <translation>Erinnerungen</translation>
+        </message>
+        <message>
+            <source>template.remindersLine</source>
+            <translation>/remindme erwähnt jemanden nach den angegebenen Minuten.</translation>
+        </message>
+        <message>
+            <source>template.remindersPersona</source>
+            <translation>Erinnerungen</translation>
+        </message>
+        <message>
+            <source>template.remindersDescription</source>
+            <translation>Erinnere mich in ein paar Minuten</translation>
+        </message>
+        <message>
+            <source>template.optionIn</source>
+            <translation>minuten</translation>
+        </message>
+        <message>
+            <source>template.optionWhat</source>
+            <translation>was</translation>
+        </message>
+        <message>
+            <source>template.remindersReply</source>
+            <translation>Ich erinnere dich in {%1} Minuten.</translation>
+        </message>
+        <message>
+            <source>template.remindersText</source>
+            <translation>{user.mention}, eine Erinnerung: {%1}</translation>
+        </message>
+        <message>
+            <source>trigger.schedule</source>
+            <translation>Zu festen Zeiten</translation>
+        </message>
+        <message>
+            <source>trigger.message</source>
+            <translation>Jemand schreibt eine Nachricht</translation>
+        </message>
+        <message>
+            <source>trigger.reaction</source>
+            <translation>Jemand reagiert auf eine Nachricht</translation>
+        </message>
+        <message>
+            <source>label.scheduleHint</source>
+            <translation>wann er läuft</translation>
+        </message>
+        <message>
+            <source>every.day</source>
+            <translation>Jeden Tag</translation>
+        </message>
+        <message>
+            <source>every.weekdays</source>
+            <translation>An diesen Tagen</translation>
+        </message>
+        <message>
+            <source>every.month</source>
+            <translation>Jeden Monat</translation>
+        </message>
+        <message>
+            <source>every.once</source>
+            <translation>Einmal</translation>
+        </message>
+        <message>
+            <source>label.onDay</source>
+            <translation>am Tag </translation>
+        </message>
+        <message>
+            <source>label.at</source>
+            <translation>um</translation>
+        </message>
+        <message>
+            <source>label.inZone</source>
+            <translation>in</translation>
+        </message>
+        <message>
+            <source>label.words</source>
+            <translation>Wenn sie enthält</translation>
+        </message>
+        <message>
+            <source>placeholder.words</source>
+            <translation>Wörter, durch Kommas getrennt · leer für jede Nachricht</translation>
+        </message>
+        <message>
+            <source>tooltip.words</source>
+            <translation>Einfache Wörter, bis zu 25. Groß- und Kleinschreibung und Akzente zählen nicht.</translation>
+        </message>
+        <message>
+            <source>match.contains</source>
+            <translation>irgendwo</translation>
+        </message>
+        <message>
+            <source>match.word</source>
+            <translation>als ganze Wörter</translation>
+        </message>
+        <message>
+            <source>label.emoji</source>
+            <translation>Mit</translation>
+        </message>
+        <message>
+            <source>placeholder.emoji</source>
+            <translation>Emoji, durch Leerzeichen getrennt · leer für alle</translation>
+        </message>
+        <message>
+            <source>subject.reactor</source>
+            <translation>Wer reagiert hat</translation>
+        </message>
+        <message>
+            <source>button.notesAndVersions</source>
+            <translation>Notizen und Versionen</translation>
+        </message>
+        <message>
+            <source>button.test</source>
+            <translation>Testen</translation>
+        </message>
+        <message>
+            <source>menu.stepWait</source>
+            <translation>Warten</translation>
+        </message>
+        <message>
+            <source>menu.stepTimeout</source>
+            <translation>Stummschalten</translation>
+        </message>
+        <message>
+            <source>menu.stepChangeValue</source>
+            <translation>Eine gespeicherte Zahl ändern</translation>
+        </message>
+        <message>
+            <source>menu.stepAddLine</source>
+            <translation>Einer Liste eine Zeile hinzufügen</translation>
+        </message>
+        <message>
+            <source>step.wait</source>
+            <translation>Warte</translation>
+        </message>
+        <message>
+            <source>wait.for</source>
+            <translation>für</translation>
+        </message>
+        <message>
+            <source>wait.asOption</source>
+            <translation>so lange wie %1,</translation>
+        </message>
+        <message>
+            <source>unit.minutes</source>
+            <translation>Minuten</translation>
+        </message>
+        <message>
+            <source>unit.hours</source>
+            <translation>Stunden</translation>
+        </message>
+        <message>
+            <source>unit.days</source>
+            <translation>Tage</translation>
+        </message>
+        <message>
+            <source>op.add</source>
+            <translation>Addiere</translation>
+        </message>
+        <message>
+            <source>op.set</source>
+            <translation>Setze</translation>
+        </message>
+        <message>
+            <source>step.of</source>
+            <translation>von</translation>
+        </message>
+        <message>
+            <source>step.addLine</source>
+            <translation>Füge eine Zeile hinzu zu</translation>
+        </message>
+        <message>
+            <source>label.line</source>
+            <translation>Zeile</translation>
+        </message>
+        <message>
+            <source>step.timeout</source>
+            <translation>Schalte stumm:</translation>
+        </message>
+        <message>
+            <source>step.for</source>
+            <translation>für</translation>
+        </message>
+        <message>
+            <source>values.saved</source>
+            <translation>GESPEICHERTE WERTE</translation>
+        </message>
+        <message>
+            <source>value.member</source>
+            <translation>Mitglied</translation>
+        </message>
+        <message>
+            <source>value.user</source>
+            <translation>Nutzer</translation>
+        </message>
+        <message>
+            <source>value.server</source>
+            <translation>Der Server</translation>
+        </message>
+        <message>
+            <source>value.top</source>
+            <translation>Beste · %1</translation>
+        </message>
+        <message>
+            <source>value.count</source>
+            <translation>Wie viele haben · %1</translation>
+        </message>
+        <message>
+            <source>value.rankOf</source>
+            <translation>%1 · Rang in %2</translation>
+        </message>
+        <message>
+            <source>example.savedNumber</source>
+            <translation>eine Zahl</translation>
+        </message>
+        <message>
+            <source>example.savedLine</source>
+            <translation>eine zufällige Zeile</translation>
+        </message>
+        <message>
+            <source>example.rank</source>
+            <translation>z. B. 3</translation>
+        </message>
+        <message>
+            <source>example.top</source>
+            <translation>je eine Zeile, die ersten 10</translation>
+        </message>
+        <message>
+            <source>example.count</source>
+            <translation>z. B. 42</translation>
+        </message>
+        <message>
+            <source>summary.whenMessage</source>
+            <translation>Wenn jemand schreibt</translation>
+        </message>
+        <message>
+            <source>summary.whenWords</source>
+            <translation>Wenn jemand eines von %1 Wörtern schreibt</translation>
+        </message>
+        <message>
+            <source>summary.whenReaction</source>
+            <translation>Wenn jemand reagiert</translation>
+        </message>
+        <message>
+            <source>summary.wait</source>
+            <translation>warte %1</translation>
+        </message>
+        <message>
+            <source>summary.waitOption</source>
+            <translation>warte so lange wie verlangt</translation>
+        </message>
+        <message>
+            <source>summary.changeValue</source>
+            <translation>ändere %1</translation>
+        </message>
+        <message>
+            <source>summary.addLine</source>
+            <translation>füge %1 eine Zeile hinzu</translation>
+        </message>
+        <message>
+            <source>summary.timeout</source>
+            <translation>stummschalten</translation>
+        </message>
+        <message>
+            <source>schedule.day</source>
+            <translation>Jeden Tag um %1</translation>
+        </message>
+        <message>
+            <source>schedule.weekdays</source>
+            <translation>Jeden %1 um %2</translation>
+        </message>
+        <message>
+            <source>schedule.month</source>
+            <translation>Am %1. jedes Monats um %2</translation>
+        </message>
+        <message>
+            <source>schedule.once</source>
+            <translation>Am %1 um %2</translation>
+        </message>
+        <message>
+            <source>error.invalidSchedule</source>
+            <translation>Der Zeitplan stimmt nicht: Prüfe die Uhrzeit, die Tage und die Zeitzone.</translation>
+        </message>
+        <message>
+            <source>error.invalidWords</source>
+            <translation>Es sind bis zu 25 Wörter mit je bis zu 100 Zeichen.</translation>
+        </message>
+        <message>
+            <source>error.invalidEmoji</source>
+            <translation>Es sind bis zu 25 Emoji.</translation>
+        </message>
+        <message>
+            <source>error.valueNotFound</source>
+            <translation>Ein Schritt nutzt einen gespeicherten Wert, den es nicht mehr gibt oder der von der anderen Art ist.</translation>
+        </message>
+        <message>
+            <source>error.invalidAmount</source>
+            <translation>Ein Betrag liegt außerhalb des Bereichs.</translation>
+        </message>
+        <message>
+            <source>error.invalidNotes</source>
+            <translation>Notizen haben höchstens 500 Zeichen.</translation>
+        </message>
+        <message>
+            <source>error.valueTaken</source>
+            <translation>Es gibt schon einen gespeicherten Wert mit diesem Namen.</translation>
+        </message>
+        <message>
+            <source>error.tooManyValues</source>
+            <translation>Der Server hat schon 20 gespeicherte Werte.</translation>
+        </message>
+        <message>
+            <source>error.invalidRange</source>
+            <translation>Der kleinste Wert muss unter dem größten liegen, der Startwert dazwischen, jeweils innerhalb einer Milliarde.</translation>
+        </message>
+        <message>
+            <source>error.valueFixed</source>
+            <translation>Art und Zuordnung eines Werts lassen sich nicht ändern.</translation>
+        </message>
+        <message>
+            <source>error.valueInUse</source>
+            <translation>Er wird von %1 genutzt. Entferne ihn dort zuerst.</translation>
+        </message>
+        <message>
+            <source>error.off</source>
+            <translation>Er ist ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>label.testTitle</source>
+            <translation>Test · %1</translation>
+        </message>
+        <message>
+            <source>label.testRun</source>
+            <translation>TESTLAUF</translation>
+        </message>
+        <message>
+            <source>label.testHint</source>
+            <translation>Führt aus, was der Editor zeigt, gespeichert oder nicht, als ob es jetzt geschähe. Nichts wird gepostet, vergeben oder gespeichert; Wartezeiten werden übersprungen.</translation>
+        </message>
+        <message>
+            <source>label.pretend</source>
+            <translation>Als ob</translation>
+        </message>
+        <message>
+            <source>placeholder.leaveOut</source>
+            <translation>—</translation>
+        </message>
+        <message>
+            <source>placeholder.testText</source>
+            <translation>Die Wörter der Nachricht</translation>
+        </message>
+        <message>
+            <source>button.runTest</source>
+            <translation>Test ausführen</translation>
+        </message>
+        <message>
+            <source>label.testing</source>
+            <translation>Teste…</translation>
+        </message>
+        <message>
+            <source>label.yes</source>
+            <translation>ja</translation>
+        </message>
+        <message>
+            <source>button.backToEditor</source>
+            <translation>Editor</translation>
+        </message>
+        <message>
+            <source>test.noProblems</source>
+            <translation>Keine Probleme gefunden. Schritte, die laufen würden: %1.</translation>
+        </message>
+        <message>
+            <source>test.problems</source>
+            <translation>%1 würde schiefgehen.</translation>
+        </message>
+        <message>
+            <source>test.waitNote</source>
+            <translation>%1 würde %2 warten.</translation>
+        </message>
+        <message>
+            <source>place.when</source>
+            <translation>Wenn</translation>
+        </message>
+        <message>
+            <source>place.onlyIf</source>
+            <translation>Nur wenn</translation>
+        </message>
+        <message>
+            <source>place.step</source>
+            <translation>Schritt %1</translation>
+        </message>
+        <message>
+            <source>place.then</source>
+            <translation>dann %1</translation>
+        </message>
+        <message>
+            <source>place.otherwise</source>
+            <translation>sonst %1</translation>
+        </message>
+        <message>
+            <source>test.joined</source>
+            <translation>%1 tritt bei</translation>
+        </message>
+        <message>
+            <source>test.left</source>
+            <translation>%1 geht</translation>
+        </message>
+        <message>
+            <source>test.given</source>
+            <translation>%1 erhält %2</translation>
+        </message>
+        <message>
+            <source>test.taken</source>
+            <translation>%1 verliert %2</translation>
+        </message>
+        <message>
+            <source>test.schedule</source>
+            <translation>Seine Zeit ist gekommen</translation>
+        </message>
+        <message>
+            <source>test.message</source>
+            <translation>%1 schreibt</translation>
+        </message>
+        <message>
+            <source>test.reaction</source>
+            <translation>%1 reagiert</translation>
+        </message>
+        <message>
+            <source>test.used</source>
+            <translation>%1 nutzt ihn</translation>
+        </message>
+        <message>
+            <source>test.conditionYes</source>
+            <translation>Bedingung %1 trifft zu</translation>
+        </message>
+        <message>
+            <source>test.conditionNo</source>
+            <translation>Bedingung %1 trifft nicht zu: Hier endet er</translation>
+        </message>
+        <message>
+            <source>test.post</source>
+            <translation>Würde in %1 posten</translation>
+        </message>
+        <message>
+            <source>test.replyUser</source>
+            <translation>Würde nur ihnen antworten</translation>
+        </message>
+        <message>
+            <source>test.replyChannel</source>
+            <translation>Würde im Kanal antworten</translation>
+        </message>
+        <message>
+            <source>test.give</source>
+            <translation>Würde %2 %1 geben</translation>
+        </message>
+        <message>
+            <source>test.take</source>
+            <translation>Würde %2 %1 entziehen</translation>
+        </message>
+        <message>
+            <source>test.ifYes</source>
+            <translation>Die Bedingung trifft zu: dann</translation>
+        </message>
+        <message>
+            <source>test.ifNo</source>
+            <translation>Die Bedingung trifft nicht zu: sonst</translation>
+        </message>
+        <message>
+            <source>test.wait</source>
+            <translation>Würde %1 warten</translation>
+        </message>
+        <message>
+            <source>test.changeValue</source>
+            <translation>%1 von %2 würde von %3 auf %4 gehen</translation>
+        </message>
+        <message>
+            <source>test.addLine</source>
+            <translation>Würde %1 eine Zeile hinzufügen</translation>
+        </message>
+        <message>
+            <source>test.timeout</source>
+            <translation>Würde %1 für %2 stummschalten</translation>
+        </message>
+        <message>
+            <source>label.history</source>
+            <translation>VERLAUF</translation>
+        </message>
+        <message>
+            <source>label.historyHint</source>
+            <translation>Seine letzten 50 Ausführungen, die neuesten zuerst.</translation>
+        </message>
+        <message>
+            <source>label.historyNote</source>
+            <translation>Eine wartende Ausführung lässt sich anhalten, eine fehlgeschlagene so wiederholen, wie sie geschah.</translation>
+        </message>
+        <message>
+            <source>label.noRuns</source>
+            <translation>Er ist noch nicht gelaufen.</translation>
+        </message>
+        <message>
+            <source>detail.done</source>
+            <translation>Alle Schritte sind gelaufen.</translation>
+        </message>
+        <message>
+            <source>detail.waiting</source>
+            <translation>Wartet bis %1.</translation>
+        </message>
+        <message>
+            <source>button.stopRun</source>
+            <translation>Anhalten</translation>
+        </message>
+        <message>
+            <source>button.runAgain</source>
+            <translation>Erneut ausführen</translation>
+        </message>
+        <message>
+            <source>reason.condition</source>
+            <translation>Bedingung %1 traf nicht zu.</translation>
+        </message>
+        <message>
+            <source>reason.channelGone</source>
+            <translation>Der Kanal ist weg.</translation>
+        </message>
+        <message>
+            <source>reason.channelLocked</source>
+            <translation>%1 ist gesperrt.</translation>
+        </message>
+        <message>
+            <source>reason.saverLost</source>
+            <translation>Wer ihn gespeichert hat, hat die nötige Berechtigung verloren.</translation>
+        </message>
+        <message>
+            <source>reason.saverLeft</source>
+            <translation>Wer ihn gespeichert hat, hat den Server verlassen.</translation>
+        </message>
+        <message>
+            <source>reason.roleGone</source>
+            <translation>Die Rolle ist weg.</translation>
+        </message>
+        <message>
+            <source>reason.roleAbove</source>
+            <translation>%1 steht über der Rolle dessen, der ihn gespeichert hat, also behielt %2 sie.</translation>
+        </message>
+        <message>
+            <source>reason.memberAbove</source>
+            <translation>%1 steht über dem, der ihn gespeichert hat.</translation>
+        </message>
+        <message>
+            <source>reason.admin</source>
+            <translation>%1 ist Administrator und kann nicht stummgeschaltet werden.</translation>
+        </message>
+        <message>
+            <source>reason.textEmpty</source>
+            <translation>Die Nachricht war leer.</translation>
+        </message>
+        <message>
+            <source>reason.cannotPost</source>
+            <translation>Er konnte nicht posten.</translation>
+        </message>
+        <message>
+            <source>reason.noMember</source>
+            <translation>Das Mitglied ist weg.</translation>
+        </message>
+        <message>
+            <source>reason.waitOption</source>
+            <translation>Die Option für die Dauer fehlte.</translation>
+        </message>
+        <message>
+            <source>reason.tooManyWaiting</source>
+            <translation>Es warteten schon 100 Ausführungen.</translation>
+        </message>
+        <message>
+            <source>reason.valueGone</source>
+            <translation>Der gespeicherte Wert ist weg.</translation>
+        </message>
+        <message>
+            <source>reason.listFull</source>
+            <translation>Die Liste hat schon 1000 Zeilen.</translation>
+        </message>
+        <message>
+            <source>reason.tooManySteps</source>
+            <translation>Er hat zu viele Schritte auf einmal gemacht.</translation>
+        </message>
+        <message>
+            <source>reason.reflexOff</source>
+            <translation>Er wurde ausgeschaltet oder pausiert.</translation>
+        </message>
+        <message>
+            <source>reason.changed</source>
+            <translation>Er wurde geändert, während er wartete.</translation>
+        </message>
+        <message>
+            <source>reason.stoppedBy</source>
+            <translation>Angehalten von %1.</translation>
+        </message>
+        <message>
+            <source>reason.other</source>
+            <translation>Etwas ist schiefgegangen (%1).</translation>
+        </message>
+        <message>
+            <source>label.versionsTitle</source>
+            <translation>Notizen und Versionen · %1</translation>
+        </message>
+        <message>
+            <source>label.notes</source>
+            <translation>NOTIZEN</translation>
+        </message>
+        <message>
+            <source>label.notesHint</source>
+            <translation>Für andere Admins: wofür er ist, worauf man achten sollte. Wird mit dem Reflex gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.versions</source>
+            <translation>VERSIONEN</translation>
+        </message>
+        <message>
+            <source>label.version</source>
+            <translation>Version %1</translation>
+        </message>
+        <message>
+            <source>label.current</source>
+            <translation>Aktuell</translation>
+        </message>
+        <message>
+            <source>label.pickVersion</source>
+            <translation>Wähle eine Version, um sie mit jetzt zu vergleichen.</translation>
+        </message>
+        <message>
+            <source>label.compared</source>
+            <translation>Version %1 im Vergleich mit jetzt</translation>
+        </message>
+        <message>
+            <source>label.now</source>
+            <translation>Jetzt</translation>
+        </message>
+        <message>
+            <source>label.restoreNote</source>
+            <translation>Wiederherstellen speichert Version %1 erneut, als Version %2.</translation>
+        </message>
+        <message>
+            <source>button.openInEditor</source>
+            <translation>Im Editor öffnen</translation>
+        </message>
+        <message>
+            <source>button.restore</source>
+            <translation>Wiederherstellen</translation>
+        </message>
+        <message>
+            <source>button.restoreVersion</source>
+            <translation>Version %1 wiederherstellen</translation>
+        </message>
+        <message>
+            <source>change.step</source>
+            <translation>Schritt %1 geändert</translation>
+        </message>
+        <message>
+            <source>change.added</source>
+            <translation>Schritt %1 hinzugefügt</translation>
+        </message>
+        <message>
+            <source>change.removed</source>
+            <translation>Schritt %1 entfernt</translation>
+        </message>
+        <message>
+            <source>change.restored</source>
+            <translation>Version %1 wiederhergestellt</translation>
+        </message>
+        <message>
+            <source>change.nothing</source>
+            <translation>nichts geändert</translation>
+        </message>
+        <message>
+            <source>change.created</source>
+            <translation>erstellt</translation>
+        </message>
+        <message>
+            <source>change.name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>change.persona</source>
+            <translation>Name und Bild</translation>
+        </message>
+        <message>
+            <source>change.trigger</source>
+            <translation>Auslöser</translation>
+        </message>
+        <message>
+            <source>change.conditions</source>
+            <translation>Bedingungen</translation>
+        </message>
+        <message>
+            <source>change.notes</source>
+            <translation>Notizen</translation>
+        </message>
+        <message>
+            <source>change.enabled</source>
+            <translation>eingeschaltet</translation>
+        </message>
+        <message>
+            <source>change.disabled</source>
+            <translation>ausgeschaltet</translation>
+        </message>
+        <message>
+            <source>compare.name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>compare.persona</source>
+            <translation>Postet als</translation>
+        </message>
+        <message>
+            <source>compare.notes</source>
+            <translation>Notizen</translation>
+        </message>
+        <message>
+            <source>compare.trigger</source>
+            <translation>Wenn</translation>
+        </message>
+        <message>
+            <source>compare.conditions</source>
+            <translation>Nur wenn</translation>
+        </message>
+        <message>
+            <source>compare.conditionCount</source>
+            <translation>%1 Bedingungen</translation>
+        </message>
+        <message>
+            <source>compare.notThere</source>
+            <translation>—</translation>
+        </message>
+        <message>
+            <source>compare.same</source>
+            <translation>Genau wie jetzt.</translation>
+        </message>
+        <message>
+            <source>compare.post</source>
+            <translation>In %1 posten: %2</translation>
+        </message>
+        <message>
+            <source>compare.reply</source>
+            <translation>Antworten: %1</translation>
+        </message>
+        <message>
+            <source>compare.choices</source>
+            <translation>eine von %1 Antworten</translation>
+        </message>
+        <message>
+            <source>compare.give</source>
+            <translation>%1 geben</translation>
+        </message>
+        <message>
+            <source>compare.take</source>
+            <translation>%1 entziehen</translation>
+        </message>
+        <message>
+            <source>compare.if</source>
+            <translation>Wenn…</translation>
+        </message>
+        <message>
+            <source>compare.add</source>
+            <translation>%2 zu %1 addieren</translation>
+        </message>
+        <message>
+            <source>compare.set</source>
+            <translation>%1 auf %2 setzen</translation>
+        </message>
+        <message>
+            <source>label.valuesIntro</source>
+            <translation>Was Reflexe sich merken: Zahlen wie Punkte oder Verwarnungen und Listen wie Zitate. Ein Schritt ändert sie, eine Nachricht zeigt sie.</translation>
+        </message>
+        <message>
+            <source>button.newValue</source>
+            <translation>Neuer Wert</translation>
+        </message>
+        <message>
+            <source>label.valueCount</source>
+            <translation>%1 von %2</translation>
+        </message>
+        <message>
+            <source>label.noValues</source>
+            <translation>Noch keine gespeicherten Werte.</translation>
+        </message>
+        <message>
+            <source>kind.numberMember</source>
+            <translation>Eine Zahl pro Mitglied</translation>
+        </message>
+        <message>
+            <source>kind.numberServer</source>
+            <translation>Eine Zahl für den Server</translation>
+        </message>
+        <message>
+            <source>kind.listMember</source>
+            <translation>Eine Liste pro Mitglied</translation>
+        </message>
+        <message>
+            <source>kind.listServer</source>
+            <translation>Eine Liste für den Server</translation>
+        </message>
+        <message>
+            <source>label.memberCount</source>
+            <translation>%1 Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.lineCount</source>
+            <translation>%1 Zeilen</translation>
+        </message>
+        <message>
+            <source>label.usedBy</source>
+            <translation>Genutzt von %1</translation>
+        </message>
+        <message>
+            <source>label.usedByNone</source>
+            <translation>Kein Reflex nutzt ihn.</translation>
+        </message>
+        <message>
+            <source>line.numberMember</source>
+            <translation>Von %1 bis %2, beginnend bei %3. Mitglieder beim Startwert werden nicht aufgeführt.</translation>
+        </message>
+        <message>
+            <source>line.numberServer</source>
+            <translation>Von %1 bis %2, beginnend bei %3.</translation>
+        </message>
+        <message>
+            <source>line.listMember</source>
+            <translation>Bis zu 1000 Zeilen je Mitglied. Eine Nachricht zeigt eine zufällige.</translation>
+        </message>
+        <message>
+            <source>line.listServer</source>
+            <translation>Bis zu 1000 Zeilen. Eine Nachricht zeigt eine zufällige.</translation>
+        </message>
+        <message>
+            <source>placeholder.findMember</source>
+            <translation>Mitglied suchen</translation>
+        </message>
+        <message>
+            <source>label.columnMember</source>
+            <translation>MITGLIED</translation>
+        </message>
+        <message>
+            <source>label.columnServer</source>
+            <translation>SERVER</translation>
+        </message>
+        <message>
+            <source>label.columnValue</source>
+            <translation>WERT</translation>
+        </message>
+        <message>
+            <source>label.columnChanged</source>
+            <translation>ZULETZT GEÄNDERT</translation>
+        </message>
+        <message>
+            <source>label.leftMember</source>
+            <translation>(gegangen)</translation>
+        </message>
+        <message>
+            <source>label.byReflex</source>
+            <translation>durch einen Reflex</translation>
+        </message>
+        <message>
+            <source>label.byHand</source>
+            <translation>durch %1</translation>
+        </message>
+        <message>
+            <source>button.change</source>
+            <translation>Ändern</translation>
+        </message>
+        <message>
+            <source>button.reset</source>
+            <translation>Zurücksetzen</translation>
+        </message>
+        <message>
+            <source>button.removeLine</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.noEntries</source>
+            <translation>Alle Mitglieder stehen beim Startwert.</translation>
+        </message>
+        <message>
+            <source>label.serverAtStart</source>
+            <translation>Er steht beim Startwert.</translation>
+        </message>
+        <message>
+            <source>label.noLines</source>
+            <translation>Noch keine Zeilen.</translation>
+        </message>
+        <message>
+            <source>button.deleteValue</source>
+            <translation>Löschen</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteValue.title</source>
+            <translation>Gespeicherten Wert löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteValue.body</source>
+            <translation>Alles, was er enthält, geht mit verloren. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>dialog.changeValue.title</source>
+            <translation>Wert ändern</translation>
+        </message>
+        <message>
+            <source>dialog.changeValue.label</source>
+            <translation>Neuer Wert für %1:</translation>
+        </message>
+        <message>
+            <source>label.worthKnowing</source>
+            <translation>GUT ZU WISSEN</translation>
+        </message>
+        <message>
+            <source>note.valuesByHand</source>
+            <translation>Eine Änderung von Hand steht im Audit-Log.</translation>
+        </message>
+        <message>
+            <source>note.valuesLeavers</source>
+            <translation>Wer den Server verlässt, behält seine Werte 30 Tage lang, falls er zurückkommt.</translation>
+        </message>
+        <message>
+            <source>note.valuesInUse</source>
+            <translation>Ein Wert, den ein Reflex nutzt, lässt sich nicht löschen.</translation>
+        </message>
+        <message>
+            <source>note.valuesSealed</source>
+            <translation>Zeilen werden verschlüsselt gespeichert.</translation>
+        </message>
+        <message>
+            <source>dialog.newValue.title</source>
+            <translation>Neuer gespeicherter Wert</translation>
+        </message>
+        <message>
+            <source>label.valueName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>label.valueKind</source>
+            <translation>Art</translation>
+        </message>
+        <message>
+            <source>kind.number</source>
+            <translation>Eine Zahl</translation>
+        </message>
+        <message>
+            <source>kind.list</source>
+            <translation>Eine Liste von Zeilen</translation>
+        </message>
+        <message>
+            <source>label.valueScope</source>
+            <translation>Wessen</translation>
+        </message>
+        <message>
+            <source>scope.member</source>
+            <translation>Jedes Mitglieds</translation>
+        </message>
+        <message>
+            <source>scope.server</source>
+            <translation>Des Servers</translation>
+        </message>
+        <message>
+            <source>label.valueMin</source>
+            <translation>Kleinster</translation>
+        </message>
+        <message>
+            <source>label.valueMax</source>
+            <translation>Größter</translation>
+        </message>
+        <message>
+            <source>label.valueStart</source>
+            <translation>Beginnt bei</translation>
+        </message>
+        <message>
+            <source>button.makeValue</source>
+            <translation>Anlegen</translation>
+        </message>
+        <message>
+            <source>pretend.member_join</source>
+            <translation>gerade beigetreten wäre</translation>
+        </message>
+        <message>
+            <source>pretend.member_leave</source>
+            <translation>gerade gegangen wäre</translation>
+        </message>
+        <message>
+            <source>pretend.role_given</source>
+            <translation>gerade die Rolle bekommen hätte</translation>
+        </message>
+        <message>
+            <source>pretend.role_taken</source>
+            <translation>gerade die Rolle verloren hätte</translation>
+        </message>
+        <message>
+            <source>pretend.command</source>
+            <translation>ihn genutzt hätte</translation>
+        </message>
+        <message>
+            <source>pretend.message_action</source>
+            <translation>ihn bei einer Nachricht gewählt hätte</translation>
+        </message>
+        <message>
+            <source>pretend.member_action</source>
+            <translation>ihn bei sich selbst gewählt hätte</translation>
+        </message>
+        <message>
+            <source>pretend.schedule</source>
+            <translation>seine Zeit gekommen wäre</translation>
+        </message>
+        <message>
+            <source>pretend.message</source>
+            <translation>geschrieben hätte</translation>
+        </message>
+        <message>
+            <source>pretend.reaction</source>
+            <translation>auf eine Nachricht reagiert hätte</translation>
+        </message>
+        <message>
+            <source>compare.then</source>
+            <translation>Damals</translation>
+        </message>
+        <message>
+            <source>who.member_join</source>
+            <translation>%1 ist beigetreten</translation>
+        </message>
+        <message>
+            <source>who.member_leave</source>
+            <translation>%1 ist gegangen</translation>
+        </message>
+        <message>
+            <source>who.role_given</source>
+            <translation>%1 hat eine Rolle bekommen</translation>
+        </message>
+        <message>
+            <source>who.role_taken</source>
+            <translation>%1 hat eine Rolle verloren</translation>
+        </message>
+        <message>
+            <source>who.command</source>
+            <translation>%1 hat ihn genutzt</translation>
+        </message>
+        <message>
+            <source>who.message_action</source>
+            <translation>%1 hat ihn bei einer Nachricht gewählt</translation>
+        </message>
+        <message>
+            <source>who.member_action</source>
+            <translation>%1 hat ihn bei einem Mitglied gewählt</translation>
+        </message>
+        <message>
+            <source>who.schedule</source>
+            <translation>Seine Zeit war gekommen</translation>
+        </message>
+        <message>
+            <source>who.message</source>
+            <translation>%1 hat geschrieben</translation>
+        </message>
+        <message>
+            <source>who.reaction</source>
+            <translation>%1 hat reagiert</translation>
+        </message>
+        <message>
+            <source>state.done</source>
+            <translation>Erledigt</translation>
+        </message>
+        <message>
+            <source>state.waiting</source>
+            <translation>Wartet: %1</translation>
+        </message>
+        <message>
+            <source>state.failed</source>
+            <translation>Fehlgeschlagen: %1</translation>
+        </message>
+        <message>
+            <source>state.skipped</source>
+            <translation>Übersprungen: %1</translation>
+        </message>
+        <message>
+            <source>state.stopped</source>
+            <translation>Angehalten</translation>
         </message>
     </context>
     <context>

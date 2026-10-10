@@ -9,6 +9,7 @@
  */
 #pragma once
 
+#include "ReflexPages.h"
 #include "ReflexUi.h"
 
 #include <QJsonArray>
@@ -23,6 +24,7 @@ class QStackedWidget;
 class QStandardItemModel;
 class QVBoxLayout;
 class ReflexEditor;
+namespace synapsys::controller { class ReflexController; }
 
 namespace synapsys::session { class ClientSession; }
 
@@ -33,6 +35,12 @@ public:
 
     /** @brief How members are named: who saved a reflex. */
     void setMemberNames(std::function<QString(quint64)> nameOf);
+
+    /** @brief Every member, to pick from in a test: shown name and id. */
+    void setMemberList(synapsys::ui::reflexes::MemberList members) { members_ = std::move(members); }
+
+    /** @brief The controller its pages ask: the test, versions, saved values and history pages are made with it. */
+    void setController(synapsys::controller::ReflexController* controller);
 
     /** @return Whether leaving now would lose changes made in the editor. */
     bool hasUnsavedChanges() const;
@@ -77,6 +85,23 @@ private:
 
     /** @brief Back to the list. */
     void showList();
+
+    /** @brief One of the tabs: the reflexes, the saved values, or every reflex's history. */
+    void showTab(int tab);
+
+    /** @brief The editor told what saved values there are, the channels and the names. */
+    void prepareEditor();
+
+    QPointer<synapsys::controller::ReflexController> controller_;
+    synapsys::ui::reflexes::MemberList members_;
+    QWidget* browse_ = nullptr;
+    QStackedWidget* tabs_ = nullptr;
+    QVector<QPushButton*> tabButtons_;
+    synapsys::ui::reflexes::ValuesPage* valuesPage_ = nullptr;
+    synapsys::ui::reflexes::HistoryList* allHistory_ = nullptr;
+    synapsys::ui::reflexes::TestPage* testPage_ = nullptr;
+    synapsys::ui::reflexes::VersionsPage* versionsPage_ = nullptr;
+    QPushButton* schedulesChip_ = nullptr;
 
     QPointer<QStandardItemModel> channels_;
     QPointer<synapsys::session::ClientSession> session_;
