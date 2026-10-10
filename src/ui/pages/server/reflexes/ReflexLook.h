@@ -67,6 +67,7 @@ namespace synapsys::ui::reflexes {
             IdPills* roles = nullptr;
             QCheckBox* again = nullptr;
             StepList* steps = nullptr;
+            EditorContext* ctx = nullptr;   ///< What its steps see; lives as long as its box.
         };
 
         void addField(const QString& name, const QString& value);

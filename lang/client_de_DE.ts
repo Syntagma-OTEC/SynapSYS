@@ -9835,7 +9835,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.othersDontSee</source>
-            <translation>Andere sehen %1 gar nicht.</translation>
+            <translation>Der Besitzer des Servers kann %1 immer nutzen. Andere brauchen eine dieser Rollen und sehen es sonst gar nicht.</translation>
         </message>
         <message>
             <source>label.where</source>

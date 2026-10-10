@@ -1,6 +1,7 @@
 #include "ReflexLook.h"
 
 #include "ReflexValueEdit.h"
+#include "src/session/ClientSession.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 
 #include <QButtonGroup>
@@ -26,6 +27,12 @@ namespace synapsys::ui::reflexes {
         constexpr int kMaxFieldName = 64;
 
         const char* const kColours[] = { "accent", "teal", "amber", "red", "green", "blue", "purple", "grey" };
+
+        /** @brief A button's own context, kept by its box: whether it may be pressed again is its alone. */
+        struct ButtonContext : QObject {
+            using QObject::QObject;
+            EditorContext ctx;
+        };
     }
 
     LookEditor::LookEditor(EditorContext* ctx, const QJsonObject& step, int depth, QWidget* parent)
@@ -224,9 +231,10 @@ namespace synapsys::ui::reflexes {
 
         line->layout()->addWidget(word(text("look.pressedBy"), line));
         EditorContext* ctx = ctx_;
-        b.roles = new IdPills([ctx] { return holdableRoles(*ctx); },
+        b.roles = new IdPills([ctx] { return whoRoles(*ctx, false); },
                               [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); },
                               text("tooltip.addRole"), line);
+        b.roles->pickRolesFrom([ctx] { return ctx->session ? ctx->session->roles() : QVector<synapsys::model::RoleDef>(); });
         QVector<quint64> roles;
         for (const QJsonValue& r : button.value("roles").toArray()) roles.append(r.toString().toULongLong());
         b.roles->setIds(roles);
@@ -244,7 +252,10 @@ namespace synapsys::ui::reflexes {
         line->layout()->addWidget(remove);
         v->addWidget(line);
 
-        b.steps = new StepList(&buttonCtx_, depth_ + 1, b.box);
+        b.ctx = &(new ButtonContext(b.box))->ctx;
+        *b.ctx = buttonCtx_;
+        b.ctx->again = b.again->isChecked();
+        b.steps = new StepList(b.ctx, depth_ + 1, b.box);
         b.steps->setSteps(button.value("steps").toArray());
         v->addWidget(b.steps);
         auto* add = linkButton(text("button.addStepHere"), b.box);
@@ -269,7 +280,11 @@ namespace synapsys::ui::reflexes {
         connect(b.label, &QLineEdit::textEdited, this, &LookEditor::changed);
         connect(b.style, qOverload<int>(&QComboBox::currentIndexChanged), this, &LookEditor::changed);
         connect(b.roles, &IdPills::changed, this, &LookEditor::changed);
-        connect(b.again, &QCheckBox::toggled, this, &LookEditor::changed);
+        connect(b.again, &QCheckBox::toggled, this, [this, ctx = b.ctx, steps = b.steps](bool on) {
+            ctx->again = on;
+            steps->refreshContext();
+            emit changed();
+        });
         buttonRows_->addWidget(b.box);
         buttons_.append(b);
     }
@@ -339,7 +354,11 @@ namespace synapsys::ui::reflexes {
         // A button's steps see what the reflex sees, and whoever pressed as the user.
         buttonCtx_ = *ctx_;
         buttonCtx_.inButton = true;
-        for (const Button& b : buttons_) b.steps->refreshContext();
+        for (const Button& b : buttons_) {
+            *b.ctx = buttonCtx_;
+            b.ctx->again = b.again->isChecked();
+            b.steps->refreshContext();
+        }
         refresh();
     }
 }

@@ -6,6 +6,7 @@
  */
 #include "ReflexParts.h"
 #include "ReflexValueEdit.h"
+#include "src/session/ClientSession.h"
 #include "src/model/Card.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
 #include "src/ui/pages/Overlay.h"
@@ -223,6 +224,7 @@ namespace synapsys::ui::reflexes {
             auto* roles = new IdPills([ctx] { return holdableRoles(*ctx); },
                                       [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); },
                                       text("tooltip.addRole"), line);
+            roles->pickRolesFrom([ctx] { return ctx->session ? ctx->session->roles() : QVector<synapsys::model::RoleDef>(); });
             roles->setIds(idsFrom(step.value("roles")));
             roles->setEmptyText(text("label.nobodyElse"));
             flow->addWidget(roles);

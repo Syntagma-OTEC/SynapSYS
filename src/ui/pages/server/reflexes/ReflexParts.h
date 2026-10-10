@@ -11,6 +11,7 @@
 #pragma once
 
 #include "ReflexUi.h"
+#include "src/model/Role.h"
 
 #include <QFrame>
 #include <QJsonArray>
@@ -27,6 +28,7 @@ class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 class ReflexValueEdit;
+class RolePicker;
 
 namespace synapsys::session { class ClientSession; }
 
@@ -48,6 +50,7 @@ namespace synapsys::ui::reflexes {
         QVector<QPair<QString, quint64>> lists;
         QVector<QPair<QString, quint64>> forums;
         bool inButton = false;                           ///< A button's steps: whoever pressed is the user; no buttons, waits or forms.
+        bool again = false;                              ///< That button may be pressed again: nothing under it decides the post.
         int formQuestions = -1;                          ///< Questions of the forms it asks with, the most; -1 for none.
 
         std::function<int()> stepCount;                  ///< Every step there is, nested ones too.
@@ -80,6 +83,9 @@ namespace synapsys::ui::reflexes {
     /** @return The roles that can be held, highest first, for pills to offer; @everyone too when asked. */
     QVector<QPair<QString, quint64>> holdableRoles(const EditorContext& ctx, bool everyone = false);
 
+    /** @return Who something can be left to: the owner's role and every role that can be held; @everyone too when asked. */
+    QVector<QPair<QString, quint64>> whoRoles(const EditorContext& ctx, bool everyone = true);
+
     /** @brief Fills a combo with channels, the current one chosen. */
     void fillChannels(QComboBox* combo, const QVector<QPair<QString, quint64>>& channels, quint64 chosen);
 
@@ -103,6 +109,9 @@ namespace synapsys::ui::reflexes {
         /** @brief What it says while there are none: "Every channel". */
         void setEmptyText(const QString& text);
 
+        /** @brief Roles, not channels: + opens the role picker over every role there is, several at a time. */
+        void pickRolesFrom(std::function<QVector<synapsys::model::RoleDef>()> everyRole);
+
     signals:
         void changed();
 
@@ -111,6 +120,8 @@ namespace synapsys::ui::reflexes {
 
         std::function<QVector<QPair<QString, quint64>>()> offer_;
         std::function<QString(quint64)> nameOf_;
+        std::function<QVector<synapsys::model::RoleDef>()> everyRole_;
+        RolePicker* picker_ = nullptr;
         QString addLabel_;
         QString emptyText_;
         QVector<quint64> ids_;

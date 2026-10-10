@@ -9835,7 +9835,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.othersDontSee</source>
-            <translation>Others don&apos;t see %1 at all.</translation>
+            <translation>The server&apos;s owner can always use %1. Others need one of these roles and don&apos;t see it otherwise.</translation>
         </message>
         <message>
             <source>label.where</source>

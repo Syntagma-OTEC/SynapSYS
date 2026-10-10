@@ -11288,6 +11288,24 @@ private slots:
         QCOMPARE(reflexIn(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray(), id)
                      .value("enabled").toBool(), true);
 
+        // Left to a role: the owner may use it all the same, a member without the role may not, nor sees it.
+        QJsonObject staff = claim;
+        staff["name"] = "Staff only";
+        staff["persona"] = "Staffers";
+        staff["trigger"] = QJsonObject{ {"kind", "command"}, {"name", "staffonly"}, {"description", "Staff"}, {"roles", QJsonArray{ helpers }} };
+        staff["steps"] = QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", "Hello staff"} } };
+        QVERIFY(!saveReflex(owner, staff).value("id").toString().isEmpty());
+        quint8 used = 1;
+        useCommand(owner, room, QStringLiteral("staffonly"), {}, &used);
+        QCOMPARE(used, quint8(0));
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("nostaff"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+        QCOMPARE(useCommand(m, room, QStringLiteral("staffonly"), {}).value("error").toString(), QStringLiteral("NOT_FOUND"));
+        for (const QJsonValue& c : commandsIn(m, room)) QVERIFY(c.toObject().value("name").toString() != QLatin1String("staffonly"));
+
         // Each part within its limit, the whole past it.
         QJsonArray many;
         for (int i = 0; i < 40; ++i)

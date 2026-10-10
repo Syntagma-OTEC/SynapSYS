@@ -425,20 +425,13 @@ QWidget* ReflexEditor::buildUse(QWidget* parent) {
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(8);
 
-    // Who may use it: roles, @everyone for anyone; the rest never see it.
-    const auto holdable = [this] {
-        QVector<QPair<QString, quint64>> out;
-        QVector<RoleDef> roles = ctx_.session ? ctx_.session->roles() : QVector<RoleDef>();
-        std::sort(roles.begin(), roles.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
-        for (const RoleDef& r : roles)
-            if (r.isEveryone() || synapsys::model::isAssignable(r)) out.append({ r.isEveryone() ? QStringLiteral("@everyone") : r.name, r.id });
-        return out;
-    };
+    // Who may use it: roles, @everyone for anyone; the rest never see it. The owner always may.
     const auto roleName = [this](quint64 id) {
         if (id == kEveryoneRoleId) return QStringLiteral("@everyone");
         return ctx_.names.role ? ctx_.names.role(id) : QString();
     };
-    roles_ = new rx::IdPills(holdable, roleName, rx::text("tooltip.addRole"), box);
+    roles_ = new rx::IdPills([this] { return rx::whoRoles(ctx_); }, roleName, rx::text("tooltip.addRole"), box);
+    roles_->pickRolesFrom([this] { return ctx_.session ? ctx_.session->roles() : QVector<RoleDef>(); });
 
     auto* who = new QWidget(box);
     who->setObjectName(QStringLiteral("reflexSentence"));

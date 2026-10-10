@@ -7,6 +7,7 @@
 #include "src/ui/PlainText.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/components/elements/MemberCard/RolePicker.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 
 #include <QComboBox>
@@ -22,6 +23,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <limits>
 
 namespace synapsys::ui::reflexes {
 
@@ -107,6 +109,19 @@ namespace synapsys::ui::reflexes {
         return out;
     }
 
+    QVector<QPair<QString, quint64>> whoRoles(const EditorContext& ctx, bool everyone) {
+        // The owner's role too: chosen alone, it leaves something to the owner, who may always.
+        QVector<synapsys::model::RoleDef> roles = ctx.session ? ctx.session->roles() : QVector<synapsys::model::RoleDef>();
+        std::sort(roles.begin(), roles.end(), [](const auto& a, const auto& b) { return a.position > b.position; });
+        QVector<QPair<QString, quint64>> out;
+        for (const auto& r : roles) {
+            if (r.isEveryone()) {
+                if (everyone) out.prepend({ QStringLiteral("@everyone"), r.id });
+            } else if (r.isOwner() || synapsys::model::isAssignable(r)) out.append({ r.name, r.id });
+        }
+        return out;
+    }
+
     void fillRoles(QComboBox* combo, const EditorContext& ctx, quint64 chosen, bool everyone) {
         const QSignalBlocker hold(combo);
         combo->clear();
@@ -186,6 +201,18 @@ namespace synapsys::ui::reflexes {
         rebuild();
     }
 
+    void IdPills::pickRolesFrom(std::function<QVector<synapsys::model::RoleDef>()> everyRole) {
+        everyRole_ = std::move(everyRole);
+        if (picker_) return;
+        picker_ = new RolePicker(this);
+        connect(picker_, &RolePicker::picked, this, [this](const QVector<quint64>& roleIds) {
+            for (quint64 id : roleIds)
+                if (!ids_.contains(id) && ids_.size() < kMaxListed) ids_.append(id);
+            rebuild();
+            emit changed();
+        });
+    }
+
     void IdPills::rebuild() {
         QLayout* flow = layout();
         while (QLayoutItem* item = flow->takeAt(0)) {
@@ -215,6 +242,22 @@ namespace synapsys::ui::reflexes {
         plus->setEnabled(ids_.size() < kMaxListed);
 
         connect(plus, &QPushButton::clicked, this, [this, plus] {
+            // Roles in the picker, grouped under their dividers, several at a time; @everyone heads the list.
+            if (picker_ && everyRole_) {
+                QVector<quint64> offered;
+                for (const auto& [name, id] : offer_())
+                    if (!ids_.contains(id)) offered.append(id);
+                if (offered.isEmpty()) return;
+                QVector<synapsys::model::RoleDef> roles = everyRole_();
+                for (synapsys::model::RoleDef& r : roles)
+                    if (r.isEveryone()) {
+                        r.name = QStringLiteral("@everyone");
+                        r.position = std::numeric_limits<int>::max();
+                    }
+                picker_->popUp(roles, offered, QRect(plus->mapToGlobal(QPoint(0, 0)), plus->size()));
+                return;
+            }
+
             QMenu menu(plus);
             for (const auto& [name, id] : offer_())
                 if (!ids_.contains(id))
@@ -1140,7 +1183,7 @@ namespace synapsys::ui::reflexes {
         }
         if (depth_ < kMaxDepth) add("menu.stepIf", "if");
         if (!ctx_->inButton) add("menu.stepWait", "wait");
-        if (ctx_->inButton) add("menu.stepMark", "mark");
+        if (ctx_->inButton && !ctx_->again) add("menu.stepMark", "mark");
         if (isUsed(ctx_->trigger) && !ctx_->inButton) add("menu.stepAskForm", "ask_form");
 
         // A value step for each kind there is a saved value of; those for a member only where there is one.
