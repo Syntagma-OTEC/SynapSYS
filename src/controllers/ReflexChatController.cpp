@@ -27,8 +27,10 @@
 #include <QDateTime>
 #include <QMenu>
 #include <QStandardItemModel>
+#include <QTimer>
 
 #include <algorithm>
+#include <limits>
 
 namespace rx = synapsys::ui::reflexes;
 
@@ -96,8 +98,10 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
         reflexes_->runCommand(session_->currentChannelId(), name, options);
     });
     connect(form, &CommandForm::cancelled, this, &ReflexChatController::closeForm);
-    connect(reflexes_, &ReflexController::commandAnswered, form, [this, form](bool taken, const QString& text) {
-        if (form->command().isEmpty()) return;
+    connect(reflexes_, &ReflexController::commandAnswered, form, [this, form](const QString& name, bool taken, const QString& text) {
+        // Only the answer to what this form sent: one for a form closed meanwhile says nothing to the next.
+        if (!form->sending() || (!name.isEmpty() && form->command() != name)) return;
+        form->answered();
         if (taken) closeForm();
         else form->showError(text);
     });
@@ -126,47 +130,52 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
         reflexes_->dismissAnswer(session_->currentChannelId(), id);
     });
 
-    // Buttons under reflex posts: greyed where the roles they ask for aren't this account's, pressed on the server.
-    delegate->setReflexPressRule([this](const QVector<quint64>& roles) {
-        if (!session_ || session_->isOwner() || session_->can(synapsys::model::Administrator)) return true;
-        const auto held = session_->user().roles();
-        for (quint64 role : roles)
-            if (held.contains(role)) return true;
-        return false;
-    });
-    connect(delegate, &UiMessageDelegate::reflexButtonClicked, reflexes_, &ReflexController::press);
+    // Buttons under reflex posts, in the channel and in a thread: decided in whichever list shows the post.
+    addList(ui_->getMessageModel(), delegate);
     connect(messages_, &MessageController::reflexPostDecided, this, [this](const QString& messageId, const QJsonObject& decided) {
-        if (ui_ && ui_->getMessageModel()) ui_->getMessageModel()->setReflexDecided(messageId, decided);
+        for (const List& list : std::as_const(lists_))
+            if (list.model) list.model->setReflexDecided(messageId, decided);
     });
-    connect(reflexes_, &ReflexController::buttonRefused, this, [this](const QString& error, int) {
+    connect(reflexes_, &ReflexController::buttonRefused, this, [this](const QString& error, int retryAfterSeconds) {
         // Pressed again too soon says nothing: the first press is on its way.
         if (error == QLatin1String("COOLDOWN")) return;
         const QString text = error == QLatin1String("FORBIDDEN") ? rx::text("press.forbidden")
                            : error == QLatin1String("DECIDED")   ? rx::text("press.decided")
                            : error == QLatin1String("NOT_FOUND") ? rx::text("press.gone")
-                                                                 : rx::useErrorText(error, QString(), 0);
+                                                                 : rx::useErrorText(error, QString(), retryAfterSeconds);
         prompts_->warn(rx::text("messageBox.pressRefused.title"), text);
     });
 
     // A reflex asks with a form: the app's own, answered or closed; the run waits for it.
-    connect(reflexes_, &ReflexController::formAsked, this, [this](const QString& runId, const QJsonObject& reflex, const QJsonObject& form, qint64) {
+    connect(reflexes_, &ReflexController::formAsked, this,
+            [this](const QString& runId, const QJsonObject& reflex, const QJsonObject& form, qint64 until) {
+        // Within the limits any form keeps, as the server sends it; anything else is declined, so the run goes on.
         namespace cards = synapsys::model::cards;
         const cards::FormText words = cards::FormText::fromJson(form);
+        const QJsonArray questions = form.value("questions").toArray();
         cards::FormSpec spec;
-        for (const QJsonValue& v : form.value("questions").toArray()) {
+        bool fits = !questions.isEmpty() && questions.size() <= cards::kMaxFormQuestions;
+
+        for (const QJsonValue& v : questions) {
+            if (!fits) break;
             const QJsonObject q = v.toObject();
             cards::Question question;
             bool known = false;
             question.type = cards::questionTypeFrom(q.value("type").toString(), &known);
-            if (!known) return;
             question.required = q.value("required").toBool();
             question.choices = cards::hasChoices(question.type) ? static_cast<int>(q.value("choices").toArray().size()) : 0;
+            fits = known && (!cards::hasChoices(question.type)
+                             || (question.choices >= cards::kMinChoices && question.choices <= cards::kMaxChoices));
             spec.questions.append(question);
         }
-        if (spec.questions.isEmpty()) return;
+        if (!fits) {
+            reflexes_->cancelForm(runId);
+            return;
+        }
 
+        // Its own title heads it; which reflex asks is said with it.
         auto* dialog = new FormFillDialog(words, spec, QJsonArray());
-        dialog->setWindowTitle(rx::text("dialog.reflexForm.title").arg(reflex.value("name").toString()));
+        dialog->setWindowTitle(rx::text("dialog.reflexForm.title").arg(reflex.value("name").toString(), words.title));
         QPointer<ReflexController> reflexes = reflexes_;
         connect(dialog, &QDialog::accepted, this, [reflexes, dialog, runId] {
             if (reflexes) reflexes->answerForm(runId, dialog->answers());
@@ -176,10 +185,18 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
         });
         if (ui_ && ui_->chatPage()) synapsys::ui::Overlay::open(dialog, ui_->chatPage()->window());
         else dialog->deleteLater();
+
+        // Closed when its time is up: answers after that would only be lost.
+        const qint64 left = until - QDateTime::currentMSecsSinceEpoch();
+        if (left > 0 && left < std::numeric_limits<int>::max()) {
+            const QPointer<FormFillDialog> open(dialog);
+            QTimer::singleShot(static_cast<int>(left), this, [open] { if (open) open->reject(); });
+        }
     });
     connect(reflexes_, &ReflexController::formAnswered, this, [this](const QString&, const QString& error) {
-        if (!error.isEmpty() && error != QLatin1String("NOT_FOUND"))
-            prompts_->warn(rx::text("messageBox.formRefused.title"), rx::text("press.formRefused"));
+        if (error.isEmpty()) return;
+        prompts_->warn(rx::text("messageBox.formRefused.title"),
+                       error == QLatin1String("PAUSED") ? rx::text("press.formPaused") : rx::text("press.formRefused"));
     });
 
     // The REFLEXES part of the menus.
@@ -187,7 +204,22 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
     ui_->setMemberMenuExtension([this](QMenu& menu, quint64 userId) { extendMemberMenu(menu, userId); });
 }
 
+void ReflexChatController::addList(UiMessageModel* model, UiMessageDelegate* delegate) {
+    // Greyed where the roles a button asks for aren't this account's; pressed on the server.
+    delegate->setReflexPressRule([this](const QVector<quint64>& roles) {
+        if (!session_ || session_->isOwner() || session_->can(synapsys::model::Administrator)) return true;
+        const auto held = session_->user().roles();
+        for (quint64 role : roles)
+            if (held.contains(role)) return true;
+        return false;
+    });
+    connect(delegate, &UiMessageDelegate::reflexButtonClicked, reflexes_, &ReflexController::press);
+    lists_.append({ model, delegate });
+}
+
 ReflexChatController::~ReflexChatController() {
+    for (const List& list : std::as_const(lists_))
+        if (list.delegate) list.delegate->setReflexPressRule({});
     if (auto* composer = qobject_cast<DynQTextEdit*>(composer_.data())) composer->setCommandProvider({});
     if (auto* form = qobject_cast<CommandForm*>(form_.data())) form->setSources({}, {}, {});
     if (messages_) messages_->setLocalMessages({});

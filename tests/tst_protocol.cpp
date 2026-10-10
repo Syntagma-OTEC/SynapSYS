@@ -11252,6 +11252,81 @@ private slots:
 
     // --- Phase 11e: buttons, forms, protection, moderation, the other kinds of channel ---
 
+    void switchingOnAsksAndDeletedPostsKeepNothing() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("switch-room"), &category, &key);
+        const QString helpers = makeRole(owner, QStringLiteral("Helpers"), 0);
+        QVERIFY(!room.isEmpty() && !helpers.isEmpty());
+
+        // A command anyone may use that hands out a role: saved switched off, nothing is asked yet; the save names itself.
+        const QJsonObject claim{
+            {"name", "Claim"}, {"persona", "Claims"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "claim"}, {"description", "Claim"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "give_role"}, {"role", helpers}, {"target", "user"} } }} };
+        QJsonObject answer = reflexAsk(owner, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE,
+                                       { {"definition", claim}, {"enabled", false}, {"ref", "editor-7"} });
+        QVERIFY2(!answer.contains("error"), qPrintable(answer.value("error").toString()));
+        QCOMPARE(answer.value("ref").toString(), QStringLiteral("editor-7"));
+        const QString id = answer.value("id").toString();
+
+        // Switched on, it asks what a save would have; confirmed, it goes on.
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_ENABLE, MAGIC_REFLEX_ENABLE_RESPONSE, { {"id", id}, {"enabled", true} }).value("error").toString(),
+                 QStringLiteral("NEEDS_CONFIRM"));
+        QVERIFY(!reflexAsk(owner, MAGIC_REFLEX_ENABLE, MAGIC_REFLEX_ENABLE_RESPONSE,
+                           { {"id", id}, {"enabled", true}, {"confirmEveryone", true} }).contains("error"));
+        QCOMPARE(reflexIn(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray(), id)
+                     .value("enabled").toBool(), true);
+
+        // Each part within its limit, the whole past it.
+        QJsonArray many;
+        for (int i = 0; i < 40; ++i)
+            many.append(QJsonObject{ {"kind", "post"}, {"channel", room}, {"text", QString(2000, QLatin1Char('x'))} });
+        QJsonObject big = claim;
+        big["name"] = "Big";
+        big["persona"] = "Bigger";
+        big["steps"] = many;
+        QCOMPARE(saveReflex(owner, big, false).value("error").toString(), QStringLiteral("TOO_LARGE"));
+
+        // A post with a button anyone may press again; deleted, its button is gone with it.
+        const QJsonObject card{
+            {"name", "Card"}, {"persona", "Cards"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "card"}, {"description", "Card"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"text", "Press it"}, {"pings", "none"},
+                {"buttons", QJsonArray{ QJsonObject{ {"label", "Wave"}, {"again", true},
+                    {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", "Hi {user.name}"} } }} } }} } }} };
+        QVERIFY(!saveReflex(owner, card).value("id").toString().isEmpty());
+        owner.forget();
+        quint8 status = 1;
+        useCommand(owner, room, QStringLiteral("card"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        const QJsonObject post = reflexPostIn(owner, room, 5000);
+        const QString postId = post.value("id").toString();
+        QVERIFY(!postId.isEmpty());
+        QVERIFY(!reflexAsk(owner, MAGIC_REFLEX_BUTTON, MAGIC_REFLEX_BUTTON_RESPONSE, { {"messageId", postId}, {"button", 0} }).contains("error"));
+
+        owner.forget();
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", postId}, {"channelId", room} });
+        QVERIFY(owner.await(MAGIC_MSG_DELETE_BROADCAST, &f));
+        QTest::qWait(3200);   // past the presser's own pause between presses
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_BUTTON, MAGIC_REFLEX_BUTTON_RESPONSE, { {"messageId", postId}, {"button", 0} }).value("error").toString(),
+                 QStringLiteral("NOT_FOUND"));
+
+        // A number no whole number holds is refused, not converted.
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_BUTTON, MAGIC_REFLEX_BUTTON_RESPONSE, { {"messageId", postId}, {"button", 1e300} }).value("error").toString(),
+                 QStringLiteral("INVALID_FORMAT"));
+    }
+
     void buttonsAndFormsAnswerAsTheyWerePosted() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

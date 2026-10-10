@@ -254,9 +254,10 @@ namespace synapsys::templates {
      *
      * Ids become a template's references on export, and references the new ids on import. One a function
      * gives nothing for is left out of a list, or left empty where it stands alone, for the editor to ask.
+     * @return nullopt when a list that named something would name nothing: empty means everyone or everywhere.
      */
-    QJsonObject remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
-                            const std::function<QString(const QString&)>& channel);
+    std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
+                                           const std::function<QString(const QString&)>& channel);
 
     /** @brief Reflexes a template can carry at most, and saved values. */
     inline constexpr int kMaxTemplateReflexes = 50;

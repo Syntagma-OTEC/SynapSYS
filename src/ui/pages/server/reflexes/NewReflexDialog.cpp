@@ -14,6 +14,8 @@
 #include <QTimeZone>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace rx = synapsys::ui::reflexes;
 
 namespace {
@@ -58,11 +60,14 @@ namespace {
             v->addWidget(icon);
             v->addWidget(title);
         } else {
-            head->addWidget(icon);
+            head->addWidget(icon, 0, Qt::AlignTop);
             head->addWidget(title, 1);
+            // As tall as its word, beside the title's first line however many lines the title takes.
             auto* chip = new QLabel(kind, button);
             chip->setObjectName(QStringLiteral("reflexKind"));
-            head->addWidget(chip);
+            chip->setAlignment(Qt::AlignCenter);
+            chip->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            head->addWidget(chip, 0, Qt::AlignTop);
             v->addLayout(head);
         }
 
@@ -80,7 +85,7 @@ namespace {
 NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     setObjectName(QStringLiteral("newReflexDialog"));
     setWindowTitle(rx::text("dialog.newReflex.title"));
-    setMinimumWidth(940);
+    setMinimumWidth(900);
 
     auto* v = new QVBoxLayout(this);
     v->setSpacing(14);
@@ -97,6 +102,7 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     auto* scratchHeading = new QLabel(rx::text("label.fromScratch"), this);
     scratchHeading->setObjectName(QStringLiteral("reflexPanelHeading"));
     v->addWidget(scratchHeading);
+
     auto* scratch = new QGridLayout;
     scratch->setSpacing(10);
     QPushButton* event = card(rx::Glyph::Bolt, rx::text("kind.event"), rx::text("kind.eventLine"), QString(), this);
@@ -107,6 +113,7 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     choices_->addButton(command, ScratchCommand);
     choices_->addButton(schedule, ScratchSchedule);
     choices_->addButton(action, ScratchAction);
+
     scratch->addWidget(event, 0, 0);
     scratch->addWidget(command, 0, 1);
     scratch->addWidget(schedule, 0, 2);
@@ -119,8 +126,10 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     v->addWidget(templateHeading);
     auto* templates = new QGridLayout;
     templates->setSpacing(10);
-    QPushButton* welcome = card(rx::Glyph::Join, rx::text("template.welcome"), rx::text("template.welcomeLine"), rx::text("label.kindChipEvent"), this);
-    QPushButton* goodbye = card(rx::Glyph::Leave, rx::text("template.goodbye"), rx::text("template.goodbyeLine"), rx::text("label.kindChipEvent"), this);
+    QPushButton* welcome = card(rx::Glyph::Join, rx::text("template.welcome"), rx::text("template.welcomeLine"),
+                                rx::text("label.kindChipEvent"), this);
+    QPushButton* goodbye = card(rx::Glyph::Leave, rx::text("template.goodbye"), rx::text("template.goodbyeLine"),
+                                rx::text("label.kindChipEvent"), this);
     QPushButton* eightBall = card(rx::Glyph::Command, rx::text("template.eightBall"), rx::text("template.eightBallLine"),
                                   rx::text("label.kindChipCommand"), this);
     QPushButton* report = card(rx::Glyph::Flag, rx::text("template.report"), rx::text("template.reportLine"),
@@ -150,6 +159,7 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
         { NewLinks, rx::Glyph::Lock, "template.newLinks", "template.newLinksLine", "label.kindChipProtection" },
         { Countdown, rx::Glyph::Calendar, "template.countdown", "template.countdownLine", "label.kindChipEvent" },
     };
+
     QVector<QPushButton*> all{ welcome, goodbye, eightBall, report };
     for (const More& m : more) {
         QPushButton* c = card(m.glyph, rx::text(m.name), rx::text(m.line), rx::text(m.kind), this);
@@ -223,6 +233,14 @@ void NewReflexDialog::describe() {
         case ScratchAction: about_->setText(rx::text("label.aboutScratchAction")); break;
         default:      about_->setText(rx::text("label.aboutScratch")); break;
     }
+}
+
+QSize NewReflexDialog::sizeHint() const {
+    QSize hint = QDialog::sizeHint();
+    const QWidget* top = window();
+    const int room = top && top != this ? top->width() - 96 : 1180;
+    hint.setWidth(std::clamp(room, minimumWidth(), 1240));
+    return hint;
 }
 
 QJsonArray NewReflexDialog::neededValues() const {
@@ -413,21 +431,27 @@ QJsonObject NewReflexDialog::chosen() const {
                     post(rx::text("template.warningsPost").arg(m, r), QStringLiteral("none")),
                     QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.warningsReply").arg(m)} },
                     QJsonObject{ {"kind", "if"},
-                                 {"condition", QJsonObject{ {"kind", "compare"}, {"value", m + QStringLiteral(".value.warnings")}, {"op", "at_least"}, {"operand", "3"} }},
+                                 {"condition", QJsonObject{ {"kind", "compare"}, {"value", m + QStringLiteral(".value.warnings")},
+                                                            {"op", "at_least"}, {"operand", "3"} }},
                                  {"then", QJsonArray{ QJsonObject{ {"kind", "timeout"}, {"target", m}, {"seconds", 3600} },
-                                                      QJsonObject{ {"kind", "change_value"}, {"value", "warnings"}, {"target", m}, {"op", "set"}, {"amount", 0} } }} } }} };
+                                                      QJsonObject{ {"kind", "change_value"}, {"value", "warnings"}, {"target", m},
+                                                                   {"op", "set"}, {"amount", 0} } }} } }} };
         }
         case Quotes: {
             const QString line = QStringLiteral("option.") + rx::text("template.optionLine");
             return QJsonObject{ {"name", rx::text("template.quotes")}, {"persona", rx::text("template.quotesPersona")},
                 {"trigger", QJsonObject{ {"kind", "command"}, {"name", "quote"}, {"description", rx::text("template.quotesDescription")},
                                          {"roles", QJsonArray{ kEveryone }},
-                                         {"options", QJsonArray{ QJsonObject{ {"name", rx::text("template.optionLine")}, {"type", "text"}, {"maxLength", 300} } }} }},
+                                         {"options", QJsonArray{ QJsonObject{ {"name", rx::text("template.optionLine")},
+                                                                              {"type", "text"}, {"maxLength", 300} } }} }},
                 {"steps", QJsonArray{ QJsonObject{ {"kind", "if"},
                     {"condition", QJsonObject{ {"kind", "compare"}, {"value", line}, {"op", "is_not"}, {"operand", ""} }},
-                    {"then", QJsonArray{ QJsonObject{ {"kind", "add_line"}, {"value", "quotes"}, {"text", rx::text("template.quotesLineText").arg(line)} },
-                                         QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.quotesSaved")} } }},
-                    {"else", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "none"}, {"text", QStringLiteral("{server.value.quotes}")} } }} } }} };
+                    {"then", QJsonArray{ QJsonObject{ {"kind", "add_line"}, {"value", "quotes"},
+                                                      {"text", rx::text("template.quotesLineText").arg(line)} },
+                                         QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"},
+                                                      {"text", rx::text("template.quotesSaved")} } }},
+                    {"else", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "none"},
+                                                      {"text", QStringLiteral("{server.value.quotes}")} } }} } }} };
         }
         case Levels:
             return QJsonObject{ {"name", rx::text("template.levels")}, {"persona", rx::text("template.levelsPersona")},
@@ -435,26 +459,32 @@ QJsonObject NewReflexDialog::chosen() const {
                 {"steps", QJsonArray{
                     QJsonObject{ {"kind", "change_value"}, {"value", "points"}, {"target", "member"}, {"op", "add"}, {"amount", 1} },
                     QJsonObject{ {"kind", "if"},
-                                 {"condition", QJsonObject{ {"kind", "compare"}, {"value", "member.value.points"}, {"op", "is"}, {"operand", "100"} }},
+                                 {"condition", QJsonObject{ {"kind", "compare"}, {"value", "member.value.points"},
+                                                            {"op", "is"}, {"operand", "100"} }},
                                  {"then", QJsonArray{ QJsonObject{ {"kind", "give_role"}, {"role", QString()}, {"target", "member"} },
-                                                      QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "member"}, {"text", rx::text("template.levelsUp")} } }} } }} };
+                                                      QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "member"},
+                                                                   {"text", rx::text("template.levelsUp")} } }} } }} };
         case Rank:
             return QJsonObject{ {"name", rx::text("template.rank")}, {"persona", rx::text("template.levelsPersona")},
                 {"trigger", QJsonObject{ {"kind", "command"}, {"name", "rank"}, {"description", rx::text("template.rankDescription")},
                                          {"roles", QJsonArray{ kEveryone }}, {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 10} }} }},
-                {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "none"}, {"text", rx::text("template.rankText")} } }} };
+                {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "none"},
+                                                   {"text", rx::text("template.rankText")} } }} };
         case Weekly:
             return QJsonObject{ {"name", rx::text("template.weekly")}, {"persona", rx::text("template.weeklyPersona")},
                 {"trigger", QJsonObject{ {"kind", "schedule"}, {"every", "weekdays"}, {"days", QJsonArray{ 1 }}, {"time", "09:00"}, {"zone", zone} }},
                 {"steps", QJsonArray{ post(rx::text("template.weeklyText"), QStringLiteral("none")) }} };
         case Faq:
             return QJsonObject{ {"name", rx::text("template.faq")}, {"persona", rx::text("template.faqPersona")},
-                {"trigger", QJsonObject{ {"kind", "message"}, {"words", QJsonArray::fromStringList(rx::text("template.faqWords").split(QLatin1Char(',')))},
+                {"trigger", QJsonObject{ {"kind", "message"},
+                                         {"words", QJsonArray::fromStringList(rx::text("template.faqWords").split(QLatin1Char(',')))},
                                          {"match", "word"}, {"cooldown", QJsonObject{ {"per", "all"}, {"seconds", 300} }} }},
-                {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "member"}, {"text", rx::text("template.faqText")} } }} };
+                {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "member"},
+                                                   {"text", rx::text("template.faqText")} } }} };
         case Alert:
             return QJsonObject{ {"name", rx::text("template.alert")}, {"persona", rx::text("template.alertPersona")},
-                {"trigger", QJsonObject{ {"kind", "message"}, {"words", QJsonArray::fromStringList(rx::text("template.alertWords").split(QLatin1Char(',')))},
+                {"trigger", QJsonObject{ {"kind", "message"},
+                                         {"words", QJsonArray::fromStringList(rx::text("template.alertWords").split(QLatin1Char(',')))},
                                          {"match", "word"} }},
                 {"steps", QJsonArray{ post(rx::text("template.alertText"), QStringLiteral("none")) }} };
         case Reminders: {
@@ -463,13 +493,15 @@ QJsonObject NewReflexDialog::chosen() const {
             return QJsonObject{ {"name", rx::text("template.reminders")}, {"persona", rx::text("template.remindersPersona")},
                 {"trigger", QJsonObject{ {"kind", "command"}, {"name", "remindme"}, {"description", rx::text("template.remindersDescription")},
                                          {"roles", QJsonArray{ kEveryone }},
-                                         {"options", QJsonArray{ QJsonObject{ {"name", rx::text("template.optionIn")}, {"type", "number"}, {"required", true},
-                                                                              {"min", 1}, {"max", 43200} },
-                                                                 QJsonObject{ {"name", rx::text("template.optionWhat")}, {"type", "text"}, {"required", true}, {"maxLength", 200} } }} }},
+                                         {"options", QJsonArray{ QJsonObject{ {"name", rx::text("template.optionIn")}, {"type", "number"},
+                                                                              {"required", true}, {"min", 1}, {"max", 43200} },
+                                                                 QJsonObject{ {"name", rx::text("template.optionWhat")}, {"type", "text"},
+                                                                              {"required", true}, {"maxLength", 200} } }} }},
                 {"steps", QJsonArray{
                     QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.remindersReply").arg(in)} },
                     QJsonObject{ {"kind", "wait"}, {"option", rx::text("template.optionIn")}, {"unit", "minutes"} },
-                    QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "member"}, {"text", rx::text("template.remindersText").arg(what)} } }} };
+                    QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "member"},
+                                 {"text", rx::text("template.remindersText").arg(what)} } }} };
         }
         case ScratchAction:
             return QJsonObject{ {"name", QString()}, {"persona", QString()},

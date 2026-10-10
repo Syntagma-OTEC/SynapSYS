@@ -1,6 +1,7 @@
 #include "CommandForm.h"
 
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/PlainText.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -82,8 +83,9 @@ void CommandForm::open(const QJsonObject& command) {
     error_->hide();
 
     name_ = command.value("name").toString();
+    sending_ = false;
     title_->setText(QLatin1Char('/') + name_);
-    title_->setToolTip(command.value("description").toString());
+    title_->setToolTip(synapsys::ui::plainToolTip(command.value("description").toString()));
     for (const QJsonValue& o : command.value("options").toArray()) addField(o.toObject());
     refresh();
 
@@ -143,8 +145,8 @@ void CommandForm::addField(const QJsonObject& option) {
             edit->setMinimumWidth(160);
         }
         edit->setFixedHeight(kChipHeight - 2);
+        // Return goes on up to the form, which sends it: once.
         connect(edit, &QLineEdit::textChanged, this, &CommandForm::refresh);
-        connect(edit, &QLineEdit::returnPressed, this, &CommandForm::submit);
         h->addWidget(edit, 0, Qt::AlignVCenter);
         const bool number = f.type == QLatin1String("number");
         f.value = [edit, number]() -> QJsonValue {
@@ -196,16 +198,23 @@ void CommandForm::refresh() {
         f.chip->setProperty("filled", filled);
         repolish(f.chip);
     }
-    send_->setEnabled(ready && !name_.isEmpty());
+    send_->setEnabled(ready && !name_.isEmpty() && !sending_);
     error_->hide();
 }
 
 void CommandForm::submit() {
-    if (!send_->isEnabled()) return;
+    if (!send_->isEnabled() || sending_) return;
     QJsonObject options;
     for (const Field& f : fields_)
         if (const QJsonValue v = f.value(); !v.isUndefined()) options.insert(f.name, v);
+    sending_ = true;
+    send_->setEnabled(false);
     emit submitted(name_, options);
+}
+
+void CommandForm::answered() {
+    sending_ = false;
+    refresh();
 }
 
 void CommandForm::showError(const QString& text) {

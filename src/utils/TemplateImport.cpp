@@ -927,25 +927,45 @@ bool everyoneCreates(const tmpl::Plan& plan, const QString& ref, quint64 current
 
 // --- Saving -----------------------------------------------------------------------
 
-QJsonObject remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
-                        const std::function<QString(const QString&)>& channel) {
-    // Channel links in its words: {channel:<id or reference>}, gone when the channel does not come along.
-    static const QRegularExpression link(QStringLiteral("\\{channel:([A-Za-z0-9]{1,24})\\}"));
+std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
+                                       const std::function<QString(const QString&)>& channel) {
+    // Channel links in its words, {channel:<id or reference>}, gone when the channel does not come along. Read as
+    // the server reads a template: "{{" and "}}" are braces, and a link is a whole value, never one made of pieces.
+    static const QRegularExpression link(QStringLiteral("\\Achannel:([A-Za-z0-9]{1,24})\\z"));
     const auto words = [&](const QString& text) {
         QString out;
-        int last = 0;
-        for (auto it = link.globalMatch(text); it.hasNext();) {
-            const auto m = it.next();
-            const QString to = channel(m.captured(1));
-            out += text.mid(last, m.capturedStart() - last) + (to.isEmpty() ? QString() : QStringLiteral("{channel:%1}").arg(to));
-            last = m.capturedEnd();
+        for (int i = 0; i < text.size(); ++i) {
+            const QChar c = text.at(i);
+            if ((c == QLatin1Char('{') || c == QLatin1Char('}')) && i + 1 < text.size() && text.at(i + 1) == c) {
+                out += c;
+                out += c;
+                ++i;
+                continue;
+            }
+            const int close = c == QLatin1Char('{') ? text.indexOf(QLatin1Char('}'), i + 1) : -1;
+            if (close < 0) {
+                out += c;
+                continue;
+            }
+            const QString value = text.mid(i + 1, close - i - 1);
+            if (const auto m = link.match(value); m.hasMatch()) {
+                const QString to = channel(m.captured(1));
+                if (!to.isEmpty()) out += QStringLiteral("{channel:%1}").arg(to);
+            } else {
+                out += text.mid(i, close - i + 1);
+            }
+            i = close;
         }
-        return out + text.mid(last);
+        return out;
     };
-    const auto list = [](const QJsonValue& v, const std::function<QString(const QString&)>& map) {
+
+    // A list that named something and names nothing now would mean everyone or everywhere: such a reflex stays behind.
+    bool widened = false;
+    const auto list = [&](const QJsonValue& v, const std::function<QString(const QString&)>& map) {
         QJsonArray out;
         for (const QJsonValue& id : v.toArray())
             if (const QString to = map(id.toString()); !to.isEmpty()) out.append(to);
+        widened = widened || (out.isEmpty() && !v.toArray().isEmpty());
         return out;
     };
 
@@ -969,7 +989,9 @@ QJsonObject remapReflex(const QJsonObject& definition, const std::function<QStri
         }
         return out;
     };
-    return walk(definition).toObject();
+    const QJsonObject out = walk(definition).toObject();
+    if (widened) return std::nullopt;
+    return out;
 }
 
 QByteArray exportTemplate(const ServerShape& shape) {
@@ -1027,14 +1049,15 @@ QByteArray exportTemplate(const ServerShape& shape) {
         }
     }
 
-    // Reflexes, naming roles and channels by reference; one naming something left behind asks again on import.
+    // Reflexes, naming roles and channels by reference; one whose list would name only what stays behind does not go.
     QJsonArray reflexes;
     QHash<QString, QString> refOfRole;
     for (auto it = refOf.constBegin(); it != refOf.constEnd(); ++it) refOfRole.insert(QString::number(it.key()), it.value());
     for (const QJsonObject& definition : shape.reflexes) {
         if (reflexes.size() >= kMaxTemplateReflexes) break;
-        reflexes.append(remapReflex(definition, [&](const QString& id) { return refOfRole.value(id); },
-                                    [&](const QString& id) { return refOfChannel.value(id); }));
+        const auto byRef = remapReflex(definition, [&](const QString& id) { return refOfRole.value(id); },
+                                       [&](const QString& id) { return refOfChannel.value(id); });
+        if (byRef) reflexes.append(*byRef);
     }
 
     QJsonObject out{ {"format", QLatin1String(kNativeFormat)}, {"version", kNativeVersion},

@@ -171,7 +171,8 @@ namespace synapsys::ui::reflexes {
             const QString place = stepPlace(run.value("step").toArray());
             QString stateText = text(QStringLiteral("state.%1").arg(state).toLatin1().constData());
             if (state == QLatin1String("waiting") || state == QLatin1String("failed")) stateText = stateText.arg(place);
-            if (state == QLatin1String("skipped")) stateText = stateText.arg(runReasonText(run.value("reason").toString(), run.value("args").toObject(), names_));
+            if (state == QLatin1String("skipped"))
+                stateText = stateText.arg(runReasonText(run.value("reason").toString(), run.value("args").toObject(), names_));
             h->addWidget(chip(stateText, state, head));
             for (QLabel* l : head->findChildren<QLabel*>()) l->setAttribute(Qt::WA_TransparentForMouseEvents);
             connect(head, &QPushButton::clicked, this, [this, id] {
@@ -200,7 +201,8 @@ namespace synapsys::ui::reflexes {
                     stop->setObjectName(QStringLiteral("reflexSmallButton"));
                     connect(stop, &QPushButton::clicked, this, [this, reflex, id] { emit stopRequested(reflex, id); });
                     buttons->addWidget(stop);
-                } else {
+                } else if (run.value("trigger").toString() != QLatin1String("button")) {
+                    // A press ran a button's steps: there is nothing of the reflex's own to run again.
                     auto* again = new QPushButton(text("button.runAgain"), row);
                     again->setObjectName(QStringLiteral("reflexSmallButton"));
                     connect(again, &QPushButton::clicked, this, [this, reflex, id] { emit againRequested(reflex, id); });
@@ -209,6 +211,7 @@ namespace synapsys::ui::reflexes {
                 buttons->addStretch(1);
                 rv->addLayout(buttons);
             }
+
             rows_->addWidget(row);
         }
     }
@@ -298,7 +301,8 @@ namespace synapsys::ui::reflexes {
                 if (isVisible() && !id_.isEmpty()) controller_->requestHistory(id_);
             });
             connect(history_, &HistoryList::stopRequested, this, [this](const QString&, const QString& runId) { controller_->stopRun(id_, runId); });
-            connect(history_, &HistoryList::againRequested, this, [this](const QString&, const QString& runId) { controller_->runAgain(id_, runId); });
+            connect(history_, &HistoryList::againRequested, this,
+                    [this](const QString&, const QString& runId) { controller_->runAgain(id_, runId); });
         }
     }
 
@@ -321,6 +325,7 @@ namespace synapsys::ui::reflexes {
         QFormLayout* form = static_cast<QFormLayout*>(optionsBox_->layout());
         while (form->rowCount() > 0) form->removeRow(0);
         optionFields_.clear();
+
         for (const QJsonValue& o : definition.value("trigger").toObject().value("options").toArray()) {
             const QJsonObject option = o.toObject();
             const QString type = option.value("type").toString();
@@ -343,6 +348,7 @@ namespace synapsys::ui::reflexes {
             optionFields_.append({ option.value("name").toString(), field });
         }
         optionsBox_->setVisible(!optionFields_.isEmpty());
+
         // A message's words; for a calendar event, its title.
         text_->setVisible(hasMessage(kind) || kind == QLatin1String("event_soon"));
         text_->setPlaceholderText(kind == QLatin1String("event_soon") ? text("placeholder.eventTitle") : text("placeholder.testText"));
@@ -369,6 +375,7 @@ namespace synapsys::ui::reflexes {
             else if (type == QLatin1String("yesno")) options.insert(name, value.compare(text("label.yes"), Qt::CaseInsensitive) == 0);
             else options.insert(name, value);
         }
+
         QJsonObject pretend{ {"options", options} };
         if (member_->isVisible() && !member_->currentData().toString().isEmpty()) pretend["member"] = member_->currentData().toString();
         if (text_->isVisible()) pretend["text"] = text_->text();
@@ -450,6 +457,7 @@ namespace synapsys::ui::reflexes {
 
         auto* left = new QVBoxLayout;
         left->setSpacing(12);
+
         QVBoxLayout* notesBody = nullptr;
         QFrame* notesCard = card(text("label.notes"), notesBody, this);
         notes_ = new QPlainTextEdit(notesCard);
@@ -463,6 +471,7 @@ namespace synapsys::ui::reflexes {
         under->addWidget(notesCount_);
         notesBody->addLayout(under);
         left->addWidget(notesCard);
+
         connect(notes_, &QPlainTextEdit::textChanged, this, [this] {
             // Five hundred at most; more is taken off as it is typed.
             QString t = notes_->toPlainText();
@@ -491,12 +500,14 @@ namespace synapsys::ui::reflexes {
         right->addWidget(compareTitle_);
         compareMeta_ = plain(QString(), "reflexHint", compareCard);
         right->addWidget(compareMeta_);
+
         changes_ = new QVBoxLayout;
         changes_->setSpacing(8);
         right->addLayout(changes_);
         right->addStretch(1);
         restoreNote_ = plain(QString(), "reflexWarning", compareCard, true);
         right->addWidget(restoreNote_);
+
         auto* buttons = new QHBoxLayout;
         buttons->addStretch(1);
         openButton_ = new QPushButton(text("button.openInEditor"), compareCard);
@@ -512,7 +523,7 @@ namespace synapsys::ui::reflexes {
         openButton_->setEnabled(false);
         restoreButton_->setEnabled(false);
         connect(openButton_, &QPushButton::clicked, this, [this] { emit openVersion(pickedDefinition_); });
-        connect(restoreButton_, &QPushButton::clicked, this, [this] { if (controller_) controller_->restore(id_, picked_, false); });
+        connect(restoreButton_, &QPushButton::clicked, this, [this] { if (controller_ && shown_ > 0) controller_->restore(id_, shown_, false); });
 
         if (controller_) {
             using synapsys::controller::ReflexController;
@@ -525,7 +536,7 @@ namespace synapsys::ui::reflexes {
                 if (!isVisible()) return;
                 if (error == QLatin1String("NEEDS_CONFIRM")) {
                     askToConfirm(this, text("messageBox.everyone.title"), text("messageBox.everyone.body"),
-                                 [this] { if (controller_) controller_->restore(id_, picked_, true); });
+                                 [this] { if (controller_ && shown_ > 0) controller_->restore(id_, shown_, true); });
                     return;
                 }
                 restoreNote_->setText(saveErrorText(error, details, names_));
@@ -538,11 +549,14 @@ namespace synapsys::ui::reflexes {
         now_ = now;
         names_ = names;
         picked_ = 0;
+        shown_ = 0;
+
         title_->setText(text("label.versionsTitle").arg(name.isEmpty() ? text("label.unnamedReflex") : name));
         {
             const QSignalBlocker hold(notes_);
             notes_->setPlainText(notes);
         }
+
         notesCount_->setText(QStringLiteral("%1 / %2").arg(notes.size()).arg(kMaxNotes));
         clear(versions_);
         clear(changes_);
@@ -570,6 +584,7 @@ namespace synapsys::ui::reflexes {
             row->setCheckable(true);
             row->setChecked(n == picked_);
             row->setCursor(Qt::PointingHandCursor);
+
             auto* rv = new QVBoxLayout(row);
             rv->setContentsMargins(10, 6, 10, 6);
             rv->setSpacing(2);
@@ -582,8 +597,12 @@ namespace synapsys::ui::reflexes {
             rv->addLayout(top);
             rv->addWidget(plain(changesText(version.value("changes").toArray()), "reflexRowWhat", row, true));
             for (QLabel* l : row->findChildren<QLabel*>()) l->setAttribute(Qt::WA_TransparentForMouseEvents);
+
             connect(row, &QPushButton::clicked, this, [this, n] {
+                // Nothing to open or restore until the version clicked is the one compared.
                 picked_ = n;
+                openButton_->setEnabled(false);
+                restoreButton_->setEnabled(false);
                 if (controller_) controller_->requestVersion(id_, n);
                 QMetaObject::invokeMethod(this, [this] { showVersions(list_); }, Qt::QueuedConnection);
             });
@@ -593,13 +612,15 @@ namespace synapsys::ui::reflexes {
 
     void VersionsPage::compare(int n, const QJsonObject& then) {
         picked_ = n;
+        shown_ = n;
         pickedDefinition_ = then;
         clear(changes_);
         compareTitle_->setText(text("label.compared").arg(n));
         for (const QJsonValue& v : list_)
             if (v.toObject().value("n").toInt() == n) {
                 const QJsonObject version = v.toObject();
-                compareMeta_->setText(text("label.savedBy").arg(names_.member ? names_.member(version.value("saver").toString().toULongLong()) : QString())
+                compareMeta_->setText(text("label.savedBy").arg(names_.member ? names_.member(version.value("saver").toString().toULongLong())
+                                                                              : QString())
                                       + QStringLiteral(" · ") + whenText(static_cast<qint64>(version.value("at").toDouble())));
             }
 
@@ -612,6 +633,7 @@ namespace synapsys::ui::reflexes {
             bv->setContentsMargins(10, 8, 10, 8);
             bv->setSpacing(4);
             bv->addWidget(plain(title, "reflexRowName", box, true));
+
             auto* grid = new QGridLayout;
             grid->setHorizontalSpacing(10);
             grid->setVerticalSpacing(4);
@@ -624,6 +646,7 @@ namespace synapsys::ui::reflexes {
             bv->addLayout(grid);
             changes_->addWidget(box);
         };
+
         pair(text("compare.name"), then.value("name").toString(), now_.value("name").toString());
         pair(text("compare.persona"), then.value("persona").toString(), now_.value("persona").toString());
         pair(text("compare.notes"), then.value("notes").toString(), now_.value("notes").toString());
@@ -690,6 +713,7 @@ namespace synapsys::ui::reflexes {
         valueLine_ = plain(QString(), "reflexHint", table, true);
         titles->addWidget(valueLine_);
         head->addLayout(titles, 1);
+
         search_ = new QLineEdit(table);
         search_->setObjectName(QStringLiteral("reflexSearch"));
         search_->setPlaceholderText(text("placeholder.findMember"));
@@ -743,7 +767,9 @@ namespace synapsys::ui::reflexes {
             connect(controller_, &ReflexController::valueEntriesReceived, this, &ValuesPage::showEntries);
             connect(controller_, &ReflexController::valueAnswered, this,
                     [this](const QString& what, const QString& error, const QJsonObject& details) {
-                error_->setText(error.isEmpty() ? QString() : saveErrorText(error, details, names_));
+                // A value a template or an import made is theirs to report; the list is shown fresh either way.
+                const bool ours = what != QLatin1String("save") || details.value("ref").toString() == QLatin1String("values");
+                if (ours) error_->setText(error.isEmpty() ? QString() : saveErrorText(error, details, names_));
                 if (!error.isEmpty()) return;
                 if (what == QLatin1String("delete")) picked_.clear();
                 refresh();
@@ -786,18 +812,21 @@ namespace synapsys::ui::reflexes {
             auto* cv = new QVBoxLayout(c);
             cv->setContentsMargins(12, 8, 12, 8);
             cv->setSpacing(2);
+
             auto* line = new QHBoxLayout;
             line->addWidget(plain(o.value("key").toString(), "reflexRowName", c), 1);
             const int count = o.value("count").toInt();
             line->addWidget(plain(member ? text("label.memberCount").arg(count) : number ? QString() : text("label.lineCount").arg(count),
                                   "reflexRowMeta", c));
             cv->addLayout(line);
-            cv->addWidget(plain(text(number ? (member ? "kind.numberMember" : "kind.numberServer") : (member ? "kind.listMember" : "kind.listServer")),
+            cv->addWidget(plain(text(number ? (member ? "kind.numberMember" : "kind.numberServer")
+                                            : (member ? "kind.listMember" : "kind.listServer")),
                                 "reflexRowWhat", c));
             QStringList used;
             for (const QJsonValue& u : o.value("usedBy").toArray()) used << u.toString();
             cv->addWidget(plain(used.isEmpty() ? text("label.usedByNone") : text("label.usedBy").arg(used.join(QStringLiteral(", "))),
                                 "reflexHint", c, true));
+
             for (QLabel* l : c->findChildren<QLabel*>()) l->setAttribute(Qt::WA_TransparentForMouseEvents);
             connect(c, &QPushButton::clicked, this, [this, id] {
                 picked_ = id;
@@ -806,6 +835,7 @@ namespace synapsys::ui::reflexes {
             });
             cards_->addWidget(c);
         }
+
         count_->setText(text("label.valueCount").arg(values.size()).arg(limit));
         if (values.isEmpty()) {
             valueTitle_->setText(text("label.noValues"));
@@ -872,8 +902,9 @@ namespace synapsys::ui::reflexes {
         std::vector<QJsonObject> list;
         for (const QJsonValue& e : sorted) list.push_back(e.toObject());
         std::sort(list.begin(), list.end(), [](const QJsonObject& a, const QJsonObject& b) {
-            return a.value("number").toDouble() != b.value("number").toDouble() ? a.value("number").toDouble() > b.value("number").toDouble()
-                                                                                 : a.value("lines").toArray().size() > b.value("lines").toArray().size();
+            return a.value("number").toDouble() != b.value("number").toDouble()
+                       ? a.value("number").toDouble() > b.value("number").toDouble()
+                       : a.value("lines").toArray().size() > b.value("lines").toArray().size();
         });
 
         const QString wanted = search_->text().trimmed();
@@ -907,6 +938,7 @@ namespace synapsys::ui::reflexes {
                 });
                 h->addWidget(change);
             }
+
             auto* reset = new QPushButton(text("button.reset"), row);
             reset->setObjectName(QStringLiteral("reflexSmallButton"));
             connect(reset, &QPushButton::clicked, this, [this, id, user] {
@@ -926,8 +958,9 @@ namespace synapsys::ui::reflexes {
         auto* form = new QFormLayout(dialog);
         auto* key = new QLineEdit(dialog);
         key->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[a-z0-9_-]{0,32}")), key));
-        key->setPlaceholderText(QStringLiteral("points"));
+        key->setPlaceholderText(text("placeholder.valueKey"));
         form->addRow(text("label.valueName"), key);
+
         auto* kind = new QComboBox(dialog);
         kind->addItem(text("kind.number"), QStringLiteral("number"));
         kind->addItem(text("kind.list"), QStringLiteral("list"));
@@ -936,13 +969,16 @@ namespace synapsys::ui::reflexes {
         scope->addItem(text("scope.member"), QStringLiteral("member"));
         scope->addItem(text("scope.server"), QStringLiteral("server"));
         form->addRow(text("label.valueScope"), scope);
+
         auto* min = new QLineEdit(QStringLiteral("0"), dialog);
         auto* max = new QLineEdit(QStringLiteral("1000000"), dialog);
         auto* start = new QLineEdit(QStringLiteral("0"), dialog);
-        for (QLineEdit* e : { min, max, start }) e->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("-?[0-9]{0,10}")), e));
+        for (QLineEdit* e : { min, max, start })
+            e->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("-?[0-9]{0,10}")), e));
         form->addRow(text("label.valueMin"), min);
         form->addRow(text("label.valueMax"), max);
         form->addRow(text("label.valueStart"), start);
+
         auto* buttons = new QHBoxLayout;
         buttons->addStretch(1);
         auto* cancel = new QPushButton(text("button.cancel"), dialog);
@@ -963,14 +999,17 @@ namespace synapsys::ui::reflexes {
         numberFields();
         connect(kind, qOverload<int>(&QComboBox::currentIndexChanged), dialog, numberFields);
         connect(cancel, &QPushButton::clicked, dialog, &QDialog::reject);
-        connect(make, &QPushButton::clicked, dialog, [this, dialog, key, kind, scope, min, max, start] {
+
+        // The dialog lives on the window: the page may be gone (its permission taken) before Make is clicked.
+        const QPointer<ValuesPage> page(this);
+        connect(make, &QPushButton::clicked, dialog, [page, dialog, key, kind, scope, min, max, start] {
             QJsonObject value{ {"key", key->text()}, {"kind", kind->currentData().toString()}, {"scope", scope->currentData().toString()} };
             if (kind->currentData().toString() == QLatin1String("number")) {
                 value["min"] = static_cast<double>(min->text().toLongLong());
                 value["max"] = static_cast<double>(max->text().toLongLong());
                 value["start"] = static_cast<double>(start->text().toLongLong());
             }
-            if (controller_) controller_->saveValue(value);
+            if (page && page->controller_) page->controller_->saveValue(value, QStringLiteral("values"));
             dialog->accept();
         });
         Overlay::open(dialog, this);

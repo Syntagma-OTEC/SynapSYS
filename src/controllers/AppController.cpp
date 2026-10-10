@@ -494,6 +494,8 @@ void AppController::connectSignals() {
             text("label.reflexPausedBody"), text("button.openReflexes"), text("button.later"), QStringLiteral("reflex"));
     });
     reflexChatController_ = new ReflexChatController(uiController, messageController, reflexController_, session_, prompts_, this);
+    reflexChatController_->addList(threadController_->model(),
+                                   static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate()));
     connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);

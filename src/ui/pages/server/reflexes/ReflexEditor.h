@@ -179,6 +179,15 @@ private:
     QString pictureToSave_;        ///< null while unchanged.
     QByteArray loaded_;
     QJsonObject loadedDefinition_;
+
+    /** @brief The last save sent: what it held is what is saved when it is answered. */
+    struct Sent {
+        QJsonObject definition;
+        bool enabled = false;
+        QString picture;
+        QByteArray snapshot;
+    };
+    Sent sent_;
     bool loadedEnabled_ = false;
     bool loading_ = false;
 

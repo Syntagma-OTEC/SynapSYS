@@ -135,7 +135,8 @@ namespace synapsys::controller {
         void writeExport();
 
         /** @brief After an import: the saved values first, then each reflex, switched off. */
-        void importReflexes();
+        /** @return Whether there were reflexes to save: finishReflexes() ends it then. */
+    bool importReflexes();
         void saveNextReflex();
         void finishReflexes();
 

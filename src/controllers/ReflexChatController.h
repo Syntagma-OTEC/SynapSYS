@@ -18,6 +18,8 @@
 
 class QMenu;
 class QModelIndex;
+class UiMessageDelegate;
+class UiMessageModel;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class IUserPrompts; }
@@ -36,6 +38,9 @@ namespace synapsys::controller {
 
         /** @brief Takes back what it lent the composer, the lists and the menus: they may outlive it. */
         ~ReflexChatController() override;
+
+        /** @brief Another list reflex posts show in, the thread panel's: its buttons pressed, its posts decided. */
+        void addList(UiMessageModel* model, UiMessageDelegate* delegate);
 
     private:
         /** @brief A command was picked from the list: its form where the composer is. */
@@ -61,6 +66,13 @@ namespace synapsys::controller {
         QPointer<QObject> composer_;    ///< The channel's composer, a DynQTextEdit.
         QPointer<QObject> form_;        ///< The command form, a CommandForm.
         QPointer<QObject> list_;        ///< The channel's messages, a UiMessageView.
+        /** @brief A list reflex posts show in. */
+        struct List {
+            QPointer<UiMessageModel> model;
+            QPointer<UiMessageDelegate> delegate;
+        };
+        QVector<List> lists_;
+
         ReflexController* reflexes_;
         synapsys::session::ClientSession* session_;
         synapsys::ui::IUserPrompts* prompts_;

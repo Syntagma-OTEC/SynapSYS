@@ -4,6 +4,7 @@
 #include "ReflexValueEdit.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
+#include "src/ui/PlainText.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
@@ -144,6 +145,7 @@ namespace synapsys::ui::reflexes {
                                                                                 : "subject.member";
             combo->addItem(text(member), QStringLiteral("member"));
         }
+
         // Whoever pressed a button is the user of its steps; a schedule, a join wave, a calendar event are about nobody else.
         if (ctx.inButton) {
             combo->addItem(text("subject.presser"), QStringLiteral("user"));
@@ -211,11 +213,12 @@ namespace synapsys::ui::reflexes {
         plus->setToolTip(addLabel_);
         plus->setAccessibleName(addLabel_);
         plus->setEnabled(ids_.size() < kMaxListed);
+
         connect(plus, &QPushButton::clicked, this, [this, plus] {
             QMenu menu(plus);
             for (const auto& [name, id] : offer_())
                 if (!ids_.contains(id))
-                    menu.addAction(name, this, [this, id = id] {
+                    menu.addAction(synapsys::ui::literalMnemonic(name), this, [this, id = id] {
                         ids_.append(id);
                         rebuild();
                         emit changed();
@@ -292,6 +295,7 @@ namespace synapsys::ui::reflexes {
             channels_ = new IdPills([channels] { return channels; },
                                     [names](quint64 id) { return names.channel ? names.channel(id) : QString(); },
                                     text("tooltip.addChannel"), line_);
+
             QVector<quint64> ids;
             for (const QJsonValue& id : condition.value("channels").toArray()) ids.append(id.toString().toULongLong());
             channels_->setIds(ids);
@@ -303,6 +307,7 @@ namespace synapsys::ui::reflexes {
             verb_->addItem(text("condition.lacksRole"), QStringLiteral("lacks_role"));
             verb_->addItem(text("condition.olderThan"), QStringLiteral("age_at_least"));
             verb_->addItem(text("condition.newerThan"), QStringLiteral("age_at_most"));
+
             const QString verb = kind == QLatin1String("account_age")
                 ? (condition.value("op").toString() == QLatin1String("at_most") ? QStringLiteral("age_at_most") : QStringLiteral("age_at_least"))
                 : kind;
@@ -725,6 +730,7 @@ namespace synapsys::ui::reflexes {
                 flow->addWidget(to_);
             }
             middle->addWidget(line);
+
             words_ = new WordsBox(ctx_, step, this);
             middle->addWidget(words_);
             connect(words_, &WordsBox::changed, this, changed);
@@ -766,9 +772,11 @@ namespace synapsys::ui::reflexes {
                     waitFrom_->addItem(text("wait.asOption").arg(o.name), o.name);
             choose(waitFrom_, step.value("option").toString());
             flow->addWidget(waitFrom_);
+
             const int seconds = step.value("seconds").toInt(86400);
             const int unit = step.contains("option")
-                ? (step.value("unit").toString() == QLatin1String("days") ? 86400 : step.value("unit").toString() == QLatin1String("hours") ? 3600 : 60)
+                ? (step.value("unit").toString() == QLatin1String("days") ? 86400
+                   : step.value("unit").toString() == QLatin1String("hours") ? 3600 : 60)
                 : seconds % 86400 == 0 ? 86400 : seconds % 3600 == 0 ? 3600 : 60;
             amount_ = new QLineEdit(QString::number(std::max(1, seconds / unit)), line);
             amount_->setObjectName(QStringLiteral("reflexField"));
@@ -776,12 +784,14 @@ namespace synapsys::ui::reflexes {
             amount_->setValidator(new QIntValidator(1, 43200, amount_));
             amount_->setAccessibleName(text("step.wait"));
             flow->addWidget(amount_);
+
             unit_ = picker(line);
             unit_->addItem(text("unit.minutes"), 60);
             unit_->addItem(text("unit.hours"), 3600);
             unit_->addItem(text("unit.days"), 86400);
             choose(unit_, unit);
             flow->addWidget(unit_);
+
             const auto shown = [this] { amount_->setVisible(waitFrom_->currentData().toString().isEmpty()); };
             shown();
             connect(waitFrom_, qOverload<int>(&QComboBox::currentIndexChanged), this, shown);
@@ -830,6 +840,7 @@ namespace synapsys::ui::reflexes {
             target_ = picker(line);
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
             flow->addWidget(target_);
+
             flow->addWidget(word(text("step.for"), line));
             duration_ = picker(line);
             for (int seconds : { 60, 300, 600, 3600, 2 * 3600, 86400, 7 * 86400, 28 * 86400 }) duration_->addItem(lengthText(seconds), seconds);
@@ -845,10 +856,12 @@ namespace synapsys::ui::reflexes {
             role_ = picker(line);
             fillRoles(role_, *ctx_, step.value("role").toString().toULongLong());
             flow->addWidget(role_);
+
             flow->addWidget(word(text(give ? "step.to" : "step.from"), line));
             target_ = picker(line);
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
             flow->addWidget(target_);
+
             if (give) {
                 duration_ = picker(line);
                 for (int seconds : kRoleLengths)
@@ -915,6 +928,7 @@ namespace synapsys::ui::reflexes {
             put(target_);
             return;
         }
+
         put(op_);
         if (op_->currentData().toString() == QLatin1String("add")) {
             put(amount_);

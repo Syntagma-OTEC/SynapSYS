@@ -26,6 +26,9 @@ public:
     /** @return The saved values the chosen template uses, to make where they are not there yet: {key, kind, scope, min?, max?}. */
     QJsonArray neededValues() const;
 
+    /** @return Most of the window's width, so twenty templates read four across without wrapping. */
+    QSize sizeHint() const override;
+
 private:
     /** @brief Says what the choice does, under the cards. */
     void describe();

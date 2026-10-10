@@ -42,14 +42,16 @@ namespace synapsys::controller {
          * @param definition As model/Reflex.h on the server reads it.
          * @param enabled Whether it is on.
          * @param picture A PNG as base64, "" for the standard one; a null QString keeps it.
+         * @param ref Whose save it is ("editor", "import"…): its answer carries it, so each takes only its own.
          */
-        void save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone);
+        void save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone,
+                  const QString& ref);
 
         /** @brief Deletes one; removed() or actionFailed() answers. */
         void remove(const QString& id);
 
-        /** @brief Switches one on or off. */
-        void setEnabled(const QString& id, bool enabled);
+        /** @brief Switches one on or off; switching on may be refused NEEDS_CONFIRM until @p confirmEveryone (enableRefused()). */
+        void setEnabled(const QString& id, bool enabled, bool confirmEveryone);
 
         /** @brief Pauses every reflex at once, or lets them run again. */
         void setPausedAll(bool paused);
@@ -113,8 +115,8 @@ namespace synapsys::controller {
         void requestValues();
         void requestValueEntries(const QString& id);
 
-        /** @brief Makes a saved value (no id) or changes its range. */
-        void saveValue(const QJsonObject& value);
+        /** @brief Makes a saved value (no id) or changes its range; valueAnswered() carries @p ref in its details. */
+        void saveValue(const QJsonObject& value, const QString& ref);
         void deleteValue(const QString& id);
 
         /** @brief Changes an entry by hand: {number} | {removeLine} | {reset: true}. */
@@ -127,10 +129,14 @@ namespace synapsys::controller {
         void reflexReceived(const QString& id, const QJsonObject& definition, const QJsonObject& summary);
         void reflexFailed(const QString& id, const QString& error);
 
-        void saved(const QString& id);
+        /** @brief A save went through; @p ref says whose it was. */
+        void saved(const QString& id, const QString& ref);
 
-        /** @brief A save refused: its code, and where and what it was about (where, permission, role, channel). */
-        void saveFailed(const QString& error, const QJsonObject& details);
+        /** @brief A save refused: its code, and where and what it was about (where, permission, role, channel); @p ref whose. */
+        void saveFailed(const QString& error, const QJsonObject& details, const QString& ref);
+
+        /** @brief Switching one on or off was refused: NEEDS_CONFIRM asks for the confirmation a save asks. */
+        void enableRefused(const QString& id, const QString& error, const QJsonObject& details);
 
         void removed(const QString& id);
 
@@ -143,8 +149,8 @@ namespace synapsys::controller {
         /** @brief The commands for a channel are in. */
         void commandsReceived(quint64 channelId);
 
-        /** @brief The server answered a command: taken, or why not in words. */
-        void commandAnswered(bool taken, const QString& text);
+        /** @brief The server answered a command, by its name: taken, or why not in words. */
+        void commandAnswered(const QString& name, bool taken, const QString& text);
 
         /** @brief An action was not taken; @p text says why in words. */
         void actionRefused(const QString& text);
@@ -203,6 +209,13 @@ namespace synapsys::controller {
         QJsonArray memberActions_;
         QHash<quint64, QVector<QJsonObject>> answers_;
         int nextAnswer_ = 0;
+
+        // Whose saves are still out, oldest first: an answer refused before the server read it names nobody.
+        QStringList savesOut_;
+        QStringList valueSavesOut_;
+
+        /** @return Whose an answer is: the ref it carries, or the oldest still out. */
+        static QString ownerOf(const QJsonObject& answer, QStringList& out);
 
         MessageController* messageController_ = nullptr;
         synapsys::network::SocketManager* socketManager_ = nullptr;

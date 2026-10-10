@@ -35,6 +35,10 @@ either.
   single HTML file, which the other person is told about
 - Trust-on-first-use server identity pinning with fingerprint confirmation
 - Message editing, deletion and bulk moderation
+- **Reflexes**: automations made without code under Server Settings → Reflexes —
+  welcomes, commands, buttons that hand out roles, forms, reminders, counters
+  and guards against floods and raids — run by the server with the permissions
+  of whoever saved them (see [SECURITY.md](SECURITY.md#reflexes))
 - Account recovery by BIP39 seed phrase or single-use backup codes, and
   deleting your own account, with or without your messages and their metadata
 - Light/dark themes plus user-defined palettes; an optional wallpaper behind

@@ -80,6 +80,7 @@ namespace synapsys::ui::reflexes {
             connect(edit, &ReflexValueEdit::focused, this, [this, edit] { if (ctx_->textFocused) ctx_->textFocused(edit); });
             return edit;
         };
+
         const auto minutesPicker = [&](const QVector<int>& choices, int chosen) {
             QComboBox* c = picker(line);
             for (int m : choices) c->addItem(lengthText(m * 60), m);
@@ -87,6 +88,7 @@ namespace synapsys::ui::reflexes {
             connect(c, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
             return c;
         };
+
         const auto channelPills = [&](const QVector<QPair<QString, quint64>>* offered, const QJsonValue& ids, const QString& empty) {
             EditorContext* ctx = ctx_;
             auto* pills = new IdPills([offered] { return *offered; },
@@ -122,12 +124,14 @@ namespace synapsys::ui::reflexes {
             auto* edit = linkButton(QString(), line);
             flow->addWidget(edit);
             middle->addWidget(line);
+
             form_ = step;
             const auto label = [this, edit] {
                 edit->setText(text("button.editQuestions").arg(form_.value("questions").toArray().size()));
             };
             label();
             connect(title, &QLineEdit::textEdited, this, changed);
+
             connect(edit, &QPushButton::clicked, this, [this, label, changed] {
                 const cards::FormText words = cards::FormText::fromJson(form_);
                 cards::FormSpec spec;
@@ -138,6 +142,7 @@ namespace synapsys::ui::reflexes {
                     q.choices = static_cast<int>(v.toObject().value("choices").toArray().size());
                     spec.questions.append(q);
                 }
+
                 auto* dialog = new FormBuilderDialog(words, spec);
                 connect(dialog, &QDialog::accepted, this, [this, dialog, label, changed] {
                     const cards::FormText w = dialog->words();
@@ -155,6 +160,7 @@ namespace synapsys::ui::reflexes {
                 });
                 Overlay::open(dialog, window());
             });
+
             reader_ = [this, title] {
                 QJsonObject o{ {"kind", "ask_form"}, {"title", title->text().trimmed()}, {"questions", form_.value("questions").toArray()} };
                 if (!form_.value("description").toString().isEmpty()) o["description"] = form_.value("description").toString();
@@ -170,6 +176,7 @@ namespace synapsys::ui::reflexes {
             for (int s : kSlowModes) seconds->addItem(s == 0 ? text("slow.off") : lengthText(s), s);
             chooseData(seconds, step.value("seconds").toInt(30));
             flow->addWidget(seconds);
+
             flow->addWidget(word(text("step.in"), line));
             IdPills* channels = channelPills(&ctx_->chatChannels, step.value("channels"), text("label.everyChatChannel"));
             flow->addWidget(channels);
@@ -177,6 +184,7 @@ namespace synapsys::ui::reflexes {
             flow->addWidget(forWord);
             QComboBox* minutes = minutesPicker(kModerationMinutes, step.value("minutes").toInt(15));
             flow->addWidget(minutes);
+
             const auto shown = [seconds, forWord, minutes] {
                 const bool on = seconds->currentData().toInt() > 0;
                 forWord->setVisible(on);
@@ -185,6 +193,7 @@ namespace synapsys::ui::reflexes {
             shown();
             connect(seconds, qOverload<int>(&QComboBox::currentIndexChanged), this, [shown, changed] { shown(); changed(); });
             middle->addWidget(line);
+
             reader_ = [seconds, channels, minutes] {
                 QJsonObject o{ {"kind", "slow_mode"}, {"seconds", seconds->currentData().toInt()}, {"channels", idsJson(channels->ids())} };
                 if (seconds->currentData().toInt() > 0) o["minutes"] = minutes->currentData().toInt();
@@ -200,12 +209,14 @@ namespace synapsys::ui::reflexes {
             action->addItem(text("step.unlock"), false);
             chooseData(action, step.value("locked").toBool(true));
             flow->addWidget(action);
+
             IdPills* channels = channelPills(&ctx_->postChannels, step.value("channels"), text("placeholder.chooseChannel"));
             flow->addWidget(channels);
             QLabel* forWord = word(text("step.for"), line);
             flow->addWidget(forWord);
             QComboBox* minutes = minutesPicker(kModerationMinutes, step.value("minutes").toInt(15));
             flow->addWidget(minutes);
+
             QLabel* openTo = word(text("step.stillOpenTo"), line);
             flow->addWidget(openTo);
             EditorContext* ctx = ctx_;
@@ -215,6 +226,7 @@ namespace synapsys::ui::reflexes {
             roles->setIds(idsFrom(step.value("roles")));
             roles->setEmptyText(text("label.nobodyElse"));
             flow->addWidget(roles);
+
             const auto shown = [action, forWord, minutes, openTo, roles] {
                 const bool locking = action->currentData().toBool();
                 for (QWidget* w : { static_cast<QWidget*>(forWord), static_cast<QWidget*>(minutes), static_cast<QWidget*>(openTo),
@@ -225,6 +237,7 @@ namespace synapsys::ui::reflexes {
             connect(action, qOverload<int>(&QComboBox::currentIndexChanged), this, [shown, changed] { shown(); changed(); });
             connect(roles, &IdPills::changed, this, changed);
             middle->addWidget(line);
+
             reader_ = [action, channels, minutes, roles] {
                 const bool locking = action->currentData().toBool();
                 QJsonObject o{ {"kind", "lock"}, {"locked", locking}, {"channels", idsJson(channels->ids())} };
@@ -258,6 +271,7 @@ namespace synapsys::ui::reflexes {
                 reader_ = [] { return QJsonObject{ {"kind", "delete"}, {"what", "message"} }; };
                 return;
             }
+
             flow->addWidget(word(text("step.deleteLast"), line));
             auto* count = new QSpinBox(line);
             count->setObjectName(QStringLiteral("reflexSpin"));
@@ -265,6 +279,7 @@ namespace synapsys::ui::reflexes {
             count->setValue(step.value("count").toInt(10));
             count->setAccessibleName(text("step.deleteLast"));
             flow->addWidget(count);
+
             flow->addWidget(word(text("step.messagesBy"), line));
             target_ = picker(line);
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
@@ -272,6 +287,7 @@ namespace synapsys::ui::reflexes {
             flow->addWidget(word(text("step.whereItHappened"), line));
             connect(count, qOverload<int>(&QSpinBox::valueChanged), this, changed);
             middle->addWidget(line);
+
             reader_ = [this, count] {
                 return QJsonObject{ {"kind", "delete"}, {"what", "recent"}, {"target", target_->currentData().toString()},
                                     {"count", count->value()} };
@@ -284,16 +300,18 @@ namespace synapsys::ui::reflexes {
             flow->addWidget(word(text("step.startThread"), line));
             channel_ = picker(line);
             if (hasMessage(ctx_->trigger)) channel_->addItem(text("step.onTheMessage"), QString());
-            for (const auto& [name, id] : ctx_->chatChannels) channel_->addItem(QStringLiteral("in #") + name, QString::number(id));
+            for (const auto& [name, id] : ctx_->chatChannels) channel_->addItem(text("step.inChannel").arg(name), QString::number(id));
             chooseData(channel_, step.value("channel").toString());
             flow->addWidget(channel_);
             middle->addWidget(line);
+
             middle->addWidget(word(text("look.threadName"), this));
             ReflexValueEdit* name = valueBox(step.value("title").toString(), text("look.threadName"), 40);
             middle->addWidget(name);
             middle->addWidget(word(text("look.firstMessage"), this));
             ReflexValueEdit* first = valueBox(step.value("text").toString(), text("look.firstMessage"), 0);
             middle->addWidget(first);
+
             reader_ = [this, name, first] {
                 QJsonObject o{ {"kind", "create_thread"}, {"title", name->templateText()} };
                 if (!channel_->currentData().toString().isEmpty()) o["channel"] = channel_->currentData().toString();
@@ -331,12 +349,14 @@ namespace synapsys::ui::reflexes {
                 edits.append(e);
                 connect(e, &QLineEdit::textEdited, this, changed);
             }
+
             // One more appears as the last shown is filled.
             for (int i = 0; i + 1 < edits.size(); ++i) {
                 QLineEdit* next = edits[i + 1];
                 connect(edits[i], &QLineEdit::textEdited, next, [next](const QString& t) { if (!t.isEmpty()) next->show(); });
             }
             middle->addWidget(options);
+
             QWidget* settings = sentence(this);
             auto* multiple = new QCheckBox(text("look.multiple"), settings);
             multiple->setChecked(step.value("multiple").toBool());
@@ -349,6 +369,7 @@ namespace synapsys::ui::reflexes {
             middle->addWidget(settings);
             connect(multiple, &QCheckBox::toggled, this, changed);
             connect(closes, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+
             reader_ = [this, question, edits, multiple, closes] {
                 QJsonArray choices;
                 for (QLineEdit* e : edits)
@@ -365,6 +386,7 @@ namespace synapsys::ui::reflexes {
             channel_ = picker(line);
             fillChannels(channel_, ctx_->calendars, step.value("channel").toString().toULongLong());
             flow->addWidget(channel_);
+
             flow->addWidget(word(text("step.starting"), line));
             QComboBox* starts = picker(line);
             for (int m : kEventStarts) starts->addItem(m == 0 ? text("look.rightAway") : text("look.inTime").arg(lengthText(m * 60)), m);
@@ -375,6 +397,7 @@ namespace synapsys::ui::reflexes {
             flow->addWidget(lasts);
             connect(starts, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
             middle->addWidget(line);
+
             middle->addWidget(word(text("look.eventTitle"), this));
             ReflexValueEdit* title = valueBox(step.value("title").toString(), text("look.eventTitle"), 40);
             middle->addWidget(title);
@@ -393,6 +416,7 @@ namespace synapsys::ui::reflexes {
             fillChannels(channel_, forum ? ctx_->forums : ctx_->lists, step.value("channel").toString().toULongLong());
             flow->addWidget(channel_);
             middle->addWidget(line);
+
             middle->addWidget(word(text("look.itemTitle"), this));
             ReflexValueEdit* title = valueBox(step.value("title").toString(), text("look.itemTitle"), 40);
             middle->addWidget(title);
@@ -401,6 +425,7 @@ namespace synapsys::ui::reflexes {
                 body = valueBox(step.value("text").toString(), text("label.message"), 0);
                 middle->addWidget(body);
             }
+
             reader_ = [this, kind, title, body] {
                 QJsonObject o{ {"kind", kind}, {"channel", channel_->currentData().toString()}, {"title", title->templateText()} };
                 if (body) o["text"] = body->templateText();

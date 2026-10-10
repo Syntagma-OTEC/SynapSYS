@@ -129,6 +129,7 @@ namespace synapsys::ui::reflexes {
         QJsonObject now_;
         Names names_;
         int picked_ = 0;
+        int shown_ = 0;      ///< The version compared: what Open and Restore act on.
         QJsonObject pickedDefinition_;
         QLabel* title_ = nullptr;
         QPlainTextEdit* notes_ = nullptr;

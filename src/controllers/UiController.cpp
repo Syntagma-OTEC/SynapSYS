@@ -527,7 +527,10 @@ void UiController::openServerSettings() {
         });
         connect(reflexes, &ReflexesSection::requestList, reflexController_, &ReflexController::requestList);
         connect(reflexes, &ReflexesSection::requestReflex, reflexController_, &ReflexController::requestReflex);
-        connect(reflexes, &ReflexesSection::requestSave, reflexController_, &ReflexController::save);
+        connect(reflexes, &ReflexesSection::requestSave, reflexController_,
+                [this](const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone) {
+                    reflexController_->save(id, definition, enabled, picture, confirmEveryone, QStringLiteral("editor"));
+                });
         connect(reflexes, &ReflexesSection::requestRemove, reflexController_, &ReflexController::remove);
         connect(reflexes, &ReflexesSection::requestEnable, reflexController_, &ReflexController::setEnabled);
         connect(reflexes, &ReflexesSection::requestPauseAll, reflexController_, &ReflexController::setPausedAll);
@@ -538,6 +541,7 @@ void UiController::openServerSettings() {
         connect(reflexController_, &ReflexController::saveFailed, reflexes, &ReflexesSection::onSaveFailed);
         connect(reflexController_, &ReflexController::removed, reflexes, &ReflexesSection::onRemoved);
         connect(reflexController_, &ReflexController::actionFailed, reflexes, &ReflexesSection::onActionFailed);
+        connect(reflexController_, &ReflexController::enableRefused, reflexes, &ReflexesSection::onEnableRefused);
     }
     connect(page->templates(), &TemplateSection::nextRequested, page, [page](TemplateSection::Next where) {
         switch (where) {

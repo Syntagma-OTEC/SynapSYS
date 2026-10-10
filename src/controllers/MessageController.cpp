@@ -183,10 +183,12 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
     } else if (!displayMsg.deleted()) {
         uint32_t key = getChannelKey(displayMsg.channelId());
         NCCrypt crypt(key);
+        bool opened = true;
         try {
             displayMsg.setContent(QString::fromStdString(crypt.msgDecrypt(displayMsg.content().toStdString())));
         } catch (const std::exception&) {
             displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
+            opened = false;
         }
 
         // What someone gave a command is sealed like the answer: shown as words, or not at all.
@@ -201,7 +203,8 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
         }
 
         // A reflex's post with more than words: its words become the message, the rest its card, with how it was decided.
-        if (displayMsg.kind() == QLatin1String("rcard") && displayMsg.userId() == Message::kReflexAuthorId) {
+        // One that could not be opened says so, as any message does.
+        if (opened && displayMsg.kind() == QLatin1String("rcard") && displayMsg.userId() == Message::kReflexAuthorId) {
             QJsonObject card = QJsonDocument::fromJson(displayMsg.content().toUtf8()).object();
             displayMsg.setContent(card.take(QStringLiteral("text")).toString());
             QJsonObject decided = msg.card().value("decided").toObject();
@@ -215,6 +218,8 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
 }
 
 void MessageController::showLocalMessage(const Message& msg) {
+    // Away in the past, it waits with what else came: it is merged in when the present is shown again.
+    if (detached_) return;
     messageModel->addMessage(msg);
     listMessages->scrollToBottom();
 }
@@ -1485,6 +1490,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
 
     // A reflex's post decided: shown so in every list that has it.
     case MAGIC_REFLEX_POST_UPDATE: {
+        // The channel's page as kept is out of date now: asked for afresh when it is opened again.
+        historyCache_.remove(obj["channelId"].toString());
         QJsonObject decided = obj["card"].toObject().value("decided").toObject();
         if (decided.contains("note")) decided["note"] = openNote(obj["channelId"].toString(), decided.value("note").toString());
         emit reflexPostDecided(obj["messageId"].toString(), decided);

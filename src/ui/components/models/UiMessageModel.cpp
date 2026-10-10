@@ -474,7 +474,8 @@ int UiMessageModel::rowForMessageId(const QString& messageId) const {
 QString UiMessageModel::newestMessageId() const {
     for (int i = m_messages.size() - 1; i >= 0; --i) {
         const QString id = m_messages[i].id();
-        if (!id.isEmpty() && !id.startsWith(QStringLiteral("divider-"))) return id;
+        // Not a divider, and not an answer only this user sees: neither is a message the server knows.
+        if (!id.isEmpty() && !id.startsWith(QStringLiteral("divider-")) && !id.startsWith(QStringLiteral("local-"))) return id;
     }
     return {};
 }
@@ -833,7 +834,9 @@ void UiMessageModel::deleteMessage(const QString& messageId) {
 }
 
 QString UiMessageModel::oldestMessageId() const {
-    return m_messages.isEmpty() ? QString() : m_messages.first().id();
+    for (const Message& m : m_messages)
+        if (!m.id().startsWith(QStringLiteral("divider-")) && !m.id().startsWith(QStringLiteral("local-"))) return m.id();
+    return {};
 }
 
 void UiMessageModel::appendMessages(const QList<Message>& messages) {

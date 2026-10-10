@@ -748,13 +748,32 @@ private slots:
         // Back to ids, as an import names them: role 41 is now 141, the channel 108.
         QHash<QString, QString> roles{ { tmpl::everyoneRef(), "1" }, { d.roles[0].nativeRef, "141" } };
         QHash<QString, QString> channels{ { d.items[1].nativeRef, "108" } };
-        const QJsonObject back = templates::remapReflex(d.reflexes[0], [&](const QString& r) { return roles.value(r); },
-                                                        [&](const QString& c) { return channels.value(c); });
+        const auto mapped = templates::remapReflex(d.reflexes[0], [&](const QString& r) { return roles.value(r); },
+                                                   [&](const QString& c) { return channels.value(c); });
+        QVERIFY(mapped);
+        const QJsonObject back = *mapped;
         QCOMPARE(back["trigger"].toObject()["roles"].toArray(), (QJsonArray{ "1", "141" }));
         const QJsonObject post = back["steps"].toArray()[0].toObject();
         QCOMPARE(post["channel"].toString(), QStringLiteral("108"));
         QCOMPARE(post["text"].toString(), QStringLiteral("In {channel:108}, not ."));
         QCOMPARE(post["buttons"].toArray()[0].toObject()["roles"].toArray(), (QJsonArray{ "141" }));
+
+        // The button's only role left out: anyone could press it then, so the reflex stays behind.
+        roles.remove(d.roles[0].nativeRef);
+        QVERIFY(!templates::remapReflex(d.reflexes[0], [&](const QString& r) { return roles.value(r); },
+                                        [&](const QString& c) { return channels.value(c); }));
+    }
+
+    void reflexLinksAreWholeValues() {
+        // A link put together from pieces is no link, and braces doubled stay braces.
+        const QJsonObject reflex{ {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", "a"},
+            {"text", "{chan{channel:x}nel:5} {{channel:a}} {channel:a} {channel:gone}"} } }} };
+        const auto mapped = templates::remapReflex(reflex, [](const QString&) { return QString(); },
+                                                   [](const QString& c) { return c == QLatin1String("a") ? QStringLiteral("9") : QString(); });
+        QVERIFY(mapped);
+        const QJsonObject post = (*mapped)["steps"].toArray()[0].toObject();
+        QCOMPARE(post["channel"].toString(), QStringLiteral("9"));
+        QCOMPARE(post["text"].toString(), QStringLiteral("{chan{channel:x}nel:5} {{channel:a}} {channel:9} "));
     }
 
     void versionTwoKeepsSyncedAndOwnSets() {

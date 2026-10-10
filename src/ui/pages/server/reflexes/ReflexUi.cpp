@@ -315,7 +315,8 @@ namespace synapsys::ui::reflexes {
             } else if (step == QLatin1String("ask_form")) {
                 steps << text("summary.askForm");
             } else if (step == QLatin1String("slow_mode")) {
-                steps << (s.value("seconds").toInt() > 0 ? text("summary.slowMode").arg(lengthText(s.value("seconds").toInt())) : text("summary.slowModeOff"));
+                steps << (s.value("seconds").toInt() > 0 ? text("summary.slowMode").arg(lengthText(s.value("seconds").toInt()))
+                                                         : text("summary.slowModeOff"));
             } else if (step == QLatin1String("lock")) {
                 steps << (s.value("locked").toBool(true) ? text("summary.lock") : text("summary.unlock"));
             } else if (step == QLatin1String("pause_invites")) {
@@ -361,7 +362,8 @@ namespace synapsys::ui::reflexes {
             if (args.contains("role"))
                 return text("pause.lostRole").arg(saver, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
             if (args.contains("channel"))
-                return text("pause.lostChannel").arg(saver, names.channel ? names.channel(args.value("channel").toString().toULongLong()) : QString());
+                return text("pause.lostChannel").arg(saver,
+                                                     names.channel ? names.channel(args.value("channel").toString().toULongLong()) : QString());
             const quint64 bit = model::permissionFromKey(args.value("permission").toString());
             return text("pause.lostPermission").arg(saver, bit ? synapsys::ui::permissionLabel(static_cast<model::Permission>(bit)) : QString());
         }
@@ -425,6 +427,7 @@ namespace synapsys::ui::reflexes {
             return text("error.valueInUse").arg(users.join(QStringLiteral(", ")));
         }
         if (error == QLatin1String("OFF")) return text("error.off");
+        if (error == QLatin1String("TOO_LARGE")) return text("error.tooLarge");
         if (error == QLatin1String("COOLDOWN") || error == QLatin1String("PAUSED")) return useErrorText(error, QString(), 0);
         return text("error.other").arg(error);
     }
@@ -435,6 +438,8 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("INVALID_OPTION")) return text("use.invalidOption").arg(option);
         if (error == QLatin1String("PAUSED")) return text("use.paused");
         if (error == QLatin1String("SERVER_BUSY")) return text("use.busy");
+        if (error == QLatin1String("BUSY")) return text("use.tooBusy").arg(std::max(1, retryAfterSeconds));
+        if (error == QLatin1String("RULES_NOT_AGREED")) return text("use.rulesNotAgreed");
         if (error == QLatin1String("TIMED_OUT")) return text("use.timedOut");
         if (error == QLatin1String("CHANNEL_LOCKED")) return text("use.locked");
         if (error == QLatin1String("MESSAGE_NOT_FOUND")) return text("use.messageGone");
@@ -570,7 +575,8 @@ namespace synapsys::ui::reflexes {
         if (format == QLatin1String("lower")) return text("format.lowerShort");
         if (format == QLatin1String("thousands")) return text("format.thousandsShort");
         if (format == QLatin1String("ordinal")) return text("format.ordinalShort");
-        if (format.startsWith(QLatin1String("plural:"))) return format.section(QLatin1Char(':'), 1, 1) + QLatin1Char('/') + format.section(QLatin1Char(':'), 2, 2);
+        if (format.startsWith(QLatin1String("plural:")))
+            return format.section(QLatin1Char(':'), 1, 1) + QLatin1Char('/') + format.section(QLatin1Char(':'), 2, 2);
         return format;
     }
 
@@ -712,14 +718,18 @@ namespace synapsys::ui::reflexes {
         const QString where = line.value("where").toString();
         const QString what = line.value("what").toString();
         const QJsonObject args = line.value("args").toObject();
-        const auto member = [&](const char* key) { return names.member ? names.member(args.value(QLatin1String(key)).toString().toULongLong()) : QString(); };
+        const auto member = [&](const char* key) {
+            return names.member ? names.member(args.value(QLatin1String(key)).toString().toULongLong()) : QString();
+        };
 
         if (where == QLatin1String("when")) {
             const QString who = member("member");
             if (what == QLatin1String("member_join")) return text("test.joined").arg(who);
             if (what == QLatin1String("member_leave")) return text("test.left").arg(who);
-            if (what == QLatin1String("role_given")) return text("test.given").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
-            if (what == QLatin1String("role_taken")) return text("test.taken").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
+            if (what == QLatin1String("role_given"))
+                return text("test.given").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
+            if (what == QLatin1String("role_taken"))
+                return text("test.taken").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
             if (what == QLatin1String("schedule")) return text("test.schedule");
             if (what == QLatin1String("message") || what == QLatin1String("flood") || what == QLatin1String("mentions")
                 || what == QLatin1String("new_links"))

@@ -42,6 +42,12 @@ public:
     /** @brief Says why the server did not take it, under the fields. */
     void showError(const QString& text);
 
+    /** @return Whether it was sent and the answer is still to come; it is not sent again meanwhile. */
+    bool sending() const { return sending_; }
+
+    /** @brief The answer came: it may be sent again. */
+    void answered();
+
 signals:
     /** @brief Filled in and sent. */
     void submitted(const QString& name, const QJsonObject& options);
@@ -73,4 +79,5 @@ private:
     QLabel* title_ = nullptr;
     QLabel* error_ = nullptr;
     QPushButton* send_ = nullptr;
+    bool sending_ = false;
 };

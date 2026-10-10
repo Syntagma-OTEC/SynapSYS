@@ -13,6 +13,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/OverlayMessages.h"
 
 #include <QDateTime>
 #include <QHBoxLayout>
@@ -108,6 +109,7 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     auto* bv = new QVBoxLayout(browse_);
     bv->setContentsMargins(0, 0, 0, 0);
     bv->setSpacing(10);
+
     auto* tabRow = new QHBoxLayout;
     tabRow->setSpacing(18);
     for (int i = 0; i < 3; ++i) {
@@ -124,6 +126,7 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     tabButtons_[2]->setText(rx::text("tab.history"));
     tabRow->addStretch(1);
     bv->addLayout(tabRow);
+
     tabs_ = new QStackedWidget(browse_);
     tabs_->setObjectName(QStringLiteral("reflexPages"));
     bv->addWidget(tabs_, 1);
@@ -166,6 +169,7 @@ void ReflexesSection::setController(synapsys::controller::ReflexController* cont
     intro->setObjectName(QStringLiteral("memberNote"));
     intro->setWordWrap(true);
     hv->addWidget(intro);
+
     allHistory_ = new rx::HistoryList(history);
     allHistory_->setReflexNames([this](const QString& id) {
         for (const QJsonValue& v : reflexes_)
@@ -179,6 +183,7 @@ void ReflexesSection::setController(synapsys::controller::ReflexController* cont
     scroll->setWidget(allHistory_);
     hv->addWidget(scroll, 1);
     tabs_->addWidget(history);
+
     connect(controller, &ReflexController::historyReceived, this, [this](const QString& id, const QJsonArray& runs) {
         if (id.isEmpty()) allHistory_->setRuns(runs);
     });
@@ -197,6 +202,7 @@ void ReflexesSection::setController(synapsys::controller::ReflexController* cont
     pages_->addWidget(testPage_);
     versionsPage_ = new rx::VersionsPage(controller, pages_);
     pages_->addWidget(versionsPage_);
+
     connect(testPage_, &rx::TestPage::backRequested, this, [this] { pages_->setCurrentWidget(editor_); });
     connect(versionsPage_, &rx::VersionsPage::backRequested, this, [this] { pages_->setCurrentWidget(editor_); });
     connect(versionsPage_, &rx::VersionsPage::notesChanged, editor_, &ReflexEditor::setNotes);
@@ -282,9 +288,12 @@ QWidget* ReflexesSection::buildList() {
                     bool there = false;
                     for (const rx::SavedValueInfo& known : valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>())
                         there |= known.key == v.toObject().value("key").toString();
-                    if (!there) controller_->saveValue(v.toObject());
+                    if (!there) controller_->saveValue(v.toObject(), QStringLiteral("template"));
                 }
+
             prepareEditor();
+
+            // Values still on their way are offered already, so its steps can name them.
             QVector<rx::SavedValueInfo> values = valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>();
             for (const QJsonValue& v : dialog->neededValues()) {
                 const QJsonObject o = v.toObject();
@@ -334,6 +343,7 @@ QWidget* ReflexesSection::buildList() {
     }
     allChip_->setChecked(true);
     filters->addStretch(1);
+
     search_ = new QLineEdit(page);
     search_->setObjectName(QStringLiteral("reflexSearch"));
     search_->setPlaceholderText(rx::text("placeholder.findReflex"));
@@ -454,6 +464,7 @@ void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int lim
         else if (rx::isUsed(kind)) ++actions;
         else ++events;
     }
+
     allChip_->setText(rx::text("filter.all").arg(reflexes_.size()));
     eventsChip_->setText(rx::text("filter.events").arg(events));
     commandsChip_->setText(rx::text("filter.commands").arg(commands));
@@ -509,7 +520,7 @@ void ReflexesSection::showRows() {
         toggle->setChecked(r.value("enabled").toBool());
         toggle->setAccessibleName(rx::text("tooltip.switchReflex").arg(name));
         toggle->setToolTip(synapsys::ui::plainToolTip(rx::text("tooltip.switchReflex").arg(name)));
-        connect(toggle, &ToggleSwitch::clicked, this, [this, id](bool on) { emit requestEnable(id, on); });
+        connect(toggle, &ToggleSwitch::clicked, this, [this, id](bool on) { emit requestEnable(id, on, false); });
         h->addWidget(toggle);
 
         auto* icon = new QLabel(row);
@@ -522,6 +533,7 @@ void ReflexesSection::showRows() {
 
         auto* middle = new QVBoxLayout;
         middle->setSpacing(2);
+
         // Its name and chips, wrapping under each other where the page is narrow.
         auto* line = new QWidget(row);
         line->setObjectName(QStringLiteral("reflexRowLine"));
@@ -533,6 +545,7 @@ void ReflexesSection::showRows() {
         flow->addWidget(chip(rx::kindLabel(kind), QString(), line));
         if (!pause.isEmpty()) flow->addWidget(chip(pause, rx::pauseEndsByItself(r) ? QStringLiteral("warn") : QStringLiteral("stop"), line));
         middle->addWidget(line);
+
         auto* summary = new ElidedLabel(row);
         summary->setObjectName(QStringLiteral("reflexRowWhat"));
         summary->setFullText(what);
@@ -601,13 +614,25 @@ void ReflexesSection::onReflexFailed(const QString& id, const QString& error) {
     onActionFailed(error);
 }
 
-void ReflexesSection::onSaved(const QString& id) {
+void ReflexesSection::onSaved(const QString& id, const QString& ref) {
     // Only the editor's own save: a template's reflexes are saved through the same controller.
-    if (editor_->busy()) editor_->saved(id);
+    if (ref == QLatin1String("editor") && editor_->busy()) editor_->saved(id);
 }
 
-void ReflexesSection::onSaveFailed(const QString& error, const QJsonObject& details) {
-    if (editor_->busy()) editor_->saveFailed(rx::saveErrorText(error, details, names()));
+void ReflexesSection::onSaveFailed(const QString& error, const QJsonObject& details, const QString& ref) {
+    if (ref == QLatin1String("editor") && editor_->busy()) editor_->saveFailed(rx::saveErrorText(error, details, names()));
+}
+
+void ReflexesSection::onEnableRefused(const QString& id, const QString& error, const QJsonObject& details) {
+    // The switch back as the server has it; switched on, it would let anyone hand out roles: asked as a save asks.
+    emit requestList();
+    if (error == QLatin1String("NEEDS_CONFIRM")) {
+        synapsys::ui::askToConfirm(this, rx::text("messageBox.everyone.title"), rx::text("messageBox.everyone.body"),
+                                   [this, id] { emit requestEnable(id, true, true); });
+        return;
+    }
+    error_->setText(rx::saveErrorText(error, details, names()));
+    error_->show();
 }
 
 void ReflexesSection::onRemoved(const QString& id) {
@@ -615,8 +640,10 @@ void ReflexesSection::onRemoved(const QString& id) {
 }
 
 void ReflexesSection::onActionFailed(const QString& error) {
+    // The switches as the server has them, not as they were clicked.
     error_->setText(rx::saveErrorText(error, {}, names()));
     error_->show();
+    emit requestList();
 }
 
 void ReflexesSection::showList() {
@@ -672,12 +699,14 @@ rx::Names ReflexesSection::names() const {
                         return QLatin1Char('#') + model->item(c)->child(r)->text();
         return rx::text("label.unknownChannel");
     };
+
     QPointer<synapsys::session::ClientSession> session = session_;
     n.role = [session](quint64 id) {
         if (session)
             if (const auto role = session->role(id)) return role->name;
         return rx::text("label.unknownRole");
     };
+
     const auto member = memberName_;
     n.member = [member](quint64 id) {
         const QString name = member ? member(id) : QString();

@@ -31,6 +31,8 @@ void ReflexController::forget() {
     messageActions_ = {};
     memberActions_ = {};
     answers_.clear();
+    savesOut_.clear();
+    valueSavesOut_.clear();
     emit actionsChanged();
 }
 
@@ -43,8 +45,9 @@ void ReflexController::requestReflex(const QString& id) {
 }
 
 void ReflexController::save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture,
-                            bool confirmEveryone) {
-    QJsonObject body{ {"definition", definition}, {"enabled", enabled} };
+                            bool confirmEveryone, const QString& ref) {
+    QJsonObject body{ {"definition", definition}, {"enabled", enabled}, {"ref", ref} };
+    savesOut_.append(ref);
     if (confirmEveryone) body["confirmEveryone"] = true;
     if (!id.isEmpty()) body["id"] = id;
     if (!picture.isNull()) body["picture"] = picture;
@@ -55,8 +58,10 @@ void ReflexController::remove(const QString& id) {
     send(MAGIC_REFLEX_DELETE, QJsonObject{ {"id", id} });
 }
 
-void ReflexController::setEnabled(const QString& id, bool enabled) {
-    send(MAGIC_REFLEX_ENABLE, QJsonObject{ {"id", id}, {"enabled", enabled} });
+void ReflexController::setEnabled(const QString& id, bool enabled, bool confirmEveryone) {
+    QJsonObject body{ {"id", id}, {"enabled", enabled} };
+    if (confirmEveryone) body["confirmEveryone"] = true;
+    send(MAGIC_REFLEX_ENABLE, body);
 }
 
 void ReflexController::setPausedAll(bool paused) {
@@ -143,8 +148,20 @@ void ReflexController::requestValueEntries(const QString& id) {
     send(MAGIC_REFLEX_VALUE_ENTRIES, QJsonObject{ {"id", id} });
 }
 
-void ReflexController::saveValue(const QJsonObject& value) {
-    send(MAGIC_REFLEX_VALUE_SAVE, value);
+void ReflexController::saveValue(const QJsonObject& value, const QString& ref) {
+    QJsonObject body = value;
+    body["ref"] = ref;
+    valueSavesOut_.append(ref);
+    send(MAGIC_REFLEX_VALUE_SAVE, body);
+}
+
+QString ReflexController::ownerOf(const QJsonObject& answer, QStringList& out) {
+    const QString ref = answer.value("ref").toString();
+    if (!ref.isEmpty() && out.contains(ref)) {
+        out.removeOne(ref);
+        return ref;
+    }
+    return out.isEmpty() ? QString() : out.takeFirst();
 }
 
 void ReflexController::deleteValue(const QString& id) {
@@ -188,10 +205,12 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             else emit reflexFailed(obj.value("id").toString(), obj.value("error").toString());
             break;
 
-        case MAGIC_REFLEX_SAVE_RESPONSE:
-            if (ok) emit saved(obj.value("id").toString());
-            else emit saveFailed(obj.value("error").toString(), obj);
+        case MAGIC_REFLEX_SAVE_RESPONSE: {
+            const QString owner = ownerOf(obj, savesOut_);
+            if (ok) emit saved(obj.value("id").toString(), owner);
+            else emit saveFailed(obj.value("error").toString(), obj, owner);
             break;
+        }
 
         case MAGIC_REFLEX_DELETE_RESPONSE:
             if (ok) emit removed(obj.value("id").toString());
@@ -199,6 +218,9 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
 
         case MAGIC_REFLEX_ENABLE_RESPONSE:
+            if (!ok) emit enableRefused(obj.value("id").toString(), obj.value("error").toString(), obj);
+            break;
+
         case MAGIC_REFLEX_PAUSE_ALL_RESPONSE:
             if (!ok) emit actionFailed(obj.value("error").toString());
             break;
@@ -212,15 +234,16 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             const quint64 channel = obj.value("channelId").toString().toULongLong();
             if (channel == 0) break;
             Commands& known = commands_[channel];
+            // Refused (asked too often), what was known stays known; asked again a little later.
             known.asked = false;
             known.at = QDateTime::currentMSecsSinceEpoch();
-            known.list = ok ? obj.value("commands").toArray() : QJsonArray();
+            if (ok) known.list = obj.value("commands").toArray();
             emit commandsReceived(channel);
             break;
         }
 
         case MAGIC_REFLEX_COMMAND_RESPONSE:
-            emit commandAnswered(ok, ok ? QString()
+            emit commandAnswered(obj.value("name").toString(), ok, ok ? QString()
                                         : synapsys::ui::reflexes::useErrorText(obj.value("error").toString(), obj.value("option").toString(),
                                                                                obj.value("retryAfter").toInt()));
             break;
@@ -280,9 +303,12 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_REFLEX_VALUE_ENTRIES_RESPONSE:
             if (ok) emit valueEntriesReceived(obj.value("id").toString(), obj.value("entries").toArray());
             break;
-        case MAGIC_REFLEX_VALUE_SAVE_RESPONSE:
-            emit valueAnswered(QStringLiteral("save"), ok ? QString() : obj.value("error").toString(), obj);
+        case MAGIC_REFLEX_VALUE_SAVE_RESPONSE: {
+            QJsonObject details = obj;
+            details["ref"] = ownerOf(obj, valueSavesOut_);
+            emit valueAnswered(QStringLiteral("save"), ok ? QString() : obj.value("error").toString(), details);
             break;
+        }
         case MAGIC_REFLEX_VALUE_DELETE_RESPONSE:
             emit valueAnswered(QStringLiteral("delete"), ok ? QString() : obj.value("error").toString(), obj);
             break;
@@ -301,8 +327,11 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
 
         case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
-        case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
             emit formAnswered(obj.value("runId").toString(), ok ? QString() : obj.value("error").toString());
+            break;
+
+        // Closing a form needs no answer: one already gone is closed as well.
+        case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
             break;
 
         case MAGIC_REFLEX_EPHEMERAL: {

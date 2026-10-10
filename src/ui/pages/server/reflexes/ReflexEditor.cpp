@@ -337,12 +337,14 @@ QWidget* ReflexEditor::buildCommand(QWidget* parent) {
     auto* slash = new QLabel(QStringLiteral("/"), nameBox);
     slash->setObjectName(QStringLiteral("reflexHint"));
     nameRow->addWidget(slash);
+
     command_ = field(rx::kMaxCommandName, rx::text("placeholder.commandName"), nameBox);
     command_->setObjectName(QStringLiteral("reflexCommandField"));
     command_->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[a-z0-9_-]{0,32}")), command_));
     nameRow->addWidget(command_, 1);
     nameBox->setFixedWidth(150);
     names->addWidget(labelled(rx::text("label.commandName"), nameBox, box));
+
     description_ = field(rx::kMaxDescription, rx::text("placeholder.description"), box);
     names->addWidget(labelled(rx::text("label.shownInList"), description_, box), 1);
     v->addLayout(names);
@@ -355,6 +357,7 @@ QWidget* ReflexEditor::buildCommand(QWidget* parent) {
         edited();
     });
     connect(description_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
+
     connect(options_, &rx::OptionsTable::changed, this, [this] {
         // The values and whom steps can be about follow the options' names and types.
         const QVector<rx::OptionInfo> infos = options_->infos();
@@ -390,6 +393,7 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
     seg->setSpacing(0);
     onMessages_ = new QPushButton(rx::text("label.onMessages"), on);
     onMembers_ = new QPushButton(rx::text("label.onMembers"), on);
+
     for (QPushButton* b : { onMessages_, onMembers_ }) {
         b->setObjectName(QStringLiteral("reflexSegment"));
         b->setCheckable(true);
@@ -402,6 +406,7 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
             edited();
         });
     }
+
     {
         const QSignalBlocker hold(onMessages_);
         onMessages_->setChecked(true);
@@ -434,6 +439,7 @@ QWidget* ReflexEditor::buildUse(QWidget* parent) {
         return ctx_.names.role ? ctx_.names.role(id) : QString();
     };
     roles_ = new rx::IdPills(holdable, roleName, rx::text("tooltip.addRole"), box);
+
     auto* who = new QWidget(box);
     who->setObjectName(QStringLiteral("reflexSentence"));
     auto* whoRow = new QVBoxLayout(who);
@@ -596,6 +602,7 @@ QWidget* ReflexEditor::buildProtect(QWidget* parent) {
     protectCount_->setValue(5);
     protectCount_->setAccessibleName(rx::text("label.howMany"));
     box->layout()->addWidget(protectCount_);
+
     protectMiddle_ = rx::word(QString(), box);
     box->layout()->addWidget(protectMiddle_);
     protectSeconds_ = new QSpinBox(box);
@@ -606,10 +613,12 @@ QWidget* ReflexEditor::buildProtect(QWidget* parent) {
     box->layout()->addWidget(protectSeconds_);
     protectAfter_ = rx::word(rx::text("unit.seconds"), box);
     box->layout()->addWidget(protectAfter_);
+
     protectScope_ = rx::picker(box);
     protectScope_->addItem(rx::text("scope.oneChannel"), QStringLiteral("channel"));
     protectScope_->addItem(rx::text("scope.allChannels"), QStringLiteral("all"));
     box->layout()->addWidget(protectScope_);
+
     protectAge_ = rx::picker(box);
     for (int seconds : { 3600, 86400, 3 * 86400, 7 * 86400, 30 * 86400 }) protectAge_->addItem(rx::lengthText(seconds), seconds);
     choose(protectAge_, 86400);
@@ -628,6 +637,7 @@ QWidget* ReflexEditor::buildSoon(QWidget* parent) {
     auto* v = new QVBoxLayout(box);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(8);
+
     QWidget* line = rx::sentence(box);
     soonLead_ = rx::picker(line);
     for (int minutes : { 5, 15, 30, 60, 120, 360, 1440 }) soonLead_->addItem(rx::lengthText(minutes * 60), minutes);
@@ -635,11 +645,13 @@ QWidget* ReflexEditor::buildSoon(QWidget* parent) {
     line->layout()->addWidget(soonLead_);
     line->layout()->addWidget(rx::word(rx::text("label.beforeItStarts"), line));
     v->addWidget(line);
+
     soonIn_ = new rx::IdPills([this] { return ctx_.calendars; },
                               [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); },
                               rx::text("tooltip.addChannel"), box);
     soonIn_->setEmptyText(rx::text("label.everyCalendar"));
     v->addWidget(labelled(rx::text("label.inCalendars"), soonIn_, box));
+
     connect(soonLead_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
     connect(soonIn_, &rx::IdPills::changed, this, &ReflexEditor::edited);
     return box;
@@ -782,21 +794,27 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
                                    rx::text("messageBox.deleteReflex.body").arg(name_->text()),
                                    [this] { emit deleteRequested(id_); });
     });
+
     connect(discard_, &QPushButton::clicked, this, [this] {
         pictureToSave_ = QString();
         load(loadedDefinition_, loadedEnabled_, pictureShown_);
         loaded_ = snapshot();
     });
+
     connect(save_, &QPushButton::clicked, this, [this] {
         error_->clear();
+        // What is sent is what counts as saved when the answer comes: typing on meanwhile is still to save.
         const auto send = [this](bool confirmEveryone) {
             busy_ = true;
             save_->setEnabled(false);
-            emit saveRequested(id_, definition(), enabled_->isChecked(), pictureToSave_, confirmEveryone);
+            sent_ = Sent{ definition(), enabled_->isChecked(), pictureToSave_, snapshot() };
+            emit saveRequested(id_, sent_.definition, sent_.enabled, sent_.picture, confirmEveryone);
         };
 
-        // Anyone may use it or press its button, and it gives or takes roles or moderates with the saver's permissions: asked first.
-        if ((rx::isUsed(triggerKind()) && roles_->ids().contains(kEveryoneRoleId) && steps_->handsOutRoles()) || anyonePresses()) {
+        // Switched on, anyone may use it or press its button, and it gives or takes roles or moderates with the saver's
+        // permissions: asked first. Saved off, it is asked when it is switched on.
+        if (enabled_->isChecked()
+            && ((rx::isUsed(triggerKind()) && roles_->ids().contains(kEveryoneRoleId) && steps_->handsOutRoles()) || anyonePresses())) {
             synapsys::ui::askToConfirm(this, rx::text("messageBox.everyone.title"), rx::text("messageBox.everyone.body"),
                                        [send] { send(true); });
             return;
@@ -855,6 +873,7 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     pictureShown_ = personaPicture;
     pictureToSave_ = QString();
     busy_ = false;
+    save_->setEnabled(true);
     error_->clear();
 
     name_->setText(definition.value("name").toString());
@@ -892,6 +911,7 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     command_->setText(trigger.value("name").toString());
     description_->setText(trigger.value("description").toString());
     label_->setText(trigger.value("label").toString());
+
     // A schedule's when, in its time zone (the saver's own for a new one).
     {
         const QSignalBlocker a(every_), b(time_), c(monthDay_), d(date_), e(zone_);
@@ -998,6 +1018,7 @@ void ReflexEditor::refreshWhen() {
     protectAfter_->setVisible(flood || wave);
     protectScope_->setVisible(flood);
     protectAge_->setVisible(links);
+
     wordsRow_->parentWidget()->setVisible(kind == QLatin1String("message"));
     emojiRow_->parentWidget()->setVisible(kind == QLatin1String("reaction"));
     versionsButton_->setEnabled(!id_.isEmpty());
@@ -1034,6 +1055,7 @@ bool ReflexEditor::anyonePresses() const {
         }
         return false;
     };
+
     std::function<bool(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
         for (const QJsonValue& v : steps) {
             const QJsonObject s = v.toObject();
@@ -1066,6 +1088,7 @@ QPair<int, bool> ReflexEditor::stepsAsk() const {
             }
         }
     };
+
     walk(steps_->steps());
     return { forms, presser };
 }
@@ -1109,7 +1132,8 @@ void ReflexEditor::refreshValues() {
                 }
                 QMenu menu(button);
                 for (const auto& [name, id] : ctx_.postChannels)
-                    menu.addAction(QLatin1Char('#') + name, this, [this, id = id] { insertValue(QStringLiteral("channel:%1").arg(id)); });
+                    menu.addAction(synapsys::ui::literalMnemonic(QLatin1Char('#') + name), this,
+                                   [this, id = id] { insertValue(QStringLiteral("channel:%1").arg(id)); });
                 if (menu.isEmpty()) return;
                 menu.exec(button->mapToGlobal(QPoint(0, button->height())));
             });
@@ -1181,6 +1205,7 @@ QJsonObject ReflexEditor::definition() const {
         } else {
             trigger["label"] = label_->text().trimmed();
         }
+
         QJsonArray roles;
         for (quint64 id : roles_->ids()) roles.append(QString::number(id));
         trigger["roles"] = roles;
@@ -1201,6 +1226,7 @@ QJsonObject ReflexEditor::definition() const {
         if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
         if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
+
         if (kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind)) {
             QJsonArray in;
             for (quint64 id : listenIn_->ids()) in.append(QString::number(id));
@@ -1211,6 +1237,7 @@ QJsonObject ReflexEditor::definition() const {
         if (kind == QLatin1String("flood") || kind == QLatin1String("join_wave")) trigger["seconds"] = protectSeconds_->value();
         if (kind == QLatin1String("flood")) trigger["scope"] = protectScope_->currentData().toString();
         if (kind == QLatin1String("new_links")) trigger["seconds"] = protectAge_->currentData().toInt();
+
         if (kind == QLatin1String("event_soon")) {
             QJsonArray in;
             for (quint64 id : soonIn_->ids()) in.append(QString::number(id));
@@ -1269,10 +1296,10 @@ void ReflexEditor::saved(const QString& id) {
     busy_ = false;
     save_->setEnabled(true);
     if (ctx_.session) saver_ = QString::number(ctx_.session->user().userId());
-    loadedDefinition_ = definition();
-    loadedEnabled_ = enabled_->isChecked();
-    pictureToSave_ = QString();
-    loaded_ = snapshot();
+    loadedDefinition_ = sent_.definition;
+    loadedEnabled_ = sent_.enabled;
+    if (pictureToSave_ == sent_.picture) pictureToSave_ = QString();
+    loaded_ = sent_.snapshot;
     delete_->setVisible(true);
     refreshFooter();
 }

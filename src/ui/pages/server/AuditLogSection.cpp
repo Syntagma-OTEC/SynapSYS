@@ -451,7 +451,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
             return tr(key.toLatin1().constData()).arg(actor, clean(d["value"].toString()));
         }
         static const QStringList known = { "reflex.create", "reflex.update", "reflex.delete", "reflex.enable", "reflex.disable",
-                                           "reflex.paused" };
+                                           "reflex.paused", "reflex.stop_run", "reflex.run_again", "reflex.run_now" };
         if (known.contains(action)) {
             const QString key = QStringLiteral("audit.") + action;
             return tr(key.toLatin1().constData()).arg(actor, reflex);

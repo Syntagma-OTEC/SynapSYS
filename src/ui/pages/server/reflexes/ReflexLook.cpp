@@ -45,6 +45,7 @@ namespace synapsys::ui::reflexes {
         auto* sh = new QHBoxLayout(segments);
         sh->setContentsMargins(1, 1, 1, 1);
         sh->setSpacing(0);
+
         plain_ = new QPushButton(text("look.plain"), segments);
         card_ = new QPushButton(text("look.card"), segments);
         auto* group = new QButtonGroup(this);
@@ -67,11 +68,13 @@ namespace synapsys::ui::reflexes {
         cv->addWidget(word(text("look.title"), cardBox_));
         title_ = valueBox(step.value("title").toString(), text("look.title"), cardBox_);
         cv->addWidget(title_);
+
         cv->addWidget(word(text("look.fields"), cardBox_));
         fieldRows_ = new QVBoxLayout;
         fieldRows_->setSpacing(6);
         cv->addLayout(fieldRows_);
-        for (const QJsonValue& f : step.value("fields").toArray()) addField(f.toObject().value("name").toString(), f.toObject().value("value").toString());
+        for (const QJsonValue& f : step.value("fields").toArray())
+            addField(f.toObject().value("name").toString(), f.toObject().value("value").toString());
         addField_ = linkButton(text("button.addField"), cardBox_);
         cv->addWidget(addField_, 0, Qt::AlignLeft);
         connect(addField_, &QPushButton::clicked, this, [this] {
@@ -83,15 +86,18 @@ namespace synapsys::ui::reflexes {
         QWidget* tone = sentence(cardBox_);
         tone->layout()->addWidget(word(text("look.colour"), tone));
         color_ = picker(tone);
-        for (const char* c : kColours) color_->addItem(text(QStringLiteral("colour.%1").arg(QLatin1String(c)).toLatin1().constData()), QString::fromLatin1(c));
+        for (const char* c : kColours)
+            color_->addItem(text(QStringLiteral("colour.%1").arg(QLatin1String(c)).toLatin1().constData()), QString::fromLatin1(c));
         chooseData(color_, step.value("color").toString(QStringLiteral("accent")));
         tone->layout()->addWidget(color_);
+
         tone->layout()->addWidget(word(text("look.progress"), tone));
         progress_ = picker(tone);
         progress_->addItem(text("look.noProgress"), QString());
         for (const auto& [heading, values] : valueGroups(ctx_->trigger, ctx_->options, ctx_->saved))
             for (const ValueInfo& info : values)
-                if (info.key.contains(QLatin1String(".value.")) || info.key.contains(QLatin1String(".rank.")) || info.key == QLatin1String("trigger.count"))
+                if (info.key.contains(QLatin1String(".value.")) || info.key.contains(QLatin1String(".rank."))
+                    || info.key == QLatin1String("trigger.count"))
                     progress_->addItem(info.label, info.key);
         chooseData(progress_, step.value("progress").toObject().value("value").toString());
         tone->layout()->addWidget(progress_);
@@ -103,6 +109,7 @@ namespace synapsys::ui::reflexes {
         progressMax_->setAccessibleName(text("look.outOf"));
         tone->layout()->addWidget(progressMax_);
         cv->addWidget(tone);
+
         cv->addWidget(word(text("look.footer"), cardBox_));
         footer_ = valueBox(step.value("footer").toString(), text("look.footer"), cardBox_);
         cv->addWidget(footer_);
@@ -156,6 +163,7 @@ namespace synapsys::ui::reflexes {
         auto* h = new QHBoxLayout(f.row);
         h->setContentsMargins(0, 0, 0, 0);
         h->setSpacing(6);
+
         f.name = new QLineEdit(name, f.row);
         f.name->setObjectName(QStringLiteral("reflexField"));
         f.name->setMaxLength(kMaxFieldName);
@@ -165,12 +173,14 @@ namespace synapsys::ui::reflexes {
         h->addWidget(f.name, 0, Qt::AlignTop);
         f.value = valueBox(value, text("placeholder.fieldValue"), f.row);
         h->addWidget(f.value, 1);
+
         auto* remove = new QToolButton(f.row);
         remove->setObjectName(QStringLiteral("reflexStepMenu"));
         remove->setIcon(QIcon(glyph(Glyph::Close, 14, mutedColour(), devicePixelRatioF())));
         remove->setToolTip(text("tooltip.removeField"));
         remove->setAccessibleName(text("tooltip.removeField"));
         h->addWidget(remove, 0, Qt::AlignTop);
+
         QWidget* row = f.row;
         connect(remove, &QToolButton::clicked, this, [this, row] {
             for (int i = 0; i < fields_.size(); ++i)
@@ -205,19 +215,24 @@ namespace synapsys::ui::reflexes {
         b.label->setFixedWidth(150);
         b.label->setAccessibleName(text("look.button"));
         line->layout()->addWidget(b.label);
+
         b.style = picker(line);
         for (const char* s : { "primary", "secondary", "danger" })
             b.style->addItem(text(QStringLiteral("buttonStyle.%1").arg(QLatin1String(s)).toLatin1().constData()), QString::fromLatin1(s));
         chooseData(b.style, button.value("style").toString(QStringLiteral("secondary")));
         line->layout()->addWidget(b.style);
+
         line->layout()->addWidget(word(text("look.pressedBy"), line));
         EditorContext* ctx = ctx_;
-        b.roles = new IdPills([ctx] { return holdableRoles(*ctx); }, [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); }, text("tooltip.addRole"), line);
+        b.roles = new IdPills([ctx] { return holdableRoles(*ctx); },
+                              [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); },
+                              text("tooltip.addRole"), line);
         QVector<quint64> roles;
         for (const QJsonValue& r : button.value("roles").toArray()) roles.append(r.toString().toULongLong());
         b.roles->setIds(roles);
         b.roles->setEmptyText(text("look.anyone"));
         line->layout()->addWidget(b.roles);
+
         b.again = new QCheckBox(text("look.again"), line);
         b.again->setChecked(button.value("again").toBool());
         line->layout()->addWidget(b.again);
@@ -286,6 +301,7 @@ namespace synapsys::ui::reflexes {
                 step["progress"] = QJsonObject{ {"value", progress_->currentData().toString()},
                                                 {"max", progressMax_->text().isEmpty() ? QStringLiteral("100") : progressMax_->text()} };
         }
+
         if (buttonsAllowed_ && !buttons_.isEmpty()) {
             QJsonArray buttons;
             for (const Button& b : buttons_) {

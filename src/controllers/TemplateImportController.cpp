@@ -82,6 +82,13 @@ TemplateImportController::TemplateImportController(MessageController* messageCon
         exportPath_.clear();
         pending_.clear();
         awaitingSave_ = false;
+
+        // Reflexes still to save go nowhere: the next login may be another server, or another account.
+        reflexWait_->stop();
+        pendingReflexes_.clear();
+        reflexWaiting_ = false;
+        valuesWaiting_ = 0;
+        reflexesSaved_ = reflexesFailed_ = 0;
         busy_ = false;
     });
 }
@@ -206,13 +213,14 @@ void TemplateImportController::onForumSaved(bool ok) {
 
 void TemplateImportController::finishForums() {
     if (!busy_) return;
-    busy_ = false;
     emit forumsSettled(saved_, failed_);
-    importReflexes();
+
+    // Busy until its reflexes are in too: another import meanwhile would take their answers.
+    if (!importReflexes()) busy_ = false;
 }
 
-void TemplateImportController::importReflexes() {
-    if (!reflexes_ || draft_.reflexes.isEmpty()) return;
+bool TemplateImportController::importReflexes() {
+    if (!reflexes_ || draft_.reflexes.isEmpty()) return false;
 
     // The template's references, as the server named what it made of them.
     QHash<QString, QString> roles{ { tmpl::everyoneRef(), QString::number(synapsys::model::kEveryoneRoleId) } };
@@ -226,22 +234,27 @@ void TemplateImportController::importReflexes() {
         if (!id.isEmpty() && !draft_.items[i].nativeRef.isEmpty()) channels.insert(draft_.items[i].nativeRef, id);
     }
 
+    // One that would come out naming everyone or everywhere, where it named a few, stays behind.
     pendingReflexes_.clear();
-    for (const QJsonObject& definition : std::as_const(draft_.reflexes))
-        pendingReflexes_.append(templates::remapReflex(definition, [&](const QString& ref) { return roles.value(ref); },
-                                                       [&](const QString& ref) { return channels.value(ref); }));
     reflexesSaved_ = reflexesFailed_ = 0;
+    for (const QJsonObject& definition : std::as_const(draft_.reflexes)) {
+        const auto mapped = templates::remapReflex(definition, [&](const QString& ref) { return roles.value(ref); },
+                                                   [&](const QString& ref) { return channels.value(ref); });
+        if (mapped) pendingReflexes_.append(*mapped);
+        else ++reflexesFailed_;
+    }
 
     // The saved values first, so the reflexes that use them can be saved; those there already are refused, which is fine.
     valuesWaiting_ = 0;
     for (const QJsonValue& v : std::as_const(draft_.values)) {
         QJsonObject value = v.toObject();
         value.remove("id");
-        reflexes_->saveValue(value);
+        reflexes_->saveValue(value, QStringLiteral("import"));
         ++valuesWaiting_;
     }
     if (valuesWaiting_ > 0) reflexWait_->start();
     else saveNextReflex();
+    return true;
 }
 
 void TemplateImportController::saveNextReflex() {
@@ -250,15 +263,17 @@ void TemplateImportController::saveNextReflex() {
         return;
     }
 
-    // Switched off: whoever imports looks each one over and switches it on, the server checking it as theirs.
+    // Switched off: whoever imports looks each one over and switches it on, the server checking it as theirs and
+    // asking then what it would let anyone do.
     const QJsonObject definition = pendingReflexes_.takeFirst();
     reflexWaiting_ = true;
     reflexWait_->start();
-    reflexes_->save(QString(), definition, false, QString(), true);
+    reflexes_->save(QString(), definition, false, QString(), false, QStringLiteral("import"));
 }
 
 void TemplateImportController::finishReflexes() {
     reflexWait_->stop();
+    busy_ = false;
     if (reflexesSaved_ + reflexesFailed_ == 0) return;
     emit reflexesImported(reflexesSaved_, reflexesFailed_);
     reflexesSaved_ = reflexesFailed_ = 0;
@@ -369,21 +384,21 @@ void TemplateImportController::setReflexController(ReflexController* reflexes) {
     });
 
     // On import: each answer, in order.
-    connect(reflexes_, &ReflexController::valueAnswered, this, [this](const QString& what, const QString&, const QJsonObject&) {
-        if (valuesWaiting_ <= 0 || what != QLatin1String("save")) return;
+    connect(reflexes_, &ReflexController::valueAnswered, this, [this](const QString& what, const QString&, const QJsonObject& details) {
+        if (valuesWaiting_ <= 0 || what != QLatin1String("save") || details.value("ref").toString() != QLatin1String("import")) return;
         if (--valuesWaiting_ == 0) {
             reflexWait_->stop();
             saveNextReflex();
         }
     });
-    connect(reflexes_, &ReflexController::saved, this, [this](const QString&) {
-        if (!reflexWaiting_) return;
+    connect(reflexes_, &ReflexController::saved, this, [this](const QString&, const QString& ref) {
+        if (!reflexWaiting_ || ref != QLatin1String("import")) return;
         reflexWaiting_ = false;
         ++reflexesSaved_;
         saveNextReflex();
     });
-    connect(reflexes_, &ReflexController::saveFailed, this, [this](const QString&, const QJsonObject&) {
-        if (!reflexWaiting_) return;
+    connect(reflexes_, &ReflexController::saveFailed, this, [this](const QString&, const QJsonObject&, const QString& ref) {
+        if (!reflexWaiting_ || ref != QLatin1String("import")) return;
         reflexWaiting_ = false;
         ++reflexesFailed_;
         saveNextReflex();

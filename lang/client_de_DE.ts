@@ -4870,6 +4870,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.reflex.value_set</source>
             <translation>%1 hat einen Eintrag des gespeicherten Werts %2 von Hand geändert</translation>
         </message>
+        <message>
+            <source>audit.reflex.stop_run</source>
+            <translation>%1 hat einen wartenden Lauf des Reflexes %2 angehalten</translation>
+        </message>
+        <message>
+            <source>audit.reflex.run_again</source>
+            <translation>%1 hat den Reflex %2 noch einmal laufen lassen</translation>
+        </message>
+        <message>
+            <source>audit.reflex.run_now</source>
+            <translation>%1 hat den Reflex %2 sofort laufen lassen</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8507,7 +8519,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateReflexesFailed</source>
-            <translation>%1 Reflexe konnten hier nicht gespeichert werden.</translation>
+            <translation>%1 Reflexe konnten nicht mitkommen: Sie nennen etwas, das weggelassen wurde, oder der Server hat sie abgelehnt.</translation>
         </message>
     </context>
     <context>
@@ -12612,7 +12624,7 @@ Die besten 5:
         </message>
         <message>
             <source>dialog.reflexForm.title</source>
-            <translation>%1 fragt</translation>
+            <translation>%1 fragt: %2</translation>
         </message>
         <message>
             <source>template.roleButtons</source>
@@ -12861,6 +12873,30 @@ Die besten 5:
         <message>
             <source>template.reportDismissed</source>
             <translation>Verworfen von {user.name}</translation>
+        </message>
+        <message>
+            <source>error.tooLarge</source>
+            <translation>Dieser Reflex ist zu groß. Kürze seine Texte oder nimm weniger Schritte.</translation>
+        </message>
+        <message>
+            <source>use.tooBusy</source>
+            <translation>Gerade nutzen das viele. Versuch es in %1 Sekunden noch einmal.</translation>
+        </message>
+        <message>
+            <source>use.rulesNotAgreed</source>
+            <translation>Stimme zuerst den Regeln des Servers zu.</translation>
+        </message>
+        <message>
+            <source>press.formPaused</source>
+            <translation>Gerade sind alle Reflexe pausiert, deine Antworten können nicht angenommen werden. Versuch es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>step.inChannel</source>
+            <translation>in #%1</translation>
+        </message>
+        <message>
+            <source>placeholder.valueKey</source>
+            <translation>punkte</translation>
         </message>
     </context>
     <context>

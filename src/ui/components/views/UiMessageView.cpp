@@ -33,7 +33,7 @@ namespace {
             UiMessageModel::ReplyRefRole, UiMessageModel::DaySeparatorRole, UiMessageModel::AttachmentsRole,
             UiMessageModel::FilesRole, UiMessageModel::PostersRole, UiMessageModel::ContinuationRole,
             UiMessageModel::NewMessagesRole, UiMessageModel::ThreadIdRole, UiMessageModel::CardRole,
-            UiMessageModel::ForumStateRole,
+            UiMessageModel::ForumStateRole, UiMessageModel::ReflexCardRole,
         };
         return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(), [](int role) { return sized.contains(role); });
     }

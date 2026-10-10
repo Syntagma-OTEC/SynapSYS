@@ -4870,6 +4870,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.reflex.value_set</source>
             <translation>%1 changed an entry of the saved value %2 by hand</translation>
         </message>
+        <message>
+            <source>audit.reflex.stop_run</source>
+            <translation>%1 stopped a waiting run of the reflex %2</translation>
+        </message>
+        <message>
+            <source>audit.reflex.run_again</source>
+            <translation>%1 ran the reflex %2 again</translation>
+        </message>
+        <message>
+            <source>audit.reflex.run_now</source>
+            <translation>%1 ran the reflex %2 now</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8507,7 +8519,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.templateReflexesFailed</source>
-            <translation>%1 reflexes couldn&apos;t be saved here.</translation>
+            <translation>%1 reflexes couldn&apos;t come along: they name something that was left out, or the server refused them.</translation>
         </message>
     </context>
     <context>
@@ -12612,7 +12624,7 @@ Top 5:
         </message>
         <message>
             <source>dialog.reflexForm.title</source>
-            <translation>%1 asks</translation>
+            <translation>%1 asks: %2</translation>
         </message>
         <message>
             <source>template.roleButtons</source>
@@ -12861,6 +12873,30 @@ Top 5:
         <message>
             <source>template.reportDismissed</source>
             <translation>Dismissed by {user.name}</translation>
+        </message>
+        <message>
+            <source>error.tooLarge</source>
+            <translation>This reflex is too large. Shorten its texts or use fewer steps.</translation>
+        </message>
+        <message>
+            <source>use.tooBusy</source>
+            <translation>Many are using this right now. Try again in %1 seconds.</translation>
+        </message>
+        <message>
+            <source>use.rulesNotAgreed</source>
+            <translation>Agree to the server&apos;s rules first.</translation>
+        </message>
+        <message>
+            <source>press.formPaused</source>
+            <translation>All reflexes are paused right now, so your answers can&apos;t be taken. Try again later.</translation>
+        </message>
+        <message>
+            <source>step.inChannel</source>
+            <translation>in #%1</translation>
+        </message>
+        <message>
+            <source>placeholder.valueKey</source>
+            <translation>points</translation>
         </message>
     </context>
     <context>

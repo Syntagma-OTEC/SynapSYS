@@ -51,8 +51,9 @@ public slots:
     void onList(const QJsonArray& reflexes, bool pausedAll, int limit);
     void onReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary);
     void onReflexFailed(const QString& id, const QString& error);
-    void onSaved(const QString& id);
-    void onSaveFailed(const QString& error, const QJsonObject& details);
+    void onSaved(const QString& id, const QString& ref);
+    void onSaveFailed(const QString& error, const QJsonObject& details, const QString& ref);
+    void onEnableRefused(const QString& id, const QString& error, const QJsonObject& details);
     void onRemoved(const QString& id);
     void onActionFailed(const QString& error);
 
@@ -61,7 +62,7 @@ signals:
     void requestReflex(const QString& id);
     void requestSave(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone);
     void requestRemove(const QString& id);
-    void requestEnable(const QString& id, bool enabled);
+    void requestEnable(const QString& id, bool enabled, bool confirmEveryone);
     void requestPauseAll(bool paused);
 
 protected:

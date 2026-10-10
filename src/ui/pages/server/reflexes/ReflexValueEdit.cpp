@@ -82,6 +82,7 @@ void ReflexValueEdit::insertTemplate(const QString& text) {
             words += c;
             continue;
         }
+
         cursor.insertText(words, wordsFormat());
         words.clear();
         setTextCursor(cursor);
