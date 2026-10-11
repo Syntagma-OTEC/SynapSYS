@@ -16,6 +16,7 @@
 #include <QDateEdit>
 #include <QSpinBox>
 #include <QTimeEdit>
+#include <QTimer>
 #include <QTimeZone>
 #include <QFrame>
 #include <QJsonDocument>
@@ -358,18 +359,25 @@ QWidget* ReflexEditor::buildCommand(QWidget* parent) {
     });
     connect(description_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
 
-    connect(options_, &rx::OptionsTable::changed, this, [this] {
-        // The values and whom steps can be about follow the options' names and types.
+    // The values and whom steps can be about follow the options' names and
+    // types: once typing in a name pauses, not on every key, as every step and
+    // condition is redone for it.
+    auto* settle = new QTimer(this);
+    settle->setSingleShot(true);
+    settle->setInterval(250);
+    connect(settle, &QTimer::timeout, this, [this] {
         const QVector<rx::OptionInfo> infos = options_->infos();
         const bool same = infos.size() == ctx_.options.size()
             && std::equal(infos.begin(), infos.end(), ctx_.options.begin(),
                           [](const rx::OptionInfo& a, const rx::OptionInfo& b) { return a.name == b.name && a.type == b.type; });
-        if (!same) {
-            ctx_.options = infos;
-            steps_->refreshContext();
-            for (const auto& [row, condition] : conditions_) condition->refreshContext();
-            refreshValues();
-        }
+        if (same) return;
+        ctx_.options = infos;
+        steps_->refreshContext();
+        for (const auto& [row, condition] : conditions_) condition->refreshContext();
+        refreshValues();
+    });
+    connect(options_, &rx::OptionsTable::changed, this, [this, settle] {
+        settle->start();
         edited();
     });
     return box;
@@ -1184,8 +1192,17 @@ void ReflexEditor::edited() {
     error_->clear();
     refreshFooter();
 
-    // A form or a button added or taken out changes what the values panel offers.
-    if (stepsAsk() != valuesShown_) refreshValues();
+    // A form or a button added or taken out changes what the values panel
+    // offers. Looked for once typing pauses: finding out reads every step.
+    if (!valuesCheck_) {
+        valuesCheck_ = new QTimer(this);
+        valuesCheck_->setSingleShot(true);
+        valuesCheck_->setInterval(150);
+        connect(valuesCheck_, &QTimer::timeout, this, [this] {
+            if (stepsAsk() != valuesShown_) refreshValues();
+        });
+    }
+    valuesCheck_->start();
 }
 
 QJsonObject ReflexEditor::definition() const {

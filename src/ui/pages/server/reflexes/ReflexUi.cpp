@@ -3,7 +3,9 @@
 #include "src/model/Role.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/pages/server/PermissionNames.h"
+#include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QDateTime>
 #include <QLocale>
@@ -195,10 +197,12 @@ namespace synapsys::ui::reflexes {
         QPainterPath circle;
         circle.addEllipse(QRectF(0, 0, size, size));
 
-        QPixmap own;
-        if (!base64.isEmpty() && own.loadFromData(QByteArray::fromBase64(base64.toLatin1()))) {
+        // Bytes someone else chose: through the one decoder for those, which
+        // takes only the picture kinds and sizes a profile picture may have.
+        const QImage own = base64.isEmpty() ? QImage() : AvatarCache::decodeUntrusted(QByteArray::fromBase64(base64.toLatin1()));
+        if (!own.isNull()) {
             p.setClipPath(circle);
-            p.drawPixmap(QRect(0, 0, size, size), own);
+            p.drawImage(QRect(0, 0, size, size), own);
             return pm;
         }
 
@@ -422,20 +426,31 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("INVALID_RANGE")) return text("error.invalidRange");
         if (error == QLatin1String("VALUE_FIXED")) return text("error.valueFixed");
         if (error == QLatin1String("VALUE_IN_USE")) {
+            // Reflex names, as the server sent them: each on one line, short, and a few.
             QStringList users;
-            for (const QJsonValue& v : details.value("usedBy").toArray()) users << QStringLiteral("“%1”").arg(v.toString());
+            for (const QJsonValue& v : details.value("usedBy").toArray()) {
+                if (users.size() == 5) break;
+                users << QStringLiteral("“%1”").arg(synapsys::text::displayName(v.toString(), 40));
+            }
             return text("error.valueInUse").arg(users.join(QStringLiteral(", ")));
         }
         if (error == QLatin1String("OFF")) return text("error.off");
         if (error == QLatin1String("TOO_LARGE")) return text("error.tooLarge");
         if (error == QLatin1String("COOLDOWN") || error == QLatin1String("PAUSED")) return useErrorText(error, QString(), 0);
-        return text("error.other").arg(error);
+
+        // A code this client does not know is the server's own words, and those are not shown.
+        return text("error.unknown");
     }
 
     QString useErrorText(const QString& error, const QString& option, int retryAfterSeconds) {
+        // An option is named only in an option's own shape: anything else is
+        // the server's words, which are not shown.
+        static const QRegularExpression optionShape(QStringLiteral("\\A[a-z0-9][a-z0-9_-]{0,31}\\z"));
+        const bool namesOption = optionShape.match(option).hasMatch();
+
         if (error == QLatin1String("COOLDOWN")) return text("use.cooldown").arg(std::max(1, retryAfterSeconds));
-        if (error == QLatin1String("OPTION_REQUIRED")) return text("use.optionRequired").arg(option);
-        if (error == QLatin1String("INVALID_OPTION")) return text("use.invalidOption").arg(option);
+        if (error == QLatin1String("OPTION_REQUIRED") && namesOption) return text("use.optionRequired").arg(option);
+        if (error == QLatin1String("INVALID_OPTION") && namesOption) return text("use.invalidOption").arg(option);
         if (error == QLatin1String("PAUSED")) return text("use.paused");
         if (error == QLatin1String("SERVER_BUSY")) return text("use.busy");
         if (error == QLatin1String("BUSY")) return text("use.tooBusy").arg(std::max(1, retryAfterSeconds));
@@ -447,7 +462,7 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("RATE_LIMITED")) return text("error.rateLimited");
         if (error == QLatin1String("NOT_FOUND") || error == QLatin1String("CHANNEL_NOT_FOUND") || error == QLatin1String("FORBIDDEN"))
             return text("use.notHere");
-        return text("error.other").arg(error);
+        return text("use.unknown");
     }
 
     QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options,
@@ -689,6 +704,7 @@ namespace synapsys::ui::reflexes {
         if (reason == QLatin1String("SAVER_LOST")) return text("reason.saverLost");
         if (reason == QLatin1String("SAVER_LEFT") || reason == QLatin1String("SAVER_BANNED")) return text("reason.saverLeft");
         if (reason == QLatin1String("ROLE_GONE")) return text("reason.roleGone");
+        if (reason == QLatin1String("ROLE_CHANGED")) return text("reason.roleChanged");
         if (reason == QLatin1String("CANNOT_GRANT") || reason == QLatin1String("INSUFFICIENT_RANK"))
             return args.contains("role") ? text("reason.roleAbove").arg(role(), member()) : text("reason.memberAbove").arg(member());
         if (reason == QLatin1String("CANNOT_TIME_OUT_ADMIN")) return text("reason.admin").arg(member());

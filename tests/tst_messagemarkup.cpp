@@ -287,6 +287,9 @@ private slots:
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("../../.config/autostart/x.desktop")), QStringLiteral("x.desktop"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("C:\\Users\\me\\..\\.bashrc")), QStringLiteral("bashrc"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("-rf important.png")), QStringLiteral("rf important.png"));
+        // A space in front is no way past the dots.
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral(" .bashrc")), QStringLiteral("bashrc"));
+        QCOMPARE(MessageMarkup::safeFileName(QStringLiteral(". . -~.profile")), QStringLiteral("profile"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("cat\x01\x02.png")), QStringLiteral("cat.png"));
         QCOMPARE(MessageMarkup::safeFileName(QStringLiteral("holiday photo.jpg")), QStringLiteral("holiday photo.jpg"));
         QVERIFY(MessageMarkup::safeFileName(QString(200, QLatin1Char('a'))).size() <= 64);

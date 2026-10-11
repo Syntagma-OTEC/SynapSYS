@@ -67,6 +67,29 @@ private slots:
         const QString fits(AvatarStore::kMaxEntryBase64, QLatin1Char('B'));
         QVERIFY(AvatarStore::instance().put(User::avatarHashOf(fits), fits));
     }
+
+    void whetherOneIsHeldIsAnsweredWithoutReadingIt() {
+        const QString picture = QStringLiteral("aGVsZCBvbiBkaXNr");
+        const QString hash = User::avatarHashOf(picture);
+        QVERIFY(!AvatarStore::instance().holds(hash));
+        QVERIFY(AvatarStore::instance().put(hash, picture));
+        QVERIFY(AvatarStore::instance().holds(hash));
+
+        // Not a hash, or not one held: no.
+        QVERIFY(!AvatarStore::instance().holds(QStringLiteral("../../etc/passwd")));
+        QVERIFY(!AvatarStore::instance().holds(QString(64, QLatin1Char('c'))));
+
+        // A file that is not what it is named is found out when read, and is held no more.
+        const QString other = QStringLiteral("bm90IHRoZSBzYW1l");
+        const QString wrong = User::avatarHashOf(other);
+        QFile file(synapsys::utils::appDataDir() + QStringLiteral("/avatars/") + wrong);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("dGFtcGVyZWQ=");
+        file.close();
+        QVERIFY(AvatarStore::instance().holds(wrong));
+        QVERIFY(AvatarStore::instance().get(wrong).isEmpty());
+        QVERIFY(!AvatarStore::instance().holds(wrong));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestAvatarStore)

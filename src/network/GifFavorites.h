@@ -50,6 +50,14 @@ namespace synapsys::network {
         /** @brief The largest GIF kept, and the largest the server fetches. */
         static constexpr qint64 kMaxFileBytes = 10ll * 1024 * 1024;
 
+        /**
+         * @brief Widest and tallest a favourite, or a full GIF fetched, may be.
+         *
+         * They play in the picker's tiles, each frame decoded at full size on
+         * the UI thread first: a canvas of millions of pixels would hold it.
+         */
+        static constexpr int kMaxCanvas = 1024;
+
         /** @return The process-wide store. */
         static GifFavorites& instance();
 

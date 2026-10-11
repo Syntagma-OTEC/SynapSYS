@@ -12,28 +12,34 @@
 
 namespace SaveAttachment {
 
-namespace {
-    /**
-     * @brief Whether a file runs something of its own when it is opened.
-     *
-     * Programs, scripts, installers, shortcuts and the like, on any of the
-     * systems the client runs on. Trailing dots and spaces are left out
-     * first, as Windows leaves them out when it names the file.
-     */
-    bool runsWhenOpened(const QString& fileName) {
-        static const QStringList kinds = {
-            QStringLiteral("exe"), QStringLiteral("scr"), QStringLiteral("com"), QStringLiteral("bat"),
-            QStringLiteral("cmd"), QStringLiteral("msi"), QStringLiteral("lnk"), QStringLiteral("url"),
-            QStringLiteral("hta"), QStringLiteral("js"), QStringLiteral("jse"), QStringLiteral("vbs"),
-            QStringLiteral("vbe"), QStringLiteral("wsf"), QStringLiteral("ps1"), QStringLiteral("desktop"),
-            QStringLiteral("sh"), QStringLiteral("appimage"), QStringLiteral("jar"), QStringLiteral("reg"),
-            QStringLiteral("cpl"), QStringLiteral("pif"),
-        };
+bool runsWhenOpened(const QString& fileName) {
+    static const QStringList kinds = {
+        // Windows: programs, scripts, installers, shortcuts, consoles, help,
+        // disk images it mounts, add-ins.
+        QStringLiteral("exe"), QStringLiteral("scr"), QStringLiteral("com"), QStringLiteral("bat"),
+        QStringLiteral("cmd"), QStringLiteral("msi"), QStringLiteral("msp"), QStringLiteral("lnk"),
+        QStringLiteral("url"), QStringLiteral("hta"), QStringLiteral("js"), QStringLiteral("jse"),
+        QStringLiteral("vbs"), QStringLiteral("vbe"), QStringLiteral("wsf"), QStringLiteral("ws"),
+        QStringLiteral("wsh"), QStringLiteral("ps1"), QStringLiteral("psm1"), QStringLiteral("reg"),
+        QStringLiteral("cpl"), QStringLiteral("pif"), QStringLiteral("msc"), QStringLiteral("chm"),
+        QStringLiteral("scf"), QStringLiteral("inf"), QStringLiteral("application"), QStringLiteral("appref-ms"),
+        QStringLiteral("settingcontent-ms"), QStringLiteral("iso"), QStringLiteral("img"), QStringLiteral("vhd"),
+        QStringLiteral("vhdx"), QStringLiteral("xll"), QStringLiteral("gadget"),
+        // Anywhere: scripts an interpreter runs on a double-click, Java.
+        QStringLiteral("py"), QStringLiteral("pyw"), QStringLiteral("jar"),
+        // Linux.
+        QStringLiteral("desktop"), QStringLiteral("sh"), QStringLiteral("appimage"),
+        // macOS: commands, installers, disk images, workflows, shortcuts.
+        QStringLiteral("command"), QStringLiteral("tool"), QStringLiteral("terminal"), QStringLiteral("app"),
+        QStringLiteral("pkg"), QStringLiteral("mpkg"), QStringLiteral("dmg"), QStringLiteral("workflow"),
+        QStringLiteral("fileloc"), QStringLiteral("webloc"), QStringLiteral("inetloc"),
+    };
 
-        QString name = fileName;
-        while (name.endsWith(QLatin1Char('.')) || name.endsWith(QLatin1Char(' '))) name.chop(1);
-        return kinds.contains(QFileInfo(name).suffix().toLower());
-    }
+    // Trailing dots and spaces are left out first, as Windows leaves them
+    // out when it names the file.
+    QString name = fileName;
+    while (name.endsWith(QLatin1Char('.')) || name.endsWith(QLatin1Char(' '))) name.chop(1);
+    return kinds.contains(QFileInfo(name).suffix().toLower());
 }
 
 void ask(QWidget* parent, const synapsys::utils::MessageMarkup::FileAttachment& file, bool dm) {

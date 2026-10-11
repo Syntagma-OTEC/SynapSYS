@@ -89,8 +89,22 @@ void EventController::connectSignals() {
             this, &EventController::onChatMessageReceived);
     connect(messageController, &MessageController::channelHistoryReceived,
             this, &EventController::onChannelHistoryReceived);
-    connect(messageController, &MessageController::userListUpdated,
-            this, &EventController::onUserListUpdated);
+    // The roster whole once per connection, then only the members that changed.
+    connect(messageController, &MessageController::rosterReset, this, [this](const synapsys::model::Roster& roster) {
+        uiController->getUsersTreeModel()->setRoster(roster);
+        uiController->getAdminUserModel()->setRoster(roster);
+        applyOwnRoleFromRoster();
+    });
+    connect(messageController, &MessageController::rosterChanged, this,
+            [this](const QVector<synapsys::model::RosterMember>& changed, const QVector<quint64>& removed) {
+        uiController->getUsersTreeModel()->applyChanges(changed, removed);
+        uiController->getAdminUserModel()->applyChanges(changed, removed);
+        applyOwnRoleFromRoster();
+    });
+    connect(messageController, &MessageController::rosterPicturesStored, this, [this](const QSet<QString>& hashes) {
+        uiController->getUsersTreeModel()->picturesStored(hashes);
+        uiController->getAdminUserModel()->picturesStored(hashes);
+    });
     connect(messageController, &MessageController::rolesReceived,
             this, &EventController::onRolesReceived);
 
@@ -189,8 +203,6 @@ void EventController::onLoginSuccessful(const User& user) {
         QCoreApplication::translate("EventController", "placeholder.messageInputNoChannel.text")
     );
     uiController->showChatUI();
-
-    qDebug() << "Login successful for user:" << user.username();
 }
 
 void EventController::applyIdentityToUi(const User& user) {
@@ -302,53 +314,36 @@ void EventController::onChannelHistoryReceived(
     const QString& channelId,
     const QVector<Message>& messages)
 {
-    if (channelId.toULongLong() != session_->currentChannelId()) {
-        qDebug() << "Ignoring outdated history for channel" << channelId;
-        return;
-    }
+    // The list is shared with conversations: "0", "" or "007" is not the open channel.
+    if (!session_->isOpenChannel(channelId)) return;
 
-    messageController->displayChatHistory(messages);
+    messageController->displayChatHistory(channelId, messages);
 }
 
-void EventController::onUserListUpdated(const QJsonObject& obj) {
-    uiController->getUsersTreeModel()->updateFromJson(obj);
-    uiController->getAdminUserModel()->updateFromJson(obj);
-    applyOwnRoleFromUserList(obj);
-}
-
-void EventController::applyOwnRoleFromUserList(const QJsonObject& obj) {
+void EventController::applyOwnRoleFromRoster() {
     // The roster already carries our current roles, so reading them here is
     // what makes a role taken away close the server settings before a
     // reconnect. The channel tree follows on its own: the server re-sends it.
     const qint64 ownUserId = session_->user().userId();
     if (ownUserId == 0) return;
 
-    for (const QString& key : {QStringLiteral("activeUsers"), QStringLiteral("inactiveUsers")}) {
-        for (const QJsonValue& v : obj[key].toArray()) {
-            const QJsonObject entry = v.toObject();
-            if (entry["userId"].toString().toLongLong() != ownUserId) continue;
+    const auto own = messageController->roster().constFind(static_cast<quint64>(ownUserId));
+    if (own == messageController->roster().constEnd()) return;
 
-            // Our own time-out, for what the client offers and the notice in the composer.
-            session_->setTimedOutUntil(entry["timedOutUntil"].toString().toLongLong());
+    // Our own time-out, for what the client offers and the notice in the composer.
+    session_->setTimedOutUntil(own->timedOutUntil);
 
-            QVector<quint64> held;
-            for (const QJsonValue& r : entry["roles"].toArray()) {
-                const quint64 id = r.toString().toULongLong();
-                if (id != 0) held.append(id);
-            }
-            const QString role = entry["role"].toString();
-            if (held == session_->user().roles() && (role.isEmpty() || role == session_->user().role())) return;
+    const QVector<quint64>& held = own->roles;
+    const QString& role = own->role;
+    if (held == session_->user().roles() && (role.isEmpty() || role == session_->user().role())) return;
 
-            User updated = session_->user();
-            updated.setRoles(held);
-            if (!role.isEmpty()) updated.setRole(role);
-            session_->setUser(updated);
-            applyIdentityToUi(updated);
+    User updated = session_->user();
+    updated.setRoles(held);
+    if (!role.isEmpty()) updated.setRole(role);
+    session_->setUser(updated);
+    applyIdentityToUi(updated);
 
-            qDebug() << "Roles changed to" << held << "- server settings access updated.";
-            return;
-        }
-    }
+    qDebug() << "Roles changed to" << held << "- server settings access updated.";
 }
 
 void EventController::onRolesReceived(const QJsonArray& roles) {
@@ -584,10 +579,13 @@ void EventController::onOlderMessagesReceived(
     bool hasMore)
 {
     Q_UNUSED(hasMore)
-    if (channelId.toULongLong() != session_->currentChannelId()) return;
+    if (!session_->isOpenChannel(channelId)) return;
 
     QList<Message> decrypted;
     for (const auto& msg: messages) {
+        // Only the page's own, each decrypted with its own channel's key.
+        if (msg.channelId() != channelId) continue;
+
         Message m = msg;
         if (!m.deleted()) {
             uint32_t key = messageController->getChannelKey(m.channelId());
@@ -614,7 +612,9 @@ void EventController::onMessageEdited(
     const QString& newContent,
     const QString& channelId)
 {
-    Q_UNUSED(channelId)
+    // Only the open channel's rows: a conversation's message ids are known to
+    // the server, and its rows are not the server's to rewrite.
+    if (!session_->isOpenChannel(channelId)) return;
 
     // Decrypt content before displaying
     uint32_t key = messageController->getChannelKey(channelId);
@@ -635,8 +635,11 @@ void EventController::onMessageDeleted(
     const QString& channelId,
     bool hard)
 {
-    Q_UNUSED(channelId)
     Q_UNUSED(hard)   // gone from the view either way; see UiMessageModel::deleteMessage
+
+    // Only the open channel's rows, as for an edit.
+    if (!session_->isOpenChannel(channelId)) return;
+
     uiController->getMessageModel()->deleteMessage(messageId);
 }
 

@@ -16,6 +16,8 @@
 #include "src/model/Message.h"
 #include "src/model/Role.h"
 #include <QColor>
+#include <QDate>
+#include <QJsonObject>
 #include "src/utils/MessageMarkup.h"
 
 using synapsys::model::Message;
@@ -83,7 +85,9 @@ public:
         ReflexRole,                         ///< The reflex that posted it; empty for anything a person wrote.
         InvocationRole,                     ///< For a reflex's answer, who used what: a QVariantMap {name, used, args}; empty for none.
         PrivateRole,                        ///< Whether only this user sees it: a reflex's answer the server never kept.
-        ReflexCardRole                      ///< A reflex's post with more than words: {style, title, fields, footer, color, progress, buttons, decided}; invalid otherwise.
+        ReflexCardRole,                     ///< A reflex's post with more than words: {style, title, fields, footer, color, progress, buttons, decided}; invalid otherwise.
+        RevisionRole,                       ///< A quint64 that changes whenever anything the row shows of the message changes: for what is worked out from it once.
+        TextRevisionRole                    ///< A quint64 that changes when its words do: an edit, or the message loaded again.
     };
 
     /**
@@ -216,6 +220,23 @@ public:
      * @return Its display name, else its username, or a placeholder if it is unknown.
      */
     QString nameForUserId(quint64 userId) const;
+
+    /** @return A number that changes whenever the names, roles or channels that messages' words show by id do. */
+    quint64 textGeneration() const { return textGeneration_; }
+
+    /** @return A number that changes whenever who this account is does: its id, its roles, or what the roles allow. */
+    quint64 accountGeneration() const { return accountGeneration_; }
+
+    /**
+     * @brief A reflex's card cut to what the server ever sends: so many fields, buttons and roles, each so long.
+     *
+     * The server holds a reflex to these when it is saved; a card that comes
+     * with more is not one it made, and is not laid out at any size it asks.
+     *
+     * @param card The card as it was opened.
+     * @return The card within the server's own limits.
+     */
+    static QJsonObject boundedReflexCard(const QJsonObject& card);
 
     /** @return The picture of whoever goes by @p name now, as base64; empty when there is none. */
     QString avatarForName(const QString& name) const { return profilePictureCache.value(name); }
@@ -437,9 +458,9 @@ public:
     bool setCard(const QString& messageId, const QJsonObject& state);
 
     /**
-     * @brief A reflex's post decided: its buttons go, who decided and how shows in their place.
+     * @brief A reflex's post decided: its buttons go, who decided and how shows in their place; or undecided, and back they come.
      * @param messageId The post.
-     * @param decided {by, button, at, note}, the note already in words.
+     * @param decided {by, button, at, note}, the note already in words; empty when the decision was taken back.
      * @return Whether it was there to change.
      */
     bool setReflexDecided(const QString& messageId, const QJsonObject& decided);
@@ -514,17 +535,64 @@ private:
         QVector<synapsys::utils::MessageMarkup::Attachment> posters;     ///< The poster of each of files, an empty id for none.
         synapsys::utils::MessageMarkup::LinkPreview preview;             ///< Its link preview; invalid for none.
         synapsys::utils::MessageMarkup::Attachment previewImage;         ///< The preview's picture; empty id for none.
+        QString postTitle;          ///< A post's or a forum post's title.
+        int     postLayout = 0;     ///< A post's model::posts::Layout.
+        QJsonObject cardWords;      ///< A poll's or a form's words.
+        quint64 stickerId = 0;      ///< The server sticker it is; 0 for any other message.
     };
 
-    /** @brief Markup per message, keyed by id and content so an edit cannot hit a stale entry. */
-    mutable QHash<QString, Markup> markupCache_;
+    /**
+     * @struct Stamp
+     * @brief What is kept beside one row: when it last changed, and what is worked out from it once.
+     *
+     * Row for row with m_messages, so a message loaded twice is two rows that never share one.
+     */
+    struct Stamp {
+        quint64 text = 0;       ///< See TextRevisionRole.
+        quint64 row = 0;        ///< See RevisionRole.
+        QDate   day;            ///< The local day it was sent on; null until asked for.
+        bool    marked = false; ///< Whether markup has been worked out for its words as they are.
+        Markup  markup;         ///< See markupAt().
+    };
+
+    /** @brief One Stamp per row of m_messages. */
+    mutable QList<Stamp> stamps_;
+
+    /** @return A revision no row of any list has had. */
+    static quint64 nextRevision();
+
+    /** @return A fresh Stamp for a message entering the list. */
+    static Stamp freshStamp();
 
     /**
-     * @brief The markup of one message, from the cache or worked out now.
-     * @param msg The message.
+     * @brief Records that a row changed.
+     * @param row The row.
+     * @param words Whether its words did, which its markup is worked out from.
+     */
+    void touch(int row, bool words = false);
+
+    /** @brief Forgets every row's markup, for what it depends on beyond the words: who is logged in. */
+    void forgetMarkup();
+
+    /**
+     * @brief The markup of one row, worked out once for its words as they are.
+     * @param row A row of m_messages.
      * @return Its markup.
      */
-    const Markup& markupFor(const Message& msg) const;
+    const Markup& markupAt(int row) const;
+
+    /** @return The local day row @p row was sent on, worked out once. */
+    QDate localDayAt(int row) const;
+
+    /** @brief Puts a message entering the list within what it may hold; see boundedReflexCard(). */
+    static Message admitted(const Message& msg);
+
+    /** @brief See textGeneration() and accountGeneration(). */
+    quint64 textGeneration_ = 0;
+    quint64 accountGeneration_ = 0;
+
+    /** @brief Author colour per user id, worked out once per roster and role list; see authorColor(). */
+    mutable QHash<quint64, QColor> authorColours_;
 
     /** @brief Reply parents supplied from outside the loaded page, by id. */
     QHash<QString, Message> referenced_;
@@ -535,11 +603,14 @@ private:
     /** @brief See setRepliesResolveLocally(). */
     bool repliesResolveLocally_ = false;
 
-    /** @brief Row per message id; rebuilt when rowIndexDirty_ is set. */
+    /** @brief Row per message id; rebuilt when rowIndexDirty_ is set, added to as rows are appended. */
     mutable QHash<QString, int> rowById_;
 
-    /** @brief Set whenever rows are added, removed or reordered. */
+    /** @brief Set whenever rows are removed, put in front or replaced. */
     mutable bool rowIndexDirty_ = true;
+
+    /** @brief Adds rows appended from @p first on to rowById_, unless it is to be rebuilt anyway. */
+    void indexAppended(int first);
 
     /**
      * @brief The preview of a reply's parent.

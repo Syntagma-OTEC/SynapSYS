@@ -102,11 +102,15 @@ QList<model::Message> ClientSession::ephemeralMessages(const QString& peerUserId
 }
 
 void ClientSession::appendEphemeralMessage(const QString& peerUserId, const model::Message& message) {
-    ephemeralMessageCache_[peerUserId].push_back(message);
+    QList<model::Message>& held = ephemeralMessageCache_[peerUserId];
+    held.push_back(message);
 
     // Placed among the saved history by when it came, not by the sender's clock.
-    model::Message& held = ephemeralMessageCache_[peerUserId].last();
-    if (held.arrivedAtMs() == 0) held.setArrivedAtMs(QDateTime::currentMSecsSinceEpoch());
+    if (held.last().arrivedAtMs() == 0) held.last().setArrivedAtMs(QDateTime::currentMSecsSinceEpoch());
+
+    // Bounded, as saved history is: a peer writing without end does not grow
+    // memory, nor the scans over it, without end. The oldest go first.
+    if (held.size() > kMaxEphemeralMessages) held.remove(0, held.size() - kMaxEphemeralMessages);
 }
 
 void ClientSession::updateEphemeralMessage(const QString& peerUserId, const QString& messageId,

@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <QSet>
+
 #include <QWidget>
 
 #include <functional>
@@ -83,6 +85,12 @@ private:
     /** @brief True while the selection is being put back after a roster update. */
     bool restoringSelection_ = false;
 
+    /** @brief What the role chips were last built from; the same again builds nothing. */
+    QString rolesShown_;
+
+    /** @brief The style the role pill was last given; the same again is not set again. */
+    QString rolePillStyle_;
+
     QLineEdit*      search_       = nullptr;
     QButtonGroup*   chips_        = nullptr;
     QListView*      list_         = nullptr;
@@ -147,6 +155,15 @@ private:
 
     /** @brief Selects selectedUserId_ again after the list changed under it. */
     void restoreSelection();
+
+    /** @brief Draws the selected member's picture again, and nothing else. */
+    void refreshAvatar();
+
+    /**
+     * @brief Draws again the rows in view showing these pictures.
+     * @param keys Avatar keys: the usernames the list's pictures are cached by.
+     */
+    void updateRowsShowing(const QSet<QString>& keys);
 
     /**
      * @brief The selected member's row in the source model.

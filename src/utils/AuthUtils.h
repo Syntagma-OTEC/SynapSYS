@@ -13,6 +13,7 @@
 #include <string>
 #include <QCryptographicHash>
 #include <QString>
+#include <sodium.h>
 
 /**
  * @brief Derives the secret the local DM vault is sealed under.
@@ -29,4 +30,22 @@ inline std::string storageSecretFor(const std::string& password) {
     hash.addData(QByteArrayLiteral("synapsys-storage-secret-v1\0"));
     hash.addData(QByteArray::fromStdString(password));
     return hash.result().toHex().toStdString();
+}
+
+/**
+ * @brief storageSecretFor(), from a password as the form holds it.
+ *
+ * The one to call: the bytes it makes of the password are wiped before it
+ * returns, where a std::string copy would linger in freed memory.
+ *
+ * @param password The plain text password.
+ * @return Hexadecimal SHA-256 of the domain tag and the password.
+ */
+inline QString storageSecretFor(const QString& password) {
+    QByteArray bytes = password.toUtf8();
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    hash.addData(QByteArrayLiteral("synapsys-storage-secret-v1\0"));
+    hash.addData(bytes);
+    sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
+    return QString::fromLatin1(hash.result().toHex());
 }

@@ -131,6 +131,10 @@ signals:
      */
     void requestChannelUpdate(const QByteArray &payload);
 
+protected:
+    /** @brief Takes in a tree that changed while the page was not on screen. */
+    void showEvent(QShowEvent* event) override;
+
 private:
     /**
      * @struct Operation
@@ -436,6 +440,12 @@ private:
 
     /** @brief Takes the tree as the server has it again, unless there are changes not yet saved. */
     void reloadIfUnchanged();
+
+    /** @brief A reload is queued for when the event loop is back; the next change adds nothing. */
+    bool reloadQueued_ = false;
+
+    /** @brief The tree changed while this page was not on screen; see showEvent(). */
+    bool reloadWhenShown_ = false;
 
     /** @brief Enables Save and Discard while there is something to save, and nothing is being sent. */
     void updateSaveButtons();

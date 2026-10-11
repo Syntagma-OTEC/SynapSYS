@@ -60,7 +60,10 @@ void ReflexMenuPopup::popUp(const QVector<RoleDef>& everyRole, const QVector<qui
     for (int i = 0; i < rows_.size(); ++i)
         if (ticked_.contains(rows_[i].id)) { current_ = i; break; }
     shown_ = std::min<int>(kMostRows, int(rows_.size()));
-    if (rows_.isEmpty()) return;
+    if (rows_.isEmpty()) {
+        emit closed();   // nothing left to offer: the dropdown is drawn shut again
+        return;
+    }
 
     // As wide as the dropdown, right under it; above it when there is no room below.
     const int panelH = kPad * 2 + shown_ * kRow + (shown_ - 1) * kGap + (several_ ? kFooter : 0);

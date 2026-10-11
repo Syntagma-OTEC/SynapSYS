@@ -152,20 +152,12 @@ namespace synapsys::controller {
         void onChannelHistoryReceived(const QString& channelId, const QVector<Message>& messages);
 
         /**
-         * @brief Rebuilds the users tree from a roster broadcast.
-         * @param obj The roster as it arrived.
-         */
-        void onUserListUpdated(const QJsonObject& obj);
-
-        /**
          * @brief Picks our own entry out of the roster and applies a role change.
          *
          * Role changes arrive inside the ordinary roster broadcast; there is no
          * separate message for them.
-         *
-         * @param obj The roster as it arrived.
          */
-        void applyOwnRoleFromUserList(const QJsonObject& obj);
+        void applyOwnRoleFromRoster();
 
         /**
          * @brief Stores the role list in the session and the models that colour by it.

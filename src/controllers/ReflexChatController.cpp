@@ -21,6 +21,8 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/server/reflexes/ReflexUi.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/ui/PlainText.h"
+#include "src/utils/TextSanitize.h"
 #include "ui_chatPage.h"
 
 #include <QAbstractItemView>
@@ -156,7 +158,15 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
             [this](const QString& runId, const QJsonObject& reflex, const QJsonObject& form, qint64 until) {
         // Within the limits any form keeps, as the server sends it; anything else is declined, so the run goes on.
         namespace cards = synapsys::model::cards;
-        const cards::FormText words = cards::FormText::fromJson(form);
+        // The words as shown: one line each, nothing invisible or reordering;
+        // the description keeps its own line breaks.
+        cards::FormText words = cards::FormText::fromJson(form);
+        words.title = synapsys::text::withoutControls(words.title);
+        words.description = synapsys::text::withoutControlsKeepingLines(words.description, cards::kMaxDescriptionChars);
+        for (auto& item : words.questions) {
+            item.label = synapsys::text::withoutControls(item.label);
+            for (QString& choice : item.choices) choice = synapsys::text::withoutControls(choice);
+        }
         const QJsonArray questions = form.value("questions").toArray();
         cards::FormSpec spec;
         bool fits = !questions.isEmpty() && questions.size() <= cards::kMaxFormQuestions;
@@ -180,7 +190,8 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
 
         // Its own title heads it; which reflex asks is said with it.
         auto* dialog = new FormFillDialog(words, spec, QJsonArray());
-        dialog->setWindowTitle(rx::text("dialog.reflexForm.title").arg(reflex.value("name").toString(), words.title));
+        dialog->setWindowTitle(rx::text("dialog.reflexForm.title").arg(synapsys::text::displayName(reflex.value("name").toString(), 100),
+                                                                     synapsys::text::displayName(words.title, 200)));
         QPointer<ReflexController> reflexes = reflexes_;
         connect(dialog, &QDialog::accepted, this, [reflexes, dialog, runId] {
             if (reflexes) reflexes->answerForm(runId, dialog->answers());
@@ -210,7 +221,7 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
 }
 
 void ReflexChatController::addList(UiMessageModel* model, UiMessageDelegate* delegate) {
-    // Greyed where the roles a button asks for aren't this account's; pressed on the server.
+    // Greyed where the roles a button asks for aren't this account's, the owner's and Administrators' aside; pressed on the server.
     delegate->setReflexPressRule([this](const QVector<quint64>& roles) {
         if (!session_ || session_->isOwner() || session_->can(synapsys::model::Administrator)) return true;
         const auto held = session_->user().roles();
@@ -333,8 +344,8 @@ void ReflexChatController::extendMessageMenu(QMenu& menu, const QModelIndex& ind
 
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
-        // A label someone wrote: shown as it is, an ampersand as an ampersand.
-        const QString label = v.toObject().value("label").toString().replace(QLatin1Char('&'), QStringLiteral("&&"));
+        // A label someone wrote: shown as it is, an ampersand as an ampersand, on one line.
+        const QString label = synapsys::ui::literalMnemonic(synapsys::text::displayName(v.toObject().value("label").toString(), 40));
         menu.addAction(label, this, [this, id, messageId] {
             reflexes_->runAction(id, messageId, QString());
         });
@@ -349,7 +360,7 @@ void ReflexChatController::extendMemberMenu(QMenu& menu, quint64 userId) {
 
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
-        const QString label = v.toObject().value("label").toString().replace(QLatin1Char('&'), QStringLiteral("&&"));
+        const QString label = synapsys::ui::literalMnemonic(synapsys::text::displayName(v.toObject().value("label").toString(), 40));
         menu.addAction(label, this, [this, id, userId] {
             reflexes_->runAction(id, QString(), QString::number(userId));
         });

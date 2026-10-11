@@ -10,11 +10,13 @@
 
 #pragma once
 
+#include <functional>
 #include <optional>
 
 #include <QTcpSocket>
 #include <QObject>
 #include <QList>
+#include <QSet>
 #include <QTimer>
 
 #include "PrekeyService.h"
@@ -88,6 +90,20 @@ namespace synapsys::network {
         QString credentialFor(const QString& password) const;
 
         /**
+         * @brief credentialFor() for each of @p passwords, on a worker thread.
+         *
+         * Argon2id holds a thread for a good part of a second per password;
+         * the window is not held meanwhile.
+         *
+         * @param passwords The passwords, exactly as typed.
+         * @param context The callback runs on its thread, and not once it is destroyed.
+         * @param done Called with one credential per password, in order; an
+         *        empty one where none could be derived. They are wiped after.
+         */
+        void credentialsFor(const QStringList& passwords, QObject* context,
+                            std::function<void(QStringList)> done) const;
+
+        /**
          * @brief The credential this session logged in with, for remembering the login.
          *
          * While a login is being answered, the one it was made with, so that
@@ -116,6 +132,18 @@ namespace synapsys::network {
          * remembered login holds is kept.
          */
         bool lastLoginRefusalPasses() const { return lastLoginRefusalPasses_; }
+
+        /**
+         * @brief Holds the frames received, in order, or lets them go on.
+         *
+         * For the vault being opened on a worker after a login: what arrives
+         * meanwhile is handled once the DM identity is up, as it would have
+         * been had the opening run on this thread. The end of the connection
+         * lets go of a hold.
+         *
+         * @param hold true to hold, false to drain what waits.
+         */
+        void holdFrames(bool hold);
 
         /**
          * @brief Encrypts a body and writes it as one frame.
@@ -814,14 +842,76 @@ namespace synapsys::network {
         /**
          * @brief Checks the account a successful login names against the one known for the user.
          *
-         * Remembers it when it is new or the same. When the server names
-         * another one, ends the connection and answers the login with
-         * ACCOUNT_CHANGED instead.
+         * Remembers it when it is the same, or new and under the name the
+         * user logged in with. When the server names another one, ends the
+         * connection and answers the login with ACCOUNT_CHANGED instead; an
+         * account it cannot compare (no decimal user id, an account id not
+         * in the server's own shape) with BAD_ACCOUNT_ID.
          *
          * @param login The login's answer.
          * @return false if the login was refused.
          */
         bool acceptLoginAccount(const QJsonObject& login);
+
+        /**
+         * @brief Signs the recovery challenge with the phrase, on a worker, and sends the answer.
+         *
+         * The pending phrase, password and account are taken from the members
+         * first; an answer for a connection that has ended is not sent.
+         *
+         * @param challengeObj The challenge frame's body.
+         */
+        void answerRecoveryChallenge(const QJsonObject& challengeObj);
+
+        /**
+         * @brief Derives the backup-code recovery request on a worker and sends it.
+         *
+         * Takes the pending account, code and password from the members first.
+         */
+        void prepareBackupCodeRecovery();
+
+        /**
+         * @brief Checks the account a successful registration names.
+         *
+         * Refuses (ends the connection, answers the registration with
+         * ACCOUNT_CHANGED) an account id this device already keeps a vault or
+         * a record for, or a name other than the one asked for; remembers it
+         * otherwise. Anything but a success passes through.
+         *
+         * @param plain The registration's answer.
+         * @return false if the registration was refused.
+         */
+        bool acceptRegisteredAccount(const QByteArray& plain);
+
+        /**
+         * @brief Ends the connection and answers the login with a refusal.
+         * @param code The error code the login form shows.
+         * @return false, for the caller to return.
+         */
+        bool refuseLoginAccount(const QString& code);
+
+        /**
+         * @brief Ends a connection that failed before its session began.
+         *
+         * While a dropped session is being retried, only this attempt: the
+         * next one follows on the backoff. Otherwise, or when @p permanent,
+         * the connection ends (a session being retried goes back to the
+         * login) and @p why is said.
+         *
+         * @param why What serverUnreachable() says; empty for nothing.
+         * @param permanent true for what no retry changes, such as another protocol version.
+         */
+        void endBeforeSession(const QString& why, bool permanent = false);
+
+        /**
+         * @brief Whether a frame is only ever an answer to a request this client made.
+         * @param magic The frame's identifier.
+         * @return true for registration, recovery, new codes and recovery provisioning.
+         */
+        static bool answersAskedOnly(quint32 magic);
+
+        /** @brief The answers of answersAskedOnly() a request on this connection waits for. */
+        QSet<quint32> awaitedAnswers_;
 
         /** @brief See lastLoginRefusalPasses(). */
         bool lastLoginRefusalPasses_ = false;
@@ -909,6 +999,9 @@ namespace synapsys::network {
 
         /** @brief A drain is running; see drainPendingFrames(). */
         bool draining_ = false;
+
+        /** @brief Frames wait in the queue, undrained; see holdFrames(). */
+        bool framesHeld_ = false;
 
         /**
          * @brief Queues a decoded frame and schedules a drain if needed.

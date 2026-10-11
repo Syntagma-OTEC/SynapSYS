@@ -3,6 +3,7 @@
 #include "src/network/AttachmentTransfer.h"
 #include "src/utils/AppPaths.h"
 #include "src/utils/AttachmentCrypto.h"
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/ImagePrep.h"
 
 #include <QBuffer>
@@ -40,6 +41,26 @@ namespace {
 
     /** @brief How long an animation plays on after it was last drawn. */
     constexpr qint64 kMovieIdleMs = 1500;
+
+    /**
+     * @brief Widest and tallest a picture may be to move in the list.
+     *
+     * Each frame is decoded at full size on this thread before it is scaled
+     * down; a few pictures of several million pixels each, playing at once,
+     * held the window. Larger ones are shown still (the viewer plays them).
+     */
+    constexpr int kMaxListAnimationEdge = 1024;
+
+    /** @brief Most pixels a picture may have to move in the list; see kMaxListAnimationEdge. */
+    constexpr qint64 kMaxListAnimationPixels = 1024LL * 1024;
+
+    /** @brief Whether a picture is animated and small enough to play in the list. */
+    bool animatesInList(const QByteArray& file, const QString& type) {
+        if (!ImagePrep::isAnimated(file, type)) return false;
+        const QSize canvas = ImagePrep::imageSize(file, type);
+        return canvas.isValid() && canvas.width() <= kMaxListAnimationEdge && canvas.height() <= kMaxListAnimationEdge
+            && qint64(canvas.width()) * canvas.height() <= kMaxListAnimationPixels;
+    }
 
     QString pixKey(const QString& id, const QSize& size) {
         return id + QLatin1Char('@') + QString::number(size.width()) + QLatin1Char('x') + QString::number(size.height());
@@ -86,7 +107,7 @@ namespace {
         // Opened and still not trusted: it has to be the type its message says,
         // and decodable within the limits, before anything shows it.
         out.ok = !out.file.isEmpty() && !ImagePrep::decode(out.file, a.type, QSize(64, 64)).isNull();
-        if (out.ok) out.animated = ImagePrep::isAnimated(out.file, a.type);
+        if (out.ok) out.animated = animatesInList(out.file, a.type);
         else out.file.clear();
         return out;
     }
@@ -253,6 +274,7 @@ void AttachmentImages::onFetched(const QString& id, const QByteArray& blob) {
 }
 
 void AttachmentImages::onFetchFailed(const QString& id, const QString& error) {
+    if (dmIds_.contains(id)) AttachmentFiles::instance().recountDm();
     const QList<Attachment> waiting = waiting_.values(id);
     waiting_.remove(id);
 
@@ -270,8 +292,9 @@ void AttachmentImages::open(const Attachment& a, const QByteArray& blob, bool fr
     const bool dm = dmIds_.contains(a.id);
     // Written down only when it came from the server and opened: a file read
     // from disk is already there, and one that does not open is not kept.
+    // Never over a file another key is known to open: that one is somebody's.
     QString keepAt;
-    if (fromServer && !(dm && ephemeralIds_.contains(a.id))) keepAt = pathFor(a.id, dm);
+    if (fromServer && !foreignKey(a) && !(dm && ephemeralIds_.contains(a.id))) keepAt = pathFor(a.id, dm);
 
     auto* watcher = new QFutureWatcher<Opened>(this);
     connect(watcher, &QFutureWatcher<Opened>::finished, this, [this, watcher, a, dm, fromServer, keepAt]() {
@@ -295,6 +318,9 @@ void AttachmentImages::open(const Attachment& a, const QByteArray& blob, bool fr
         if (fromServer && dm && transfer_ && kept && opened.ok) transfer_->release(a.id);
 
         if (!opened.ok) {
+            // Not kept, so not counted against the DM budget either.
+            if (dm) AttachmentFiles::instance().recountDm();
+
             // What is on disk stays; maybe the server has a copy this key opens.
             if (!fromServer && transfer_ && waiting_.count(a.id) < kMaxWaitingPerId) {
                 loading_.insert(slot);
@@ -418,14 +444,18 @@ void AttachmentImages::sweepMovies() {
 }
 
 void AttachmentImages::addOwn(const Attachment& a, const QByteArray& blob, const QByteArray& file, bool dm, bool persist) {
+    // An id the server handed out that is already another picture's here:
+    // that one stays, in memory and on disk. It may be the only copy.
+    if (foreignKey(a)) return;
+    const QString path = (dm && !persist) ? QString() : pathFor(a.id, dm);
+    if (!path.isEmpty() && QFile::exists(path) && !verifiedKey_.contains(a.id)) return;
+
     verifiedKey_.insert(a.id, a.key);
     if (dm) dmIds_.insert(a.id);
     if (dm && !persist) ephemeralIds_.insert(a.id);
     files_.insert(a.id, new QByteArray(file), kib(file.size()));
-    animated_.insert(a.id, ImagePrep::isAnimated(file, a.type));
+    animated_.insert(a.id, animatesInList(file, a.type));
 
-    if (dm && !persist) return;
-    const QString path = pathFor(a.id, dm);
     if (path.isEmpty()) return;
     (void)QtConcurrent::run([path, blob]() { writeFile(path, blob); });
 }
@@ -434,10 +464,14 @@ void AttachmentImages::collect(const Attachment& a, bool persist) {
     if (a.id.isEmpty() || foreignKey(a)) return;
     dmIds_.insert(a.id);
     if (!persist) ephemeralIds_.insert(a.id);
-    if (!files_.object(a.id)) load(a);
+
+    // Within the same budget as files: past it, a picture is fetched when it
+    // is shown, not because it came.
+    if (!files_.object(a.id) && AttachmentFiles::instance().mayCollectDm(a.bytes)) load(a);
 }
 
 void AttachmentImages::forget(const QVector<Attachment>& attachments, bool release) {
+    AttachmentFiles::instance().recountDm();
     for (const Attachment& a : attachments) {
         // Only the copies of the file this message's key opens: a message
         // naming someone else's id cannot take that file away.

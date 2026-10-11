@@ -10,7 +10,9 @@
 #include "src/controllers/InlineVideo.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/network/GifFavorites.h"
+#include "src/utils/PictureMovie.h"
 #include "src/utils/AvatarCache.h"
+#include "src/utils/AvatarStore.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "src/ui/pages/server/ExpressionsSection.h"
@@ -142,9 +144,10 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
             view->viewport()->update();
     });
 
-    // An animated avatar moves while it is on screen.
-    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced,
-            view->viewport(), qOverload<>(&QWidget::update));
+    // An animated avatar moves while it is on screen: where this list drew one, and nowhere else.
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, msgDelegate, [view, msgDelegate] {
+        msgDelegate->repaintMoving(view, UiMessageDelegate::Motion::Avatars);
+    });
 
     view->setMouseTracking(true);
     view->viewport()->setMouseTracking(true);
@@ -207,11 +210,19 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::changed,
             imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
 
-    // The server's emoji and stickers too; a new list can change how tall a message is.
+    // The server's emoji and stickers too, where this list drew them, a frame at most as often.
+    auto* emojiRepaint = new QTimer(view);
+    emojiRepaint->setSingleShot(true);
+    emojiRepaint->setInterval(33);
+    connect(emojiRepaint, &QTimer::timeout, msgDelegate, [view, msgDelegate] {
+        msgDelegate->repaintMoving(view, UiMessageDelegate::Motion::Emoji);
+    });
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::framesAdvanced,
-            imageRepaint, [imageRepaint] { if (!imageRepaint->isActive()) imageRepaint->start(); });
+            emojiRepaint, [emojiRepaint] { if (!emojiRepaint->isActive()) emojiRepaint->start(); });
+
+    // A new list can change how tall a message is: laid out again once, however many pictures came at a time.
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::changed,
-            view, [view] { view->doItemsLayout(); view->viewport()->update(); });
+            view, [view] { view->scheduleRelayout(); view->viewport()->update(); });
 
     // A file's card: saved where the user says, shown in its folder once it
     // is there, never opened; a video plays in its card.
@@ -268,13 +279,17 @@ void UiController::setupUiComponents() {
     selfPanel_ = chatPage_->selfPanel();
     connect(selfPanel_, &SelfPanel::clicked, this, &UiController::showOwnCard);
 
+    // Pictures are read from the store when a row is drawn, never copied into the rows.
+    const auto pictureSource = [](const QString& hash) { return synapsys::utils::AvatarStore::instance().get(hash); };
     usersTreeModel = new UsersTreeModel(this);
+    usersTreeModel->setPictureSource(pictureSource);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
 
     connect(static_cast<UsersTreeView*>(ui->usrTreeView), &UsersTreeView::memberClicked,
             this, &UiController::onMemberClicked);
 
     adminUserModel = new AdminUserModel(this);
+    adminUserModel->setPictureSource(pictureSource);
 
     mainWindow->setMinimumSize(1280, 720);
     mainWindow->resize(1280, 720);
@@ -383,12 +398,16 @@ MemberCard* UiController::memberCard() {
 
         // The card follows the member's roles while it is open: what was just
         // given or taken shows as soon as the server says so.
-        connect(usersTreeModel, &UsersTreeModel::treeRebuilt, memberCard_, [this] {
+        const auto follow = [this] {
             if (!memberCard_->isVisible()) return;
             const QModelIndex row = usersTreeModel->indexOfUser(memberCard_->userId());
             if (!row.isValid()) return;
             memberCard_->setRoles(row.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>());
             memberCard_->setTimedOutUntil(row.data(UsersTreeModel::TimedOutUntilRole).toLongLong());
+        };
+        connect(usersTreeModel, &UsersTreeModel::treeRebuilt, memberCard_, follow);
+        connect(usersTreeModel, &UsersTreeModel::membersChanged, memberCard_, [this, follow](const QSet<quint64>& ids) {
+            if (ids.contains(memberCard_->userId())) follow();
         });
     }
 
@@ -759,7 +778,9 @@ void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attac
     auto& favorites = synapsys::network::GifFavorites::instance();
     const QString hash = synapsys::network::GifFavorites::hashOf(file);
     if (favorites.contains(hash)) favorites.remove(hash);
-    else favorites.add(file, gif.name, QSize(gif.width, gif.height));
+    // Only one the picker may play: a canvas within its limit.
+    else if (PictureMovie::decodable(file, synapsys::network::GifFavorites::kMaxCanvas))
+        favorites.add(file, gif.name, QSize(gif.width, gif.height));
 }
 
 void UiController::setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend) {
@@ -1117,7 +1138,9 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
             const bool clickable = under.isValid()
                 && delegate->isClickableAt(view->visualRect(under), under, pos);
             view->viewport()->setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
-            if (hovered.isValid())
+
+            // Repainted only when the pointer moves onto or off a part that lights up under it.
+            if (hovered.isValid() && delegate->hoverChanged(view->visualRect(hovered), hovered, pos))
                 view->viewport()->update(view->visualRect(hovered));
         }
 

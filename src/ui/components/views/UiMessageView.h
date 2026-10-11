@@ -82,6 +82,9 @@ public:
     /** @return Whether a stretch of the past is shown. */
     bool isDetached() const { return detached_; }
 
+    /** @brief Lays the rows out again once control returns to the event loop, however often it is asked for before then. */
+    void scheduleRelayout() { scheduleDelayedItemsLayout(); }
+
 signals:
     /** @brief The first unread message is older than anything loaded; the history above has to come in. */
     void newMessagesAboveWanted();

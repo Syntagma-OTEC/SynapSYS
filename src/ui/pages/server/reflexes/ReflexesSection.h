@@ -74,6 +74,9 @@ private:
     /** @brief The rows anew, for the search and the filter as they are. */
     void showRows();
 
+    /** @brief Shows the rows the search and the filter chip let through; builds nothing. */
+    void filterRows();
+
     /**
      * @brief Channels from the channel tree that the user sees.
      * @param chat Only those with a composer, where a command can be used; else those shown as their messages.
@@ -129,6 +132,16 @@ private:
     QPushButton* commandsChip_ = nullptr;
     QPushButton* actionsChip_ = nullptr;
     QWidget* rows_ = nullptr;
+
+    /** @brief A row built by showRows(), with what filterRows() reads; rebuilt only when the list is. */
+    struct ListedRow {
+        QPointer<QWidget> row;
+        QString name;
+        QString what;
+        QString kind;
+    };
+    QVector<ListedRow> listed_;
+
     QLabel* empty_ = nullptr;
     QLabel* count_ = nullptr;
     QLabel* error_ = nullptr;

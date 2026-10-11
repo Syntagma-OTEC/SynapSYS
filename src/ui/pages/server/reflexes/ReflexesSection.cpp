@@ -29,6 +29,7 @@
 #include <QVBoxLayout>
 
 #include <functional>
+#include <memory>
 
 namespace rx = synapsys::ui::reflexes;
 
@@ -338,7 +339,7 @@ QWidget* ReflexesSection::buildList() {
         (*b)->setCheckable(true);
         (*b)->setAutoExclusive(true);
         (*b)->setCursor(Qt::PointingHandCursor);
-        connect(*b, &QPushButton::clicked, this, &ReflexesSection::showRows);
+        connect(*b, &QPushButton::clicked, this, &ReflexesSection::filterRows);
         filters->addWidget(*b);
     }
     allChip_->setChecked(true);
@@ -350,7 +351,7 @@ QWidget* ReflexesSection::buildList() {
     search_->setAccessibleName(rx::text("placeholder.findReflex"));
     search_->setClearButtonEnabled(true);
     search_->setFixedWidth(220);
-    connect(search_, &QLineEdit::textChanged, this, &ReflexesSection::showRows);
+    connect(search_, &QLineEdit::textChanged, this, &ReflexesSection::filterRows);
     filters->addWidget(search_);
     left->addLayout(filters);
 
@@ -487,27 +488,19 @@ void ReflexesSection::showRows() {
         }
         delete item;
     }
+    listed_.clear();
 
+    // Every row built once per list; the search and the chips only show and hide them.
     const rx::Names named = names();
-    const QString wanted = search_->text().trimmed();
     const auto& theme = synapsys::theme::ThemeColors::instance();
-    int shown = 0;
 
     for (const QJsonValue& v : reflexes_) {
         const QJsonObject r = v.toObject();
         const QString id = r.value("id").toString();
         const QString name = r.value("name").toString().isEmpty() ? rx::text("label.unnamedReflex") : r.value("name").toString();
         const QString what = rx::summaryLine(r, named);
-        if (!wanted.isEmpty() && !name.contains(wanted, Qt::CaseInsensitive) && !what.contains(wanted, Qt::CaseInsensitive)) continue;
-
-        // Only those of the kind the filter shows.
         const QString kind = r.value("trigger").toObject().value("kind").toString();
-        const bool command = kind == QLatin1String("command"), action = !command && rx::isUsed(kind);
         const bool schedule = kind == QLatin1String("schedule");
-        if ((eventsChip_->isChecked() && (command || action || schedule)) || (commandsChip_->isChecked() && !command)
-            || (actionsChip_->isChecked() && !action) || (schedulesChip_->isChecked() && !schedule))
-            continue;
-        ++shown;
 
         auto* row = new ReflexRow([this, id] { openReflex(id); }, rows_);
         const QString pause = rx::pauseText(r, named);
@@ -586,6 +579,28 @@ void ReflexesSection::showRows() {
         // Its labels let clicks through to the row; the switch keeps its own.
         for (QLabel* l : row->findChildren<QLabel*>()) l->setAttribute(Qt::WA_TransparentForMouseEvents);
         list->addWidget(row);
+        listed_.append({ row, name, what, kind });
+    }
+
+    filterRows();
+}
+
+void ReflexesSection::filterRows() {
+    const QString wanted = search_->text().trimmed();
+    int shown = 0;
+
+    for (const ListedRow& listed : std::as_const(listed_)) {
+        if (!listed.row) continue;
+
+        // By its name or what it does, and only those of the kind the filter shows.
+        const bool command = listed.kind == QLatin1String("command"), action = !command && rx::isUsed(listed.kind);
+        const bool schedule = listed.kind == QLatin1String("schedule");
+        const bool found = wanted.isEmpty() || listed.name.contains(wanted, Qt::CaseInsensitive) || listed.what.contains(wanted, Qt::CaseInsensitive);
+        const bool kindShown = !((eventsChip_->isChecked() && (command || action || schedule)) || (commandsChip_->isChecked() && !command)
+                                 || (actionsChip_->isChecked() && !action) || (schedulesChip_->isChecked() && !schedule));
+        const bool show = found && kindShown;
+        if (listed.row->isHidden() == show) listed.row->setVisible(show);
+        shown += show;
     }
 
     empty_->setText(reflexes_.isEmpty() ? rx::text("label.noReflexes") : rx::text("label.noReflexMatches"));
@@ -691,13 +706,21 @@ QVector<QPair<QString, quint64>> ReflexesSection::channelsOf(synapsys::model::Ch
 rx::Names ReflexesSection::names() const {
     rx::Names n;
     QPointer<QStandardItemModel> model = channels_;
-    n.channel = [model](quint64 id) {
-        if (model)
+    // Every channel by id, read from the tree the first time one is asked for:
+    // a list of reflexes names hundreds, and the tree holds hundreds.
+    auto byId = std::make_shared<QHash<quint64, QString>>();
+    auto read = std::make_shared<bool>(false);
+    n.channel = [model, byId, read](quint64 id) {
+        if (!*read && model) {
+            *read = true;
             for (int c = 0; c < model->rowCount(); ++c)
-                for (int r = 0; r < model->item(c)->rowCount(); ++r)
-                    if (model->item(c)->child(r)->data(PersistentIdRole).toULongLong() == id)
-                        return QLatin1Char('#') + model->item(c)->child(r)->text();
-        return rx::text("label.unknownChannel");
+                for (int r = 0; r < model->item(c)->rowCount(); ++r) {
+                    const QStandardItem* item = model->item(c)->child(r);
+                    byId->insert(item->data(PersistentIdRole).toULongLong(), item->text());
+                }
+        }
+        const auto it = byId->constFind(id);
+        return it != byId->constEnd() ? QLatin1Char('#') + *it : rx::text("label.unknownChannel");
     };
 
     QPointer<synapsys::session::ClientSession> session = session_;

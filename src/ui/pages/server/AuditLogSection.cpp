@@ -18,6 +18,7 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -210,10 +211,22 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     connect(refresh_, &QPushButton::clicked, this, &AuditLogSection::reload);
     connect(more_, &QPushButton::clicked, this, &AuditLogSection::loadMore);
 
+    // Members joining, leaving or renamed: the list of who did it is filled
+    // again once for all of a burst; a new picture changes nothing in it.
     if (members_) {
-        connect(members_, &QAbstractItemModel::modelReset, this, &AuditLogSection::fillActors);
-        connect(members_, &QAbstractItemModel::rowsInserted, this, &AuditLogSection::fillActors);
-        connect(members_, &QAbstractItemModel::rowsRemoved, this, &AuditLogSection::fillActors);
+        auto* refill = new QTimer(this);
+        refill->setSingleShot(true);
+        refill->setInterval(0);
+        connect(refill, &QTimer::timeout, this, &AuditLogSection::fillActors);
+        const auto later = [refill] { refill->start(); };
+        connect(members_, &QAbstractItemModel::modelReset, refill, later);
+        connect(members_, &QAbstractItemModel::rowsInserted, refill, later);
+        connect(members_, &QAbstractItemModel::rowsRemoved, refill, later);
+        connect(members_, &QAbstractItemModel::dataChanged, refill,
+                [refill](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+            if (roles.size() == 1 && roles.first() == AdminUserModel::AvatarRole) return;
+            refill->start();
+        });
     }
 }
 

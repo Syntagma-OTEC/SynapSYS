@@ -58,6 +58,7 @@ QString AvatarStore::get(const QString& hash) {
     QFile file(directory() + QLatin1Char('/') + hash);
     // One too large was not written by put(); it is not read whole either.
     if (!file.open(QIODevice::ReadOnly) || file.size() > kMaxEntryBase64) {
+        knownPresent_.remove(hash);
         rememberAbsent(hash);
         return {};
     }
@@ -69,12 +70,29 @@ QString AvatarStore::get(const QString& hash) {
     // anything: a truncated write would otherwise be served as that image forever.
     if (User::avatarHashOf(base64) != hash) {
         QFile::remove(file.fileName());
+        knownPresent_.remove(hash);
         rememberAbsent(hash);
         return {};
     }
 
     memory_.insert(hash, new QString(base64), base64.size());
+    rememberPresent(hash);
     return base64;
+}
+
+bool AvatarStore::holds(const QString& hash) {
+    if (!isAvatarHash(hash)) return false;
+    if (memory_.contains(hash) || knownPresent_.contains(hash)) return true;
+    if (knownAbsent_.contains(hash)) return false;
+
+    // One stat, then remembered either way.
+    const QFileInfo info(directory() + QLatin1Char('/') + hash);
+    if (info.isFile() && info.size() > 0 && info.size() <= kMaxEntryBase64) {
+        rememberPresent(hash);
+        return true;
+    }
+    rememberAbsent(hash);
+    return false;
 }
 
 bool AvatarStore::put(const QString& hash, const QString& base64) {
@@ -83,6 +101,7 @@ bool AvatarStore::put(const QString& hash, const QString& base64) {
 
     memory_.insert(hash, new QString(base64), base64.size());
     knownAbsent_.remove(hash);
+    rememberPresent(hash);
 
     const QString path = directory() + QLatin1Char('/') + hash;
     const bool existed = QFileInfo::exists(path);
@@ -105,10 +124,15 @@ void AvatarStore::rememberAbsent(const QString& hash) {
     knownAbsent_.insert(hash);
 }
 
+void AvatarStore::rememberPresent(const QString& hash) {
+    if (knownPresent_.size() >= kMaxKnownAbsent) knownPresent_.clear();
+    knownPresent_.insert(hash);
+}
+
 QSet<QString> AvatarStore::missing(const QSet<QString>& wanted) {
     QSet<QString> out;
     for (const QString& hash : wanted) {
-        if (!hash.isEmpty() && get(hash).isEmpty())
+        if (!hash.isEmpty() && !holds(hash))
             out.insert(hash);
     }
     return out;
@@ -134,6 +158,9 @@ void AvatarStore::pruneToBudget(const QString& dir) {
         if (QFile::remove(info.absoluteFilePath())) total -= size;
     }
     diskBytes_ = total;
+
+    // Some of what was on disk is gone: asked again when next wanted.
+    knownPresent_.clear();
 }
 
 } // namespace synapsys::utils

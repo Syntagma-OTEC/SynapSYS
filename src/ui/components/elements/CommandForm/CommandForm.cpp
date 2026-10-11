@@ -2,6 +2,9 @@
 
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/PlainText.h"
+#include "src/utils/TextSanitize.h"
+
+#include <algorithm>
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -17,6 +20,8 @@
 namespace {
     /** @brief A chip's height, and the name's before them: one line, its words in the middle. */
     constexpr int kChipHeight = 26;
+    constexpr int kMostOptions = 10;   ///< As many as the server lets a command have.
+    constexpr int kMostChoices = 25;   ///< As many as the server lets one option offer.
 
     void repolish(QWidget* w) {
         w->style()->unpolish(w);
@@ -86,7 +91,9 @@ void CommandForm::open(const QJsonObject& command) {
     sending_ = false;
     title_->setText(QLatin1Char('/') + name_);
     title_->setToolTip(synapsys::ui::plainToolTip(command.value("description").toString()));
-    for (const QJsonValue& o : command.value("options").toArray()) addField(o.toObject());
+    // No more than the server would ever send: a list past that is not one to build a field for each of.
+    const QJsonArray options = command.value("options").toArray();
+    for (int i = 0; i < std::min<int>(kMostOptions, int(options.size())); ++i) addField(options.at(i).toObject());
     refresh();
 
     // Straight into the first field, or the send button for a command that asks nothing.
@@ -177,7 +184,11 @@ void CommandForm::addField(const QJsonObject& option) {
         else if (f.type == QLatin1String("role") && roles_) choices = roles_();
         else if (f.type == QLatin1String("channel") && channels_) choices = channels_();
         else
-            for (const QJsonValue& c : option.value("choices").toArray()) choices.append({ c.toString(), c.toString() });
+            // Shown on one line, nothing invisible; the value sent is as it came.
+            for (const QJsonValue& c : option.value("choices").toArray()) {
+                if (choices.size() >= kMostChoices) break;
+                choices.append({ synapsys::text::withoutControls(c.toString()), c.toString() });
+            }
         QComboBox* combo = list(choices);
         f.value = [combo]() -> QJsonValue {
             const QString id = combo->currentData().toString();
@@ -195,8 +206,13 @@ void CommandForm::refresh() {
     for (const Field& f : fields_) {
         const bool filled = !f.value().isUndefined();
         ready &= filled || !f.required;
-        f.chip->setProperty("filled", filled);
-        repolish(f.chip);
+
+        // Restyled only when it fills or empties, not on every key typed into it.
+        const QVariant was = f.chip->property("filled");
+        if (!was.isValid() || was.toBool() != filled) {
+            f.chip->setProperty("filled", filled);
+            repolish(f.chip);
+        }
     }
     send_->setEnabled(ready && !name_.isEmpty() && !sending_);
     error_->hide();

@@ -1,12 +1,19 @@
 #include "DmIdentityController.h"
 
 #include <QDebug>
+#include <QFutureWatcher>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QScopeGuard>
+#include <QTimer>
+#include <QtConcurrent/QtConcurrentRun>
 #include <sodium.h>
 #include <algorithm>
+#include <memory>
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
+#include "src/network/DmHistoryStore.h"
 #include "src/network/DmIdentityService.h"
 #include "src/network/LocalVault.h"
 #include "src/controllers/MessageController.h"
@@ -16,6 +23,89 @@ using synapsys::network::PrekeyService;
 using synapsys::network::LocalVault;
 
 namespace synapsys::controller {
+
+namespace {
+    /** @brief Overwrites a secret held in a string, then empties it. */
+    void wipeString(QString& secret) {
+        if (!secret.isEmpty()) {
+            secret.detach();
+            sodium_memzero(secret.data(), static_cast<size_t>(secret.size()) * sizeof(QChar));
+        }
+        secret.clear();
+    }
+
+    /** @brief Overwrites key material, then empties it. */
+    void wipeBytes(QByteArray& bytes) {
+        if (!bytes.isEmpty()) {
+            bytes.detach();
+            sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
+        }
+        bytes.clear();
+    }
+
+    /** @brief What opening the vault on a worker found. */
+    struct OpenedVault {
+        QByteArray masterKey;
+        bool reset = false;          ///< See LocalVault::Unlocked::reset.
+        int discarded = 0;           ///< See LocalVault::Unlocked::discarded.
+        bool deviceRejected = false; ///< The remembered login's key opened nothing.
+        bool firstTime = false;      ///< The identity was made just now.
+        DmIdentityService::Identity identity;
+        QString error;               ///< Set when it failed.
+    };
+
+    /**
+     * @brief Opens the vault and the identity in it, off the UI thread.
+     *
+     * Argon2id holds a thread for a good part of a second, more on a slow
+     * machine. One at a time: two logins in quick succession must not each
+     * make an identity for the same account.
+     */
+    OpenedVault openVault(const QString& accountId, const QString& serverTag,
+                          const QString& storageSecret, const QByteArray& deviceKey)
+    {
+        static QMutex oneAtATime;
+        const QMutexLocker locked(&oneAtATime);
+
+        OpenedVault out;
+        try {
+            if (!storageSecret.isEmpty()) {
+                const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, serverTag);
+                out.masterKey = vault.masterKey;
+                out.reset = vault.reset;
+                out.discarded = vault.discarded;
+
+                // Remembered on this device: from now on its key opens the vault
+                // without the password. Not fatal if it cannot be written; the
+                // next start then asks for the password.
+                if (!deviceKey.isEmpty()) {
+                    try {
+                        LocalVault::setDeviceWrap(accountId, out.masterKey, deviceKey);
+                    } catch (const std::exception& e) {
+                        qWarning() << "DM: could not add the remembered login's wrap:" << e.what();
+                    }
+                }
+            } else {
+                // A remembered login opens what is there or nothing: without the
+                // password there is no starting over.
+                out.masterKey = LocalVault::unlockWithDeviceKey(accountId, deviceKey);
+                if (out.masterKey.size() != crypto_secretbox_KEYBYTES) {
+                    wipeBytes(out.masterKey);
+                    out.deviceRejected = true;
+                    return out;
+                }
+            }
+
+            out.firstTime = !DmIdentityService::exists(accountId);
+            out.identity = out.firstTime ? DmIdentityService::generateAndStore(accountId, out.masterKey)
+                                         : DmIdentityService::load(accountId, out.masterKey);
+        } catch (const std::exception& e) {
+            wipeBytes(out.masterKey);
+            out.error = QString::fromUtf8(e.what());
+        }
+        return out;
+    }
+}
 
 DmIdentityController::DmIdentityController(
     session::ClientSession* session,
@@ -51,46 +141,104 @@ void DmIdentityController::connectSignals() {
     // server has taken their verifiers.
     connect(socketManager_, &network::SocketManager::backupCodesIssued,
         this, &DmIdentityController::onBackupCodesRegenerated);
+
+    // A password change whose connection ended never got its answer on it:
+    // a later reply is to something else (a picture, a name). Both wraps stay
+    // and the next login with a password keeps the one it opens.
+    connect(socketManager_, &network::SocketManager::connectionEnded,
+        this, &DmIdentityController::forgetPendingPasswordChange);
+}
+
+void DmIdentityController::resetPending() {
+    // Whatever is still being opened belongs to the session that ended.
+    ++openRequest_;
+    forgetPendingPasswordChange();
+    forgetPendingRecovery();
 }
 
 // --- Password changes ---
 
 void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret) {
-    pendingOldSecret_ = oldSecret;
-    pendingNewSecret_ = newSecret;
+    // The session holds the master key; the old password is not needed to reach it.
+    Q_UNUSED(oldSecret)
+
+    forgetPendingPasswordChange();
+    const QString accountId = session_->dmAccountId();
+    if (accountId.isEmpty() || session_->dmMasterKey().isEmpty() || newSecret.isEmpty()) return;
+
+    // A wrap for the new password goes in next to the old one now, on a
+    // worker (Argon2id), and the answer decides which of the two stays. Until
+    // then, and if the answer never comes, both open the vault, so whatever
+    // the server ends up holding, the next login opens it.
+    passwordChangePending_ = true;
+    const quint64 request = passwordRequest_;
+    auto key = std::make_shared<QByteArray>(session_->dmMasterKey().constData(), session_->dmMasterKey().size());
+    auto secret = std::make_shared<QString>(newSecret.constData(), newSecret.size());
+
+    auto* watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, request, accountId] {
+        const QString wrapId = watcher->future().result();
+        watcher->deleteLater();
+
+        // Given up on meanwhile: both wraps stay, and the next login settles them.
+        if (request != passwordRequest_ || !passwordChangePending_) return;
+
+        if (wrapId.isEmpty()) {
+            // The master key itself is untouched, so this session keeps
+            // working; a login with the new password is the one that would fail.
+            qWarning() << "DM: the local vault could not be wrapped under the new password.";
+            forgetPendingPasswordChange();
+            return;
+        }
+
+        pendingWrapId_ = wrapId;
+        if (passwordAnswer_ != PasswordAnswer::None) settlePasswordChange(accountId);
+    });
+    watcher->setFuture(QtConcurrent::run([accountId, key, secret] {
+        QString wrapId;
+        try {
+            wrapId = LocalVault::addPasswordWrap(accountId, *key, *secret);
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not add the new password's wrap:" << e.what();
+        }
+        wipeBytes(*key);
+        wipeString(*secret);
+        return wrapId;
+    }));
 }
 
 void DmIdentityController::onProfileUpdateSucceeded() {
     // updateSuccessful also fires for username and avatar changes, which have
-    // no secrets attached and nothing to re-wrap.
-    if (pendingOldSecret_.isEmpty() || pendingNewSecret_.isEmpty()) return;
+    // nothing to re-wrap: only the answer to a password change still waiting.
+    if (!passwordChangePending_) return;
 
-    const QString accountId = session_->dmAccountId();
-    if (accountId.isEmpty()) {
-        forgetPendingPasswordChange();
-        return;
-    }
-
-    try {
-        LocalVault::rekey(accountId, pendingOldSecret_, pendingNewSecret_);
-    } catch (const std::exception& e) {
-        // The master key itself is untouched, so this session keeps working;
-        // the next login is the one that would fail.
-        qWarning() << "DM: password changed on the server but the local vault could not be"
-                   << "re-wrapped:" << e.what();
-    }
-    forgetPendingPasswordChange();
+    passwordAnswer_ = PasswordAnswer::Accepted;
+    if (!pendingWrapId_.isEmpty()) settlePasswordChange(session_->dmAccountId());
 }
 
 void DmIdentityController::onProfileUpdateFailed() {
+    if (!passwordChangePending_) return;
+
+    passwordAnswer_ = PasswordAnswer::Refused;
+    if (!pendingWrapId_.isEmpty()) settlePasswordChange(session_->dmAccountId());
+}
+
+void DmIdentityController::settlePasswordChange(const QString& accountId) {
+    // Taken, the new wrap kept and the old one dropped; refused, the new one goes.
+    try {
+        if (!accountId.isEmpty())
+            LocalVault::settlePasswordWrap(accountId, pendingWrapId_, passwordAnswer_ == PasswordAnswer::Accepted);
+    } catch (const std::exception& e) {
+        qWarning() << "DM: could not settle the vault's password wraps:" << e.what();
+    }
     forgetPendingPasswordChange();
 }
 
 void DmIdentityController::forgetPendingPasswordChange() {
-    pendingOldSecret_.fill(QChar(u'0'));
-    pendingOldSecret_.clear();
-    pendingNewSecret_.fill(QChar(u'0'));
-    pendingNewSecret_.clear();
+    ++passwordRequest_;
+    passwordChangePending_ = false;
+    passwordAnswer_ = PasswordAnswer::None;
+    pendingWrapId_.clear();
 }
 
 // --- Backup-code wraps ---
@@ -116,19 +264,28 @@ void DmIdentityController::applyPendingBackupCodeWraps() {
     if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
     if (session_->dmAccountId() != pendingCodesAccountId_) return;
 
-    try {
-        LocalVault::setBackupCodeWraps(session_->dmAccountId(), session_->dmMasterKey(),
-                                       pendingBackupCodes_);
-    } catch (const std::exception& e) {
-        // Not fatal: the account works, it just cannot keep its DM history
-        // through a backup-code recovery.
-        qWarning() << "DM: could not write backup-code wraps:" << e.what()
-                   << "- backup-code recovery will not preserve local DM material.";
-    }
+    // On a worker: a derivation per code, eight of them, is seconds on a slow machine.
+    const QString accountId = session_->dmAccountId();
+    auto key = std::make_shared<QByteArray>(session_->dmMasterKey().constData(), session_->dmMasterKey().size());
+    auto codes = std::make_shared<QStringList>();
+    for (const QString& code : pendingBackupCodes_) codes->append(QString(code.constData(), code.size()));
 
     pendingCodesAccountId_.clear();
-    for (QString& code : pendingBackupCodes_) code.fill(QChar(u'0'));
+    for (QString& code : pendingBackupCodes_) wipeString(code);
     pendingBackupCodes_.clear();
+
+    vaultWork_ = QtConcurrent::run([accountId, key, codes] {
+        try {
+            LocalVault::setBackupCodeWraps(accountId, *key, *codes);
+        } catch (const std::exception& e) {
+            // Not fatal: the account works, it just cannot keep its DM history
+            // through a backup-code recovery.
+            qWarning() << "DM: could not write backup-code wraps:" << e.what()
+                       << "- backup-code recovery will not preserve local DM material.";
+        }
+        wipeBytes(*key);
+        for (QString& code : *codes) wipeString(code);
+    });
 }
 
 // --- Recovery ---
@@ -170,6 +327,8 @@ void DmIdentityController::onRecoverySucceeded() {
     if (kind == PendingRecovery::SeedPhrase) {
         // The nuclear option, working as intended. The account is back; the DM
         // material on this device is not, because that is what this path is.
+        // Nothing still waiting to be written may bring a history file back.
+        network::DmHistoryStore::closeAll();
         const int removed = LocalVault::purge(accountId);
         qInfo() << "DM: seed-phrase recovery - purged" << removed
                 << "local file(s). A new identity will be generated at next login.";
@@ -177,17 +336,25 @@ void DmIdentityController::onRecoverySucceeded() {
         return;
     }
 
-    try {
-        LocalVault::recoverWithBackupCode(accountId, pendingRecoveryCode_, pendingRecoveryNewSecret_);
-        qInfo() << "DM: backup-code recovery - local key material re-wrapped under the new password.";
-    } catch (const std::exception& e) {
-        // Expected on a device that never held this account's vault. The next login
-        // resets and regenerates.
-        qWarning() << "DM: backup-code recovery could not reopen the local vault:" << e.what()
-                   << "- local DM material will be discarded at next login.";
-    }
-
+    // On a worker (Argon2id per wrap tried); a login meanwhile waits for it
+    // at the vault's lock, and so opens what it leaves.
+    auto code = std::make_shared<QString>(pendingRecoveryCode_.constData(), pendingRecoveryCode_.size());
+    auto secret = std::make_shared<QString>(pendingRecoveryNewSecret_.constData(), pendingRecoveryNewSecret_.size());
     forgetPendingRecovery();
+
+    vaultWork_ = QtConcurrent::run([accountId, code, secret] {
+        try {
+            LocalVault::recoverWithBackupCode(accountId, *code, *secret);
+            qInfo() << "DM: backup-code recovery - local key material re-wrapped under the new password.";
+        } catch (const std::exception& e) {
+            // Expected on a device that never held this account's vault. The next login
+            // resets and regenerates.
+            qWarning() << "DM: backup-code recovery could not reopen the local vault:" << e.what()
+                       << "- local DM material will be discarded at next login.";
+        }
+        wipeString(*code);
+        wipeString(*secret);
+    });
 }
 
 void DmIdentityController::onRecoveryFailed() {
@@ -197,22 +364,16 @@ void DmIdentityController::onRecoveryFailed() {
 void DmIdentityController::forgetPendingRecovery() {
     pendingRecovery_ = PendingRecovery::None;
     pendingRecoveryAccountId_.clear();
-    pendingRecoveryCode_.fill(QChar(u'0'));
-    pendingRecoveryCode_.clear();
-    pendingRecoveryNewSecret_.fill(QChar(u'0'));
-    pendingRecoveryNewSecret_.clear();
+    wipeString(pendingRecoveryCode_);
+    wipeString(pendingRecoveryNewSecret_);
 }
 
 void DmIdentityController::ensureDmIdentity(const QString& accountId, QString storageSecret, QByteArray deviceKey) {
-    // Whatever way this ends, nothing it was handed outlives it.
+    // Whatever way this ends, nothing it was handed outlives it here; the
+    // worker has copies of its own, which it wipes.
     const auto forgetSecrets = qScopeGuard([&storageSecret, &deviceKey] {
-        storageSecret.fill(QChar(u'0'));
-        storageSecret.clear();
-        if (!deviceKey.isEmpty()) {
-            deviceKey.detach();
-            sodium_memzero(deviceKey.data(), static_cast<size_t>(deviceKey.size()));
-            deviceKey.clear();
-        }
+        wipeString(storageSecret);
+        wipeBytes(deviceKey);
     });
 
     if (accountId.isEmpty() || (storageSecret.isEmpty() && deviceKey.isEmpty())) return;
@@ -228,45 +389,79 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         return;
     }
 
-    try {
-        LocalVault::Unlocked vault;
-        if (!storageSecret.isEmpty()) {
-            vault = LocalVault::unlock(accountId, storageSecret, serverTag);
+    // Opened on a worker. What the server sends meanwhile waits, in order,
+    // as it did while this ran here: a DM handled before the identity is up
+    // would be lost.
+    const quint64 request = ++openRequest_;
+    openPending_ = request;
+    socketManager_->holdFrames(true);
 
-            // Remembered on this device: from now on its key opens the vault
-            // without the password. Not fatal if it cannot be written; the
-            // next start then asks for the password.
-            if (!deviceKey.isEmpty()) {
-                try {
-                    LocalVault::setDeviceWrap(accountId, vault.masterKey, deviceKey);
-                } catch (const std::exception& e) {
-                    qWarning() << "DM: could not add the remembered login's wrap:" << e.what();
-                }
-            }
-        } else {
-            // A remembered login opens what is there or nothing: without the
-            // password there is no starting over.
-            vault.masterKey = LocalVault::unlockWithDeviceKey(accountId, deviceKey);
-            if (vault.masterKey.size() != crypto_secretbox_KEYBYTES) {
-                qWarning() << "DM: the remembered login's key does not open the vault for account" << accountId;
-                emit identityFailed(QStringLiteral("DEVICE_KEY_REJECTED"));
-                return;
-            }
+    // Not held for ever: frames pile up meanwhile, and past the queue's
+    // limit the connection would end in a loop of retries. An opening that
+    // takes this long ends the login, said plainly; its result is dropped.
+    QTimer::singleShot(kMaxOpenMs, this, [this, request] {
+        if (openPending_ != request || request != openRequest_) return;
+        qWarning() << "DM: the vault took too long to open; ending the login.";
+        // Still held: the sign-out that follows drops them with the
+        // connection, rather than DMs being handled with no identity.
+        openPending_ = 0;
+        ++openRequest_;
+        emit identityFailed(QStringLiteral("VAULT_TIMEOUT"));
+    });
+
+    auto secret = std::make_shared<QString>(storageSecret.constData(), storageSecret.size());
+    auto device = std::make_shared<QByteArray>(deviceKey.constData(), deviceKey.size());
+
+    auto* watcher = new QFutureWatcher<OpenedVault>(this);
+    connect(watcher, &QFutureWatcher<OpenedVault>::finished, this, [this, watcher, request, accountId] {
+        OpenedVault opened = watcher->future().takeResult();
+        watcher->deleteLater();
+
+        const auto wipeOpened = qScopeGuard([&opened] {
+            wipeBytes(opened.masterKey);
+            wipeBytes(opened.identity.dhPrivateKey);
+            wipeBytes(opened.identity.signPrivateKey);
+        });
+
+        // A logout, or another login, since: not this session's to install,
+        // and the hold, if any, is the newer one's.
+        if (request != openRequest_) return;
+        openPending_ = 0;
+        const auto release = qScopeGuard([this] { socketManager_->holdFrames(false); });
+
+        if (opened.deviceRejected) {
+            qWarning() << "DM: the remembered login's key does not open the vault for account" << accountId;
+            emit identityFailed(QStringLiteral("DEVICE_KEY_REJECTED"));
+            return;
+        }
+        if (!opened.error.isEmpty()) {
+            qWarning() << "DM identity setup failed:" << opened.error;
+            emit identityFailed(opened.error);
+            return;
         }
 
-        if (vault.reset) {
+        installIdentity(accountId, opened.masterKey, opened.identity, opened.firstTime, opened.reset, opened.discarded);
+    });
+    watcher->setFuture(QtConcurrent::run([accountId, serverTag, secret, device] {
+        OpenedVault opened = openVault(accountId, serverTag, *secret, *device);
+        wipeString(*secret);
+        wipeBytes(*device);
+        return opened;
+    }));
+}
+
+void DmIdentityController::installIdentity(const QString& accountId, const QByteArray& masterKey,
+                                           const DmIdentityService::Identity& identity, bool isFirstTimeIdentity,
+                                           bool reset, int discarded)
+{
+    try {
+        if (reset) {
             qWarning() << "DM: local key material for this account could not be unlocked and was"
-                       << "set aside (" << vault.discarded << "files). A new identity follows;"
+                       << "set aside (" << discarded << "files). A new identity follows;"
                        << "peers will see a changed fingerprint.";
         }
 
-        const bool isFirstTimeIdentity = !DmIdentityService::exists(accountId);
-
-        DmIdentityService::Identity identity = isFirstTimeIdentity
-            ? DmIdentityService::generateAndStore(accountId, vault.masterKey)
-            : DmIdentityService::load(accountId, vault.masterKey);
-
-        session_->setDmIdentity(accountId, vault.masterKey, session::DmIdentity{
+        session_->setDmIdentity(accountId, masterKey, session::DmIdentity{
             identity.dhPublicKey,
             identity.dhPrivateKey,
             identity.signPublicKey,
@@ -280,14 +475,14 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
                 session_->dmIdentity().signPublicKey
             );
 
-        ensurePrekeys(accountId, vault.masterKey, isFirstTimeIdentity);
+        ensurePrekeys(accountId, session_->dmMasterKey(), isFirstTimeIdentity);
         applyPendingBackupCodeWraps();
 
         emit identityReady();
 
         // Said once everything is up: what this device had for the account
         // was set aside, and the people it talked to will see a new key.
-        if (vault.reset) emit identityReplaced(vault.discarded);
+        if (reset) emit identityReplaced(discarded);
     } catch (const std::exception& e) {
         qWarning() << "DM identity setup failed:" << e.what();
         emit identityFailed(QString::fromUtf8(e.what()));

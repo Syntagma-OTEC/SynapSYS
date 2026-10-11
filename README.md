@@ -24,7 +24,7 @@ either.
 - Files and videos, 25 MB each unless the server allows more: a file is saved
   where you choose, a video plays in the app from a poster, and neither is
   decrypted anywhere else
-- Math: ```` ```math ```` blocks and `` $`...`$ `` inline, GitHub's syntax,
+- Math: ```` ```math ```` blocks and `` $`...`$ `` inline,
   drawn by MicroTeX in Latin Modern Math
 - Link previews, fetched by the sender only, so readers never contact the site
 - Desktop notifications for mentions, replies and direct messages while the
@@ -84,14 +84,17 @@ Everything is under your platform's application data directory:
 | Platform | Path |
 |---|---|
 | Linux | `~/.local/share/Syntagma/SynapSYS/` |
-| Windows | `%APPDATA%\Syntagma\SynapSYS\` |
+| Windows | `%LOCALAPPDATA%\Syntagma\SynapSYS\` |
 
-Settings (remembered login, selected server, theme, language, date and time
+Settings (the username you last logged in with, selected server, theme, language, date and time
 format, wallpaper opacity and blur, notifications, link previews) are stored
 separately: `~/.config/Syntagma/SynapSYS.conf` on Linux, and under
-`HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows.
+`HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows. A
+remembered login itself is kept in your system's credential store (on Windows
+in the registry, sealed by the system).
 
-Key material and message history are sealed at rest with Argon2id; see
+Key material and message history are sealed at rest with XSalsa20-Poly1305
+under a master key that your password wraps through Argon2id; see
 [SECURITY.md](SECURITY.md) for the file-by-file breakdown. Deleting this
 directory logs you out and **permanently destroys** your DM identity, session
 keys and local history — there is no server-side copy to restore from.

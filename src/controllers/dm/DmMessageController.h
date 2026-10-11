@@ -73,6 +73,18 @@ public:
      */
     bool isEphemeral(const QString& peerUserId) const;
 
+    /**
+     * @brief Whether a link written in a conversation may have its preview fetched.
+     *
+     * Never in one ephemeral either way, and never when its session is not
+     * stored yet or cannot be read: the fetch tells the site the link is
+     * being shared.
+     *
+     * @param peerUserId The other participant.
+     * @return true only for a readable session that keeps history both ways.
+     */
+    bool mayFetchPreviews(const QString& peerUserId) const;
+
     /** @brief Events in a conversation's timeline that are not messages. */
     using Event = utils::DmHistoryMode::Event;
 

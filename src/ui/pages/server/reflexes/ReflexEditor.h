@@ -29,6 +29,7 @@ class QMenu;
 class QPushButton;
 class QSpinBox;
 class QTimeEdit;
+class QTimer;
 class QVBoxLayout;
 class ReflexValueEdit;
 class ToggleSwitch;
@@ -154,6 +155,9 @@ private:
     /** @return Whether a button anyone may press gives or takes roles, or moderates: asked before saving. */
     bool anyonePresses() const;
     QPair<int, bool> valuesShown_{ -1, false };
+
+    /** @brief Runs the check edited() asks for once typing pauses; made on first use. */
+    QTimer* valuesCheck_ = nullptr;
 
     /** @brief The footer's line, the step count, and the warning about borrowed permissions. */
     void refreshFooter();

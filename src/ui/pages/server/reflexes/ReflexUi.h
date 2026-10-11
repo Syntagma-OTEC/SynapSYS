@@ -158,7 +158,7 @@ namespace synapsys::ui::reflexes {
     struct Names {
         std::function<QString(quint64)> channel;   ///< "#general"
         std::function<QString(quint64)> role;      ///< "Newcomer"
-        std::function<QString(quint64)> member;    ///< "Rei"
+        std::function<QString(quint64)> member;    ///< "Ren"
     };
 
     /** @return What a reflex does in a line, from its summary: "When a member joins → post in #welcome, give Newcomer". */

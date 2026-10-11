@@ -83,6 +83,32 @@ private slots:
         QCOMPARE(ThemeColors::instance().surfaceOpacity(), 1.0);
     }
 
+    void aBlurIsMadeAsideAndANewPictureNeverShowsTheOldOnesBlur() {
+        QTemporaryDir dir;
+        const auto picture = [&dir](const char* name, Qt::GlobalColor colour) {
+            QImage image(400, 300, QImage::Format_RGB32);
+            image.fill(colour);
+            const QString path = dir.filePath(QString::fromLatin1(name));
+            return image.save(path) ? path : QString();
+        };
+        const auto centre = [](Wallpaper& wp) { return wp.coverFor(QSize(40, 30), 1.0).toImage().pixelColor(20, 15); };
+
+        auto& wp = Wallpaper::instance();
+        QVERIFY(wp.setImage(picture("red.png", Qt::red)));
+        QSignalSpy changed(&wp, &Wallpaper::changed);
+        wp.setBlur(20);
+        QTRY_VERIFY(changed.count() >= 2);   // the setting, then the blur once it is in
+        QVERIFY(centre(wp).red() > 200);
+
+        // At once, before its own blur is in: the new picture, never the red one.
+        QVERIFY(wp.setImage(picture("blue.png", Qt::blue)));
+        QVERIFY(centre(wp).blue() > 200 && centre(wp).red() < 50);
+        QTRY_VERIFY(centre(wp).blue() > 200);
+
+        wp.setBlur(0);
+        wp.clear();
+    }
+
     void whatIsNotAPictureIsRefused() {
         QTemporaryDir dir;
         const QString junk = dir.filePath(QStringLiteral("junk.png"));

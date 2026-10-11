@@ -120,8 +120,9 @@ void ChannelController::connectSignals() {
         this, &ChannelController::handleBulkMoveMessages);
     connect(messageController_, &MessageController::bulkMessagesChanged,
     this, [this](const QString& channelId) {
+        // Never "0" while a conversation is open: the list is shared with it.
+        if (!isOpenChannel(channelId)) return;
         const quint64 open = session_->currentChannelId();
-        if (channelId.isEmpty() || channelId.toULongLong() != open) return;
         // A forum's or a gallery's own requests follow the change.
         if (!model::listsMessages(session_->channelType(open))) return;
 
@@ -214,7 +215,7 @@ void ChannelController::connectSignals() {
 }
 
 bool ChannelController::isOpenChannel(const QString& channelId) const {
-    return session_->currentDmPeerId().isEmpty() && channelId == QString::number(session_->currentChannelId());
+    return session_->isOpenChannel(channelId);
 }
 
 void ChannelController::onChannelSelected(
@@ -465,6 +466,7 @@ void ChannelController::resetToNoChannelState() {
     emit typingResetRequested();
 
     session_->setCurrentChannelId(0);
+    messageController_->setCurrentChannelId(QString());
     uiController_->getMessageModel()->clear();
     ui_->listMessages->setChannelName(QString());
     ui_->listMessages->viewport()->update();
@@ -788,7 +790,10 @@ void ChannelController::requestNewerMessages() {
 QList<synapsys::model::Message> ChannelController::forDisplay(const QVector<synapsys::model::Message>& messages) const {
     QList<synapsys::model::Message> out;
     out.reserve(messages.size());
+    const QString open = QString::number(session_->currentChannelId());
     for (const auto& m : messages) {
+        // Only the open channel's: each message is decrypted with its own channel's key.
+        if (m.channelId() != open) continue;
         if (m.content().isEmpty() && !m.deleted() && m.kind().isEmpty()) continue;
         out.append(messageController_->decryptForDisplay(m));
     }

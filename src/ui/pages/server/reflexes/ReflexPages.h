@@ -23,11 +23,17 @@ class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
+class QScrollArea;
+class QSortFilterProxyModel;
+class QStandardItemModel;
+class QTableView;
 class QVBoxLayout;
 
 namespace synapsys::controller { class ReflexController; }
 
 namespace synapsys::ui::reflexes {
+
+    class ValueEntryDelegate;
 
     /** @brief Members to pick: shown name and id. */
     using MemberList = std::function<QVector<QPair<QString, QString>>()>;
@@ -170,6 +176,18 @@ namespace synapsys::ui::reflexes {
         void showEntries(const QString& id, const QJsonArray& entries);
         void newValue();
 
+        /** @brief Asks for a new number for one entry of the table. */
+        void changeEntry(const QModelIndex& row);
+
+        /** @brief Puts one entry of the table back to where it starts. */
+        void resetEntry(const QModelIndex& row);
+
+    protected:
+        /** @brief Enter changes and Delete resets the row picked; the pointer leaving unlights its buttons. */
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+    private:
+
         QPointer<synapsys::controller::ReflexController> controller_;
         Names names_;
         MemberList members_;
@@ -184,5 +202,28 @@ namespace synapsys::ui::reflexes {
         QVBoxLayout* rows_ = nullptr;
         QLabel* error_ = nullptr;
         QPushButton* delete_ = nullptr;
+
+        /** @brief The server list's lines, or a word that there are none; hidden while the table shows. */
+        QScrollArea* rowsScroll_ = nullptr;
+
+        /**
+         * @brief Who holds a value, and how much: one row each, drawn as the view scrolls.
+         *
+         * A per-member value can hold every member of the server; a widget
+         * per row was thousands of them, built again on every keystroke.
+         */
+        QTableView* table_ = nullptr;
+        QStandardItemModel* entryModel_ = nullptr;
+        QSortFilterProxyModel* found_ = nullptr;
+
+        /** @brief The headings over the table, as the old rows had them. */
+        QFrame* tableHead_ = nullptr;
+        QLabel* firstHeading_ = nullptr;
+
+        /** @brief Paints the rows and their Change and Reset buttons. */
+        ValueEntryDelegate* entryDelegate_ = nullptr;
+
+        /** @brief Whether the value shown holds numbers; lists are only reset. */
+        bool numberShown_ = false;
     };
 }

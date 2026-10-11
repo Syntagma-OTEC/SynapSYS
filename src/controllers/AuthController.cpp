@@ -111,6 +111,11 @@ void AuthController::connectSignals() {
     connect(socketManager_, &network::SocketManager::serverIdentityChanged, this, &AuthController::stopWaiting);
     connect(socketManager_, &network::SocketManager::connectionEnded, this, &AuthController::stopWaiting);
 
+    // What a login was started with is for the answer on that connection. A
+    // later login's answer (a retry, a remembered login) must not open a vault
+    // with it: a wrong secret would set that vault aside.
+    connect(socketManager_, &network::SocketManager::connectionEnded, this, &AuthController::clearPendingSecrets);
+
     connect(page_->recoveryForm(), &RecoveryForm::backupCodeRecoveryRequested,
         this, [this](const QString& accountId,
                      const QString& code,
@@ -118,7 +123,7 @@ void AuthController::connectSignals() {
             model::SavedServer server;
             if (!selectedServer(server)) return;
 
-            const QString newSecret = QString::fromStdString(storageSecretFor(newPassword.toStdString()));
+            const QString newSecret = storageSecretFor(newPassword);
             // Emitted before the request goes out, so the handler is holding the code by
             // the time the server answers.
             emit backupCodeRecoverySubmitted(accountId, code, newSecret);
@@ -253,7 +258,7 @@ void AuthController::handleLogin() {
         return;
     }
 
-    const QString storageSecret = QString::fromStdString(storageSecretFor(password.toStdString()));
+    QString storageSecret = storageSecretFor(password);
 
     // Judged now, while the password is at hand; only the verdict is kept until the login is through.
     pendingWeakPassword_ = !synapsys::utils::checkPassword(password, username).passes();
@@ -264,9 +269,6 @@ void AuthController::handleLogin() {
     pendingRememberUsername_ = username;
     pendingRememberServerId_ = serverId;
 
-    clearPendingSecrets();
-    pendingStorageSecret_ = storageSecret;
-
     // The password itself: the credential can only be derived once the
     // server has proved which server it is, and has said the salt.
     socketManager_->connectAndAuthenticate(
@@ -275,6 +277,11 @@ void AuthController::handleLogin() {
         username,
         password
     );
+
+    // After: starting the connection ends any before it, which clears these.
+    clearPendingSecrets();
+    pendingStorageSecret_ = storageSecret;
+    storageSecret.fill(QChar(u'0'));
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
 }
 
@@ -297,14 +304,15 @@ void AuthController::handleRegister(const QString& username, const QString& pass
         return;
     }
 
-    clearPendingSecrets();
-    pendingStorageSecret_ = QString::fromStdString(storageSecretFor(password.toStdString()));
-
     socketManager_->connectAndAuthenticate(
         server.id, server.host, server.port,
         network::PostHandshakeAction::Register,
         username, password, inviteCode
     );
+
+    // After: starting the connection ends any before it, which clears these.
+    clearPendingSecrets();
+    pendingStorageSecret_ = storageSecretFor(password);
 
     startWaiting(QCoreApplication::translate("AuthController", "label.creatingAccount"));
 }
@@ -405,6 +413,10 @@ void AuthController::forgetRememberedLogin() {
     clearRememberedCredentials();
 }
 
+void AuthController::forgetPendingLogin() {
+    clearPendingSecrets();
+}
+
 void AuthController::refreshRememberedToken() {
     if (!rememberedSession_) return;
 
@@ -482,10 +494,12 @@ void AuthController::tryAutoLogin() {
     pendingRememberUsername_ = username;
     pendingRememberServerId_ = serverId;
 
+    socketManager_->connectWithResumeToken(server.id, server.host, server.port, username, remembered.token);
+
+    // After: starting the connection ends any before it, which clears these.
     clearPendingSecrets();
     pendingDeviceKey_ = remembered.deviceKey;
-
-    socketManager_->connectWithResumeToken(server.id, server.host, server.port, username, remembered.token);
+    wipeBytes(remembered.deviceKey);
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
 }
 

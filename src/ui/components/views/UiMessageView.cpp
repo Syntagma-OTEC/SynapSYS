@@ -386,7 +386,11 @@ void UiMessageView::dataChanged(const QModelIndex& topLeft, const QModelIndex& b
 }
 
 void UiMessageView::paintEvent(QPaintEvent* event) {
+    // Only the rows the repaint reaches are drawn: a frame of one avatar is not a repaint of every row around it.
+    auto* rows = qobject_cast<UiMessageDelegate*>(itemDelegate());
+    if (rows) rows->setExposed(event->region());
     QListView::paintEvent(event);
+    if (rows) rows->setExposed(QRegion());
 
     // With messages, the first one carries it; without, it stands alone at the bottom.
     if (!isWelcomeShown() || !model() || model()->rowCount() > 0) return;
@@ -404,6 +408,10 @@ void UiMessageView::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) {
         newBar_->retranslate();
         presentBar_->retranslate();
+
+        // A card's buttons and a reflex's lines are as wide as their words are in the language.
+        if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->retranslate();
+        scheduleDelayedItemsLayout();
         viewport()->update();
     }
 }

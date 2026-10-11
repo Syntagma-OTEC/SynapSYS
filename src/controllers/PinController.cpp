@@ -83,7 +83,8 @@ void PinController::connectSignals() {
 
     connect(messageController_, &MessageController::pinChanged, this,
             [this](const QString& channelId, const QString& messageId, bool pinned, quint64 by, const QDateTime& at) {
-        if (channelId != openChannel()) return;
+        // Empty while a conversation is open: its rows are not the server's to mark.
+        if (channelId.isEmpty() || channelId != openChannel()) return;
 
         uiController_->getMessageModel()->setPinned(messageId, pinned ? at.toLocalTime() : QDateTime(), by);
 
@@ -109,7 +110,7 @@ void PinController::connectSignals() {
 
     connect(messageController_, &MessageController::pinsReceived, this,
             [this](const QString& channelId, const QList<Message>& messages, bool more, int total, bool first) {
-        if (!panel_ || !panel_->isVisible() || channelId != listing_ || channelId != openChannel()) return;
+        if (!panel_ || !panel_->isVisible() || channelId.isEmpty() || channelId != listing_ || channelId != openChannel()) return;
 
         // While words are typed, the list is what the search found.
         if (!panel_->searchText().isEmpty()) return;

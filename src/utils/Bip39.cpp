@@ -314,11 +314,12 @@ namespace synapsys::crypto {
         const QStringList words = normalizedMnemonic(typed);
         if (words.size() != 10) return false;
 
+        // Compared in place: a std::string copy of each word would stay in
+        // freed memory, and the words are the account's recovery secret.
         for (const QString& word : words) {
-            std::string w = word.toStdString();
             bool found = false;
             for (const char* entry : BIP39_WORDLIST) {
-                if (w == entry) { found = true; break; }
+                if (word == QLatin1String(entry)) { found = true; break; }
             }
             if (!found) return false;
         }

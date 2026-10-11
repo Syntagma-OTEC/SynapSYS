@@ -116,7 +116,7 @@ target_link_libraries(tst_linkpreview PRIVATE Qt6::Network)
 synapsys_add_test(tst_wallpaper ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.cpp ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.h
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
-target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui)
+target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui Qt6::Concurrent)
 set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.h
@@ -218,7 +218,8 @@ set_tests_properties(tst_channelpermissions PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # The members list kept to who can see the open channel, groups and counts with it.
 synapsys_add_test(tst_channelviewers
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.h
-        ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.h)
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h)
 target_link_libraries(tst_channelviewers PRIVATE Qt6::Gui)
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
@@ -289,6 +290,27 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
         target_link_libraries(tst_clientflows PRIVATE "-framework ApplicationServices")
     endif()
     set_tests_properties(tst_clientflows PROPERTIES TIMEOUT 300)
+
+    # The message list as the application draws it: what its delegate keeps
+    # between layouts, and what lays a row out again. Offscreen, no server.
+    synapsys_add_test(tst_messagelist ${SYNAPSYS_CLIENT_SOURCES} ${SYNAPSYS_CLIENT_HEADERS}
+            ${SYNAPSYS_CLIENT_FORMS} ${CMAKE_SOURCE_DIR}/resources.qrc)
+    target_include_directories(tst_messagelist PRIVATE
+            ${CMAKE_SOURCE_DIR}/src/ui/components
+            ${CMAKE_BINARY_DIR})
+    target_compile_definitions(tst_messagelist PRIVATE SYNAPSYS_VERSION="${PROJECT_VERSION}"
+            SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_link_libraries(tst_messagelist PRIVATE
+            Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex)
+    if(TARGET Qt6::DBus)
+        target_link_libraries(tst_messagelist PRIVATE Qt6::DBus)
+        target_compile_definitions(tst_messagelist PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
+    endif()
+    if(APPLE)
+        target_link_libraries(tst_messagelist PRIVATE "-framework ApplicationServices")
+    endif()
+    set_tests_properties(tst_messagelist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 else()
     message(STATUS "Qt6 Network/Sql not found - skipping the protocol integration test")
 endif()

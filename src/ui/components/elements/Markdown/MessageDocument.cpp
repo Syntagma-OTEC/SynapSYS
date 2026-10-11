@@ -1152,6 +1152,11 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     renderInlineMath(built.doc.get(), style);
 
     styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel, roles);
+
+    // Before anything records positions: a custom emoji's placeholder is
+    // longer than the one character it becomes, and a spoiler recorded
+    // before would cover the wrong text, leaving the secret in the open.
+    styleCustomEmoji(built.doc.get(), style, onlyEmoji);
     built.spoilers = extractSpoilers(built.doc.get());
 
     built.codeBlocks = codeRuns(built.doc.get());
@@ -1159,7 +1164,6 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     highlightCode(built.doc.get(), built.codeBlocks, style);
 
     enlargeEmoji(built.doc.get(), style, onlyEmoji);
-    styleCustomEmoji(built.doc.get(), style, onlyEmoji);
 
     built.inlineCode = inlineCodeRanges(built.doc.get());
     built.mentions = mentionRanges(built.doc.get());

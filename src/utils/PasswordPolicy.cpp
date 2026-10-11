@@ -55,7 +55,7 @@ namespace {
                 "butterfly", "beautiful", "pretty", "cool", "awesome",
 
                 // This app, and the words a server of it is made of.
-                "synapsys", "synapse", "nerv", "server", "chat", "message", "account", "member", "moderator",
+                "synapsys", "synapse", "syntagma", "server", "chat", "message", "account", "member", "moderator",
                 "owner", "invite",
             };
             return QSet<QString>(list.cbegin(), list.cend());

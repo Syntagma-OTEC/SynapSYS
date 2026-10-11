@@ -933,6 +933,8 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
     // the server reads a template: "{{" and "}}" are braces, and a link is a whole value, never one made of pieces.
     static const QRegularExpression link(QStringLiteral("\\Achannel:([A-Za-z0-9]{1,24})\\z"));
     const auto words = [&](const QString& text) {
+        // Past the last '}' no '{' closes: not searched for again, so a long text of '{' alone stays one pass.
+        const qsizetype lastClose = text.lastIndexOf(QLatin1Char('}'));
         QString out;
         for (int i = 0; i < text.size(); ++i) {
             const QChar c = text.at(i);
@@ -942,7 +944,7 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
                 ++i;
                 continue;
             }
-            const int close = c == QLatin1Char('{') ? text.indexOf(QLatin1Char('}'), i + 1) : -1;
+            const int close = c == QLatin1Char('{') && i < lastClose ? int(text.indexOf(QLatin1Char('}'), i + 1)) : -1;
             if (close < 0) {
                 out += c;
                 continue;

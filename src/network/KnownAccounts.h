@@ -41,10 +41,34 @@ namespace synapsys::network {
          * @param username The account name the server sent.
          * @param accountId The account id the server sent.
          * @return Changed if either the user id or the name was seen with
-         *         another account id.
+         *         another account id, or the account id with another user
+         *         id or name.
          */
         static Verdict check(const QString& serverTag, const QString& userId,
                              const QString& username, const QString& accountId);
+
+        /**
+         * @brief Whether two account names are one, as the server compares them.
+         * @param a One name.
+         * @param b The other.
+         * @return true if they are the same without regard to case.
+         */
+        static bool sameName(const QString& a, const QString& b);
+
+        /**
+         * @brief Whether an account id is remembered for another user or name.
+         *
+         * A new account the server names with an id this device keeps a
+         * vault for is not new: going on would set that vault aside.
+         *
+         * @param serverTag LocalVault::serverTag() of the server's identity key.
+         * @param userId The new account's user id.
+         * @param username The new account's name.
+         * @param accountId The account id the server sent.
+         * @return true if the id is remembered under another user id or name.
+         */
+        static bool heldByAnother(const QString& serverTag, const QString& userId,
+                                  const QString& username, const QString& accountId);
 
         /**
          * @brief Remembers a login's account id.

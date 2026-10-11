@@ -1,4 +1,5 @@
 #include "ReflexPages.h"
+#include "ValueEntryDelegate.h"
 
 #include "src/controllers/ReflexController.h"
 #include "src/theme/ThemeColors.h"
@@ -19,8 +20,13 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
+#include <QHeaderView>
+#include <QKeyEvent>
 #include <QScrollArea>
+#include <QSortFilterProxyModel>
+#include <QStandardItemModel>
 #include <QStyle>
+#include <QTableView>
 #include <QVBoxLayout>
 
 namespace synapsys::ui::reflexes {
@@ -161,15 +167,32 @@ namespace synapsys::ui::reflexes {
             const quint64 who = run.value("actor").toString().toULongLong() ? run.value("actor").toString().toULongLong()
                                                                            : run.value("member").toString().toULongLong();
             // A schedule's run, a join wave's, a calendar event's are nobody's doing.
+            // Only a trigger this client knows names a text: an unknown key
+            // would come back as the server's own words.
+            static const QStringList kTriggers = {
+                QStringLiteral("member_join"), QStringLiteral("member_leave"), QStringLiteral("role_given"),
+                QStringLiteral("role_taken"), QStringLiteral("command"), QStringLiteral("message_action"),
+                QStringLiteral("member_action"), QStringLiteral("schedule"), QStringLiteral("message"),
+                QStringLiteral("reaction"), QStringLiteral("button"), QStringLiteral("flood"),
+                QStringLiteral("mentions"), QStringLiteral("new_links"), QStringLiteral("join_wave"),
+                QStringLiteral("event_soon"),
+            };
             const QString trigger = run.value("trigger").toString();
-            QString what = text(QStringLiteral("who.%1").arg(trigger).toLatin1().constData());
-            if (trigger != QLatin1String("schedule") && trigger != QLatin1String("join_wave") && trigger != QLatin1String("event_soon"))
+            const bool knownTrigger = kTriggers.contains(trigger);
+            QString what = knownTrigger ? text(QStringLiteral("who.%1").arg(trigger).toLatin1().constData()) : text("who.unknown");
+            if (knownTrigger && trigger != QLatin1String("schedule") && trigger != QLatin1String("join_wave")
+                && trigger != QLatin1String("event_soon"))
                 what = what.arg(names_.member ? names_.member(who) : QString());
             if (reflexName_) what = reflexName_(run.value("reflex").toString()) + QStringLiteral(" · ") + what;
             h->addWidget(plain(what, "reflexWord", head), 1);
 
             const QString place = stepPlace(run.value("step").toArray());
-            QString stateText = text(QStringLiteral("state.%1").arg(state).toLatin1().constData());
+            static const QStringList kStates = {
+                QStringLiteral("done"), QStringLiteral("waiting"), QStringLiteral("failed"),
+                QStringLiteral("skipped"), QStringLiteral("stopped"),
+            };
+            QString stateText = kStates.contains(state) ? text(QStringLiteral("state.%1").arg(state).toLatin1().constData())
+                                                        : text("state.unknown");
             if (state == QLatin1String("waiting") || state == QLatin1String("failed")) stateText = stateText.arg(place);
             if (state == QLatin1String("skipped"))
                 stateText = stateText.arg(runReasonText(run.value("reason").toString(), run.value("args").toObject(), names_));
@@ -313,11 +336,12 @@ namespace synapsys::ui::reflexes {
         history_->setNames(names);
         title_->setText(text("label.testTitle").arg(name.isEmpty() ? text("label.unnamedReflex") : name));
 
-        // Who it pretends set it off: the tester first, then everyone.
+        // Who it pretends set it off: the tester first, then everyone. The
+        // roster is listed and sorted once here, for every picker below.
         const QString kind = definition.value("trigger").toObject().value("kind").toString();
+        const QVector<QPair<QString, QString>> everyone = members ? members() : QVector<QPair<QString, QString>>();
         member_->clear();
-        if (members)
-            for (const auto& [shown, userId] : members()) member_->addItem(shown, userId);
+        for (const auto& [shown, userId] : everyone) member_->addItem(shown, userId);
         member_->setVisible(hasMember(kind));
         happened_->setText(text(QStringLiteral("pretend.%1").arg(kind).toLatin1().constData()));
 
@@ -334,8 +358,7 @@ namespace synapsys::ui::reflexes {
                 auto* c = new QComboBox(optionsBox_);
                 c->setObjectName(QStringLiteral("reflexPicker"));
                 c->addItem(text("placeholder.leaveOut"), QString());
-                if (members)
-                    for (const auto& [shown, userId] : members()) c->addItem(shown, userId);
+                for (const auto& [shown, userId] : everyone) c->addItem(shown, userId);
                 field = c;
             } else {
                 auto* e = new QLineEdit(optionsBox_);
@@ -739,6 +762,63 @@ namespace synapsys::ui::reflexes {
         rows_->setAlignment(Qt::AlignTop);
         scroll->setWidget(rowsBox);
         right->addWidget(scroll, 1);
+        rowsScroll_ = scroll;
+
+        // Members (or the server) with a value: a view over a model, filtered
+        // by the search, the highest first as they came in.
+        entryModel_ = new QStandardItemModel(this);
+        found_ = new QSortFilterProxyModel(this);
+        found_->setSourceModel(entryModel_);
+        found_->setFilterKeyColumn(0);
+        found_->setFilterRole(ValueEntryDelegate::NameRole);
+        found_->setFilterCaseSensitivity(Qt::CaseInsensitive);
+
+        // The headings as the old rows had them, laid out as the delegate lays out a row.
+        tableHead_ = new QFrame(table);
+        tableHead_->setObjectName(QStringLiteral("reflexTableHead"));
+        auto* hh = new QHBoxLayout(tableHead_);
+        hh->setContentsMargins(ValueEntryDelegate::kPadding, 6, ValueEntryDelegate::kPadding, 6);
+        hh->setSpacing(ValueEntryDelegate::kGap);
+        firstHeading_ = plain(QString(), "reflexColumnHead", tableHead_);
+        hh->addWidget(firstHeading_, 1);
+        QLabel* valueHeading = plain(text("label.columnValue"), "reflexColumnHead", tableHead_);
+        valueHeading->setFixedWidth(ValueEntryDelegate::kValueWidth);
+        hh->addWidget(valueHeading);
+        QLabel* changedHeading = plain(text("label.columnChanged"), "reflexColumnHead", tableHead_);
+        changedHeading->setFixedWidth(ValueEntryDelegate::kChangedWidth);
+        hh->addWidget(changedHeading);
+        hh->addSpacing(ValueEntryDelegate::kGap + ValueEntryDelegate::kActionsWidth);   // no layout spacing beside a spacer: the gap is its own
+        tableHead_->hide();
+        right->addWidget(tableHead_);
+
+        // One column the delegate paints whole: who, how much, when, and the buttons.
+        table_ = new QTableView(table);
+        table_->setObjectName(QStringLiteral("reflexValueTable"));
+        table_->setStyleSheet(QStringLiteral("QTableView#reflexValueTable { background: transparent; border: none; }"));
+        table_->setModel(found_);
+        table_->horizontalHeader()->hide();
+        table_->horizontalHeader()->setStretchLastSection(true);
+        table_->verticalHeader()->hide();
+        table_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+        table_->verticalHeader()->setDefaultSectionSize(ValueEntryDelegate::kRowHeight);
+        table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+        table_->setSelectionMode(QAbstractItemView::SingleSelection);
+        table_->setShowGrid(false);
+        table_->setWordWrap(false);
+        table_->setFrameShape(QFrame::NoFrame);
+        table_->setMouseTracking(true);
+        table_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        entryDelegate_ = new ValueEntryDelegate([this](const QModelIndex& row) { changeEntry(row); },
+                                                [this](const QModelIndex& row) { resetEntry(row); }, table_);
+        table_->setItemDelegate(entryDelegate_);
+        table_->installEventFilter(this);
+        table_->viewport()->installEventFilter(this);
+        table_->hide();
+        right->addWidget(table_, 1);
+
+        connect(table_, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex& row) { changeEntry(row); });
+
         error_ = plain(QString(), "reflexError", table, true);
         right->addWidget(error_);
 
@@ -754,7 +834,10 @@ namespace synapsys::ui::reflexes {
         body->addWidget(table, 1);
         v->addLayout(body, 1);
 
-        connect(search_, &QLineEdit::textChanged, this, [this] { showEntries(picked_, entries_); });
+        // Filters the rows there are; nothing is built again for a keystroke.
+        connect(search_, &QLineEdit::textChanged, this, [this](const QString& typed) {
+            found_->setFilterFixedString(typed.trimmed());
+        });
         connect(delete_, &QPushButton::clicked, this, [this] {
             if (picked_.isEmpty() || !controller_) return;
             askToConfirm(this, text("messageBox.deleteValue.title"), text("messageBox.deleteValue.body"),
@@ -841,6 +924,9 @@ namespace synapsys::ui::reflexes {
             valueTitle_->setText(text("label.noValues"));
             valueLine_->clear();
             clear(rows_);
+            table_->hide();
+            tableHead_->hide();
+            rowsScroll_->show();
             delete_->hide();
         } else if (controller_) {
             controller_->requestValueEntries(picked_);
@@ -852,6 +938,9 @@ namespace synapsys::ui::reflexes {
         entries_ = entries;
         clear(rows_);
         delete_->show();
+        table_->hide();
+        tableHead_->hide();
+        rowsScroll_->show();
 
         QJsonObject value;
         for (const QJsonValue& v : values_)
@@ -888,66 +977,92 @@ namespace synapsys::ui::reflexes {
         }
 
         // Members (or the server) with a value: the highest first; the search finds one by name.
-        auto* head = new QFrame(this);
-        head->setObjectName(QStringLiteral("reflexTableHead"));
-        auto* hh = new QHBoxLayout(head);
-        hh->setContentsMargins(10, 6, 10, 6);
-        hh->addWidget(plain(text(member ? "label.columnMember" : "label.columnServer"), "reflexColumnHead", head), 2);
-        hh->addWidget(plain(text("label.columnValue"), "reflexColumnHead", head), 1);
-        hh->addWidget(plain(text("label.columnChanged"), "reflexColumnHead", head), 2);
-        hh->addSpacing(150);
-        rows_->addWidget(head);
-
-        QJsonArray sorted = entries;
         std::vector<QJsonObject> list;
-        for (const QJsonValue& e : sorted) list.push_back(e.toObject());
+        for (const QJsonValue& e : entries) list.push_back(e.toObject());
         std::sort(list.begin(), list.end(), [](const QJsonObject& a, const QJsonObject& b) {
             return a.value("number").toDouble() != b.value("number").toDouble()
                        ? a.value("number").toDouble() > b.value("number").toDouble()
                        : a.value("lines").toArray().size() > b.value("lines").toArray().size();
         });
 
-        const QString wanted = search_->text().trimmed();
+        if (list.empty()) {
+            table_->hide();
+            tableHead_->hide();
+            rowsScroll_->show();
+            rows_->addWidget(plain(text(member ? "label.noEntries" : "label.serverAtStart"), "reflexEmpty", this, true));
+            return;
+        }
+
+        // A model filled away from the view, then handed to it whole: one
+        // reset, rather than a signal per row.
+        auto* model = new QStandardItemModel(0, 1, this);
         for (const QJsonObject& e : list) {
             const QString user = e.value("user").toString();
             const QString name = member ? (names_.member ? names_.member(user.toULongLong()) : user) : text("value.server");
-            if (!wanted.isEmpty() && !name.contains(wanted, Qt::CaseInsensitive)) continue;
-
-            auto* row = new QFrame(this);
-            row->setObjectName(QStringLiteral("reflexRow"));
-            auto* h = new QHBoxLayout(row);
-            h->setContentsMargins(10, 6, 10, 6);
-            h->addWidget(plain(name + (e.contains("leftAt") ? QStringLiteral(" ") + text("label.leftMember") : QString()), "reflexRowName", row), 2);
-            h->addWidget(plain(number ? QString::number(static_cast<qint64>(e.value("number").toDouble()))
-                                      : text("label.lineCount").arg(e.value("lines").toArray().size()), "reflexWord", row), 1);
             const quint64 byHand = e.value("byHand").toString().toULongLong();
             const QString by = byHand ? text("label.byHand").arg(names_.member ? names_.member(byHand) : QString()) : text("label.byReflex");
-            h->addWidget(plain(whenText(static_cast<qint64>(e.value("changedMs").toDouble())) + QStringLiteral(" · ") + by, "reflexRowMeta", row), 2);
+            const qint64 was = static_cast<qint64>(e.value("number").toDouble());
 
-            if (number) {
-                auto* change = new QPushButton(text("button.change"), row);
-                change->setObjectName(QStringLiteral("reflexSmallButton"));
-                const qint64 was = static_cast<qint64>(e.value("number").toDouble());
-                connect(change, &QPushButton::clicked, this, [this, id, user, name, was] {
-                    askForText(this, text("dialog.changeValue.title"), text("dialog.changeValue.label").arg(name), QString::number(was),
-                               [this, id, user](const QString& typed) {
-                        bool ok = false;
-                        const qint64 n = typed.trimmed().toLongLong(&ok);
-                        if (ok && controller_) controller_->setValue(id, user, QJsonObject{ {"number", static_cast<double>(n)} });
-                    });
-                });
-                h->addWidget(change);
-            }
-
-            auto* reset = new QPushButton(text("button.reset"), row);
-            reset->setObjectName(QStringLiteral("reflexSmallButton"));
-            connect(reset, &QPushButton::clicked, this, [this, id, user] {
-                if (controller_) controller_->setValue(id, user, QJsonObject{ {"reset", true} });
-            });
-            h->addWidget(reset);
-            rows_->addWidget(row);
+            auto* row = new QStandardItem(name + (e.contains("leftAt") ? QStringLiteral(" ") + text("label.leftMember") : QString()));
+            row->setData(user, ValueEntryDelegate::UserRole);
+            row->setData(name, ValueEntryDelegate::NameRole);
+            row->setData(was, ValueEntryDelegate::NumberRole);
+            row->setData(member, ValueEntryDelegate::MemberRole);
+            row->setData(number ? QString::number(was) : text("label.lineCount").arg(e.value("lines").toArray().size()),
+                         ValueEntryDelegate::ValueTextRole);
+            row->setData(whenText(static_cast<qint64>(e.value("changedMs").toDouble())) + QStringLiteral(" · ") + by,
+                         ValueEntryDelegate::ChangedTextRole);
+            model->appendRow(row);
         }
-        if (list.empty()) rows_->addWidget(plain(text(member ? "label.noEntries" : "label.serverAtStart"), "reflexEmpty", this, true));
+
+        QStandardItemModel* old = entryModel_;
+        entryModel_ = model;
+        found_->setSourceModel(model);
+        found_->setFilterFixedString(search_->text().trimmed());
+        delete old;
+
+        numberShown_ = number;
+        entryDelegate_->setNumbers(number);
+        firstHeading_->setText(text(member ? "label.columnMember" : "label.columnServer"));
+        rowsScroll_->hide();
+        tableHead_->show();
+        table_->show();
+
+        // The server's own number is the one row there is: picked already.
+        if (found_->rowCount() == 1) table_->selectRow(0);
+    }
+
+    void ValuesPage::changeEntry(const QModelIndex& row) {
+        if (!row.isValid() || !numberShown_) return;
+
+        const QString id = picked_;
+        const QString user = row.data(ValueEntryDelegate::UserRole).toString();
+        const QString name = row.data(ValueEntryDelegate::NameRole).toString();
+        const qint64 was = row.data(ValueEntryDelegate::NumberRole).toLongLong();
+        askForText(this, text("dialog.changeValue.title"), text("dialog.changeValue.label").arg(name), QString::number(was),
+                   [this, id, user](const QString& typed) {
+            bool ok = false;
+            const qint64 n = typed.trimmed().toLongLong(&ok);
+            if (ok && controller_) controller_->setValue(id, user, QJsonObject{ {"number", static_cast<double>(n)} });
+        });
+    }
+
+    void ValuesPage::resetEntry(const QModelIndex& row) {
+        if (!row.isValid() || !controller_) return;
+        controller_->setValue(picked_, row.data(ValueEntryDelegate::UserRole).toString(), QJsonObject{ {"reset", true} });
+    }
+
+    bool ValuesPage::eventFilter(QObject* watched, QEvent* event) {
+        if (table_ && watched == table_->viewport() && event->type() == QEvent::Leave) entryDelegate_->clearHover(table_->viewport());
+
+        // The keyboard's way to the buttons, on the row picked.
+        if (table_ && watched == table_ && event->type() == QEvent::KeyPress) {
+            const int key = static_cast<QKeyEvent*>(event)->key();
+            const QModelIndex row = table_->currentIndex();
+            if (row.isValid() && (key == Qt::Key_Return || key == Qt::Key_Enter)) { changeEntry(row); return true; }
+            if (row.isValid() && key == Qt::Key_Delete) { resetEntry(row); return true; }
+        }
+        return QWidget::eventFilter(watched, event);
     }
 
     void ValuesPage::newValue() {

@@ -11288,7 +11288,7 @@ private slots:
         QCOMPARE(reflexIn(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray(), id)
                      .value("enabled").toBool(), true);
 
-        // Left to a role: the owner may use it all the same, a member without the role may not, nor sees it.
+        // Left to a role: the owner and Administrators may use it all the same, a member without the role may not, nor sees it.
         QJsonObject staff = claim;
         staff["name"] = "Staff only";
         staff["persona"] = "Staffers";
@@ -11305,6 +11305,12 @@ private slots:
         m.collect(300); m.forget();
         QCOMPARE(useCommand(m, room, QStringLiteral("staffonly"), {}).value("error").toString(), QStringLiteral("NOT_FOUND"));
         for (const QJsonValue& c : commandsIn(m, room)) QVERIFY(c.toObject().value("name").toString() != QLatin1String("staffonly"));
+        QString why;
+        QVERIFY2(changeRole(mId, QStringLiteral("Administrator"), true, &why), qPrintable(why));
+        used = 1;
+        useCommand(m, room, QStringLiteral("staffonly"), {}, &used);
+        QCOMPARE(used, quint8(0));   // Administrators go past its roles, as the owner does
+        QVERIFY2(changeRole(mId, QStringLiteral("Administrator"), false, &why), qPrintable(why));
 
         // Each part within its limit, the whole past it.
         QJsonArray many;
@@ -11509,6 +11515,14 @@ private slots:
         QTest::qWait(3100);
         QCOMPARE(pressed(m, 1).value("error").toString(), QStringLiteral("DECIDED"));
 
+        // Administrators go past its roles, as the owner does: they reach what a Decider would, decided by now.
+        QCOMPARE(pressed(m, 0).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QString why;
+        QVERIFY2(changeRole(mId, QStringLiteral("Administrator"), true, &why), qPrintable(why));
+        QTest::qWait(3100);
+        QCOMPARE(pressed(m, 0).value("error").toString(), QStringLiteral("DECIDED"));
+        QVERIFY2(changeRole(mId, QStringLiteral("Administrator"), false, &why), qPrintable(why));
+
         // History says so too, to anyone reading it later.
         m.forget();
         m.send(MAGIC_CHANNEL_HISTORY, { {"channelId", room} });
@@ -11519,7 +11533,6 @@ private slots:
         QCOMPARE(kept.value("card").toObject().value("decided").toObject().value("by").toString(), ownerId_);
 
         // And after the server starts again, to someone logging in afresh.
-        QString why;
         QVERIFY2(server_.restart(&why), qPrintable(why));
         QTest::qWait(2000);   // past the sweep of posts whose message is gone, which starts with the server
         ProtocolClient again;
@@ -11531,6 +11544,370 @@ private slots:
         for (const QJsonValue& v : f.payload.value("messages").toArray())
             if (v.toObject().value("id").toString() == postId) kept = v.toObject();
         QCOMPARE(kept.value("card").toObject().value("decided").toObject().value("by").toString(), ownerId_);
+    }
+
+    void channelViewersFollowOneMembersRoleAtOnce() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        // A channel only a role sees, beside one everyone sees.
+        const QString roleId = makeRole(owner, QStringLiteral("Lookers"), 0);
+        QVERIFY(!roleId.isEmpty());
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Looking"}, {"client_id", "temp-lk"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "plaza"}, {"client_id", "temp-lko"}, {"category_id", "temp-lk"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "peek"}, {"client_id", "temp-lkh"}, {"category_id", "temp-lk"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-lkh"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-lkh"}, {"kind", "channel"},
+                         {"roleId", roleId}, {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString category = f.payload.value("mappings").toObject().value("temp-lk").toString();
+        const QString plaza = f.payload.value("mappings").toObject().value("temp-lko").toString();
+        const QString peek = f.payload.value("mappings").toObject().value("temp-lkh").toString();
+        owner.collect(400); owner.forget();
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("looker"), &mName, &mPass, &mId));
+
+        auto ask = [&](const QString& channel, Frame* out) {
+            owner.send(MAGIC_CHANNEL_VIEWERS, { {"channelId", channel} });
+            return owner.await(MAGIC_CHANNEL_VIEWERS_RESPONSE, out) && out->status == 0;
+        };
+        auto sees = [](const Frame& fr, const QString& id) {
+            if (fr.payload.value("all").toBool()) return true;
+            QStringList listed;
+            const bool viewers = fr.payload.contains("viewers");
+            for (const QJsonValue& v : fr.payload.value(viewers ? "viewers" : "hidden").toArray()) listed << v.toString();
+            return viewers == listed.contains(id);
+        };
+
+        // Asked once, so the answers are kept.
+        QVERIFY(ask(peek, &f));
+        QVERIFY2(!sees(f, mId), "a member without the role is said to see the channel");
+        QVERIFY(sees(f, ownerId_));
+        QVERIFY(ask(plaza, &f));
+        QVERIFY(f.payload.value("all").toBool());
+
+        // One member given the role: the kept answer is brought up to date for them at once.
+        QString why;
+        QVERIFY2(changeRole(mId, QStringLiteral("Lookers"), true, &why), qPrintable(why));
+        QVERIFY(ask(peek, &f));
+        QVERIFY2(sees(f, mId), "a member given the role is still said not to see the channel");
+        QVERIFY(sees(f, ownerId_));
+        QVERIFY(ask(plaza, &f));
+        QVERIFY2(f.payload.value("all").toBool(), "a channel everyone sees stopped saying so after a role change");
+
+        // And taken away again.
+        QVERIFY2(changeRole(mId, QStringLiteral("Lookers"), false, &why), qPrintable(why));
+        QVERIFY(ask(peek, &f));
+        QVERIFY2(!sees(f, mId), "a member whose role was taken away is still said to see the channel");
+        QVERIFY(sees(f, ownerId_));
+
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
+        dropRoles(owner, { roleId });
+    }
+
+    void aPickOfAGoneRoleNeverPausesTheReflex() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("gone-menu-room"), &category, &key);
+        const QString kept = makeRole(owner, QStringLiteral("Kept"), 0);
+        const QString goes = makeRole(owner, QStringLiteral("Goes"), 0);
+        QVERIFY(!room.isEmpty() && !kept.isEmpty() && !goes.isEmpty());
+
+        const QJsonObject def{ {"name", "Gone menu"}, {"persona", "Gone menu"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "gonemenu"}, {"description", "Menu"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"text", "Pick"}, {"pings", "none"},
+                {"menu", QJsonObject{ {"multiple", true}, {"roles", QJsonArray{ kept, goes }} }} } }} };
+        const QString id = reflexAsk(owner, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE,
+                                     { {"definition", def}, {"enabled", true}, {"confirmEveryone", true} }).value("id").toString();
+        QVERIFY(!id.isEmpty());
+        owner.forget();
+        quint8 status = 1;
+        useCommand(owner, room, QStringLiteral("gonemenu"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        const QString post = reflexPostIn(owner, room, 5000).value("id").toString();
+        QVERIFY(!post.isEmpty());
+
+        // The role goes after the post was made: picking it is refused, and nothing is paused.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", goes} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f) && f.status == 0);
+        owner.collect(300); owner.forget();
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("gonepicker"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+        QCOMPARE(reflexAsk(m, MAGIC_REFLEX_PICK, MAGIC_REFLEX_PICK_RESPONSE, { {"messageId", post}, {"roles", QJsonArray{ goes }} })
+                     .value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        // The role still there is given as before, and the reflex runs on.
+        QVERIFY(!reflexAsk(m, MAGIC_REFLEX_PICK, MAGIC_REFLEX_PICK_RESPONSE, { {"messageId", post}, {"roles", QJsonArray{ kept }} })
+                     .contains("error"));
+        QVERIFY2(rosterUntil(owner, [&] { return rosterEntryOf(owner, mId).value("roles").toArray().contains(QJsonValue(kept)); }),
+                 "the role still there was never given");
+        const QJsonObject listed = reflexIn(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray(), id);
+        QVERIFY2(!listed.contains("pause") && listed.value("enabled").toBool(), "a member's pick paused the reflex");
+    }
+
+    void idsAreTakenOnlyAsTheServerWritesThem() {
+        REQUIRE_SERVER();
+        if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
+
+        ProtocolClient a, b;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+
+        const QString id = sendAndHear(a, b, QStringLiteral("spelled once"));
+        QVERIFY(!id.isEmpty());
+
+        // Another spelling of a channel is no channel: nothing is answered,
+        // or kept, for "0<id>" or " <id>".
+        b.forget();
+        b.send(MAGIC_CHANNEL_UNREAD_QUERY, { {"channels", QJsonArray{
+            QJsonObject{ {"channelId", QStringLiteral("0") + channelId_}, {"after", QString()} },
+            QJsonObject{ {"channelId", QStringLiteral("00") + channelId_}, {"after", QString()} },
+            QJsonObject{ {"channelId", QStringLiteral(" ") + channelId_}, {"after", QString()} },
+            QJsonObject{ {"channelId", channelId_}, {"after", QString()} },
+        }} });
+        QVERIFY(b.await(MAGIC_CHANNEL_UNREAD_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QJsonArray answered = f.payload.value("channels").toArray();
+        QCOMPARE(answered.size(), 1);
+        QCOMPARE(answered.at(0).toObject().value("channelId").toString(), channelId_);
+
+        // Nor is a message edited, or deleted, by another spelling of its id.
+        a.forget();
+        a.send(MAGIC_MSG_EDIT, { {"messageId", QStringLiteral("0") + id}, {"channelId", channelId_}, {"content", QStringLiteral("respelled")} });
+        QVERIFY(a.await(MAGIC_MSG_EDIT, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+
+        a.send(MAGIC_MSG_DELETE, { {"messageId", QStringLiteral("0") + id}, {"channelId", channelId_} });
+        QVERIFY(a.await(MAGIC_MSG_DELETE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+
+        a.send(MAGIC_MSG_DELETE, { {"messageId", id}, {"channelId", channelId_} });
+        bool gone = false;
+        for (int i = 0; i < 4 && !gone && b.await(MAGIC_MSG_DELETE_BROADCAST, &f); ++i)
+            gone = f.payload.value("messageId").toString() == id;
+        QVERIFY2(gone, "the message as written could not be deleted");
+    }
+
+    void anOwnPostTakesOthersRepliesOnlyWithTheRightToManagePosts() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+        QVERIFY(everyoneAlso(owner, CreateForumPosts));
+        EveryoneBack everyoneBack{ *this, owner };
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Replies kept"}, {"client_id", "temp-rk"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "asks"}, {"client_id", "temp-ra"}, {"category_id", "temp-rk"},
+                                {"channel_type", "forum"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-rk").toString(), asks = ids.value("temp-ra").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, asks);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // A post, and its thread, with someone else's reply in it.
+        auto post = [&](ProtocolClient& c, const QString& title, QString* thread) {
+            c.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("{\"title\":\"%1\",\"body\":\"why\"}").arg(title))},
+                                      {"channelId", asks}, {"kind", "forum"}, {"tags", QJsonArray{}}, {"threadName", title} });
+            Frame heard;
+            if (!b.await(MAGIC_CHAT_MESSAGE, &heard)) return QString();
+            const QJsonObject message = heard.payload.value("message").toObject();
+            *thread = message.value("card").toObject().value("threadId").toString();
+            return message.value("id").toString();
+        };
+
+        QString aThread;
+        const QString aPost = post(a, QStringLiteral("Mine"), &aThread);
+        QVERIFY(!aPost.isEmpty() && !aThread.isEmpty());
+        b.collect(300); b.forget();
+        b.send(MAGIC_CHAT_SEND, { {"content", seal("an answer of mine")}, {"channelId", aThread} });
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // Its author alone may not take the answer with it.
+        a.send(MAGIC_MSG_DELETE, { {"messageId", aPost}, {"channelId", asks} });
+        QVERIFY(a.await(MAGIC_MSG_DELETE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(aThread)), 1);
+
+        // Whoever manages the forum's posts may, deleting their own: and it is on the record.
+        QString ownerThread;
+        const QString ownerPost = post(owner, QStringLiteral("Theirs"), &ownerThread);
+        QVERIFY(!ownerPost.isEmpty() && !ownerThread.isEmpty());
+        b.collect(300); b.forget();
+        b.send(MAGIC_CHAT_SEND, { {"content", seal("another answer")}, {"channelId", ownerThread} });
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", ownerPost}, {"channelId", asks} });
+        bool threadGone = false;
+        for (int i = 0; i < 6 && !threadGone && b.await(MAGIC_THREAD_UPDATE, &f); ++i)
+            threadGone = f.payload.value("op").toString() == QLatin1String("deleted") && f.payload.value("threadId").toString() == ownerThread;
+        QVERIFY2(threadGone, "a moderator's own post kept its thread");
+
+        owner.collect(300); owner.forget();
+        QVERIFY(auditPage(owner, { {"action", "thread.delete"} }, &f));
+        QVERIFY2(!aboutTarget(f, asks).isEmpty(), "others' replies went with no record of it");
+    }
+
+    void movingMessagesNeedsSightOfBothChannels() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(400); owner.forget();
+
+        // A private channel, the usual way: @everyone may not view it. Beside it, a public one.
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Moves"}, {"client_id", "temp-mv"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "hidden"}, {"client_id", "temp-mh"}, {"category_id", "temp-mv"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "open"}, {"client_id", "temp-mo"}, {"category_id", "temp-mv"} });
+        ops.append(QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-mh"}, {"kind", "channel"},
+                                {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-mv").toString(), hidden = ids.value("temp-mh").toString(),
+                      open = ids.value("temp-mo").toString();
+
+        // Manage Messages server-wide, which the private channel's overwrite leaves alone.
+        const QString movers = makeRole(owner, QStringLiteral("Movers"), ManageMessages);
+        QVERIFY(!movers.isEmpty());
+        QString why;
+        QVERIFY2(changeRole(idB_, QStringLiteral("Movers"), true, &why), qPrintable(why));
+
+        struct Cleanup {
+            TestProtocol& test; ProtocolClient& owner; QString category, role;
+            ~Cleanup() {
+                test.changeRole(test.idB_, QStringLiteral("Movers"), false);
+                test.dropRoles(owner, { role });
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ *this, owner, category, movers };
+
+        owner.collect(400); owner.forget();
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("for the few")}, {"channelId", hidden} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString secret = f.payload.value("message").toObject().value("id").toString();
+        QVERIFY(!secret.isEmpty());
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("for everyone")}, {"channelId", open} });
+        QVERIFY(owner.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString known = f.payload.value("message").toObject().value("id").toString();
+        QVERIFY(!known.isEmpty());
+
+        QVERIFY(login(b, userB_, passB_, &f));
+        b.collect(400); b.forget();
+
+        // Out of the channel they cannot see, into one they read: as if it were not there.
+        b.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", open}, {"items", QJsonArray{
+            QJsonObject{ {"messageId", secret}, {"content", QStringLiteral("x")} } }} });
+        QVERIFY(b.await(MAGIC_MSG_BULK_MOVE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(hidden)), 1);
+
+        // Nor the other way.
+        b.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", hidden}, {"items", QJsonArray{
+            QJsonObject{ {"messageId", known}, {"content", QStringLiteral("x")} } }} });
+        QVERIFY(b.await(MAGIC_MSG_BULK_MOVE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(open)), 1);
+    }
+
+    void aGivenUpUsernameIsHeldForItsHolderAlone() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        QString name, pass, id, otherName, otherPass, otherId;
+        QVERIFY(registerThrowaway(QStringLiteral("held"), &name, &pass, &id));
+        QVERIFY(registerThrowaway(QStringLiteral("taker"), &otherName, &otherPass, &otherId));
+
+        ProtocolClient x, y;
+        QVERIFY(loginAs(x, name, pass));
+        QVERIFY(loginAs(y, otherName, otherPass));
+
+        auto rename = [](ProtocolClient& c, const QString& to) {
+            c.forget();
+            c.send(MAGIC_UPDATE, { {"username", to} });
+            Frame answer;
+            if (!c.await(MAGIC_UPDATE_RESPONSE, &answer)) return QStringLiteral("no answer");
+            return answer.status == 0 ? QString() : answer.payload.value("error").toString();
+        };
+
+        // Given up by a rename: nobody else takes it, nor anything that passes for it.
+        QCOMPARE(rename(x, name + QStringLiteral("_new")), QString());
+        QCOMPARE(rename(y, name), QStringLiteral("USER_EXISTS"));
+        QString lookAlike = name;
+        lookAlike.replace(QLatin1Char('l'), QLatin1Char('1'));
+        QVERIFY(lookAlike != name);
+        QCOMPARE(rename(y, lookAlike), QStringLiteral("USER_EXISTS"));
+
+        // Its holder takes it back.
+        QCOMPARE(rename(x, name), QString());
+
+        // Given up with the account: held still, for everyone.
+        x.send(MAGIC_ACCOUNT_DELETE, { {"current", pass} });
+        Frame f;
+        QVERIFY(x.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(rename(y, name), QStringLiteral("USER_EXISTS"));
+
+        y.send(MAGIC_ACCOUNT_DELETE, { {"current", otherPass} });
+        QVERIFY(y.await(MAGIC_ACCOUNT_DELETE_RESPONSE, &f));
     }
 
     void protectionCountsAndModerationEnds() {

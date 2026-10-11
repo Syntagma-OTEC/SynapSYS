@@ -11,6 +11,8 @@
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 
 #include <QComboBox>
+#include <QPointer>
+#include <QStandardItemModel>
 #include <QHBoxLayout>
 #include <QIntValidator>
 #include <QLabel>
@@ -142,9 +144,19 @@ namespace synapsys::ui::reflexes {
 
     void fillChannels(QComboBox* combo, const QVector<QPair<QString, quint64>>& channels, quint64 chosen) {
         const QSignalBlocker hold(combo);
-        combo->clear();
-        combo->addItem(text("placeholder.chooseChannel"), QString());
-        for (const auto& [name, id] : channels) combo->addItem(QLatin1Char('#') + name, QString::number(id));
+
+        // Filled before the combo sees it, then handed over whole: a server's
+        // hundreds of channels, once per step, were a signal and a relayout each.
+        auto* model = new QStandardItemModel(combo);
+        auto* none = new QStandardItem(text("placeholder.chooseChannel"));
+        none->setData(QString(), Qt::UserRole);
+        model->appendRow(none);
+        for (const auto& [name, id] : channels) {
+            auto* item = new QStandardItem(QLatin1Char('#') + name);
+            item->setData(QString::number(id), Qt::UserRole);
+            model->appendRow(item);
+        }
+        combo->setModel(model); // the one it had was its own, and goes with this
         choose(combo, chosen ? QString::number(chosen) : QString());
     }
 
@@ -189,17 +201,29 @@ namespace synapsys::ui::reflexes {
         setObjectName(QStringLiteral("reflexPills"));
         auto* flow = new FlowLayout(this, 6);
         flow->setContentsMargins(0, 0, 0, 0);
-        rebuild();
+        scheduleRebuild();
     }
 
     void IdPills::setIds(const QVector<quint64>& ids) {
+        if (ids == ids_) return;
         ids_ = ids;
-        rebuild();
+        scheduleRebuild();
     }
 
     void IdPills::setEmptyText(const QString& text) {
+        if (text == emptyText_) return;
         emptyText_ = text;
-        rebuild();
+        scheduleRebuild();
+    }
+
+    void IdPills::scheduleRebuild() {
+        // A new editor sets ids, roles and its empty text one after another:
+        // the pills are built once, when it is done.
+        if (rebuildQueued_) return;
+        rebuildQueued_ = true;
+        QMetaObject::invokeMethod(this, [this] {
+            if (rebuildQueued_) rebuild();
+        }, Qt::QueuedConnection);
     }
 
     void IdPills::pickRolesFrom(std::function<QVector<synapsys::model::RoleDef>()> everyRole) {
@@ -213,10 +237,11 @@ namespace synapsys::ui::reflexes {
                 emit changed();
             });
         }
-        rebuild();
+        scheduleRebuild();
     }
 
     void IdPills::rebuild() {
+        rebuildQueued_ = false;
         QLayout* flow = layout();
         while (QLayoutItem* item = flow->takeAt(0)) {
             if (QWidget* w = item->widget()) {
@@ -537,10 +562,16 @@ namespace synapsys::ui::reflexes {
         if (!counter_) return;
         int longest = 0;
         for (ReflexValueEdit* e : edits_) longest = std::max(longest, e->templateLength());
-        counter_->setText(random ? text("label.counterChoices").arg(edits_.size()).arg(longest).arg(kMaxTextLength)
-                                 : text("label.counter").arg(longest).arg(kMaxTextLength));
-        counter_->setProperty("over", longest > kMaxTextLength);
-        repolish(counter_);
+        const QString counted = random ? text("label.counterChoices").arg(edits_.size()).arg(longest).arg(kMaxTextLength)
+                                       : text("label.counter").arg(longest).arg(kMaxTextLength);
+        if (counter_->text() != counted) counter_->setText(counted);
+
+        // Restyled only when it crosses the limit, not on every key.
+        const bool over = longest > kMaxTextLength;
+        if (counter_->property("over").toBool() != over) {
+            counter_->setProperty("over", over);
+            repolish(counter_);
+        }
     }
 
     void WordsBox::write(QJsonObject& step) const {
@@ -1273,33 +1304,36 @@ namespace synapsys::ui::reflexes {
         const int to = from + by;
         if (from < 0 || to < 0 || to >= cards_.size()) return;
 
-        // Built again from what is shown, so every widget is where its step is.
-        QJsonArray all = steps();
-        const QJsonValue moved = all.at(from);
-        all.removeAt(from);
-        all.insert(to, moved);
-        setSteps(all);
+        // The card itself moves, with everything typed into it; nothing is built again.
+        layout_->removeWidget(card);
+        layout_->insertWidget(to, card);
+        cards_.move(from, to);
+        renumber();
         if (ctx_->changed) ctx_->changed();
     }
 
     void StepList::duplicateCard(StepCard* card) {
         const int at = static_cast<int>(cards_.indexOf(card));
         if (at < 0 || (ctx_->stepCount && ctx_->stepCount() + card->count() > kMaxSteps)) return;
-        QJsonArray all = steps();
-        all.insert(at + 1, all.at(at));
-        setSteps(all);
+
+        // One card more, made from the step as shown, under the one copied.
+        auto* copy = new StepCard(ctx_, card->step(), depth_, this);
+        layout_->insertWidget(at + 1, copy);
+        cards_.insert(at + 1, copy);
+        renumber();
         if (ctx_->changed) ctx_->changed();
     }
 
     void StepList::removeCard(StepCard* card) {
-        const int at = static_cast<int>(cards_.indexOf(card));
-        if (at < 0) return;
-        QJsonArray all = steps();
-        all.removeAt(at);
+        if (!cards_.contains(card)) return;
 
-        // Last thing done: the card asking is among those going.
-        QMetaObject::invokeMethod(this, [this, all] {
-            setSteps(all);
+        // Last thing done: the card asking is the one going.
+        QMetaObject::invokeMethod(this, [this, gone = QPointer<StepCard>(card)] {
+            if (!gone || !cards_.removeOne(gone.data())) return;
+            layout_->removeWidget(gone);
+            gone->hide();
+            gone->deleteLater();
+            renumber();
             if (ctx_->changed) ctx_->changed();
         }, Qt::QueuedConnection);
     }

@@ -290,6 +290,13 @@ private slots:
         QCOMPARE(asked.last().at(0).toJsonObject()["group"].toString(), QString("roles"));
     }
 
+    void aRenamedMemberIsRenamedInTheActorList() {
+        auto* actor = section_->findChild<QComboBox*>("auditActor");
+        members_->item(1)->setText("anna");
+        QTRY_COMPARE(actor->itemText(2), QString("anna"));
+        QCOMPARE(actor->itemData(2).toString(), QString("100"));
+    }
+
     void anOldAnswerIsDropped() {
         const QString first = shownAndAsked()["ref"].toString();
         QSignalSpy asked(section_, &AuditLogSection::requestAuditLog);

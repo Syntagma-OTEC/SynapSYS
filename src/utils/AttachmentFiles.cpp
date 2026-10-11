@@ -6,6 +6,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -23,29 +24,35 @@
 #include <windows.h>
 #endif
 
+#ifdef Q_OS_MACOS
+#include <sys/xattr.h>
+#endif
+
 namespace synapsys::utils {
 
-namespace {
-    /**
-     * @brief Marks a saved file as come from the internet, as a browser marks a download.
-     *
-     * Windows then asks before running it and opens a document from it in
-     * protected view. Nothing to do elsewhere, and nothing lost if it fails.
-     */
-    void markFromInternet(const QString& path) {
-#ifdef Q_OS_WIN
-        const std::wstring stream = QDir::toNativeSeparators(path + QStringLiteral(":Zone.Identifier")).toStdWString();
-        HANDLE h = CreateFileW(stream.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (h == INVALID_HANDLE_VALUE) return;
+void AttachmentFiles::markFromInternet(const QString& path) {
+#if defined(Q_OS_WIN)
+    const std::wstring stream = QDir::toNativeSeparators(path + QStringLiteral(":Zone.Identifier")).toStdWString();
+    HANDLE h = CreateFileW(stream.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
 
-        static const char zone[] = "[ZoneTransfer]\r\nZoneId=3\r\n";
-        DWORD written = 0;
-        WriteFile(h, zone, DWORD(sizeof(zone) - 1), &written, nullptr);
-        CloseHandle(h);
+    static const char zone[] = "[ZoneTransfer]\r\nZoneId=3\r\n";
+    DWORD written = 0;
+    WriteFile(h, zone, DWORD(sizeof(zone) - 1), &written, nullptr);
+    CloseHandle(h);
+#elif defined(Q_OS_MACOS)
+    // The quarantine flag a browser sets: Gatekeeper asks before anything in
+    // it runs. "0081" is "downloaded, not yet approved".
+    const QByteArray value = QStringLiteral("0081;%1;SynapSYS;")
+        .arg(QDateTime::currentSecsSinceEpoch(), 8, 16, QLatin1Char('0')).toLatin1();
+    const QByteArray file = QFile::encodeName(path);
+    setxattr(file.constData(), "com.apple.quarantine", value.constData(), static_cast<size_t>(value.size()), 0, 0);
 #else
-        Q_UNUSED(path)
+    Q_UNUSED(path)
 #endif
-    }
+}
+
+namespace {
 
     /** @brief Disk budget for channel files; DM files are not counted, they are not a cache. */
     constexpr qint64 kCacheBytes = 1024ll * 1024 * 1024;
@@ -120,7 +127,28 @@ void AttachmentFiles::setTransfer(network::AttachmentTransfer* transfer) {
 }
 
 void AttachmentFiles::setDmAccount(const QString& accountId) {
+    if (accountId != dmAccount_) dmDiskBytes_ = -1;
     dmAccount_ = accountId;
+}
+
+bool AttachmentFiles::mayCollectDm(qint64 bytes) {
+    if (dmAccount_.isEmpty() || bytes < 0 || bytes > kAutoCollectMaxBytes) return false;
+
+    // Counted from the folder, then kept up as files are asked for; counted
+    // afresh after a fetch failed or files went (recountDm()), so what never
+    // arrived does not use the budget up.
+    if (dmDiskBytes_ < 0) {
+        dmDiskBytes_ = 0;
+        QDirIterator it(root() + QStringLiteral("dm/") + dmAccount_, QDir::Files);
+        while (it.hasNext()) {
+            it.next();
+            dmDiskBytes_ += it.fileInfo().size();
+        }
+    }
+
+    if (dmDiskBytes_ + bytes > kAutoCollectBudget) return false;
+    dmDiskBytes_ += bytes;
+    return true;
 }
 
 QString AttachmentFiles::outgoingPath() {
@@ -217,8 +245,11 @@ void AttachmentFiles::fetch(const File& f, bool dm) {
     }
 
     // One download per id, whichever tokens wait for it; a few keys at most.
+    // An id being fetched as a picture (one message naming it both ways) is
+    // not this card's to wait for: that answer goes to the picture.
     const bool underway = waiting_.contains(f.id);
-    if (!transfer_ || path.isEmpty() || waiting_.count(f.id) >= kMaxWaitingPerId) {
+    const bool clash = !underway && transfer_ && transfer_->isFetching(f.id);
+    if (!transfer_ || path.isEmpty() || clash || waiting_.count(f.id) >= kMaxWaitingPerId) {
         st.state = State::Failed;
         // For want of a connection it may come right; past the keys tried, it will not.
         failed_.insert(slot, transfer_ && !path.isEmpty());
@@ -240,10 +271,24 @@ void AttachmentFiles::collect(const File& f, bool persist) {
     if (f.id.isEmpty() || foreignKey(f)) return;
     dmIds_.insert(f.id);
     if (!persist) ephemeralIds_.insert(f.id);
+
+    // Unasked only within a budget: the server frees a DM file once it is
+    // fetched, so a peer could otherwise fill this disk at the upload limit.
+    // A large one, or one past the budget, waits on the server for a click.
+    if (!mayCollectDm(f.bytes)) return;
     fetch(f, true);
 }
 
 void AttachmentFiles::addOwn(const File& f, const QString& sealedPath, bool dm, bool persist) {
+    // An id the server handed out that is already another file's here: that
+    // one stays. It may be the only copy (the server lets a DM file go once
+    // fetched), and the server is not to replace it by naming it again.
+    const bool taken = foreignKey(f) || QFile::exists(existing(f.id, dm));
+    if (taken) {
+        QFile::remove(sealedPath);
+        return;
+    }
+
     if (dm) dmIds_.insert(f.id);
     if (dm && !persist) ephemeralIds_.insert(f.id);
 
@@ -254,7 +299,6 @@ void AttachmentFiles::addOwn(const File& f, const QString& sealedPath, bool dm, 
     }
 
     makePrivateDir(QFileInfo(path).absolutePath());
-    QFile::remove(path);
     if (!QFile::rename(sealedPath, path)) {
         QFile::remove(sealedPath);
         return;
@@ -351,6 +395,7 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
 }
 
 void AttachmentFiles::onFailed(const QString& id, const QString& error) {
+    if (dmIds_.contains(id)) recountDm();
     const QList<File> waiting = waiting_.values(id);
     waiting_.remove(id);
 
@@ -454,6 +499,7 @@ QIODevice* AttachmentFiles::openReader(const File& f, bool dm, QObject* parent) 
 }
 
 void AttachmentFiles::forget(const QVector<File>& files, bool release) {
+    recountDm();
     for (const File& f : files) {
         // Only the copies of the file this message's key opens: a message
         // naming someone else's id cannot take that file away.
@@ -486,6 +532,7 @@ void AttachmentFiles::clear() {
     ephemeralIds_.clear();
     pendingSaves_.clear();
     dmAccount_.clear();
+    dmDiskBytes_ = -1;
     QDir(ephemeralDir()).removeRecursively();
 }
 

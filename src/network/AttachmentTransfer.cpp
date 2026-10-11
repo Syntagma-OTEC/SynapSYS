@@ -277,7 +277,11 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
         if (ref.isEmpty() || it == uploads_.end()) return;
         if (!error.isEmpty()) return failUpload(ref, error);
 
-        it->acked = std::max(it->acked, obj["index"].toInt() + 1);
+        // Only an index this upload has: one outside it would overflow, or
+        // claim chunks that were never sent.
+        const int index = obj["index"].toInt(-1);
+        if (index < 0 || index >= it->chunkCount) return;
+        it->acked = std::max(it->acked, index + 1);
         const qint64 total = it->size;
         emit uploadProgress(ref, std::min<qint64>(qint64(it->acked) * it->chunkSize, total), total);
 

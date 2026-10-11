@@ -22,6 +22,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/NCCrypt.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDate>
@@ -172,15 +173,24 @@ void ListController::connectSignals() {
                                    [this, id = open_] { send(MAGIC_LIST_DELETE, QJsonObject{ {"itemId", id} }); });
     });
 
-    // Who is on the server, for assigning.
-    connect(messageController_, &MessageController::userListUpdated, this, [this](const QJsonObject& users) {
-        memberIds_.clear();
-        for (const char* key : { "activeUsers", "inactiveUsers" })
-            for (const QJsonValue& v : users[QLatin1String(key)].toArray()) {
-                const quint64 id = v.toObject()["userId"].toString().toULongLong();
-                if (id != 0 && !memberIds_.contains(id)) memberIds_.append(id);
-            }
+    // Who is on the server, for assigning: the open item's panel is redone
+    // when someone joins, leaves or is named differently, not for presence.
+    connect(messageController_, &MessageController::rosterReset, this, [this](const model::Roster& roster) {
+        memberNames_.clear();
+        for (const model::RosterMember& m : roster) memberNames_.insert(m.userId, m.shownName());
         if (listOpen() && !open_.isEmpty()) refreshPanel();
+    });
+    connect(messageController_, &MessageController::rosterChanged, this,
+            [this](const QVector<model::RosterMember>& changed, const QVector<quint64>& removed) {
+        bool differs = false;
+        for (const quint64 id : removed) differs |= memberNames_.remove(id) > 0;
+        for (const model::RosterMember& m : changed) {
+            const auto it = memberNames_.constFind(m.userId);
+            if (it != memberNames_.constEnd() && *it == m.shownName()) continue;
+            memberNames_.insert(m.userId, m.shownName());
+            differs = true;
+        }
+        if (differs && listOpen() && !open_.isEmpty()) refreshPanel();
     });
 
     connect(messageController_, &MessageController::listFrame, this, &ListController::handleFrame);
@@ -321,10 +331,12 @@ void ListController::showList(const QJsonObject& answer) {
 
     items_.clear();
     for (const QJsonValue& v : answer["items"].toArray()) {
+        // No more than a list holds.
+        if (items_.size() >= lists::kMaxItems) break;
         Item item;
         item.info = lists::ItemInfo::fromJson(v.toObject());
         if (item.info.id == 0) continue;
-        item.title = unseal(item.info.title).left(lists::kMaxTitleChars);
+        item.title = synapsys::text::displayName(unseal(item.info.title), lists::kMaxTitleChars);
         items_.insert(QString::number(item.info.id), item);
     }
     known_ = true;
@@ -345,7 +357,7 @@ void ListController::applyUpdate(const QJsonObject& update) {
         item.info = lists::ItemInfo::fromJson(json);
         if (item.info.id == 0) return;
         const QString id = QString::number(item.info.id);
-        item.title = unseal(item.info.title).left(lists::kMaxTitleChars);
+        item.title = synapsys::text::displayName(unseal(item.info.title), lists::kMaxTitleChars);
 
         // Whether this account voted is its own to know: kept from before.
         const auto before = items_.constFind(id);
@@ -407,7 +419,7 @@ void ListController::showItem(const QJsonObject& answer) {
     // The board's copy brought up to date, this account's vote with it.
     Item item;
     item.info = info;
-    item.title = unseal(info.title).left(lists::kMaxTitleChars);
+    item.title = synapsys::text::displayName(unseal(info.title), lists::kMaxTitleChars);
     items_.insert(id, item);
 
     openText_ = lists::ItemText::fromJson(QJsonDocument::fromJson(unseal(answer["content"].toString()).toUtf8()).object());
@@ -437,7 +449,8 @@ QVector<lists::SettingsText::Entry> ListController::columns() const {
 
 QVector<QPair<quint64, QString>> ListController::members() const {
     QVector<QPair<quint64, QString>> out;
-    for (quint64 id : memberIds_) {
+    for (auto it = memberNames_.constBegin(); it != memberNames_.constEnd(); ++it) {
+        const quint64 id = it.key();
         const QString name = nameOf(id);
         if (!name.isEmpty()) out.append({ id, name });
     }

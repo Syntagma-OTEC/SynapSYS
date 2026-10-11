@@ -77,6 +77,8 @@ LoadingController::LoadingController(UiController* uiController, MessageControll
         if (sessionOverlay_) sessionOverlay_->setAction(text("button.disconnect"), [this] { emit disconnectRequested(); });
     });
     connect(socketManager_, &network::SocketManager::reconnectAbandoned, this, &LoadingController::stopAll);
+    // A retry that met what no retry changes ends the waiting too.
+    connect(socketManager_, &network::SocketManager::serverUnreachable, this, &LoadingController::stopAll);
     connect(session_, &session::ClientSession::cleared, this, &LoadingController::stopAll);
 
     // --- One channel's messages ----------------------------------------------

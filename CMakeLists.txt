@@ -119,6 +119,10 @@ target_include_directories(SynapSYS_Client PRIVATE
 
 target_compile_definitions(SynapSYS_Client PRIVATE
         SYNAPSYS_VERSION="${PROJECT_VERSION}")
+# Debug output stays in debug builds: in a release it would reach the user's
+# journal, with names and server words in it. Warnings still go.
+target_compile_definitions(SynapSYS_Client PRIVATE
+        $<$<CONFIG:Release,MinSizeRel,RelWithDebInfo>:QT_NO_DEBUG_OUTPUT>)
 if(SYNAPSYS_ALLOW_CORE_DUMPS)
     target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_ALLOW_CORE_DUMPS=1)
 endif()

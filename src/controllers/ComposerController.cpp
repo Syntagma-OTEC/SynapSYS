@@ -202,37 +202,34 @@ void ComposerController::connectSignals() {
         return names;
     });
 
+    // Looked up in an index of the roster, rebuilt only after it changed: the
+    // autocomplete and the highlighter ask on every keystroke.
+    if (UsersTreeModel* users = uiController_->getUsersTreeModel()) {
+        const auto stale = [this] { mentionIndexStale_ = true; };
+        connect(users, &UsersTreeModel::treeRebuilt, this, stale);
+        connect(users, &UsersTreeModel::membersChanged, this, stale);
+    }
+
     input_->setMentionAvatarProvider([this](const QString& name) {
-        UsersTreeModel* users = uiController_->getUsersTreeModel();
-        for (int cat = 0; cat < users->rowCount(); ++cat) {
-            QStandardItem* category = users->item(cat);
-            for (int row = 0; row < category->rowCount(); ++row) {
-                QStandardItem* u = category->child(row);
-                if (u->data(UsersTreeModel::UsernameRole).toString() != name) continue;
-                const QString avatar = u->data(UsersTreeModel::AvatarBase64Role).toString();
-                return avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(name, avatar, 20);
-            }
-        }
-        return QPixmap();
+        const quint64 id = mentionIndex().idByName.value(name.toLower());
+        const QModelIndex row = id ? uiController_->getUsersTreeModel()->indexOfUser(id) : QModelIndex();
+        const QString avatar = row.isValid() ? row.data(UsersTreeModel::AvatarBase64Role).toString() : QString();
+        return avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(name, avatar, 20);
     });
 
     // A member is offered under the name they are shown by, as well as their username.
     input_->setMentionLabelProvider([this](const QString& name) {
-        UsersTreeModel* users = uiController_->getUsersTreeModel();
-        for (int cat = 0; cat < users->rowCount(); ++cat) {
-            QStandardItem* category = users->item(cat);
-            for (int row = 0; row < category->rowCount(); ++row) {
-                QStandardItem* u = category->child(row);
-                if (u->data(UsersTreeModel::UsernameRole).toString() == name) return u->data(UsersTreeModel::DisplayNameRole).toString();
-            }
-        }
-        return QString();
+        return mentionIndex().labels.value(name);
     });
 
     // The composer's height changes how much room the message list has, so
-    // re-lay it out and keep the newest message in view.
+    // re-lay it out and keep the newest message in view; a keystroke that
+    // leaves it as tall as it was changes nothing there.
     connect(input_, &DynQTextEdit::geometryAdjusted,
-            view_, [this] {
+            view_, [this, height = -1]() mutable {
+                const int now = static_cast<const QWidget*>(input_)->sizeHint().height();
+                if (now == height) return;
+                height = now;
                 view_->doItemsLayout();
                 view_->scrollToBottom();
             });
@@ -418,26 +415,38 @@ bool ComposerController::inChannel() const {
 QStringList ComposerController::mentionCandidates() const {
     if (!inChannel()) return {};
 
-    QStringList names;
-    UsersTreeModel* users = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < users->rowCount(); ++cat) {
-        QStandardItem* category = users->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            const QString name = category->child(row)->data(UsersTreeModel::UsernameRole).toString();
-            if (!name.isEmpty()) names << name;
-        }
-    }
-    names.removeDuplicates();
+    const MentionIndex& index = mentionIndex();
+    QStringList names = index.names;
 
+    // A role named like someone is offered as them only.
     for (const auto& [name, id] : mentionableRoles()) {
         Q_UNUSED(id)
-        if (!names.contains(name, Qt::CaseInsensitive)) names << name;
+        if (!index.idByName.contains(name.toLower())) names << name;
     }
 
     if (session_->canIn(channelId(), synapsys::model::MentionEveryone))
         names = QStringList{ QStringLiteral("everyone"), QStringLiteral("here") } + names;
 
     return names;
+}
+
+const ComposerController::MentionIndex& ComposerController::mentionIndex() const {
+    if (!mentionIndexStale_) return mentionIndex_;
+    mentionIndexStale_ = false;
+
+    MentionIndex index;
+    if (UsersTreeModel* users = uiController_->getUsersTreeModel()) {
+        const synapsys::model::Roster& members = users->members();
+        index.names.reserve(members.size());
+        for (const synapsys::model::RosterMember& m : members) {
+            if (m.username.isEmpty()) continue;
+            index.names << m.username;
+            if (!m.displayName.isEmpty()) index.labels.insert(m.username, m.displayName);
+            index.idByName.insert(m.username.toLower(), m.userId);
+        }
+    }
+    mentionIndex_ = std::move(index);
+    return mentionIndex_;
 }
 
 QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
@@ -470,16 +479,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
         return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments,
             MessageMarkup::withFiles(files, MessageMarkup::withLinkPreview(preview, linked))));
 
-    QHash<QString, quint64> idByName;
-    UsersTreeModel* users = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < users->rowCount(); ++cat) {
-        QStandardItem* category = users->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            QStandardItem* u = category->child(row);
-            const quint64 id = u->data(UsersTreeModel::UserIdRole).toString().toULongLong();
-            if (id != 0) idByName.insert(u->data(UsersTreeModel::UsernameRole).toString().toLower(), id);
-        }
-    }
+    const QHash<QString, quint64>& idByName = mentionIndex().idByName;
 
     // People first, so a user and a role of the same name resolve to the user.
     const QString people = MessageMarkup::encodeMentions(linked, [&idByName](const QString& name) {
@@ -498,7 +498,7 @@ bool ComposerController::previewsAllowedHere() const {
     // The fetch itself tells the site the link is being shared; an ephemeral
     // conversation is meant to leave no such trace.
     const QString peer = dmPeer();
-    if (!peer.isEmpty()) return !dmMessageController_->isEphemeral(peer);
+    if (!peer.isEmpty()) return dmMessageController_->mayFetchPreviews(peer);
     return channelId() != 0;
 }
 

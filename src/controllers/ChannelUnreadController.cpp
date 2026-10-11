@@ -176,7 +176,9 @@ void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) 
         const QJsonObject entry = v.toObject();
         const QString channelId = entry["channelId"].toString();
         const QString newestId  = entry["newestId"].toString();
-        if (channelId.isEmpty()) continue;
+        // Only what was asked about: a channel the server names unasked is
+        // none of this list's, nor of the file it is saved in.
+        if (channelId.isEmpty() || !asked_.contains(channelId)) continue;
 
         unanswered_.remove(channelId);
         if (!newestId.isEmpty()) newest_.insert(channelId, newestId);
@@ -213,10 +215,16 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     if (!store_) return;
 
     const QString channelId = message.channelId();
-    newest_.insert(channelId, message.id());
 
     // A thread's messages are read in the thread, not counted against its channel.
-    if (session_->threadParent(channelId.toULongLong()) != 0) return;
+    if (session_->threadParent(channelId.toULongLong()) != 0) {
+        newest_.insert(channelId, message.id());
+        return;
+    }
+
+    // Only a channel in the tree: one the server names besides is not kept.
+    if (!asked_.contains(channelId)) return;
+    newest_.insert(channelId, message.id());
     const quint64 me = static_cast<quint64>(session_->user().userId());
 
     // Writing in a channel is reading it.
@@ -361,7 +369,9 @@ void ChannelUnreadController::applyAllToTree() {
 }
 
 void ChannelUnreadController::scheduleSave() {
-    saveTimer_->start(2000);
+    // Started once, not restarted: under steady traffic a restart on every
+    // message put the save off for as long as the messages kept coming.
+    if (!saveTimer_->isActive()) saveTimer_->start(2000);
 }
 
 }

@@ -73,6 +73,38 @@ namespace synapsys::utils {
         static AttachmentFiles& instance();
 
         /**
+         * @brief Marks a saved file as come from the internet, as a browser marks a download.
+         *
+         * On Windows the Zone.Identifier stream, so the system asks before
+         * running it and opens a document from it in protected view; on macOS
+         * the quarantine flag. Nothing to do elsewhere, nothing lost if it fails.
+         *
+         * @param path The file saved.
+         */
+        static void markFromInternet(const QString& path);
+
+        /** @brief Largest DM file or picture collected without a click. */
+        static constexpr qint64 kAutoCollectMaxBytes = 16LL * 1024 * 1024;
+
+        /** @brief Most an account's DM folder holds of what was collected without a click. */
+        static constexpr qint64 kAutoCollectBudget = 1024LL * 1024 * 1024;
+
+        /**
+         * @brief Whether a DM file or picture may be collected unasked, and if so counts it.
+         *
+         * No larger than kAutoCollectMaxBytes, and the account's DM folder
+         * within kAutoCollectBudget with it. Past either, it waits on the
+         * server until it is clicked.
+         *
+         * @param bytes Its size, as the message claims it.
+         * @return true if it may; it is then counted against the budget.
+         */
+        bool mayCollectDm(qint64 bytes);
+
+        /** @brief Has the DM folder counted afresh at the next mayCollectDm(): a fetch failed, or files went. */
+        void recountDm() { dmDiskBytes_ = -1; }
+
+        /**
          * @brief Connects the network side; null while logged out.
          * @param transfer Where files are fetched from.
          */
@@ -236,6 +268,7 @@ namespace synapsys::utils {
         network::AttachmentTransfer* transfer_ = nullptr;
         QString dmAccount_;
         qint64 serverMaxBytes_ = 0;                ///< See setServerMaxBytes(); 0 for none named.
+        qint64 dmDiskBytes_ = -1;                  ///< The DM folder's size, as counted; -1 before it is.
 
         QHash<QString, QByteArray> verifiedKey_;  ///< The key each id's file opened with.
         QMultiHash<QString, File> waiting_;       ///< Descriptors waiting on a download, by id.

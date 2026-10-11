@@ -67,6 +67,12 @@ namespace synapsys::theme {
 
         /** @brief Gathers bursts of changes, such as a slider being dragged, into one restyle. */
         QTimer* pending_;
+
+        /** @brief What styledFor_ holds before the first restyle and after a theme change. */
+        static constexpr int kNotStyled = -2;
+
+        /** @brief The opacity the overrides were made for; -1 for no wallpaper. */
+        int styledFor_ = kNotStyled;
     };
 
 }

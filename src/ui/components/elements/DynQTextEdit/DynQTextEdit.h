@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <QHash>
+
 #include <QTextEdit>
 #include <QKeyEvent>
 #include <QResizeEvent>
@@ -295,6 +297,9 @@ private slots:
     /** @brief Opens, filters or closes the @ autocomplete for the word at the cursor. */
     void updateMentionPopup();
 
+    /** @brief Calls updateMentionPopup() when the text or cursor changed what it would show. */
+    void mentionContextChanged();
+
 private:
     /** @brief See isSettingTextQuietly(). */
     bool settingQuietly_ = false;
@@ -427,6 +432,15 @@ private:
 
     /** @brief Supplies the names to offer; see setMentionCandidateProvider(). */
     std::function<QStringList()> mentionCandidates_;
+
+    /** @brief What updateMentionPopup() last ran for; see mentionContextChanged(). */
+    QString lastMentionContext_;
+
+    /** @brief The words of each label searched, split once rather than per keystroke. */
+    QHash<QString, QStringList> labelWords_;
+
+    /** @brief Most labels kept split before labelWords_ starts over. */
+    static constexpr int kMaxLabelWords = 4096;
 
     /** @brief Styles the Markdown as it is typed; owned by the document. */
     MarkdownHighlighter* highlighter_ = nullptr;

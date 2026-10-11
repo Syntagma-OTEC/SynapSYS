@@ -5,6 +5,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/ChannelType.h"
+#include "src/model/ThreadFromServer.h"
 #include "src/model/Forum.h"
 #include "src/model/Role.h"
 #include "src/network/SecureProtocol.h"
@@ -424,7 +425,7 @@ void ThreadController::onTreeLoaded(const QJsonArray& tree) {
         for (const QJsonValue& ch : cat.toObject()["channels"].toArray()) {
             const quint64 channelId = ch.toObject()["id"].toString().toULongLong();
             for (const QJsonValue& v : ch.toObject()["threads"].toArray()) {
-                Thread t = Thread::fromJson(v.toObject());
+                Thread t = synapsys::model::threadFromServer(v.toObject());
                 // Each under the channel that carries it, whatever it says of itself.
                 if (t.channelId != channelId) continue;
                 remember(t);

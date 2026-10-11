@@ -225,6 +225,14 @@ Neue Identität: %3</translation>
             <source>button.openReflexes</source>
             <translation>Reflexe öffnen</translation>
         </message>
+        <message>
+            <source>messageBox.vaultTimeout.title</source>
+            <translation>Anmeldung abgebrochen</translation>
+        </message>
+        <message>
+            <source>messageBox.vaultTimeout.body</source>
+            <translation>Dieses Gerät hat zu lange gebraucht, um zu öffnen, was es für deine Direktnachrichten aufbewahrt, daher wurdest du abgemeldet. Es ging nichts verloren. Bitte melde dich erneut an.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -437,6 +445,14 @@ Neue Identität: %3</translation>
         <message>
             <source>messageBox.exportEphemeral.body</source>
             <translation>Eine flüchtige Unterhaltung kann nicht exportiert werden: von ihr soll nichts erhalten bleiben. Speichere zuerst ihren Verlauf; exportiert werden kann nur, was gespeichert ist.</translation>
+        </message>
+        <message>
+            <source>messageBox.exportNotTold.title</source>
+            <translation>Export entfernt</translation>
+        </message>
+        <message>
+            <source>messageBox.exportNotTold.body</source>
+            <translation>%1 konnte nicht mitgeteilt werden, dass die Unterhaltung gespeichert wurde, daher wurde die Datei wieder entfernt. Versuch es erneut, sobald die Unterhaltung verbunden ist.</translation>
         </message>
     </context>
     <context>
@@ -1922,6 +1938,26 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.tooManyRoles.error</source>
             <translation>Eine Sperre kann einen Kanal für höchstens 25 Rollen offen lassen.</translation>
         </message>
+        <message>
+            <source>messageBox.recoveryAccountNotFound.error</source>
+            <translation>Auf diesem Server gibt es kein Konto mit dieser ID.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryInvalidSignature.error</source>
+            <translation>Die Wiederherstellungsphrase passt nicht zu diesem Konto.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryNoChallenge.error</source>
+            <translation>Die Wiederherstellung hat zu lange gedauert. Bitte versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryInvalidCode.error</source>
+            <translation>Dieser Backup-Code ist für dieses Konto nicht gültig.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryUpdateFailed.error</source>
+            <translation>Der Server konnte das neue Passwort nicht speichern. Bitte versuche es erneut.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3115,6 +3151,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>messageBox.saveImageFailed.body</source>
             <translation>%1 konnte nicht geschrieben werden.</translation>
         </message>
+        <message>
+            <source>messageBox.saveImageReplace.title</source>
+            <translation>Datei ersetzen?</translation>
+        </message>
+        <message>
+            <source>messageBox.saveImageReplace.body</source>
+            <translation>%1 gibt es schon. Ersetzen?</translation>
+        </message>
     </context>
     <context>
         <name>GifPicker</name>
@@ -3809,6 +3853,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.notificationPollReminder</source>
             <translation>%1 fragt, wann du Zeit hast</translation>
+        </message>
+        <message>
+            <source>label.notificationAssignedBody</source>
+            <translation>Ein Listeneintrag</translation>
+        </message>
+        <message>
+            <source>label.notificationEventStartingHidden</source>
+            <translation>Demnächst ein Termin</translation>
+        </message>
+        <message>
+            <source>label.notificationPollReminderBody</source>
+            <translation>Eine Terminumfrage</translation>
         </message>
     </context>
     <context>
@@ -9611,7 +9667,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>example.memberMention</source>
-            <translation>@Asuka</translation>
+            <translation>@nutzer</translation>
         </message>
         <message>
             <source>example.memberName</source>
@@ -9619,7 +9675,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>example.memberUsername</source>
-            <translation>@asuka</translation>
+            <translation>@nutzer</translation>
         </message>
         <message>
             <source>example.serverName</source>
@@ -9847,7 +9903,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.othersDontSee</source>
-            <translation>Der Besitzer des Servers kann %1 immer nutzen. Andere brauchen eine dieser Rollen und sehen es sonst gar nicht.</translation>
+            <translation>Der Besitzer des Servers und Administratoren können %1 immer nutzen. Andere brauchen eine dieser Rollen und sehen es sonst gar nicht.</translation>
         </message>
         <message>
             <source>label.where</source>
@@ -10207,15 +10263,15 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>example.userMention</source>
-            <translation>@Asuka</translation>
+            <translation>@nutzer</translation>
         </message>
         <message>
             <source>example.userName</source>
-            <translation>Asuka Langley</translation>
+            <translation>der Name</translation>
         </message>
         <message>
             <source>example.userUsername</source>
-            <translation>asuka</translation>
+            <translation>nutzer</translation>
         </message>
         <message>
             <source>example.messageText</source>
@@ -10231,7 +10287,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>example.option.member</source>
-            <translation>@Shinji</translation>
+            <translation>@jemand</translation>
         </message>
         <message>
             <source>example.option.role</source>
@@ -12961,6 +13017,34 @@ Die besten 5:
         <message>
             <source>tooltip.removeDropdown</source>
             <translation>Auswahlliste entfernen</translation>
+        </message>
+        <message>
+            <source>error.unknown</source>
+            <translation>Der Reflex konnte nicht gespeichert werden.</translation>
+        </message>
+        <message>
+            <source>use.unknown</source>
+            <translation>Das hat nicht geklappt. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>who.unknown</source>
+            <translation>Er wurde ausgelöst</translation>
+        </message>
+        <message>
+            <source>state.unknown</source>
+            <translation>Unbekannt</translation>
+        </message>
+        <message>
+            <source>tooltip.changeEntry</source>
+            <translation>%1 ändern</translation>
+        </message>
+        <message>
+            <source>tooltip.resetEntry</source>
+            <translation>%1 zurücksetzen</translation>
+        </message>
+        <message>
+            <source>reason.roleChanged</source>
+            <translation>Rollen wurden im selben Moment geändert. Es kann einfach noch einmal laufen.</translation>
         </message>
     </context>
     <context>

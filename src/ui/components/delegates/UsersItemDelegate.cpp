@@ -109,19 +109,26 @@ QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
 
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
                                      const QPalette& palette) const {
-    const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
-
     // Keyed on the roster's content hash: cheaper than hashing the base64 per
     // paint, and tied to the picture rather than the person, so a rename strands
-    // nothing. Falls back to hashing locally for a row that predates the hash.
+    // nothing. A still one drawn before is drawn again without asking the
+    // model for the image at all.
     QString key = index.data(UsersTreeModel::AvatarHashRole).toString();
+    if (!key.isEmpty()) {
+        const auto drawn = avatarCache_.constFind(key + QLatin1Char('|') + QString::number(diameter));
+        if (drawn != avatarCache_.constEnd()) return *drawn;
+    }
+
+    // Falls back to hashing locally for a row that predates the hash.
+    const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
     if (key.isEmpty() && !base64.isEmpty())
         key = QString::fromLatin1(
             QCryptographicHash::hash(base64.toLatin1(), QCryptographicHash::Sha1).toHex());
 
     // An animated one is played by AvatarCache, which hands out its frames.
     // "R0lGOD" is how every GIF starts in base64.
-    if (!key.isEmpty() && base64.startsWith(QLatin1String("R0lGOD"))) {
+    const bool animated = base64.startsWith(QLatin1String("R0lGOD"));
+    if (!key.isEmpty() && animated) {
         const QPixmap frame = AvatarCache::instance().get(key, base64, diameter);
         if (!frame.isNull()) return frame;
     }
@@ -159,7 +166,8 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
     }
 
     pix = pix.scaled(diameter, diameter, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-    avatarCache_.insert(cacheKey, pix);
+    // Not one that plays: kept here, its frames would never be asked for again.
+    if (!animated) avatarCache_.insert(cacheKey, pix);
     return pix;
 }
 

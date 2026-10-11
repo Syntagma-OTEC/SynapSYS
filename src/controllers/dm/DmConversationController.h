@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <functional>
+
 #include <QObject>
 #include <QString>
 
@@ -76,6 +78,12 @@ public:
      * @return The model, owned by this controller.
      */
     DmConversationsModel* model() const { return model_; }
+
+    /**
+     * @brief How the other person is told of an export; see DmMessageController::sendExportNotice.
+     * @param sender Returns false when the notice could not be sent; the file is then removed.
+     */
+    void setExportNoticeSender(std::function<bool(const QString&)> sender) { exportNoticeSender_ = std::move(sender); }
 
 public slots:
     /** @brief Saves the unread counts and forgets them, at logout. */
@@ -166,7 +174,7 @@ public slots:
 
 signals:
     /**
-     * @brief A conversation was saved to a file; the other person is to be told.
+     * @brief A conversation was saved to a file, and the other person told.
      * @param peerUserId The conversation.
      */
     void conversationExported(const QString& peerUserId);
@@ -189,6 +197,9 @@ private slots:
     void onUsersRosterChanged();
 
 private:
+    /** @brief See setExportNoticeSender(). */
+    std::function<bool(const QString&)> exportNoticeSender_;
+
     /**
      * @struct PeerPresence
      * @brief What the roster says about one peer.

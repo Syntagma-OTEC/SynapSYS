@@ -248,7 +248,7 @@ private slots:
         QVERIFY(result.draft);
         const templates::Draft& d = *result.draft;
 
-        QCOMPARE(d.name, QStringLiteral("NERV Backup 15. April"));
+        QCOMPARE(d.name, QStringLiteral("Syntagma Backup 15. April"));
         QCOMPARE(d.roles.size(), 59);
         QCOMPARE(d.roles.first().name, QStringLiteral("Entry"));
         QCOMPARE(d.roles.last().name, QStringLiteral("ModBot"));

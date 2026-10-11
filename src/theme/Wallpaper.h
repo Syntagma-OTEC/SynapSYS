@@ -93,8 +93,20 @@ namespace synapsys::theme {
         /** @return Where the copy lives. */
         static QString storedPath();
 
-        /** @brief Rebuilds the blurred copy and drops the scaled ones. */
+        /** @brief Rebuilds the blurred copy and drops the scaled ones; a blur is made off the GUI thread. */
         void rebuild();
+
+        /** @brief Blurs the picture as set on a worker thread; changed() when it is in. */
+        void startBlur();
+
+        /** @brief Counts rebuilds: a blur finished for an older one is not shown. */
+        quint64 generation_ = 0;
+
+        /** @brief A blur is being made. */
+        bool blurring_ = false;
+
+        /** @brief The setting moved while one was being made: another follows it. */
+        bool blurAgain_ = false;
 
         /** @brief The picture as stored. */
         QImage image_;

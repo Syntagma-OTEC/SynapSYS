@@ -99,6 +99,14 @@ bool DmMessageController::isEphemeral(const QString& peerUserId) const {
     catch (const std::exception&) { return false; }
 }
 
+bool DmMessageController::mayFetchPreviews(const QString& peerUserId) const {
+    // Fails closed, as an export does: ephemeral either way, no session
+    // stored yet, or one that cannot be read, and nothing is fetched.
+    if (session_->dmAccountId().isEmpty() || !DmSessionStore::exists(session_->dmAccountId(), peerUserId)) return false;
+    try { return !DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
+    catch (const std::exception&) { return false; }
+}
+
 // --- Events ---
 
 QString DmMessageController::eventText(Event event, bool byMe, const QString& peerName) {
@@ -736,7 +744,7 @@ bool DmMessageController::idTaken(const QString& peerUserId, const QString& mess
         if (m.id() == messageId) return true;
 
     try {
-        return DmHistoryStore::hasId(DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()), messageId);
+        return DmHistoryStore::containsId(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), messageId);
     } catch (const std::exception& e) {
         // Unreadable history: refused, rather than let an id through unchecked.
         qWarning() << "Could not read DM history to check a message's id:" << e.what();

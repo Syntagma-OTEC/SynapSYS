@@ -154,6 +154,19 @@ public:
      */
     void setCurrentChannelId(quint64 channelId);
 
+    /**
+     * @brief Whether a server-named channel is the one on screen.
+     *
+     * Never true while a conversation is open or no channel is: the message
+     * list is shared with DMs, so "0", "" or a malformed id must not reach it.
+     * @param channelId The id as the server sent it.
+     * @return true only for the open channel's own decimal id.
+     */
+    bool isOpenChannel(const QString& channelId) const {
+        return currentDmPeerId_.isEmpty() && currentChannelId_ != 0
+            && channelId == QString::number(currentChannelId_);
+    }
+
     // --- DM navigation --------------------------------------------------------
 
     /**
@@ -615,6 +628,9 @@ private:
 
     /** @brief The unsealed DM identity keys. */
     DmIdentity dmIdentity_;
+
+    /** @brief Most messages kept per ephemeral conversation; the oldest go first. */
+    static constexpr qsizetype kMaxEphemeralMessages = 5000;
 
     /** @brief Messages of ephemeral conversations, which never reach disk. */
     QHash<QString, QList<model::Message>> ephemeralMessageCache_;

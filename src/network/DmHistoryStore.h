@@ -123,6 +123,34 @@ namespace synapsys::network {
         static void remove(const QString& ownAccountId, const QString& peerUserId);
 
         /**
+         * @brief Whether a message of the conversation goes by @p id; hasId() without the copy.
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param id The id to look for.
+         * @return true if a message (not an event) has it.
+         */
+        static bool containsId(const QString& ownAccountId, const QString& peerUserId,
+                               const QByteArray& masterKey, const QString& id);
+
+        /** @brief Waits until every change asked for is on disk. */
+        static void flushWrites();
+
+        /**
+         * @brief Writes everything out, then drops the open conversations from memory.
+         *
+         * Call on logout, and before anything removes the account's files:
+         * a write still waiting would otherwise bring one back.
+         */
+        static void closeAll();
+
+        /** @brief Most records a conversation keeps; the oldest go first. */
+        static constexpr int kMaxRecords = 50000;
+
+        /** @brief Most characters of text a conversation keeps; the oldest go first. */
+        static constexpr qint64 kMaxChars = 32LL * 1024 * 1024;
+
+        /**
          * @brief Pins or unpins one stored message, whoever wrote it.
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.
@@ -178,7 +206,13 @@ namespace synapsys::network {
 
     private:
         /**
-         * @brief Re-seals and rewrites the entire conversation.
+         * @brief Keeps the conversation open as given and has it written on the writer thread.
+         *
+         * The conversation stays open in memory for the session, so a message
+         * that comes costs no read; the whole file is sealed and written on a
+         * thread of its own, only the newest state of it if several wait. The
+         * oldest records go past kMaxRecords or kMaxChars.
+         *
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.
          * @param masterKey The local account's master key.
@@ -186,6 +220,19 @@ namespace synapsys::network {
          */
         static void save(const QString& ownAccountId, const QString& peerUserId,
                           const QByteArray& masterKey, const QVector<MessageRecord>& messages);
+
+        /** @brief Has the newest state of a file written on the writer thread. */
+        static void scheduleWrite(const QString& path, const QByteArray& masterKey,
+                                  const QVector<MessageRecord>& records);
+
+        /** @brief Reads and opens the file itself. */
+        static QVector<MessageRecord> readFile(const QString& path, const QByteArray& masterKey);
+
+        /** @brief Seals and writes the file itself; on the writer thread. */
+        static void writeFile(const QString& path, const QByteArray& masterKey, const QVector<MessageRecord>& messages);
+
+        /** @brief Remembers a conversation as open, dropping the least recently used past the limit. */
+        static void keepOpen(const QString& path, const QByteArray& keyTag, const QVector<MessageRecord>& records);
 
         /**
          * @brief Where this conversation's history file lives.

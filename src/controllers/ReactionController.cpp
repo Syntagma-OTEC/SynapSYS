@@ -42,12 +42,12 @@ void ReactionController::connectSignals() {
     // What the server says changed, in the channel that is open.
     connect(messageController_, &MessageController::reactionChanged, this,
             [this](const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on) {
-        if (!session_->currentDmPeerId().isEmpty() || channelId != QString::number(session_->currentChannelId())) return;
+        if (!session_->isOpenChannel(channelId)) return;
         uiController_->getMessageModel()->setReaction(messageId, key, userId, on);
     });
     connect(messageController_, &MessageController::reactionCleared, this,
             [this](const QString& channelId, const QString& messageId, const QString& key) {
-        if (!session_->currentDmPeerId().isEmpty() || channelId != QString::number(session_->currentChannelId())) return;
+        if (!session_->isOpenChannel(channelId)) return;
         uiController_->getMessageModel()->clearReaction(messageId, key);
     });
     connect(messageController_, &MessageController::reactionRefused, this, [this](const QString& error, int max) {

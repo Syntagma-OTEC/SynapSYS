@@ -225,6 +225,14 @@ New Identity: %3</translation>
             <source>button.openReflexes</source>
             <translation>Open Reflexes</translation>
         </message>
+        <message>
+            <source>messageBox.vaultTimeout.title</source>
+            <translation>Sign-in Stopped</translation>
+        </message>
+        <message>
+            <source>messageBox.vaultTimeout.body</source>
+            <translation>This device took too long to open what it keeps for your direct messages, so you were signed out. Nothing was lost. Please sign in again.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -437,6 +445,14 @@ New Identity: %3</translation>
         <message>
             <source>messageBox.exportEphemeral.body</source>
             <translation>An ephemeral conversation cannot be exported: nothing of it is meant to be kept. Start saving its history first; only what is saved can be exported.</translation>
+        </message>
+        <message>
+            <source>messageBox.exportNotTold.title</source>
+            <translation>Export Removed</translation>
+        </message>
+        <message>
+            <source>messageBox.exportNotTold.body</source>
+            <translation>%1 could not be told that the conversation was saved, so the file was removed again. Try again once the conversation is connected.</translation>
         </message>
     </context>
     <context>
@@ -1922,6 +1938,26 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.tooManyRoles.error</source>
             <translation>A lock can leave a channel open to 25 roles at most.</translation>
         </message>
+        <message>
+            <source>messageBox.recoveryAccountNotFound.error</source>
+            <translation>No account with this ID exists on this server.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryInvalidSignature.error</source>
+            <translation>The recovery phrase does not match this account.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryNoChallenge.error</source>
+            <translation>The recovery took too long. Please try again.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryInvalidCode.error</source>
+            <translation>This backup code is not valid for this account.</translation>
+        </message>
+        <message>
+            <source>messageBox.recoveryUpdateFailed.error</source>
+            <translation>The server could not save the new password. Please try again.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3115,6 +3151,14 @@ Open it in your mail app?</translation>
             <source>messageBox.saveImageFailed.body</source>
             <translation>%1 couldn't be written.</translation>
         </message>
+        <message>
+            <source>messageBox.saveImageReplace.title</source>
+            <translation>Replace File?</translation>
+        </message>
+        <message>
+            <source>messageBox.saveImageReplace.body</source>
+            <translation>%1 already exists. Replace it?</translation>
+        </message>
     </context>
     <context>
         <name>GifPicker</name>
@@ -3809,6 +3853,18 @@ Open it in your mail app?</translation>
         <message>
             <source>label.notificationPollReminder</source>
             <translation>%1 asks when you&apos;re free</translation>
+        </message>
+        <message>
+            <source>label.notificationAssignedBody</source>
+            <translation>A list item</translation>
+        </message>
+        <message>
+            <source>label.notificationEventStartingHidden</source>
+            <translation>An event is coming up</translation>
+        </message>
+        <message>
+            <source>label.notificationPollReminderBody</source>
+            <translation>A scheduling poll</translation>
         </message>
     </context>
     <context>
@@ -9611,7 +9667,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>example.memberMention</source>
-            <translation>@Asuka</translation>
+            <translation>@user</translation>
         </message>
         <message>
             <source>example.memberName</source>
@@ -9619,7 +9675,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>example.memberUsername</source>
-            <translation>@asuka</translation>
+            <translation>@user</translation>
         </message>
         <message>
             <source>example.serverName</source>
@@ -9847,7 +9903,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.othersDontSee</source>
-            <translation>The server&apos;s owner can always use %1. Others need one of these roles and don&apos;t see it otherwise.</translation>
+            <translation>The server&apos;s owner and Administrators can always use %1. Others need one of these roles and don&apos;t see it otherwise.</translation>
         </message>
         <message>
             <source>label.where</source>
@@ -10207,15 +10263,15 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>example.userMention</source>
-            <translation>@Asuka</translation>
+            <translation>@user</translation>
         </message>
         <message>
             <source>example.userName</source>
-            <translation>Asuka Langley</translation>
+            <translation>their name</translation>
         </message>
         <message>
             <source>example.userUsername</source>
-            <translation>asuka</translation>
+            <translation>user</translation>
         </message>
         <message>
             <source>example.messageText</source>
@@ -10231,7 +10287,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>example.option.member</source>
-            <translation>@Shinji</translation>
+            <translation>@someone</translation>
         </message>
         <message>
             <source>example.option.role</source>
@@ -12961,6 +13017,34 @@ Top 5:
         <message>
             <source>tooltip.removeDropdown</source>
             <translation>Remove the dropdown</translation>
+        </message>
+        <message>
+            <source>error.unknown</source>
+            <translation>The reflex could not be saved.</translation>
+        </message>
+        <message>
+            <source>use.unknown</source>
+            <translation>That did not work. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>who.unknown</source>
+            <translation>It was set off</translation>
+        </message>
+        <message>
+            <source>state.unknown</source>
+            <translation>Unknown</translation>
+        </message>
+        <message>
+            <source>tooltip.changeEntry</source>
+            <translation>Change %1</translation>
+        </message>
+        <message>
+            <source>tooltip.resetEntry</source>
+            <translation>Reset %1</translation>
+        </message>
+        <message>
+            <source>reason.roleChanged</source>
+            <translation>Roles were being changed at the same moment. It can simply run again.</translation>
         </message>
     </context>
     <context>

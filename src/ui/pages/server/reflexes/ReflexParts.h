@@ -118,6 +118,12 @@ namespace synapsys::ui::reflexes {
     private:
         void rebuild();
 
+        /** @brief Rebuilds once the event loop is back, however many setters ran before it. */
+        void scheduleRebuild();
+
+        /** @brief A rebuild is queued and not yet done. */
+        bool rebuildQueued_ = false;
+
         std::function<QVector<QPair<QString, quint64>>()> offer_;
         std::function<QString(quint64)> nameOf_;
         std::function<QVector<synapsys::model::RoleDef>()> everyRole_;

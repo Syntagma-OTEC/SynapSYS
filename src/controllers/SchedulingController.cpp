@@ -20,6 +20,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/NCCrypt.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -267,7 +268,7 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
             // Asked to say when this account is free: told, by whoever asked, what.
             const QString channelId = obj["channelId"].toString();
             if (channelId.toULongLong() == 0 || session_->channelType(channelId.toULongLong()) != model::ChannelType::Scheduling) break;
-            notifications_->onPollReminder(channelId, unseal(obj["title"].toString(), channelId),
+            notifications_->onPollReminder(channelId, synapsys::text::displayName(unseal(obj["title"].toString(), channelId), sc::kMaxTitleChars),
                                            nameOf(obj["askedBy"].toString().toULongLong()));
             break;
         }
@@ -299,7 +300,7 @@ void SchedulingController::showPoll(const QJsonObject& answer) {
 
     if (poll_) {
         const int total = sc::slotCount(poll_->runs);
-        title_ = unseal(poll_->title, channel_);
+        title_ = synapsys::text::displayName(unseal(poll_->title, channel_), sc::kMaxTitleChars);
         mayChange_ = answer["mayChange"].toBool();
 
         // How many are free when, as counted from every answer; the answers themselves as far as they were sent.
@@ -507,7 +508,7 @@ void SchedulingController::refreshPanel() {
                     + QStringLiteral(" · ") + text("label.schedulingFreeOf").arg(p.best.first().free).arg(p.answered);
         else
             detail += QStringLiteral(" · ") + text("label.schedulingPastNone");
-        d.past.append({ unseal(p.title, channel_), detail });
+        d.past.append({ synapsys::text::displayName(unseal(p.title, channel_), sc::kMaxTitleChars), detail });
     }
 
     panel_->setData(d);

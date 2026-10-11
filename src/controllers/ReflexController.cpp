@@ -12,6 +12,10 @@
 
 namespace synapsys::controller {
 
+namespace {
+    constexpr int kMostChannelsKept = 1000;   ///< Channels whose commands and private answers are remembered at once.
+}
+
 ReflexController::ReflexController(MessageController* messageController, synapsys::network::SocketManager* socketManager,
                                    synapsys::session::ClientSession* session, QObject* parent)
     : QObject(parent), messageController_(messageController), socketManager_(socketManager), session_(session) {
@@ -238,7 +242,8 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
 
         case MAGIC_REFLEX_COMMANDS_RESPONSE: {
             const quint64 channel = obj.value("channelId").toString().toULongLong();
-            if (channel == 0) break;
+            // Only so many channels remembered: a server naming endless ones fills nothing.
+            if (channel == 0 || (!commands_.contains(channel) && commands_.size() >= kMostChannelsKept)) break;
             Commands& known = commands_[channel];
             // Refused (asked too often), what was known stays known; asked again a little later.
             known.asked = false;
@@ -350,6 +355,7 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             quint64 channel = obj.value("channelId").toString().toULongLong();
             if (channel == 0) channel = session_->currentChannelId();
             if (channel == 0 || !obj.value("text").isString()) break;
+            if (!answers_.contains(channel) && answers_.size() >= kMostChannelsKept) break;
             QJsonObject answer = obj;
             answer["channelId"] = QString::number(channel);
             answer["localId"] = QStringLiteral("local-%1").arg(++nextAnswer_);

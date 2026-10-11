@@ -8,6 +8,7 @@
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/dialogs/CreateChannelDialog.h"
 #include "src/ui/components/models/AdminUserModel.h"
+#include "src/ui/components/views/UnreadBadge.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
@@ -21,6 +22,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QToolButton>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -28,6 +30,7 @@
 #include <QSet>
 #include <QUuid>
 #include <algorithm>
+#include <utility>
 
 using synapsys::model::Overwrite;
 
@@ -173,12 +176,9 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     // A channel's slow mode and lock, under what it is.
     moderation_ = new ChannelModerationEditor(session_, ui->overviewPage);
     moderation_->setNameLookup([this](quint64 userId) {
-        for (int r = 0; members_ && r < members_->rowCount(); ++r) {
-            const AdminUserEntry* entry = members_->entryAt(r);
-            if (entry && static_cast<quint64>(entry->userId) == userId)
-                return entry->displayName.isEmpty() ? entry->username : entry->displayName;
-        }
-        return QString();
+        const AdminUserEntry* entry = members_ ? members_->entryFor(static_cast<qint64>(userId)) : nullptr;
+        if (!entry) return QString();
+        return entry->displayName.isEmpty() ? entry->username : entry->displayName;
     });
     ui->overviewLayout->insertWidget(1, moderation_);
     connect(moderation_, &ChannelModerationEditor::saveRequested, this, [this](const QByteArray& payload) {
@@ -349,23 +349,63 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     connect(ui->btnDiscard, &QPushButton::clicked, this, &ChannelsSection::discard);
 
     // The server sends the tree out again after every change anyone makes.
-    // Queued, since it arrives as a reset and then one row at a time.
+    // It arrives as a reset and then one row at a time: one reload for all of
+    // it, once the event loop is back, and none at all while this page is not
+    // on screen (it reloads when it next is). An unread badge changes nothing here.
     auto queueReload = [this] {
-        QMetaObject::invokeMethod(this, &ChannelsSection::reloadIfUnchanged, Qt::QueuedConnection);
+        if (reloadQueued_) return;
+        reloadQueued_ = true;
+        QMetaObject::invokeMethod(this, [this] {
+            reloadQueued_ = false;
+            if (!isVisible()) {
+                reloadWhenShown_ = true;
+                return;
+            }
+            reloadIfUnchanged();
+        }, Qt::QueuedConnection);
     };
     connect(sourceModel, &QAbstractItemModel::modelReset, this, queueReload);
     connect(sourceModel, &QAbstractItemModel::rowsInserted, this, queueReload);
     connect(sourceModel, &QAbstractItemModel::rowsRemoved, this, queueReload);
-    connect(sourceModel, &QAbstractItemModel::dataChanged, this, queueReload);
+    connect(sourceModel, &QAbstractItemModel::dataChanged, this, [queueReload](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+        const bool badgesOnly = !roles.isEmpty() && std::all_of(roles.begin(), roles.end(), [](int role) {
+            return role == UnreadBadge::ChannelUnreadRole || role == UnreadBadge::ChannelMentionCountRole;
+        });
+        if (!badgesOnly) queueReload();
+    });
 
     // The sets come with the tree, and the names and ranks with the roles and the roster.
     if (session_) {
         connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, queueReload);
         connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &ChannelsSection::refreshPane);
     }
-    if (members_) connect(members_, &QAbstractItemModel::modelReset, this, &ChannelsSection::refreshPane);
+    // The roster changes a member at a time: a rename, a role given, someone
+    // joining changes the names, colours and what may be edited here. All of a
+    // burst is one refresh, once the event loop is back; a new picture is none.
+    if (members_) {
+        auto* refresh = new QTimer(this);
+        refresh->setSingleShot(true);
+        refresh->setInterval(0);
+        connect(refresh, &QTimer::timeout, this, &ChannelsSection::refreshPane);
+        const auto later = [refresh] { refresh->start(); };
+        connect(members_, &QAbstractItemModel::modelReset, refresh, later);
+        connect(members_, &QAbstractItemModel::rowsInserted, refresh, later);
+        connect(members_, &QAbstractItemModel::rowsRemoved, refresh, later);
+        connect(members_, &QAbstractItemModel::dataChanged, refresh,
+                [refresh](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+            if (roles.size() == 1 && roles.first() == AdminUserModel::AvatarRole) return;
+            refresh->start();
+        });
+    }
 
     onCurrentChanged({}, {});
+}
+
+void ChannelsSection::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+
+    // What the server sent while another page was showing.
+    if (std::exchange(reloadWhenShown_, false)) reloadIfUnchanged();
 }
 
 void ChannelsSection::reloadIfUnchanged() {
@@ -1030,14 +1070,10 @@ ChannelsSection::SubjectInfo ChannelsSection::describe(const Overwrite& who) con
 
     // A member by the roster: their name, their colour, and whether they are below the user.
     info.name = tr("label.unknownMember");
-    for (int r = 0; members_ && r < members_->rowCount(); ++r) {
-        const AdminUserEntry* entry = members_->entryAt(r);
-        if (!entry || static_cast<quint64>(entry->userId) != who.id) continue;
-
+    if (const AdminUserEntry* entry = members_ ? members_->entryFor(static_cast<qint64>(who.id)) : nullptr) {
         info.name = entry->displayName.isEmpty() ? entry->username : entry->displayName;
-        info.colour = members_->colorFor(entry->roles);
+        info.colour = entry->colour;
         info.editable = session_ && entry->userId != session_->user().userId() && session_->outranks(entry->roles);
-        break;
     }
     return info;
 }
@@ -1200,7 +1236,7 @@ void ChannelsSection::openPicker(bool forAccess, const QRect& anchor) {
 
         const bool named = !entry->displayName.isEmpty();
         members.append({ who, named ? entry->displayName : entry->username, named ? entry->username : QString(),
-                         members_->colorFor(entry->roles) });
+                         entry->colour });
     }
     std::stable_sort(members.begin(), members.end(), [](const SubjectPicker::Candidate& a, const SubjectPicker::Candidate& b) {
         return a.name.compare(b.name, Qt::CaseInsensitive) < 0;

@@ -240,12 +240,20 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::framesAdvanced,
             viewport(), [this] { if (isVisible()) viewport()->update(); });
 
-    connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::updateMentionPopup);
-    connect(this, &QTextEdit::cursorPositionChanged, this, &DynQTextEdit::updateMentionPopup);
+    // Both fire for one keystroke; the second finds nothing changed and stops there.
+    connect(this, &QTextEdit::textChanged, this, &DynQTextEdit::mentionContextChanged);
+    connect(this, &QTextEdit::cursorPositionChanged, this, &DynQTextEdit::mentionContextChanged);
 
-    // Avatars decode off the UI thread; an open list picks them up as they arrive.
-    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] {
-        if (mentionPopup_ && mentionPopup_->isVisible() && mentionTrigger_ == QLatin1Char('@')) updateMentionPopup();
+    // Avatars decode off the UI thread; an open list picks them up as they
+    // arrive, the picture on its row and nothing else.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString& key) {
+        if (!mentionPopup_ || !mentionPopup_->isVisible() || mentionTrigger_ != QLatin1Char('@') || !mentionAvatar_) return;
+        for (int row = 0; row < mentionPopup_->count(); ++row) {
+            QListWidgetItem* item = mentionPopup_->item(row);
+            if (item->data(Qt::UserRole).toString() != key) continue;
+            const QPixmap avatar = mentionAvatar_(key);
+            if (!avatar.isNull()) item->setIcon(QIcon(avatar));
+        }
     });
 
     layoutOverlays();
@@ -849,6 +857,18 @@ void DynQTextEdit::acceptCommand() {
     emit commandChosen(name);
 }
 
+void DynQTextEdit::mentionContextChanged() {
+    // What the lists depend on: focus, where the cursor is, what is before it,
+    // and how long the text is (a "/" command is offered only at its end).
+    const QTextCursor cursor = textCursor();
+    const QString key = QStringLiteral("%1|%2|%3|%4|%5")
+        .arg(hasFocus() ? 1 : 0).arg(cursor.position()).arg(cursor.hasSelection() ? cursor.anchor() : -1)
+        .arg(document()->characterCount()).arg(cursor.block().text().left(cursor.positionInBlock()));
+    if (key == lastMentionContext_) return;
+    lastMentionContext_ = key;
+    updateMentionPopup();
+}
+
 void DynQTextEdit::updateMentionPopup() {
     if (!hasFocus()) {
         hideMentionPopup();
@@ -888,27 +908,39 @@ void DynQTextEdit::updateMentionPopup() {
     const auto labelOf = [this, trigger](const QString& name) {
         return trigger == QLatin1Char('@') && mentionLabel_ ? mentionLabel_(name) : QString();
     };
-    const auto found = [&typed](const QString& name, const QString& label) {
+    const auto found = [this, &typed](const QString& name, const QString& label) {
         if (name.startsWith(typed, Qt::CaseInsensitive)) return true;
+        if (label.isEmpty()) return false;
 
-        // Words are whatever letters and digits stand together.
-        static const QRegularExpression between(QStringLiteral("[^\\p{L}\\p{N}]+"));
-        for (const QString& word : label.split(between, Qt::SkipEmptyParts))
+        // Words are whatever letters and digits stand together; split once per name.
+        auto words = labelWords_.constFind(label);
+        if (words == labelWords_.constEnd()) {
+            static const QRegularExpression between(QStringLiteral("[^\\p{L}\\p{N}]+"));
+            if (labelWords_.size() >= kMaxLabelWords) labelWords_.clear();
+            words = labelWords_.insert(label, label.split(between, Qt::SkipEmptyParts));
+        }
+        for (const QString& word : *words)
             if (word.startsWith(typed, Qt::CaseInsensitive)) return true;
         return false;
     };
 
-    QStringList matches;
-    for (const QString& name : candidates)
-        if (found(name, labelOf(name))) matches << name;
+    // Each candidate's label asked for once, then only the first few put in order.
+    struct Match { QString name, label; };
+    QVector<Match> matches;
+    for (const QString& name : candidates) {
+        QString label = labelOf(name);
+        if (found(name, label)) matches.append({ name, std::move(label) });
+    }
     if (matches.isEmpty()) { hideMentionPopup(); return; }
 
     // In the order they are read: by the name shown.
-    std::sort(matches.begin(), matches.end(), [&labelOf](const QString& a, const QString& b) {
-        const QString la = labelOf(a), lb = labelOf(b);
-        return (la.isEmpty() ? a : la).compare(lb.isEmpty() ? b : lb, Qt::CaseInsensitive) < 0;
-    });
-    if (matches.size() > 8) matches = matches.mid(0, 8);
+    const auto shownFirst = [](const Match& a, const Match& b) {
+        return (a.label.isEmpty() ? a.name : a.label).compare(b.label.isEmpty() ? b.name : b.label, Qt::CaseInsensitive) < 0;
+    };
+    constexpr int kShown = 8;
+    const auto shownEnd = matches.size() > kShown ? matches.begin() + kShown : matches.end();
+    std::partial_sort(matches.begin(), shownEnd, matches.end(), shownFirst);
+    matches.erase(shownEnd, matches.end());
 
     if (!mentionPopup_) {
         mentionPopup_ = new QListWidget(window());
@@ -928,9 +960,10 @@ void DynQTextEdit::updateMentionPopup() {
     muted.setAlpha(150);
     const QPixmap hash = ChannelItemDelegate::hashGlyph(20, muted, devicePixelRatioF());
 
-    for (const QString& name : matches) {
+    QStringList names;
+    for (const auto& [name, label] : std::as_const(matches)) {
+        names << name;
         // The name it is shown by first, then the username a mention writes, quieter.
-        const QString label = labelOf(name);
         auto* item = new QListWidgetItem(label.isEmpty() ? name : label + QStringLiteral("   ") + name, mentionPopup_);
         item->setData(Qt::UserRole, name);
         item->setData(Qt::UserRole + 1, label);
@@ -941,7 +974,7 @@ void DynQTextEdit::updateMentionPopup() {
         }
     }
 
-    const int keep = matches.indexOf(previous);
+    const int keep = names.indexOf(previous);
     mentionPopup_->setCurrentRow(keep >= 0 ? keep : 0);
 
     // The lookbehind takes no width, so the match starts on the '@' or '#' itself.

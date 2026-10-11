@@ -8,11 +8,14 @@
 #include "src/utils/TextSanitize.h"
 #include "src/utils/UsernamePolicy.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/model/ThreadFromServer.h"
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QJsonDocument>
 #include <QListView>
 #include <sodium.h>
+
+using synapsys::model::RosterMember;
 
 using synapsys::controller::MessageController;
 using synapsys::utils::AvatarStore;
@@ -99,7 +102,12 @@ MessageController::MessageController(
     QObject(parent),
     messageModel(messageModel),
     listMessages(listMessages)
-{}
+{
+    // Pictures are not asked for while a password must be chosen; once it is, they are.
+    connect(this, &MessageController::passwordChangeCompleted, this, [this] {
+        if (rosterKnown_) askForRosterPictures(QVector<RosterMember>(roster_.cbegin(), roster_.cend()));
+    });
+}
 
 QString MessageController::getProfilePicture(const QString& username) const {
     return profilePictureCache.value(username, "");
@@ -238,12 +246,14 @@ void MessageController::displayChatMessage(const Message& msg) {
     listMessages->scrollTo(lastIndex);
 }
 
-void MessageController::displayChatHistory(const QVector<Message>& messages) {
+void MessageController::displayChatHistory(const QString& channelId, const QVector<Message>& messages) {
     QList<Message> decrypted;
     decrypted.reserve(messages.size());
     QSet<QString> inPage;
 
     for (const auto& msg : messages) {
+        // Only the page's own: each message is decrypted with its own channel's key.
+        if (msg.channelId() != channelId) continue;
         if (msg.content().isEmpty() && !msg.deleted() && msg.kind().isEmpty()) continue;
         decrypted.append(decryptForDisplay(msg));
         inPage.insert(msg.id());
@@ -372,6 +382,12 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"TOO_MANY_ANSWERS",   "messageBox.invalidJSON.error"},
         {"TOO_MANY_THREADS",   "messageBox.tooManyThreads.error"},
         {"ROLE_CHANGED",       "messageBox.roleChanged.error"},
+        {"ACCOUNT_NOT_FOUND",  "messageBox.recoveryAccountNotFound.error"},
+        {"MISSING_ACCOUNT_ID", "messageBox.missingFields.error"},
+        {"INVALID_SIGNATURE",  "messageBox.recoveryInvalidSignature.error"},
+        {"NO_PENDING_CHALLENGE", "messageBox.recoveryNoChallenge.error"},
+        {"INVALID_CODE",       "messageBox.recoveryInvalidCode.error"},
+        {"UPDATE_FAILED",      "messageBox.recoveryUpdateFailed.error"},
     };
 
     // A code this client does not know is the server's own words, and those
@@ -407,7 +423,8 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // old socket was never answered and has to be askable again.
                 requestedAvatars.clear();
                 deferredAsks_.clear();
-                lastUserList = QJsonObject();
+                roster_.clear();
+                rosterKnown_ = false;
                 // Pictures are known by username, and names are per server:
                 // nothing learned on the last login carries into this one.
                 profilePictureCache.clear();
@@ -506,8 +523,9 @@ void MessageController::handleRecoveryResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj)) {
         emit recoverySuccessful();
     } else {
-        QString err = obj["error"].toString("Recovery failed");
-        emit recoveryFailed(err);
+        // The server's code, in this client's words: never its own.
+        const QString code = obj["error"].toString(QStringLiteral("SERVER_ERROR"));
+        emit recoveryFailed(appendRetryInfo(getErrorMessage(code), code, obj));
     }
 }
 
@@ -560,10 +578,13 @@ void MessageController::handleChatMessage(const QJsonObject& obj) {
         if (!msg.channelId().isEmpty())
             emit channelMessageArrived(msg);
 
-        if (msg.channelId() == currentChannelId && detached_) {
+        // Only the open channel's reaches the view, which conversations share:
+        // none without a channel, and none while no channel is open.
+        const bool shown = !currentChannelId.isEmpty() && msg.channelId() == currentChannelId;
+        if (shown && detached_) {
             // Shown once the view has caught up with the present, not under the past.
             held_.append(msg);
-        } else if (msg.channelId() == currentChannelId || msg.channelId().isEmpty()) {
+        } else if (shown) {
             emit chatMessageReceived(msg);
         }
     } else {
@@ -723,154 +744,141 @@ void MessageController::handleLookupResponse(const QJsonObject& obj) {
 
 
 void MessageController::handleUserListUpdate(const QJsonObject& obj) {
-    lastUserList = obj;
-    lastUserList["activeUsers"]   = cleanAccounts(obj["activeUsers"].toArray());
-    lastUserList["inactiveUsers"] = cleanAccounts(obj["inactiveUsers"].toArray());
-    noteMemberRoles();
-    emitResolvedUserList();
+    // Read once, here, and kept by id: every change after this one is applied
+    // in place, and only what it names goes any further.
+    roster_.clear();
+    for (const char* key : { "activeUsers", "inactiveUsers" }) {
+        const bool connected = qstrcmp(key, "activeUsers") == 0;
+        for (const QJsonValue& v : cleanAccounts(obj[QLatin1String(key)].toArray())) {
+            const RosterMember m = RosterMember::fromJson(v.toObject(), connected);
+            if (m.userId != 0) roster_.insert(m.userId, m);
+        }
+    }
+    rosterKnown_ = true;
+
+    const QVector<RosterMember> everyone(roster_.cbegin(), roster_.cend());
+    noteRosterMembers(everyone, {}, true);
+    askForRosterPictures(everyone);
+
+    emit rosterReset(roster_);
+    emit userListUpdated();
 }
 
 void MessageController::handleUserListDelta(const QJsonObject& obj) {
-    if (lastUserList.isEmpty()) return;
+    if (!rosterKnown_) return;
 
     // Every account the change names leaves its old place first.
-    QSet<QString> replaced;
+    QVector<quint64> removed;
     for (const QJsonValue& v : obj["removed"].toArray()) {
-        const QString id = v.toString();
-        if (!id.isEmpty()) replaced.insert(id);
+        const quint64 id = v.toString().toULongLong();
+        if (id != 0 && roster_.remove(id)) removed.append(id);
     }
 
-    // An entry that cannot be kept still takes the old one out of the list.
-    QVector<QJsonObject> changed;
+    // An entry that cannot be kept still takes the old one out of the list;
+    // one that reads as it did changes nothing further down.
+    QVector<RosterMember> changed;
     for (const QJsonValue& v : obj["changed"].toArray()) {
         QJsonObject entry = v.toObject();
-        const QString id = entry["userId"].toString();
-        if (id.isEmpty()) continue;
-        replaced.insert(id);
-        if (cleanAccount(entry)) changed.append(entry);
+        const quint64 id = entry["userId"].toString().toULongLong();
+        if (id == 0) continue;
+
+        if (!cleanAccount(entry)) {
+            if (roster_.remove(id)) removed.append(id);
+            continue;
+        }
+
+        const RosterMember m = RosterMember::fromJson(entry, entry["online"].toBool());
+        const auto it = roster_.constFind(id);
+        if (it != roster_.constEnd() && *it == m) continue;
+        roster_.insert(id, m);
+        changed.append(m);
     }
-    if (replaced.isEmpty()) return;
+    if (changed.isEmpty() && removed.isEmpty()) return;
 
-    QJsonArray active, inactive;
-    for (const QJsonValue& v : lastUserList["activeUsers"].toArray())
-        if (!replaced.contains(v.toObject()["userId"].toString())) active.append(v);
-    for (const QJsonValue& v : lastUserList["inactiveUsers"].toArray())
-        if (!replaced.contains(v.toObject()["userId"].toString())) inactive.append(v);
+    noteRosterMembers(changed, removed, false);
+    askForRosterPictures(changed);
 
-    // Then the new entry goes where it says it belongs.
-    for (QJsonObject entry : changed) {
-        const bool online = entry["online"].toBool();
-        entry.remove("online");
-        (online ? active : inactive).append(entry);
-    }
-
-    lastUserList["activeUsers"]   = active;
-    lastUserList["inactiveUsers"] = inactive;
-    noteMemberRoles();
-    emitResolvedUserList();
+    emit rosterChanged(changed, removed);
+    emit userListUpdated();
 }
 
-void MessageController::noteMemberRoles() {
-    QHash<QString, QJsonArray> roles;
-    for (const char* key : { "activeUsers", "inactiveUsers" })
-        for (const QJsonValue& v : lastUserList[QLatin1String(key)].toArray()) {
-            const QJsonObject u = v.toObject();
-            roles.insert(u["userId"].toString(), u["roles"].toArray());
+void MessageController::noteRosterMembers(const QVector<RosterMember>& changed, const QVector<quint64>& removed, bool whole) {
+    // Pictures first: an author's avatar is found through whatever name the
+    // maps below yield, so the new picture has to be in place before them.
+    // Only a picture the store holds under the hash the roster names.
+    QMap<QString, QString> pictures;
+    for (const RosterMember& m : changed) {
+        if (m.avatarHash.isEmpty() || !AvatarStore::instance().holds(m.avatarHash)) continue;
+        const QString image = AvatarStore::instance().get(m.avatarHash);
+        if (image.isEmpty() || profilePictureCache.value(m.username) == image) continue;
+        cacheProfilePicture(m.username, image);
+        if (profilePictureCache.contains(m.username)) pictures.insert(m.username, image);
+    }
+    if (!pictures.isEmpty()) messageModel->setProfilePictureCache(pictures);
+
+    // Who is someone new, or holds other roles than before: what can change
+    // who sees which channel. Someone leaving changes nothing there.
+    bool names = whole, roles = whole, rolesMoved = false;
+    if (whole) {
+        QHash<quint64, QString> byId, shown;
+        QHash<quint64, QVector<quint64>> held;
+        for (const RosterMember& m : changed) {
+            byId.insert(m.userId, m.username);
+            if (!m.displayName.isEmpty()) shown.insert(m.userId, m.displayName);
+            held.insert(m.userId, m.roles);
+
+            const auto before = rosterRoles_.constFind(m.userId);
+            rolesMoved = rolesMoved || before == rosterRoles_.constEnd() || *before != m.roles;
+        }
+        rosterNames_ = std::move(byId);
+        rosterDisplayNames_ = std::move(shown);
+        rosterRoles_ = std::move(held);
+    } else {
+        for (const quint64 id : removed) {
+            names |= rosterNames_.remove(id) > 0;
+            names |= rosterDisplayNames_.remove(id) > 0;
+            roles |= rosterRoles_.remove(id) > 0;
         }
 
-    // Presence moves people between the two lists and changes nothing here;
-    // someone gone needs nothing either, since their row goes with them.
-    bool changed = false;
-    for (auto it = roles.constBegin(); it != roles.constEnd() && !changed; ++it) {
-        const auto before = memberRoles_.constFind(it.key());
-        changed = before == memberRoles_.constEnd() || *before != it.value();
+        for (const RosterMember& m : changed) {
+            const auto name = rosterNames_.constFind(m.userId);
+            if (name == rosterNames_.constEnd() || *name != m.username) {
+                names = true;
+                rosterNames_.insert(m.userId, m.username);
+            }
+
+            if (rosterDisplayNames_.value(m.userId) != m.displayName) {
+                names = true;
+                if (m.displayName.isEmpty()) rosterDisplayNames_.remove(m.userId);
+                else rosterDisplayNames_.insert(m.userId, m.displayName);
+            }
+
+            const auto before = rosterRoles_.constFind(m.userId);
+            if (before == rosterRoles_.constEnd() || *before != m.roles) {
+                roles = rolesMoved = true;
+                rosterRoles_.insert(m.userId, m.roles);
+            }
+        }
     }
 
-    memberRoles_ = std::move(roles);
-    if (changed) emit memberRolesChanged();
+    if (names) messageModel->setUserNames(rosterNames_, rosterDisplayNames_);
+    if (roles) messageModel->setUserRoles(rosterRoles_);
+    if (rolesMoved) emit memberRolesChanged();
 }
 
-void MessageController::emitResolvedUserList() {
-    QJsonObject resolved = lastUserList;
-    QSet<QString> unheld;
-
-    auto fillArray = [&](const char* key) {
-        QJsonArray arr = resolved[QLatin1String(key)].toArray();
-        for (int i = 0; i < arr.size(); ++i) {
-            QJsonObject u = arr[i].toObject();
-
-            const QString hash = u["avatarHash"].toString();
-            if (!hash.isEmpty()) {
-                const QString image = AvatarStore::instance().get(hash);
-                if (image.isEmpty())
-                    unheld.insert(hash);
-                else
-                    u["profilePicture"] = image;
-            }
-            // Banners are named the same way and fetched by the same request;
-            // they are read from the store when a card opens, never inlined.
-            const QString banner = u["bannerHash"].toString();
-            if (!banner.isEmpty() && AvatarStore::instance().get(banner).isEmpty())
-                unheld.insert(banner);
-
-            arr[i] = u;
-        }
-        resolved[QLatin1String(key)] = arr;
-    };
-
-    fillArray("activeUsers");
-    fillArray("inactiveUsers");
-
-    emit userListUpdated(resolved);
-
-    QHash<quint64, QString> namesByUserId;
-    QHash<quint64, QString> displayNamesByUserId;
-
-    QHash<quint64, QVector<quint64>> rolesByUserId;
-
-    auto cacheFromArray = [&](const QJsonArray& arr) {
-        for (const auto& item : arr) {
-            QJsonObject u = item.toObject();
-
-            // Only a picture the store holds under the hash the roster names:
-            // an image sent inline instead is shown, but never kept.
-            const QString hash = u["avatarHash"].toString();
-            if (!hash.isEmpty()) cacheProfilePicture(u["username"].toString(), AvatarStore::instance().get(hash));
-
-            const quint64 id = u["userId"].toString().toULongLong();
-            if (id != 0) {
-                namesByUserId.insert(id, u["username"].toString());
-                if (const QString shown = u["displayName"].toString(); !shown.isEmpty()) displayNamesByUserId.insert(id, shown);
-                QVector<quint64> held;
-                for (const QJsonValue& r : u["roles"].toArray()) {
-                    const quint64 roleId = r.toString().toULongLong();
-                    if (roleId != 0) held.append(roleId);
-                }
-                rolesByUserId.insert(id, held);
-            }
-        }
-    };
-
-    cacheFromArray(resolved["activeUsers"].toArray());
-    cacheFromArray(resolved["inactiveUsers"].toArray());
-    messageModel->setProfilePictureCache(profilePictureCache);
-
-    // Must follow the picture cache: the avatar is resolved through whatever
-    // name this map yields, so the new picture has to be in place first.
-    messageModel->setUserNames(namesByUserId, displayNamesByUserId);
-    messageModel->setUserRoles(rolesByUserId);
-
-    // Refused until the password is set, and a hash asked for is not asked
-    // again: the roster that follows the change asks for them instead.
+void MessageController::askForRosterPictures(const QVector<RosterMember>& members) {
+    // Refused until the password is set, and asked for once it is; a hash
+    // asked for on this connection is not asked again. Whether one is held is
+    // asked of the disk without reading it: a banner is read when a card opens.
     if (passwordChangeRequired_) return;
 
     QStringList toFetch;
-    for (const QString& hash : unheld) {
-        if (!requestedAvatars.contains(hash)) {
+    for (const RosterMember& m : members)
+        for (const QString& hash : { m.avatarHash, m.bannerHash }) {
+            if (hash.isEmpty() || requestedAvatars.contains(hash) || AvatarStore::instance().holds(hash)) continue;
             requestedAvatars.insert(hash);
             toFetch << hash;
         }
-    }
 
     if (!toFetch.isEmpty())
         emit avatarsNeeded(toFetch);
@@ -879,7 +887,7 @@ void MessageController::emitResolvedUserList() {
 void MessageController::requestPictures(const QStringList& hashes) {
     QStringList wanted;
     for (const QString& hash : hashes) {
-        if (requestedAvatars.contains(hash) || !AvatarStore::instance().get(hash).isEmpty()) continue;
+        if (requestedAvatars.contains(hash) || AvatarStore::instance().holds(hash)) continue;
         requestedAvatars.insert(hash);
         wanted << hash;
     }
@@ -893,23 +901,28 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
 
     // Only pictures this client asked for: anything else is a server filling
     // the cache, and the disk under it, with pictures nobody will show.
-    bool stored = false;
+    QSet<QString> stored;
     for (auto it = avatars.constBegin(); it != avatars.constEnd(); ++it) {
         if (!requestedAvatars.contains(it.key())) continue;
-        stored |= AvatarStore::instance().put(it.key(), it.value().toString());
+        if (AvatarStore::instance().put(it.key(), it.value().toString())) stored.insert(it.key());
     }
 
-    // Re-emit rather than patch, so exactly one path turns hashes into pictures.
-    if (stored && !lastUserList.isEmpty())
-        emitResolvedUserList();
-    if (stored) emit imagesStored();
+    // The members showing one of them, and only those, are told.
+    if (!stored.isEmpty() && rosterKnown_) {
+        QVector<RosterMember> showing;
+        for (const RosterMember& m : std::as_const(roster_))
+            if (stored.contains(m.avatarHash)) showing.append(m);
+        if (!showing.isEmpty()) noteRosterMembers(showing, {}, false);
+        emit rosterPicturesStored(stored);
+    }
+    if (!stored.isEmpty()) emit imagesStored();
 
     // Put off for the next request, and so asked for again.
     static constexpr int kMaxDeferredAsks = 3;
     QStringList again;
     for (const QJsonValue& v : obj["deferred"].toArray()) {
         const QString hash = v.toString();
-        if (!requestedAvatars.contains(hash) || !AvatarStore::instance().get(hash).isEmpty()) continue;
+        if (!requestedAvatars.contains(hash) || AvatarStore::instance().holds(hash)) continue;
         if (++deferredAsks_[hash] > kMaxDeferredAsks) continue;
         again << hash;
     }
@@ -985,8 +998,8 @@ void MessageController::handleTypingIndicator(const QJsonObject& obj) {
 void MessageController::handleSystemMessage(const QJsonObject& obj) {
     QString msg = obj["message"].toString();
     if (!msg.isEmpty()) {
+        // Not logged: the words are the operator's, and the log is the user's journal.
         emit systemMessageReceived(msg);
-        qDebug() << "System message received:" << msg;
     }
 }
 
@@ -1277,7 +1290,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
 
     case MAGIC_THREAD_CREATE_RESPONSE:
         if (isSuccessStatus(obj)) {
-            const auto thread = synapsys::model::Thread::fromJson(obj["thread"].toObject());
+            const auto thread = synapsys::model::threadFromServer(obj["thread"].toObject());
             noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
             emit threadCreated(thread);
         } else {
@@ -1293,7 +1306,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         }
         QVector<synapsys::model::Thread> threads;
         for (const QJsonValue& v : obj["threads"].toArray()) {
-            threads.append(synapsys::model::Thread::fromJson(v.toObject()));
+            threads.append(synapsys::model::threadFromServer(v.toObject()));
             noteThreadParent(QString::number(threads.last().id), QString::number(threads.last().channelId));
         }
         // Asked for by id rather than a page: no place in the list.
@@ -1313,7 +1326,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         if (obj["op"].toString() == QLatin1String("deleted")) {
             emit threadDeleted(obj["threadId"].toString(), obj["channelId"].toString());
         } else {
-            const auto thread = synapsys::model::Thread::fromJson(obj["thread"].toObject());
+            const auto thread = synapsys::model::threadFromServer(obj["thread"].toObject());
             if (thread.id == 0 || thread.channelId == 0) break;
             noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
             emit threadChanged(thread, obj["op"].toString());

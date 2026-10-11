@@ -18,6 +18,7 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
@@ -32,6 +33,7 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QSettings>
 #include "src/network/SecureProtocol.h"
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -324,6 +326,15 @@ void AppController::connectSignals() {
         prompts_->warn(text("messageBox.rememberedLoginRejected.title"), text("messageBox.rememberedLoginRejected.body"));
     }, Qt::QueuedConnection);
 
+    // The vault took too long to open while the server's frames waited:
+    // signed out cleanly, and said why, rather than left half logged in.
+    connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
+        if (why != QLatin1String("VAULT_TIMEOUT")) return;
+
+        signOut();
+        prompts_->warn(text("messageBox.vaultTimeout.title"), text("messageBox.vaultTimeout.body"));
+    }, Qt::QueuedConnection);
+
     // Not only in the log: what this device had for the account is set
     // aside, and everyone it wrote to will see a new safety number.
     connect(dmIdentityController_, &DmIdentityController::identityReplaced, this, [this](int) {
@@ -353,9 +364,11 @@ void AppController::connectSignals() {
     connect(ui->dmConversationsView, &DmConversationsView::historyModeRequested,
             dmMessageController_, &DmMessageController::requestHistoryMode);
 
-    // Saved, then said: the other person hears of it from the conversation itself.
-    connect(dmConversationController_, &DmConversationController::conversationExported,
-            dmMessageController_, &DmMessageController::sendExportNotice);
+    // Saved, then said: the other person hears of it from the conversation
+    // itself, and a file they cannot be told of is removed again.
+    dmConversationController_->setExportNoticeSender([this](const QString& peer) {
+        return dmMessageController_->sendExportNotice(peer);
+    });
 
     connect(dmIdentityController_, &DmIdentityController::identityReady,
             dmSessionController_, &DmSessionController::restoreConversations);
@@ -547,7 +560,9 @@ void AppController::disconnectFromServer() {
     synapsys::utils::ExpressionCatalog::instance().clear();
 
     dmIdentityController_->clearLocalPrekeys();
+    dmIdentityController_->resetPending();
     dmSessionController_->clearPendingRequests();
+    authController_->forgetPendingLogin();
 
     // Before the rows go: the counts are saved from them.
     dmConversationController_->resetUnreadState();
@@ -564,6 +579,9 @@ void AppController::disconnectFromServer() {
     synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
     uiController->getMessageModel()->clear();
+
+    // Written out and dropped from memory before the key that seals them goes.
+    network::DmHistoryStore::closeAll();
 
     // Drops user, channel, DM peer, ephemeral caches/dividers, pending DM
     // modes, and scrubs the DM identity + storage password.
@@ -644,6 +662,15 @@ void AppController::onAccountDeleted() {
 
     // Gone, so its name may be somebody's new account.
     synapsys::network::KnownAccounts::forgetAccount(serverTag, accountId);
+
+    // And what the settings file kept for it on this server: the channel it
+    // had open and its event reminders.
+    if (!serverTag.isEmpty() && account.userId() != 0) {
+        const QString who = serverTag + QLatin1Char('/') + QString::number(account.userId());
+        QSettings settings;
+        settings.remove(QStringLiteral("chat/lastChannel/") + who);
+        settings.remove(QStringLiteral("calendar/reminders/") + who);
+    }
 
     authController_->forgetRememberedLoginFor(serverId, account.username());
 

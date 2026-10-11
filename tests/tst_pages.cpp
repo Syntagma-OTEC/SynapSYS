@@ -1187,7 +1187,7 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
         if (auto* buttons = dialog->findChild<QDialogButtonBox*>()) buttons->button(QDialogButtonBox::Yes)->click();
         else dialog->reject();
     });
-    QVERIFY(prompts.confirmNewServerIdentity("NERV HQ", print));
+    QVERIFY(prompts.confirmNewServerIdentity("Syntagma HQ", print));
     QCOMPARE(Overlay::topmost(window), nullptr);
 }
 
@@ -1195,7 +1195,7 @@ void TestPages::serverIdentityQuestionCanBeWithdrawn() {
     synapsys::ui::QtUserPrompts prompts(window);
     // The connection that asked goes while the question is up: it answers no.
     withDialogLater(window, "serverIdentityQuestion", [&prompts](QDialog*) { prompts.withdrawServerIdentityQuestion(); });
-    QVERIFY(!prompts.confirmNewServerIdentity("NERV HQ", "AB:CD"));
+    QVERIFY(!prompts.confirmNewServerIdentity("Syntagma HQ", "AB:CD"));
     QTRY_COMPARE(Overlay::topmost(window), nullptr);
 
     // With none up, withdrawing does nothing.
@@ -1278,8 +1278,8 @@ void TestPages::loginNamesTheServer() {
     LoginPage* page = loginIn(host);
     const QString none = page->form()->loginSubtitle->text();
 
-    page->setServerName("NERV HQ");
-    QVERIFY(page->form()->loginSubtitle->text().contains("NERV HQ") || page->form()->loginSubtitle->text() != none);
+    page->setServerName("Syntagma HQ");
+    QVERIFY(page->form()->loginSubtitle->text().contains("Syntagma HQ") || page->form()->loginSubtitle->text() != none);
     page->setServerName(QString());
     QCOMPARE(page->form()->loginSubtitle->text(), none);
 }
@@ -1662,7 +1662,7 @@ void TestPages::invitesShowCodesAsText() {
 void TestPages::settingsHeadingsAreText() {
     // A heading can be a server's name.
     auto* page = new SettingsPage("settings", Scope::Session);
-    const QString name = QStringLiteral("<img src=\"file:///etc/passwd\">NERV");
+    const QString name = QStringLiteral("<img src=\"file:///etc/passwd\">Syntagma");
     const int heading = page->addHeading(name);
     page->addSection(new QWidget, "Overview");
 
@@ -1877,7 +1877,7 @@ void TestPages::memberCardGrowsForSeveralRolesAndCopiesTheId() {
     QSignalSpy given(&card, &MemberCard::roleAddRequested);
     MemberCard::Info info;
     info.userId = 20;
-    info.username = QStringLiteral("misato");
+    info.username = QStringLiteral("mira");
     info.roles = { 600 };
     card.showFor(info, QRect(600, 300, 1, 1));
     QVERIFY(card.isVisible());
@@ -1912,7 +1912,7 @@ void TestPages::memberCardGrowsForSeveralRolesAndCopiesTheId() {
 
     // Someone with no say over members does not see it.
     session.setUser(User::fromJsonObject(QJsonObject{
-        {"userId", "11"}, {"username", "shinji"}, {"roles", QJsonArray{}} }));
+        {"userId", "11"}, {"username", "sam"}, {"roles", QJsonArray{}} }));
     card.showFor(info, QRect(600, 300, 1, 1));
     QVERIFY(!copy->isVisible());
 }

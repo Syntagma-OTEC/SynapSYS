@@ -392,7 +392,7 @@ private slots:
 
         // As if this device had known the user as another account.
         KnownAccounts::forgetServer(tag);
-        KnownAccounts::remember(tag, userId_, name_, QStringLiteral("0123456789abcdef0123456789abcdef"));
+        KnownAccounts::remember(tag, userId_, name_, QStringLiteral("0123456789ABCDEF0123456789ABCDEF"));
 
         QString why;
         QVERIFY(!login(name_, password_, &why));

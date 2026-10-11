@@ -27,6 +27,7 @@
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/DocsText.h"
 #include "src/utils/NCCrypt.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -37,6 +38,8 @@
 #include <QLabel>
 #include <QMenu>
 #include <QPushButton>
+#include <QMultiHash>
+#include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -362,8 +365,15 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
         }
 
         case MAGIC_DOCS_CREATE_RESPONSE:
-        case MAGIC_DOCS_SAVE_RESPONSE:
-            if (!editing_) break;
+        case MAGIC_DOCS_SAVE_RESPONSE: {
+            // Only the answer to this draft's save: a late one for another
+            // page would end this draft, its text and its hold with it.
+            if (!editing_ || !draft_.saving) break;
+            const bool create = magic == MAGIC_DOCS_CREATE_RESPONSE;
+            if (create != draft_.pageId.isEmpty()) break;
+            if (!create && obj.contains("pageId") && obj["pageId"].toString() != draft_.pageId) break;
+            if (create && obj.contains("channelId") && obj["channelId"].toString() != draft_.channelId) break;
+
             draft_.saving = false;
             if (ok) {
                 // Read back as saved: a new page once the tree has it, a saved one when its new version comes.
@@ -376,6 +386,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 prompts_->warn(text("messageBox.docsSaveFailed.title"), error);
             }
             break;
+        }
 
         case MAGIC_DOCS_HISTORY_RESPONSE: {
             if (!history_ || obj["pageId"].toString() != historyPage_) break;
@@ -409,7 +420,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             const docs::PageText words = docs::PageText::fromJson(
                 QJsonDocument::fromJson(unseal(obj["content"].toString(), channel_).toUtf8()).object());
             DocsPageView::Content content;
-            content.title = unseal(obj["title"].toString(), channel_);
+            content.title = synapsys::text::displayName(unseal(obj["title"].toString(), channel_), docs::kMaxTitleChars);
             content.meta = text("label.docsVersionMeta").arg(nameOf(info.editedBy), agoText(info.editedAtMs), QString::number(info.version));
             content.body = words.body;
             content.media = words.media;
@@ -442,10 +453,12 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
 void DocsController::showList(const QJsonObject& answer) {
     pages_.clear();
     for (const QJsonValue& v : answer["pages"].toArray()) {
+        // No more than a channel holds: the tree is walked per change.
+        if (pages_.size() >= docs::kMaxPages) break;
         Page p;
         p.info = docs::PageInfo::fromJson(v.toObject());
         if (p.info.id == 0) continue;
-        p.title = unseal(p.info.title, channel_).left(docs::kMaxTitleChars);
+        p.title = synapsys::text::displayName(unseal(p.info.title, channel_), docs::kMaxTitleChars);
         pages_.insert(QString::number(p.info.id), p);
     }
 
@@ -493,7 +506,7 @@ void DocsController::applyUpdate(const QJsonObject& update) {
         Page p;
         p.info = docs::PageInfo::fromJson(update["page"].toObject());
         if (p.info.id == 0) return;
-        p.title = unseal(p.info.title, channel_).left(docs::kMaxTitleChars);
+        p.title = synapsys::text::displayName(unseal(p.info.title, channel_), docs::kMaxTitleChars);
         const QString id = QString::number(p.info.id);
         pages_.insert(id, p);
         refreshTree();
@@ -596,7 +609,7 @@ void DocsController::showPage(const QJsonObject& answer) {
     // What the tree knows of it, brought up to date.
     Page known;
     known.info = info;
-    known.title = unseal(info.title, channel_).left(docs::kMaxTitleChars);
+    known.title = synapsys::text::displayName(unseal(info.title, channel_), docs::kMaxTitleChars);
     pages_.insert(id, known);
 
     const docs::PageText words = docs::PageText::fromJson(
@@ -1058,10 +1071,20 @@ int DocsController::depthOf(const QString& pageId) const {
 }
 
 QStringList DocsController::subtreeOf(const QString& pageId) const {
+    // Children by parent once, then a walk down with a set of those seen:
+    // linear in the pages, whatever cycles a server makes of them.
+    QMultiHash<QString, QString> children;
+    for (auto it = pages_.constBegin(); it != pages_.constEnd(); ++it)
+        children.insert(QString::number(it->info.parentId), it.key());
+
     QStringList out{ pageId };
+    QSet<QString> seen{ pageId };
     for (int i = 0; i < out.size() && out.size() <= docs::kMaxPages; ++i)
-        for (auto it = pages_.constBegin(); it != pages_.constEnd(); ++it)
-            if (QString::number(it->info.parentId) == out[i] && !out.contains(it.key())) out << it.key();
+        for (const QString& child : children.values(out[i]))
+            if (!seen.contains(child)) {
+                seen.insert(child);
+                out << child;
+            }
     return out;
 }
 
