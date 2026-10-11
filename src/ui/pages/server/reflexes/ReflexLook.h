@@ -17,6 +17,7 @@
 #include <QVector>
 #include <QWidget>
 
+class QAbstractButton;
 class QCheckBox;
 class QComboBox;
 class QFrame;
@@ -65,13 +66,14 @@ namespace synapsys::ui::reflexes {
             QLineEdit* label = nullptr;
             QComboBox* style = nullptr;
             IdPills* roles = nullptr;
-            QCheckBox* again = nullptr;
+            QAbstractButton* again = nullptr;   ///< A switch: may be pressed again.
             StepList* steps = nullptr;
             EditorContext* ctx = nullptr;   ///< What its steps see; lives as long as its box.
         };
 
         void addField(const QString& name, const QString& value);
         void addButton(const QJsonObject& button);
+        void addMenu(const QJsonObject& menu);
         ReflexValueEdit* valueBox(const QString& tmpl, const QString& accessible, QWidget* parent);
         void refresh();
 
@@ -96,5 +98,14 @@ namespace synapsys::ui::reflexes {
         QVBoxLayout* buttonRows_ = nullptr;
         QVector<Button> buttons_;
         QPushButton* addButton_ = nullptr;
+
+        // The dropdown of roles: one at most, above the buttons.
+        QVBoxLayout* menuRow_ = nullptr;
+        QPointer<QFrame> menuBox_;
+        QLineEdit* menuPlaceholder_ = nullptr;
+        QPushButton* menuSeveral_ = nullptr;
+        IdPills* menuRoles_ = nullptr;
+        IdPills* menuWho_ = nullptr;
+        QPushButton* addMenu_ = nullptr;
     };
 }

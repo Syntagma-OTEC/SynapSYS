@@ -3,6 +3,7 @@
 #include "ReflexValueEdit.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -22,6 +23,7 @@ namespace synapsys::ui::reflexes {
 
     namespace {
         constexpr int kMaxButtons = 5;
+        constexpr int kMaxMenuPlaceholder = 100;   // as the server reads a dropdown
         constexpr int kMaxFields = 10;
         constexpr int kMaxButtonLabel = 40;
         constexpr int kMaxFieldName = 64;
@@ -122,18 +124,34 @@ namespace synapsys::ui::reflexes {
         cv->addWidget(footer_);
         v->addWidget(cardBox_);
 
-        // Buttons, each with who may press it and the steps a press runs.
+        // A dropdown of roles, then buttons, each with who may press it and the steps a press runs.
         buttonsBox_ = new QWidget(this);
         buttonsBox_->setObjectName(QStringLiteral("reflexWords"));
         auto* bv = new QVBoxLayout(buttonsBox_);
         bv->setContentsMargins(0, 0, 0, 0);
         bv->setSpacing(6);
+        menuRow_ = new QVBoxLayout;
+        menuRow_->setSpacing(6);
+        bv->addLayout(menuRow_);
+        if (step.value("menu").isObject()) addMenu(step.value("menu").toObject());
         buttonRows_ = new QVBoxLayout;
         buttonRows_->setSpacing(6);
         bv->addLayout(buttonRows_);
         for (const QJsonValue& b : step.value("buttons").toArray()) addButton(b.toObject());
+
+        auto* adds = new QHBoxLayout;
+        adds->setSpacing(16);
+        addMenu_ = linkButton(text("button.addDropdown"), buttonsBox_);
         addButton_ = linkButton(text("button.addButton"), buttonsBox_);
-        bv->addWidget(addButton_, 0, Qt::AlignLeft);
+        adds->addWidget(addMenu_);
+        adds->addWidget(addButton_);
+        adds->addStretch(1);
+        bv->addLayout(adds);
+        connect(addMenu_, &QPushButton::clicked, this, [this] {
+            addMenu(QJsonObject{ {"multiple", false} });
+            refresh();
+            emit this->changed();
+        });
         connect(addButton_, &QPushButton::clicked, this, [this] {
             addButton(QJsonObject{ {"label", text("look.newButton")}, {"style", "secondary"} });
             refresh();
@@ -212,45 +230,78 @@ namespace synapsys::ui::reflexes {
         v->setContentsMargins(12, 2, 0, 2);
         v->setSpacing(4);
 
-        // "Button [label] [style] · only [roles] · can be pressed again", then its steps.
-        QWidget* line = sentence(b.box);
-        line->layout()->addWidget(glyphLabel(Glyph::Button, line));
-        line->layout()->addWidget(word(text("look.button"), line));
-        b.label = new QLineEdit(button.value("label").toString(), line);
+        // Its label and look, then who may press it, then whether it can be pressed again; its steps under them.
+        auto* head = new QWidget(b.box);
+        head->setObjectName(QStringLiteral("reflexSentence"));
+        auto* headRow = new QHBoxLayout(head);
+        headRow->setContentsMargins(0, 0, 0, 0);
+        headRow->setSpacing(8);
+        headRow->addWidget(glyphLabel(Glyph::Button, head));
+        headRow->addWidget(word(text("look.button"), head));
+        b.label = new QLineEdit(button.value("label").toString(), head);
         b.label->setObjectName(QStringLiteral("reflexField"));
         b.label->setMaxLength(kMaxButtonLabel);
-        b.label->setFixedWidth(150);
+        b.label->setFixedWidth(180);
         b.label->setAccessibleName(text("look.button"));
-        line->layout()->addWidget(b.label);
+        headRow->addWidget(b.label);
 
-        b.style = picker(line);
+        b.style = picker(head);
         for (const char* s : { "primary", "secondary", "danger" })
             b.style->addItem(text(QStringLiteral("buttonStyle.%1").arg(QLatin1String(s)).toLatin1().constData()), QString::fromLatin1(s));
         chooseData(b.style, button.value("style").toString(QStringLiteral("secondary")));
-        line->layout()->addWidget(b.style);
+        headRow->addWidget(b.style);
+        headRow->addStretch(1);
 
-        line->layout()->addWidget(word(text("look.pressedBy"), line));
+        auto* remove = new QToolButton(head);
+        remove->setObjectName(QStringLiteral("reflexStepMenu"));
+        remove->setIcon(QIcon(glyph(Glyph::Close, 14, mutedColour(), devicePixelRatioF())));
+        remove->setToolTip(text("tooltip.removeButton"));
+        remove->setAccessibleName(text("tooltip.removeButton"));
+        headRow->addWidget(remove);
+        v->addWidget(head);
+
+        // Who may press it: role pills on one line with their +, "anyone who sees it" while there are none.
+        auto* who = new QWidget(b.box);
+        who->setObjectName(QStringLiteral("reflexSentence"));
+        auto* whoRow = new QHBoxLayout(who);
+        whoRow->setContentsMargins(0, 0, 0, 0);
+        whoRow->setSpacing(8);
+        // As tall as a line of pills, its words in the middle of it, so both read on one line.
+        QLabel* whoLabel = word(text("look.whoMayPress"), who);
+        whoLabel->setObjectName(QStringLiteral("reflexHint"));
+        whoLabel->setMinimumHeight(22);
+        whoLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        whoRow->addWidget(whoLabel, 0, Qt::AlignTop);
         EditorContext* ctx = ctx_;
         b.roles = new IdPills([ctx] { return whoRoles(*ctx, false); },
                               [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); },
-                              text("tooltip.addRole"), line);
+                              text("tooltip.addRole"), who);
         b.roles->pickRolesFrom([ctx] { return ctx->session ? ctx->session->roles() : QVector<synapsys::model::RoleDef>(); });
         QVector<quint64> roles;
         for (const QJsonValue& r : button.value("roles").toArray()) roles.append(r.toString().toULongLong());
         b.roles->setIds(roles);
         b.roles->setEmptyText(text("look.anyone"));
-        line->layout()->addWidget(b.roles);
+        whoRow->addWidget(b.roles, 1);
+        v->addWidget(who);
 
-        b.again = new QCheckBox(text("look.again"), line);
-        b.again->setChecked(button.value("again").toBool());
-        line->layout()->addWidget(b.again);
-        auto* remove = new QToolButton(line);
-        remove->setObjectName(QStringLiteral("reflexStepMenu"));
-        remove->setIcon(QIcon(glyph(Glyph::Close, 14, mutedColour(), devicePixelRatioF())));
-        remove->setToolTip(text("tooltip.removeButton"));
-        remove->setAccessibleName(text("tooltip.removeButton"));
-        line->layout()->addWidget(remove);
-        v->addWidget(line);
+        // Pressed again, or once: a switch, and what off means.
+        auto* again = new QWidget(b.box);
+        again->setObjectName(QStringLiteral("reflexSentence"));
+        auto* againRow = new QHBoxLayout(again);
+        againRow->setContentsMargins(0, 0, 0, 0);
+        againRow->setSpacing(8);
+        auto* toggle = new ToggleSwitch(again);
+        toggle->setChecked(button.value("again").toBool());
+        toggle->setAccessibleName(text("look.againOn"));
+        b.again = toggle;
+        againRow->addWidget(toggle);
+        QLabel* againLabel = word(text("look.againOn"), again);
+        againRow->addWidget(againLabel);
+        QLabel* againHint = word(text("look.againHint"), again);
+        againHint->setObjectName(QStringLiteral("reflexHint"));
+        againRow->addWidget(againHint);
+        againRow->addStretch(1);
+        v->addWidget(again);
 
         b.ctx = &(new ButtonContext(b.box))->ctx;
         *b.ctx = buttonCtx_;
@@ -280,7 +331,7 @@ namespace synapsys::ui::reflexes {
         connect(b.label, &QLineEdit::textEdited, this, &LookEditor::changed);
         connect(b.style, qOverload<int>(&QComboBox::currentIndexChanged), this, &LookEditor::changed);
         connect(b.roles, &IdPills::changed, this, &LookEditor::changed);
-        connect(b.again, &QCheckBox::toggled, this, [this, ctx = b.ctx, steps = b.steps](bool on) {
+        connect(b.again, &QAbstractButton::toggled, this, [this, ctx = b.ctx, steps = b.steps](bool on) {
             ctx->again = on;
             steps->refreshContext();
             emit changed();
@@ -289,11 +340,118 @@ namespace synapsys::ui::reflexes {
         buttons_.append(b);
     }
 
+    void LookEditor::addMenu(const QJsonObject& menu) {
+        if (menuBox_) return;
+        menuBox_ = new QFrame(buttonsBox_);
+        menuBox_->setObjectName(QStringLiteral("reflexBranch"));
+        menuBox_->setProperty("tone", QStringLiteral("button"));
+        auto* v = new QVBoxLayout(menuBox_);
+        v->setContentsMargins(12, 2, 0, 2);
+        v->setSpacing(4);
+        const auto row = [this](QWidget* parent) {
+            auto* w = new QWidget(parent);
+            w->setObjectName(QStringLiteral("reflexSentence"));
+            auto* h = new QHBoxLayout(w);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->setSpacing(8);
+            return std::pair<QWidget*, QHBoxLayout*>{ w, h };
+        };
+        const auto hint = [](const QString& words, QWidget* parent) {
+            QLabel* label = word(words, parent);
+            label->setObjectName(QStringLiteral("reflexHint"));
+            label->setMinimumHeight(22);
+            label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            return label;
+        };
+
+        // "Dropdown says [Pick your region] [One role | Several]", and its X.
+        auto [head, headRow] = row(menuBox_);
+        headRow->addWidget(glyphLabel(Glyph::List, head));
+        headRow->addWidget(word(text("look.dropdown"), head));
+        headRow->addWidget(word(text("look.dropdownSays"), head));
+        menuPlaceholder_ = new QLineEdit(menu.value("placeholder").toString(), head);
+        menuPlaceholder_->setObjectName(QStringLiteral("reflexField"));
+        menuPlaceholder_->setMaxLength(kMaxMenuPlaceholder);
+        menuPlaceholder_->setPlaceholderText(text("look.dropdownPlaceholder"));
+        menuPlaceholder_->setFixedWidth(200);
+        menuPlaceholder_->setAccessibleName(text("look.dropdown"));
+        headRow->addWidget(menuPlaceholder_);
+
+        auto* segments = new QFrame(head);
+        segments->setObjectName(QStringLiteral("reflexSegments"));
+        auto* sh = new QHBoxLayout(segments);
+        sh->setContentsMargins(1, 1, 1, 1);
+        sh->setSpacing(0);
+        auto* one = new QPushButton(text("look.oneRole"), segments);
+        menuSeveral_ = new QPushButton(text("look.severalRoles"), segments);
+        auto* group = new QButtonGroup(segments);
+        for (QPushButton* b : { one, menuSeveral_ }) {
+            b->setObjectName(QStringLiteral("reflexSegment"));
+            b->setCheckable(true);
+            b->setCursor(Qt::PointingHandCursor);
+            group->addButton(b);
+            sh->addWidget(b);
+        }
+        (menu.value("multiple").toBool() ? menuSeveral_ : one)->setChecked(true);
+        headRow->addWidget(segments);
+        headRow->addStretch(1);
+
+        auto* remove = new QToolButton(head);
+        remove->setObjectName(QStringLiteral("reflexStepMenu"));
+        remove->setIcon(QIcon(glyph(Glyph::Close, 14, mutedColour(), devicePixelRatioF())));
+        remove->setToolTip(text("tooltip.removeDropdown"));
+        remove->setAccessibleName(text("tooltip.removeDropdown"));
+        headRow->addWidget(remove);
+        v->addWidget(head);
+
+        // Its roles: ones the saver may give, from the role picker; then who may pick, as for a button.
+        EditorContext* ctx = ctx_;
+        const auto everyRole = [ctx] { return ctx->session ? ctx->session->roles() : QVector<synapsys::model::RoleDef>(); };
+        const auto roleName = [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); };
+        const auto ids = [](const QJsonValue& list) {
+            QVector<quint64> out;
+            for (const QJsonValue& r : list.toArray()) out.append(r.toString().toULongLong());
+            return out;
+        };
+
+        auto [roles, rolesRow] = row(menuBox_);
+        rolesRow->addWidget(hint(text("look.dropdownRoles"), roles), 0, Qt::AlignTop);
+        menuRoles_ = new IdPills([ctx] { return holdableRoles(*ctx); }, roleName, text("tooltip.addRole"), roles);
+        menuRoles_->pickRolesFrom(everyRole);
+        menuRoles_->setIds(ids(menu.value("roles")));
+        menuRoles_->setEmptyText(text("look.dropdownNoRoles"));
+        rolesRow->addWidget(menuRoles_, 1);
+        v->addWidget(roles);
+
+        auto [who, whoRow] = row(menuBox_);
+        whoRow->addWidget(hint(text("look.whoMayPick"), who), 0, Qt::AlignTop);
+        menuWho_ = new IdPills([ctx] { return whoRoles(*ctx, false); }, roleName, text("tooltip.addRole"), who);
+        menuWho_->pickRolesFrom(everyRole);
+        menuWho_->setIds(ids(menu.value("who")));
+        menuWho_->setEmptyText(text("look.anyone"));
+        whoRow->addWidget(menuWho_, 1);
+        v->addWidget(who);
+
+        connect(remove, &QToolButton::clicked, this, [this] {
+            menuBox_->hide();
+            menuBox_->deleteLater();
+            menuBox_ = nullptr;
+            refresh();
+            emit changed();
+        });
+        connect(menuPlaceholder_, &QLineEdit::textEdited, this, &LookEditor::changed);
+        connect(group, &QButtonGroup::idClicked, this, &LookEditor::changed);
+        connect(menuRoles_, &IdPills::changed, this, &LookEditor::changed);
+        connect(menuWho_, &IdPills::changed, this, &LookEditor::changed);
+        menuRow_->addWidget(menuBox_);
+    }
+
     void LookEditor::refresh() {
         cardBox_->setVisible(card_->isChecked());
         addField_->setVisible(fields_.size() < kMaxFields);
         buttonsBox_->setVisible(buttonsAllowed_);
         addButton_->setVisible(buttonsAllowed_ && buttons_.size() < kMaxButtons);
+        addMenu_->setVisible(buttonsAllowed_ && !menuBox_);
     }
 
     void LookEditor::setButtonsAllowed(bool allowed) {
@@ -317,6 +475,16 @@ namespace synapsys::ui::reflexes {
                                                 {"max", progressMax_->text().isEmpty() ? QStringLiteral("100") : progressMax_->text()} };
         }
 
+        if (buttonsAllowed_ && menuBox_) {
+            QJsonArray roles, who;
+            for (quint64 id : menuRoles_->ids()) roles.append(QString::number(id));
+            for (quint64 id : menuWho_->ids()) who.append(QString::number(id));
+            QJsonObject menu{ {"multiple", menuSeveral_->isChecked()}, {"roles", roles}, {"who", who} };
+            const QString placeholder = menuPlaceholder_->text().simplified();
+            if (!placeholder.isEmpty()) menu["placeholder"] = placeholder;
+            step["menu"] = menu;
+        }
+
         if (buttonsAllowed_ && !buttons_.isEmpty()) {
             QJsonArray buttons;
             for (const Button& b : buttons_) {
@@ -338,6 +506,9 @@ namespace synapsys::ui::reflexes {
 
     bool LookEditor::handsOutRoles() const {
         if (!buttonsAllowed_) return false;
+
+        // A dropdown hands out roles to whoever may pick it.
+        if (menuBox_ && (menuWho_->ids().isEmpty() || menuWho_->ids().contains(synapsys::model::kEveryoneRoleId))) return true;
         for (const Button& b : buttons_)
             if (b.roles->ids().isEmpty() && b.steps->handsOutRoles()) return true;
         return false;

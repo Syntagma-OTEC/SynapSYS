@@ -60,6 +60,11 @@ namespace {
             v->addWidget(icon);
             v->addWidget(title);
         } else {
+            // As tall as the title's first line, the glyph in its middle, so both sit on one line.
+            // The line's middle sits above its letters' middle, so the glyph goes a little lower than centred.
+            title->ensurePolished();
+            icon->setFixedHeight(std::max(edge, title->fontMetrics().lineSpacing()) + 1);
+            icon->setContentsMargins(0, 2, 0, 0);
             head->addWidget(icon, 0, Qt::AlignTop);
             head->addWidget(title, 1);
             // As tall as its word, beside the title's first line however many lines the title takes.

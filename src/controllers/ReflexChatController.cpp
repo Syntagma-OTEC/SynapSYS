@@ -12,6 +12,7 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/model/Card.h"
 #include "src/ui/components/elements/CommandForm/CommandForm.h"
+#include "src/ui/components/elements/ReflexMenu/ReflexMenuPopup.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -22,6 +23,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "ui_chatPage.h"
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
@@ -132,6 +134,9 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
 
     // Buttons under reflex posts, in the channel and in a thread: decided in whichever list shows the post.
     addList(ui_->getMessageModel(), delegate);
+    // What a dropdown shows follows the roles this account holds.
+    connect(session_, &synapsys::session::ClientSession::userChanged, this, &ReflexChatController::repaintLists);
+    connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &ReflexChatController::repaintLists);
     connect(messages_, &MessageController::reflexPostDecided, this, [this](const QString& messageId, const QJsonObject& decided) {
         for (const List& list : std::as_const(lists_))
             if (list.model) list.model->setReflexDecided(messageId, decided);
@@ -214,12 +219,50 @@ void ReflexChatController::addList(UiMessageModel* model, UiMessageDelegate* del
         return false;
     });
     connect(delegate, &UiMessageDelegate::reflexButtonClicked, reflexes_, &ReflexController::press);
+
+    // A dropdown of roles shows what this account holds of them, and opens the role picker as one.
+    delegate->setReflexHeldRoles([this] { return session_ ? session_->user().roles() : QVector<quint64>(); });
+    connect(delegate, &UiMessageDelegate::reflexMenuClicked, this, &ReflexChatController::openMenu);
     lists_.append({ model, delegate });
+}
+
+void ReflexChatController::openMenu(const QString& messageId, const QJsonObject& menu, const QRect& anchor) {
+    if (!session_ || !ui_ || !ui_->chatPage()) return;
+    if (!menuPicker_) {
+        menuPicker_ = new ReflexMenuPopup(ui_->chatPage()->window());
+        connect(menuPicker_, &ReflexMenuPopup::picked, this, [this](const QVector<quint64>& roles) {
+            if (!menuMessage_.isEmpty()) reflexes_->pick(menuMessage_, roles);
+        });
+
+        // Open, the dropdown shows it; closed, it doesn't.
+        connect(menuPicker_, &ReflexMenuPopup::closed, this, [this] {
+            for (const List& list : std::as_const(lists_))
+                if (list.delegate) list.delegate->setOpenReflexMenu(QString());
+            repaintLists();
+        });
+    }
+
+    // Its roles as the server has them now, a role gone since it was posted left out.
+    QVector<quint64> offered;
+    for (const QJsonValue& v : menu.value("roles").toArray()) offered.append(v.toString().toULongLong());
+    menuMessage_ = messageId;
+    for (const List& list : std::as_const(lists_))
+        if (list.delegate) list.delegate->setOpenReflexMenu(messageId);
+    repaintLists();
+    menuPicker_->popUp(session_->roles(), offered, session_->user().roles(), menu.value("multiple").toBool(), anchor);
+}
+
+void ReflexChatController::repaintLists() {
+    for (const List& list : std::as_const(lists_))
+        if (auto* view = list.delegate ? qobject_cast<QAbstractItemView*>(list.delegate->parent()) : nullptr) view->viewport()->update();
 }
 
 ReflexChatController::~ReflexChatController() {
     for (const List& list : std::as_const(lists_))
-        if (list.delegate) list.delegate->setReflexPressRule({});
+        if (list.delegate) {
+            list.delegate->setReflexPressRule({});
+            list.delegate->setReflexHeldRoles({});
+        }
     if (auto* composer = qobject_cast<DynQTextEdit*>(composer_.data())) composer->setCommandProvider({});
     if (auto* form = qobject_cast<CommandForm*>(form_.data())) form->setSources({}, {}, {});
     if (messages_) messages_->setLocalMessages({});

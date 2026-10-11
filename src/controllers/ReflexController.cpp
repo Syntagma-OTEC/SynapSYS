@@ -179,6 +179,12 @@ void ReflexController::press(const QString& messageId, int button) {
     send(MAGIC_REFLEX_BUTTON, QJsonObject{ {"messageId", messageId}, {"button", button} });
 }
 
+void ReflexController::pick(const QString& messageId, const QVector<quint64>& roles) {
+    QJsonArray ids;
+    for (quint64 role : roles) ids.append(QString::number(role));
+    send(MAGIC_REFLEX_PICK, QJsonObject{ {"messageId", messageId}, {"roles", ids} });
+}
+
 void ReflexController::answerForm(const QString& runId, const QJsonArray& answers) {
     send(MAGIC_REFLEX_FORM_ANSWER, QJsonObject{ {"runId", runId}, {"answers", answers} });
 }
@@ -324,6 +330,10 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (obj.value("form").isObject())
                 emit formAsked(obj.value("runId").toString(), obj.value("reflex").toObject(), obj.value("form").toObject(),
                                static_cast<qint64>(obj.value("until").toDouble()));
+            break;
+
+        case MAGIC_REFLEX_PICK_RESPONSE:
+            if (!ok) emit buttonRefused(obj.value("error").toString(), obj.value("retryAfterSeconds").toInt());
             break;
 
         case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:

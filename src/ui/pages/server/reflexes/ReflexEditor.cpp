@@ -1037,7 +1037,7 @@ void ReflexEditor::refreshWhen() {
 }
 
 bool ReflexEditor::anyonePresses() const {
-    // A button no role guards whose steps give or take roles, or moderate.
+    // A button no role guards whose steps give or take roles, or moderate; a dropdown anyone may pick from.
     const QStringList powers{ QStringLiteral("give_role"), QStringLiteral("take_role"), QStringLiteral("timeout"), QStringLiteral("slow_mode"),
                               QStringLiteral("lock"), QStringLiteral("pause_invites"), QStringLiteral("delete") };
     std::function<bool(const QJsonArray&)> powerful = [&](const QJsonArray& steps) {
@@ -1052,6 +1052,12 @@ bool ReflexEditor::anyonePresses() const {
     std::function<bool(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
         for (const QJsonValue& v : steps) {
             const QJsonObject s = v.toObject();
+
+            // A dropdown hands out roles to whoever may pick from it.
+            if (s.value("menu").isObject()) {
+                const QJsonArray who = s.value("menu").toObject().value("who").toArray();
+                if (who.isEmpty() || who.contains(QString::number(kEveryoneRoleId))) return true;
+            }
             for (const QJsonValue& b : s.value("buttons").toArray()) {
                 const QJsonArray roles = b.toObject().value("roles").toArray();
                 if ((roles.isEmpty() || roles.contains(QString::number(kEveryoneRoleId))) && powerful(b.toObject().value("steps").toArray()))

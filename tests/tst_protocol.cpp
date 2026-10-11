@@ -11345,6 +11345,79 @@ private slots:
                  QStringLiteral("INVALID_FORMAT"));
     }
 
+    void aDropdownSwapsOneRoleOrSetsSeveral() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("menu-room"), &category, &key);
+        const QString eu = makeRole(owner, QStringLiteral("Europe"), 0);
+        const QString as = makeRole(owner, QStringLiteral("Asia"), 0);
+        const QString anime = makeRole(owner, QStringLiteral("Anime"), 0);
+        const QString sci = makeRole(owner, QStringLiteral("Science"), 0);
+        QVERIFY(!room.isEmpty() && !eu.isEmpty() && !as.isEmpty() && !anime.isEmpty() && !sci.isEmpty());
+
+        // Two posts, one dropdown each: one region at a time, any interests at once.
+        const auto menuReflex = [&](const QString& name, bool multiple, const QJsonArray& roles) {
+            return QJsonObject{ {"name", name}, {"persona", name + QStringLiteral(" menu")},
+                {"trigger", QJsonObject{ {"kind", "command"}, {"name", name.toLower()}, {"description", name}, {"roles", QJsonArray{ "1" }} }},
+                {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"text", "Pick"}, {"pings", "none"},
+                    {"menu", QJsonObject{ {"multiple", multiple}, {"roles", roles} }} } }} };
+        };
+        for (const QJsonObject& def : { menuReflex(QStringLiteral("Regions"), false, QJsonArray{ eu, as }),
+                                        menuReflex(QStringLiteral("Interests"), true, QJsonArray{ anime, sci }) }) {
+            // Anyone may pick, and it hands out roles: confirmed.
+            QCOMPARE(saveReflex(owner, def).value("error").toString(), QStringLiteral("NEEDS_CONFIRM"));
+            QVERIFY(!reflexAsk(owner, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE,
+                               { {"definition", def}, {"enabled", true}, {"confirmEveryone", true} }).value("id").toString().isEmpty());
+        }
+        const auto posted = [&](const QString& command) {
+            owner.forget();
+            quint8 status = 1;
+            useCommand(owner, room, command, {}, &status);
+            return status == 0 ? reflexPostIn(owner, room, 5000).value("id").toString() : QString();
+        };
+        const QString regions = posted(QStringLiteral("regions"));
+        const QString interests = posted(QStringLiteral("interests"));
+        QVERIFY(!regions.isEmpty() && !interests.isEmpty());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("picker"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+        const auto pick = [&](const QString& post, const QJsonArray& roles) {
+            return reflexAsk(m, MAGIC_REFLEX_PICK, MAGIC_REFLEX_PICK_RESPONSE, { {"messageId", post}, {"roles", roles} });
+        };
+        const auto holds = [&](const QString& role) { return rosterEntryOf(owner, mId).value("roles").toArray().contains(QJsonValue(role)); };
+
+        // One at a time: Europe, then Asia in its place.
+        QVERIFY(!pick(regions, QJsonArray{ eu }).contains("error"));
+        QVERIFY2(rosterUntil(owner, [&] { return holds(eu); }), "Europe was never given");
+        QTest::qWait(3200);
+        QVERIFY(!pick(regions, QJsonArray{ as }).contains("error"));
+        QVERIFY2(rosterUntil(owner, [&] { return holds(as) && !holds(eu); }), "Asia did not take Europe's place");
+        QTest::qWait(3200);
+        QCOMPARE(pick(regions, QJsonArray{ eu, as }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(pick(regions, QJsonArray{ anime }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // Several: both, then only Science.
+        QVERIFY(!pick(interests, QJsonArray{ anime, sci }).contains("error"));
+        QVERIFY2(rosterUntil(owner, [&] { return holds(anime) && holds(sci); }), "the interests were never given");
+        QTest::qWait(3200);
+        QVERIFY(!pick(interests, QJsonArray{ sci }).contains("error"));
+        QVERIFY2(rosterUntil(owner, [&] { return holds(sci) && !holds(anime); }), "Anime was not taken back");
+        QVERIFY(holds(as));
+    }
+
     void buttonsAndFormsAnswerAsTheyWerePosted() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

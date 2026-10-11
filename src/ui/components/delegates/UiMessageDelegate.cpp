@@ -645,6 +645,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (threadChipOnScreen(itemRect, index).contains(pos)) return true;
     if (cardHitAt(itemRect, index, pos).kind != CardHit::None) return true;
     if (reflexButtonAt(itemRect, index, pos) >= 0) return true;
+    if (!reflexMenuAt(itemRect, index, pos).isNull()) return true;
     if (readAllOnScreen(itemRect, index).contains(pos)) return true;
 
     QRect picture;
@@ -2998,6 +2999,7 @@ namespace {
     constexpr int REFLEX_CARD_W = 520;  // a reflex's card, at most
     constexpr int REFLEX_STRIP = 4;     // its colour down the left
     constexpr int REFLEX_BUTTON_H = 30;
+    constexpr int REFLEX_MENU_W = 300;  // a reflex's dropdown of roles, at most
 
     /** @return A card's tone as a colour: the theme's where it has one. */
     QColor reflexTone(const QString& tone) {
@@ -3137,6 +3139,69 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
         y += boxH;
     }
 
+    // A dropdown of roles: what this account holds of them, or what it says before anything is picked; greyed
+    // for those it isn't for, and said so under it.
+    const QJsonObject menu = card.value("menu").toObject();
+    if (!menu.isEmpty()) {
+        if (y > 0) y += REFLEX_GAP;
+        QVector<quint64> who;
+        for (const QJsonValue& r : menu.value("who").toArray()) who.append(r.toString().toULongLong());
+        const bool may = who.isEmpty() || who.contains(1) || !mayPress_ || mayPress_(who);
+        const QVector<quint64> held = heldRoles_ ? heldRoles_() : QVector<quint64>();
+        QStringList picked;
+        for (const QJsonValue& r : menu.value("roles").toArray())
+            if (held.contains(r.toString().toULongLong()) && model) picked << model->nameForRoleId(r.toString().toULongLong());
+        const bool multiple = menu.value("multiple").toBool();
+        QString shown;
+        if (!picked.isEmpty())
+            shown = picked.size() <= 2 ? picked.join(QStringLiteral(", "))
+                                       : tr("label.menuPickedMore").arg(picked.mid(0, 2).join(QStringLiteral(", "))).arg(picked.size() - 2);
+        else if (!menu.value("placeholder").toString().isEmpty()) shown = menu.value("placeholder").toString();
+        else shown = multiple ? tr("label.menuPickRoles") : tr("label.menuPickRole");
+
+        g.menu = QRect(0, y, std::min(width, REFLEX_MENU_W), REFLEX_BUTTON_H + 4);
+        g.menuEnabled = may;
+        QString only;
+        if (!may) {
+            QStringList names;
+            for (quint64 r : who)
+                if (const QString name = model ? model->nameForRoleId(r) : QString(); !name.isEmpty()) names << name;
+            if (!names.isEmpty()) only = tr("label.onlyRoles").arg(names.join(QStringLiteral(", ")));
+        }
+
+        if (painter) {
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing);
+            const QRect r = g.menu.translated(at);
+            const bool over = may && r.contains(hover);
+            const bool open = !openMenu_.isEmpty() && index.data(UiMessageModel::MessageIdRole).toString() == openMenu_;
+            painter->setPen(QPen(colors.color(open ? QStringLiteral("accent") : over ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
+            painter->setBrush(colors.color(may ? QStringLiteral("bg-elevated") : QStringLiteral("hover-surface")));
+            painter->drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
+            painter->setFont(font);
+            painter->setPen(colors.color(!may ? QStringLiteral("text-disabled")
+                                              : picked.isEmpty() ? QStringLiteral("text-muted") : QStringLiteral("text-primary")));
+            painter->drawText(r.adjusted(12, 0, -30, 0), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(shown, Qt::ElideRight, r.width() - 42));
+
+            // The chevron, drawn: a font's arrow sits at its own height.
+            const QPointF c(r.right() - 16, r.center().y() + 0.5);
+            painter->setPen(QPen(colors.color(may ? QStringLiteral("text-muted") : QStringLiteral("text-disabled")), 1.6,
+                                 Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setBrush(Qt::NoBrush);
+            if (open) painter->drawPolyline(QPolygonF{ c + QPointF(-4, 2), c + QPointF(0, -2), c + QPointF(4, 2) });
+            else painter->drawPolyline(QPolygonF{ c + QPointF(-4, -2), c + QPointF(0, 2), c + QPointF(4, -2) });
+            if (!only.isEmpty()) {
+                painter->setFont(small);
+                painter->setPen(colors.color(QStringLiteral("text-muted")));
+                painter->drawText(QRect(at.x(), r.bottom() + 5, width, sfm.lineSpacing()), Qt::AlignLeft | Qt::AlignVCenter,
+                                  sfm.elidedText(only, Qt::ElideRight, width));
+            }
+            painter->restore();
+        }
+        y = g.menu.bottom() + 1;
+        if (!only.isEmpty()) y += 4 + sfm.lineSpacing();
+    }
+
     const QJsonArray buttons = card.value("buttons").toArray();
     const QJsonObject decided = card.value("decided").toObject();
 
@@ -3249,6 +3314,24 @@ int UiMessageDelegate::reflexButtonAt(const QRect& itemRect, const QModelIndex& 
     for (int i = 0; i < g.buttons.size(); ++i)
         if (g.buttons[i].contains(at)) return g.enabled[i] ? i : -1;
     return -1;
+}
+
+QRect UiMessageDelegate::reflexMenuAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
+    if (!index.isValid() || bulkModeActive_ || !index.data(UiMessageModel::ReflexCardRole).isValid()) return {};
+
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
+    option.font = lastFont_;
+    const int width = availableContentWidth(itemRect, index);
+    const CachedLayout* layout = m_layoutCache.object(index.data(UiMessageModel::MessageIdRole).toString()
+                                                      + QLatin1Char('|') + QString::number(width));
+    if (!layout || layout->reflexHeight == 0) return {};
+
+    const QPoint origin = contentOrigin(option, index) + QPoint(0, reflexTop(layout, index));
+    const ReflexGeometry g = layReflexPost(index, lastFont_, width, nullptr, {}, {});
+    if (g.menu.isNull() || !g.menuEnabled || !g.menu.contains(pos - origin)) return {};
+    return g.menu.translated(origin);
 }
 
 UiMessageDelegate::CardHit UiMessageDelegate::cardHitAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
@@ -3609,6 +3692,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
 
             if (const int button = reflexButtonAt(rowOption.rect, index, me->pos()); button >= 0) {
                 emit reflexButtonClicked(index.data(UiMessageModel::MessageIdRole).toString(), button);
+                return true;
+            }
+
+            if (const QRect menu = reflexMenuAt(rowOption.rect, index, me->pos()); !menu.isNull()) {
+                emit reflexMenuClicked(index.data(UiMessageModel::MessageIdRole).toString(),
+                                       index.data(UiMessageModel::ReflexCardRole).toJsonObject().value("menu").toObject(), globalRect(menu));
                 return true;
             }
 

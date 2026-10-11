@@ -1465,6 +1465,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_REFLEX_VALUE_SET_RESPONSE:
     case MAGIC_REFLEX_EPHEMERAL:
     case MAGIC_REFLEX_BUTTON_RESPONSE:
+    case MAGIC_REFLEX_PICK_RESPONSE:
     case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
     case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
     case MAGIC_REFLEX_FORM:

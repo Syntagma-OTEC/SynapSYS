@@ -69,6 +69,12 @@ public:
     /** @brief Whether this account may press a button only these roles may; empty roles are for anyone. */
     void setReflexPressRule(std::function<bool(const QVector<quint64>&)> mayPress) { mayPress_ = std::move(mayPress); }
 
+    /** @brief The roles this account holds, for what a reflex's dropdown shows as picked. */
+    void setReflexHeldRoles(std::function<QVector<quint64>()> held) { heldRoles_ = std::move(held); }
+
+    /** @brief Whose dropdown is open: it is drawn open; empty for none. */
+    void setOpenReflexMenu(const QString& messageId) { openMenu_ = messageId; }
+
     /**
      * @brief Records whether the logged-in account may manage the channel's own kind of content: its posts.
      * @param can true if other people's posts here are this account's to delete.
@@ -303,6 +309,9 @@ public:
     /** @brief A button under a reflex's post was pressed. */
     void reflexButtonClicked(const QString& messageId, int button);
 
+    /** @brief A reflex's dropdown of roles was clicked: @p menu as posted, @p anchor where it is on screen. */
+    void reflexMenuClicked(const QString& messageId, const QJsonObject& menu, const QRect& anchor);
+
     /**
      * @brief The author's name or picture was clicked: their card should open.
      * @param index The message.
@@ -445,6 +454,8 @@ private:
     /** @brief Role of the logged-in account, lowercase. */
     bool        canManageMessages_ = false;
     std::function<bool(const QVector<quint64>&)> mayPress_;
+    std::function<QVector<quint64>()> heldRoles_;
+    QString openMenu_;
     bool        canManageItems_ = false;
 
     /** @brief Whether the channel shown allows this account to pin. */
@@ -987,6 +998,8 @@ private:
         int height = 0;
         QVector<QRect> buttons;
         QVector<bool> enabled;
+        QRect menu;                 ///< A dropdown of roles, above the buttons; null for none.
+        bool menuEnabled = false;   ///< Whether this account may pick from it.
     };
 
     /**
@@ -1001,6 +1014,9 @@ private:
 
     /** @return The button of a reflex's post at @p pos, in a row on screen; -1 for none, or one this account may not press. */
     int reflexButtonAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
+
+    /** @return Where a reflex's dropdown is on screen when @p pos is on it and this account may pick; else null. */
+    QRect reflexMenuAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
 
     /** @brief Paints a sticker message: the sticker, or where it was. */
     void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;

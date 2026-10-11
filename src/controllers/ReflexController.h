@@ -90,6 +90,9 @@ namespace synapsys::controller {
         /** @brief Presses a post's button; buttonRefused() answers a refusal, the post's update everything else. */
         void press(const QString& messageId, int button);
 
+        /** @brief Picks from a post's dropdown of roles: what they want of its roles now; refusals as buttonRefused(). */
+        void pick(const QString& messageId, const QVector<quint64>& roles);
+
         /** @brief Answers a form a reflex asked with, the text answers plain; formAnswered() answers. */
         void answerForm(const QString& runId, const QJsonArray& answers);
 

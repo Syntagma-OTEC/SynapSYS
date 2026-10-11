@@ -187,7 +187,8 @@ namespace synapsys::ui::reflexes {
                      const QString& addLabel, QWidget* parent)
         : QWidget(parent), offer_(std::move(offer)), nameOf_(std::move(nameOf)), addLabel_(addLabel) {
         setObjectName(QStringLiteral("reflexPills"));
-        new FlowLayout(this, 6);
+        auto* flow = new FlowLayout(this, 6);
+        flow->setContentsMargins(0, 0, 0, 0);
         rebuild();
     }
 
@@ -203,14 +204,16 @@ namespace synapsys::ui::reflexes {
 
     void IdPills::pickRolesFrom(std::function<QVector<synapsys::model::RoleDef>()> everyRole) {
         everyRole_ = std::move(everyRole);
-        if (picker_) return;
-        picker_ = new RolePicker(this);
-        connect(picker_, &RolePicker::picked, this, [this](const QVector<quint64>& roleIds) {
-            for (quint64 id : roleIds)
-                if (!ids_.contains(id) && ids_.size() < kMaxListed) ids_.append(id);
-            rebuild();
-            emit changed();
-        });
+        if (!picker_) {
+            picker_ = new RolePicker(this);
+            connect(picker_, &RolePicker::picked, this, [this](const QVector<quint64>& roleIds) {
+                for (quint64 id : roleIds)
+                    if (!ids_.contains(id) && ids_.size() < kMaxListed) ids_.append(id);
+                rebuild();
+                emit changed();
+            });
+        }
+        rebuild();
     }
 
     void IdPills::rebuild() {
@@ -223,8 +226,13 @@ namespace synapsys::ui::reflexes {
             delete item;
         }
 
+        // Roles in their own colour, as the member card shows them; channels plain.
+        QHash<quint64, quint32> colours;
+        if (everyRole_)
+            for (const synapsys::model::RoleDef& r : everyRole_()) colours.insert(r.id, r.color);
         for (quint64 id : ids_) {
-            auto* pill = new RolePill(nameOf_(id), QColor(), [this, id] {
+            const quint32 colour = colours.value(id, 0);
+            auto* pill = new RolePill(nameOf_(id), colour ? QColor::fromRgb(colour) : QColor(), [this, id] {
                 ids_.removeAll(id);
                 rebuild();
                 emit changed();
@@ -232,9 +240,21 @@ namespace synapsys::ui::reflexes {
             pill->setRemoveTip(text("tooltip.removeFromList").arg(nameOf_(id)));
             flow->addWidget(pill);
         }
-        if (ids_.isEmpty() && !emptyText_.isEmpty()) flow->addWidget(word(emptyText_, this));
+        // Everything as tall as a pill, centred in it, so a line reads level whatever is on it.
+        constexpr int kPillHeight = 22;
+        if (ids_.isEmpty() && !emptyText_.isEmpty()) {
+            QLabel* none = word(emptyText_, this);
+            none->setFixedHeight(kPillHeight);
+            none->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            flow->addWidget(none);
+        }
 
-        auto* plus = new QPushButton(QStringLiteral("+"), this);
+        auto* holder = new QWidget(this);
+        holder->setObjectName(QStringLiteral("reflexSentence"));
+        holder->setFixedHeight(kPillHeight);
+        auto* centred = new QVBoxLayout(holder);
+        centred->setContentsMargins(0, 0, 0, 0);
+        auto* plus = new QPushButton(QStringLiteral("+"), holder);
         plus->setObjectName(QStringLiteral("memberCardAdd"));
         plus->setCursor(Qt::PointingHandCursor);
         plus->setToolTip(addLabel_);
@@ -269,7 +289,8 @@ namespace synapsys::ui::reflexes {
             if (menu.isEmpty()) return;
             menu.exec(plus->mapToGlobal(QPoint(0, plus->height())));
         });
-        flow->addWidget(plus);
+        centred->addWidget(plus, 0, Qt::AlignVCenter);
+        flow->addWidget(holder);
     }
 
     // --- Conditions ---

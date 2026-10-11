@@ -18,6 +18,7 @@
 
 class QMenu;
 class QModelIndex;
+class ReflexMenuPopup;
 class UiMessageDelegate;
 class UiMessageModel;
 
@@ -49,6 +50,12 @@ namespace synapsys::controller {
         /** @brief The composer again, with the focus. */
         void closeForm();
 
+        /** @brief A post's dropdown of roles was clicked: the role picker as that dropdown, under it. */
+        void openMenu(const QString& messageId, const QJsonObject& menu, const QRect& anchor);
+
+        /** @brief Paints the lists again: what their dropdowns show has changed. */
+        void repaintLists();
+
         /** @brief The REFLEXES part of a message's menu, or what can be done with an answer only this user sees. */
         void extendMessageMenu(QMenu& menu, const QModelIndex& index);
 
@@ -72,6 +79,8 @@ namespace synapsys::controller {
             QPointer<UiMessageDelegate> delegate;
         };
         QVector<List> lists_;
+        QPointer<ReflexMenuPopup> menuPicker_;   ///< A post's dropdown, open; made the first time one is clicked.
+        QString menuMessage_;               ///< Whose dropdown it shows.
 
         ReflexController* reflexes_;
         synapsys::session::ClientSession* session_;

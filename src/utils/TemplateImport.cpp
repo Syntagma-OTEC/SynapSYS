@@ -969,7 +969,8 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
         return out;
     };
 
-    // Everything the definition holds, at any depth: "role" and "roles", "channel" and "channels", and every text.
+    // Everything the definition holds, at any depth: "role", "roles" and a dropdown's "who", "channel" and "channels",
+    // and every text.
     std::function<QJsonValue(const QJsonValue&)> walk = [&](const QJsonValue& v) -> QJsonValue {
         if (v.isString()) return words(v.toString());
         if (v.isArray()) {
@@ -982,7 +983,7 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
         const QJsonObject o = v.toObject();
         for (auto it = o.begin(); it != o.end(); ++it) {
             if (it.key() == QLatin1String("role") && it->isString()) out[it.key()] = role(it->toString());
-            else if (it.key() == QLatin1String("roles") && it->isArray()) out[it.key()] = list(*it, role);
+            else if ((it.key() == QLatin1String("roles") || it.key() == QLatin1String("who")) && it->isArray()) out[it.key()] = list(*it, role);
             else if (it.key() == QLatin1String("channel") && it->isString()) out[it.key()] = channel(it->toString());
             else if (it.key() == QLatin1String("channels") && it->isArray()) out[it.key()] = list(*it, channel);
             else out[it.key()] = walk(*it);

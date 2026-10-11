@@ -2837,6 +2837,18 @@ Open it in your mail app?</translation>
             <source>label.onlyRoles</source>
             <translation>Only %1</translation>
         </message>
+        <message>
+            <source>label.menuPickRole</source>
+            <translation>Pick a role</translation>
+        </message>
+        <message>
+            <source>label.menuPickRoles</source>
+            <translation>Pick roles</translation>
+        </message>
+        <message>
+            <source>label.menuPickedMore</source>
+            <translation>%1 +%2</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -12898,6 +12910,58 @@ Top 5:
             <source>placeholder.valueKey</source>
             <translation>points</translation>
         </message>
+        <message>
+            <source>look.whoMayPress</source>
+            <translation>Who may press it</translation>
+        </message>
+        <message>
+            <source>look.againOn</source>
+            <translation>Can be pressed again</translation>
+        </message>
+        <message>
+            <source>look.againHint</source>
+            <translation>Off: the first press decides the post and its buttons go.</translation>
+        </message>
+        <message>
+            <source>button.addDropdown</source>
+            <translation>+ Add a dropdown · one per post</translation>
+        </message>
+        <message>
+            <source>look.dropdown</source>
+            <translation>Dropdown</translation>
+        </message>
+        <message>
+            <source>look.dropdownSays</source>
+            <translation>says</translation>
+        </message>
+        <message>
+            <source>look.dropdownPlaceholder</source>
+            <translation>Pick a role</translation>
+        </message>
+        <message>
+            <source>look.oneRole</source>
+            <translation>One role</translation>
+        </message>
+        <message>
+            <source>look.severalRoles</source>
+            <translation>Several</translation>
+        </message>
+        <message>
+            <source>look.dropdownRoles</source>
+            <translation>Roles in it</translation>
+        </message>
+        <message>
+            <source>look.dropdownNoRoles</source>
+            <translation>none yet</translation>
+        </message>
+        <message>
+            <source>look.whoMayPick</source>
+            <translation>Who may pick</translation>
+        </message>
+        <message>
+            <source>tooltip.removeDropdown</source>
+            <translation>Remove the dropdown</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -12935,6 +12999,17 @@ Top 5:
         <message>
             <source>label.no</source>
             <translation>no</translation>
+        </message>
+    </context>
+    <context>
+        <name>ReflexMenuPopup</name>
+        <message>
+            <source>button.apply</source>
+            <translation>Apply</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
         </message>
     </context>
 </TS>

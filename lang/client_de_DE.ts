@@ -2837,6 +2837,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.onlyRoles</source>
             <translation>Nur %1</translation>
         </message>
+        <message>
+            <source>label.menuPickRole</source>
+            <translation>Wähle eine Rolle</translation>
+        </message>
+        <message>
+            <source>label.menuPickRoles</source>
+            <translation>Wähle Rollen</translation>
+        </message>
+        <message>
+            <source>label.menuPickedMore</source>
+            <translation>%1 +%2</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -12898,6 +12910,58 @@ Die besten 5:
             <source>placeholder.valueKey</source>
             <translation>punkte</translation>
         </message>
+        <message>
+            <source>look.whoMayPress</source>
+            <translation>Wer ihn drücken darf</translation>
+        </message>
+        <message>
+            <source>look.againOn</source>
+            <translation>Kann wieder gedrückt werden</translation>
+        </message>
+        <message>
+            <source>look.againHint</source>
+            <translation>Aus: Der erste Druck entscheidet den Beitrag, und seine Knöpfe verschwinden.</translation>
+        </message>
+        <message>
+            <source>button.addDropdown</source>
+            <translation>+ Auswahlliste hinzufügen · eine pro Beitrag</translation>
+        </message>
+        <message>
+            <source>look.dropdown</source>
+            <translation>Auswahlliste</translation>
+        </message>
+        <message>
+            <source>look.dropdownSays</source>
+            <translation>zeigt</translation>
+        </message>
+        <message>
+            <source>look.dropdownPlaceholder</source>
+            <translation>Wähle eine Rolle</translation>
+        </message>
+        <message>
+            <source>look.oneRole</source>
+            <translation>Eine Rolle</translation>
+        </message>
+        <message>
+            <source>look.severalRoles</source>
+            <translation>Mehrere</translation>
+        </message>
+        <message>
+            <source>look.dropdownRoles</source>
+            <translation>Rollen darin</translation>
+        </message>
+        <message>
+            <source>look.dropdownNoRoles</source>
+            <translation>noch keine</translation>
+        </message>
+        <message>
+            <source>look.whoMayPick</source>
+            <translation>Wer wählen darf</translation>
+        </message>
+        <message>
+            <source>tooltip.removeDropdown</source>
+            <translation>Auswahlliste entfernen</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -12935,6 +12999,17 @@ Die besten 5:
         <message>
             <source>label.no</source>
             <translation>nein</translation>
+        </message>
+    </context>
+    <context>
+        <name>ReflexMenuPopup</name>
+        <message>
+            <source>button.apply</source>
+            <translation>Übernehmen</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
         </message>
     </context>
 </TS>
