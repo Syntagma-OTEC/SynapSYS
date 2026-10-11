@@ -11517,6 +11517,20 @@ private slots:
         for (const QJsonValue& v : f.payload.value("messages").toArray())
             if (v.toObject().value("id").toString() == postId) kept = v.toObject();
         QCOMPARE(kept.value("card").toObject().value("decided").toObject().value("by").toString(), ownerId_);
+
+        // And after the server starts again, to someone logging in afresh.
+        QString why;
+        QVERIFY2(server_.restart(&why), qPrintable(why));
+        QTest::qWait(2000);   // past the sweep of posts whose message is gone, which starts with the server
+        ProtocolClient again;
+        QVERIFY(loginOwner(again, &f));
+        again.collect(300); again.forget();
+        again.send(MAGIC_CHANNEL_HISTORY, { {"channelId", room} });
+        QVERIFY(again.await(MAGIC_CHANNEL_HISTORY, &f));
+        kept = QJsonObject();
+        for (const QJsonValue& v : f.payload.value("messages").toArray())
+            if (v.toObject().value("id").toString() == postId) kept = v.toObject();
+        QCOMPARE(kept.value("card").toObject().value("decided").toObject().value("by").toString(), ownerId_);
     }
 
     void protectionCountsAndModerationEnds() {

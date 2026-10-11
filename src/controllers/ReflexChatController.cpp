@@ -328,14 +328,14 @@ void ReflexChatController::extendMessageMenu(QMenu& menu, const QModelIndex& ind
     if (actions.isEmpty() || !session_->currentDmPeerId().isEmpty() || messageId.isEmpty() || messageId.startsWith(QStringLiteral("local-")))
         return;
 
+    // Words only, as the menu's own entries are: a picture beside them would stand out from the rest.
     menu.addSection(rx::text("menu.reflexes"));
-    const QPixmap flag = rx::glyph(rx::Glyph::Flag, 16, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
-                                   qApp->devicePixelRatio());
+
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
         // A label someone wrote: shown as it is, an ampersand as an ampersand.
         const QString label = v.toObject().value("label").toString().replace(QLatin1Char('&'), QStringLiteral("&&"));
-        menu.addAction(QIcon(flag), label, this, [this, id, messageId] {
+        menu.addAction(label, this, [this, id, messageId] {
             reflexes_->runAction(id, messageId, QString());
         });
     }
@@ -346,12 +346,11 @@ void ReflexChatController::extendMemberMenu(QMenu& menu, quint64 userId) {
     if (actions.isEmpty()) return;
 
     menu.addSection(rx::text("menu.reflexes"));
-    const QPixmap person = rx::glyph(rx::Glyph::Person, 16, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
-                                     qApp->devicePixelRatio());
+
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
         const QString label = v.toObject().value("label").toString().replace(QLatin1Char('&'), QStringLiteral("&&"));
-        menu.addAction(QIcon(person), label, this, [this, id, userId] {
+        menu.addAction(label, this, [this, id, userId] {
             reflexes_->runAction(id, QString(), QString::number(userId));
         });
     }
