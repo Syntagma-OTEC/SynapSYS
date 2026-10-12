@@ -72,6 +72,9 @@ public slots:
     /** @brief The imported forums' guidelines and tags are done with. */
     void onForumsSettled(const QStringList& saved, const QStringList& failed);
 
+    /** @brief The template's reflexes were saved, switched off, or refused. */
+    void onReflexesImported(int saved, int failed);
+
     /** @brief The server was saved as a template at @p path. */
     void onExported(const QString& path);
 
@@ -221,6 +224,8 @@ private:
     int doneCategories_ = 0;
     int doneChannels_ = 0;
     bool forumsPending_ = false;
+    int reflexesSaved_ = 0;
+    int reflexesFailed_ = 0;
     QStringList forumsSaved_;
     QStringList forumsFailed_;
 };

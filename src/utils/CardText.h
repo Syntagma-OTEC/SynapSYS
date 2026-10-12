@@ -16,6 +16,7 @@
 #include "src/model/Media.h"
 #include "src/model/Post.h"
 #include "src/model/Message.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>
@@ -36,14 +37,21 @@ namespace synapsys::utils::cards {
         // An announcement's and a forum post's words are the same shape.
         if ((m.kind() != synapsys::model::posts::kPost && m.kind() != synapsys::model::forum::kForum) || m.deleted()) return {};
         const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
-        return synapsys::model::posts::PostText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
+        synapsys::model::posts::PostText words = synapsys::model::posts::PostText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
+
+        // A member wrote the title, sealed where the server cannot clean it:
+        // one line, nothing invisible or reordering, wherever it is shown.
+        words.title = synapsys::text::displayName(words.title, synapsys::model::posts::kMaxTitleChars);
+        return words;
     }
 
     /** @return A media item's title and the markup of what it shows, as its decrypted content holds them; empty for anything else. */
     inline synapsys::model::media::MediaText mediaOf(const synapsys::model::Message& m) {
         if (m.kind() != synapsys::model::media::kMedia || m.deleted()) return {};
         const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
-        return synapsys::model::media::MediaText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
+        synapsys::model::media::MediaText words = synapsys::model::media::MediaText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
+        words.title = synapsys::text::displayName(words.title, synapsys::model::media::kMaxTitleChars);
+        return words;
     }
 
     /** @return A message as one line: a card as what it asks, a post or an item by its title, anything else as its content. */

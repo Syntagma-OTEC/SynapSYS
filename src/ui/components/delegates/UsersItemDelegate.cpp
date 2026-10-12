@@ -2,8 +2,11 @@
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
 #include "src/utils/AvatarCache.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/ModerationGlyphs.h"
 
 #include <QApplication>
+#include <QDateTime>
 #include <QCryptographicHash>
 #include <QPainter>
 #include <QStyle>
@@ -54,7 +57,15 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const int textX = avatarRect.right() + 11;
     // right(), not width(): the row does not necessarily start at x = 0, and
     // subtracting an absolute x from a width collapses the rectangle when it does not.
-    const int textW = std::max(0, rect.right() - 8 - textX);
+    // A time-out in force: an amber clock at the right end, the text kept clear of it.
+    const bool timedOut = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();
+    const int clock = 14;
+    const int textW = std::max(0, rect.right() - 8 - textX - (timedOut ? clock + 6 : 0));
+    if (timedOut) {
+        const QColor amber = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-idle"));
+        painter->drawPixmap(rect.right() - 8 - clock, rect.top() + (rect.height() - clock) / 2,
+                            synapsys::ui::clockGlyph(clock, amber, host ? host->devicePixelRatioF() : qApp->devicePixelRatio()));
+    }
     const QString shown = index.data(UsersTreeModel::ShownNameRole).toString();
     const QString custom = index.data(UsersTreeModel::CustomStatusRole).toString();
 
@@ -98,19 +109,26 @@ QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
 
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
                                      const QPalette& palette) const {
-    const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
-
     // Keyed on the roster's content hash: cheaper than hashing the base64 per
     // paint, and tied to the picture rather than the person, so a rename strands
-    // nothing. Falls back to hashing locally for a row that predates the hash.
+    // nothing. A still one drawn before is drawn again without asking the
+    // model for the image at all.
     QString key = index.data(UsersTreeModel::AvatarHashRole).toString();
+    if (!key.isEmpty()) {
+        const auto drawn = avatarCache_.constFind(key + QLatin1Char('|') + QString::number(diameter));
+        if (drawn != avatarCache_.constEnd()) return *drawn;
+    }
+
+    // Falls back to hashing locally for a row that predates the hash.
+    const QString base64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
     if (key.isEmpty() && !base64.isEmpty())
         key = QString::fromLatin1(
             QCryptographicHash::hash(base64.toLatin1(), QCryptographicHash::Sha1).toHex());
 
     // An animated one is played by AvatarCache, which hands out its frames.
     // "R0lGOD" is how every GIF starts in base64.
-    if (!key.isEmpty() && base64.startsWith(QLatin1String("R0lGOD"))) {
+    const bool animated = base64.startsWith(QLatin1String("R0lGOD"));
+    if (!key.isEmpty() && animated) {
         const QPixmap frame = AvatarCache::instance().get(key, base64, diameter);
         if (!frame.isNull()) return frame;
     }
@@ -148,7 +166,8 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
     }
 
     pix = pix.scaled(diameter, diameter, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-    avatarCache_.insert(cacheKey, pix);
+    // Not one that plays: kept here, its frames would never be asked for again.
+    if (!animated) avatarCache_.insert(cacheKey, pix);
     return pix;
 }
 

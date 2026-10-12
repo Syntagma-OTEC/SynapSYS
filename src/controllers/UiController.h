@@ -63,6 +63,7 @@ namespace synapsys::controller {
 
     class InlineVideo;
     class TemplateImportController;
+    class ReflexController;
 
     /**
      * @class UiController
@@ -191,6 +192,12 @@ namespace synapsys::controller {
          */
         void setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend);
 
+        /**
+         * @brief More for a member's context menu: on their card, and in the members list.
+         * @param extend Adds to the menu for a member, by id.
+         */
+        void setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend);
+
         /** @return The composer the emoji picker was last opened from, where what it picks goes. */
         DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
 
@@ -224,6 +231,9 @@ namespace synapsys::controller {
          */
         void setTemplateImporter(TemplateImportController* importer) { templateImporter_ = importer; }
 
+        /** @brief The reflexes' controller, which the Reflexes section talks to. */
+        void setReflexController(ReflexController* reflexes) { reflexController_ = reflexes; }
+
         /**
          * @brief The server answered a role change; forwarded to the server settings if open.
          * @param success Whether it was applied.
@@ -245,6 +255,12 @@ namespace synapsys::controller {
          * @param error The translated reason.
          */
         void onInviteCreateFailed(const QString& error);
+
+        /** @brief Whether invites are paused, for the Invites page. */
+        void onInvitePauseReceived(const QJsonObject& state);
+
+        /** @brief A pause or resume was refused, for the Invites page. */
+        void onInvitePauseFailed(const QString& error);
 
         /**
          * @brief A page of the audit log arrived; shown in the server settings if open.
@@ -297,6 +313,9 @@ namespace synapsys::controller {
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
     signals:
+        /** @brief Pictures by hash that a list shows and has not got: reflexes' pictures. */
+        void picturesNeeded(const QStringList& hashes);
+
         /** @brief The connected server's name or icon changed. */
         void serverIdentityChanged(const QString& name, const QString& iconBase64);
 
@@ -391,6 +410,18 @@ namespace synapsys::controller {
          * @param roleId The role, for role actions; empty otherwise.
          */
         void requestUserManagementAction(const QString& action, const QString& userId, const QString& roleId);
+
+        /** @brief The user asked to time a member out; see MembersSection::requestTimeout(). */
+        void requestTimeout(const QString& userId, int seconds, const QString& reason);
+
+        /** @brief The user asked to pause invites, 0 minutes for until resumed. */
+        void requestInvitePause(int minutes);
+
+        /** @brief The user asked to resume invites. */
+        void requestInviteResume();
+
+        /** @brief The Invites page asks whether invites are paused. */
+        void requestInvitePauseState();
 
         /**
          * @brief The user asked for a role change.
@@ -535,6 +566,10 @@ namespace synapsys::controller {
 
         /** @brief Imports server templates for the Template section; null until set. */
         TemplateImportController* templateImporter_ = nullptr;
+        ReflexController* reflexController_ = nullptr;
+
+        /** @brief See setMemberMenuExtension(). */
+        std::function<void(QMenu&, quint64)> memberMenu_;
 
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;

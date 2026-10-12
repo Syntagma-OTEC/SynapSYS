@@ -1,0 +1,276 @@
+/**
+ * @file ReflexEditor.h
+ * @brief One reflex, made or changed: what sets it off, when it may run, and its steps in order.
+ * @author SashexSRB
+ *
+ * Built from blocks picked in menus, as sentences: "Post a message in
+ * #welcome", "Give Newcomer to the member for 1 day". A message is written
+ * with values as chips, picked from the panel beside the steps. A command or
+ * an action says who may use it; an If step holds steps of its own. What it
+ * saves is checked again by the server, against what the one saving it may do.
+ */
+#pragma once
+
+#include "ReflexParts.h"
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPointer>
+#include <QVector>
+#include <QWidget>
+
+class QBoxLayout;
+class QComboBox;
+class QDateEdit;
+class QFrame;
+class QLabel;
+class QLineEdit;
+class QMenu;
+class QPushButton;
+class QSpinBox;
+class QTimeEdit;
+class QTimer;
+class QVBoxLayout;
+class ReflexValueEdit;
+class ToggleSwitch;
+
+namespace synapsys::session { class ClientSession; }
+
+class ReflexEditor : public QWidget {
+    Q_OBJECT
+public:
+    explicit ReflexEditor(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
+
+    /**
+     * @brief The channels it can name.
+     * @param post Shown as their messages: where it may post.
+     * @param chat With a composer: where a command can be used.
+     */
+    void setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat);
+
+    /** @brief Calendars, lists and forums: where its steps can make an event, an item or a post. */
+    void setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
+                          const QVector<QPair<QString, quint64>>& forums);
+
+    /** @brief How channels, roles and members are named. */
+    void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
+
+    /** @brief The saved values steps and messages can use. */
+    void setSavedValues(const QVector<synapsys::ui::reflexes::SavedValueInfo>& values) { ctx_.saved = values; }
+
+    /** @return What is shown, as a definition: for a test, saved or not. */
+    QJsonObject currentDefinition() const { return definition(); }
+
+    /** @return The name shown, for the pages beside the editor. */
+    QString currentName() const;
+
+    /** @return The notes for other admins; saved with the next save. */
+    QString notes() const { return notes_; }
+    void setNotes(const QString& notes);
+
+    /**
+     * @brief Opens a reflex there is.
+     * @param id Its id.
+     * @param definition All of it, as the server sent it.
+     * @param summary Its state: on, persona, picture, saver.
+     */
+    void openReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary);
+
+    /** @brief Shows another definition of the one open, unsaved: an old version to look at or change. */
+    void showDefinition(const QJsonObject& definition);
+
+    /** @brief Opens a new one, switched off, from a template or from scratch. */
+    void openNew(const QJsonObject& definition);
+
+    /** @return The reflex open; empty for a new one. */
+    QString reflexId() const { return id_; }
+
+    /** @return Whether something was changed and not saved. */
+    bool dirty() const;
+
+    /** @return Whether it waits for its own save's answer: another's save is none of its business. */
+    bool busy() const { return busy_; }
+
+    /** @brief It was saved under @p id: what is shown is now what is kept. */
+    void saved(const QString& id);
+
+    /** @brief The save was refused; says why. */
+    void saveFailed(const QString& reason);
+
+signals:
+    void backRequested();
+
+    /**
+     * @param picture A PNG as base64, "" for the standard one; a null QString keeps it.
+     * @param confirmEveryone The saver agreed that anyone may use it though it hands out roles.
+     */
+    void saveRequested(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone);
+
+    void deleteRequested(const QString& id);
+
+    /** @brief Test and history, for what is shown now. */
+    void testRequested();
+
+    /** @brief Notes and versions. */
+    void versionsRequested();
+
+private:
+    void buildHeader(QVBoxLayout* page);
+    QWidget* buildWhen();
+    QWidget* buildCommand(QWidget* parent);
+    QWidget* buildAction(QWidget* parent);
+    QWidget* buildUse(QWidget* parent);
+    QWidget* buildSchedule(QWidget* parent);
+    QWidget* buildListen(QWidget* parent);
+    QWidget* buildProtect(QWidget* parent);
+    QWidget* buildSoon(QWidget* parent);
+    QWidget* buildOnlyIf();
+    QWidget* buildValues();
+    void buildFooter(QVBoxLayout* page);
+
+    /** @brief Shows a definition, with its state. */
+    void load(const QJsonObject& definition, bool enabled, const QString& personaPicture);
+
+    /** @return What is shown, as a definition. */
+    QJsonObject definition() const;
+
+    /** @return The trigger kind as saved: an action is on messages or on members. */
+    QString triggerKind() const;
+
+    /** @brief A condition's row in ONLY IF, with an X. */
+    void addCondition(const QJsonObject& condition);
+
+    /** @return The conditions as shown. */
+    QJsonArray conditions() const;
+
+    /** @brief Shows what fits what sets it off, and tells every part. */
+    void refreshWhen();
+
+    /** @brief The values panel, for what sets it off and its options. */
+    void refreshValues();
+
+    /** @return The most questions its forms ask (-1 for none), and whether it has buttons. */
+    QPair<int, bool> stepsAsk() const;
+
+    /** @return Whether a button anyone may press gives or takes roles, or moderates: asked before saving. */
+    bool anyonePresses() const;
+    QPair<int, bool> valuesShown_{ -1, false };
+
+    /** @brief Runs the check edited() asks for once typing pauses; made on first use. */
+    QTimer* valuesCheck_ = nullptr;
+
+    /** @brief The footer's line, the step count, and the warning about borrowed permissions. */
+    void refreshFooter();
+
+    /** @brief The name and picture it posts under, in the header. */
+    void refreshPersona();
+
+    /** @brief Something changed: the error goes, the counts follow. */
+    void edited();
+
+    /** @brief Puts a value in the message box written in last. */
+    void insertValue(const QString& key);
+
+    /** @return The state that would be saved, for telling whether anything changed. */
+    QByteArray snapshot() const;
+
+    synapsys::ui::reflexes::EditorContext ctx_;
+
+    QString id_;
+    QString saver_;
+    QString persona_;
+    QString pictureShown_;         ///< base64 shown in the header; empty for the standard one.
+    QString pictureToSave_;        ///< null while unchanged.
+    QByteArray loaded_;
+    QJsonObject loadedDefinition_;
+
+    /** @brief The last save sent: what it held is what is saved when it is answered. */
+    struct Sent {
+        QJsonObject definition;
+        bool enabled = false;
+        QString picture;
+        QByteArray snapshot;
+    };
+    Sent sent_;
+    bool loadedEnabled_ = false;
+    bool loading_ = false;
+
+    QLineEdit* name_ = nullptr;
+    ToggleSwitch* enabled_ = nullptr;
+    QLabel* personaPicture_ = nullptr;
+    QLabel* personaName_ = nullptr;
+
+    QBoxLayout* topCards_ = nullptr;
+    QLabel* whenLabel_ = nullptr;
+    QLabel* whenHint_ = nullptr;
+    QComboBox* trigger_ = nullptr;
+    QComboBox* triggerRole_ = nullptr;
+    QComboBox* cooldown_ = nullptr;
+    QComboBox* cooldownLength_ = nullptr;
+
+    QWidget* commandBox_ = nullptr;
+    QLineEdit* command_ = nullptr;
+    QLineEdit* description_ = nullptr;
+    synapsys::ui::reflexes::OptionsTable* options_ = nullptr;
+
+    QWidget* actionBox_ = nullptr;
+    QLineEdit* label_ = nullptr;
+    QPushButton* onMessages_ = nullptr;
+    QPushButton* onMembers_ = nullptr;
+
+    QWidget* scheduleBox_ = nullptr;
+    QComboBox* every_ = nullptr;
+    QTimeEdit* time_ = nullptr;
+    QWidget* weekdays_ = nullptr;
+    QVector<QPushButton*> dayButtons_;
+    QSpinBox* monthDay_ = nullptr;
+    QDateEdit* date_ = nullptr;
+    QComboBox* zone_ = nullptr;
+
+    QWidget* protectBox_ = nullptr;
+    QLabel* protectBefore_ = nullptr;
+    QSpinBox* protectCount_ = nullptr;
+    QLabel* protectMiddle_ = nullptr;
+    QSpinBox* protectSeconds_ = nullptr;
+    QLabel* protectAfter_ = nullptr;
+    QComboBox* protectScope_ = nullptr;
+    QComboBox* protectAge_ = nullptr;
+
+    QWidget* soonBox_ = nullptr;
+    QComboBox* soonLead_ = nullptr;
+    synapsys::ui::reflexes::IdPills* soonIn_ = nullptr;
+
+    QWidget* listenBox_ = nullptr;
+    synapsys::ui::reflexes::IdPills* listenIn_ = nullptr;
+    QWidget* wordsRow_ = nullptr;
+    QLineEdit* words_ = nullptr;
+    QComboBox* match_ = nullptr;
+    QWidget* emojiRow_ = nullptr;
+    QLineEdit* emoji_ = nullptr;
+
+    QString notes_;
+    QPushButton* versionsButton_ = nullptr;
+
+    QWidget* useBox_ = nullptr;
+    synapsys::ui::reflexes::IdPills* roles_ = nullptr;
+    QLabel* rolesHint_ = nullptr;
+    QWidget* whereRow_ = nullptr;
+    synapsys::ui::reflexes::IdPills* where_ = nullptr;
+    QComboBox* useCooldown_ = nullptr;
+    QLabel* warning_ = nullptr;
+
+    QVBoxLayout* conditionsLayout_ = nullptr;
+    QVector<QPair<QWidget*, synapsys::ui::reflexes::ConditionRow*>> conditions_;
+    QPushButton* addCondition_ = nullptr;
+
+    synapsys::ui::reflexes::StepList* steps_ = nullptr;
+    QPushButton* addStep_ = nullptr;
+    QWidget* valuesHolder_ = nullptr;
+    QPointer<ReflexValueEdit> lastText_;
+    QLabel* footerLine_ = nullptr;
+    QLabel* error_ = nullptr;
+    QPushButton* delete_ = nullptr;
+    QPushButton* discard_ = nullptr;
+    QPushButton* save_ = nullptr;
+    bool busy_ = false;
+};

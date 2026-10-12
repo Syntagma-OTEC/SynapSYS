@@ -51,6 +51,19 @@ namespace synapsys::utils {
         QString get(const QString& hash);
 
         /**
+         * @brief Whether an image is held under a hash, without reading it.
+         *
+         * For the roster, which only needs to know what to ask the server
+         * for: a picture or banner already on disk is not read and hashed
+         * just to find out that it is there. get() still verifies it when
+         * it is shown.
+         *
+         * @param hash The image's content hash.
+         * @return true if it is in memory or on disk.
+         */
+        bool holds(const QString& hash);
+
+        /**
          * @brief Records an image under its hash.
          *
          * Verifies the content against the name before writing, so a corrupted
@@ -105,6 +118,12 @@ namespace synapsys::utils {
          */
         void rememberAbsent(const QString& hash);
 
+        /**
+         * @brief Notes a hash as on disk, within kMaxKnownAbsent.
+         * @param hash The hash.
+         */
+        void rememberPresent(const QString& hash);
+
         /** @brief Disk budget for the whole directory, in bytes. */
         static constexpr qint64 kMaxBytes = 64 * 1024 * 1024;
 
@@ -119,6 +138,9 @@ namespace synapsys::utils {
 
         /** @brief Hashes known not to be on disk, so they are not restatted. */
         QSet<QString>           knownAbsent_;
+
+        /** @brief Hashes seen on disk, so holds() asks the file system once; see rememberPresent(). */
+        QSet<QString>           knownPresent_;
 
         /** @brief What the directory holds, in bytes, as of the last prune and every write since. */
         qint64                  diskBytes_ = 0;

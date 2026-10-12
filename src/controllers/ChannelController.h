@@ -140,6 +140,15 @@ public slots:
 
 public:
     /**
+     * @brief Seconds this account still waits before writing in a channel under its slow mode.
+     * @return 0 when it may write now: no slow mode, a turn that has come, or Manage Messages or Manage Channels there.
+     */
+    int slowModeWait(quint64 channelId) const;
+
+    /** @brief Records a message just sent in a channel, which starts its slow-mode countdown. */
+    void noteSent(quint64 channelId);
+
+    /**
      * @brief Whether text can be encrypted for a channel.
      * @param channelId The channel.
      * @return true once its key has arrived with the channel tree.
@@ -271,6 +280,22 @@ private:
 
     /** @brief Ends the highlight on a message jumped to. */
     QTimer* flashTimer_ = nullptr;
+
+    /**
+     * @brief Shows the open channel's slow mode and lock in the bar, and why the composer is closed.
+     *
+     * Ticks every second while a countdown, a lock or a time-out is shown.
+     */
+    void refreshModeration();
+
+    /** @return The channel whose slow mode applies in @p channelId: a thread's channel, else itself. */
+    quint64 slowChannelOf(quint64 channelId) const;
+
+    /** @brief When this account's next turn comes in each slow channel, in ms since the epoch. */
+    QHash<quint64, qint64> slowReadyAt_;
+
+    /** @brief Ticks refreshModeration() while something it shows counts down. */
+    QTimer* moderationTick_ = nullptr;
 };
 
 } // namespace synapsys::controller

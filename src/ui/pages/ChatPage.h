@@ -19,6 +19,7 @@
 #include <QWidget>
 
 class ChannelBar;
+class CommandForm;
 class NoticeBar;
 class ChannelPlaceholder;
 class QHBoxLayout;
@@ -36,6 +37,11 @@ class CalendarView;
 class SchedulingView;
 class ForumView;
 class RulesView;
+
+namespace synapsys::ui {
+    class ComposerNotice;
+    enum class ModerationTone;
+}
 
 namespace Ui {
 class ChatPage;
@@ -77,6 +83,22 @@ public:
 
     /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
     void showMessages();
+
+    /**
+     * @brief Puts a notice where the composer is: why it is closed, and until when.
+     * @param tone Locked or TimedOut.
+     * @param text Plain text.
+     */
+    void setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text);
+
+    /** @brief The composer back in place of the notice. */
+    void clearComposerNotice();
+
+    /** @return The form a command is filled in on, in the composer's place while one is open. */
+    CommandForm* commandForm() const { return commandForm_; }
+
+    /** @brief Shows the command form in the composer's place, or the composer again. */
+    void setCommandFormShown(bool shown);
 
     /** @brief Shows what a channel of kind @p type shows in the middle, in place of messages. */
     void showChannelView(synapsys::model::ChannelType type);
@@ -223,6 +245,14 @@ private:
     NoticeBar*      noticeBar_     = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;
+    synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
+    bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.
+    bool            noticeWanted_ = false;    ///< A time-out or lock closes the composer; see setComposerNotice().
+    CommandForm*    commandForm_ = nullptr;
+    bool            formWanted_ = false;      ///< A command is being filled in; see setCommandFormShown().
+
+    /** @brief The composer or its notice, whichever applies, when the channel has a composer. */
+    void refreshComposer();
     ChannelPlaceholder* placeholder_ = nullptr;
     RulesView*      rulesView_     = nullptr;
     QWidget*        sidePanel_     = nullptr;   ///< In the members list's place; nullptr for the list.

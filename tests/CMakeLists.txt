@@ -53,6 +53,9 @@ synapsys_add_test(tst_passwordpolicy  ${CMAKE_SOURCE_DIR}/src/utils/PasswordPoli
 synapsys_add_test(tst_templateimport  ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
 synapsys_add_test(tst_templatefetch   ${CMAKE_SOURCE_DIR}/src/network/TemplateFetcher.cpp)
 target_link_libraries(tst_templatefetch PRIVATE Qt6::Network)
+synapsys_add_test(tst_serveraddress   ${CMAKE_SOURCE_DIR}/src/network/ServerAddress.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/network/EndpointResolver.cpp)
+target_link_libraries(tst_serveraddress PRIVATE Qt6::Network)
 synapsys_add_test(tst_docstext        ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
                                        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 synapsys_add_test(tst_datetimeformat   ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
@@ -67,6 +70,8 @@ synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/ele
 target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_messagemodel     ${CMAKE_SOURCE_DIR}/src/ui/components/models/UiMessageModel.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MessageDocument.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MathFormula.cpp
         math.qrc
@@ -114,7 +119,7 @@ target_link_libraries(tst_linkpreview PRIVATE Qt6::Network)
 synapsys_add_test(tst_wallpaper ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.cpp ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.h
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
-target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui)
+target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui Qt6::Concurrent)
 set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.h
@@ -133,6 +138,7 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/ui/pages/RecoveryDetailsPage.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/RecoveryDetailsPage.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/InvitesSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/MembersSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/MembersSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/TimeoutDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/TimeoutDialog.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.h
@@ -176,6 +182,11 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.h
+        ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionNames.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.h
@@ -193,6 +204,11 @@ synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.h
+        ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionNames.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/CreateChannelDialog.h
@@ -205,7 +221,8 @@ set_tests_properties(tst_channelpermissions PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # The members list kept to who can see the open channel, groups and counts with it.
 synapsys_add_test(tst_channelviewers
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.h
-        ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.h)
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h)
 target_link_libraries(tst_channelviewers PRIVATE Qt6::Gui)
 synapsys_add_test(tst_markdownhighlighter ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Markdown/MarkdownHighlighter.cpp)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
@@ -276,6 +293,27 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
         target_link_libraries(tst_clientflows PRIVATE "-framework ApplicationServices")
     endif()
     set_tests_properties(tst_clientflows PROPERTIES TIMEOUT 300)
+
+    # The message list as the application draws it: what its delegate keeps
+    # between layouts, and what lays a row out again. Offscreen, no server.
+    synapsys_add_test(tst_messagelist ${SYNAPSYS_CLIENT_SOURCES} ${SYNAPSYS_CLIENT_HEADERS}
+            ${SYNAPSYS_CLIENT_FORMS} ${CMAKE_SOURCE_DIR}/resources.qrc)
+    target_include_directories(tst_messagelist PRIVATE
+            ${CMAKE_SOURCE_DIR}/src/ui/components
+            ${CMAKE_BINARY_DIR})
+    target_compile_definitions(tst_messagelist PRIVATE SYNAPSYS_VERSION="${PROJECT_VERSION}"
+            SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_link_libraries(tst_messagelist PRIVATE
+            Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex)
+    if(TARGET Qt6::DBus)
+        target_link_libraries(tst_messagelist PRIVATE Qt6::DBus)
+        target_compile_definitions(tst_messagelist PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
+    endif()
+    if(APPLE)
+        target_link_libraries(tst_messagelist PRIVATE "-framework ApplicationServices")
+    endif()
+    set_tests_properties(tst_messagelist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 else()
     message(STATUS "Qt6 Network/Sql not found - skipping the protocol integration test")
 endif()

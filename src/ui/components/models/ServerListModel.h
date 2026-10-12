@@ -6,7 +6,11 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QCoreApplication>
+#include <QHash>
+#include "src/network/ServerAddress.h"
 #include "src/network/ServerManager.h"
+#include "src/ui/PlainText.h"
 
 namespace synapsys::ui {
     /**
@@ -59,8 +63,26 @@ namespace synapsys::ui {
                 case IconRole:  return s.iconBase64;
                 case HostRole:  return s.host;
                 case PortRole:  return s.port;
+                case Qt::ToolTipRole: return toolTipFor(s);
                 default: return QVariant();
             }
+        }
+
+        /**
+         * @brief Notes where a server was reached, shown in its tooltip.
+         *
+         * Only kept for a server whose port is automatic; a given one is
+         * where it was reached anyway.
+         *
+         * @param id The entry's identifier.
+         * @param endpoint The host and port connected to, as text.
+         */
+        void setReachedAt(const QString& id, const QString& endpoint) {
+            const int row = rowForId(id);
+            if (row < 0 || servers_.at(row).port != 0) return;
+
+            reachedAt_.insert(id, endpoint);
+            emit dataChanged(index(row), index(row), { Qt::ToolTipRole });
         }
 
         /** @brief Re-reads the whole list from the store. */
@@ -91,6 +113,21 @@ namespace synapsys::ui {
             return -1;
         }
     private:
+        /** @brief The address a server was saved with, and where an automatic port led. */
+        QVariant toolTipFor(const model::SavedServer& s) const {
+            const QString address = network::ServerAddress{ s.host, s.port }.text();
+            const QString reached = reachedAt_.value(s.id);
+
+            // One call: the address must not stand in for the endpoint.
+            const QString text = reached.isEmpty() || reached == address
+                ? address
+                : QCoreApplication::translate("ServerListModel", "tooltip.reachedAt").arg(address, reached);
+            return plainToolTip(text);
+        }
+
+        /** @brief Where each server with an automatic port was last reached. */
+        QHash<QString, QString> reachedAt_;
+
         /** @brief The saved-server store this model reads from. */
         network::ServerManager& manager_;
 

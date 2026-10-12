@@ -1,5 +1,7 @@
 #include "ClientSession.h"
 
+#include <QDateTime>
+
 #include <sodium.h>
 
 namespace synapsys::session {
@@ -49,7 +51,19 @@ std::optional<model::RoleDef> ClientSession::role(quint64 id) const {
 }
 
 quint64 ClientSession::serverPermissions() const {
-    return model::serverPermissions(roles_, user_.roles(), isOwner());
+    // As the server decides them: a time-out leaves reading only. The tree's
+    // channel permissions already come that way.
+    return model::restricted(model::serverPermissions(roles_, user_.roles(), isOwner()), isOwner(), isTimedOut(), false);
+}
+
+qint64 ClientSession::timedOutUntil() const {
+    return timedOutUntil_ > QDateTime::currentMSecsSinceEpoch() ? timedOutUntil_ : 0;
+}
+
+void ClientSession::setTimedOutUntil(qint64 untilMs) {
+    if (timedOutUntil_ == untilMs) return;
+    timedOutUntil_ = untilMs;
+    emit permissionsChanged();
 }
 
 void ClientSession::setChannelPermissions(const QHash<quint64, quint64>& permissions,
@@ -88,11 +102,15 @@ QList<model::Message> ClientSession::ephemeralMessages(const QString& peerUserId
 }
 
 void ClientSession::appendEphemeralMessage(const QString& peerUserId, const model::Message& message) {
-    ephemeralMessageCache_[peerUserId].push_back(message);
+    QList<model::Message>& held = ephemeralMessageCache_[peerUserId];
+    held.push_back(message);
 
     // Placed among the saved history by when it came, not by the sender's clock.
-    model::Message& held = ephemeralMessageCache_[peerUserId].last();
-    if (held.arrivedAtMs() == 0) held.setArrivedAtMs(QDateTime::currentMSecsSinceEpoch());
+    if (held.last().arrivedAtMs() == 0) held.last().setArrivedAtMs(QDateTime::currentMSecsSinceEpoch());
+
+    // Bounded, as saved history is: a peer writing without end does not grow
+    // memory, nor the scans over it, without end. The oldest go first.
+    if (held.size() > kMaxEphemeralMessages) held.remove(0, held.size() - kMaxEphemeralMessages);
 }
 
 void ClientSession::updateEphemeralMessage(const QString& peerUserId, const QString& messageId,

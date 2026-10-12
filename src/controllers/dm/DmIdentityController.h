@@ -14,11 +14,13 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QFuture>
 #include <QObject>
 #include <QStringList>
 #include <QString>
 
 #include "src/network/PrekeyService.h"
+#include "src/network/DmIdentityService.h"
 #include "src/controllers/dm/IDmKeyStore.h"
 
 namespace synapsys::session { class ClientSession; }
@@ -55,6 +57,14 @@ public:
     /** @brief Connects MessageController's DM identity signals. Call once. */
     void connectSignals();
 
+    /**
+     * @brief Drops whatever waits on the session that is ending.
+     *
+     * A vault still being opened is not installed when it is, and a pending
+     * password change or recovery is forgotten. Call on logout.
+     */
+    void resetPending();
+
 public slots:
     /**
      * @brief Generates or loads this account's DM identity and provisions prekeys.
@@ -63,6 +73,9 @@ public slots:
      * wrap when @p deviceKey comes with it; or, for a remembered login, with
      * @p deviceKey alone, which never sets anything aside. Scrubs its own
      * copies of both before returning; the caller scrubs theirs.
+     *
+     * The vault is opened on a worker thread (Argon2id); the socket's frames
+     * are held meanwhile, and identityReady() or identityFailed() follows.
      *
      * @param accountId Store key for this account's local identity and prekey files.
      * @param storageSecret The account's storage secret, derived identically by
@@ -112,13 +125,16 @@ public slots:
     void clearLocalPrekeys();
 
     /**
-     * @brief Remembers a submitted password change until the server rules on it.
+     * @brief Adds a wrap for the new password next to the old one.
      *
-     * Re-wrapping on submit would lock the user out of their own DM material
-     * every time the server refused the change.
+     * On a worker. The server's answer then keeps one of the two: the new
+     * one if it took the change, the old one if it refused. An answer that
+     * never comes (the connection ended) leaves both, and the next login with
+     * a password keeps the one that password opens.
      *
-     * @param oldSecret The storage secret currently on the vault.
-     * @param newSecret The storage secret to wrap under if it is accepted.
+     * @param oldSecret The storage secret currently on the vault (unused: the
+     *        session holds the master key).
+     * @param newSecret The new password's storage secret.
      */
     void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
@@ -224,14 +240,30 @@ private:
      */
     void onPrekeyCountReceived(int count);
 
-    /** @brief Re-wraps the vault if a password change is pending. */
+    /** @brief The pending password change was taken: the new wrap stays. */
     void onProfileUpdateSucceeded();
 
-    /** @brief Drops a pending password change; the server did not accept it. */
+    /** @brief The pending password change was refused: the new wrap goes. */
     void onProfileUpdateFailed();
 
-    /** @brief Clears both pending secrets. */
+    /** @brief Keeps or drops the new password wrap, as passwordAnswer_ says. */
+    void settlePasswordChange(const QString& accountId);
+
+    /** @brief Forgets a pending password change; what is on disk stays. */
     void forgetPendingPasswordChange();
+
+    /**
+     * @brief Puts an opened vault's identity in the session and provisions prekeys.
+     * @param accountId The account.
+     * @param masterKey Its master key.
+     * @param identity Its identity keys.
+     * @param isFirstTimeIdentity Whether the identity was just made.
+     * @param reset Whether the vault was set aside and started afresh.
+     * @param discarded How many store files were set aside.
+     */
+    void installIdentity(const QString& accountId, const QByteArray& masterKey,
+                         const network::DmIdentityService::Identity& identity, bool isFirstTimeIdentity,
+                         bool reset, int discarded);
 
     /**
      * @brief A fresh set of codes arrived; rewrite the wraps for this account.
@@ -263,11 +295,32 @@ private:
     /** @brief Clears everything held for a pending recovery. */
     void forgetPendingRecovery();
 
-    /** @brief Storage secret on the vault while a password change is pending. */
-    QString pendingOldSecret_;
+    /** @brief Moves on with every ensureDmIdentity() and logout; an older opening is dropped. */
+    quint64 openRequest_ = 0;
 
-    /** @brief Storage secret to wrap under if that change is accepted. */
-    QString pendingNewSecret_;
+    /** @brief The opening still running, 0 for none; see kMaxOpenMs. */
+    quint64 openPending_ = 0;
+
+    /** @brief Longest the vault may take to open while the socket's frames are held. */
+    static constexpr int kMaxOpenMs = 60 * 1000;
+
+    /** @brief Moves on whenever a pending password change is given up. */
+    quint64 passwordRequest_ = 0;
+
+    /** @brief A password change was sent and its answer is awaited. */
+    bool passwordChangePending_ = false;
+
+    /** @brief The new password's wrap, once the worker has added it. */
+    QString pendingWrapId_;
+
+    /** @brief What the server said to the pending password change. */
+    enum class PasswordAnswer { None, Accepted, Refused };
+
+    /** @brief See PasswordAnswer. */
+    PasswordAnswer passwordAnswer_ = PasswordAnswer::None;
+
+    /** @brief The last fire-and-forget vault write on a worker (backup-code wraps, recovery). */
+    QFuture<void> vaultWork_;
 
     /** @brief Account the pending backup codes belong to. */
     QString     pendingCodesAccountId_;

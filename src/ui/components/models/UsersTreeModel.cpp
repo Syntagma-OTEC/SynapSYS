@@ -1,7 +1,6 @@
 #include "UsersTreeModel.h"
 #include <algorithm>
 #include <QDateTime>
-#include <QJsonDocument>
 
 using namespace synapsys::model;
 
@@ -20,18 +19,19 @@ QStandardItem *UsersTreeModel::makeCategory(const QString &label) {
 
 void UsersTreeModel::setRoles(const QVector<RoleDef>& roles) {
     roles_ = roles;
-    lastSignature_ = 0;
     rebuild();
 }
 
 QModelIndex UsersTreeModel::indexOfUser(quint64 userId) const {
-    // A member is under one group only; a few hundred rows at most, walked once.
-    for (int g = 0; g < rowCount(); ++g) {
-        const QStandardItem* group = item(g);
-        for (int r = 0; r < group->rowCount(); ++r)
-            if (group->child(r)->data(UserIdRole).toULongLong() == userId) return group->child(r)->index();
-    }
-    return {};
+    const QStandardItem* item = items_.value(userId);
+    return item ? item->index() : QModelIndex();
+}
+
+UsersTreeModel::UserStatus UsersTreeModel::statusOf(const RosterMember& m) {
+    if (!m.connected) return m.active ? UserStatus::Offline : UserStatus::Banned;
+    if (m.presence == QLatin1String("idle")) return UserStatus::Idle;
+    if (m.presence == QLatin1String("dnd")) return UserStatus::DoNotDisturb;
+    return UserStatus::Online;
 }
 
 QColor UsersTreeModel::colorFor(const QVector<quint64>& held) const {
@@ -50,21 +50,103 @@ QColor UsersTreeModel::colorFor(const QVector<quint64>& held) const {
 QStandardItem* UsersTreeModel::groupFor(const QVector<quint64>& held) const {
     // Highest hoisted role wins; roles_ is not trusted to be ordered.
     int bestPosition = -1;
-    QStandardItem* best = nullptr;
+    quint64 best = kEveryoneRoleId;
 
-    for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
-        if (it.key() == kEveryoneRoleId || !held.contains(it.key())) continue;
-        for (const RoleDef& r : roles_) {
-            if (r.id == it.key() && r.position > bestPosition) { bestPosition = r.position; best = it.value(); }
-        }
+    for (const quint64 id : held) {
+        const auto it = hoistPosition_.constFind(id);
+        if (it != hoistPosition_.constEnd() && *it > bestPosition) { bestPosition = *it; best = id; }
     }
-    return best ? best : groups_.value(kEveryoneRoleId);
+    return groups_.value(best, groups_.value(kEveryoneRoleId));
+}
+
+QStandardItem* UsersTreeModel::targetGroup(const RosterMember& m) const {
+    // Roles group only who is there to see; everyone else is simply offline.
+    return isPresent(statusOf(m)) ? groupFor(m.roles) : offline_;
+}
+
+bool UsersTreeModel::listedBefore(const RosterMember& a, const RosterMember& b) {
+    // Idle and Do Not Disturb are among the present, not after them.
+    auto rank = [](const RosterMember& m) {
+        const UserStatus s = statusOf(m);
+        return isPresent(s) ? 0 : s == UserStatus::Offline ? 1 : 2;
+    };
+
+    const int ra = rank(a), rb = rank(b);
+    if (ra != rb) return ra < rb;
+    // In the order names are read, then by username where two are shown alike.
+    const int shown = a.shownName().compare(b.shownName(), Qt::CaseInsensitive);
+    if (shown != 0) return shown < 0;
+    const int name = a.username.compare(b.username, Qt::CaseInsensitive);
+    if (name != 0) return name < 0;
+    return a.userId < b.userId;
+}
+
+const RosterMember* UsersTreeModel::memberOf(const QStandardItem* item) const {
+    if (!item) return nullptr;
+    const auto it = members_.constFind(item->data(UserIdRole).toULongLong());
+    return it == members_.constEnd() ? nullptr : &*it;
+}
+
+int UsersTreeModel::insertionRow(const QStandardItem* group, const RosterMember& m) const {
+    // The rows are kept in order, so the place is found by halving.
+    int lo = 0, hi = group->rowCount();
+    while (lo < hi) {
+        const int mid = lo + (hi - lo) / 2;
+        const RosterMember* there = memberOf(group->child(mid));
+        if (there && listedBefore(*there, m)) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+void UsersTreeModel::fill(QStandardItem* item, const RosterMember& m) {
+    // Shown by the name they chose, known by their username. setData() says
+    // nothing for a value that did not change, so a presence change is one signal.
+    const QString shown = m.shownName();
+    item->setText(shown);
+    item->setData(m.username, UsernameRole);
+    item->setData(m.displayName, DisplayNameRole);
+    item->setData(shown, ShownNameRole);
+    item->setData(static_cast<int>(statusOf(m)), StatusRole);
+    item->setData(static_cast<qlonglong>(m.userId), UserIdRole);
+    item->setData(m.mailboxOn, MailboxEnabledRole);
+    item->setData(colorFor(m.roles), RoleColorRole);
+    item->setData(QVariant::fromValue(m.roles), RoleIdsRole);
+    item->setData(m.bio, BioRole);
+    item->setData(m.customStatus, CustomStatusRole);
+    item->setData(m.bannerHash, BannerHashRole);
+    item->setData(m.createdAt, CreatedAtRole);
+    item->setData(m.timedOutUntil, TimedOutUntilRole);
+
+    // The picture is read by its hash, so a new hash is a new picture.
+    const QString before = item->data(AvatarHashRole).toString();
+    item->setData(m.avatarHash, AvatarHashRole);
+    if (before != m.avatarHash && item->model()) {
+        const QModelIndex at = item->index();
+        emit dataChanged(at, at, { AvatarBase64Role });
+    }
+}
+
+QVariant UsersTreeModel::data(const QModelIndex& index, int role) const {
+    if (role != AvatarBase64Role) return QStandardItemModel::data(index, role);
+
+    // One set on the row itself wins; otherwise the store, which keeps the
+    // image once for every row and view that shows it.
+    const QString stored = QStandardItemModel::data(index, role).toString();
+    if (!stored.isEmpty() || !pictureSource_) return stored;
+
+    const QString hash = QStandardItemModel::data(index, AvatarHashRole).toString();
+    return hash.isEmpty() ? QString() : pictureSource_(hash);
 }
 
 void UsersTreeModel::rebuild() {
+    // Forgotten before clear() deletes them: whatever its reset reaches finds no row gone.
+    items_.clear();
+    groups_.clear();
+    hoistPosition_.clear();
+    offline_ = nullptr;
     clear();
     setColumnCount(1);
-    groups_.clear();
 
     QVector<RoleDef> hoisted;
     for (const RoleDef& r : roles_)
@@ -74,6 +156,7 @@ void UsersTreeModel::rebuild() {
     for (const RoleDef& r : hoisted) {
         QStandardItem* group = makeCategory(r.name);
         groups_.insert(r.id, group);
+        hoistPosition_.insert(r.id, r.position);
         appendRow(group);
     }
 
@@ -83,11 +166,45 @@ void UsersTreeModel::rebuild() {
     offline_ = makeCategory(tr("label.groupOffline"));
     appendRow(offline_);
 
-    if (!lastRoster_.isEmpty()) updateFromJson(lastRoster_);
-    else emit treeRebuilt();
+    // Each group filled in one go, in order, rather than a row at a time.
+    QHash<QStandardItem*, QVector<const RosterMember*>> filed;
+    for (const RosterMember& m : std::as_const(members_))
+        if (!m.username.isEmpty()) filed[targetGroup(m)].append(&m);
+
+    for (auto it = filed.begin(); it != filed.end(); ++it) {
+        std::sort(it->begin(), it->end(), [](const RosterMember* a, const RosterMember* b) { return listedBefore(*a, *b); });
+
+        QList<QStandardItem*> rows;
+        rows.reserve(it->size());
+        for (const RosterMember* m : std::as_const(*it)) {
+            auto* item = new QStandardItem;
+            item->setEditable(false);
+            item->setSelectable(false);
+            fill(item, *m);
+            items_.insert(m->userId, item);
+            rows.append(item);
+        }
+        it.key()->appendRows(rows);
+    }
+
+    for (int g = 0; g < rowCount(); ++g) updateCategoryLabel(item(g));
+    emit treeRebuilt();
 }
 
-void UsersTreeModel::updateCategoryLabel(QStandardItem* category, const QString& baseLabel) {
+void UsersTreeModel::retranslate() {
+    // Online and Offline are the app's words; the other groups are named by their roles.
+    if (QStandardItem* online = groups_.value(kEveryoneRoleId)) {
+        online->setData(tr("label.groupOnline"), GroupNameRole);
+        updateCategoryLabel(online);
+    }
+    if (offline_) {
+        offline_->setData(tr("label.groupOffline"), GroupNameRole);
+        updateCategoryLabel(offline_);
+    }
+}
+
+void UsersTreeModel::updateCategoryLabel(QStandardItem* category) {
+    const QString baseLabel = category->data(GroupNameRole).toString();
     const int count = category->rowCount();
     category->setText(count > 0
         // One call: a role named "%1" must not swallow the count.
@@ -95,106 +212,131 @@ void UsersTreeModel::updateCategoryLabel(QStandardItem* category, const QString&
         : baseLabel);
 }
 
-void UsersTreeModel::addUserRow(const QJsonObject& u, UserStatus status) {
-    QString username = u["username"].toString();
-    if (username.isEmpty()) return;
-
-    QVector<quint64> held;
-    for (const QJsonValue& v : u["roles"].toArray()) {
-        const quint64 id = v.toString().toULongLong();
-        if (id != 0) held.append(id);
+void UsersTreeModel::setRoster(const Roster& roster) {
+    if (!rosterKnown_) {
+        rosterKnown_ = true;
+        members_ = roster;
+        rebuild();
+        return;
     }
 
-    // Shown by the name they chose, known by their username.
-    const QString displayName = u["displayName"].toString();
-    const QString shown = displayName.isEmpty() ? username : displayName;
+    // A fresh roster on a reconnect mostly repeats what is shown.
+    QVector<RosterMember> changed;
+    QVector<quint64> removed;
+    for (const RosterMember& m : roster) {
+        const auto it = members_.constFind(m.userId);
+        if (it == members_.constEnd() || *it != m) changed.append(m);
+    }
+    for (auto it = members_.constBegin(); it != members_.constEnd(); ++it)
+        if (!roster.contains(it.key())) removed.append(it.key());
 
-    auto* item = new QStandardItem(shown);
-    item->setEditable(false);
-    item->setSelectable(false);
-    item->setData(username, UsernameRole);
-    item->setData(displayName, DisplayNameRole);
-    item->setData(shown, ShownNameRole);
-    item->setData(u["profilePicture"].toString(), AvatarBase64Role);
-    item->setData(u["avatarHash"].toString(), AvatarHashRole);
-    item->setData(static_cast<int>(status), StatusRole);
-    item->setData(u["userId"].toString().toLongLong(), UserIdRole);
-    item->setData(u["dmMailboxOn"].toBool(true), MailboxEnabledRole);
-    item->setData(colorFor(held), RoleColorRole);
-    item->setData(QVariant::fromValue(held), RoleIdsRole);
-    item->setData(u["bio"].toString(), BioRole);
-    item->setData(u["customStatus"].toString(), CustomStatusRole);
-    item->setData(u["bannerHash"].toString(), BannerHashRole);
-    item->setData(QDateTime::fromString(u["createdAt"].toString(), Qt::ISODate), CreatedAtRole);
-
-    // Roles group only who is there to see; everyone else is simply offline.
-    (isPresent(status) ? groupFor(held) : offline_)->appendRow(item);
+    applyChanges(changed, removed);
 }
 
-void UsersTreeModel::sortCategoryChildren(QStandardItem* category) {
-    QList<QStandardItem*> rows;
-    while (category->rowCount() > 0)
-        rows.append(category->takeRow(0).first());
+void UsersTreeModel::applyChanges(const QVector<RosterMember>& changed, const QVector<quint64>& removed) {
+    if (changed.isEmpty() && removed.isEmpty()) return;
+    if (!rosterKnown_) {
+        // Nothing to change yet: what there is becomes the roster.
+        Roster roster;
+        for (const RosterMember& m : changed) if (m.userId != 0) roster.insert(m.userId, m);
+        setRoster(roster);
+        return;
+    }
 
-    std::sort(rows.begin(), rows.end(), [](QStandardItem* a, QStandardItem* b) {
-        // Idle and Do Not Disturb are among the present, not after them.
-        auto rank = [](QStandardItem* i) {
-            const auto s = static_cast<UserStatus>(i->data(StatusRole).toInt());
-            return isPresent(s) ? 0 : s == UserStatus::Offline ? 1 : 2;
-        };
+    QSet<QStandardItem*> recount;
+    QSet<quint64> touched;
 
-        const int sa = rank(a), sb = rank(b);
-        if (sa != sb) return sa < sb;
-        // In the order names are read, then by username where two are shown alike.
-        const int shown = a->data(ShownNameRole).toString().compare(b->data(ShownNameRole).toString(), Qt::CaseInsensitive);
-        if (shown != 0) return shown < 0;
-        return a->data(UsernameRole).toString().compare(b->data(UsernameRole).toString(), Qt::CaseInsensitive) < 0;
-    });
+    for (const quint64 id : removed) {
+        members_.remove(id);
+        QStandardItem* item = items_.take(id);
+        if (!item) continue;
 
-    for (auto* item : rows)
-        category->appendRow(item);
+        QStandardItem* group = item->parent();
+        recount.insert(group);
+        touched.insert(id);
+        group->removeRow(item->row());
+    }
+
+    for (const RosterMember& m : changed) {
+        if (m.userId == 0) continue;
+        touched.insert(m.userId);
+
+        // One the tree cannot list, as before: no row for it.
+        if (m.username.isEmpty()) {
+            members_.remove(m.userId);
+            if (QStandardItem* item = items_.take(m.userId)) {
+                recount.insert(item->parent());
+                item->parent()->removeRow(item->row());
+            }
+            continue;
+        }
+
+        members_.insert(m.userId, m);
+        QStandardItem* target = targetGroup(m);
+        QStandardItem* item = items_.value(m.userId);
+
+        if (!item) {
+            item = new QStandardItem;
+            item->setEditable(false);
+            item->setSelectable(false);
+            fill(item, m);
+            target->insertRow(insertionRow(target, m), item);
+            items_.insert(m.userId, item);
+            recount.insert(target);
+            continue;
+        }
+
+        // Moved only when its group or its place in it changed; anything else
+        // is written in place, and a presence change is just that.
+        QStandardItem* group = item->parent();
+        const int row = item->row();
+        const RosterMember* before = row > 0 ? memberOf(group->child(row - 1)) : nullptr;
+        const RosterMember* after = row + 1 < group->rowCount() ? memberOf(group->child(row + 1)) : nullptr;
+        const bool inPlace = group == target && (!before || listedBefore(*before, m)) && (!after || listedBefore(m, *after));
+
+        if (inPlace) {
+            fill(item, m);
+            continue;
+        }
+
+        group->takeRow(row);
+        fill(item, m);
+        target->insertRow(insertionRow(target, m), item);
+        recount.insert(group);
+        recount.insert(target);
+    }
+
+    for (QStandardItem* group : std::as_const(recount))
+        if (group) updateCategoryLabel(group);
+
+    if (!touched.isEmpty()) emit membersChanged(touched);
 }
 
-void UsersTreeModel::updateFromJson(const QJsonObject &obj) {
-    QByteArray raw = QJsonDocument(obj).toJson(QJsonDocument::Compact);
-    for (const RoleDef& r : roles_) raw += QJsonDocument(r.toJson()).toJson(QJsonDocument::Compact);
-    const size_t signature = qHash(raw);
-    if (signature == lastSignature_) return; // roster and roles unchanged since last update
-    lastSignature_ = signature;
-    lastRoster_ = obj;
+void UsersTreeModel::picturesStored(const QSet<QString>& hashes) {
+    if (hashes.isEmpty()) return;
 
-    for (QStandardItem* group : std::as_const(groups_))
-        group->removeRows(0, group->rowCount());
-    offline_->removeRows(0, offline_->rowCount());
+    QSet<quint64> touched;
+    for (auto it = items_.constBegin(); it != items_.constEnd(); ++it) {
+        const auto m = members_.constFind(it.key());
+        if (m == members_.constEnd() || !hashes.contains(m->avatarHash)) continue;
 
-    for (const auto& v : obj["activeUsers"].toArray()) {
-        if (!v.isObject()) continue;
-
-        const QJsonObject u = v.toObject();
-        const QString presence = u["presence"].toString();
-        addUserRow(u, presence == QLatin1String("idle") ? UserStatus::Idle
-                    : presence == QLatin1String("dnd")  ? UserStatus::DoNotDisturb
-                                                        : UserStatus::Online);
+        const QModelIndex at = it.value()->index();
+        emit dataChanged(at, at, { AvatarBase64Role });
+        touched.insert(it.key());
     }
 
-    for (const auto& v : obj["inactiveUsers"].toArray()) {
-        if (!v.isObject()) continue;
+    if (!touched.isEmpty()) emit membersChanged(touched);
+}
 
-        QJsonObject u = v.toObject();
-        bool stillActive = u["isActive"].toBool(true);
-        addUserRow(u, stillActive ? UserStatus::Offline : UserStatus::Banned);
+void UsersTreeModel::updateFromJson(const QJsonObject& obj) {
+    Roster roster;
+    for (const char* key : { "activeUsers", "inactiveUsers" }) {
+        const bool connected = qstrcmp(key, "activeUsers") == 0;
+        for (const QJsonValue& v : obj[QLatin1String(key)].toArray()) {
+            if (!v.isObject()) continue;
+            const RosterMember m = RosterMember::fromJson(v.toObject(), connected);
+            if (m.userId != 0) roster.insert(m.userId, m);
+        }
     }
-
-    for (auto it = groups_.constBegin(); it != groups_.constEnd(); ++it) {
-        sortCategoryChildren(it.value());
-
-        QString label = tr("label.groupOnline");
-        for (const RoleDef& r : roles_) if (r.id == it.key() && !r.isEveryone()) label = r.name;
-        updateCategoryLabel(it.value(), label);
-    }
-
-    sortCategoryChildren(offline_);
-    updateCategoryLabel(offline_, tr("label.groupOffline"));
-
-    emit treeRebuilt();
+    setRoster(roster);
 }

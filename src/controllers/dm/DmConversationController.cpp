@@ -28,6 +28,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "ui_chatPage.h"
 
+#include <QFile>
 #include <QFileDialog>
 #include <QStandardPaths>
 #include <algorithm>
@@ -119,6 +120,17 @@ void DmConversationController::connectSignals() {
         this, &DmConversationController::onExportRequested);
     connect(uiController_->getUsersTreeModel(), &UsersTreeModel::treeRebuilt,
         this, &DmConversationController::onUsersRosterChanged);
+    // A change to some members touches only the conversations with them.
+    connect(uiController_->getUsersTreeModel(), &UsersTreeModel::membersChanged, this, [this](const QSet<quint64>& ids) {
+        bool any = false;
+        for (const QString& peer : model_->peers()) {
+            if (!ids.contains(peer.toULongLong())) continue;
+            model_->setPeerName(peer, usernameForUserId(peer));
+            refreshPeerProfile(peer);
+            any = true;
+        }
+        if (any) refreshDmComposerState();
+    });
 
     // A conversation left open behind another window piles up a count; coming
     // back to it is reading it.
@@ -131,17 +143,8 @@ void DmConversationController::connectSignals() {
 }
 
 QString DmConversationController::usernameForUserId(const QString& userId) const {
-    auto* model = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < model->rowCount(); ++cat) {
-        QStandardItem* category = model->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            QStandardItem* userItem = category->child(row);
-            if (userItem->data(UsersTreeModel::UserIdRole).toString() == userId)
-                return userItem->data(UsersTreeModel::UsernameRole).toString();
-        }
-    }
-
-    return userId;
+    const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
+    return name.isEmpty() ? userId : name;
 }
 
 QString DmConversationController::shownNameForUserId(const QString& userId) const {
@@ -153,22 +156,13 @@ QString DmConversationController::shownNameForUserId(const QString& userId) cons
 
 DmConversationController::PeerPresence DmConversationController::presenceForUserId(const QString& userId) const {
     PeerPresence result;
-    auto* model = uiController_->getUsersTreeModel();
+    const synapsys::model::Roster& members = uiController_->getUsersTreeModel()->members();
+    const auto it = members.constFind(userId.toULongLong());
+    if (it == members.constEnd() || it->username.isEmpty()) return result;
 
-    for (int cat = 0; cat < model->rowCount(); ++cat) {
-        QStandardItem* category = model->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            QStandardItem* userItem = category->child(row);
-            if (userItem->data(UsersTreeModel::UserIdRole).toString() != userId) continue;
-
-            result.found = true;
-            auto status = static_cast<UsersTreeModel::UserStatus>(userItem->data(UsersTreeModel::StatusRole).toInt());
-            result.online = UsersTreeModel::isPresent(status);
-            result.mailboxEnabled = userItem->data(UsersTreeModel::MailboxEnabledRole).toBool();
-            return result;
-        }
-    }
-
+    result.found = true;
+    result.online = UsersTreeModel::isPresent(UsersTreeModel::statusOf(*it));
+    result.mailboxEnabled = it->mailboxOn;
     return result;
 }
 
@@ -256,6 +250,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     // A conversation is not a channel, and has no welcome.
     ui_->listMessages->setChannelName(QString());
     uiController_->chatPage()->channelBar()->setConversation(shownNameForUserId(peerUserId));
+    uiController_->chatPage()->clearComposerNotice();
     uiController_->chatPage()->showMessages();
 
     ui_->channelTree->clearSelection();
@@ -485,10 +480,19 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     auto* model = uiController_->getMessageModel();
     auto* writer = new utils::DmTranscriptWriter(header, entries, [model](quint64 id) { return model->nameForUserId(id); }, path, this);
 
-    connect(writer, &utils::DmTranscriptWriter::finished, this, [this, peerUserId, path, tr](bool ok, const QString& error) {
+    connect(writer, &utils::DmTranscriptWriter::finished, this, [this, peerUserId, peerName, path, tr](bool ok, const QString& error) {
         if (!ok) {
             synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportFailed.title"),
                                      tr("messageBox.exportFailed.body").arg(path, error));
+            return;
+        }
+
+        // The other person is always told. Where they cannot be, the file
+        // does not stay.
+        if (!exportNoticeSender_ || !exportNoticeSender_(peerUserId)) {
+            QFile::remove(path);
+            synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportNotTold.title"),
+                                     tr("messageBox.exportNotTold.body").arg(peerName));
             return;
         }
 
@@ -510,19 +514,13 @@ void DmConversationController::onUsersRosterChanged() {
 }
 
 void DmConversationController::refreshPeerProfile(const QString& peerUserId) {
-    auto* users = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < users->rowCount(); ++cat) {
-        QStandardItem* category = users->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            QStandardItem* u = category->child(row);
-            if (u->data(UsersTreeModel::UserIdRole).toString() != peerUserId) continue;
+    // Found by id, and the picture read through the model, from the store.
+    const QModelIndex row = uiController_->getUsersTreeModel()->indexOfUser(peerUserId.toULongLong());
+    if (!row.isValid()) return;
 
-            model_->setPeerProfile(peerUserId, u->data(UsersTreeModel::AvatarBase64Role).toString(),
-                                   u->data(UsersTreeModel::StatusRole).toInt(),
-                                   u->data(UsersTreeModel::CustomStatusRole).toString());
-            return;
-        }
-    }
+    model_->setPeerProfile(peerUserId, row.data(UsersTreeModel::AvatarBase64Role).toString(),
+                           row.data(UsersTreeModel::StatusRole).toInt(),
+                           row.data(UsersTreeModel::CustomStatusRole).toString());
 }
 
 } // namespace synapsys::controller

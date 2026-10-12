@@ -243,7 +243,7 @@ private:
 
             // Previews were checked as they came. A favourite may have been
             // kept before that was so, and is checked here, once.
-            if (t.favorite && !PictureMovie::decodable(bytes, 0)) {
+            if (t.favorite && !PictureMovie::decodable(bytes, GifFavorites::kMaxCanvas)) {
                 refused_.insert(t.key);
                 return nullptr;
             }

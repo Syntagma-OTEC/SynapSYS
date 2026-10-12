@@ -149,6 +149,47 @@ private slots:
         QCOMPARE(saved[0].reactions.size(), 1);
     }
 
+    void whatIsKeptOpenReachesTheDiskAndReadsBack() {
+        for (int i = 0; i < 3; ++i)
+            DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("m%1").arg(i), i));
+        QVERIFY(DmHistoryStore::containsId(kAccount, kPeer, key_, QStringLiteral("m1")));
+        QVERIFY(!DmHistoryStore::containsId(kAccount, kPeer, key_, QStringLiteral("m9")));
+
+        // Written out and dropped from memory, as at a logout: read from the file again.
+        DmHistoryStore::closeAll();
+        const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 3);
+        QCOMPARE(saved.last().plaintext, QStringLiteral("m2"));
+
+        // Opened with another key it is not handed out: the file does not open.
+        QVERIFY_THROWS_EXCEPTION(std::exception, DmHistoryStore::load(kAccount, kPeer, QByteArray(crypto_secretbox_KEYBYTES, '\x11')));
+
+        // Removed, nothing waiting brings it back.
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("m3"), 3));
+        DmHistoryStore::remove(kAccount, kPeer);
+        DmHistoryStore::flushWrites();
+        QVERIFY(!QFile::exists(LocalVault::accountFile(QStringLiteral("dm_history_"), kAccount, kPeer)));
+        QVERIFY(DmHistoryStore::load(kAccount, kPeer, key_).isEmpty());
+    }
+
+    void aConversationKeepsItsNewestWithinTheLimit() {
+        // Past the character limit, the oldest go first.
+        const QString big(DmHistoryStore::kMaxChars / 3 + 1, QLatin1Char('x'));
+        for (int i = 0; i < 4; ++i) {
+            auto r = record(kPeer, QStringLiteral("big%1").arg(i), i);
+            r.plaintext = big;
+            DmHistoryStore::appendMessage(kAccount, kPeer, key_, r);
+        }
+
+        auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 2);
+        QCOMPARE(saved.first().id, QStringLiteral("big2"));
+        QVERIFY(!DmHistoryStore::containsId(kAccount, kPeer, key_, QStringLiteral("big0")));
+
+        DmHistoryStore::closeAll();
+        QCOMPARE(DmHistoryStore::load(kAccount, kPeer, key_).size(), 2);
+    }
+
     void aRecordWithoutAnArrivalReadsAsUnnoted() {
         // A record with no "at" at all.
         const QByteArray plain = R"([{"from":"7512758584732555081","to":"1","text":"old","ts":"7","edited":false,"id":"old"}])";

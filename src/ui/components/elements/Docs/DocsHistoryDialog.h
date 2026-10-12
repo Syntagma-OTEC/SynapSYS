@@ -34,7 +34,7 @@ public:
     /** @brief A version as the list shows it. */
     struct Entry {
         int version = 0;
-        QString label;        ///< "12 · ritsuko · 2 days ago".
+        QString label;        ///< "12 · rita · 2 days ago".
     };
 
     /**

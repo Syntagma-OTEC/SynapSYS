@@ -10,7 +10,9 @@
 #include "src/controllers/InlineVideo.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/network/GifFavorites.h"
+#include "src/utils/PictureMovie.h"
 #include "src/utils/AvatarCache.h"
+#include "src/utils/AvatarStore.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "src/ui/pages/server/ExpressionsSection.h"
@@ -33,6 +35,9 @@
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/RolesSection.h"
+
+#include <algorithm>
+
 #include <QCheckBox>
 #include <QClipboard>
 #include <QCursor>
@@ -53,6 +58,8 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/controllers/TemplateImportController.h"
+#include "src/controllers/ReflexController.h"
+#include "src/ui/pages/server/reflexes/ReflexesSection.h"
 #include "src/ui/pages/server/TemplateSection.h"
 
 using synapsys::controller::UiController;
@@ -118,6 +125,7 @@ UiController::~UiController() {
 void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                                    std::function<quint64()> channel, bool main) {
     lists_.append({ view, model, composer, std::move(channel), main, {} });
+    connect(model, &UiMessageModel::picturesNeeded, this, &UiController::picturesNeeded);
     auto msgDelegate = new UiMessageDelegate(view);
 
     // An author's name or picture opens their card beside it, and so does a mention of someone.
@@ -136,9 +144,10 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
             view->viewport()->update();
     });
 
-    // An animated avatar moves while it is on screen.
-    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced,
-            view->viewport(), qOverload<>(&QWidget::update));
+    // An animated avatar moves while it is on screen: where this list drew one, and nowhere else.
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, msgDelegate, [view, msgDelegate] {
+        msgDelegate->repaintMoving(view, UiMessageDelegate::Motion::Avatars);
+    });
 
     view->setMouseTracking(true);
     view->viewport()->setMouseTracking(true);
@@ -201,11 +210,19 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::changed,
             imageRepaint, [imageRepaint](const QString&) { if (!imageRepaint->isActive()) imageRepaint->start(); });
 
-    // The server's emoji and stickers too; a new list can change how tall a message is.
+    // The server's emoji and stickers too, where this list drew them, a frame at most as often.
+    auto* emojiRepaint = new QTimer(view);
+    emojiRepaint->setSingleShot(true);
+    emojiRepaint->setInterval(33);
+    connect(emojiRepaint, &QTimer::timeout, msgDelegate, [view, msgDelegate] {
+        msgDelegate->repaintMoving(view, UiMessageDelegate::Motion::Emoji);
+    });
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::framesAdvanced,
-            imageRepaint, [imageRepaint] { if (!imageRepaint->isActive()) imageRepaint->start(); });
+            emojiRepaint, [emojiRepaint] { if (!emojiRepaint->isActive()) emojiRepaint->start(); });
+
+    // A new list can change how tall a message is: laid out again once, however many pictures came at a time.
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::changed,
-            view, [view] { view->doItemsLayout(); view->viewport()->update(); });
+            view, [view] { view->scheduleRelayout(); view->viewport()->update(); });
 
     // A file's card: saved where the user says, shown in its folder once it
     // is there, never opened; a video plays in its card.
@@ -262,13 +279,17 @@ void UiController::setupUiComponents() {
     selfPanel_ = chatPage_->selfPanel();
     connect(selfPanel_, &SelfPanel::clicked, this, &UiController::showOwnCard);
 
+    // Pictures are read from the store when a row is drawn, never copied into the rows.
+    const auto pictureSource = [](const QString& hash) { return synapsys::utils::AvatarStore::instance().get(hash); };
     usersTreeModel = new UsersTreeModel(this);
+    usersTreeModel->setPictureSource(pictureSource);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
 
     connect(static_cast<UsersTreeView*>(ui->usrTreeView), &UsersTreeView::memberClicked,
             this, &UiController::onMemberClicked);
 
     adminUserModel = new AdminUserModel(this);
+    adminUserModel->setPictureSource(pictureSource);
 
     mainWindow->setMinimumSize(1280, 720);
     mainWindow->resize(1280, 720);
@@ -362,6 +383,7 @@ void UiController::setSession(session::ClientSession* session) {
 MemberCard* UiController::memberCard() {
     if (!memberCard_) {
         memberCard_ = new MemberCard(session_, mainWindow);
+        if (memberMenu_) memberCard_->setMenuExtension(memberMenu_);
         connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
         connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
@@ -370,13 +392,22 @@ MemberCard* UiController::memberCard() {
             emit requestUserManagementAction(QStringLiteral("add_role"), QString::number(userId), QString::number(roleId));
         });
         connect(memberCard_, &MemberCard::roleRemoveRequested, this, &UiController::removeRoleFromCard);
+        connect(memberCard_, &MemberCard::endTimeoutRequested, this, [this](quint64 userId) {
+            emit requestUserManagementAction(QStringLiteral("end_timeout"), QString::number(userId), QString());
+        });
 
         // The card follows the member's roles while it is open: what was just
         // given or taken shows as soon as the server says so.
-        connect(usersTreeModel, &UsersTreeModel::treeRebuilt, memberCard_, [this] {
+        const auto follow = [this] {
             if (!memberCard_->isVisible()) return;
             const QModelIndex row = usersTreeModel->indexOfUser(memberCard_->userId());
-            if (row.isValid()) memberCard_->setRoles(row.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>());
+            if (!row.isValid()) return;
+            memberCard_->setRoles(row.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>());
+            memberCard_->setTimedOutUntil(row.data(UsersTreeModel::TimedOutUntilRole).toLongLong());
+        };
+        connect(usersTreeModel, &UsersTreeModel::treeRebuilt, memberCard_, follow);
+        connect(usersTreeModel, &UsersTreeModel::membersChanged, memberCard_, [this, follow](const QSet<quint64>& ids) {
+            if (ids.contains(memberCard_->userId())) follow();
         });
     }
 
@@ -432,7 +463,7 @@ void UiController::updateAdminAccess() {
     const bool in = session_ && session_->isAuthenticated();
     const bool any = in && (session_->can(ManageChannels) || session_->can(ManagePermissions)
                             || session_->mayOpenMembersPage() || session_->can(CreateInvites)
-                            || session_->can(ViewAuditLog));
+                            || session_->can(ViewAuditLog) || session_->can(ManageReflexes));
     serverHeader_->setSettingsVisible(any);
 
     // An open page follows the change; with nothing left to show, it closes.
@@ -463,6 +494,10 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestRoleManage, this, &UiController::requestRoleManage);
     connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
     connect(page, &ServerSettingsPage::requestInvite, this, &UiController::requestInviteCreate);
+    connect(page, &ServerSettingsPage::requestTimeout, this, &UiController::requestTimeout);
+    connect(page, &ServerSettingsPage::requestInvitePause, this, &UiController::requestInvitePause);
+    connect(page, &ServerSettingsPage::requestInviteResume, this, &UiController::requestInviteResume);
+    connect(page, &ServerSettingsPage::requestInvitePauseState, this, &UiController::requestInvitePauseState);
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
@@ -481,9 +516,51 @@ void UiController::openServerSettings() {
         connect(templateImporter_, &TemplateImportController::importFailed, templates, &TemplateSection::onImportFailed);
         connect(templateImporter_, &TemplateImportController::imported, templates, &TemplateSection::onImported);
         connect(templateImporter_, &TemplateImportController::forumsSettled, templates, &TemplateSection::onForumsSettled);
+        connect(templateImporter_, &TemplateImportController::reflexesImported, templates, &TemplateSection::onReflexesImported);
         connect(templates, &TemplateSection::requestExport, templateImporter_, &TemplateImportController::exportTemplate);
         connect(templateImporter_, &TemplateImportController::exported, templates, &TemplateSection::onExported);
         connect(templateImporter_, &TemplateImportController::exportFailed, templates, &TemplateSection::onExportFailed);
+    }
+    // The Reflexes section likewise: requests to its controller, answers back while the page is open.
+    if (reflexController_) {
+        using synapsys::controller::ReflexController;
+        ReflexesSection* reflexes = page->reflexes();
+        reflexes->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
+        reflexes->setController(reflexController_);
+
+        // Members to test as and to look up in saved values: everyone in the roster but the banned, by name.
+        reflexes->setMemberList([this] {
+            QVector<QPair<QString, QString>> out;
+            for (int g = 0; g < usersTreeModel->rowCount(); ++g) {
+                const QStandardItem* group = usersTreeModel->item(g);
+                for (int r = 0; group && r < group->rowCount(); ++r) {
+                    const QStandardItem* user = group->child(r);
+                    const auto status = static_cast<UsersTreeModel::UserStatus>(user->data(UsersTreeModel::StatusRole).toInt());
+                    if (status == UsersTreeModel::UserStatus::Banned) continue;
+                    out.append({ user->data(UsersTreeModel::ShownNameRole).toString(),
+                                 QString::number(user->data(UsersTreeModel::UserIdRole).toULongLong()) });
+                }
+            }
+            std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
+            return out;
+        });
+        connect(reflexes, &ReflexesSection::requestList, reflexController_, &ReflexController::requestList);
+        connect(reflexes, &ReflexesSection::requestReflex, reflexController_, &ReflexController::requestReflex);
+        connect(reflexes, &ReflexesSection::requestSave, reflexController_,
+                [this](const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone) {
+                    reflexController_->save(id, definition, enabled, picture, confirmEveryone, QStringLiteral("editor"));
+                });
+        connect(reflexes, &ReflexesSection::requestRemove, reflexController_, &ReflexController::remove);
+        connect(reflexes, &ReflexesSection::requestEnable, reflexController_, &ReflexController::setEnabled);
+        connect(reflexes, &ReflexesSection::requestPauseAll, reflexController_, &ReflexController::setPausedAll);
+        connect(reflexController_, &ReflexController::listReceived, reflexes, &ReflexesSection::onList);
+        connect(reflexController_, &ReflexController::reflexReceived, reflexes, &ReflexesSection::onReflex);
+        connect(reflexController_, &ReflexController::reflexFailed, reflexes, &ReflexesSection::onReflexFailed);
+        connect(reflexController_, &ReflexController::saved, reflexes, &ReflexesSection::onSaved);
+        connect(reflexController_, &ReflexController::saveFailed, reflexes, &ReflexesSection::onSaveFailed);
+        connect(reflexController_, &ReflexController::removed, reflexes, &ReflexesSection::onRemoved);
+        connect(reflexController_, &ReflexController::actionFailed, reflexes, &ReflexesSection::onActionFailed);
+        connect(reflexController_, &ReflexController::enableRefused, reflexes, &ReflexesSection::onEnableRefused);
     }
     connect(page->templates(), &TemplateSection::nextRequested, page, [page](TemplateSection::Next where) {
         switch (where) {
@@ -544,6 +621,14 @@ void UiController::onInviteCreated(const QString& code, const QString& expiresAt
     if (serverSettings_) serverSettings_->invites()->onInviteCreated(code, expiresAt);
 }
 
+void UiController::onInvitePauseReceived(const QJsonObject& state) {
+    if (serverSettings_) serverSettings_->invites()->setPause(state);
+}
+
+void UiController::onInvitePauseFailed(const QString& error) {
+    if (serverSettings_) serverSettings_->invites()->onPauseFailed(error);
+}
+
 void UiController::onInviteCreateFailed(const QString& error) {
     if (serverSettings_) serverSettings_->invites()->onInviteFailed(error);
 }
@@ -581,6 +666,10 @@ void UiController::onChannelBatchFailed() {
 
 void UiController::onImagesStored() {
     if (memberCard_ && memberCard_->isVisible()) memberCard_->refreshImages();
+
+    // A reflex's picture, now here, in every list that shows its posts.
+    for (const MessageList& list : lists_)
+        if (list.model) list.model->refreshProfilePictures();
 }
 
 void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {
@@ -609,6 +698,7 @@ MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
     info.customStatus = index.data(UsersTreeModel::CustomStatusRole).toString();
     info.roles        = index.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>();
     info.createdAt    = index.data(UsersTreeModel::CreatedAtRole).toDateTime();
+    info.timedOutUntil = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong();
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     info.mark   = UsersTreeModel::markFor(status);
     info.banned = status == UsersTreeModel::UserStatus::Banned;
@@ -688,7 +778,29 @@ void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attac
     auto& favorites = synapsys::network::GifFavorites::instance();
     const QString hash = synapsys::network::GifFavorites::hashOf(file);
     if (favorites.contains(hash)) favorites.remove(hash);
-    else favorites.add(file, gif.name, QSize(gif.width, gif.height));
+    // Only one the picker may play: a canvas within its limit.
+    else if (PictureMovie::decodable(file, synapsys::network::GifFavorites::kMaxCanvas))
+        favorites.add(file, gif.name, QSize(gif.width, gif.height));
+}
+
+void UiController::setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend) {
+    memberMenu_ = std::move(extend);
+    if (memberCard_) memberCard_->setMenuExtension(memberMenu_);
+
+    // Taken back: the list's menu finds nothing to add, and the list itself may be gone already.
+    if (!memberMenu_) return;
+
+    // The members list: a right-click on a member, the same as on their card.
+    auto* tree = ui->usrTreeView;
+    tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    disconnect(tree, &QWidget::customContextMenuRequested, this, nullptr);
+    connect(tree, &QWidget::customContextMenuRequested, this, [this, tree](const QPoint& pos) {
+        const quint64 userId = tree->indexAt(pos).data(UsersTreeModel::UserIdRole).toULongLong();
+        if (userId == 0 || !memberMenu_) return;
+        QMenu menu;
+        memberMenu_(menu, userId);
+        if (!menu.isEmpty()) menu.exec(tree->viewport()->mapToGlobal(pos));
+    });
 }
 
 void UiController::setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend) {
@@ -719,6 +831,13 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         // A conversation's own events are this device's, and not anyone's to delete.
         const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
         const bool inDm = list->main && session_ && !session_->currentDmPeerId().isEmpty();
+
+        // An answer only this user sees is this device's alone: what can be done with it is its own part of the menu.
+        if (index.data(UiMessageModel::PrivateRole).toBool()) {
+            if (list->extendMenu) list->extendMenu(menu, index);
+            if (!menu.isEmpty()) menu.exec(view->viewport()->mapToGlobal(pos));
+            return;
+        }
 
         if (!deleted && !divider && list->composer && list->composer->isEnabled() && list->composer->isVisible())
             menu.addAction(
@@ -1019,7 +1138,9 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
             const bool clickable = under.isValid()
                 && delegate->isClickableAt(view->visualRect(under), under, pos);
             view->viewport()->setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
-            if (hovered.isValid())
+
+            // Repainted only when the pointer moves onto or off a part that lights up under it.
+            if (hovered.isValid() && delegate->hoverChanged(view->visualRect(hovered), hovered, pos))
                 view->viewport()->update(view->visualRect(hovered));
         }
 

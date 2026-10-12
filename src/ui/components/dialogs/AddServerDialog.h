@@ -7,64 +7,93 @@
 #pragma once
 
 #include <QDialog>
+#include <QLabel>
 #include <QLineEdit>
-#include <QSpinBox>
 #include <QVBoxLayout>
 #include <QFormLayout>
 #include <QDialogButtonBox>
 #include <QCoreApplication>
 
+#include "src/network/ServerAddress.h"
+#include "src/ui/PlainText.h"
+
 namespace synapsys::ui {
     /**
      * @class AddServerDialog
-     * @brief Asks for a host and port before a server is probed and saved.
+     * @brief Asks for a server's address before it is probed and saved.
+     *
+     * One field: a name or an IP address, with or without a port. Without
+     * one, the server's DNS record or the default port is used each time it
+     * is connected to.
      */
     class AddServerDialog : public QDialog {
         Q_OBJECT
     public:
         /**
-         * @brief Builds the dialog with its two fields.
+         * @brief Builds the dialog with its address field.
          * @param parent Parent widget.
          */
         explicit AddServerDialog(QWidget* parent = nullptr) : QDialog(parent) {
             setWindowTitle(QCoreApplication::translate("AddServerDialog", "dialog.addServer.title"));
-            setMinimumWidth(300);
+            setMinimumWidth(340);
 
-            hostEdit = new QLineEdit(this);
-            portSpin = new QSpinBox(this);
-            portSpin->setRange(1,65536);
-            portSpin->setValue(1644);
+            addressEdit = new QLineEdit(this);
+            addressEdit->setMaxLength(network::ServerAddress::kMaxChars);
+            addressEdit->setPlaceholderText(QCoreApplication::translate("AddServerDialog", "placeholder.address"));
+
+            auto* hint = plainLabel(new QLabel(QCoreApplication::translate("AddServerDialog", "hint.address"), this));
+            hint->setObjectName("fieldHint");
+            hint->setWordWrap(true);
+
+            errorLabel = plainLabel(new QLabel(QCoreApplication::translate("AddServerDialog", "error.invalidAddress"), this));
+            errorLabel->setObjectName("fieldError");
+            errorLabel->setWordWrap(true);
+            errorLabel->hide();
+
+            // Typing again is fixing it; the error goes until the next try.
+            connect(addressEdit, &QLineEdit::textEdited, errorLabel, &QWidget::hide);
 
             auto* form = new QFormLayout;
-            form->addRow(QCoreApplication::translate("AddServerDialog", "label.host"), hostEdit);
-            form->addRow(QCoreApplication::translate("AddServerDialog", "label.port"), portSpin);
+            form->addRow(QCoreApplication::translate("AddServerDialog", "label.address"), addressEdit);
 
             auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-            connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+            connect(buttons, &QDialogButtonBox::accepted, this, &AddServerDialog::acceptIfValid);
             connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
             auto* layout = new QVBoxLayout(this);
             layout->addLayout(form);
+            layout->addWidget(hint);
+            layout->addWidget(errorLabel);
             layout->addWidget(buttons);
         }
 
         /**
-         * @brief The host the user entered.
-         * @return The text, trimmed.
+         * @brief The address the user entered, once the dialog was accepted.
+         * @return The host, and the port or 0 for automatic.
          */
-        QString host() const { return hostEdit->text().trimmed(); }
-
-        /**
-         * @brief The port the user chose.
-         * @return The port number.
-         */
-        quint16 port() const { return static_cast<quint16>(portSpin->value()); }
+        network::ServerAddress address() const { return address_; }
 
     private:
-        /** @brief Input for the hostname or address. */
-        QLineEdit* hostEdit;
+        /** @brief Closes the dialog only on an address that reads as one. */
+        void acceptIfValid() {
+            const auto parsed = network::ServerAddress::parse(addressEdit->text());
+            if (!parsed) {
+                errorLabel->show();
+                addressEdit->setFocus();
+                return;
+            }
 
-        /** @brief Input for the port. */
-        QSpinBox*  portSpin;
+            address_ = *parsed;
+            accept();
+        }
+
+        /** @brief Input for the address. */
+        QLineEdit* addressEdit;
+
+        /** @brief Says the address is not one. */
+        QLabel* errorLabel;
+
+        /** @brief What was accepted. */
+        network::ServerAddress address_;
     };
 }

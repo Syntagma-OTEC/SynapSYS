@@ -13,9 +13,11 @@
 #include "src/model/User.h"
 #include "src/model/Message.h"
 #include "src/model/Thread.h"
+#include "src/model/RosterMember.h"
 #include "src/utils/DmRatchet.h"
 #include "src/network/SecureProtocol.h"
 #include <QObject>
+#include <functional>
 #include <QJsonObject>
 #include <QHash>
 #include <QMap>
@@ -60,6 +62,12 @@ namespace synapsys::controller {
          * @return Their avatar as base64, or empty if none is cached.
          */
         QString getProfilePicture(const QString& username) const;
+
+        /**
+         * @brief Everyone in the roster, as of the last roster and every change since.
+         * @return The members, by user id; empty before this connection's first roster.
+         */
+        const synapsys::model::Roster& roster() const { return roster_; }
 
         /**
          * @brief Sets the channel incoming messages are filtered against.
@@ -141,15 +149,29 @@ namespace synapsys::controller {
          */
         void displayChatMessage(const Message& msg);
 
+        /** @brief Shows an answer only this user sees, under the open channel's messages. */
+        void showLocalMessage(const Message& msg);
+
+        /** @brief Takes one off the view again. */
+        void dropLocalMessage(const QString& id);
+
+        /** @brief Where a channel's history finds the answers only this user sees, for the open channel. */
+        void setLocalMessages(std::function<QVector<Message>()> provider) { localMessages_ = std::move(provider); }
+
         /**
          * @brief Decrypts and displays a full page of history in one update.
          *
          * Replaces the model contents once rather than inserting and scrolling
          * per message.
          *
+         * Only the messages that say they are of @p channelId are taken: the
+         * view is shared with conversations, and a page may not put another
+         * channel's text, readable with its key, among them.
+         *
+         * @param channelId The channel the page is of.
          * @param messages The page to display, oldest first.
          */
-        void displayChatHistory(const QVector<Message>& messages);
+        void displayChatHistory(const QString& channelId, const QVector<Message>& messages);
 
         /**
          * @brief Caches one user's profile picture.
@@ -170,6 +192,9 @@ namespace synapsys::controller {
          * @return The same message with its content decrypted.
          */
         Message decryptForDisplay(const Message& msg) const;
+
+        /** @return A note a reflex sealed with the channel's key, in words; empty when it can't be opened. */
+        QString openNote(const QString& channelId, const QString& sealed) const;
 
         /**
          * @brief Fetches pictures by hash that are not held yet, as avatars are.
@@ -256,6 +281,18 @@ namespace synapsys::controller {
         void inviteCreateFailed(const QString& error);
 
         /**
+         * @brief Whether invites are paused, as the server last said: asked, changed or told.
+         * @param state {paused, until, indefinite, by}.
+         */
+        void invitePauseReceived(const QJsonObject& state);
+
+        /**
+         * @brief A pause or a resume was refused.
+         * @param error The translated reason.
+         */
+        void invitePauseFailed(const QString& error);
+
+        /**
          * @brief A page of the audit log, or a refusal, arrived.
          * @param response {ref, entries, hasMore} or {ref, error}, as sent.
          */
@@ -309,6 +346,9 @@ namespace synapsys::controller {
 
         /** @brief How a card stands now: with this account's own vote or answer after it gave one, without in a broadcast. */
         void cardChanged(const QString& channelId, const QString& messageId, const QJsonObject& state);
+
+        /** @brief A reflex's post was decided: {by, button, at, note}, the note in words. */
+        void reflexPostDecided(const QString& messageId, const QJsonObject& decided);
 
         /** @brief A vote, an answer, a close or a read was refused; @p error says why, translated. */
         void cardRefused(const QString& messageId, const QString& error);
@@ -419,6 +459,9 @@ namespace synapsys::controller {
 
         /** @brief An answer about importing a server template, as the server sent it (MAGIC_TEMPLATE_*). */
         void templateFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief An answer or notice about the server's reflexes, as the server sent it (MAGIC_REFLEX_*). */
+        void reflexFrame(quint32 magic, const QJsonObject& obj);
 
         /**
          * @brief Someone reacted to a channel message, or took a reaction back.
@@ -557,10 +600,28 @@ namespace synapsys::controller {
         void requestRefusedForNow(quint32 responseMagic, const QString& channelId, int retryAfterSeconds);
 
         /**
-         * @brief The roster changed.
-         * @param users The roster as it arrived, with avatars pasted back in.
+         * @brief The roster changed, whole or in part; see roster().
          */
-        void userListUpdated(const QJsonObject& users);
+        void userListUpdated();
+
+        /**
+         * @brief A whole roster arrived: the first of a connection.
+         * @param roster Every member, by user id; the one roster() returns.
+         */
+        void rosterReset(const synapsys::model::Roster& roster);
+
+        /**
+         * @brief Part of the roster changed; everyone else is as before.
+         * @param changed Members new to it or listed differently than before.
+         * @param removed Members who left it.
+         */
+        void rosterChanged(const QVector<synapsys::model::RosterMember>& changed, const QVector<quint64>& removed);
+
+        /**
+         * @brief Pictures the roster names arrived and are in the store.
+         * @param hashes Their hashes.
+         */
+        void rosterPicturesStored(const QSet<QString>& hashes);
 
         /**
          * @brief Someone new is in the roster, or someone was given or lost a role.
@@ -727,6 +788,12 @@ namespace synapsys::controller {
         void forcedDisconnectReceived(const QString& reasonCode);
 
         /**
+         * @brief A message was refused under the channel's slow mode.
+         * @param seconds How long the server says to wait.
+         */
+        void slowModeRefused(int seconds);
+
+        /**
          * @brief Another user started or stopped typing.
          * @param channelId The channel they are typing in.
          * @param username Who is typing.
@@ -856,6 +923,9 @@ namespace synapsys::controller {
         void bulkMessagesChanged(const QString& channelId);
 
     private:
+        /** @brief See setLocalMessages(). */
+        std::function<QVector<Message>()> localMessages_;
+
         /**
          * @brief Caches one username and picture, if both are usable.
          *
@@ -983,17 +1053,24 @@ namespace synapsys::controller {
 
 
         /**
-         * @brief Emits the last roster with every avatar this client can supply.
+         * @brief Follows members into what the message list knows of them.
          *
-         * The roster names avatars by hash; everything downstream still works
-         * in base64, so the images are pasted back in here and nothing below
-         * this point had to learn about hashes. Called again when a fetch
-         * lands, so a picture appears without waiting for the next roster.
+         * Names, roles and pictures by username, for the members given only:
+         * the message list hears of a change only when one of those changed.
+         *
+         * @param changed Members new to the roster or listed differently.
+         * @param removed Members who left it.
+         * @param whole Whether this is a whole roster, which replaces what was known.
          */
-        void emitResolvedUserList();
+        void noteRosterMembers(const QVector<synapsys::model::RosterMember>& changed,
+                               const QVector<quint64>& removed, bool whole);
 
-        /** @brief Emits memberRolesChanged() when someone joined the roster or holds other roles than before. */
-        void noteMemberRoles();
+        /**
+         * @brief Asks for the pictures and banners of these members that are not held.
+         * @param members The members.
+         */
+        void askForRosterPictures(const QVector<synapsys::model::RosterMember>& members);
+
         /**
          * @brief Reads the channel structure, or the ids assigned to new channels.
          * @param obj The parsed payload.
@@ -1188,16 +1265,16 @@ namespace synapsys::controller {
         /** @brief The channel of each thread known; see noteThreadParent(). */
         QHash<QString, QString> threadParents_;
 
-        /**
-         * @brief The roster as it arrived, before avatars were pasted back in.
-         *
-         * Kept so a fetch that lands between presence changes can be shown
-         * immediately instead of at the next one.
-         */
-        QJsonObject lastUserList;
+        /** @brief Everyone in the roster, by user id, with every change applied in place. */
+        synapsys::model::Roster roster_;
 
-        /** @brief The roles each member held as of the last roster, by user id; see noteMemberRoles(). */
-        QHash<QString, QJsonArray> memberRoles_;
+        /** @brief Whether this connection's first roster has arrived; changes before it are dropped. */
+        bool rosterKnown_ = false;
+
+        /** @brief Usernames, display names and roles by user id, as the message list was last told. */
+        QHash<quint64, QString> rosterNames_;
+        QHash<quint64, QString> rosterDisplayNames_;
+        QHash<quint64, QVector<quint64>> rosterRoles_;
 
         /**
          * @brief Avatar hashes already asked for on this connection.

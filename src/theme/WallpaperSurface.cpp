@@ -29,9 +29,18 @@ WallpaperSurface::WallpaperSurface(QWidget* page, QObject* parent)
     connect(pending_, &QTimer::timeout, this, &WallpaperSurface::restyle);
     page_->installEventFilter(this);
 
-    // A new theme or a new wallpaper setting; either way the overrides are redone.
-    connect(&Wallpaper::instance(), &Wallpaper::changed, pending_, qOverload<>(&QTimer::start));
-    connect(&ThemeColors::instance(), &ThemeColors::changed, pending_, qOverload<>(&QTimer::start));
+    // A new theme, or a wallpaper set, removed or seen through more or less:
+    // the overrides are redone. A new blur only draws the page again.
+    connect(&Wallpaper::instance(), &Wallpaper::changed, this, [this] {
+        const auto& wallpaper = Wallpaper::instance();
+        const int shown = wallpaper.enabled() ? wallpaper.opacity() : -1;
+        if (shown != styledFor_) pending_->start();
+        else page_->update();
+    });
+    connect(&ThemeColors::instance(), &ThemeColors::changed, pending_, [this] {
+        styledFor_ = kNotStyled;
+        pending_->start();
+    });
     pending_->start();
 }
 
@@ -48,6 +57,7 @@ bool WallpaperSurface::eventFilter(QObject* watched, QEvent* event) {
 void WallpaperSurface::restyle() {
     clearOverrides();
     if (Wallpaper::instance().enabled()) applyOverrides();
+    styledFor_ = Wallpaper::instance().enabled() ? Wallpaper::instance().opacity() : -1;
     page_->update();
 }
 

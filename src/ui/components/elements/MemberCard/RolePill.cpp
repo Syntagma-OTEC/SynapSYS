@@ -72,9 +72,9 @@ QWidget* RolePill::dividerHeading(const QString& name, QWidget* parent) {
 bool RolePill::event(QEvent* event) {
     if (event->type() == QEvent::ToolTip) {
         const auto* help = static_cast<QHelpEvent*>(event);
-        const QString text = overCross(help->pos())
-            ? QCoreApplication::translate("MemberCardView", "tooltip.removeRole").arg(name_)
-            : name_;
+        const QString removing = removeTip_.isEmpty() ? QCoreApplication::translate("MemberCardView", "tooltip.removeRole").arg(name_)
+                                                      : removeTip_;
+        const QString text = overCross(help->pos()) ? removing : name_;
 
         // A tooltip decides for itself whether it is rich text; escaped, it never is.
         QString shown = text.toHtmlEscaped();

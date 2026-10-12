@@ -229,14 +229,19 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     QVBoxLayout* archive = panel_->addSection(text("label.postArchive"));
     if (months.isEmpty()) archive->addWidget(plainLabel(text("label.noPostsYet"), "sidePanelMuted", panel_));
 
+    // A button per month, so no more than fifty years of them, and each month once.
+    static constexpr int kMaxArchiveMonths = 600;
+    QSet<QDate> shown;
     for (const QJsonValue& v : months) {
+        if (shown.size() >= kMaxArchiveMonths) break;
         const QJsonObject m = v.toObject();
         const QDate first = QDate::fromString(m["month"].toString() + QStringLiteral("-01"), Qt::ISODate);
-        if (!first.isValid()) continue;
+        if (!first.isValid() || shown.contains(first)) continue;
+        shown.insert(first);
 
         auto* button = new QPushButton(text("label.archiveMonth")
-                                           .arg(QLocale().standaloneMonthName(first.month()) + QLatin1Char(' ') + QString::number(first.year()))
-                                           .arg(m["count"].toInt()), panel_);
+                                           .arg(QLocale().standaloneMonthName(first.month()) + QLatin1Char(' ') + QString::number(first.year()),
+                                                QString::number(std::max(0, m["count"].toInt()))), panel_);
         button->setObjectName(QStringLiteral("sidePanelLink"));
         button->setProperty("class", QStringLiteral("link"));
         button->setCursor(Qt::PointingHandCursor);

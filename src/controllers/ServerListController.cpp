@@ -54,23 +54,25 @@ void ServerListController::connectSignals() {
     connect(ui_->btnAddServer, &QPushButton::clicked, this, [this]() {
         auto* dialog = new ui::AddServerDialog;
         connect(dialog, &QDialog::accepted, this, [this, dialog] {
-            if (dialog->host().isEmpty()) return;
+            const network::ServerAddress address = dialog->address();
+            if (address.host.isEmpty()) return;
 
+            // An automatic port is its own entry: it may lead elsewhere than any given one.
             for (const auto& s : serverManager_.servers()) {
-                if (s.host == dialog->host() && s.port == dialog->port()) {
+                if (s.host.compare(address.host, Qt::CaseInsensitive) == 0 && s.port == address.port) {
                     prompts_->info(
                         QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
-                        // One call: a name holding "%2" must not take the host's place.
+                        // One call: a name holding "%2" must not take the address's place.
                         QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
-                            .arg(s.name, s.host, QString::number(s.port))
+                            .arg(s.name, network::ServerAddress{ s.host, s.port }.text())
                     );
                     return;
                 }
             }
 
             pendingAddServerId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
-            pendingAddHost_     = dialog->host();
-            pendingAddPort_     = dialog->port();
+            pendingAddHost_     = address.host;
+            pendingAddPort_     = address.port;
 
             // Probe-only connection: handshake and trust check, no login/register.
             socketManager_->connectAndAuthenticate(
@@ -129,6 +131,12 @@ void ServerListController::connectSignals() {
                 QCoreApplication::translate("AppController", "messageBox.serverIdentityChanged.body")
                     .arg(displayName, oldFp, newFp)
             );
+        });
+
+    // Where an automatic port led this time, for the server's tooltip.
+    connect(socketManager_, &network::SocketManager::endpointReached,
+        this, [this](const QString& serverId, const QString& host, quint16 port) {
+            serverListModel_->setReachedAt(serverId, network::ServerAddress{ host, port }.text());
         });
 
     connect(socketManager_, &network::SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {

@@ -26,6 +26,8 @@
 #include <QPixmap>
 #include <QVector>
 
+#include <functional>
+
 #include "src/model/Presence.h"
 #include "src/ui/components/delegates/PresenceAvatar.h"
 
@@ -33,6 +35,7 @@ namespace synapsys::session { class ClientSession; }
 
 class QLabel;
 class QHBoxLayout;
+class QMenu;
 class QPushButton;
 class QToolButton;
 class QWidget;
@@ -47,6 +50,12 @@ class PictureMovie;
 class MemberCardView : public QFrame {
     Q_OBJECT
 public:
+    /**
+     * @brief More for the card's context menu, after what the card offers itself.
+     * @param extend Adds to the menu for the member shown; empty for nothing more.
+     */
+    void setMenuExtension(std::function<void(QMenu&, quint64)> extend) { extendMenu_ = std::move(extend); }
+
     /**
      * @struct Info
      * @brief Everything the card shows, as the roster carried it.
@@ -63,6 +72,7 @@ public:
         QDateTime        createdAt;    ///< When they joined.
         PresenceAvatar::Mark mark = PresenceAvatar::Mark::None; ///< Their presence, as the corner of their picture shows it.
         bool             banned = false; ///< Whether they are banned.
+        qint64           timedOutUntil = 0; ///< Until when they are timed out, in ms since the epoch; 0 when they are not.
     };
 
     /** @brief Width of a card, in logical pixels. */
@@ -106,6 +116,9 @@ public:
      * @param roles The roles they hold now.
      */
     void setRoles(const QVector<quint64>& roles);
+
+    /** @brief Changes the time-out shown, while the card is open: given, changed or ended. */
+    void setTimedOutUntil(qint64 untilMs);
 
     /**
      * @brief Changes the username shown, for a preview of a rename.
@@ -175,6 +188,12 @@ signals:
      */
     void roleRemoveRequested(quint64 userId, quint64 roleId);
 
+    /**
+     * @brief The user asked to end the member's time-out early.
+     * @param userId The member.
+     */
+    void endTimeoutRequested(quint64 userId);
+
 protected:
     /** @brief Paints the banner, the avatar over it and the status bubble. */
     void paintEvent(QPaintEvent* event) override;
@@ -232,6 +251,14 @@ private:
     QLabel*      since_     = nullptr;
     QLabel*      bio_       = nullptr;
     QPushButton* message_   = nullptr;
+    QFrame* timeout_ = nullptr;         ///< "Timed out · 47 min left", while they are.
+    QLabel* timeoutIcon_ = nullptr;
+    QLabel* timeoutText_ = nullptr;
+    QPushButton* endTimeout_ = nullptr; ///< For whoever may end it.
+    class QTimer* timeoutTick_ = nullptr; ///< Keeps the minutes left current while shown.
+
+    /** @brief Shows or hides the time-out badge, and its button, for what is known now. */
+    void refreshTimeout();
     QPushButton* edit_      = nullptr;
 
     /** @brief On one's own card: the presence shown, and a click to choose another. */
@@ -245,6 +272,9 @@ private:
     QToolButton* copyId_    = nullptr;
 
     /** @return Whether the member's id is offered: to moderators, on any card that shows a member. */
+    /** @brief See setMenuExtension(). */
+    std::function<void(QMenu&, quint64)> extendMenu_;
+
     bool mayCopyId() const;
 
     /** @brief Brings one's own card's mark and presence button up to date with the session. */

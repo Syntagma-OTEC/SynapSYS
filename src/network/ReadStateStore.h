@@ -59,6 +59,9 @@ namespace synapsys::network {
 
         /** @brief Message id per channel id. */
         QHash<QString, QString> positions_;
+
+        /** @brief Most channels remembered; the file is read whole at every login. */
+        static constexpr int kMaxChannels = 10000;
     };
 
 }

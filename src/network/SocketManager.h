@@ -10,17 +10,20 @@
 
 #pragma once
 
+#include <functional>
 #include <optional>
 
 #include <QTcpSocket>
 #include <QObject>
 #include <QList>
+#include <QSet>
 #include <QTimer>
 
 #include "PrekeyService.h"
 #include "src/controllers/MessageController.h"
 #include "src/network/SecureLayer.h"
 #include "src/network/SecureProtocol.h"
+#include "src/network/EndpointResolver.h"
 #include "src/network/ServerTrustStore.h"
 #include "src/utils/DmRatchet.h"
 
@@ -88,6 +91,20 @@ namespace synapsys::network {
         QString credentialFor(const QString& password) const;
 
         /**
+         * @brief credentialFor() for each of @p passwords, on a worker thread.
+         *
+         * Argon2id holds a thread for a good part of a second per password;
+         * the window is not held meanwhile.
+         *
+         * @param passwords The passwords, exactly as typed.
+         * @param context The callback runs on its thread, and not once it is destroyed.
+         * @param done Called with one credential per password, in order; an
+         *        empty one where none could be derived. They are wiped after.
+         */
+        void credentialsFor(const QStringList& passwords, QObject* context,
+                            std::function<void(QStringList)> done) const;
+
+        /**
          * @brief The credential this session logged in with, for remembering the login.
          *
          * While a login is being answered, the one it was made with, so that
@@ -116,6 +133,18 @@ namespace synapsys::network {
          * remembered login holds is kept.
          */
         bool lastLoginRefusalPasses() const { return lastLoginRefusalPasses_; }
+
+        /**
+         * @brief Holds the frames received, in order, or lets them go on.
+         *
+         * For the vault being opened on a worker after a login: what arrives
+         * meanwhile is handled once the DM identity is up, as it would have
+         * been had the opening run on this thread. The end of the connection
+         * lets go of a hold.
+         *
+         * @param hold true to hold, false to drain what waits.
+         */
+        void holdFrames(bool hold);
 
         /**
          * @brief Encrypts a body and writes it as one frame.
@@ -282,6 +311,20 @@ namespace synapsys::network {
          * @param roleId The role, for add_role and remove_role.
          */
         void sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId = {});
+
+        /**
+         * @brief Times a member out.
+         * @param userId Who.
+         * @param seconds For how long; the server takes a minute to 28 days.
+         * @param reason Why, for the audit log; left out when empty.
+         */
+        void sendTimeout(const QString& userId, int seconds, const QString& reason);
+
+        /** @brief Pauses or resumes invites: {action: pause, minutes} or {action: resume}. */
+        void sendInvitePause(const QJsonObject& body);
+
+        /** @brief Asks whether invites are paused. */
+        void sendInvitePauseGet();
 
         /**
          * @brief Sends a role change: create, update, delete or reorder.
@@ -503,6 +546,12 @@ namespace synapsys::network {
 
         /** @return The saved-server entry of the current or last connection. */
         const QString& connectedServerId() const { return currentServerId; }
+
+        /**
+         * @brief Replaces how hosts are turned into endpoints; for tests.
+         * @param resolver The resolver, taken over by this object.
+         */
+        void setEndpointResolver(EndpointResolver* resolver);
     signals:
         /**
          * @brief A registration completed and the account exists.
@@ -539,6 +588,17 @@ namespace synapsys::network {
 
         /** @brief The connection is gone, closed by either side, whatever it was doing. */
         void connectionEnded();
+
+        /**
+         * @brief A connection reached a server, before its handshake.
+         *
+         * Where a saved server with an automatic port was found this time.
+         *
+         * @param serverId The saved-server entry's identifier.
+         * @param host The host connected to.
+         * @param port The port connected to.
+         */
+        void endpointReached(const QString& serverId, const QString& host, quint16 port);
 
         /**
          * @brief First-ever connection to this saved server.
@@ -677,6 +737,21 @@ namespace synapsys::network {
         /** @brief Closes and forgets the socket, leaving the retry state alone. */
         void teardownSocket();
 
+        /** @brief Connects the socket to the endpoint at endpointIndex_. */
+        void connectToEndpoint();
+
+        /**
+         * @brief Moves on to the next endpoint, if there is one.
+         * @return Whether one was left to try.
+         */
+        bool tryNextEndpoint();
+
+        /**
+         * @brief No endpoint could be reached: retries, or tells the user.
+         * @param detail What went wrong, for the log and the message.
+         */
+        void connectionFailed(const QString& detail);
+
         /** @brief Called when a login succeeds; starts, or completes, a retry cycle. */
         void onLoginSucceeded();
 
@@ -705,6 +780,9 @@ namespace synapsys::network {
          * Only true between a successful login and an intentional disconnect.
          */
         bool reconnectArmed_ = false;
+
+        /** @brief The server ended the session (kicked, banned, deleted…): its closing the socket is no failure to report. */
+        bool endedByServer_ = false;
 
         /** @brief True from the first retry until the next successful login. */
         bool reconnecting_ = false;
@@ -739,6 +817,13 @@ namespace synapsys::network {
 
         /** @brief Ceiling on the backoff, in milliseconds. */
         static constexpr int kMaxReconnectMs       = 30000;
+
+        /**
+         * @brief How long one endpoint may take to accept, when another waits behind it.
+         *
+         * Alone, an endpoint has the system's own time, as it always had.
+         */
+        static constexpr int kEndpointConnectTimeoutMs = 8000;
 
         /** @brief Account being recovered, held until the handshake completes. */
         QString pendingBackupAccountId;
@@ -797,14 +882,76 @@ namespace synapsys::network {
         /**
          * @brief Checks the account a successful login names against the one known for the user.
          *
-         * Remembers it when it is new or the same. When the server names
-         * another one, ends the connection and answers the login with
-         * ACCOUNT_CHANGED instead.
+         * Remembers it when it is the same, or new and under the name the
+         * user logged in with. When the server names another one, ends the
+         * connection and answers the login with ACCOUNT_CHANGED instead; an
+         * account it cannot compare (no decimal user id, an account id not
+         * in the server's own shape) with BAD_ACCOUNT_ID.
          *
          * @param login The login's answer.
          * @return false if the login was refused.
          */
         bool acceptLoginAccount(const QJsonObject& login);
+
+        /**
+         * @brief Signs the recovery challenge with the phrase, on a worker, and sends the answer.
+         *
+         * The pending phrase, password and account are taken from the members
+         * first; an answer for a connection that has ended is not sent.
+         *
+         * @param challengeObj The challenge frame's body.
+         */
+        void answerRecoveryChallenge(const QJsonObject& challengeObj);
+
+        /**
+         * @brief Derives the backup-code recovery request on a worker and sends it.
+         *
+         * Takes the pending account, code and password from the members first.
+         */
+        void prepareBackupCodeRecovery();
+
+        /**
+         * @brief Checks the account a successful registration names.
+         *
+         * Refuses (ends the connection, answers the registration with
+         * ACCOUNT_CHANGED) an account id this device already keeps a vault or
+         * a record for, or a name other than the one asked for; remembers it
+         * otherwise. Anything but a success passes through.
+         *
+         * @param plain The registration's answer.
+         * @return false if the registration was refused.
+         */
+        bool acceptRegisteredAccount(const QByteArray& plain);
+
+        /**
+         * @brief Ends the connection and answers the login with a refusal.
+         * @param code The error code the login form shows.
+         * @return false, for the caller to return.
+         */
+        bool refuseLoginAccount(const QString& code);
+
+        /**
+         * @brief Ends a connection that failed before its session began.
+         *
+         * While a dropped session is being retried, only this attempt: the
+         * next one follows on the backoff. Otherwise, or when @p permanent,
+         * the connection ends (a session being retried goes back to the
+         * login) and @p why is said.
+         *
+         * @param why What serverUnreachable() says; empty for nothing.
+         * @param permanent true for what no retry changes, such as another protocol version.
+         */
+        void endBeforeSession(const QString& why, bool permanent = false);
+
+        /**
+         * @brief Whether a frame is only ever an answer to a request this client made.
+         * @param magic The frame's identifier.
+         * @return true for registration, recovery, new codes and recovery provisioning.
+         */
+        static bool answersAskedOnly(quint32 magic);
+
+        /** @brief The answers of answersAskedOnly() a request on this connection waits for. */
+        QSet<quint32> awaitedAnswers_;
 
         /** @brief See lastLoginRefusalPasses(). */
         bool lastLoginRefusalPasses_ = false;
@@ -841,6 +988,21 @@ namespace synapsys::network {
 
         /** @brief Port of the current or most recent connection. */
         quint16 currentPort = 0;
+
+        /** @brief Works out the endpoints of currentHost and currentPort. */
+        EndpointResolver* resolver_ = nullptr;
+
+        /** @brief Where this connection may be had, in the order they are tried. */
+        QList<Endpoint> endpoints_;
+
+        /** @brief The endpoint being tried. */
+        int endpointIndex_ = 0;
+
+        /** @brief This connection reached a server; from then on no other endpoint is tried. */
+        bool reachedServer_ = false;
+
+        /** @brief Gives up on an endpoint that does not answer, when another waits. */
+        QTimer* endpointTimer_ = nullptr;
 
         /** @brief Session crypto for this connection, null when there is none. */
         SecureLayer* secureLayer = nullptr;
@@ -892,6 +1054,9 @@ namespace synapsys::network {
 
         /** @brief A drain is running; see drainPendingFrames(). */
         bool draining_ = false;
+
+        /** @brief Frames wait in the queue, undrained; see holdFrames(). */
+        bool framesHeld_ = false;
 
         /**
          * @brief Queues a decoded frame and schedules a drain if needed.

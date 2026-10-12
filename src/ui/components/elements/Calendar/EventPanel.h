@@ -40,7 +40,7 @@ public:
     struct Data {
         QString when;          ///< "SATURDAY 17 OCTOBER · 19:00–22:00"
         QString title;
-        QString byline;        ///< "by misato · in Lounge · repeats monthly"
+        QString byline;        ///< "by mira · in Lounge · repeats monthly"
         QString description;
         bool    loading = false;
         int     going = 0;

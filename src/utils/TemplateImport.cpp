@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QJsonObject>
 #include <QSet>
 
@@ -372,6 +373,7 @@ namespace {
                 channel.type = ch.type;
                 channel.firstType = ch.type;
                 channel.category = categoryIndex;
+                channel.nativeRef = ch.ref;
 
                 // Version 1: a channel saying nothing followed its category; one saying
                 // something had it laid on the category's, which now makes a set of its own.
@@ -404,6 +406,17 @@ namespace {
         }
 
         freeCategoryNames(d.items, takenCategoryNames);
+
+        // Its reflexes and the saved values they use, as they are: the server reads each one whole when it is saved.
+        for (const QJsonValue& v : top["reflexes"].toArray()) {
+            if (d.reflexes.size() >= kMaxTemplateReflexes) break;
+            if (v.isObject()) d.reflexes.append(v.toObject());
+        }
+        for (const QJsonValue& v : top["values"].toArray()) {
+            if (d.values.size() >= kMaxTemplateValues) break;
+            if (v.isObject()) d.values.append(v);
+        }
+
         error = ReadError::None;
         return d;
     }
@@ -658,6 +671,7 @@ quint64 serverPermissions(quint64 source, bool pinKnown) {
     if (source & bit::ViewAuditLog)      out |= ViewAuditLog;
     if (source & bit::ManageRoles)       out |= ManageRoles | ManagePermissions;
     if (source & bit::ManageExpressions) out |= ManageExpressions;
+    if (source & bit::Timeout)           out |= TimeoutMembers;
     return out;
 }
 
@@ -878,7 +892,6 @@ Facts facts(const Draft& d) {
     }
 
     if (used & bit::ManageServer)    f.noCounterpart << QStringLiteral("manageServer");
-    if (used & bit::Timeout)         f.noCounterpart << QStringLiteral("timeout");
     if (used & bit::ManageNicknames) f.noCounterpart << QStringLiteral("nicknames");
     if (used & bit::ManageWebhooks)  f.noCounterpart << QStringLiteral("webhooks");
     if (used & bit::Voice)           f.noCounterpart << QStringLiteral("voice");
@@ -913,6 +926,76 @@ bool everyoneCreates(const tmpl::Plan& plan, const QString& ref, quint64 current
 }
 
 // --- Saving -----------------------------------------------------------------------
+
+std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
+                                       const std::function<QString(const QString&)>& channel) {
+    // Channel links in its words, {channel:<id or reference>}, gone when the channel does not come along. Read as
+    // the server reads a template: "{{" and "}}" are braces, and a link is a whole value, never one made of pieces.
+    static const QRegularExpression link(QStringLiteral("\\Achannel:([A-Za-z0-9]{1,24})\\z"));
+    const auto words = [&](const QString& text) {
+        // Past the last '}' no '{' closes: not searched for again, so a long text of '{' alone stays one pass.
+        const qsizetype lastClose = text.lastIndexOf(QLatin1Char('}'));
+        QString out;
+        for (int i = 0; i < text.size(); ++i) {
+            const QChar c = text.at(i);
+            if ((c == QLatin1Char('{') || c == QLatin1Char('}')) && i + 1 < text.size() && text.at(i + 1) == c) {
+                out += c;
+                out += c;
+                ++i;
+                continue;
+            }
+            const int close = c == QLatin1Char('{') && i < lastClose ? int(text.indexOf(QLatin1Char('}'), i + 1)) : -1;
+            if (close < 0) {
+                out += c;
+                continue;
+            }
+            const QString value = text.mid(i + 1, close - i - 1);
+            if (const auto m = link.match(value); m.hasMatch()) {
+                const QString to = channel(m.captured(1));
+                if (!to.isEmpty()) out += QStringLiteral("{channel:%1}").arg(to);
+            } else {
+                out += text.mid(i, close - i + 1);
+            }
+            i = close;
+        }
+        return out;
+    };
+
+    // A list that named something and names nothing now would mean everyone or everywhere: such a reflex stays behind.
+    bool widened = false;
+    const auto list = [&](const QJsonValue& v, const std::function<QString(const QString&)>& map) {
+        QJsonArray out;
+        for (const QJsonValue& id : v.toArray())
+            if (const QString to = map(id.toString()); !to.isEmpty()) out.append(to);
+        widened = widened || (out.isEmpty() && !v.toArray().isEmpty());
+        return out;
+    };
+
+    // Everything the definition holds, at any depth: "role", "roles" and a dropdown's "who", "channel" and "channels",
+    // and every text.
+    std::function<QJsonValue(const QJsonValue&)> walk = [&](const QJsonValue& v) -> QJsonValue {
+        if (v.isString()) return words(v.toString());
+        if (v.isArray()) {
+            QJsonArray out;
+            for (const QJsonValue& e : v.toArray()) out.append(walk(e));
+            return out;
+        }
+        if (!v.isObject()) return v;
+        QJsonObject out;
+        const QJsonObject o = v.toObject();
+        for (auto it = o.begin(); it != o.end(); ++it) {
+            if (it.key() == QLatin1String("role") && it->isString()) out[it.key()] = role(it->toString());
+            else if ((it.key() == QLatin1String("roles") || it.key() == QLatin1String("who")) && it->isArray()) out[it.key()] = list(*it, role);
+            else if (it.key() == QLatin1String("channel") && it->isString()) out[it.key()] = channel(it->toString());
+            else if (it.key() == QLatin1String("channels") && it->isArray()) out[it.key()] = list(*it, channel);
+            else out[it.key()] = walk(*it);
+        }
+        return out;
+    };
+    const QJsonObject out = walk(definition).toObject();
+    if (widened) return std::nullopt;
+    return out;
+}
 
 QByteArray exportTemplate(const ServerShape& shape) {
     tmpl::Plan plan;
@@ -951,6 +1034,7 @@ QByteArray exportTemplate(const ServerShape& shape) {
     };
 
     QJsonObject forums;
+    QHash<QString, QString> refOfChannel;   // a channel's id → its reference, for the reflexes
     int n = 0;
     for (const ServerShape::Category& c : shape.categories) {
         const QString categoryRef = QLatin1Char('k') + QString::number(n++);
@@ -962,13 +1046,29 @@ QByteArray exportTemplate(const ServerShape& shape) {
             // Following its category it lists nothing; otherwise exactly its own set.
             const QVector<tmpl::PlanOverwrite> own = ch.synced ? QVector<tmpl::PlanOverwrite>() : byRef(ch.overwrites);
             plan.channels.append({ channelRef, categoryRef, ch.name, ch.type, own, ch.synced });
+            refOfChannel.insert(QString::number(ch.id), channelRef);
             if (ch.type == ChannelType::Forum && (!ch.guidelines.isEmpty() || !ch.tags.isEmpty()))
                 forums[channelRef] = QJsonObject{ {"guidelines", ch.guidelines}, {"tags", QJsonArray::fromStringList(ch.tags)} };
         }
     }
 
-    const QJsonObject out{ {"format", QLatin1String(kNativeFormat)}, {"version", kNativeVersion},
-                           {"plan", plan.toJson()}, {"forums", forums} };
+    // Reflexes, naming roles and channels by reference; one whose list would name only what stays behind does not go.
+    QJsonArray reflexes;
+    QHash<QString, QString> refOfRole;
+    for (auto it = refOf.constBegin(); it != refOf.constEnd(); ++it) refOfRole.insert(QString::number(it.key()), it.value());
+    for (const QJsonObject& definition : shape.reflexes) {
+        if (reflexes.size() >= kMaxTemplateReflexes) break;
+        const auto byRef = remapReflex(definition, [&](const QString& id) { return refOfRole.value(id); },
+                                       [&](const QString& id) { return refOfChannel.value(id); });
+        if (byRef) reflexes.append(*byRef);
+    }
+
+    QJsonObject out{ {"format", QLatin1String(kNativeFormat)}, {"version", kNativeVersion},
+                     {"plan", plan.toJson()}, {"forums", forums} };
+    if (!reflexes.isEmpty()) {
+        out["reflexes"] = reflexes;
+        out["values"] = QJsonArray(shape.values).size() > kMaxTemplateValues ? QJsonArray() : shape.values;
+    }
     return QJsonDocument(out).toJson(QJsonDocument::Indented);
 }
 

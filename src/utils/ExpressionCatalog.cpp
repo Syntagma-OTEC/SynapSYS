@@ -134,7 +134,9 @@ QStringList ExpressionCatalog::missingPictures() const {
     for (const Expression& e : all_) {
         if (seen.contains(e.hash)) continue;
         seen.insert(e.hash);
-        if (AvatarStore::instance().get(e.hash).isEmpty()) out << e.hash;
+        // Asked of the disk only: reading and hashing every picture here filled
+        // the shared memory budget with emoji nobody had drawn yet.
+        if (!AvatarStore::instance().holds(e.hash)) out << e.hash;
     }
     return out;
 }

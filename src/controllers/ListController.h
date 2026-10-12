@@ -132,7 +132,8 @@ namespace synapsys::controller {
         bool settingsSet_ = false;
         QStringList columnIds_;
         QHash<QString, Item> items_;
-        QVector<quint64> memberIds_;
+        /** @brief Everyone on the server, by user id, with the name they are shown by; see members(). */
+        QHash<quint64, QString> memberNames_;
         bool known_ = false;
 
         /** @brief The open item, and what is known of it beyond the board. */

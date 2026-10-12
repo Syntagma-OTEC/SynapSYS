@@ -57,6 +57,12 @@ public:
      * @param entry One entry, as the server sent it.
      * @return Who did what, to what; translated.
      */
+    /** @brief A moment the server sent as milliseconds, as the reader writes dates and times. */
+    static QString moment(const QJsonValue& msText);
+
+    /** @brief A slow mode length: off, seconds, minutes or hours. */
+    static QString slowLength(int seconds);
+
     static QString summary(const QJsonObject& entry);
 
     /**

@@ -860,7 +860,6 @@ void TemplateSection::refresh() {
     QStringList missing;
     for (const QString& key : facts.noCounterpart) {
         if (key == QLatin1String("manageServer")) missing << tr("label.templatePermManageServer");
-        else if (key == QLatin1String("timeout")) missing << tr("label.templatePermTimeout");
         else if (key == QLatin1String("nicknames")) missing << tr("label.templatePermNicknames");
         else if (key == QLatin1String("webhooks")) missing << tr("label.templatePermWebhooks");
         else if (key == QLatin1String("voice")) missing << tr("label.templatePermVoice");
@@ -911,10 +910,17 @@ void TemplateSection::onImported(int roles, int categories, int channels) {
     });
     forumsSaved_.clear();
     forumsFailed_.clear();
+    reflexesSaved_ = reflexesFailed_ = 0;
 
     // Nothing in the server has a name it had a moment ago: the next read starts over.
     retranslate();
     steps_->setCurrentIndex(Done);
+}
+
+void TemplateSection::onReflexesImported(int saved, int failed) {
+    reflexesSaved_ = saved;
+    reflexesFailed_ = failed;
+    retranslate();
 }
 
 void TemplateSection::onForumsSettled(const QStringList& saved, const QStringList& failed) {
@@ -996,12 +1002,15 @@ void TemplateSection::retranslate() {
 
     doneTitle_->setText(tr("label.templateDoneTitle").arg(draft_.name.isEmpty() ? tr("label.templateUntitled") : draft_.name));
     doneText_->setText(tr("label.templateDoneText").arg(doneRoles_).arg(doneCategories_).arg(doneChannels_));
-    forumsHeading_->setText(tr("label.templateForums"));
+    forumsHeading_->setText(reflexesSaved_ + reflexesFailed_ > 0 ? tr("label.templateForumsReflexes") : tr("label.templateForums"));
 
     QStringList forumLines;
     if (forumsPending_) forumLines << tr("label.templateForumsWorking");
     if (!forumsSaved_.isEmpty()) forumLines << tr("label.templateForumsSaved").arg(someNames(forumsSaved_));
     if (!forumsFailed_.isEmpty()) forumLines << tr("label.templateForumsFailed").arg(someNames(forumsFailed_));
+    // The template's reflexes, saved switched off for the importer to look over.
+    if (reflexesSaved_ > 0) forumLines << tr("label.templateReflexesSaved").arg(reflexesSaved_);
+    if (reflexesFailed_ > 0) forumLines << tr("label.templateReflexesFailed").arg(reflexesFailed_);
     forumsText_->setText(forumLines.join(QLatin1Char('\n')));
     forumsCard_->setVisible(!forumLines.isEmpty());
 

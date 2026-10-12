@@ -24,7 +24,7 @@ either.
 - Files and videos, 25 MB each unless the server allows more: a file is saved
   where you choose, a video plays in the app from a poster, and neither is
   decrypted anywhere else
-- Math: ```` ```math ```` blocks and `` $`...`$ `` inline, GitHub's syntax,
+- Math: ```` ```math ```` blocks and `` $`...`$ `` inline,
   drawn by MicroTeX in Latin Modern Math
 - Link previews, fetched by the sender only, so readers never contact the site
 - Desktop notifications for mentions, replies and direct messages while the
@@ -35,6 +35,10 @@ either.
   single HTML file, which the other person is told about
 - Trust-on-first-use server identity pinning with fingerprint confirmation
 - Message editing, deletion and bulk moderation
+- **Reflexes**: automations made without code under Server Settings → Reflexes —
+  welcomes, commands, buttons that hand out roles, forms, reminders, counters
+  and guards against floods and raids — run by the server with the permissions
+  of whoever saved them (see [SECURITY.md](SECURITY.md#reflexes))
 - Account recovery by BIP39 seed phrase or single-use backup codes, and
   deleting your own account, with or without your messages and their metadata
 - Light/dark themes plus user-defined palettes; an optional wallpaper behind
@@ -62,8 +66,11 @@ Release compiles out every `Q_ASSERT`.
 
 ## Connecting for the first time
 
-1. **Add a server** with its host and port. The client connects, verifies the
-   server's signature, and shows you its fingerprint.
+1. **Add a server** by its address: `chat.example.org`, or with a port,
+   `chat.example.org:1676`. Without a port the client looks for the server's
+   DNS service record each time it connects, and uses port 1644 when there is
+   none. The client connects, verifies the server's signature, and shows you
+   its fingerprint.
 2. **Check that fingerprint** against what the operator published, ideally over
    a different channel. Confirming pins it.
 3. **Register** with an invite code from the operator. You will be shown an
@@ -80,14 +87,17 @@ Everything is under your platform's application data directory:
 | Platform | Path |
 |---|---|
 | Linux | `~/.local/share/Syntagma/SynapSYS/` |
-| Windows | `%APPDATA%\Syntagma\SynapSYS\` |
+| Windows | `%LOCALAPPDATA%\Syntagma\SynapSYS\` |
 
-Settings (remembered login, selected server, theme, language, date and time
+Settings (the username you last logged in with, selected server, theme, language, date and time
 format, wallpaper opacity and blur, notifications, link previews) are stored
 separately: `~/.config/Syntagma/SynapSYS.conf` on Linux, and under
-`HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows.
+`HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows. A
+remembered login itself is kept in your system's credential store (on Windows
+in the registry, sealed by the system).
 
-Key material and message history are sealed at rest with Argon2id; see
+Key material and message history are sealed at rest with XSalsa20-Poly1305
+under a master key that your password wraps through Argon2id; see
 [SECURITY.md](SECURITY.md) for the file-by-file breakdown. Deleting this
 directory logs you out and **permanently destroys** your DM identity, session
 keys and local history — there is no server-side copy to restore from.

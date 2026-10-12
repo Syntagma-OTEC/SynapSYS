@@ -105,6 +105,35 @@ namespace synapsys::network {
                           const QString& oldSecret,
                           const QString& newSecret);
 
+        /**
+         * @brief Adds a password wrap under @p newSecret, keeping the one there.
+         *
+         * For a password change, before its answer: both open the vault
+         * until settlePasswordWrap() says which one stays, or until the next
+         * login with a password, which keeps the wrap that password opens.
+         * Slow (Argon2id); call it off the UI thread.
+         *
+         * @param accountId The account whose vault to rewrite.
+         * @param masterKey The master key, as the session holds it.
+         * @param newSecret The new password's storage secret.
+         * @return The new wrap's id, for settlePasswordWrap().
+         * @throws std::runtime_error if there is no vault.
+         */
+        static QString addPasswordWrap(const QString& accountId, const QByteArray& masterKey,
+                                       const QString& newSecret);
+
+        /**
+         * @brief Keeps only one of two password wraps.
+         *
+         * Does nothing unless the vault holds the wrap named and another
+         * password wrap besides: the last one is never removed.
+         *
+         * @param accountId The account whose vault to rewrite.
+         * @param wrapId What addPasswordWrap() returned.
+         * @param keep true to keep that wrap and drop the other, false to drop it.
+         */
+        static void settlePasswordWrap(const QString& accountId, const QString& wrapId, bool keep);
+
         // --- The device wrap -----------------------------------------------------
 
         /** @brief Size of a device key, in bytes. */
@@ -238,8 +267,10 @@ namespace synapsys::network {
          * @brief Deletes the vault and every DM store file for this account,
          *        its DM images and GIF favourites with them.
          *
-         * Called on successful seed-phrase recovery. Named and deliberate, so
-         * it is never confused with a failure to unwrap.
+         * Called on successful seed-phrase recovery and when the account is
+         * deleted from this device. Named and deliberate, so it is never
+         * confused with a failure to unwrap. What setAside() kept for the
+         * account goes as well.
          *
          * @param accountId The account to wipe.
          * @return How many files and folders were deleted.
@@ -436,9 +467,11 @@ namespace synapsys::network {
         /**
          * @brief Every store file belonging to one account, vault excluded.
          * @param accountId The account to list for.
+         * @param setAsideCopies true for what setAside() renamed instead,
+         *        the vault included.
          * @return Absolute paths.
          */
-        static QStringList storeFilesFor(const QString& accountId);
+        static QStringList storeFilesFor(const QString& accountId, bool setAsideCopies = false);
     };
 
 }

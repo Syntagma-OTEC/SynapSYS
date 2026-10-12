@@ -122,6 +122,19 @@ private slots:
                  QStringLiteral("secret"));
     }
 
+    void aSpoilerAfterACustomEmojiCoversItsOwnText() {
+        // The emoji's placeholder is longer than the one character it
+        // becomes: recorded before it collapsed, the spoiler would sit past
+        // the secret and leave it in the open.
+        MessageDocument::setCustomEmoji({ [](quint64 id) { return id == 5; }, {} });
+        const auto b = build(QStringLiteral("<emoji:5:party> <emoji:5:party> ||secret|| after"));
+        MessageDocument::setCustomEmoji({});
+
+        QCOMPARE(b.spoilers.size(), 1);
+        QCOMPARE(b.doc->toPlainText().mid(b.spoilers[0].start, b.spoilers[0].end - b.spoilers[0].start),
+                 QStringLiteral("secret"));
+    }
+
     void tasksCountOnlyListItems() {
         // The importer carries the checkbox past the list; neither of the
         // blocks after it is a task.

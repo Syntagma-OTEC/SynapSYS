@@ -30,7 +30,7 @@ public:
     /** @brief One best time: when, and how many are free in it. */
     struct Best {
         QString when;       ///< "Saturday 17 Oct, 19:00–21:30"
-        QString detail;     ///< "10 of 12 free · missing kaworu, admin"
+        QString detail;     ///< "10 of 12 free · missing kai, admin"
     };
 
     /** @brief An earlier poll: what it asked, and what it found. */
@@ -46,7 +46,7 @@ public:
         QString createEvent;   ///< "Create event in #events"; empty when there is nowhere to.
         int     answered = 0;
         int     couldAnswer = 0;
-        QString notYet;        ///< "Not yet: penpen, maya and 4 more"; empty for everyone answered.
+        QString notYet;        ///< "Not yet: pip, max and 4 more"; empty for everyone answered.
         bool    mayRemind = false;
         bool    remindEnabled = false;
         QString remindNote;    ///< "Reminded at 14:02 · again from 02:02"

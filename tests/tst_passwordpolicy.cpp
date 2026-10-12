@@ -17,7 +17,7 @@ class TestPasswordPolicy : public QObject {
 
 private slots:
     void aGoodPasswordMeetsEveryRule() {
-        const PasswordCheck check = checkPassword(QStringLiteral("Tq9!vR2#mLx"), QStringLiteral("misato"));
+        const PasswordCheck check = checkPassword(QStringLiteral("Tq9!vR2#mLx"), QStringLiteral("mira"));
         QVERIFY(check.longEnough && check.mixedCase && check.digit && check.special && check.notUsername && check.notCommon);
         QVERIFY(check.passes());
 
@@ -40,11 +40,11 @@ private slots:
     }
 
     void theUsernameIsNotInIt() {
-        QVERIFY(!checkPassword(QStringLiteral("Misato!2026x"), QStringLiteral("misato")).notUsername);
-        QVERIFY(!checkPassword(QStringLiteral("x#MISATO9q"), QStringLiteral("Misato")).notUsername);
+        QVERIFY(!checkPassword(QStringLiteral("Mira!2026x"), QStringLiteral("mira")).notUsername);
+        QVERIFY(!checkPassword(QStringLiteral("x#MIRA9q"), QStringLiteral("Mira")).notUsername);
 
         // Unknown, or too short to mean anything inside a password.
-        QVERIFY(checkPassword(QStringLiteral("Misato!2026x"), QString()).notUsername);
+        QVERIFY(checkPassword(QStringLiteral("Mira!2026x"), QString()).notUsername);
         QVERIFY(checkPassword(QStringLiteral("Bob#Lake9q"), QStringLiteral("bo")).notUsername);
     }
 

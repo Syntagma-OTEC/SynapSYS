@@ -5,6 +5,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/SearchText.h"
+#include "src/model/ThreadFromServer.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
@@ -327,7 +328,7 @@ void SearchController::onAnswer(const QJsonObject& answer) {
     if (!appending_) resultThreads_.clear();
     const QJsonObject threads = answer.value("threads").toObject();
     for (auto it = threads.constBegin(); it != threads.constEnd() && resultThreads_.size() < 1000; ++it) {
-        const model::Thread t = model::Thread::fromJson(it.value().toObject());
+        const model::Thread t = model::threadFromServer(it.value().toObject());
         if (t.id == 0 || t.channelId == 0 || QString::number(t.id) != it.key() || t.id == t.channelId) continue;
         if (session_->channelPermissions(t.channelId) == 0 || session_->threadParent(t.channelId) != 0) continue;
         resultThreads_.insert(it.key(), t);

@@ -1,5 +1,7 @@
 #include "DmSessionStore.h"
 
+#include <QDateTime>
+
 #include "LocalVault.h"
 
 #include <QDir>
@@ -36,6 +38,9 @@ DmSessionStore::Session DmSessionStore::load(const QString& ownAccountId, const 
     if (!s.ratchet.isValid())
         throw std::runtime_error("DM session file holds no usable ratchet state");
 
+    // Skipped keys past their lifetime go here too, not only when a message
+    // comes: a quiet conversation would otherwise keep them for good.
+    crypto::DmRatchet::expireSkipped(s.ratchet, QDateTime::currentMSecsSinceEpoch());
     return s;
 }
 
@@ -52,8 +57,12 @@ void DmSessionStore::store(const QString& ownAccountId, const QString& peerUserI
 void DmSessionStore::store(const QString& ownAccountId, const QString& peerUserId,
                    const QByteArray& masterKey, const Session& session)
 {
+    // Nothing past its lifetime is written back.
+    crypto::DmRatchet::State ratchet = session.ratchet;
+    crypto::DmRatchet::expireSkipped(ratchet, QDateTime::currentMSecsSinceEpoch());
+
     QJsonObject plainObj;
-    plainObj["ratchet"] = crypto::DmRatchet::toJson(session.ratchet);
+    plainObj["ratchet"] = crypto::DmRatchet::toJson(ratchet);
     plainObj["keepOut"] = session.keepOutgoing;
     plainObj["keepIn"]  = session.keepIncoming;
     if (!session.agreedMode.isEmpty()) plainObj["agreed"] = session.agreedMode;

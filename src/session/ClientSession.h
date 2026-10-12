@@ -154,6 +154,19 @@ public:
      */
     void setCurrentChannelId(quint64 channelId);
 
+    /**
+     * @brief Whether a server-named channel is the one on screen.
+     *
+     * Never true while a conversation is open or no channel is: the message
+     * list is shared with DMs, so "0", "" or a malformed id must not reach it.
+     * @param channelId The id as the server sent it.
+     * @return true only for the open channel's own decimal id.
+     */
+    bool isOpenChannel(const QString& channelId) const {
+        return currentDmPeerId_.isEmpty() && currentChannelId_ != 0
+            && channelId == QString::number(currentChannelId_);
+    }
+
     // --- DM navigation --------------------------------------------------------
 
     /**
@@ -270,6 +283,35 @@ public:
 
     /** @brief Records the kind of each channel, as the tree said. */
     void setChannelTypes(const QHash<quint64, model::ChannelType>& types) { channelTypes_ = types; }
+
+    /** @brief A channel's slow mode and lock, as the tree said. */
+    struct ChannelModeration {
+        int slowSeconds = 0;       ///< 0 when off.
+        bool locked = false;       ///< The tree carries a lock only while it holds.
+        qint64 lockUntilMs = 0;    ///< When it lifts by itself; 0 for not until someone lifts it.
+        quint64 lockedBy = 0;      ///< Who locked it.
+        QVector<quint64> exempt;   ///< The roles it leaves the channel open to.
+
+        /** @return Whether the lock holds at a moment. */
+        bool lockActive(qint64 nowMs) const { return locked && (lockUntilMs == 0 || lockUntilMs > nowMs); }
+    };
+
+    /** @return A channel's slow mode and lock; a thread's are its channel's. */
+    ChannelModeration moderation(quint64 channelId) const {
+        return moderation_.value(channelId, moderation_.value(threadParents_.value(channelId)));
+    }
+
+    /** @brief Records each channel's slow mode and lock, as the tree said. */
+    void setModeration(const QHash<quint64, ChannelModeration>& moderation) { moderation_ = moderation; }
+
+    /** @return Until when this account is timed out, in milliseconds since the epoch; 0 when it is not. */
+    qint64 timedOutUntil() const;
+
+    /** @return Whether this account is timed out now. */
+    bool isTimedOut() const { return timedOutUntil() != 0; }
+
+    /** @brief Records this account's time-out, from the roster; tells permissionsChanged when it moves. */
+    void setTimedOutUntil(qint64 untilMs);
 
     /** @return The server's channels this account sees, threads aside, in no particular order. */
     QList<quint64> channelIds() const { return channelTypes_.keys(); }
@@ -587,6 +629,9 @@ private:
     /** @brief The unsealed DM identity keys. */
     DmIdentity dmIdentity_;
 
+    /** @brief Most messages kept per ephemeral conversation; the oldest go first. */
+    static constexpr qsizetype kMaxEphemeralMessages = 5000;
+
     /** @brief Messages of ephemeral conversations, which never reach disk. */
     QHash<QString, QList<model::Message>> ephemeralMessageCache_;
 
@@ -598,6 +643,8 @@ private:
 
     /** @brief The account's permissions per channel, from the tree. */
     QHash<quint64, quint64> channelPermissions_;
+    QHash<quint64, ChannelModeration> moderation_; ///< Channels with a slow mode or a lock, from the tree.
+    qint64 timedOutUntil_ = 0;                     ///< See timedOutUntil().
     QHash<quint64, model::ChannelType> channelTypes_;
 
     /** @brief The channel of each thread known; see noteThread(). */

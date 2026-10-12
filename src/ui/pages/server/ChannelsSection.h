@@ -38,6 +38,7 @@
 namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
 class ChannelPermissionsPane;
+class ChannelModerationEditor;
 class QLabel;
 class QPushButton;
 class QToolButton;
@@ -130,6 +131,10 @@ signals:
      */
     void requestChannelUpdate(const QByteArray &payload);
 
+protected:
+    /** @brief Takes in a tree that changed while the page was not on screen. */
+    void showEvent(QShowEvent* event) override;
+
 private:
     /**
      * @struct Operation
@@ -210,6 +215,9 @@ private:
     QLabel* overviewType_ = nullptr;
     ChannelPermissionsPane* permissionsPane_ = nullptr;
 
+    /** @brief The Overview's slow mode and lock, saved on their own; see moderationSaving_. */
+    ChannelModerationEditor* moderation_ = nullptr;
+
     /** @brief The roles and members to add, opened from the Permissions tab. */
     SubjectPicker* picker_ = nullptr;
 
@@ -238,6 +246,9 @@ private:
 
     /** @brief True from a save until the server answers it. */
     bool saving_ = false;
+
+    /** @brief True while the Overview's slow mode and lock are on their way: the answer is theirs, not the tree's. */
+    bool moderationSaving_ = false;
 
     /** @brief True once something was moved, so the order goes with the next save. */
     bool layoutChanged_ = false;
@@ -429,6 +440,12 @@ private:
 
     /** @brief Takes the tree as the server has it again, unless there are changes not yet saved. */
     void reloadIfUnchanged();
+
+    /** @brief A reload is queued for when the event loop is back; the next change adds nothing. */
+    bool reloadQueued_ = false;
+
+    /** @brief The tree changed while this page was not on screen; see showEvent(). */
+    bool reloadWhenShown_ = false;
 
     /** @brief Enables Save and Discard while there is something to save, and nothing is being sent. */
     void updateSaveButtons();

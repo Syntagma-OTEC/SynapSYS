@@ -25,6 +25,19 @@ namespace UnreadBadge {
      * @param count The number to show; past 99 it reads "99+".
      * @param baseFont The row's font, which the pill's is derived from.
      */
+    /**
+     * @brief How much of a row's right end the pill takes, gap included.
+     * @return 0 when there is no pill.
+     */
+    inline int width(const QRect& row, int count, const QFont& baseFont) {
+        if (count <= 0) return 0;
+        QFont f = baseFont;
+        f.setBold(true);
+        f.setPointSizeF(std::max(7.0, baseFont.pointSizeF() - 1.5));
+        const int h = std::min(row.height() - 4, 16);
+        return std::max(h, QFontMetrics(f).horizontalAdvance(count > 99 ? QStringLiteral("99+") : QString::number(count)) + 10) + 8;
+    }
+
     inline void paint(QPainter* painter, const QRect& row, int count, const QFont& baseFont) {
         if (count <= 0) return;
 

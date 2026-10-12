@@ -77,6 +77,16 @@ signals:
      */
     void framesAdvanced();
 
+    /**
+     * @brief The same moment as framesAdvanced(), naming the avatars that moved.
+     *
+     * For a list, which draws again only the rows showing one of them
+     * rather than all of it.
+     *
+     * @param keys The keys whose frame changed.
+     */
+    void framesAdvancedFor(const QSet<QString>& keys);
+
 private:
     /**
      * @struct Entry
@@ -166,6 +176,9 @@ private:
 
     /** @brief Coalesces frame changes into framesAdvanced(). */
     QTimer* m_frameTimer = nullptr;
+
+    /** @brief The keys whose frame changed since the last framesAdvanced(). */
+    QSet<QString> m_advanced;
 
     /** @brief Calls sweepAnimations(). */
     QTimer* m_sweepTimer = nullptr;

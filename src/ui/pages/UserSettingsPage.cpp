@@ -880,26 +880,23 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
         return;
     }
 
-    const QString currentHash = socketManager.credentialFor(current);
-    const QString newHash     = socketManager.credentialFor(next);
-    if (currentHash.isEmpty() || newHash.isEmpty()) {
-        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
-        return;
-    }
-
-    QString userId = QString::number(currentUser.userId());
-
-    pendingSave_ = PendingSave::Password;
-    socketManager.sendUpdateProfile(
-        userId,
-        "", currentHash, newHash, "", ""
-    );
-
     // The vault is sealed under the domain-separated storage secret, not the
-    // credential the server sees.
-    const QString oldSecret = QString::fromStdString(storageSecretFor(current.toStdString()));
-    const QString newSecret = QString::fromStdString(storageSecretFor(next.toStdString()));
-    emit passwordChangeSubmitted(oldSecret, newSecret);
+    // credential the server sees, which is derived on a worker (Argon2id).
+    const QString oldSecret = storageSecretFor(current);
+    const QString newSecret = storageSecretFor(next);
+    ui->savePasswordButton->setEnabled(false);
+
+    socketManager.credentialsFor({ current, next }, this, [this, oldSecret, newSecret](const QStringList& hashes) {
+        ui->savePasswordButton->setEnabled(true);
+        if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty()) {
+            showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
+            return;
+        }
+
+        pendingSave_ = PendingSave::Password;
+        socketManager.sendUpdateProfile(QString::number(currentUser.userId()), "", hashes.at(0), hashes.at(1), "", "");
+        emit passwordChangeSubmitted(oldSecret, newSecret);
+    });
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {

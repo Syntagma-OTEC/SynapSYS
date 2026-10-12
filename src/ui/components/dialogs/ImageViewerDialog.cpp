@@ -1,6 +1,8 @@
 #include "ImageViewerDialog.h"
 
+#include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/TextSanitize.h"
 #include "src/utils/ImagePrep.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/pages/OverlayMessages.h"
@@ -11,6 +13,9 @@
 #include <QClipboard>
 #include <QFile>
 #include <QFileDialog>
+#include <QHash>
+#include <QPointer>
+#include <QSaveFile>
 #include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -301,25 +306,63 @@ void ImageViewerDialog::saveAs(const Attachment& image, QWidget* parent) {
     const QByteArray file = AttachmentImages::instance().fileFor(image);
     if (file.isEmpty()) return;
 
+    // The extension is the picture's own kind, whatever the name says: a
+    // file that is both a picture and a program ("cat.hta") must not be one
+    // double-click from running.
+    static const QHash<QString, QStringList> kExtensions = {
+        { QStringLiteral("png"),  { QStringLiteral("png") } },
+        { QStringLiteral("jpeg"), { QStringLiteral("jpg"), QStringLiteral("jpeg") } },
+        { QStringLiteral("webp"), { QStringLiteral("webp") } },
+        { QStringLiteral("gif"),  { QStringLiteral("gif") } },
+    };
+    const QStringList extensions = kExtensions.value(image.type);
+    if (extensions.isEmpty()) return;
+    const QString ext = extensions.first();
+
     QSettings settings;
     const QString dir = settings.value(QStringLiteral("viewer/saveDir"),
         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
-    const QString ext = image.type == QLatin1String("jpeg") ? QStringLiteral("jpg") : image.type;
 
-    // Somebody else chose this name; only a plain file name is put in front of the user.
-    const QString safe = MessageMarkup::safeFileName(image.name);
-    const QString name = safe.isEmpty() ? QStringLiteral("image.") + ext : safe;
+    // Somebody else chose this name; only a plain file name is put in front
+    // of the user, and under the picture's own extension.
+    QString name = MessageMarkup::safeFileName(image.name);
+    if (!name.isEmpty() && !extensions.contains(QFileInfo(name).suffix().toLower()))
+        name = QFileInfo(name).completeBaseName() + QLatin1Char('.') + ext;
+    if (QFileInfo(name).completeBaseName().isEmpty()) name = QStringLiteral("image.") + ext;
 
-    const QString path = QFileDialog::getSaveFileName(parent, tr("dialog.saveImage.title"),
+    QString path = QFileDialog::getSaveFileName(parent, tr("dialog.saveImage.title"),
         dir + QLatin1Char('/') + name, QStringLiteral("*.") + ext);
     if (path.isEmpty()) return;
 
+    // Typed over in the dialog: the kind's extension goes on the end.
+    QString typed = path;
+    while (typed.endsWith(QLatin1Char('.')) || typed.endsWith(QLatin1Char(' '))) typed.chop(1);
+    const bool extended = !extensions.contains(QFileInfo(typed).suffix().toLower());
+    if (extended) path = typed + QLatin1Char('.') + ext;
+
     settings.setValue(QStringLiteral("viewer/saveDir"), QFileInfo(path).absolutePath());
 
-    QFile out(path);
-    if (!out.open(QIODevice::WriteOnly) || out.write(file) != file.size())
-        synapsys::ui::showNotice(parent, QMessageBox::Warning, tr("messageBox.saveImageFailed.title"),
-                                 tr("messageBox.saveImageFailed.body").arg(path));
+    // All or nothing, and marked as come from the internet, as a saved file is.
+    QPointer<QWidget> over = parent;
+    auto save = [file, path, over] {
+        QSaveFile out(path);
+        if (!out.open(QIODevice::WriteOnly) || out.write(file) != file.size() || !out.commit()) {
+            if (over) synapsys::ui::showNotice(over, QMessageBox::Warning, tr("messageBox.saveImageFailed.title"),
+                                     tr("messageBox.saveImageFailed.body").arg(synapsys::text::withoutControls(path)));
+            return;
+        }
+        synapsys::utils::AttachmentFiles::markFromInternet(path);
+    };
+
+    // The dialog asked about the name typed, not the one with the extension
+    // on: a file already there under that one is not replaced unasked.
+    if (extended && QFileInfo::exists(path)) {
+        synapsys::ui::askToConfirm(parent, tr("messageBox.saveImageReplace.title"),
+                                   tr("messageBox.saveImageReplace.body").arg(synapsys::text::withoutControls(QFileInfo(path).fileName())),
+                                   save);
+        return;
+    }
+    save();
 }
 
 void ImageViewerDialog::copy(const Attachment& image) {

@@ -1,5 +1,5 @@
 {
- "name": "NERV Backup 15. April",
+ "name": "Syntagma Backup 15. April",
  "description": "Backup template",
  "serialized_source_guild": {
   "name": "Syntagma",
@@ -796,7 +796,7 @@
    },
    {
     "id": 67,
-    "name": "Evangelions",
+    "name": "Pilots",
     "permissions": "0",
     "color": 0,
     "colors": {

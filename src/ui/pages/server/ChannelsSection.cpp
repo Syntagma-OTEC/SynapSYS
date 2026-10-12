@@ -1,15 +1,20 @@
 #include "ChannelsSection.h"
 #include "ui_channelsSection.h"
 #include "ChannelPermissionsPane.h"
+#include "ChannelModerationEditor.h"
+#include "src/ui/ModerationGlyphs.h"
+#include "src/theme/ThemeColors.h"
 #include "SubjectPicker.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/dialogs/CreateChannelDialog.h"
 #include "src/ui/components/models/AdminUserModel.h"
+#include "src/ui/components/views/UnreadBadge.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
 #include "src/session/ClientSession.h"
 #include <QButtonGroup>
+#include <QDateTime>
 #include <QCoreApplication>
 #include <QLabel>
 #include <QMessageBox>
@@ -17,6 +22,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QToolButton>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -24,6 +30,7 @@
 #include <QSet>
 #include <QUuid>
 #include <algorithm>
+#include <utility>
 
 using synapsys::model::Overwrite;
 
@@ -76,7 +83,20 @@ namespace {
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             ChannelItemDelegate::paint(painter, option, index);
-            if (!index.data(kPrivateRole).toBool()) return;
+
+            // Slow mode and a lock, before the padlock of a private one.
+            const bool priv = index.data(kPrivateRole).toBool();
+            const bool slow = index.data(ChannelSlowModeRole).toBool();
+            const bool locked = index.data(ChannelLockedRole).toBool();
+            if (slow || locked) {
+                QColor muted = option.palette.text().color();
+                muted.setAlpha(150);
+                const QColor danger = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
+                const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+                synapsys::ui::paintModerationMarks(painter, option.rect.right() - 10 - (priv ? 18 : 0), option.rect.center().y(),
+                                                   slow, locked, muted, danger.isValid() ? danger : muted, ratio);
+            }
+            if (!priv) return;
 
             // The wireframe's lock, on its 24-unit grid: a body, and the shackle over it.
             constexpr qreal kSize = 12;
@@ -152,6 +172,19 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     overviewType_ = synapsys::ui::plainLabel(new QLabel(ui->overviewPage));
     ui->overviewForm->addRow(tr("label.itemName"), overviewName_);
     ui->overviewForm->addRow(tr("label.itemType"), overviewType_);
+
+    // A channel's slow mode and lock, under what it is.
+    moderation_ = new ChannelModerationEditor(session_, ui->overviewPage);
+    moderation_->setNameLookup([this](quint64 userId) {
+        const AdminUserEntry* entry = members_ ? members_->entryFor(static_cast<qint64>(userId)) : nullptr;
+        if (!entry) return QString();
+        return entry->displayName.isEmpty() ? entry->username : entry->displayName;
+    });
+    ui->overviewLayout->insertWidget(1, moderation_);
+    connect(moderation_, &ChannelModerationEditor::saveRequested, this, [this](const QByteArray& payload) {
+        moderationSaving_ = true;
+        emit requestChannelUpdate(payload);
+    });
 
     // The Permissions: the pane draws, this section decides and records.
     permissionsPane_ = new ChannelPermissionsPane(ui->itemPages);
@@ -316,23 +349,63 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     connect(ui->btnDiscard, &QPushButton::clicked, this, &ChannelsSection::discard);
 
     // The server sends the tree out again after every change anyone makes.
-    // Queued, since it arrives as a reset and then one row at a time.
+    // It arrives as a reset and then one row at a time: one reload for all of
+    // it, once the event loop is back, and none at all while this page is not
+    // on screen (it reloads when it next is). An unread badge changes nothing here.
     auto queueReload = [this] {
-        QMetaObject::invokeMethod(this, &ChannelsSection::reloadIfUnchanged, Qt::QueuedConnection);
+        if (reloadQueued_) return;
+        reloadQueued_ = true;
+        QMetaObject::invokeMethod(this, [this] {
+            reloadQueued_ = false;
+            if (!isVisible()) {
+                reloadWhenShown_ = true;
+                return;
+            }
+            reloadIfUnchanged();
+        }, Qt::QueuedConnection);
     };
     connect(sourceModel, &QAbstractItemModel::modelReset, this, queueReload);
     connect(sourceModel, &QAbstractItemModel::rowsInserted, this, queueReload);
     connect(sourceModel, &QAbstractItemModel::rowsRemoved, this, queueReload);
-    connect(sourceModel, &QAbstractItemModel::dataChanged, this, queueReload);
+    connect(sourceModel, &QAbstractItemModel::dataChanged, this, [queueReload](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+        const bool badgesOnly = !roles.isEmpty() && std::all_of(roles.begin(), roles.end(), [](int role) {
+            return role == UnreadBadge::ChannelUnreadRole || role == UnreadBadge::ChannelMentionCountRole;
+        });
+        if (!badgesOnly) queueReload();
+    });
 
     // The sets come with the tree, and the names and ranks with the roles and the roster.
     if (session_) {
         connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, queueReload);
         connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &ChannelsSection::refreshPane);
     }
-    if (members_) connect(members_, &QAbstractItemModel::modelReset, this, &ChannelsSection::refreshPane);
+    // The roster changes a member at a time: a rename, a role given, someone
+    // joining changes the names, colours and what may be edited here. All of a
+    // burst is one refresh, once the event loop is back; a new picture is none.
+    if (members_) {
+        auto* refresh = new QTimer(this);
+        refresh->setSingleShot(true);
+        refresh->setInterval(0);
+        connect(refresh, &QTimer::timeout, this, &ChannelsSection::refreshPane);
+        const auto later = [refresh] { refresh->start(); };
+        connect(members_, &QAbstractItemModel::modelReset, refresh, later);
+        connect(members_, &QAbstractItemModel::rowsInserted, refresh, later);
+        connect(members_, &QAbstractItemModel::rowsRemoved, refresh, later);
+        connect(members_, &QAbstractItemModel::dataChanged, refresh,
+                [refresh](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+            if (roles.size() == 1 && roles.first() == AdminUserModel::AvatarRole) return;
+            refresh->start();
+        });
+    }
 
     onCurrentChanged({}, {});
+}
+
+void ChannelsSection::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+
+    // What the server sent while another page was showing.
+    if (std::exchange(reloadWhenShown_, false)) reloadIfUnchanged();
 }
 
 void ChannelsSection::reloadIfUnchanged() {
@@ -394,6 +467,12 @@ void ChannelsSection::save() {
 }
 
 void ChannelsSection::onSaveFailed() {
+    if (moderationSaving_ && !saving_) {
+        moderationSaving_ = false;
+        moderation_->saved(false);
+        return;
+    }
+
     // Only an answer to a save made here: another admin's failed batch is not ours.
     if (!saving_) return;
 
@@ -991,14 +1070,10 @@ ChannelsSection::SubjectInfo ChannelsSection::describe(const Overwrite& who) con
 
     // A member by the roster: their name, their colour, and whether they are below the user.
     info.name = tr("label.unknownMember");
-    for (int r = 0; members_ && r < members_->rowCount(); ++r) {
-        const AdminUserEntry* entry = members_->entryAt(r);
-        if (!entry || static_cast<quint64>(entry->userId) != who.id) continue;
-
+    if (const AdminUserEntry* entry = members_ ? members_->entryFor(static_cast<qint64>(who.id)) : nullptr) {
         info.name = entry->displayName.isEmpty() ? entry->username : entry->displayName;
-        info.colour = members_->colorFor(entry->roles);
+        info.colour = entry->colour;
         info.editable = session_ && entry->userId != session_->user().userId() && session_->outranks(entry->roles);
-        break;
     }
     return info;
 }
@@ -1033,6 +1108,12 @@ void ChannelsSection::refreshPane() {
 
     overviewName_->setText(item->text());
     overviewType_->setText(category ? tr("label.typeCategory") : typeName(type));
+
+    // A saved channel's slow mode and lock; not a category's, nor one not yet saved. Edits on
+    // the same channel are kept while the tree comes again.
+    const QString persistent = item->data(PersistentIdRole).toString();
+    const quint64 channelId = category || persistent.startsWith(QLatin1String("temp-")) ? 0 : persistent.toULongLong();
+    if (!(moderation_->channel() == channelId && moderation_->dirty())) moderation_->showFor(channelId);
 
     tabOverview_->setChecked(!onPermissionsTab_);
     tabPermissions_->setChecked(onPermissionsTab_);
@@ -1101,6 +1182,13 @@ void ChannelsSection::refreshLocks() {
     const auto mark = [this](QStandardItem* item) {
         const bool locked = isPrivateSet(appliedSet(item));
         if (item->data(kPrivateRole).toBool() != locked) item->setData(locked, kPrivateRole);
+
+        // A channel's slow mode and lock, as the tree has them.
+        if (!item->parent() || !session_) return;
+        const auto m = session_->moderation(item->data(PersistentIdRole).toString().toULongLong());
+        const bool slow = m.slowSeconds > 0, held = m.lockActive(QDateTime::currentMSecsSinceEpoch());
+        if (item->data(ChannelSlowModeRole).toBool() != slow) item->setData(slow, ChannelSlowModeRole);
+        if (item->data(ChannelLockedRole).toBool() != held) item->setData(held, ChannelLockedRole);
     };
 
     for (int c = 0; c < workingModel->rowCount(); ++c) {
@@ -1148,7 +1236,7 @@ void ChannelsSection::openPicker(bool forAccess, const QRect& anchor) {
 
         const bool named = !entry->displayName.isEmpty();
         members.append({ who, named ? entry->displayName : entry->username, named ? entry->username : QString(),
-                         members_->colorFor(entry->roles) });
+                         entry->colour });
     }
     std::stable_sort(members.begin(), members.end(), [](const SubjectPicker::Candidate& a, const SubjectPicker::Candidate& b) {
         return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
@@ -1361,6 +1449,13 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
 }
 
 void ChannelsSection::onSaved(const QHash<QString, uint64_t> &tempToReal) {
+    // The Overview's slow mode and lock: their answer, and the tree that follows shows them.
+    if (moderationSaving_ && !saving_) {
+        moderationSaving_ = false;
+        moderation_->saved(true);
+        return;
+    }
+
     // Only an answer to a save made here: a batch someone else saved must not
     // put this page's unsaved working copy in place of the server's tree.
     if (!saving_) return;

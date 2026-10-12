@@ -13,6 +13,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmapCache>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -46,15 +47,62 @@ namespace {
     void paintsItself(QWidget* w) { w->setProperty("paintsItself", true); }
     QColor colour(const char* role) { return colours().color(QLatin1String(role)); }
 
-    /** @brief A 24-unit stroked glyph, painted into a rectangle. */
+    /**
+     * @brief A 24-unit stroked glyph, painted into a rectangle.
+     *
+     * Rendered once per glyph, colour and size into a pixmap, then drawn from
+     * the cache: a page of switches repaints dozens of them on every hover.
+     */
     void paintGlyph(QPainter* p, const QRectF& where, const char* path, const QColor& stroke, qreal width = 2.0) {
-        const QByteArray svg = QByteArrayLiteral("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"")
-            + stroke.name().toLatin1() + QByteArrayLiteral("\" stroke-width=\"") + QByteArray::number(width)
-            + QByteArrayLiteral("\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"") + QByteArray(path)
-            + QByteArrayLiteral("\"/></svg>");
-        QSvgRenderer renderer(svg);
-        if (renderer.isValid()) renderer.render(p, where);
+        const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : 1.0;
+        const QSize pixels = (where.size() * dpr).toSize();
+        if (pixels.isEmpty()) return;
+
+        const QString key = QStringLiteral("permissionGlyph|%1|%2|%3|%4x%5")
+            .arg(QString::number(reinterpret_cast<quintptr>(path)), QString::number(stroke.rgba()), QString::number(width),
+                 QString::number(pixels.width()), QString::number(pixels.height()));
+        QPixmap pixmap;
+        if (!QPixmapCache::find(key, &pixmap)) {
+            const QByteArray svg = QByteArrayLiteral("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"")
+                + stroke.name().toLatin1() + QByteArrayLiteral("\" stroke-width=\"") + QByteArray::number(width)
+                + QByteArrayLiteral("\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"") + QByteArray(path)
+                + QByteArrayLiteral("\"/></svg>");
+            QSvgRenderer renderer(svg);
+            if (!renderer.isValid()) return;
+
+            pixmap = QPixmap(pixels);
+            pixmap.fill(Qt::transparent);
+            QPainter g(&pixmap);
+            g.setRenderHint(QPainter::Antialiasing, true);
+            renderer.render(&g, QRectF(QPointF(0, 0), QSizeF(pixels)));
+            g.end();
+            QPixmapCache::insert(key, pixmap);
+        }
+        p->drawPixmap(where, pixmap, QRectF(pixmap.rect()));
     }
+
+    /** @brief The dot before a name: round for a role, square for a member; painted, not styled. */
+    class Dot : public QWidget {
+    public:
+        Dot(const QColor& colour, bool square, QWidget* parent) : QWidget(parent), colour_(colour), square_(square) {
+            setFixedSize(10, 10);
+            paintsItself(this);
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override {
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setPen(Qt::NoPen);
+            p.setBrush(colour_);
+            const qreal radius = square_ ? 2 : width() / 2.0;
+            p.drawRoundedRect(QRectF(rect()), radius, radius);
+        }
+
+    private:
+        QColor colour_;
+        bool square_;
+    };
 
     /** @brief A glyph on its own, the size of an icon. */
     class Glyph : public QWidget {
@@ -539,11 +587,7 @@ QWidget* ChannelPermissionsPane::buildPrivateBox(QWidget* parent) {
         r->setSpacing(10);
 
         // The dot as on the left: round for a role, square for a member.
-        auto* dot = new QLabel(row);
-        dot->setFixedSize(10, 10);
-        const QColor c = s.colour.isValid() ? s.colour : colour("text-disabled");
-        dot->setStyleSheet(QStringLiteral("background: %1; border-radius: %2px;").arg(c.name(), s.who.member ? QStringLiteral("2") : QStringLiteral("5")));
-        r->addWidget(dot);
+        r->addWidget(new Dot(s.colour.isValid() ? s.colour : colour("text-disabled"), s.who.member, row));
 
         auto* name = synapsys::ui::plainLabel(new QLabel(s.name, row));
         name->setObjectName(QStringLiteral("permissionName"));

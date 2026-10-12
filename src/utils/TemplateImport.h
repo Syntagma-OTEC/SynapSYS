@@ -41,6 +41,9 @@
 #include "src/model/Role.h"
 #include "src/model/Template.h"
 
+#include <QJsonArray>
+#include <QJsonObject>
+#include <functional>
 #include <QByteArray>
 #include <QString>
 #include <QStringList>
@@ -99,7 +102,7 @@ namespace synapsys::templates {
         bool mentionable = false;
         quint64 sourceBits = 0; ///< Its permissions in the template.
         quint64 nativeBits = 0; ///< In a SynapSYS template: its permissions, as they are here.
-        QString nativeRef;      ///< In a SynapSYS template: the reference its overwrites name it by.
+        QString nativeRef;      ///< In a SynapSYS template: the reference its overwrites and its reflexes name it by.
         bool renamed = false;   ///< Its name was taken here, so it got a number.
         bool include = true;
         bool divider = false;   ///< In a SynapSYS template: a divider.
@@ -124,6 +127,7 @@ namespace synapsys::templates {
         bool nativeSynced = true;         ///< In a SynapSYS template: a channel that follows its category, listing none.
         QString guidelines;               ///< A forum's topic.
         QStringList tags;                 ///< A forum's tags, as named here.
+        QString nativeRef;                ///< In a SynapSYS template: a channel's reference, as its reflexes name it.
 
         /** @return Whether this is a category. */
         bool isCategory() const { return kind == SourceKind::Category; }
@@ -142,6 +146,8 @@ namespace synapsys::templates {
         bool pinKnown = false;            ///< Whether the template has pinning apart from managing messages.
         bool native = false;              ///< A SynapSYS template, whose permissions need no translating.
         std::optional<quint64> nativeEveryone; ///< In a SynapSYS template: @everyone's permissions, if it says.
+        QVector<QJsonObject> reflexes;    ///< In a SynapSYS template: its reflexes, naming roles and channels by reference.
+        QJsonArray values;                ///< And the saved values they use.
 
         /** @return How many channels (not categories) are included. */
         int includedChannels() const;
@@ -239,7 +245,23 @@ namespace synapsys::templates {
         QString name;                         ///< The server's name, as the template's.
         QVector<model::RoleDef> roles;        ///< Every role, the built-in two among them.
         QVector<Category> categories;         ///< Top to bottom.
+        QVector<QJsonObject> reflexes;        ///< Reflexes' definitions, with the server's ids.
+        QJsonArray values;                    ///< Saved values' definitions: {key, kind, scope, min?, max?, start?}.
     };
+
+    /**
+     * @brief A reflex's definition with every role and channel it names put through @p role and @p channel.
+     *
+     * Ids become a template's references on export, and references the new ids on import. One a function
+     * gives nothing for is left out of a list, or left empty where it stands alone, for the editor to ask.
+     * @return nullopt when a list that named something would name nothing: empty means everyone or everywhere.
+     */
+    std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
+                                           const std::function<QString(const QString&)>& channel);
+
+    /** @brief Reflexes a template can carry at most, and saved values. */
+    inline constexpr int kMaxTemplateReflexes = 50;
+    inline constexpr int kMaxTemplateValues = 20;
 
     /**
      * @brief Saves a server as a SynapSYS template.

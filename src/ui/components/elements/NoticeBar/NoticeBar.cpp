@@ -51,7 +51,9 @@ NoticeBar::NoticeBar(QWidget* parent) : QFrame(parent) {
     hide();
 }
 
-void NoticeBar::showNotice(const QString& title, const QString& body, const QString& action, const QString& later) {
+void NoticeBar::showNotice(const QString& title, const QString& body, const QString& action, const QString& later,
+                           const QString& key) {
+    key_ = key;
     title_->setText(title);
     body_->setText(body);
     action_->setText(action);

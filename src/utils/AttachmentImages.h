@@ -103,9 +103,9 @@ namespace synapsys::utils {
         QByteArray fileFor(const Attachment& a);
 
         /**
-         * @brief Whether an image has more than one frame, once that is known.
+         * @brief Whether an image plays in the list, once that is known.
          * @param a The image.
-         * @return true for a known animation.
+         * @return true for a known animation small enough to play there.
          */
         bool isAnimated(const Attachment& a) const { return !foreignKey(a) && animated_.value(a.id, false); }
 
@@ -229,7 +229,7 @@ namespace synapsys::utils {
         QCache<QString, QPixmap> pixmaps_;            ///< Scaled pictures by id and size, cost in KiB.
         QHash<QString, QByteArray> verifiedKey_;      ///< The key each id's file opened with.
         QMultiHash<QString, Attachment> waiting_;     ///< Descriptors waiting on the server, by id.
-        QHash<QString, bool> animated_;               ///< Whether each loaded file animates.
+        QHash<QString, bool> animated_;               ///< Whether each loaded file animates in the list.
         QHash<QString, bool> failed_;                 ///< Failed slots; true when it will not come right.
         QSet<QString> loading_;                       ///< Slots being read, opened or fetched.
         QSet<QString> decoding_;                      ///< Picture keys being scaled.

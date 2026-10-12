@@ -6,6 +6,7 @@
 #include "src/controllers/ThreadController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/ChannelType.h"
+#include "src/model/ThreadFromServer.h"
 #include "src/model/Post.h"
 #include "src/model/Role.h"
 #include "src/model/Thread.h"
@@ -499,7 +500,7 @@ void ForumController::openPost(const QString& postId) {
 
 void ForumController::showPost(const QJsonObject& answer) {
     const Message post = Message::fromJsonObject(answer["post"].toObject());
-    const auto thread = synapsys::model::Thread::fromJson(answer["thread"].toObject());
+    const auto thread = synapsys::model::threadFromServer(answer["thread"].toObject());
     if (post.kind() != forum::kForum || thread.id == 0 || !forumOpen() || post.channelId() != channel_) return;
 
     participants_.clear();

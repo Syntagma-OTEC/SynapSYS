@@ -12,10 +12,14 @@
 #include "src/utils/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/PictureMovie.h"
+#include "src/ui/ModerationGlyphs.h"
 
 #include <QApplication>
 #include <QClipboard>
 #include <QContextMenuEvent>
+#include <QDateTime>
+#include <QFrame>
+#include <QTimer>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
@@ -207,6 +211,30 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     names->addLayout(nameRow_);
     names->addLayout(handleRow_);
     v->addLayout(names);
+
+    // A time-out in force, under the names, for everyone to see.
+    timeout_ = new QFrame(this);
+    timeout_->setObjectName("memberCardTimeout");
+    auto* timeoutRow = new QHBoxLayout(timeout_);
+    timeoutRow->setContentsMargins(10, 6, 6, 6);
+    timeoutRow->setSpacing(8);
+    timeoutIcon_ = new QLabel(timeout_);
+    timeoutText_ = new QLabel(timeout_);
+    timeoutText_->setObjectName("memberCardTimeoutText");
+    timeoutText_->setTextFormat(Qt::PlainText);
+    endTimeout_ = new QPushButton(tr("button.endTimeout"), timeout_);
+    endTimeout_->setObjectName("memberCardTimeoutEnd");
+    endTimeout_->setCursor(Qt::PointingHandCursor);
+    timeoutRow->addWidget(timeoutIcon_);
+    timeoutRow->addWidget(timeoutText_, 1);
+    timeoutRow->addWidget(endTimeout_);
+    timeout_->hide();
+    v->addWidget(timeout_);
+
+    connect(endTimeout_, &QPushButton::clicked, this, [this] { emit endTimeoutRequested(info_.userId); });
+    timeoutTick_ = new QTimer(this);
+    timeoutTick_->setInterval(30 * 1000);
+    connect(timeoutTick_, &QTimer::timeout, this, &MemberCardView::refreshTimeout);
 
     bio_ = new QLabel(this);
     bio_->setObjectName("memberCardBio");
@@ -455,12 +483,14 @@ void MemberCardView::showEvent(QShowEvent* event) {
     QFrame::showEvent(event);
     if (bannerMovie_) bannerMovie_->start();
     if (avatarMovie_) avatarMovie_->start();
+    refreshTimeout();
 }
 
 void MemberCardView::hideEvent(QHideEvent* event) {
     QFrame::hideEvent(event);
     if (bannerMovie_) bannerMovie_->stop();
     if (avatarMovie_) avatarMovie_->stop();
+    timeoutTick_->stop();
 
     // Closed open, it opens again folded.
     if (expanded_) {
@@ -485,9 +515,43 @@ void MemberCardView::setInfo(const Info& info) {
     since_->setVisible(info_.createdAt.isValid());
 
     updateButtons();
+    refreshTimeout();
     refreshOwnPresence();
     refreshImages();
     adjustSize();
+}
+
+void MemberCardView::setTimedOutUntil(qint64 untilMs) {
+    if (untilMs == info_.timedOutUntil) return;
+    info_.timedOutUntil = untilMs;
+    refreshTimeout();
+    fitToContents();
+}
+
+void MemberCardView::refreshTimeout() {
+    using namespace synapsys::model;
+    const qint64 left = info_.timedOutUntil - QDateTime::currentMSecsSinceEpoch();
+    const bool timedOut = info_.userId != 0 && !info_.banned && left > 0;
+    timeout_->setVisible(timedOut);
+    if (!timedOut) {
+        timeoutTick_->stop();
+        return;
+    }
+
+    const qint64 minutes = std::max<qint64>(1, (left + 59999) / 60000);
+    const QString length = minutes < 60 ? tr("label.leftMinutes").arg(minutes)
+                         : minutes < 48 * 60 ? tr("label.leftHours").arg((minutes + 59) / 60)
+                         : tr("label.leftDays").arg((minutes + 1439) / 1440);
+    timeoutText_->setText(tr("label.cardTimedOut").arg(length));
+
+    const QColor amber = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-idle"));
+    timeoutIcon_->setPixmap(synapsys::ui::clockGlyph(15, amber, devicePixelRatioF()));
+
+    // Ended early by whoever may time them out, as the server checks it.
+    const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
+    endTimeout_->setVisible(actionsEnabled_ && !self && session_->can(TimeoutMembers) && session_->outranks(info_.roles));
+
+    if (!timeoutTick_->isActive() && isVisible()) timeoutTick_->start();
 }
 
 void MemberCardView::refreshOwnPresence() {
@@ -611,17 +675,17 @@ bool MemberCardView::mayCopyId() const {
 }
 
 void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
-    if (!mayCopyId()) {
-        QFrame::contextMenuEvent(event);
-        return;
-    }
-
     // Read now: the menu runs its own loop, and the card may be refilled before it closes.
     const QString userId = QString::number(info_.userId);
 
     QMenu menu(this);
-    const QAction* copy = menu.addAction(tr("action.copyUserId"));
-    if (menu.exec(event->globalPos()) == copy) QApplication::clipboard()->setText(userId);
+    const QAction* copy = mayCopyId() ? menu.addAction(tr("action.copyUserId")) : nullptr;
+    if (extendMenu_ && actionsEnabled_ && info_.userId != 0) extendMenu_(menu, info_.userId);
+    if (menu.isEmpty()) {
+        QFrame::contextMenuEvent(event);
+        return;
+    }
+    if (const QAction* picked = menu.exec(event->globalPos()); picked && picked == copy) QApplication::clipboard()->setText(userId);
 }
 
 void MemberCardView::paintEvent(QPaintEvent* event) {

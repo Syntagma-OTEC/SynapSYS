@@ -31,6 +31,7 @@ namespace synapsys::network { class SocketManager; }
 namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
+    class ReflexController;
 
     class MessageController;
 
@@ -66,6 +67,9 @@ namespace synapsys::controller {
          */
         void exportTemplate(const synapsys::templates::ServerShape& shape, const QString& path);
 
+        /** @brief Where reflexes are read on export and saved on import; none for a template without them. */
+        void setReflexController(ReflexController* reflexes);
+
     signals:
         /** @brief Whether Replace is on offer. */
         void stateReceived(bool replaceAllowed);
@@ -93,6 +97,9 @@ namespace synapsys::controller {
 
         /** @brief The template could not be written. */
         void exportFailed(const QString& message);
+
+        /** @brief The template's reflexes were saved, switched off, or refused. */
+        void reflexesImported(int saved, int failed);
 
     private:
         /** @brief A forum still to have its guidelines and tags set. */
@@ -124,6 +131,15 @@ namespace synapsys::controller {
         /** @brief Writes the export with what has arrived. */
         void finishExport();
 
+        /** @brief Writes the file: forums' settings and reflexes in, or as many as came in time. */
+        void writeExport();
+
+        /** @brief After an import: the saved values first, then each reflex, switched off. */
+        /** @return Whether there were reflexes to save: finishReflexes() ends it then. */
+    bool importReflexes();
+        void saveNextReflex();
+        void finishReflexes();
+
         MessageController* messageController_;
         synapsys::network::SocketManager* socketManager_;
         synapsys::session::ClientSession* session_;
@@ -142,6 +158,18 @@ namespace synapsys::controller {
         synapsys::templates::ServerShape exportShape_;
         QString exportPath_;
         QStringList exportForums_;
+
+        QPointer<ReflexController> reflexes_;
+        enum class ExportPhase { Forums, Reflexes } exportPhase_ = ExportPhase::Forums;
+        QStringList exportReflexIds_;                 ///< Asked for, not yet in.
+        bool exportListAsked_ = false;
+
+        QJsonObject importedRoles_, importedChannels_;   ///< The server's answer: reference → new id.
+        QVector<QJsonObject> pendingReflexes_;
+        int valuesWaiting_ = 0;
+        int reflexesSaved_ = 0, reflexesFailed_ = 0;
+        bool reflexWaiting_ = false;
+        QTimer* reflexWait_ = nullptr;
     };
 
 }

@@ -12,11 +12,13 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
+#include "src/ui/pages/ServerSettingsPage.h"
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
@@ -31,6 +33,7 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QSettings>
 #include "src/network/SecureProtocol.h"
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -143,6 +146,11 @@ void AppController::connectSignals() {
                         text("button.changePassword"), text("button.later"));
     });
     connect(uiController->chatPage()->noticeBar(), &NoticeBar::acted, this, [this] {
+        // A reflex that paused itself: its list, which says why.
+        if (uiController->chatPage()->noticeBar()->key() == QLatin1String("reflex")) {
+            uiController->openServerSettingsAt(ServerSettingsPage::Section::Reflexes);
+            return;
+        }
         onChangeProfileTriggered();
         if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
             page->showSecurity();
@@ -242,6 +250,16 @@ void AppController::connectSignals() {
             socketManager, &SocketManager::sendRoleManage);
     connect(uiController, &UiController::requestInviteCreate,
             socketManager, &SocketManager::sendInviteCreate);
+    connect(uiController, &UiController::requestTimeout,
+            socketManager, &SocketManager::sendTimeout);
+    connect(uiController, &UiController::requestInvitePause, socketManager, [this](int minutes) {
+        socketManager->sendInvitePause(QJsonObject{ {"action", QStringLiteral("pause")}, {"minutes", minutes} });
+    });
+    connect(uiController, &UiController::requestInviteResume, socketManager, [this] {
+        socketManager->sendInvitePause(QJsonObject{ {"action", QStringLiteral("resume")} });
+    });
+    connect(uiController, &UiController::requestInvitePauseState,
+            socketManager, &SocketManager::sendInvitePauseGet);
     connect(uiController, &UiController::requestAuditLog,
             socketManager, &SocketManager::sendAuditLogRequest);
 
@@ -308,6 +326,15 @@ void AppController::connectSignals() {
         prompts_->warn(text("messageBox.rememberedLoginRejected.title"), text("messageBox.rememberedLoginRejected.body"));
     }, Qt::QueuedConnection);
 
+    // The vault took too long to open while the server's frames waited:
+    // signed out cleanly, and said why, rather than left half logged in.
+    connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
+        if (why != QLatin1String("VAULT_TIMEOUT")) return;
+
+        signOut();
+        prompts_->warn(text("messageBox.vaultTimeout.title"), text("messageBox.vaultTimeout.body"));
+    }, Qt::QueuedConnection);
+
     // Not only in the log: what this device had for the account is set
     // aside, and everyone it wrote to will see a new safety number.
     connect(dmIdentityController_, &DmIdentityController::identityReplaced, this, [this](int) {
@@ -337,9 +364,11 @@ void AppController::connectSignals() {
     connect(ui->dmConversationsView, &DmConversationsView::historyModeRequested,
             dmMessageController_, &DmMessageController::requestHistoryMode);
 
-    // Saved, then said: the other person hears of it from the conversation itself.
-    connect(dmConversationController_, &DmConversationController::conversationExported,
-            dmMessageController_, &DmMessageController::sendExportNotice);
+    // Saved, then said: the other person hears of it from the conversation
+    // itself, and a file they cannot be told of is removed again.
+    dmConversationController_->setExportNoticeSender([this](const QString& peer) {
+        return dmMessageController_->sendExportNotice(peer);
+    });
 
     connect(dmIdentityController_, &DmIdentityController::identityReady,
             dmSessionController_, &DmSessionController::restoreConversations);
@@ -467,6 +496,21 @@ void AppController::connectSignals() {
     templateImportController_ = new TemplateImportController(messageController, socketManager, session_, this);
     uiController->setTemplateImporter(templateImportController_);
 
+    // The reflexes: their section's requests, and word when one pauses itself, wherever the user is.
+    reflexController_ = new ReflexController(messageController, socketManager, session_, this);
+    uiController->setReflexController(reflexController_);
+    templateImportController_->setReflexController(reflexController_);
+    connect(reflexController_, &ReflexController::pausedItself, this,
+            [this](const QString&, const QString& name, const QString&, const QJsonObject&) {
+        uiController->chatPage()->noticeBar()->showNotice(
+            text("label.reflexPausedTitle").arg(name.isEmpty() ? text("label.aReflex") : name),
+            text("label.reflexPausedBody"), text("button.openReflexes"), text("button.later"), QStringLiteral("reflex"));
+    });
+    reflexChatController_ = new ReflexChatController(uiController, messageController, reflexController_, session_, prompts_, this);
+    reflexChatController_->addList(threadController_->model(),
+                                   static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate()));
+    connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
+
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
 
     // Reactions in the thread go the same way as in its channel.
@@ -516,7 +560,9 @@ void AppController::disconnectFromServer() {
     synapsys::utils::ExpressionCatalog::instance().clear();
 
     dmIdentityController_->clearLocalPrekeys();
+    dmIdentityController_->resetPending();
     dmSessionController_->clearPendingRequests();
+    authController_->forgetPendingLogin();
 
     // Before the rows go: the counts are saved from them.
     dmConversationController_->resetUnreadState();
@@ -533,6 +579,9 @@ void AppController::disconnectFromServer() {
     synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
     uiController->getMessageModel()->clear();
+
+    // Written out and dropped from memory before the key that seals them goes.
+    network::DmHistoryStore::closeAll();
 
     // Drops user, channel, DM peer, ephemeral caches/dividers, pending DM
     // modes, and scrubs the DM identity + storage password.
@@ -613,6 +662,15 @@ void AppController::onAccountDeleted() {
 
     // Gone, so its name may be somebody's new account.
     synapsys::network::KnownAccounts::forgetAccount(serverTag, accountId);
+
+    // And what the settings file kept for it on this server: the channel it
+    // had open and its event reminders.
+    if (!serverTag.isEmpty() && account.userId() != 0) {
+        const QString who = serverTag + QLatin1Char('/') + QString::number(account.userId());
+        QSettings settings;
+        settings.remove(QStringLiteral("chat/lastChannel/") + who);
+        settings.remove(QStringLiteral("calendar/reminders/") + who);
+    }
 
     authController_->forgetRememberedLoginFor(serverId, account.username());
 

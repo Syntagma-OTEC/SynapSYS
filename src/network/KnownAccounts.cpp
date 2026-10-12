@@ -48,11 +48,40 @@ KnownAccounts::Verdict KnownAccounts::check(const QString& serverTag, const QStr
     const QString byId   = server.value("ids").toObject().value(userId).toString();
     const QString byName = server.value("names").toObject().value(nameKey(username)).toString();
 
-    // Account ids are hex, and the server may send either case.
+    // Kept in lower case, as they always were.
     const QString id = accountId.toLower();
     if ((!byId.isEmpty() && byId != id) || (!byName.isEmpty() && byName != id)) return Verdict::Changed;
 
-    return byId.isEmpty() && byName.isEmpty() ? Verdict::New : Verdict::Same;
+    // Nor may the id be another user's: that user's vault would be set aside.
+    if (byId.isEmpty() && byName.isEmpty()) {
+        if (heldByAnother(serverTag, userId, username, accountId)) return Verdict::Changed;
+        return Verdict::New;
+    }
+
+    return Verdict::Same;
+}
+
+bool KnownAccounts::sameName(const QString& a, const QString& b) {
+    return nameKey(a) == nameKey(b);
+}
+
+bool KnownAccounts::heldByAnother(const QString& serverTag, const QString& userId,
+                                  const QString& username, const QString& accountId)
+{
+    if (!isServerTag(serverTag)) return false;
+
+    const QJsonObject server = load().value(serverTag).toObject();
+    const QString id = accountId.toLower();
+
+    const QJsonObject ids = server.value("ids").toObject();
+    for (auto it = ids.constBegin(); it != ids.constEnd(); ++it)
+        if (it.value().toString() == id && it.key() != userId) return true;
+
+    const QJsonObject names = server.value("names").toObject();
+    for (auto it = names.constBegin(); it != names.constEnd(); ++it)
+        if (it.value().toString() == id && it.key() != nameKey(username)) return true;
+
+    return false;
 }
 
 void KnownAccounts::remember(const QString& serverTag, const QString& userId,

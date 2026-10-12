@@ -81,7 +81,9 @@ void ServerManager::load() {
         // Cleaned again on the way in: the file is only as trustworthy as the disk.
         s.name = synapsys::text::serverName(o["name"].toString());
         s.host = o["host"].toString();
-        s.port = static_cast<quint16>(o["port"].toInt());
+        // Out of range is automatic, not wrapped round to some other port.
+        const int port = o["port"].toInt();
+        s.port = port > 0 && port <= 65535 ? static_cast<quint16>(port) : 0;
         s.iconBase64 = o["icon"].toString();
         servers_.push_back(s);
     }

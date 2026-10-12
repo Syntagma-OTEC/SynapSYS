@@ -157,10 +157,11 @@ public slots:
     void toggleTask(const QModelIndex& index, int taskIndex);
 
     /**
-     * @brief Confirms with the user, then deletes a message.
+     * @brief Deletes a message, asking the user first unless told not to.
      * @param index The message to delete.
+     * @param confirm Whether to ask first.
      */
-    void confirmAndDeleteMessage(const QModelIndex& index);
+    void deleteMessage(const QModelIndex& index, bool confirm);
 
 private:
     /** @brief See Target. */
@@ -315,6 +316,30 @@ private:
      * @return The roles.
      */
     QVector<QPair<QString, quint64>> mentionableRoles() const;
+
+    /**
+     * @brief The roster as the @ autocomplete and mention encoding read it.
+     *
+     * Built from the users model when first asked for after a change, then
+     * read by every keystroke without walking the roster again.
+     */
+    struct MentionIndex {
+        QStringList names;                 ///< Every username, in no particular order.
+        QHash<QString, QString> labels;    ///< Display name by username, for those with one.
+        QHash<QString, quint64> idByName;  ///< User id by lowercased username.
+    };
+
+    /**
+     * @brief The index, rebuilt first if the roster changed since.
+     * @return The index.
+     */
+    const MentionIndex& mentionIndex() const;
+
+    /** @brief See mentionIndex(). */
+    mutable MentionIndex mentionIndex_;
+
+    /** @brief Whether mentionIndex_ has to be rebuilt before it is read. */
+    mutable bool mentionIndexStale_ = true;
 
     /**
      * @brief Turns what was typed into what is sent: mentions encoded, reply header added.

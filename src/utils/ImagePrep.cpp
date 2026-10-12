@@ -48,6 +48,27 @@ namespace {
             && qint64(s.width()) * s.height() <= kMaxPixels;
     }
 
+    /**
+     * @brief Most scans a JPEG may have.
+     *
+     * A progressive JPEG is decoded once per scan, each over the whole image:
+     * thousands of tiny scans hold a decoder thread for minutes. Real ones
+     * have a dozen or so.
+     */
+    constexpr qsizetype kMaxJpegScans = 100;
+
+    /**
+     * @brief Whether a JPEG's scans are within kMaxJpegScans; anything else passes.
+     *
+     * Counted as start-of-scan markers: inside coded data a 0xFF is always
+     * followed by 0x00 or a restart, so each one found is a marker (or one
+     * of an embedded thumbnail's, which only counts against it).
+     */
+    bool scansWithinLimits(const QByteArray& bytes, const QString& type) {
+        if (type != QLatin1String("jpeg")) return true;
+        return bytes.count(QByteArrayView("\xFF\xDA", 2)) <= kMaxJpegScans;
+    }
+
     /** @brief A reader pinned to one decoder, never guessing from the bytes. */
     template <typename F>
     auto withReader(const QByteArray& bytes, const QString& type, F&& use) {
@@ -325,7 +346,7 @@ Prepared prepare(const QByteArray& source) {
         return out;
     }
 
-    if (!withinLimits(out.size) || !withinLimits(canvas)) {
+    if (!withinLimits(out.size) || !withinLimits(canvas) || !scansWithinLimits(source, out.type)) {
         out.error = Error::TooManyPixels;
         return out;
     }
@@ -391,7 +412,7 @@ Prepared prepare(const QByteArray& source) {
 }
 
 QImage decode(const QByteArray& bytes, const QString& type, const QSize& bound) {
-    if (type.isEmpty() || sniff(bytes) != type) return {};
+    if (type.isEmpty() || sniff(bytes) != type || !scansWithinLimits(bytes, type)) return {};
     return withReader(bytes, type, [&](QImageReader& r) -> QImage {
         const QSize size = r.size();
         const QSize canvas = decodedSize(bytes, type, size);

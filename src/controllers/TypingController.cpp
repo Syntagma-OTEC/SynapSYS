@@ -99,7 +99,7 @@ void TypingController::onInputTextChanged() {
 }
 
 void TypingController::onTypingStatusChanged(const QString& channelId, const QString& username, const QString& shownName, bool isTyping) {
-    if (channelId.toULongLong() != session_->currentChannelId()) return; // only care about the active channel
+    if (!session_->isOpenChannel(channelId)) return; // only the open channel's, never a conversation's
     if (username == session_->user().username()) return; // ignore self, defensive
 
     if (isTyping) {

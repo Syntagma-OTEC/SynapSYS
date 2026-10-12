@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <QSet>
+
 #include <QWidget>
 
 #include <functional>
@@ -53,7 +55,18 @@ public:
          */
         void requestUserAction(const QString& action, const QString& userId, const QString& roleId);
 
+        /**
+         * @brief The user chose to time a member out.
+         * @param userId Who.
+         * @param seconds For how long.
+         * @param reason Why, for the audit log; empty for none.
+         */
+        void requestTimeout(const QString& userId, int seconds, const QString& reason);
+
 private:
+    /** @return How long is left, as the status line says it: minutes, hours or days, rounded up. */
+    static QString leftText(qint64 ms);
+
     /** @brief The accounts being listed. */
     AdminUserModel* model_;
 
@@ -71,6 +84,12 @@ private:
 
     /** @brief True while the selection is being put back after a roster update. */
     bool restoringSelection_ = false;
+
+    /** @brief What the role chips were last built from; the same again builds nothing. */
+    QString rolesShown_;
+
+    /** @brief The style the role pill was last given; the same again is not set again. */
+    QString rolePillStyle_;
 
     QLineEdit*      search_       = nullptr;
     QButtonGroup*   chips_        = nullptr;
@@ -102,6 +121,7 @@ private:
     QWidget*     dangerSection_ = nullptr;
 
     QPushButton *btnKick_ = nullptr, *btnBan_ = nullptr, *btnUnban_ = nullptr, *btnDelete_ = nullptr;
+    QPushButton *btnTimeout_ = nullptr, *btnEndTimeout_ = nullptr;
 
     /** @brief Rebuilds the member's role chips and the "+" after them. */
     void refreshRoles(const AdminUserEntry& e);
@@ -135,6 +155,15 @@ private:
 
     /** @brief Selects selectedUserId_ again after the list changed under it. */
     void restoreSelection();
+
+    /** @brief Draws the selected member's picture again, and nothing else. */
+    void refreshAvatar();
+
+    /**
+     * @brief Draws again the rows in view showing these pictures.
+     * @param keys Avatar keys: the usernames the list's pictures are cached by.
+     */
+    void updateRowsShowing(const QSet<QString>& keys);
 
     /**
      * @brief The selected member's row in the source model.

@@ -1,8 +1,10 @@
 #include "ChatPage.h"
+#include "src/ui/components/elements/CommandForm/CommandForm.h"
 #include "ui_chatPage.h"
 
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
+#include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include "src/ui/components/elements/ChannelViews/ChannelPlaceholder.h"
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
@@ -53,6 +55,12 @@ void ChatPage::buildMiddle() {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
     }
+    composerNotice_ = new synapsys::ui::ComposerNotice(messagesPage_);
+    composerNotice_->hide();
+    messages->addWidget(composerNotice_);
+    commandForm_ = new CommandForm(messagesPage_);
+    commandForm_->hide();
+    messages->addWidget(commandForm_);
 
     placeholder_ = new ChannelPlaceholder(this);
     rulesView_ = new RulesView(this);
@@ -84,9 +92,33 @@ void ChatPage::buildMiddle() {
 }
 
 void ChatPage::showMessages() {
-    // A conversation, or nothing open: the composer is there again.
-    ui_->inputMessage->show();
+    // A conversation, or nothing open: the composer is there again, or its notice.
+    composerWanted_ = true;
+    refreshComposer();
     middlePages_->setCurrentWidget(messagesPage_);
+}
+
+void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text) {
+    composerNotice_->setNotice(tone, text);
+    noticeWanted_ = true;
+    refreshComposer();
+}
+
+void ChatPage::clearComposerNotice() {
+    noticeWanted_ = false;
+    refreshComposer();
+}
+
+void ChatPage::setCommandFormShown(bool shown) {
+    formWanted_ = shown;
+    refreshComposer();
+}
+
+void ChatPage::refreshComposer() {
+    // A notice closes the composer and any command with it.
+    ui_->inputMessage->setVisible(composerWanted_ && !noticeWanted_ && !formWanted_);
+    commandForm_->setVisible(composerWanted_ && !noticeWanted_ && formWanted_);
+    composerNotice_->setVisible(composerWanted_ && noticeWanted_);
 }
 
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {
@@ -109,7 +141,8 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     if (synapsys::model::holdsMessages(type)) {
         showMessages();
         if (type == ChannelType::Announcements) {
-            ui_->inputMessage->hide();
+            composerWanted_ = false;
+            refreshComposer();
             ui_->lblTypingIndicator->hide();
         }
         return;

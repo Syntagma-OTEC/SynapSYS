@@ -117,7 +117,7 @@ private:
     /** @brief Host of the server being probed. */
     QString pendingAddHost_;
 
-    /** @brief Port of the server being probed. */
+    /** @brief Port of the server being probed, 0 for automatic. */
     quint16 pendingAddPort_ = 0;
 
     /** @brief The selection to restore after the list is repopulated. */

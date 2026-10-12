@@ -36,8 +36,8 @@ namespace {
     constexpr quint64 kCrew = 11;   ///< Below it.
     constexpr quint64 kTop = 12;    ///< Above it.
     constexpr quint64 kMe = 5;
-    constexpr quint64 kMisato = 7;  ///< Holds Crew: below the user.
-    constexpr quint64 kAsuka = 8;   ///< Holds Top: above the user.
+    constexpr quint64 kMira = 7;  ///< Holds Crew: below the user.
+    constexpr quint64 kAda = 8;   ///< Holds Top: above the user.
 
     /** @brief Where the section marks a private item for its lock. */
     constexpr int kPrivateRole = Qt::UserRole + 40;
@@ -213,7 +213,7 @@ private slots:
         });
         serverSets();
 
-        // The roster: misato below the user, asuka above, the owner, and the user.
+        // The roster: mira below the user, ada above, the owner, and the user.
         members_ = new AdminUserModel;
         members_->setRoles(session_->roles());
         const auto user = [](quint64 id, const QString& name, quint64 held) {
@@ -221,7 +221,7 @@ private slots:
                                 { "roles", QJsonArray{ QString::number(held) } } };
         };
         members_->updateFromJson(QJsonObject{ { "activeUsers", QJsonArray{
-            user(kMisato, "misato", kCrew), user(kAsuka, "asuka", kTop), user(9, "boss", kOwnerRoleId), user(kMe, "me", kMod) } } });
+            user(kMira, "mira", kCrew), user(kAda, "ada", kTop), user(9, "boss", kOwnerRoleId), user(kMe, "me", kMod) } } });
 
         section_ = new ChannelsSection(source_, session_, members_);
         section_->resize(1100, 900);
@@ -305,12 +305,12 @@ private slots:
         plus->click();
 
         // Crew is listed already; Mod is the user's own, Top above it; no divider, owner or @everyone.
-        // Of the members, only misato is below the user.
+        // Of the members, only mira is below the user.
         QTRY_COMPARE(offered().size(), 1);
-        QVERIFY(offered().first().contains("misato"));
+        QVERIFY(offered().first().contains("mira"));
 
         // Listed with nothing set, then allowed to see the category.
-        QVERIFY(tickAndAdd({ "misato" }));
+        QVERIFY(tickAndAdd({ "mira" }));
         QVERIFY(flip(ViewChannel, 2));
 
         const QJsonArray ops = save();
@@ -318,7 +318,7 @@ private slots:
         const QJsonObject op = ops.at(0).toObject();
         QCOMPARE(op.value("kind").toString(), QString("category"));
         QCOMPARE(op.value("id").toString(), QString("200"));
-        QCOMPARE(op.value("userId").toString(), QString::number(kMisato));
+        QCOMPARE(op.value("userId").toString(), QString::number(kMira));
         QVERIFY(!op.contains("roleId"));
         QCOMPARE(op.value("allow").toString(), QString::number(quint64(ViewChannel)));
     }

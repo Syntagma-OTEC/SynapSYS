@@ -277,9 +277,15 @@ QString safeFileName(const QString& name, int max) {
 
     out = visible;
     out.remove(QRegularExpression(QStringLiteral("[<>:\"|?*]")));
-    while (out.startsWith(QLatin1Char('.')) || out.startsWith(QLatin1Char('-')) || out.startsWith(QLatin1Char('~')))
-        out.remove(0, 1);
-    out = out.trimmed();
+
+    // Trimmed and stripped in turn until neither changes it: " .bashrc"
+    // trimmed after the dots were taken would be ".bashrc" again.
+    for (QString before; before != out;) {
+        before = out;
+        out = out.trimmed();
+        while (out.startsWith(QLatin1Char('.')) || out.startsWith(QLatin1Char('-')) || out.startsWith(QLatin1Char('~')))
+            out.remove(0, 1);
+    }
 
     // Windows drops trailing dots and spaces, which would leave "con" or ".exe" behind.
     while (out.endsWith(QLatin1Char('.')) || out.endsWith(QLatin1Char(' '))) out.chop(1);

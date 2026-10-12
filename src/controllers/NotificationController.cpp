@@ -172,22 +172,30 @@ void NotificationController::onDirectMessageArrived(const QString& fromUserId, c
                       QCoreApplication::translate("NotificationController", "label.notificationDirectMessage"));
 }
 
+// A title is channel content, which the desktop may keep: shown only where
+// excerpts are, a word for what it is otherwise.
+
 void NotificationController::onItemAssigned(const QString& channelId, const QString& itemTitle) {
     if (!Prefs::enabled() || held()) return;
     notifier_->notify(kChannelKey + channelId, QCoreApplication::translate("NotificationController", "label.notificationAssigned"),
-                      itemTitle);
+                      Prefs::showText() ? itemTitle
+                                        : QCoreApplication::translate("NotificationController", "label.notificationAssignedBody"));
 }
 
 void NotificationController::onEventStarting(const QString& channelId, const QString& title, const QString& when) {
     if (!Prefs::enabled() || held()) return;
-    notifier_->notify(kChannelKey + channelId, QCoreApplication::translate("NotificationController", "label.notificationEventStarting").arg(title),
+    notifier_->notify(kChannelKey + channelId,
+                      Prefs::showText() ? QCoreApplication::translate("NotificationController", "label.notificationEventStarting").arg(title)
+                                        : QCoreApplication::translate("NotificationController", "label.notificationEventStartingHidden"),
                       when);
 }
 
 void NotificationController::onPollReminder(const QString& channelId, const QString& title, const QString& askedBy) {
     if (!Prefs::enabled() || held()) return;
     notifier_->notify(kChannelKey + channelId,
-                      QCoreApplication::translate("NotificationController", "label.notificationPollReminder").arg(askedBy), title);
+                      QCoreApplication::translate("NotificationController", "label.notificationPollReminder").arg(askedBy),
+                      Prefs::showText() ? title
+                                        : QCoreApplication::translate("NotificationController", "label.notificationPollReminderBody"));
 }
 
 void NotificationController::onActivated(const QString& key) {

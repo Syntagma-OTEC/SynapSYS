@@ -100,25 +100,29 @@ void ForcePasswordPage::submit() {
         return;
     }
 
-    // Credentials for the server; storage secrets for the vault.
-    const QString currentHash = socketManager_.credentialFor(current);
-    const QString newHash     = socketManager_.credentialFor(next);
-    if (currentHash.isEmpty() || newHash.isEmpty()) {
-        status_->setText(tr("errorMsg.credentialUnavailable"));
-        return;
-    }
-
-    const QString oldSecret   = QString::fromStdString(storageSecretFor(current.toStdString()));
-    const QString newSecret   = QString::fromStdString(storageSecretFor(next.toStdString()));
+    // Storage secrets for the vault, now; credentials for the server on a
+    // worker (Argon2id), the page waiting meanwhile.
+    const QString oldSecret = storageSecretFor(current);
+    const QString newSecret = storageSecretFor(next);
 
     pending_ = true;
-    pendingNewHash_ = newHash;
     submit_->setEnabled(false);
     disconnect_->setEnabled(false);
     status_->setText(tr("label.submitting"));
 
-    emit passwordChangeSubmitted(oldSecret, newSecret);
-    socketManager_.sendUpdateProfile(userId_, QString(), currentHash, newHash, QString(), QString());
+    socketManager_.credentialsFor({ current, next }, this, [this, oldSecret, newSecret](const QStringList& hashes) {
+        if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty()) {
+            pending_ = false;
+            submit_->setEnabled(true);
+            disconnect_->setEnabled(true);
+            status_->setText(tr("errorMsg.credentialUnavailable"));
+            return;
+        }
+
+        pendingNewHash_ = hashes.at(1);
+        emit passwordChangeSubmitted(oldSecret, newSecret);
+        socketManager_.sendUpdateProfile(userId_, QString(), hashes.at(0), hashes.at(1), QString(), QString());
+    });
 }
 
 void ForcePasswordPage::onUpdateSucceeded() {

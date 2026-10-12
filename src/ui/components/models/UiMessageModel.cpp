@@ -7,9 +7,20 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
 #include "src/model/Expressions.h"
+#include "src/utils/AvatarStore.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/ModerationGlyphs.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 
+#include <QBuffer>
+#include <QCoreApplication>
+#include <QMutex>
+#include <QPointer>
+#include <QThreadPool>
 #include <QFile>
+#include <QImage>
+#include <QPainter>
+#include <QPainterPath>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -17,6 +28,9 @@
 
 #include <algorithm>
 #include "src/utils/DateTimeFormat.h"
+#include "src/utils/TextSanitize.h"
+
+#include <QJsonArray>
 
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
@@ -34,6 +48,81 @@ namespace {
         return synapsys::utils::isValidUsername(username) && !base64.isEmpty() && base64.size() <= kMaxAvatarBase64
             && !base64.contains(QLatin1Char('\t')) && !base64.contains(QLatin1Char('\n')) && !base64.contains(QLatin1Char('\r'));
     }
+
+    /**
+     * @brief The avatar cache files, read and written on worker threads one
+     *        at a time: tens of megabytes, and a sync to disk, off the GUI thread.
+     */
+    QMutex& avatarFileLock() {
+        static QMutex lock;
+        return lock;
+    }
+
+    /** @brief Files being read now, by path, so none is written over before it is in; GUI thread only. */
+    QHash<QString, int>& avatarFilesLoading() {
+        static QHash<QString, int> loading;
+        return loading;
+    }
+
+    /** @brief Reads one cache file, held to the same rules as what comes in. Any thread. */
+    QHash<QString, QString> readAvatarFile(const QString& path, int most) {
+        const QMutexLocker hold(&avatarFileLock());
+        QHash<QString, QString> out;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return out; // none yet
+
+        QTextStream in(&file);
+        while (!in.atEnd() && out.size() < most) {
+            const QString line = in.readLine(kMaxAvatarBase64 + 64);
+            const qsizetype sep = line.indexOf(QLatin1Char('\t'));
+            if (sep < 1) continue;
+
+            const QString key = line.left(sep);
+            const QString value = line.mid(sep + 1);
+            if (fitsAvatarCache(key, value)) out.insert(key, value);
+        }
+        return out;
+    }
+
+    /** @brief Writes one cache file whole or not at all: a write cut short leaves the last good file. Any thread. */
+    void writeAvatarFile(const QString& path, const QHash<QString, QString>& cache) {
+        const QMutexLocker hold(&avatarFileLock());
+        synapsys::utils::makePrivateDir(QFileInfo(path).absolutePath());
+
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return;
+
+        QTextStream out(&file);
+        for (auto it = cache.constBegin(); it != cache.constEnd(); ++it)
+            if (fitsAvatarCache(it.key(), it.value())) out << it.key() << "\t" << it.value() << "\n";
+        out.flush();
+
+        if (file.commit()) synapsys::utils::makePrivateFile(path);
+    }
+
+    /** @brief What the server holds a reflex's card to, as server/src/model/Reflex.h has it. */
+    namespace reflexLimits {
+        constexpr int kMaxButtons = 5;
+        constexpr int kMaxMenuRoles = 25;
+        constexpr int kMaxListed = 25;          ///< Roles a button or a dropdown is for.
+        constexpr int kMaxMenuPlaceholder = 100;
+        constexpr int kMaxButtonLabel = 40;
+        constexpr int kMaxCardFields = 10;
+        constexpr int kMaxFieldName = 64;
+        constexpr int kMaxRenderedLength = 4000; ///< A title, a field's value or a footer, filled.
+        constexpr int kMaxMarkText = 200;        ///< What a decision notes.
+        constexpr int kMaxToken = 32;            ///< A colour's or a style's name.
+    }
+
+    /** @return At most @p most ids of @p ids, kept as the strings they were sent as. */
+    QJsonArray firstIds(const QJsonValue& ids, int most) {
+        QJsonArray out;
+        for (const QJsonValue& v : ids.toArray()) {
+            if (out.size() == most) break;
+            out.append(v.toString().left(20));
+        }
+        return out;
+    }
 }
 
 UiMessageModel::UiMessageModel(QObject *parent)
@@ -42,6 +131,7 @@ UiMessageModel::UiMessageModel(QObject *parent)
     // A new format, or midnight turning "Today" into "Yesterday", rewrites
     // every timestamp and separator.
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, [this] {
+        for (Stamp& s : stamps_) s.day = QDate();
         if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {TimestampRole, DaySeparatorRole, ShortTimeRole});
     });
 
@@ -62,6 +152,103 @@ int UiMessageModel::rowCount(const QModelIndex &parent) const {
     return m_messages.size();
 }
 
+quint64 UiMessageModel::nextRevision() {
+    // Shared by every list, so a delegate never takes one list's row for another's.
+    static quint64 last = 0;
+    return ++last;
+}
+
+UiMessageModel::Stamp UiMessageModel::freshStamp() {
+    Stamp s;
+    s.text = nextRevision();
+    s.row = s.text;
+    return s;
+}
+
+void UiMessageModel::touch(int row, bool words) {
+    if (row < 0 || row >= stamps_.size()) return;
+    Stamp& s = stamps_[row];
+    s.row = nextRevision();
+    if (!words) return;
+    s.text = s.row;
+    s.marked = false;
+}
+
+void UiMessageModel::forgetMarkup() {
+    for (Stamp& s : stamps_) s.marked = false;
+}
+
+QDate UiMessageModel::localDayAt(int row) const {
+    Stamp& s = stamps_[row];
+    if (s.day.isNull()) s.day = m_messages[row].timestamp().toLocalTime().date();
+    return s.day;
+}
+
+QJsonObject UiMessageModel::boundedReflexCard(const QJsonObject& card) {
+    namespace L = reflexLimits;
+    using synapsys::text::leftCodePoints;
+    QJsonObject out = card;
+
+    for (const char* key : { "title", "footer" })
+        if (out.contains(QLatin1String(key))) out[QLatin1String(key)] = leftCodePoints(out.value(QLatin1String(key)).toString(), L::kMaxRenderedLength);
+    for (const char* key : { "style", "color" })
+        if (out.contains(QLatin1String(key))) out[QLatin1String(key)] = out.value(QLatin1String(key)).toString().left(L::kMaxToken);
+
+    if (out.contains(QLatin1String("fields"))) {
+        QJsonArray fields;
+        for (const QJsonValue& v : card.value(QLatin1String("fields")).toArray()) {
+            if (fields.size() == L::kMaxCardFields) break;
+            const QJsonObject f = v.toObject();
+            fields.append(QJsonObject{ { "name", leftCodePoints(f.value(QLatin1String("name")).toString(), L::kMaxFieldName) },
+                                       { "value", leftCodePoints(f.value(QLatin1String("value")).toString(), L::kMaxRenderedLength) } });
+        }
+        out[QLatin1String("fields")] = fields;
+    }
+
+    if (out.contains(QLatin1String("buttons"))) {
+        QJsonArray buttons;
+        for (const QJsonValue& v : card.value(QLatin1String("buttons")).toArray()) {
+            if (buttons.size() == L::kMaxButtons) break;
+            QJsonObject b = v.toObject();
+            b[QLatin1String("label")] = leftCodePoints(b.value(QLatin1String("label")).toString(), L::kMaxButtonLabel);
+            b[QLatin1String("style")] = b.value(QLatin1String("style")).toString().left(L::kMaxToken);
+            b[QLatin1String("roles")] = firstIds(b.value(QLatin1String("roles")), L::kMaxListed);
+            buttons.append(b);
+        }
+        out[QLatin1String("buttons")] = buttons;
+    }
+
+    if (out.contains(QLatin1String("menu"))) {
+        QJsonObject menu = out.value(QLatin1String("menu")).toObject();
+        menu[QLatin1String("placeholder")] = leftCodePoints(menu.value(QLatin1String("placeholder")).toString(), L::kMaxMenuPlaceholder);
+        menu[QLatin1String("roles")] = firstIds(menu.value(QLatin1String("roles")), L::kMaxMenuRoles);
+        menu[QLatin1String("who")] = firstIds(menu.value(QLatin1String("who")), L::kMaxListed);
+        out[QLatin1String("menu")] = menu;
+    }
+
+    if (out.contains(QLatin1String("decided"))) {
+        QJsonObject decided = out.value(QLatin1String("decided")).toObject();
+        if (decided.contains(QLatin1String("note")))
+            decided[QLatin1String("note")] = leftCodePoints(decided.value(QLatin1String("note")).toString(), L::kMaxMarkText);
+        out[QLatin1String("decided")] = decided;
+    }
+    return out;
+}
+
+Message UiMessageModel::admitted(const Message& msg) {
+    if (msg.kind() != QLatin1String("rcard") || msg.card().isEmpty()) return msg;
+    Message bounded = msg;
+    bounded.setCard(boundedReflexCard(msg.card()));
+    return bounded;
+}
+
+void UiMessageModel::indexAppended(int first) {
+    // Rebuilt from scratch the next time it is asked for anyway: nothing to add to.
+    if (rowIndexDirty_) return;
+    for (int i = first; i < m_messages.size(); ++i)
+        if (!m_messages[i].id().isEmpty()) rowById_.insert(m_messages[i].id(), i);
+}
+
 QMap<QString, QString> UiMessageModel::profilePictureCacheMap() const {
     QMap<QString, QString> result;
     for (auto it = profilePictureCache.constBegin(); it != profilePictureCache.constEnd(); ++it)
@@ -73,8 +260,60 @@ void UiMessageModel::refreshProfilePictures() {
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
 }
 
+bool UiMessageModel::isReflexPost(const Message& msg) {
+    return msg.userId() == Message::kReflexAuthorId && !msg.reflexId().isEmpty();
+}
+
+const QString& UiMessageModel::reflexAvatar() {
+    // A lightning bolt on the accent: a reflex's mark wherever it has no picture of its own.
+    static const QString avatar = [] {
+        constexpr int edge = 128;
+        QImage image(edge, edge, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const auto& theme = synapsys::theme::ThemeColors::instance();
+        p.setPen(Qt::NoPen);
+        p.setBrush(theme.color(QStringLiteral("accent")));
+        p.drawEllipse(QRectF(0, 0, edge, edge));
+
+        QPainterPath bolt;
+        const qreal u = edge / 24.0;
+        bolt.moveTo(13 * u, 4 * u);
+        bolt.lineTo(6 * u, 13.5 * u);
+        bolt.lineTo(11.2 * u, 13.5 * u);
+        bolt.lineTo(10.2 * u, 20 * u);
+        bolt.lineTo(17.5 * u, 10.5 * u);
+        bolt.lineTo(12.2 * u, 10.5 * u);
+        bolt.closeSubpath();
+        p.fillPath(bolt, theme.color(QStringLiteral("selected-text")));
+        p.end();
+
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        return QString::fromLatin1(png.toBase64());
+    }();
+    return avatar;
+}
+
+void UiMessageModel::askForReflexPictures(const QList<Message>& messages) {
+    QStringList wanted;
+    for (const Message& m : messages) {
+        const QString hash = m.personaPicture();
+        if (!isReflexPost(m) || hash.isEmpty() || askedPictures_.contains(hash)) continue;
+        askedPictures_.insert(hash);
+        if (synapsys::utils::AvatarStore::instance().get(hash).isEmpty()) wanted << hash;
+    }
+    if (!wanted.isEmpty()) emit picturesNeeded(wanted);
+}
+
 bool UiMessageModel::isFromDeletedAccount(const Message& msg) const {
     if (msg.userId() == static_cast<quint64>(synapsys::model::User::kDeletedUserId)) return true;
+    // A reflex has no account, and never had one.
+    if (msg.userId() == Message::kReflexAuthorId) return false;
     if (msg.userId() == 0) return false;
     if (rosterKnown_) return !currentNameByUserId_.contains(msg.userId());
     // Before the member list: the server names every author it still has.
@@ -90,6 +329,9 @@ const QString& UiMessageModel::deletedAccountAvatar() {
 }
 
 QString UiMessageModel::usernameFor(const Message& msg) const {
+    // A reflex goes by the name it posts under, which can never pass for a member's.
+    if (isReflexPost(msg)) return msg.personaName().isEmpty() ? tr("label.unnamedReflex") : msg.personaName();
+    if (msg.userId() == Message::kReflexAuthorId) return tr("label.unnamedReflex");
     if (isFromDeletedAccount(msg)) return tr("label.deletedUser");
     // Fall back to the stored name for anything predating user ids, and for
     // system messages that have no author.
@@ -98,7 +340,7 @@ QString UiMessageModel::usernameFor(const Message& msg) const {
 }
 
 QString UiMessageModel::shownNameFor(const Message& msg) const {
-    if (isFromDeletedAccount(msg) || msg.userId() == 0) return usernameFor(msg);
+    if (isFromDeletedAccount(msg) || msg.userId() == 0 || msg.userId() == Message::kReflexAuthorId) return usernameFor(msg);
     return displayNameByUserId_.value(msg.userId(), usernameFor(msg));
 }
 
@@ -118,12 +360,14 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId, 
     currentNameByUserId_ = names;
     displayNameByUserId_ = shown;
     rosterKnown_ = true;
-    if (changed) emit contextChanged();
+    if (!changed) return;
 
-    if (!changed || rowCount() == 0) return;
+    // Mentions name people too: what is laid out from them is redone.
+    textGeneration_ = nextRevision();
+    emit contextChanged();
+    if (rowCount() == 0) return;
 
-    // Mentions and reply previews name people too, so they are redone with the rest.
-    markupCache_.clear();
+    // Reply previews name people as well, so they are redone with the rest.
     emit dataChanged(index(0), index(rowCount() - 1),
                      {UsernameRole, ShownNameRole, ProfilePictureRole, BodyRole, ReplyPreviewRole});
 }
@@ -131,21 +375,42 @@ void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId, 
 void UiMessageModel::setUserRoles(const QHash<quint64, QVector<quint64>>& rolesByUserId) {
     if (rolesByUserId_ == rolesByUserId) return;
     rolesByUserId_ = rolesByUserId;
+    authorColours_.clear();
     if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
     emit contextChanged();
 }
 
+namespace {
+    /** @return Whether two role lists are the same, every field of every role. */
+    bool sameRoles(const QVector<synapsys::model::RoleDef>& a, const QVector<synapsys::model::RoleDef>& b) {
+        return std::equal(a.cbegin(), a.cend(), b.cbegin(), b.cend(), [](const auto& x, const auto& y) {
+            return x.id == y.id && x.name == y.name && x.color == y.color && x.position == y.position
+                && x.permissions == y.permissions && x.hoist == y.hoist && x.mentionable == y.mentionable && x.divider == y.divider;
+        });
+    }
+}
+
 void UiMessageModel::setRoles(const QVector<synapsys::model::RoleDef>& roles) {
+    // The same list again, as a second list following this one is handed on every change: nothing to redo.
+    if (sameRoles(roles_, roles)) return;
     roles_ = roles;
+    authorColours_.clear();
+
+    // Role mentions show their names and colours; what a role allows decides what this account may press.
+    textGeneration_ = nextRevision();
+    accountGeneration_ = textGeneration_;
     if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
     emit contextChanged();
 }
 
 QColor UiMessageModel::authorColor(quint64 userId) const {
     if (userId == 0 || roles_.isEmpty()) return {};
+    if (auto it = authorColours_.constFind(userId); it != authorColours_.constEnd()) return *it;
 
     // The highest role with a colour colours the name.
-    const QVector<quint64> held = rolesByUserId_.value(userId);
+    const auto heldIt = rolesByUserId_.constFind(userId);
+    const QVector<quint64> none;
+    const QVector<quint64>& held = heldIt == rolesByUserId_.constEnd() ? none : *heldIt;
     const bool owner = held.contains(synapsys::model::kOwnerRoleId);
     int bestPosition = -1;
     QColor best;
@@ -155,13 +420,18 @@ QColor UiMessageModel::authorColor(quint64 userId) const {
         if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
         if (r.position > bestPosition) { bestPosition = r.position; best = QColor::fromRgb(r.color); }
     }
+
+    // One per author: held to the roster's size, which bounds the ids that have roles.
+    if (authorColours_.size() > 4 * kMaxCachedAvatars) authorColours_.clear();
+    authorColours_.insert(userId, best);
     return best;
 }
 
 void UiMessageModel::setOwnUserId(quint64 userId) {
     if (ownUserId_ == userId) return;
     ownUserId_ = userId;
-    markupCache_.clear();
+    forgetMarkup();
+    accountGeneration_ = nextRevision();
     if (rowCount() > 0)
         emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
     emit contextChanged();
@@ -170,7 +440,8 @@ void UiMessageModel::setOwnUserId(quint64 userId) {
 void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
     if (ownRoles_ == roles) return;
     ownRoles_ = roles;
-    markupCache_.clear();
+    forgetMarkup();
+    accountGeneration_ = nextRevision();
     if (rowCount() > 0)
         emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
     emit contextChanged();
@@ -233,35 +504,57 @@ QVector<QPair<QString, quint64>> UiMessageModel::channelList() const {
     return out;
 }
 
-const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) const {
-    const QString key = msg.id() + QChar(0) + msg.content();
-    auto it = markupCache_.constFind(key);
-    if (it != markupCache_.constEnd()) return *it;
+const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
+    Stamp& stamp = stamps_[row];
+    if (stamp.marked) return stamp.markup;
 
-    Markup m;
+    // Worked out once for the words as they are: touch() and forgetMarkup() say when to again.
+    stamp.markup = Markup();
+    stamp.marked = true;
+    Markup& m = stamp.markup;
+    const Message& msg = m_messages[row];
+
     // A card's content is its words, not text: no body, no files, no reply.
-    if (synapsys::model::cards::isCardKind(msg.kind())) return *markupCache_.insert(key, m);
+    if (synapsys::model::cards::isCardKind(msg.kind())) {
+        m.cardWords = synapsys::utils::cards::wordsOf(msg);
+        return m;
+    }
 
     // A post's text is its body; its one picture is its cover, drawn with the title.
     if (msg.kind() == synapsys::model::posts::kPost) {
-        const QString body = synapsys::utils::cards::postOf(msg).body;
-        m.body = MessageMarkup::body(body);
-        const auto pictures = MessageMarkup::attachments(body);
+        const synapsys::model::posts::PostText post = synapsys::utils::cards::postOf(msg);
+        m.postTitle = post.title;
+        m.postLayout = static_cast<int>(post.layout);
+        m.body = MessageMarkup::body(post.body);
+        const auto pictures = MessageMarkup::attachments(post.body);
         if (!pictures.isEmpty()) m.previewImage = pictures.first();
         m.mentionsMe = ownUserId_ != 0 && MessageMarkup::mentionedUsers(m.body).contains(ownUserId_);
-        return *markupCache_.insert(key, m);
+        return m;
     }
 
     // A forum post's body is a message's markup: pictures, files and all, under its title.
     // A media item's is what it shows, under its title, which stands for its words.
     const bool item = msg.kind() == synapsys::model::media::kMedia;
-    const QString source = msg.kind() == synapsys::model::forum::kForum ? synapsys::utils::cards::postOf(msg).body
-                         : item ? synapsys::utils::cards::mediaOf(msg).body : msg.content();
+    const bool forum = msg.kind() == synapsys::model::forum::kForum;
+    QString source = msg.content();
+    if (forum) {
+        const synapsys::model::posts::PostText post = synapsys::utils::cards::postOf(msg);
+        m.postTitle = post.title;
+        source = post.body;
+    } else if (item) {
+        source = synapsys::utils::cards::mediaOf(msg).body;
+    }
 
     m.replyRef = MessageMarkup::replyRef(source);
     m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(source) == ownUserId_;
     m.body = item ? synapsys::utils::cards::mediaOf(msg).title : MessageMarkup::body(source);
     m.attachments = MessageMarkup::attachments(source);
+
+    // A sticker is all its message says, as the token on its own.
+    if (!item && !forum) {
+        const auto sticker = synapsys::model::expressions::stickerTokenPattern().match(MessageMarkup::body(msg.content()));
+        m.stickerId = sticker.hasMatch() ? sticker.captured(1).toULongLong() : 0;
+    }
 
     // A card for a link the message does not show is not shown either. A
     // media item's card is the item itself, with no words around it.
@@ -305,12 +598,13 @@ const UiMessageModel::Markup& UiMessageModel::markupFor(const Message& msg) cons
         }
     }
 
-    return *markupCache_.insert(key, m);
+    return m;
 }
 
 void UiMessageModel::setChannelNames(const QHash<QString, QString>& namesById) {
     if (channelNames_ == namesById) return;
     channelNames_ = namesById;
+    textGeneration_ = nextRevision();
     notifyReplyPreviewsChanged();
     emit contextChanged();
 }
@@ -387,8 +681,8 @@ void UiMessageModel::markReferencesMissing(const QStringList& ids) {
 
 QStringList UiMessageModel::unresolvedReplyRefs() const {
     QSet<QString> wanted;
-    for (const Message& msg : m_messages) {
-        const QString ref = markupFor(msg).replyRef;
+    for (int row = 0; row < m_messages.size(); ++row) {
+        const QString ref = markupAt(row).replyRef;
         if (ref.isEmpty() || wanted.contains(ref)) continue;
         if (rowForMessageId(ref) >= 0 || referenced_.contains(ref) || missingRefs_.contains(ref)) continue;
         wanted.insert(ref);
@@ -412,7 +706,8 @@ int UiMessageModel::rowForMessageId(const QString& messageId) const {
 QString UiMessageModel::newestMessageId() const {
     for (int i = m_messages.size() - 1; i >= 0; --i) {
         const QString id = m_messages[i].id();
-        if (!id.isEmpty() && !id.startsWith(QStringLiteral("divider-"))) return id;
+        // Not a divider, and not an answer only this user sees: neither is a message the server knows.
+        if (!id.isEmpty() && !id.startsWith(QStringLiteral("divider-")) && !id.startsWith(QStringLiteral("local-"))) return id;
     }
     return {};
 }
@@ -442,10 +737,22 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         return QVariant();
     }
 
-    const Message &msg = m_messages[index.row()];
+    const int row = index.row();
+    const Message &msg = m_messages[row];
     switch(role) {
     case UsernameRole: return usernameFor(msg);
     case ShownNameRole: return shownNameFor(msg);
+    case ReflexRole: return isReflexPost(msg) ? msg.reflexId() : QString();
+    case PrivateRole: return isPrivateAnswer(msg);
+
+    case InvocationRole: {
+        // Who used it, by the name they are shown by now; what they asked, as the server wrote it.
+        if (!isReflexPost(msg) || msg.invokerId() == 0) return QVariant();
+        const quint64 who = msg.invokerId();
+        const QString name = displayNameByUserId_.value(who, currentNameByUserId_.value(who));
+        return QVariantMap{ {"name", name.isEmpty() ? tr("label.deletedUser") : name}, {"used", msg.invocationName()},
+                            {"kind", msg.invocationKind()}, {"args", msg.invocationArgs()} };
+    }
 
     case ContentRole:
         // A channel's notice has no text of its own: it says who did what.
@@ -458,7 +765,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         // Invalid for anything that is not a post, so a post with no title is still one: an announcement's, or a forum's.
         if ((msg.kind() != synapsys::model::posts::kPost && msg.kind() != synapsys::model::forum::kForum) || msg.deleted())
             return QVariant();
-        return synapsys::utils::cards::postOf(msg).title;
+        return markupAt(row).postTitle;
 
     case ForumStateRole:
         if (msg.kind() != synapsys::model::forum::kForum || msg.deleted()) return QVariant();
@@ -466,49 +773,54 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     case PostCoverRole: {
         if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
-        const auto& cover = markupFor(msg).previewImage;
+        const auto& cover = markupAt(row).previewImage;
         return cover.id.isEmpty() ? QVariant() : QVariant::fromValue(cover);
     }
 
     case PostLayoutRole:
         if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
-        return static_cast<int>(synapsys::utils::cards::postOf(msg).layout);
+        return markupAt(row).postLayout;
 
     case CardRole: {
         if (!synapsys::model::cards::isCardKind(msg.kind()) || msg.deleted()) return QVariant();
-        return QVariant::fromValue(QJsonObject{ {"kind", msg.kind()}, {"words", synapsys::utils::cards::wordsOf(msg)},
+        return QVariant::fromValue(QJsonObject{ {"kind", msg.kind()}, {"words", markupAt(row).cardWords},
                                                 {"state", msg.card()} });
     }
+
+    case ReflexCardRole:
+        if (msg.kind() != QLatin1String("rcard") || msg.deleted() || msg.card().isEmpty()) return QVariant();
+        return QVariant::fromValue(msg.card());
 
     case DividerRole: return isDivider(msg);
     case PinnedRole: return msg.pinned();
     case ReactionsRole: return QVariant::fromValue(msg.reactions());
     case ThreadIdRole: return msg.threadId();
 
-    case StickerRole: {
-        const auto m = synapsys::model::expressions::stickerTokenPattern().match(synapsys::utils::MessageMarkup::body(msg.content()));
-        return m.hasMatch() ? m.captured(1).toULongLong() : 0ull;
-    }
+    case StickerRole: return QVariant::fromValue<quint64>(markupAt(row).stickerId);
 
     case NoticeTargetRole: return msg.kind() == QLatin1String("pin") ? msg.target() : QString();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
-    case ContinuationRole: return continuesPrevious(index.row());
+    case ContinuationRole: return continuesPrevious(row);
     case NewMessagesRole: return !newMessagesId_.isEmpty() && msg.id() == newMessagesId_;
 
     case DaySeparatorRole: {
         // Above the first message of each day, dividers aside.
         if (isDivider(msg)) return QString();
-        const QDate day = msg.timestamp().toLocalTime().date();
-        for (int i = index.row() - 1; i >= 0; --i) {
+        const QDate day = localDayAt(row);
+        for (int i = row - 1; i >= 0; --i) {
             if (isDivider(m_messages[i])) continue;
-            if (m_messages[i].timestamp().toLocalTime().date() == day) return QString();
+            if (localDayAt(i) == day) return QString();
             break;
         }
         return DateTimeFormat::instance().daySeparator(day);
     }
 
     case ProfilePictureRole:
+        if (msg.userId() == Message::kReflexAuthorId) {
+            const QString own = msg.personaPicture().isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(msg.personaPicture());
+            return own.isEmpty() ? reflexAvatar() : own;
+        }
         return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(msg), QString());
 
     case MessageIdRole:  return msg.id();
@@ -517,29 +829,31 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case AuthorRoleRole: return msg.authorRole();
     case MentionEveryoneRole: return msg.mentionEveryone();
     case MentionRolesRole: return QVariant::fromValue(msg.mentionRoles());
-    case AuthorColorRole: return authorColor(msg.userId());
+    case AuthorColorRole: return msg.userId() == Message::kReflexAuthorId ? QVariant() : authorColor(msg.userId());
     case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
-    case BodyRole:           return markupFor(msg).body;
-    case MentionsMeRole:     return markupFor(msg).mentionsMe;
-    case ReplyRefRole:       return markupFor(msg).replyRef;
-    case AttachmentsRole:    return QVariant::fromValue(markupFor(msg).attachments);
-    case FilesRole:          return QVariant::fromValue(markupFor(msg).files);
-    case PostersRole:        return QVariant::fromValue(markupFor(msg).posters);
+    case BodyRole:           return markupAt(row).body;
+    case MentionsMeRole:     return markupAt(row).mentionsMe;
+    case ReplyRefRole:       return markupAt(row).replyRef;
+    case AttachmentsRole:    return QVariant::fromValue(markupAt(row).attachments);
+    case FilesRole:          return QVariant::fromValue(markupAt(row).files);
+    case PostersRole:        return QVariant::fromValue(markupAt(row).posters);
+    case RevisionRole:       return QVariant::fromValue<quint64>(stamps_[row].row);
+    case TextRevisionRole:   return QVariant::fromValue<quint64>(stamps_[row].text);
 
     case LinkPreviewRole: {
-        const MessageMarkup::LinkPreview& p = markupFor(msg).preview;
+        const MessageMarkup::LinkPreview& p = markupAt(row).preview;
         if (!p.isValid()) return QVariantMap();
         return QVariantMap{ {"url", p.url}, {"site", MessageMarkup::previewSiteLine(p)}, {"title", p.title}, {"description", p.description} };
     }
 
     case LinkPreviewImageRole: {
         if (msg.kind() == synapsys::model::posts::kPost) return QVariant();
-        const auto& image = markupFor(msg).previewImage;
+        const auto& image = markupAt(row).previewImage;
         return image.id.isEmpty() ? QVariant() : QVariant::fromValue(image);
     }
 
     case ReplyPreviewRole: {
-        const QString ref = markupFor(msg).replyRef;
+        const QString ref = markupAt(row).replyRef;
         return ref.isEmpty() ? QVariant() : QVariant(replyPreviewFor(ref, msg.channelId()));
     }
 
@@ -561,37 +875,47 @@ bool UiMessageModel::continuesPrevious(int row) const {
     // The line between them starts it again.
     if (!newMessagesId_.isEmpty() && msg.id() == newMessagesId_) return false;
     if (msg.userId() != above.userId() || usernameFor(msg) != usernameFor(above)) return false;
-    if (!markupFor(msg).replyRef.isEmpty()) return false;
+    if (msg.reflexId() != above.reflexId()) return false;
+    // An answer says who asked above it; one only this user sees stands in a box of its own.
+    if (msg.invokerId() != 0 || isPrivateAnswer(msg) || isPrivateAnswer(above)) return false;
+    if (!markupAt(row).replyRef.isEmpty()) return false;
 
     const qint64 gap = above.timestamp().secsTo(msg.timestamp());
     if (gap < 0 || gap > kContinuationSeconds) return false;
-    return above.timestamp().toLocalTime().date() == msg.timestamp().toLocalTime().date();
+    return localDayAt(row - 1) == localDayAt(row);
 }
 
 void UiMessageModel::addMessage(const Message &msg) {
     if (msg.deleted()) return;
 
-    beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size());
-    m_messages.append(msg);
-    rowIndexDirty_ = true;
+    askForReflexPictures({ msg });
+    const int row = static_cast<int>(m_messages.size());
+    beginInsertRows(QModelIndex(), row, row);
+    m_messages.append(admitted(msg));
+    stamps_.append(freshStamp());
+    indexAppended(row);
     endInsertRows();
 }
 
 void UiMessageModel::setMessages(const QList<Message> &messages) {
+    askForReflexPictures(messages);
     beginResetModel();
     m_messages.clear();
-    for (const Message& m : messages)
-        if (!m.deleted()) m_messages.append(m);
+    stamps_.clear();
+    for (const Message& m : messages) {
+        if (m.deleted()) continue;
+        m_messages.append(admitted(m));
+        stamps_.append(freshStamp());
+    }
     rowIndexDirty_ = true;
-    markupCache_.clear();
     endResetModel();
 }
 
 void UiMessageModel::clear() {
     beginResetModel();
     m_messages.clear();
+    stamps_.clear();
     rowIndexDirty_ = true;
-    markupCache_.clear();
     referenced_.clear();
     missingRefs_.clear();
 
@@ -643,47 +967,64 @@ void UiMessageModel::loadProfilePictureCache() {
     const QString path = profilePictureCachePath(avatarScope_);
     if (path.isEmpty()) return;
 
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return; // none yet
+    // Read on a worker and merged when it is in. What was learned meanwhile is
+    // newer than the file and stays; a scope changed meanwhile takes nothing.
+    ++avatarFilesLoading()[path];
+    const QPointer<UiMessageModel> self(this);
+    const QString scope = avatarScope_;
+    const int most = kMaxCachedAvatars;
+    QThreadPool::globalInstance()->start([self, path, scope, most] {
+        QHash<QString, QString> read = readAvatarFile(path, most);
+        QCoreApplication* app = QCoreApplication::instance();
+        if (!app) return;
 
-    // Held to the same rules as what comes in, in case the file was not written by this client.
-    QTextStream in(&file);
-    while (!in.atEnd() && profilePictureCache.size() < kMaxCachedAvatars) {
-        const QString line = in.readLine(kMaxAvatarBase64 + 64);
-        const qsizetype sep = line.indexOf(QLatin1Char('\t'));
-        if (sep < 1) continue;
+        QMetaObject::invokeMethod(app, [self, path, scope, read = std::move(read)] {
+            if (--avatarFilesLoading()[path] <= 0) avatarFilesLoading().remove(path);
+            if (!self || self->avatarScope_ != scope || read.isEmpty()) return;
 
-        const QString key = line.left(sep);
-        const QString value = line.mid(sep + 1);
-        if (fitsAvatarCache(key, value)) profilePictureCache.insert(key, value);
-    }
+            bool added = false;
+            for (auto it = read.constBegin(); it != read.constEnd(); ++it) {
+                if (self->profilePictureCache.contains(it.key()) || self->profilePictureCache.size() >= kMaxCachedAvatars) continue;
+                self->profilePictureCache.insert(it.key(), it.value());
+                added = true;
+            }
+            if (!added) return;
+
+            if (self->rowCount() > 0) emit self->dataChanged(self->index(0), self->index(self->rowCount() - 1), {ProfilePictureRole});
+            emit self->contextChanged();
+        }, Qt::QueuedConnection);
+    });
 }
 
 void UiMessageModel::saveProfilePictureCache() {
     const QString path = profilePictureCachePath(avatarScope_);
     if (path.isEmpty()) return;
-    synapsys::utils::makePrivateDir(QFileInfo(path).absolutePath());
 
-    // Written whole or not at all: a write cut short leaves the last good file.
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return;
+    // Not over a file still being read: what it holds is not in the cache yet.
+    if (avatarFilesLoading().value(path) > 0) {
+        if (savesAvatars_) scheduleProfilePictureCacheSave();
+        return;
+    }
 
-    QTextStream out(&file);
-    for (auto it = profilePictureCache.constBegin(); it != profilePictureCache.constEnd(); ++it)
-        if (fitsAvatarCache(it.key(), it.value())) out << it.key() << "\t" << it.value() << "\n";
-    out.flush();
-
-    if (file.commit()) synapsys::utils::makePrivateFile(path);
+    // Written from a copy on a worker; the application waits for it before it ends.
+    const QHash<QString, QString> cache = profilePictureCache;
+    QThreadPool::globalInstance()->start([path, cache] { writeAvatarFile(path, cache); });
 }
 
 void UiMessageModel::prependMessages(const QList<Message>& all) {
     QList<Message> messages;
     for (const Message& m : all)
-        if (!m.deleted()) messages.append(m);
+        if (!m.deleted()) messages.append(admitted(m));
     if (messages.isEmpty()) return;
+    askForReflexPictures(messages);
+
+    QList<Stamp> stamps;
+    stamps.reserve(messages.size() + stamps_.size());
+    for (qsizetype i = 0; i < messages.size(); ++i) stamps.append(freshStamp());
 
     beginInsertRows(QModelIndex(), 0, messages.size() - 1);
     m_messages = messages + m_messages;
+    stamps_ = stamps + stamps_;
     rowIndexDirty_ = true;
     endInsertRows();
 
@@ -702,6 +1043,7 @@ void UiMessageModel::editMessage(const QString& messageId, const QString& newCon
             m_messages[i].setContent(newContent);
             m_messages[i].setEdited(true);
             m_messages[i].setEditedAt(QDateTime::currentDateTime());
+            touch(i, true);
             QModelIndex idx = index(i);
             emit dataChanged(idx, idx, {ContentRole, EditedRole, BodyRole, AttachmentsRole, FilesRole, PostersRole,
                                         MentionsMeRole, ReplyRefRole, ReplyPreviewRole});
@@ -728,6 +1070,7 @@ void UiMessageModel::deleteMessage(const QString& messageId) {
     if (row >= 0) {
         beginRemoveRows(QModelIndex(), row, row);
         m_messages.removeAt(row);
+        stamps_.removeAt(row);
         rowIndexDirty_ = true;
         endRemoveRows();
 
@@ -746,18 +1089,23 @@ void UiMessageModel::deleteMessage(const QString& messageId) {
 }
 
 QString UiMessageModel::oldestMessageId() const {
-    return m_messages.isEmpty() ? QString() : m_messages.first().id();
+    for (const Message& m : m_messages)
+        if (!m.id().startsWith(QStringLiteral("divider-")) && !m.id().startsWith(QStringLiteral("local-"))) return m.id();
+    return {};
 }
 
 void UiMessageModel::appendMessages(const QList<Message>& messages) {
     QList<Message> fresh;
     for (const Message& m : messages)
-        if (!m.deleted() && rowForMessageId(m.id()) < 0) fresh.append(m);
+        if (!m.deleted() && rowForMessageId(m.id()) < 0) fresh.append(admitted(m));
     if (fresh.isEmpty()) return;
+    askForReflexPictures(fresh);
 
-    beginInsertRows(QModelIndex(), m_messages.size(), m_messages.size() + fresh.size() - 1);
+    const int first = static_cast<int>(m_messages.size());
+    beginInsertRows(QModelIndex(), first, first + fresh.size() - 1);
     m_messages.append(fresh);
-    rowIndexDirty_ = true;
+    for (qsizetype i = 0; i < fresh.size(); ++i) stamps_.append(freshStamp());
+    indexAppended(first);
     endInsertRows();
 }
 
@@ -789,6 +1137,7 @@ void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, qu
     if (row < 0) return;
 
     m_messages[row].setPinned(at, by);
+    touch(row);
     const QModelIndex at_ = index(row);
     emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
 }
@@ -798,19 +1147,25 @@ void UiMessageModel::setThreadOf(const QString& messageId, const QString& thread
     if (row < 0 || m_messages[row].threadId() == threadId) return;
 
     m_messages[row].setThreadId(threadId);
+    touch(row);
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ThreadIdRole});
 }
 
 void UiMessageModel::refreshThreadChips() {
-    for (int row = 0; row < m_messages.size(); ++row)
-        if (!m_messages[row].threadId().isEmpty()) emit dataChanged(index(row), index(row), {ThreadChipRole});
+    // A post's foot says how many have commented, and is laid out by it.
+    for (int row = 0; row < m_messages.size(); ++row) {
+        if (m_messages[row].threadId().isEmpty()) continue;
+        touch(row);
+        emit dataChanged(index(row), index(row), {ThreadChipRole});
+    }
 }
 
 bool UiMessageModel::setReaction(const QString& messageId, const QString& key, quint64 userId, bool on) {
     const int row = rowForMessageId(messageId);
     if (row < 0 || !m_messages[row].setReaction(key, userId, on)) return false;
 
+    touch(row);
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ReactionsRole});
     return true;
@@ -825,6 +1180,7 @@ bool UiMessageModel::clearReaction(const QString& messageId, const QString& key)
     if (gone == reactions.end()) return false;
     reactions.erase(gone, reactions.end());
     m_messages[row].setReactions(reactions);
+    touch(row);
 
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ReactionsRole});
@@ -842,8 +1198,25 @@ bool UiMessageModel::setCard(const QString& messageId, const QJsonObject& state)
     if (next == was) return true;
 
     m_messages[row].setCard(next);
+    touch(row);
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {CardRole});
+    return true;
+}
+
+bool UiMessageModel::setReflexDecided(const QString& messageId, const QJsonObject& decided) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || m_messages[row].kind() != QLatin1String("rcard")) return false;
+    QJsonObject card = m_messages[row].card();
+    if (card.value("decided").toObject() == decided) return true;
+
+    // None: the decision was taken back, and the buttons are live again.
+    if (decided.isEmpty()) card.remove(QStringLiteral("decided"));
+    else card["decided"] = decided;
+    m_messages[row].setCard(boundedReflexCard(card));
+    touch(row);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {ReflexCardRole});
     return true;
 }
 
@@ -853,6 +1226,7 @@ bool UiMessageModel::setForumState(const QString& messageId, const QJsonObject& 
     if (m_messages[row].card() == state) return true;
 
     m_messages[row].setCard(state);
+    touch(row);
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ForumStateRole});
     return true;

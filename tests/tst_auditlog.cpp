@@ -132,8 +132,8 @@ private slots:
         QCOMPARE(AuditLogSection::summary(unseen), QString("alice deleted a message by someone"));
 
         // Something this version has not heard of is still shown, not dropped.
-        QCOMPARE(AuditLogSection::summary(entry("member.timeout", person("alice"))),
-                 QString("alice did something this version does not know yet (member.timeout)"));
+        QCOMPARE(AuditLogSection::summary(entry("member.nickname", person("alice"))),
+                 QString("alice did something this version does not know yet (member.nickname)"));
     }
 
     void aRecoveryIsShownWithHowItWasDone() {
@@ -288,6 +288,13 @@ private slots:
         actor->setCurrentIndex(2);
         QCOMPARE(asked.last().at(0).toJsonObject()["actorId"].toString(), QString("100"));
         QCOMPARE(asked.last().at(0).toJsonObject()["group"].toString(), QString("roles"));
+    }
+
+    void aRenamedMemberIsRenamedInTheActorList() {
+        auto* actor = section_->findChild<QComboBox*>("auditActor");
+        members_->item(1)->setText("anna");
+        QTRY_COMPARE(actor->itemText(2), QString("anna"));
+        QCOMPARE(actor->itemData(2).toString(), QString("100"));
     }
 
     void anOldAnswerIsDropped() {

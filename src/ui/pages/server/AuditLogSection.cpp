@@ -18,6 +18,7 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -199,7 +200,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     v->addWidget(more_, 0, Qt::AlignHCenter);
     v->addStretch(1);
 
-    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions" })
+    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions", "reflexes" })
         group_->addItem(QString(), QString::fromLatin1(group));
 
     retranslate();
@@ -210,10 +211,22 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     connect(refresh_, &QPushButton::clicked, this, &AuditLogSection::reload);
     connect(more_, &QPushButton::clicked, this, &AuditLogSection::loadMore);
 
+    // Members joining, leaving or renamed: the list of who did it is filled
+    // again once for all of a burst; a new picture changes nothing in it.
     if (members_) {
-        connect(members_, &QAbstractItemModel::modelReset, this, &AuditLogSection::fillActors);
-        connect(members_, &QAbstractItemModel::rowsInserted, this, &AuditLogSection::fillActors);
-        connect(members_, &QAbstractItemModel::rowsRemoved, this, &AuditLogSection::fillActors);
+        auto* refill = new QTimer(this);
+        refill->setSingleShot(true);
+        refill->setInterval(0);
+        connect(refill, &QTimer::timeout, this, &AuditLogSection::fillActors);
+        const auto later = [refill] { refill->start(); };
+        connect(members_, &QAbstractItemModel::modelReset, refill, later);
+        connect(members_, &QAbstractItemModel::rowsInserted, refill, later);
+        connect(members_, &QAbstractItemModel::rowsRemoved, refill, later);
+        connect(members_, &QAbstractItemModel::dataChanged, refill,
+                [refill](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+            if (roles.size() == 1 && roles.first() == AdminUserModel::AvatarRole) return;
+            refill->start();
+        });
     }
 }
 
@@ -395,8 +408,8 @@ void AuditLogSection::retranslate() {
 
     const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
                              "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
-                             "label.auditGroupSettings", "label.auditGroupExpressions" };
-    for (int i = 0; i < group_->count() && i < 8; ++i) group_->setItemText(i, tr(groups[i]));
+                             "label.auditGroupSettings", "label.auditGroupExpressions", "label.auditGroupReflexes" };
+    for (int i = 0; i < group_->count() && i < 9; ++i) group_->setItemText(i, tr(groups[i]));
 
     if (actor_->count() >= 2) {
         actor_->setItemText(0, tr("label.auditAnyone"));
@@ -413,6 +426,20 @@ void AuditLogSection::changeEvent(QEvent* event) {
     QWidget::changeEvent(event);
 }
 
+QString AuditLogSection::moment(const QJsonValue& msText) {
+    const qint64 ms = msText.toString().toLongLong();
+    if (ms <= 0) return QStringLiteral("?");
+    const QDateTime at = QDateTime::fromMSecsSinceEpoch(ms).toLocalTime();
+    return QStringLiteral("%1 %2").arg(DateTimeFormat::instance().formatDate(at.date()), DateTimeFormat::instance().formatTime(at.time()));
+}
+
+QString AuditLogSection::slowLength(int seconds) {
+    if (seconds <= 0) return tr("audit.detail.slowOff");
+    if (seconds < 60) return tr("audit.detail.seconds").arg(seconds);
+    if (seconds < 3600) return tr("audit.detail.minutes").arg(seconds / 60);
+    return tr("audit.detail.hours").arg(seconds / 3600);
+}
+
 QString AuditLogSection::summary(const QJsonObject& entry) {
     const QString action = entry["action"].toString();
     const QString actor = who(entry["actor"].toObject(), true);
@@ -421,6 +448,27 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     if (action == QLatin1String("member.role_add") || action == QLatin1String("member.role_remove")) {
         const QString key = QStringLiteral("audit.") + action;
         return tr(key.toLatin1().constData()).arg(actor, target(entry), roleName(d["role"].toObject()));
+    }
+
+    // Reflexes, by the name they had: changed by someone, or acting for whoever saved them last.
+    if (action.startsWith(QLatin1String("reflex."))) {
+        const QString reflex = clean(d["reflex"].toObject()["name"].toString());
+        if (action == QLatin1String("reflex.pause_all")) return tr("audit.reflex.pause_all").arg(actor);
+        if (action == QLatin1String("reflex.resume_all")) return tr("audit.reflex.resume_all").arg(actor);
+        if (action == QLatin1String("reflex.post")) return tr("audit.reflex.post").arg(actor, reflex, target(entry));
+        if (action == QLatin1String("reflex.press")) return tr("audit.reflex.press").arg(actor, clean(d["button"].toString()), reflex);
+        if (action == QLatin1String("reflex.restore")) return tr("audit.reflex.restore").arg(actor, reflex);
+        if (action == QLatin1String("reflex.value_create") || action == QLatin1String("reflex.value_update")
+            || action == QLatin1String("reflex.value_delete") || action == QLatin1String("reflex.value_set")) {
+            const QString key = QStringLiteral("audit.") + action;
+            return tr(key.toLatin1().constData()).arg(actor, clean(d["value"].toString()));
+        }
+        static const QStringList known = { "reflex.create", "reflex.update", "reflex.delete", "reflex.enable", "reflex.disable",
+                                           "reflex.paused", "reflex.stop_run", "reflex.run_again", "reflex.run_now" };
+        if (known.contains(action)) {
+            const QString key = QStringLiteral("audit.") + action;
+            return tr(key.toLatin1().constData()).arg(actor, reflex);
+        }
     }
 
     // The server's emoji and stickers, by name and by kind.
@@ -442,14 +490,14 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     static const QStringList known = {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
         "member.recover",
-        "member.owner", "member.force_password",
+        "member.owner", "member.force_password", "member.timeout", "member.timeout_end",
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
-        "channel.rules", "channel.forum", "channel.list",
+        "channel.rules", "channel.forum", "channel.list", "channel.slowmode", "channel.lock", "channel.unlock",
         "thread.rename", "thread.delete",
         "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
-        "invite.create", "invite.revoke",
+        "invite.create", "invite.revoke", "invite.pause", "invite.resume",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
         "message.page_delete", "message.item_delete", "message.reaction_clear", "message.forum_tags", "message.item_edit",
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",
@@ -556,6 +604,20 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (by == QLatin1String("backupCode")) lines << tr("audit.detail.byBackupCode");
     } else if (action == QLatin1String("invite.create")) {
         if (d["hours"].toInt() > 0) lines << tr("audit.detail.validFor").arg(d["hours"].toInt());
+    } else if (action == QLatin1String("member.timeout")) {
+        lines << tr("audit.detail.until").arg(moment(d["until"]));
+        if (!d["reason"].toString().isEmpty()) lines << tr("audit.detail.reason").arg(clean(d["reason"].toString()));
+    } else if (action == QLatin1String("channel.slowmode")) {
+        lines << tr("audit.detail.slowMode").arg(slowLength(d["from"].toInt()), slowLength(d["to"].toInt()));
+    } else if (action == QLatin1String("channel.lock")) {
+        lines << (d["minutes"].toInt() == 0 ? tr("audit.detail.untilLifted") : tr("audit.detail.until").arg(moment(d["until"])));
+
+        // The roles it was left open to, by the names they had then.
+        QStringList open;
+        for (const QJsonValue& v : d["exempt"].toArray()) open << roleName(v.toObject());
+        if (!open.isEmpty()) lines << tr("audit.detail.stillOpenTo").arg(open.join(QStringLiteral(", ")));
+    } else if (action == QLatin1String("invite.pause")) {
+        lines << (d["minutes"].toInt() == 0 ? tr("audit.detail.untilResumed") : tr("audit.detail.until").arg(moment(d["until"])));
     } else if (action == QLatin1String("message.delete")) {
         if (d.contains("inChannel")) lines << tr("audit.detail.channel").arg(bare(d["inChannel"].toObject(), false));
     } else if (action == QLatin1String("message.reaction_clear")) {
@@ -585,6 +647,23 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         lines << tr("audit.detail.from").arg(bare(entry["target"].toObject(), false));
         lines << tr("audit.detail.to").arg(bare(d["toChannel"].toObject(), false));
         if (d["count"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["count"].toInt());
+    } else if (action == QLatin1String("reflex.create") || action == QLatin1String("reflex.update")) {
+        lines << tr(d["enabled"].toBool() ? "audit.detail.reflexOn" : "audit.detail.reflexOff");
+    } else if (action == QLatin1String("reflex.paused")) {
+        // Why, as the list said it; an unknown reason by its code.
+        static const QStringList reasons = { "RATE", "FAILING", "SAVER_LEFT", "SAVER_BANNED", "SAVER_LOST", "CHANNEL_GONE", "ROLE_GONE" };
+        const QString reason = d["reason"].toString();
+        if (reasons.contains(reason)) {
+            const QString key = QStringLiteral("audit.detail.reflexReason.") + reason;
+            lines << tr(key.toLatin1().constData());
+        } else if (!reason.isEmpty()) {
+            lines << clean(reason);
+        }
+        if (d.contains("until")) lines << tr("audit.detail.until").arg(moment(d["until"]));
     }
+
+    // Whatever a reflex did is under its saver, with the reflex named.
+    if (!action.startsWith(QLatin1String("reflex.")) && d["reflex"].isObject())
+        lines << tr("audit.detail.byReflex").arg(clean(d["reflex"].toObject()["name"].toString()));
     return lines;
 }

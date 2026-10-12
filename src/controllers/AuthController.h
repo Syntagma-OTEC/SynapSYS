@@ -107,6 +107,14 @@ public slots:
      */
     void forgetRememberedLogin();
 
+    /**
+     * @brief Wipes what a login in progress holds (storage secret, device key).
+     *
+     * For a logout: an answer that comes for some later login must not open
+     * a vault with them.
+     */
+    void forgetPendingLogin();
+
     /** @brief Shows the login page's form for recovering an account. */
     void openRecovery();
 

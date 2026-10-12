@@ -10,8 +10,11 @@
 #include <QPainter>
 #include <QSaveFile>
 #include <QSettings>
+#include <QFutureWatcher>
+#include <QtConcurrent>
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace synapsys::theme {
@@ -94,7 +97,9 @@ bool Wallpaper::setImage(const QString& path) {
     QSaveFile out(storedPath());
     if (!out.open(QIODevice::WriteOnly) || !image.save(&out, "JPEG", 90) || !out.commit()) return false;
 
+    // The new picture unblurred until its blur is in, never the old one's blur.
     image_ = image;
+    blurred_ = QImage();
     rebuild();
     emit changed();
     return true;
@@ -146,16 +151,50 @@ void Wallpaper::boxBlur(QImage& image, int radius) {
 void Wallpaper::rebuild() {
     cover_ = QPixmap();
     coverSize_ = QSize();
-    blurred_ = QImage();
     ThemeColors::instance().setSurfaceOpacity(enabled() ? opacity_ / 100.0 : 1.0);
+    ++generation_;
 
-    if (image_.isNull()) return;
-    if (blur_ <= 0) { blurred_ = image_; return; }
+    if (image_.isNull()) { blurred_ = QImage(); blurAgain_ = false; return; }
+    if (blur_ <= 0) { blurred_ = image_; blurAgain_ = false; return; }
+
+    // Until the blur is in, what was shown stays: the picture itself the first time.
+    if (blurred_.isNull()) blurred_ = image_;
+
+    // One at a time; a slider dragged meanwhile gets the last place it stopped at.
+    if (blurring_) { blurAgain_ = true; return; }
+    startBlur();
+}
+
+void Wallpaper::startBlur() {
+    blurring_ = true;
+    blurAgain_ = false;
+
+    const QImage source = image_;
+    const int radius = std::max(1, blur_ / 2);
+    const quint64 generation = generation_;
+
+    auto* watcher = new QFutureWatcher<QImage>(this);
+    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, generation] {
+        const QImage done = watcher->result();
+        watcher->deleteLater();
+        blurring_ = false;
+
+        if (generation == generation_) {
+            blurred_ = done;
+            cover_ = QPixmap();
+            coverSize_ = QSize();
+            emit changed();
+            return;
+        }
+        if (std::exchange(blurAgain_, false)) startBlur();
+    });
 
     // Blurred at half size: the blur hides the difference, and it is a quarter of the work.
-    QImage half = image_.scaled(image_.size() / 2, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    boxBlur(half, std::max(1, blur_ / 2));
-    blurred_ = half;
+    watcher->setFuture(QtConcurrent::run([source, radius] {
+        QImage half = source.scaled(source.size() / 2, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        boxBlur(half, radius);
+        return half;
+    }));
 }
 
 QPixmap Wallpaper::coverFor(const QSize& size, qreal ratio) {

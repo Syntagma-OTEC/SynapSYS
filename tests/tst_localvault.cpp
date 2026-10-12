@@ -108,6 +108,8 @@ private slots:
     void aWrongDeviceKeyOpensNothingAndSetsNothingAside();
     void thePasswordWrapKeepsItsSettingAndAnOldOneIsMadeAgain();
     void aServerNamingAnotherAccountIsCaught();
+    void aPasswordChangeKeepsBothWrapsUntilItIsSettled();
+    void purgeTakesWhatWasSetAsideToo();
     void anIdentityFileWithForeignPublicKeysIsRefused();
 
 private:
@@ -147,6 +149,9 @@ void TestLocalVault::anAccountIdThatCouldBeAPathIsRefused() {
 
     QVERIFY(LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF")));
     QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF.json")));
+
+    // One case only: another would name other files on a case-sensitive disk.
+    QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789abcdef0123456789abcdef")));
 
     // Nothing that a path, a name filter or a folder walk could take apart.
     QVERIFY(!LocalVault::isAccountId(QStringLiteral("*")));
@@ -609,6 +614,13 @@ void TestLocalVault::aServerNamingAnotherAccountIsCaught() {
     QCOMPARE(KnownAccounts::check(kServer, "8", "Bob", other), KnownAccounts::Verdict::New);
     QCOMPARE(KnownAccounts::check(elsewhere, "7", "Alice", other), KnownAccounts::Verdict::New);
 
+    // Nor may a new user come as this device's account: its vault would be set aside.
+    QCOMPARE(KnownAccounts::check(kServer, "8", "Bob", kAccount), KnownAccounts::Verdict::Changed);
+    QVERIFY(KnownAccounts::heldByAnother(kServer, "8", "Bob", kAccount));
+    QVERIFY(!KnownAccounts::heldByAnother(kServer, "7", "Alice", kAccount));
+    QVERIFY(KnownAccounts::sameName(QStringLiteral(" Alice"), QStringLiteral("aLICE")));
+    QVERIFY(!KnownAccounts::sameName(QStringLiteral("Alice"), QStringLiteral("AIice")));
+
     // A rename takes the name along: the old one is free for whoever has it now.
     KnownAccounts::remember(kServer, "7", "Alicia", kAccount);
     QCOMPARE(KnownAccounts::check(kServer, "9", "Alice", other), KnownAccounts::Verdict::New);
@@ -622,6 +634,50 @@ void TestLocalVault::aServerNamingAnotherAccountIsCaught() {
     QCOMPARE(KnownAccounts::check(kServer, "7", "Alicia", other), KnownAccounts::Verdict::New);
 
     QFile::remove(KnownAccounts::path());
+}
+
+void TestLocalVault::aPasswordChangeKeepsBothWrapsUntilItIsSettled() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+
+    // Sent, not yet answered: either password opens the vault.
+    const QString wrap = LocalVault::addPasswordWrap(kAccount, masterKey, kSecret2);
+    QVERIFY(!wrap.isEmpty());
+
+    // Refused: the new wrap goes, the old password still opens it.
+    LocalVault::settlePasswordWrap(kAccount, wrap, false);
+    auto opened = LocalVault::unlock(kAccount, kSecret, kServer);
+    QVERIFY(!opened.reset);
+    QCOMPARE(opened.masterKey, masterKey);
+
+    // Taken: the old one goes.
+    const QString again = LocalVault::addPasswordWrap(kAccount, masterKey, kSecret2);
+    LocalVault::settlePasswordWrap(kAccount, again, true);
+    opened = LocalVault::unlock(kAccount, kSecret2, kServer);
+    QVERIFY(!opened.reset);
+    QCOMPARE(opened.masterKey, masterKey);
+
+    // Never answered: the next login keeps the wrap its password opens, and
+    // only that one.
+    LocalVault::addPasswordWrap(kAccount, masterKey, kSecret3);
+    opened = LocalVault::unlock(kAccount, kSecret3, kServer);
+    QVERIFY(!opened.reset);
+    QCOMPARE(opened.masterKey, masterKey);
+    opened = LocalVault::unlock(kAccount, kSecret2, kServer);
+    QVERIFY(opened.reset);
+}
+
+void TestLocalVault::purgeTakesWhatWasSetAsideToo() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    DmSessionStore::store(kAccount, kPeer, masterKey, freshRatchetState(), false);
+
+    // Another password: the old material is set aside, readable with the old one.
+    QVERIFY(LocalVault::unlock(kAccount, kSecret2, kServer).reset);
+    QDir dir(LocalVault::dataDir());
+    QVERIFY(!dir.entryList({ QStringLiteral("dm_vault_%1.json.unreadable-*").arg(kAccount) }, QDir::Files).isEmpty());
+
+    // Deleting the account's DM material deletes that too.
+    LocalVault::purge(kAccount);
+    QVERIFY(dir.entryList({ QStringLiteral("dm_*%1*").arg(kAccount) }, QDir::Files).isEmpty());
 }
 
 void TestLocalVault::anIdentityFileWithForeignPublicKeysIsRefused() {

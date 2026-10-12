@@ -136,9 +136,30 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
                 reasonCode == QLatin1String("PASSWORD_CHANGED") ||
                 reasonCode == QLatin1String("SESSION_REVOKED")) {
                 disarmReconnect();
+                endedByServer_ = true;
             }
         }
     );
+
+    resolver_ = new EndpointResolver(this);
+
+    endpointTimer_ = new QTimer(this);
+    endpointTimer_->setSingleShot(true);
+    // An endpoint that has not answered in time is left for the next one.
+    connect(endpointTimer_, &QTimer::timeout, this, [this] {
+        if (!socket || reachedServer_) return;
+        if (!tryNextEndpoint()) return;
+
+        socket->abort();
+    });
+}
+
+void SocketManager::setEndpointResolver(EndpointResolver* resolver) {
+    teardownSocket();
+
+    delete resolver_;
+    resolver_ = resolver;
+    resolver_->setParent(this);
 }
 
 void SocketManager::connectAndAuthenticate(
@@ -175,6 +196,7 @@ void SocketManager::beginConnection(
     const QString& resumeToken
 ) {
     teardownSocket();
+    endedByServer_ = false;
 
     if (secureLayer) {
         delete secureLayer;
@@ -204,6 +226,9 @@ void SocketManager::beginConnection(
     }
 
     socket = new QTcpSocket(this);
+    // Bounded until the server has proved who it is: while the trust
+    // question is up, what it sends waits in the kernel, not in this process.
+    socket->setReadBufferSize(kMaxHandshakeBytes);
 
     handshakeCompleted  = false;
     pendingAction       = action;
@@ -218,6 +243,13 @@ void SocketManager::beginConnection(
 
     connect(socket, &QTcpSocket::connected, this, [this]() {
         qDebug() << "Socket connected";
+
+        // Found: whatever happens from here on is this server's, and no
+        // other endpoint is tried for it.
+        reachedServer_ = true;
+        endpointTimer_->stop();
+        const Endpoint& reached = endpoints_.at(endpointIndex_);
+        emit endpointReached(currentServerId, reached.host, reached.port);
 
         // Room for the attachment chunks in flight, so writing one hands it to
         // the kernel and returns instead of holding the UI until it has gone.
@@ -243,9 +275,7 @@ void SocketManager::beginConnection(
             // the handshake is well under this, and anything larger is not one.
             if (rxBuffer.size() > kMaxPreKeyBytes) {
                 qWarning() << "Dropping the connection - too much data before a handshake";
-                rxBuffer.clear();
-                disconnectFromServer();
-                emit serverUnreachable("The server did not complete the handshake.");
+                endBeforeSession(QStringLiteral("The server did not complete the handshake."));
                 return;
             }
 
@@ -255,9 +285,7 @@ void SocketManager::beginConnection(
 
                 // Pre-handshake refusal, so plain JSON: no session key exists yet.
                 if (obj.value("type").toString() == "SERVER_FULL") {
-                    emit serverUnreachable(
-                        QCoreApplication::translate("SocketManager", "errorMsg.serverFull"));
-                    disconnectFromServer();
+                    endBeforeSession(QCoreApplication::translate("SocketManager", "errorMsg.serverFull"));
                     return;
                 }
 
@@ -269,8 +297,7 @@ void SocketManager::beginConnection(
                     const int proto = obj.value("proto").toInt(-1);
                     if (proto != static_cast<int>(kProtocolVersion)) {
                         qWarning() << "Server speaks protocol" << proto << "; this client speaks" << kProtocolVersion;
-                        emit serverUnreachable(tr("The server speaks a different protocol version. Refusing to connect."));
-                        disconnectFromServer();
+                        endBeforeSession(tr("The server speaks a different protocol version. Refusing to connect."), true);
                         return;
                     }
 
@@ -279,7 +306,7 @@ void SocketManager::beginConnection(
                         secureLayer->deriveSessionKey(serverPub);
                     } catch (const std::exception& e) {
                         qWarning() << "DH key derivation failed:" << e.what();
-                        disconnectFromServer();
+                        endBeforeSession(QString());
                         return;
                     }
 
@@ -374,7 +401,9 @@ void SocketManager::beginConnection(
 
                 if (req.header.magic == MAGIC_LOGIN_RESPONSE) {
                     const QJsonObject login = QJsonDocument::fromJson(plain).object();
-                    const bool success = login.value("status").toString() == QLatin1String("success");
+                    // Read as MessageController reads it, so no status it takes
+                    // for a success can pass by the account check below.
+                    const bool success = login.value("status").toString().toLower() == QLatin1String("success");
                     lastLoginRefusalPasses_ = !success && refusalPasses(login.value("error").toString());
 
                     // A retry the server refused is this class's to deal with:
@@ -413,10 +442,22 @@ void SocketManager::beginConnection(
                     }
                 }
 
+                // A new account the server names as one this device keeps a
+                // vault for, or under another name than asked, is refused.
+                // Answers only to what was asked on this connection: a recovery
+                // answer unasked would end a live session, a registration one
+                // would set up an account nobody made here.
+                if (answersAskedOnly(req.header.magic) && !awaitedAnswers_.remove(req.header.magic)) {
+                    qWarning() << "Ignoring an answer to a request this client did not make";
+                    continue;
+                }
+
+                if (req.header.magic == MAGIC_REGISTER_RESPONSE && !acceptRegisteredAccount(plain)) return;
+
                 if (req.header.magic == MAGIC_RECOVERY_CHALLENGE) {
                     // Only the one answer to a recovery this client asked for
                     // on this connection. Anything else would have the phrase
-                    // derived (slow, and on this thread) and a signature made
+                    // derived (slow, if on a worker) and a signature made
                     // over whatever the server chose, for nobody's request.
                     if (!awaitingRecoveryChallenge_ || pendingRecoveryPhrase.isEmpty()) {
                         qWarning() << "Ignoring a recovery challenge nobody asked for";
@@ -425,50 +466,17 @@ void SocketManager::beginConnection(
 
                     awaitingRecoveryChallenge_ = false;
                     QJsonDocument doc = QJsonDocument::fromJson(plain);
-                    if (doc.isObject() && doc.object().contains("challenge")) {
-                        QByteArray challenge = QByteArray::fromHex(
-                            doc.object()["challenge"].toString().toLatin1()
-                        );
-                        const QByteArray salt = QByteArray::fromHex(doc.object()["salt"].toString().toLatin1());
+                    if (doc.isObject() && doc.object().contains("challenge"))
+                        answerRecoveryChallenge(doc.object());
+                    continue;
+                }
 
-                        // Derived here, from the phrase and the salt the server
-                        // holds for this account, and discarded straight after.
-                        // What is signed names this server, the account and
-                        // the credential being set, under a domain of its own.
-                        QByteArray signature;
-                        QString newSalt, newCredential;
-                        try {
-                            newSalt = synapsys::auth::newLoginSalt();
-                            newCredential = synapsys::auth::loginCredential(pendingRecoveryNewPassword, newSalt, currentServerIdentityKey());
-                            QByteArray pubKey, privKey;
-                            deriveKeypairFromMnemonic(pendingRecoveryPhrase, salt, pubKey, privKey);
-                            signature = signChallenge(synapsys::auth::recoveryMessage(currentServerIdentityKey(), pendingRecoveryAccountId,
-                                                                                      challenge, newSalt, newCredential),
-                                                      privKey);
-                            sodium_memzero(privKey.data(), privKey.size());
-                        } catch (const std::exception& e) {
-                            qWarning() << "Challenge signing failed:" << e.what();
-                            pendingRecoveryPhrase.clear();
-                            wipe(pendingRecoveryNewPassword);
-                            QJsonObject err;
-                            err["error"] = "Signing failed";
-                            queueFrame(MAGIC_RECOVERY_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
-                            continue;
-                        }
-
-                        pendingRecoveryPhrase.clear();
-                        wipe(pendingRecoveryNewPassword);
-
-                        QJsonObject verify;
-                        verify["accountId"]   = pendingRecoveryAccountId;
-                        verify["signature"]   = QString::fromLatin1(signature.toHex());
-                        verify["newPassword"] = newCredential;
-                        verify["newSalt"]     = newSalt;
-                        sendSecureRequest(MAGIC_RECOVERY_VERIFY,
-                            QJsonDocument(verify).toJson(QJsonDocument::Compact));
-                        wipe(newCredential);
-                        pendingRecoveryAccountId.clear();
-                    }
+                // Two this client says to itself, never the server: a logout
+                // (the server ends a session by closing it) and an unreachable
+                // server. Coming from it, they would show the login over a live
+                // session and clear what it holds.
+                if (req.header.magic == MAGIC_LOGOUT || req.header.magic == MAGIC_ERROR_UNREACHABLE) {
+                    qWarning() << "Ignoring a frame only this client sends to itself";
                     continue;
                 }
 
@@ -492,19 +500,10 @@ void SocketManager::beginConnection(
     });
 
     connect(socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        abandonIdentityQuestion();
+        // Nobody answered at this endpoint; the next one may.
+        if (!reachedServer_ && tryNextEndpoint()) return;
 
-        if (reconnectArmed_) {
-            qDebug() << "Reconnect attempt failed:" << socket->errorString();
-            scheduleReconnect();
-            return;
-        }
-
-        emit serverUnreachable("Failed to connect. Server is unreachable.");
-        messageController->processMessage(
-            ("Failed to connect. Server unreachable: " + socket->errorString()).toUtf8(),
-            MAGIC_ERROR_UNREACHABLE
-        );
+        connectionFailed(socket->errorString());
     });
 
     connect(socket, &QTcpSocket::disconnected, this, [this]() {
@@ -532,7 +531,66 @@ void SocketManager::beginConnection(
     });
 
     qDebug() << "Connecting to server...";
-    socket->connectToHost(host, port);
+    endpoints_.clear();
+    endpointIndex_ = 0;
+    reachedServer_ = false;
+
+    // Looked up again every time, so a server that moved is followed.
+    const quint64 generation = connectionGeneration_;
+    resolver_->resolve(host, port, [this, generation](const QList<Endpoint>& endpoints) {
+        if (generation != connectionGeneration_ || !socket) return;
+
+        if (endpoints.isEmpty()) {
+            connectionFailed(QStringLiteral("The domain has no SynapSYS service."));
+            return;
+        }
+
+        endpoints_ = endpoints;
+        endpointIndex_ = 0;
+        connectToEndpoint();
+    });
+}
+
+void SocketManager::connectToEndpoint() {
+    const Endpoint& endpoint = endpoints_.at(endpointIndex_);
+
+    if (endpointIndex_ + 1 < endpoints_.size()) endpointTimer_->start(kEndpointConnectTimeoutMs);
+    socket->connectToHost(endpoint.host, endpoint.port);
+}
+
+bool SocketManager::tryNextEndpoint() {
+    if (endpointIndex_ + 1 >= endpoints_.size()) return false;
+
+    ++endpointIndex_;
+    endpointTimer_->stop();
+
+    // Not from inside the socket's own report of the failure, which is not
+    // done with the socket yet.
+    const quint64 generation = connectionGeneration_;
+    QTimer::singleShot(0, this, [this, generation] {
+        if (generation != connectionGeneration_ || !socket || reachedServer_) return;
+        connectToEndpoint();
+    });
+    return true;
+}
+
+void SocketManager::connectionFailed(const QString& detail) {
+    abandonIdentityQuestion();
+
+    if (reconnectArmed_) {
+        qDebug() << "Reconnect attempt failed:" << detail;
+        scheduleReconnect();
+        return;
+    }
+
+    // The server ending the session closes it too; that was said already, and is no unreachable server.
+    if (endedByServer_) return;
+
+    emit serverUnreachable("Failed to connect. Server is unreachable.");
+    messageController->processMessage(
+        ("Failed to connect. Server unreachable: " + detail).toUtf8(),
+        MAGIC_ERROR_UNREACHABLE
+    );
 }
 
 void SocketManager::onServerInfo(const QByteArray& plain) {
@@ -583,7 +641,17 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
     if (!trustStore.hasPinnedKey(currentServerId)) {
         pendingServerIdentityKey  = identityKey;
         pendingServerName         = shownName;
-        emit newServerIdentityDiscovered(currentServerId, shownName, ServerTrustStore::fingerprint(identityKey));
+
+        // Asked after this read is over: the question waits for the user in
+        // a nested loop, and asked from in here the socket would not be read
+        // meanwhile, its buffer unchecked, but grow.
+        const QString serverId = currentServerId;
+        const QString fingerprint = ServerTrustStore::fingerprint(identityKey);
+        const quint64 generation = connectionGeneration_;
+        QMetaObject::invokeMethod(this, [this, serverId, shownName, fingerprint, generation] {
+            if (generation != connectionGeneration_ || pendingServerIdentityKey.isEmpty()) return;
+            emit newServerIdentityDiscovered(serverId, shownName, fingerprint);
+        }, Qt::QueuedConnection);
         return;
     }
 
@@ -603,6 +671,10 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
 void SocketManager::finishHandshake() {
     pendingServerEphemeralPub.clear();
     sessionReady = true;
+
+    // Proved: from here every frame is sealed and counted, and attachments
+    // come in large chunks.
+    if (socket) socket->setReadBufferSize(0);
 
     if (!pendingIconBytes.isEmpty())
         emit serverIconUpdated(currentServerId, QString::fromLatin1(pendingIconBytes.toBase64()));
@@ -638,45 +710,15 @@ void SocketManager::finishHandshake() {
             wipe(pendingPassword_);
             break;
 
-        case PostHandshakeAction::BackupCodeRecovery: {
-            QJsonObject obj;
-            obj["accountId"] = pendingBackupAccountId;
-            try {
-                // The code stays here; the server is sent its verifier.
-                const QString verifier = synapsys::auth::backupCodeVerifier(pendingBackupCode);
-                if (verifier.isEmpty()) {
-                    // Not a code at all: refused here, as the server would refuse it.
-                    queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
-                    pendingBackupAccountId.clear();
-                    wipe(pendingBackupCode);
-                    wipe(pendingBackupNewPassword);
-                    break;
-                }
-
-                obj["verifier"] = verifier;
-                const QString newSalt = synapsys::auth::newLoginSalt();
-                obj["newPassword"] = synapsys::auth::loginCredential(pendingBackupNewPassword, newSalt, currentServerIdentityKey());
-                obj["newSalt"]     = newSalt;
-            } catch (const std::exception& e) {
-                qWarning() << "Backup-code recovery could not be prepared:" << e.what();
-                obj = QJsonObject();
-            }
-
-            if (!obj.isEmpty())
-                sendSecureRequest(MAGIC_BACKUP_RECOVERY, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-            else
-                queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"));
-
-            pendingBackupAccountId.clear();
-            wipe(pendingBackupCode);
-            wipe(pendingBackupNewPassword);
+        case PostHandshakeAction::BackupCodeRecovery:
+            prepareBackupCodeRecovery();
             break;
-        }
 
         case PostHandshakeAction::SeedPhraseRecovery: {
             awaitingRecoveryChallenge_ = !pendingRecoveryPhrase.isEmpty();
             QJsonObject obj;
             obj["accountId"] = pendingRecoveryAccountId;
+            awaitedAnswers_.insert(MAGIC_RECOVERY_RESPONSE);
             sendSecureRequest(MAGIC_RECOVERY_REQUEST,
                 QJsonDocument(obj).toJson(QJsonDocument::Compact));
             break;
@@ -707,22 +749,193 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
     if (pendingPassword_.isEmpty() || pendingUsername.isEmpty()) { wipe(pendingPassword_); return; }
     if (!synapsys::auth::isLoginSalt(salt)) return fail(answer.value("error").toString(QStringLiteral("SERVER_ERROR")));
 
+    // Derived on a worker: Argon2id holds a thread for a good part of a
+    // second, and this one draws the window and reads the socket.
     const QByteArray identity = currentServerIdentityKey();
-    QJsonObject login;
-    login["username"] = pendingUsername;
-    try {
-        pendingCredential_ = synapsys::auth::loginCredential(pendingPassword_, salt, identity);
-    } catch (const std::exception& e) {
-        qWarning() << "The login credential could not be derived:" << e.what();
-        return fail(QStringLiteral("SERVER_ERROR"));
-    }
-
-    login["password"] = pendingCredential_;
-    // A token to log back in with, instead of keeping the credential for it.
-    login["resume"] = true;
-    pendingByPassword_ = true;
+    const quint64 generation = connectionGeneration_;
+    auto secret = std::make_shared<QString>(pendingPassword_.constData(), pendingPassword_.size());
     wipe(pendingPassword_);
-    sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
+
+    auto* watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, generation] {
+        // Taken, not copied: wiping it then wipes the only copy.
+        QString credential = watcher->future().takeResult();
+        watcher->deleteLater();
+
+        // The connection it was made for has gone: nothing is sent on another.
+        if (generation != connectionGeneration_ || !isConnected() || !sessionReady || pendingUsername.isEmpty()) {
+            wipe(credential);
+            return;
+        }
+        if (credential.isEmpty()) {
+            QJsonObject err;
+            err["error"] = QStringLiteral("SERVER_ERROR");
+            queueFrame(MAGIC_LOGIN_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
+            return;
+        }
+
+        wipe(pendingCredential_);
+        pendingCredential_ = credential;
+        wipe(credential);
+
+        QJsonObject login;
+        login["username"] = pendingUsername;
+        login["password"] = pendingCredential_;
+        // A token to log back in with, instead of keeping the credential for it.
+        login["resume"] = true;
+        pendingByPassword_ = true;
+        sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
+    });
+    watcher->setFuture(QtConcurrent::run([secret, salt, identity] {
+        QString credential;
+        try {
+            credential = synapsys::auth::loginCredential(*secret, salt, identity);
+        } catch (const std::exception& e) {
+            qWarning() << "The login credential could not be derived:" << e.what();
+        }
+        wipe(*secret);
+        return credential;
+    }));
+}
+
+void SocketManager::prepareBackupCodeRecovery() {
+    // Taken from the members, so they are held nowhere once the worker is done.
+    const QString accountId = pendingBackupAccountId;
+    auto code = std::make_shared<QString>(pendingBackupCode.constData(), pendingBackupCode.size());
+    auto newPassword = std::make_shared<QString>(pendingBackupNewPassword.constData(), pendingBackupNewPassword.size());
+    pendingBackupAccountId.clear();
+    wipe(pendingBackupCode);
+    wipe(pendingBackupNewPassword);
+
+    struct Prepared {
+        QString verifier, newSalt, newCredential;
+        bool notACode = false;
+        bool ok = false;
+    };
+
+    // On a worker: the verifier and the credential are Argon2id derivations.
+    const QByteArray identity = currentServerIdentityKey();
+    const quint64 generation = connectionGeneration_;
+    auto* watcher = new QFutureWatcher<Prepared>(this);
+    connect(watcher, &QFutureWatcher<Prepared>::finished, this, [this, watcher, generation, accountId] {
+        Prepared p = watcher->future().takeResult();
+        watcher->deleteLater();
+
+        if (generation != connectionGeneration_ || !isConnected() || !sessionReady) {
+            wipe(p.newCredential);
+            return;
+        }
+
+        // Not a code at all: refused here, as the server would refuse it.
+        if (p.notACode) {
+            queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
+            return;
+        }
+        if (!p.ok) {
+            queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"));
+            return;
+        }
+
+        // The code stays here; the server is sent its verifier.
+        QJsonObject obj;
+        obj["accountId"]   = accountId;
+        obj["verifier"]    = p.verifier;
+        obj["newPassword"] = p.newCredential;
+        obj["newSalt"]     = p.newSalt;
+        awaitedAnswers_.insert(MAGIC_BACKUP_RECOVERY_RESPONSE);
+        sendSecureRequest(MAGIC_BACKUP_RECOVERY, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        wipe(p.newCredential);
+    });
+    watcher->setFuture(QtConcurrent::run([code, newPassword, identity] {
+        Prepared p;
+        try {
+            p.verifier = synapsys::auth::backupCodeVerifier(*code);
+            if (p.verifier.isEmpty()) {
+                p.notACode = true;
+            } else {
+                p.newSalt = synapsys::auth::newLoginSalt();
+                p.newCredential = synapsys::auth::loginCredential(*newPassword, p.newSalt, identity);
+                p.ok = true;
+            }
+        } catch (const std::exception& e) {
+            qWarning() << "Backup-code recovery could not be prepared:" << e.what();
+            wipe(p.newCredential);
+        }
+        wipe(*code);
+        wipe(*newPassword);
+        return p;
+    }));
+}
+
+void SocketManager::answerRecoveryChallenge(const QJsonObject& challengeObj) {
+    const QByteArray challenge = QByteArray::fromHex(challengeObj["challenge"].toString().toLatin1());
+    const QByteArray salt = QByteArray::fromHex(challengeObj["salt"].toString().toLatin1());
+
+    // Taken from the members, so they are held nowhere once the worker is done.
+    auto phrase = std::make_shared<QStringList>(pendingRecoveryPhrase);
+    auto newPassword = std::make_shared<QString>(pendingRecoveryNewPassword.constData(), pendingRecoveryNewPassword.size());
+    const QString accountId = pendingRecoveryAccountId;
+    pendingRecoveryPhrase.clear();
+    wipe(pendingRecoveryNewPassword);
+    pendingRecoveryAccountId.clear();
+
+    struct Signed {
+        QByteArray signature;
+        QString newSalt, newCredential;
+        bool ok = false;
+    };
+
+    // Derived on a worker, from the phrase and the salt the server holds for
+    // this account, and discarded straight after (Argon2id, twice). What is
+    // signed names this server, the account and the credential being set,
+    // under a domain of its own.
+    const QByteArray identity = currentServerIdentityKey();
+    const quint64 generation = connectionGeneration_;
+    auto* watcher = new QFutureWatcher<Signed>(this);
+    connect(watcher, &QFutureWatcher<Signed>::finished, this, [this, watcher, generation, accountId] {
+        Signed done = watcher->future().takeResult();
+        watcher->deleteLater();
+
+        if (generation != connectionGeneration_ || !isConnected() || !sessionReady) {
+            wipe(done.newCredential);
+            return;
+        }
+        if (!done.ok) {
+            QJsonObject err;
+            err["error"] = QStringLiteral("SERVER_ERROR");
+            queueFrame(MAGIC_RECOVERY_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
+            return;
+        }
+
+        QJsonObject verify;
+        verify["accountId"]   = accountId;
+        verify["signature"]   = QString::fromLatin1(done.signature.toHex());
+        verify["newPassword"] = done.newCredential;
+        verify["newSalt"]     = done.newSalt;
+        awaitedAnswers_.insert(MAGIC_RECOVERY_RESPONSE);
+        sendSecureRequest(MAGIC_RECOVERY_VERIFY, QJsonDocument(verify).toJson(QJsonDocument::Compact));
+        wipe(done.newCredential);
+    });
+    watcher->setFuture(QtConcurrent::run([phrase, newPassword, accountId, challenge, salt, identity] {
+        Signed out;
+        try {
+            out.newSalt = synapsys::auth::newLoginSalt();
+            out.newCredential = synapsys::auth::loginCredential(*newPassword, out.newSalt, identity);
+            QByteArray pubKey, privKey;
+            deriveKeypairFromMnemonic(*phrase, salt, pubKey, privKey);
+            out.signature = signChallenge(synapsys::auth::recoveryMessage(identity, accountId, challenge,
+                                                                          out.newSalt, out.newCredential),
+                                          privKey);
+            sodium_memzero(privKey.data(), static_cast<size_t>(privKey.size()));
+            out.ok = true;
+        } catch (const std::exception& e) {
+            qWarning() << "Challenge signing failed:" << e.what();
+            wipe(out.newCredential);
+        }
+        wipe(*newPassword);
+        phrase->clear();
+        return out;
+    }));
 }
 
 void SocketManager::wipePendingBackupCodes() {
@@ -750,11 +963,22 @@ bool SocketManager::acceptLoginAccount(const QJsonObject& login) {
     const QString userId = user.value("userId").toString();
     const QString username = user.value("username").toString();
 
-    // One not shaped like an account is MessageController's to refuse.
-    if (!LocalVault::isAccountId(accountId) || userId.isEmpty() || username.isEmpty()) return true;
+    // An account this check cannot compare is not logged in to: a user id
+    // left out, or sent as a number, would skip it, and a fresh vault and DM
+    // identity would follow without a word. So would an account id in
+    // another letter case, which names other files on a case-sensitive disk.
+    if (!LocalVault::isAccountId(accountId) || !LocalVault::isPeerId(userId) || username.trimmed().isEmpty())
+        return refuseLoginAccount(QStringLiteral("BAD_ACCOUNT_ID"));
 
     const QString tag = LocalVault::serverTag(currentServerIdentityKey());
-    if (KnownAccounts::check(tag, userId, username, accountId) != KnownAccounts::Verdict::Changed) {
+    const KnownAccounts::Verdict verdict = KnownAccounts::check(tag, userId, username, accountId);
+
+    // An account never seen here is the one the user asked for, by name: a
+    // look-alike name, with ids of its own, is another account, and so is
+    // anything once the name typed and the name answered differ.
+    const bool asked = pendingUsername.isEmpty()
+        || KnownAccounts::sameName(username, pendingUsername);
+    if (verdict == KnownAccounts::Verdict::Same || (verdict == KnownAccounts::Verdict::New && asked)) {
         KnownAccounts::remember(tag, userId, username, accountId);
         return true;
     }
@@ -764,11 +988,55 @@ bool SocketManager::acceptLoginAccount(const QJsonObject& login) {
     // identity and no verified contacts, and take whatever keys it hands
     // out for them on trust. Refused, and said why.
     qWarning() << "The server names another account for this user than it did before; not logging in.";
+    return refuseLoginAccount(QStringLiteral("ACCOUNT_CHANGED"));
+}
+
+bool SocketManager::acceptRegisteredAccount(const QByteArray& plain) {
+    const QJsonObject answer = QJsonDocument::fromJson(plain).object();
+    const QString status = answer.value("status").toString().toLower();
+    if (status != QLatin1String("success") && status != QLatin1String("register_ok")) return true;
+
+    const QJsonObject user = answer.value("user").toObject();
+    const QString accountId = answer.value("accountId").toString();
+    const QString userId = user.value("userId").toString();
+    const QString username = user.value("username").toString();
+
+    auto refuse = [this](const QString& code) {
+        disconnectFromServer();
+        QJsonObject refusal;
+        refusal["status"] = QStringLiteral("error");
+        refusal["error"] = code;
+        queueFrame(MAGIC_REGISTER_RESPONSE, QJsonDocument(refusal).toJson(QJsonDocument::Compact));
+        return false;
+    };
+
+    if (!LocalVault::isAccountId(accountId) || !LocalVault::isPeerId(userId) || username.trimmed().isEmpty())
+        return refuse(QStringLiteral("BAD_ACCOUNT_ID"));
+
+    // A new account is new: an id this device keeps a vault or a record for
+    // would have that account's vault set aside and a fresh one made under
+    // this password. Nor is it another name than the one asked for.
+    const QString tag = LocalVault::serverTag(currentServerIdentityKey());
+    if (LocalVault::exists(accountId)
+        || KnownAccounts::check(tag, userId, username, accountId) != KnownAccounts::Verdict::New
+        || (!pendingUsername.isEmpty() && !KnownAccounts::sameName(username, pendingUsername))) {
+        qWarning() << "The server names an account this device knows for a new registration; not going on.";
+        return refuse(QStringLiteral("ACCOUNT_CHANGED"));
+    }
+
+    KnownAccounts::remember(tag, userId, username, accountId);
+    return true;
+}
+
+bool SocketManager::refuseLoginAccount(const QString& code) {
     lastLoginRefusalPasses_ = false;
-    if (reconnecting_) onReconnectLoginFailed(QStringLiteral("ACCOUNT_CHANGED"));
+    if (reconnecting_) onReconnectLoginFailed(code);
     else disconnectFromServer();
 
-    queueFrame(MAGIC_LOGIN_RESPONSE, QByteArrayLiteral("{\"status\":\"error\",\"error\":\"ACCOUNT_CHANGED\"}"));
+    QJsonObject refusal;
+    refusal["status"] = QStringLiteral("error");
+    refusal["error"] = code;
+    queueFrame(MAGIC_LOGIN_RESPONSE, QJsonDocument(refusal).toJson(QJsonDocument::Compact));
     return false;
 }
 
@@ -800,6 +1068,41 @@ QString SocketManager::credentialFor(const QString& password) const {
         qWarning() << "The login credential could not be derived:" << e.what();
         return {};
     }
+}
+
+void SocketManager::credentialsFor(const QStringList& passwords, QObject* context,
+                                   std::function<void(QStringList)> done) const
+{
+    // On a worker: each is an Argon2id derivation. The answer goes to
+    // @p context's thread, and not at all once it is gone.
+    const QString salt = sessionLoginSalt_;
+    const QByteArray identity = currentServerIdentityKey();
+    auto secrets = std::make_shared<QStringList>();
+    for (const QString& password : passwords) secrets->append(QString(password.constData(), password.size()));
+
+    auto* watcher = new QFutureWatcher<QStringList>(context);
+    QObject::connect(watcher, &QFutureWatcher<QStringList>::finished, context, [watcher, done = std::move(done)] {
+        QStringList credentials = watcher->future().takeResult();
+        watcher->deleteLater();
+        done(credentials);
+        for (QString& credential : credentials) wipe(credential);
+    });
+    watcher->setFuture(QtConcurrent::run([secrets, salt, identity] {
+        QStringList out;
+        for (QString& secret : *secrets) {
+            QString credential;
+            if (synapsys::auth::isLoginSalt(salt)) {
+                try {
+                    credential = synapsys::auth::loginCredential(secret, salt, identity);
+                } catch (const std::exception& e) {
+                    qWarning() << "The login credential could not be derived:" << e.what();
+                }
+            }
+            out.append(credential);
+            wipe(secret);
+        }
+        return out;
+    }));
 }
 
 void SocketManager::onLoginSucceeded() {
@@ -946,6 +1249,33 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
     return true;
 }
 
+bool SocketManager::answersAskedOnly(quint32 magic) {
+    return magic == MAGIC_REGISTER_RESPONSE || magic == MAGIC_RECOVERY_RESPONSE
+        || magic == MAGIC_BACKUP_RECOVERY_RESPONSE || magic == MAGIC_BACKUP_REGENERATE_RESPONSE
+        || magic == MAGIC_RECOVERY_PROVISION_RESPONSE;
+}
+
+void SocketManager::endBeforeSession(const QString& why, bool permanent) {
+    // Retrying a session that dropped: a server that is full, restarting or
+    // mid-upgrade is tried again later, as a dropped connection is. Ended
+    // for good, the session's token would be forgotten over a busy moment.
+    if (reconnectArmed_ && socket && !permanent) {
+        rxBuffer.clear();
+        socket->abort();
+        return;
+    }
+
+    // What no retry changes (a server now speaking another protocol) ends a
+    // session being retried as well: back to the login, and said why.
+    const bool wasSession = reconnectArmed_;
+    rxBuffer.clear();
+    disconnectFromServer();
+    if (wasSession)
+        messageController->processMessage(
+            QApplication::translate("MessageController", "label.logoutMessage").toUtf8(), MAGIC_LOGOUT);
+    if (!why.isEmpty()) emit serverUnreachable(why);
+}
+
 void SocketManager::abandonIdentityQuestion() {
     if (pendingServerIdentityKey.isEmpty()) return;
 
@@ -963,6 +1293,14 @@ void SocketManager::disconnectFromServer() {
 void SocketManager::teardownSocket() {
     loggedIn_ = false;
 
+    // A lookup or a move to the next endpoint still under way is for a
+    // connection that is over.
+    if (resolver_) resolver_->cancel();
+    if (endpointTimer_) endpointTimer_->stop();
+    endpoints_.clear();
+    endpointIndex_ = 0;
+    reachedServer_ = false;
+
     // Whatever was waiting on this connection will not be answered on it.
     wipePendingSecrets();
     abandonIdentityQuestion();
@@ -973,6 +1311,8 @@ void SocketManager::teardownSocket() {
     ++connectionGeneration_;
     pendingFrames_.clear();
     pendingFrameBytes_ = 0;
+    framesHeld_ = false;
+    awaitedAnswers_.clear();
 
     if (socket) {
         emit connectionEnded();
@@ -1082,6 +1422,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
         obj["recoveryKey"]  = QString::fromLatin1(p.recoveryKey.toHex());
         obj["recoverySalt"] = QString::fromLatin1(p.recoverySalt.toHex());
         obj["inviteCode"]   = pendingInviteCode;
+        awaitedAnswers_.insert(MAGIC_REGISTER_RESPONSE);
         sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
         forget();
     });
@@ -1172,21 +1513,51 @@ void SocketManager::sendUpdateProfile(
 void SocketManager::sendBackupCodeRegenerate(const QString& currentHash) {
     if (!isConnected()) return;
 
-    QJsonObject obj;
-    obj["current"] = currentHash;
-    try {
-        wipePendingBackupCodes();
-        pendingBackupCodes_ = synapsys::auth::newBackupCodes();
-        obj["verifiers"] = verifiersOf(pendingBackupCodes_);
-    } catch (const std::exception& e) {
-        qWarning() << "Backup codes could not be made:" << e.what();
-        wipePendingBackupCodes();
-        messageController->processMessage(
-            QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_BACKUP_REGENERATE_RESPONSE);
-        return;
-    }
+    struct Made {
+        QStringList codes;
+        QJsonArray verifiers;
+        bool ok = false;
+    };
 
-    sendSecureRequest(MAGIC_BACKUP_REGENERATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    // Made on a worker: a verifier is an Argon2id derivation, eight of them.
+    const quint64 generation = connectionGeneration_;
+    auto* watcher = new QFutureWatcher<Made>(this);
+    connect(watcher, &QFutureWatcher<Made>::finished, this, [this, watcher, generation, currentHash] {
+        Made made = watcher->future().takeResult();
+        watcher->deleteLater();
+
+        if (generation != connectionGeneration_ || !isConnected()) {
+            for (QString& code : made.codes) wipe(code);
+            return;
+        }
+        if (!made.ok) {
+            messageController->processMessage(
+                QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_BACKUP_REGENERATE_RESPONSE);
+            return;
+        }
+
+        wipePendingBackupCodes();
+        pendingBackupCodes_ = made.codes;
+
+        QJsonObject obj;
+        obj["current"] = currentHash;
+        obj["verifiers"] = made.verifiers;
+        awaitedAnswers_.insert(MAGIC_BACKUP_REGENERATE_RESPONSE);
+        sendSecureRequest(MAGIC_BACKUP_REGENERATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    });
+    watcher->setFuture(QtConcurrent::run([] {
+        Made made;
+        try {
+            made.codes = synapsys::auth::newBackupCodes();
+            made.verifiers = verifiersOf(made.codes);
+            made.ok = true;
+        } catch (const std::exception& e) {
+            qWarning() << "Backup codes could not be made:" << e.what();
+            for (QString& code : made.codes) wipe(code);
+            made.codes.clear();
+        }
+        return made;
+    }));
 }
 
 void SocketManager::sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata) {
@@ -1202,35 +1573,64 @@ void SocketManager::sendAccountDelete(const QString& currentHash, bool removeMes
 void SocketManager::sendRecoveryProvision(const QString& currentHash) {
     if (!isConnected()) return;
 
-    QStringList mnemonic;
-    QByteArray pubKey, privKey;
-    QByteArray recoverySalt(crypto_pwhash_SALTBYTES, 0);
-    randombytes_buf(recoverySalt.data(), static_cast<size_t>(recoverySalt.size()));
-    QJsonArray verifiers;
-    try {
-        mnemonic = generateMnemonic();
-        deriveKeypairFromMnemonic(mnemonic, recoverySalt, pubKey, privKey);
-        wipePendingBackupCodes();
-        pendingBackupCodes_ = synapsys::auth::newBackupCodes();
-        verifiers = verifiersOf(pendingBackupCodes_);
-    } catch (const std::exception& e) {
-        qWarning() << "Keypair generation failed:" << e.what();
-        sodium_memzero(privKey.data(), static_cast<size_t>(privKey.size()));
-        wipePendingBackupCodes();
-        messageController->processMessage(
-            QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_RECOVERY_PROVISION_RESPONSE);
-        return;
-    }
+    struct Made {
+        QStringList mnemonic, codes;
+        QByteArray pubKey, recoverySalt;
+        QJsonArray verifiers;
+        bool ok = false;
+    };
 
-    pendingMnemonic = mnemonic;
-    sodium_memzero(privKey.data(), privKey.size());
+    // Made on a worker: the phrase's key and each code's verifier are
+    // Argon2id derivations, seconds of them on a slow machine.
+    const quint64 generation = connectionGeneration_;
+    auto* watcher = new QFutureWatcher<Made>(this);
+    connect(watcher, &QFutureWatcher<Made>::finished, this, [this, watcher, generation, currentHash] {
+        Made made = watcher->future().takeResult();
+        watcher->deleteLater();
 
-    QJsonObject obj;
-    obj["current"]      = currentHash;
-    obj["recoveryKey"]  = QString::fromLatin1(pubKey.toHex());
-    obj["recoverySalt"] = QString::fromLatin1(recoverySalt.toHex());
-    obj["verifiers"]    = verifiers;
-    sendSecureRequest(MAGIC_RECOVERY_PROVISION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        if (generation != connectionGeneration_ || !isConnected()) {
+            for (QString& code : made.codes) wipe(code);
+            made.mnemonic.clear();
+            return;
+        }
+        if (!made.ok) {
+            messageController->processMessage(
+                QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_RECOVERY_PROVISION_RESPONSE);
+            return;
+        }
+
+        wipePendingBackupCodes();
+        pendingBackupCodes_ = made.codes;
+        pendingMnemonic = made.mnemonic;
+
+        QJsonObject obj;
+        obj["current"]      = currentHash;
+        obj["recoveryKey"]  = QString::fromLatin1(made.pubKey.toHex());
+        obj["recoverySalt"] = QString::fromLatin1(made.recoverySalt.toHex());
+        obj["verifiers"]    = made.verifiers;
+        awaitedAnswers_.insert(MAGIC_RECOVERY_PROVISION_RESPONSE);
+        sendSecureRequest(MAGIC_RECOVERY_PROVISION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    });
+    watcher->setFuture(QtConcurrent::run([] {
+        Made made;
+        QByteArray privKey;
+        made.recoverySalt = QByteArray(crypto_pwhash_SALTBYTES, 0);
+        randombytes_buf(made.recoverySalt.data(), static_cast<size_t>(made.recoverySalt.size()));
+        try {
+            made.mnemonic = generateMnemonic();
+            deriveKeypairFromMnemonic(made.mnemonic, made.recoverySalt, made.pubKey, privKey);
+            made.codes = synapsys::auth::newBackupCodes();
+            made.verifiers = verifiersOf(made.codes);
+            made.ok = true;
+        } catch (const std::exception& e) {
+            qWarning() << "Keypair generation failed:" << e.what();
+            for (QString& code : made.codes) wipe(code);
+            made.codes.clear();
+            made.mnemonic.clear();
+        }
+        if (!privKey.isEmpty()) sodium_memzero(privKey.data(), static_cast<size_t>(privKey.size()));
+        return made;
+    }));
 }
 
 bool SocketManager::queueFrame(quint32 magic, const QByteArray& body) {
@@ -1244,6 +1644,14 @@ bool SocketManager::queueFrame(quint32 magic, const QByteArray& body) {
     return true;
 }
 
+void SocketManager::holdFrames(bool hold) {
+    framesHeld_ = hold;
+    if (hold || pendingFrames_.isEmpty() || drainScheduled_) return;
+
+    drainScheduled_ = true;
+    QMetaObject::invokeMethod(this, &SocketManager::drainPendingFrames, Qt::QueuedConnection);
+}
+
 void SocketManager::drainPendingFrames() {
     drainScheduled_ = false;
 
@@ -1253,7 +1661,8 @@ void SocketManager::drainPendingFrames() {
     draining_ = true;
     const QScopeGuard resetDraining([this] { draining_ = false; });
 
-    while (!pendingFrames_.isEmpty()) {
+    // Held, the queue waits for holdFrames(false), even one frame into a drain.
+    while (!pendingFrames_.isEmpty() && !framesHeld_) {
         const PendingFrame frame = pendingFrames_.takeFirst();
         pendingFrameBytes_ -= frame.body.size();
 
@@ -1302,6 +1711,24 @@ void SocketManager::sendUserManagementAction(const QString& action, const QStrin
     obj["userId"] = userId;
     if (!roleId.isEmpty()) obj["roleId"] = roleId;
     sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendTimeout(const QString& userId, int seconds, const QString& reason) {
+    if (!isConnected()) return;
+
+    QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", userId}, {"seconds", seconds} };
+    if (!reason.isEmpty()) obj["reason"] = reason;
+    sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendInvitePause(const QJsonObject& body) {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_INVITE_PAUSE, QJsonDocument(body).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendInvitePauseGet() {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_INVITE_PAUSE_GET, QJsonDocument(QJsonObject()).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendRoleManage(const QJsonObject& body) {

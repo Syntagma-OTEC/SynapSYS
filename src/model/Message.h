@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QDateTime>
+#include <QSet>
 #include <QVector>
 
 namespace synapsys::model {
@@ -42,6 +43,24 @@ namespace synapsys::model {
      */
     class Message {
     public:
+        /**
+         * @brief Author of every message a reflex posts.
+         *
+         * No account has it: real ids are snowflakes, 1 is a deleted account's
+         * messages and 2 the console in the audit log. Who posted it is the
+         * reflex(), whose name and picture the server sends with the message.
+         */
+        static constexpr quint64 kReflexAuthorId = 3;
+
+        /** @brief Most role mentions read of one message: no server has more roles. */
+        static constexpr int kMaxReadMentionRoles = 250;
+
+        /** @brief Most kinds of reaction read of one message. */
+        static constexpr int kMaxReadReactionKinds = 100;
+
+        /** @brief Most people read for one reaction; far past any real one. */
+        static constexpr int kMaxReadReactors = 10000;
+
         /** @brief Constructs an empty message. */
         Message() {}
 
@@ -148,6 +167,47 @@ namespace synapsys::model {
          *         "post", "forum" or "media" for an announcement, a forum post or a media item.
          */
         QString kind() const { return kind_; }
+
+        /** @return The reflex that posted it; empty for anything a person wrote. */
+        QString reflexId() const { return reflexId_; }
+
+        /** @return The reflex's name as it posted: always shown with the REFLEX badge, never as a member's. */
+        QString personaName() const { return personaName_; }
+
+        /** @return The hash of the reflex's picture; empty for the standard one. */
+        QString personaPicture() const { return personaPicture_; }
+
+        /**
+         * @brief Marks the message as a reflex's, under its name and picture.
+         * @param id The reflex.
+         * @param name Its name.
+         * @param picture Its picture's hash; empty for the standard one.
+         */
+        void setReflex(const QString& id, const QString& name, const QString& picture) {
+            reflexId_ = id;
+            personaName_ = name;
+            personaPicture_ = picture;
+        }
+
+        /** @return Who used the command or action this answers; 0 for anything else. */
+        quint64 invokerId() const { return invokerId_; }
+
+        /** @return "command" or "action", for what invokerId() used. */
+        QString invocationKind() const { return invocationKind_; }
+
+        /** @return The command's name or the action's label. */
+        QString invocationName() const { return invocationName_; }
+
+        /** @return What they gave it, "option: value · …", sealed like the content. */
+        QString invocationArgs() const { return invocationArgs_; }
+
+        /** @brief Marks it as the answer to a command or an action someone used. */
+        void setInvocation(quint64 invoker, const QString& kind, const QString& name, const QString& sealedArgs) {
+            invokerId_ = invoker;
+            invocationKind_ = kind;
+            invocationName_ = name;
+            invocationArgs_ = sealedArgs;
+        }
 
         /** @return Whether it is a notice the server wrote, with no text of its own. */
         bool isNotice() const { return kind_ == QLatin1String("pin"); }
@@ -271,6 +331,11 @@ namespace synapsys::model {
                 obj["target"] = target_;
             }
             if (!card_.isEmpty()) obj["card"] = card_;
+            if (!reflexId_.isEmpty())
+                obj["reflex"] = QJsonObject{ {"id", reflexId_}, {"name", personaName_}, {"picture", personaPicture_} };
+            if (invokerId_ != 0)
+                obj["invocation"] = QJsonObject{ {"userId", QString::number(invokerId_)}, {"kind", invocationKind_},
+                                                 {"name", invocationName_}, {"args", invocationArgs_} };
 
             if (!reactions_.isEmpty()) {
                 QJsonArray reactions;
@@ -326,9 +391,16 @@ namespace synapsys::model {
             msg.deleted_ = obj["deleted"].toBool(false);
             msg.mentionEveryone_ = obj["mentionEveryone"].toBool(false);
 
+            // Each id once, through a set, and no more than a server has
+            // roles: a list as long as a frame allows, compared each with
+            // all before it, would hang every login that loads the message.
+            QSet<quint64> seenRoles;
             for (const QJsonValue& v : obj["mentionRoles"].toArray()) {
+                if (msg.mentionRoles_.size() >= kMaxReadMentionRoles) break;
                 const quint64 id = v.toString().toULongLong();
-                if (id != 0 && !msg.mentionRoles_.contains(id)) msg.mentionRoles_.append(id);
+                if (id == 0 || seenRoles.contains(id)) continue;
+                seenRoles.insert(id);
+                msg.mentionRoles_.append(id);
             }
 
             if (obj.contains("editedAt"))
@@ -343,17 +415,41 @@ namespace synapsys::model {
 
             // A poll's or a form's state; a forum post's (model/Forum.h).
             if (obj["card"].isObject() && (msg.kind_ == QLatin1String("poll") || msg.kind_ == QLatin1String("form")
-                                           || msg.kind_ == QLatin1String("forum")))
+                                           || msg.kind_ == QLatin1String("forum") || msg.kind_ == QLatin1String("rcard")))
                 msg.card_ = obj["card"].toObject();
             if (const quint64 thread = obj["threadId"].toString().toULongLong(); thread != 0)
                 msg.threadId_ = QString::number(thread);
 
+            // Only on the author no account has: a person's message never passes for a reflex's.
+            if (msg.userId_ == kReflexAuthorId && obj["reflex"].isObject()) {
+                const QJsonObject reflex = obj["reflex"].toObject();
+                if (const quint64 id = reflex["id"].toString().toULongLong(); id != 0) {
+                    msg.reflexId_ = QString::number(id);
+                    msg.personaName_ = reflex["name"].toString();
+                    msg.personaPicture_ = reflex["picture"].toString();
+                }
+                const QJsonObject invocation = obj["invocation"].toObject();
+                if (const quint64 invoker = invocation["userId"].toString().toULongLong(); invoker != 0) {
+                    msg.invokerId_ = invoker;
+                    msg.invocationKind_ = invocation["kind"].toString() == QLatin1String("action") ? QStringLiteral("action")
+                                                                                                    : QStringLiteral("command");
+                    msg.invocationName_ = invocation["name"].toString();
+                    msg.invocationArgs_ = invocation["args"].toString();
+                }
+            }
+
+            // The same for reactions: each user once, through a set, and caps.
             for (const QJsonValue& v : obj["reactions"].toArray()) {
+                if (msg.reactions_.size() >= kMaxReadReactionKinds) break;
                 Reaction r;
                 r.key = v.toObject()["key"].toString();
+                QSet<quint64> seenUsers;
                 for (const QJsonValue& u : v.toObject()["users"].toArray()) {
+                    if (r.users.size() >= kMaxReadReactors) break;
                     const quint64 id = u.toString().toULongLong();
-                    if (id != 0 && !r.users.contains(id)) r.users.append(id);
+                    if (id == 0 || seenUsers.contains(id)) continue;
+                    seenUsers.insert(id);
+                    r.users.append(id);
                 }
                 if (!r.key.isEmpty() && !r.users.isEmpty()) msg.reactions_.append(r);
             }
@@ -430,5 +526,20 @@ namespace synapsys::model {
 
         /** @brief See threadId(). */
         QString threadId_;
+
+        /** @brief See reflexId(). */
+        QString reflexId_;
+
+        /** @brief See personaName(). */
+        QString personaName_;
+
+        /** @brief See personaPicture(). */
+        QString personaPicture_;
+
+        /** @brief See invokerId() and the rest. */
+        quint64 invokerId_ = 0;
+        QString invocationKind_;
+        QString invocationName_;
+        QString invocationArgs_;
     };
 }

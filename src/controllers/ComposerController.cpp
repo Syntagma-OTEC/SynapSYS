@@ -202,37 +202,34 @@ void ComposerController::connectSignals() {
         return names;
     });
 
+    // Looked up in an index of the roster, rebuilt only after it changed: the
+    // autocomplete and the highlighter ask on every keystroke.
+    if (UsersTreeModel* users = uiController_->getUsersTreeModel()) {
+        const auto stale = [this] { mentionIndexStale_ = true; };
+        connect(users, &UsersTreeModel::treeRebuilt, this, stale);
+        connect(users, &UsersTreeModel::membersChanged, this, stale);
+    }
+
     input_->setMentionAvatarProvider([this](const QString& name) {
-        UsersTreeModel* users = uiController_->getUsersTreeModel();
-        for (int cat = 0; cat < users->rowCount(); ++cat) {
-            QStandardItem* category = users->item(cat);
-            for (int row = 0; row < category->rowCount(); ++row) {
-                QStandardItem* u = category->child(row);
-                if (u->data(UsersTreeModel::UsernameRole).toString() != name) continue;
-                const QString avatar = u->data(UsersTreeModel::AvatarBase64Role).toString();
-                return avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(name, avatar, 20);
-            }
-        }
-        return QPixmap();
+        const quint64 id = mentionIndex().idByName.value(name.toLower());
+        const QModelIndex row = id ? uiController_->getUsersTreeModel()->indexOfUser(id) : QModelIndex();
+        const QString avatar = row.isValid() ? row.data(UsersTreeModel::AvatarBase64Role).toString() : QString();
+        return avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(name, avatar, 20);
     });
 
     // A member is offered under the name they are shown by, as well as their username.
     input_->setMentionLabelProvider([this](const QString& name) {
-        UsersTreeModel* users = uiController_->getUsersTreeModel();
-        for (int cat = 0; cat < users->rowCount(); ++cat) {
-            QStandardItem* category = users->item(cat);
-            for (int row = 0; row < category->rowCount(); ++row) {
-                QStandardItem* u = category->child(row);
-                if (u->data(UsersTreeModel::UsernameRole).toString() == name) return u->data(UsersTreeModel::DisplayNameRole).toString();
-            }
-        }
-        return QString();
+        return mentionIndex().labels.value(name);
     });
 
     // The composer's height changes how much room the message list has, so
-    // re-lay it out and keep the newest message in view.
+    // re-lay it out and keep the newest message in view; a keystroke that
+    // leaves it as tall as it was changes nothing there.
     connect(input_, &DynQTextEdit::geometryAdjusted,
-            view_, [this] {
+            view_, [this, height = -1]() mutable {
+                const int now = static_cast<const QWidget*>(input_)->sizeHint().height();
+                if (now == height) return;
+                height = now;
                 view_->doItemsLayout();
                 view_->scrollToBottom();
             });
@@ -323,7 +320,7 @@ void ComposerController::connectSignals() {
     connect(delegate, &UiMessageDelegate::editRequested,
             this, &ComposerController::beginMessageEdit);
     connect(delegate, &UiMessageDelegate::deleteRequested,
-            this, &ComposerController::confirmAndDeleteMessage);
+            this, &ComposerController::deleteMessage);
     connect(delegate, &UiMessageDelegate::replyRequested,
             this, &ComposerController::beginReply);
     connect(delegate, &UiMessageDelegate::taskToggleRequested,
@@ -334,7 +331,8 @@ void ComposerController::connectSignals() {
     connect(uiController_, &UiController::editMessageRequested,
             this, &ComposerController::beginMessageEdit);
     connect(uiController_, &UiController::deleteMessageRequested,
-            this, &ComposerController::confirmAndDeleteMessage);
+    this, [this](const QModelIndex& index) { deleteMessage(index, true); }
+    );
 
     if (main_) {
         // Changing channel abandons an in-progress edit, the message being
@@ -418,26 +416,38 @@ bool ComposerController::inChannel() const {
 QStringList ComposerController::mentionCandidates() const {
     if (!inChannel()) return {};
 
-    QStringList names;
-    UsersTreeModel* users = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < users->rowCount(); ++cat) {
-        QStandardItem* category = users->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            const QString name = category->child(row)->data(UsersTreeModel::UsernameRole).toString();
-            if (!name.isEmpty()) names << name;
-        }
-    }
-    names.removeDuplicates();
+    const MentionIndex& index = mentionIndex();
+    QStringList names = index.names;
 
+    // A role named like someone is offered as them only.
     for (const auto& [name, id] : mentionableRoles()) {
         Q_UNUSED(id)
-        if (!names.contains(name, Qt::CaseInsensitive)) names << name;
+        if (!index.idByName.contains(name.toLower())) names << name;
     }
 
     if (session_->canIn(channelId(), synapsys::model::MentionEveryone))
         names = QStringList{ QStringLiteral("everyone"), QStringLiteral("here") } + names;
 
     return names;
+}
+
+const ComposerController::MentionIndex& ComposerController::mentionIndex() const {
+    if (!mentionIndexStale_) return mentionIndex_;
+    mentionIndexStale_ = false;
+
+    MentionIndex index;
+    if (UsersTreeModel* users = uiController_->getUsersTreeModel()) {
+        const synapsys::model::Roster& members = users->members();
+        index.names.reserve(members.size());
+        for (const synapsys::model::RosterMember& m : members) {
+            if (m.username.isEmpty()) continue;
+            index.names << m.username;
+            if (!m.displayName.isEmpty()) index.labels.insert(m.username, m.displayName);
+            index.idByName.insert(m.username.toLower(), m.userId);
+        }
+    }
+    mentionIndex_ = std::move(index);
+    return mentionIndex_;
 }
 
 QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
@@ -470,16 +480,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
         return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments,
             MessageMarkup::withFiles(files, MessageMarkup::withLinkPreview(preview, linked))));
 
-    QHash<QString, quint64> idByName;
-    UsersTreeModel* users = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < users->rowCount(); ++cat) {
-        QStandardItem* category = users->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            QStandardItem* u = category->child(row);
-            const quint64 id = u->data(UsersTreeModel::UserIdRole).toString().toULongLong();
-            if (id != 0) idByName.insert(u->data(UsersTreeModel::UsernameRole).toString().toLower(), id);
-        }
-    }
+    const QHash<QString, quint64>& idByName = mentionIndex().idByName;
 
     // People first, so a user and a role of the same name resolve to the user.
     const QString people = MessageMarkup::encodeMentions(linked, [&idByName](const QString& name) {
@@ -498,7 +499,7 @@ bool ComposerController::previewsAllowedHere() const {
     // The fetch itself tells the site the link is being shared; an ephemeral
     // conversation is meant to leave no such trace.
     const QString peer = dmPeer();
-    if (!peer.isEmpty()) return !dmMessageController_->isEphemeral(peer);
+    if (!peer.isEmpty()) return dmMessageController_->mayFetchPreviews(peer);
     return channelId() != 0;
 }
 
@@ -594,6 +595,10 @@ void ComposerController::sendMessage() {
 
     if (typed.isEmpty() && attachments_->isEmpty()) return;
 
+    // Under a slow mode the text waits in the composer until the turn comes;
+    // the countdown is in the channel bar.
+    if (dmPeer().isEmpty() && channelController_->slowModeWait(channelId()) > 0) return;
+
     // Held back while images are still uploading, and sent the moment the
     // last one is in; a failed one has to be taken off or it would go missing.
     sendWhenReady_ = false;
@@ -660,6 +665,7 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
         Message(session_->user().username(), content, QString::number(channelId())),
         ids
     );
+    channelController_->noteSent(channelId());
 
     images->commitSent(false, true);
     if (previewImage) previewImage->commitSent(false, true);
@@ -709,7 +715,9 @@ void ComposerController::sendSticker(quint64 id) {
     }
 
     if (channelId() == 0 || !channelController_->canEncryptFor(QString::number(channelId()))) return;
+    if (channelController_->slowModeWait(channelId()) > 0) return;
     socketManager_->sendMessage(Message(session_->user().username(), content, QString::number(channelId())), {});
+    channelController_->noteSent(channelId());
 }
 
 void ComposerController::sendQueuedGifs() {
@@ -719,12 +727,12 @@ void ComposerController::sendQueuedGifs() {
     gifReplyPing_ = 0;
 }
 
-void ComposerController::confirmAndDeleteMessage(const QModelIndex& index) {
+void ComposerController::deleteMessage(const QModelIndex& index, bool confirm) {
     // Each list's own composer answers for it.
     if (index.model() != model_) return;
 
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-    if (!prompts_->confirm(
+    if (confirm && !prompts_->confirm(
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.body"))) {
         return;
@@ -813,7 +821,8 @@ void ComposerController::beginReply(const QModelIndex& index) {
 
     // Offered where it means something: in a channel, and not on your own message.
     const bool offerMention = inChannel() && replyingToAuthor_ != 0
-        && replyingToAuthor_ != static_cast<quint64>(session_->user().userId());
+        && replyingToAuthor_ != static_cast<quint64>(session_->user().userId())
+        && replyingToAuthor_ != synapsys::model::Message::kReflexAuthorId;
     input_->setReplyIndicator(index.data(UiMessageModel::ShownNameRole).toString(), offerMention);
     input_->setFocus();
 }

@@ -108,7 +108,7 @@ void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
         // elsewhere by the server, so held to the limits of any received
         // picture before a decoder sees them, a preview to a tile's size.
         const bool ok = error.isEmpty()
-            && (full ? data.size() <= GifFavorites::kMaxFileBytes && PictureMovie::decodable(data, 0)
+            && (full ? data.size() <= GifFavorites::kMaxFileBytes && PictureMovie::decodable(data, GifFavorites::kMaxCanvas)
                      : data.size() <= kMaxPreviewBytes && PictureMovie::decodable(data, kMaxPreviewCanvas));
         if (full) {
             if (!fullPending_.remove(id)) return;

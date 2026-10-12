@@ -8,6 +8,7 @@
 #include <QTimer>
 
 #include <limits>
+#include <utility>
 
 #include <QByteArray>
 #include <QFutureWatcher>
@@ -21,9 +22,18 @@ AvatarCache& AvatarCache::instance() {
 }
 
 namespace {
-    /** @brief The same string, by its data first: a source is often the very QString it was before. */
-    bool sameSource(const QString& a, const QString& b) {
-        return (a.constData() == b.constData() && a.size() == b.size()) || a == b;
+    /**
+     * @brief Whether @p held is @p source, by its data first: a source is often the very QString it was before.
+     *
+     * An equal copy, as a reloaded picture cache hands out, is taken on in
+     * its place, so the next time is a compare of the data alone rather than
+     * of up to a megabyte of base64.
+     */
+    bool sameSource(QString& held, const QString& source) {
+        if (held.constData() == source.constData() && held.size() == source.size()) return true;
+        if (held != source) return false;
+        held = source;
+        return true;
     }
 
     /** @brief How long an animation is kept after it was last drawn. */
@@ -56,7 +66,11 @@ AvatarCache::AvatarCache() {
     m_frameTimer = new QTimer(this);
     m_frameTimer->setSingleShot(true);
     m_frameTimer->setInterval(40);
-    connect(m_frameTimer, &QTimer::timeout, this, &AvatarCache::framesAdvanced);
+    connect(m_frameTimer, &QTimer::timeout, this, [this] {
+        const QSet<QString> advanced = std::exchange(m_advanced, {});
+        emit framesAdvanced();
+        emit framesAdvancedFor(advanced);
+    });
 
     m_sweepTimer = new QTimer(this);
     m_sweepTimer->setInterval(1000);
@@ -92,7 +106,8 @@ QPixmap AvatarCache::animatedFrame(const QString& key, const QString& base64Sour
         playing = new Animation;
         playing->source = base64Source;
         playing->movie = new PictureMovie(QByteArray::fromBase64(base64Source.toLatin1()), this);
-        connect(playing->movie, &PictureMovie::frameChanged, this, [this] {
+        connect(playing->movie, &PictureMovie::frameChanged, this, [this, key] {
+            m_advanced.insert(key);
             if (!m_frameTimer->isActive()) m_frameTimer->start();
         });
         playing->movie->start();

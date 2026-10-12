@@ -24,6 +24,7 @@
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/IcsExport.h"
 #include "src/utils/NCCrypt.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -77,6 +78,8 @@ namespace {
 
     /** @return The zone an event is counted in here: its own, when this device knows it; this device's otherwise. */
     QTimeZone zoneOf(const events::EventInfo& e) {
+        // Only a name in a zone's shape reaches the time zone database.
+        if (!events::isZone(e.zone)) return QTimeZone::systemTimeZone();
         const QTimeZone zone(e.zone.toUtf8());
         return zone.isValid() ? zone : QTimeZone::systemTimeZone();
     }
@@ -347,7 +350,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
 
             Event& known = events_[id];
             known.info = info;
-            known.title = unseal(info.title);
+            known.title = synapsys::text::displayName(unseal(info.title), events::kMaxTitleChars);
             open_.loaded = true;
             open_.content = obj["content"].toString();
             open_.going.clear();
@@ -449,18 +452,22 @@ void CalendarController::showSpan(const QJsonObject& answer) {
     if (open) events_.insert(open_.eventId, *open);
 
     for (const QJsonValue& v : answer["events"].toArray()) {
+        // No more than a channel holds: each is laid out per refresh.
+        if (events_.size() >= events::kMaxEvents) break;
         const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
         if (info.id == 0 || QString::number(info.channelId) != channel_ || info.endMs < info.startMs) continue;
-        events_.insert(QString::number(info.id), Event{ info, unseal(info.title) });
+        events_.insert(QString::number(info.id), Event{ info, synapsys::text::displayName(unseal(info.title), events::kMaxTitleChars) });
     }
 
     for (const QJsonValue& v : answer["rsvps"].toArray()) {
+        if (counts_.size() >= events::kMaxEvents * 4) break;
         const QJsonObject c = v.toObject();
         counts_.insert(occurrenceKey(c["eventId"].toString(), c["occurrence"].toInteger()),
                        { c["going"].toInt(), c["maybe"].toInt(), c["cant"].toInt() });
     }
 
     for (const QJsonValue& v : answer["mine"].toArray()) {
+        if (mine_.size() >= events::kMaxEvents * 4) break;
         const QJsonObject m = v.toObject();
         mine_.insert(occurrenceKey(m["eventId"].toString(), m["occurrence"].toInteger()), m["status"].toString());
     }
@@ -483,9 +490,9 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
             dropTimers(channelId, id);
             checkRemindersSoon();
         }
-        if (!here) return;
+        if (!here || (!events_.contains(id) && events_.size() >= events::kMaxEvents)) return;
 
-        events_.insert(id, Event{ info, unseal(info.title) });
+        events_.insert(id, Event{ info, synapsys::text::displayName(unseal(info.title), events::kMaxTitleChars) });
         refreshView();
         if (id != open_.eventId) return;
 
@@ -1129,7 +1136,8 @@ void CalendarController::scheduleReminders(const QJsonObject& answer) {
                 if (QTimer* t = timers_.take(key)) t->deleteLater();
                 if (told_.contains(told) || reminderFor(QString::number(info.id)) < 0) return;
                 told_.insert(told);
-                notifications_->onEventStarting(channelId, unseal(info.title, channelId), whenText(info, occurrence));
+                notifications_->onEventStarting(channelId, synapsys::text::displayName(unseal(info.title, channelId), events::kMaxTitleChars),
+                                                whenText(info, occurrence));
             });
             timers_.insert(key, timer);
             timer->start();

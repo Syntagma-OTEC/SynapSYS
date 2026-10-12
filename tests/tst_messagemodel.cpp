@@ -5,11 +5,13 @@
  * A deleted message is gone from the conversation, whether or not the server
  * keeps a tombstone of it, and a message whose author no longer has an
  * account shows as Deleted User. Both are decided in the model, so both are
- * pinned here rather than on screen.
+ * pinned here rather than on screen; so is what a list keeps worked out per
+ * row, and when it says the row changed.
  */
 
 #include <QtTest>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/model/User.h"
 
@@ -220,6 +222,179 @@ private slots:
         QVERIFY(model.data(model.index(0), UiMessageModel::LinkPreviewRole).toMap().isEmpty());
         const QVariantMap shown = model.data(model.index(1), UiMessageModel::LinkPreviewRole).toMap();
         QCOMPARE(shown.value(QStringLiteral("site")).toString(), QStringLiteral("elsewhere.test · Your Bank"));
+    }
+
+    void aRowsRevisionsChangeWithWhatItShows() {
+        UiMessageModel model;
+        model.setMessages({ message("1", 10, "a"), message("2", 10, "a") });
+        auto rev = [&](int row) { return model.data(model.index(row), UiMessageModel::RevisionRole).toULongLong(); };
+        auto words = [&](int row) { return model.data(model.index(row), UiMessageModel::TextRevisionRole).toULongLong(); };
+        QVERIFY(rev(0) != 0 && rev(1) != 0 && rev(0) != rev(1));
+
+        // A reaction, a pin or a thread changes the row, not its words.
+        quint64 r = rev(0), w = words(0);
+        QVERIFY(model.setReaction("1", QStringLiteral("x"), 20, true));
+        QVERIFY(rev(0) != r);
+        QCOMPARE(words(0), w);
+        r = rev(0);
+        model.setPinned("1", QDateTime::currentDateTimeUtc(), 20);
+        QVERIFY(rev(0) != r);
+        r = rev(0);
+        model.setThreadOf("1", QStringLiteral("99"));
+        QVERIFY(rev(0) != r);
+        r = rev(0);
+        model.refreshThreadChips();
+        QVERIFY(rev(0) != r);
+        QCOMPARE(words(0), w);
+
+        // An edit changes both, and what is worked out from the words with them.
+        const quint64 other = rev(1);
+        model.editMessage("1", QStringLiteral("now **this**"));
+        QVERIFY(words(0) != w);
+        QCOMPARE(model.data(model.index(0), UiMessageModel::BodyRole).toString(), QStringLiteral("now **this**"));
+        QCOMPARE(rev(1), other);
+
+        // Loaded again, the same message is a new row.
+        w = words(1);
+        model.setMessages({ message("2", 10, "a") });
+        QVERIFY(words(0) != w);
+    }
+
+    void aMessageLoadedTwiceKeepsItsOwnWordsInEachRow() {
+        Message first = message("7", 10, "a");
+        first.setContent(QStringLiteral("first"));
+        Message second = message("7", 10, "a");
+        second.setContent(QStringLiteral("second"));
+
+        UiMessageModel model;
+        model.setMessages({ first });
+        model.addMessage(second);
+        QCOMPARE(model.data(model.index(0), UiMessageModel::BodyRole).toString(), QStringLiteral("first"));
+        QCOMPARE(model.data(model.index(1), UiMessageModel::BodyRole).toString(), QStringLiteral("second"));
+        QVERIFY(model.data(model.index(0), UiMessageModel::TextRevisionRole) != model.data(model.index(1), UiMessageModel::TextRevisionRole));
+    }
+
+    void rowsAreFoundByIdAfterEveryKindOfInsert() {
+        UiMessageModel model;
+        model.setMessages({ message("3", 10, "a"), message("4", 10, "a") });
+        QCOMPARE(model.rowForMessageId("4"), 1);
+
+        model.addMessage(message("5", 10, "a"));
+        QCOMPARE(model.rowForMessageId("5"), 2);
+        model.appendMessages({ message("6", 10, "a"), message("5", 10, "a") });   // the one already here is left out
+        QCOMPARE(model.rowCount(), 4);
+        QCOMPARE(model.rowForMessageId("6"), 3);
+
+        model.prependMessages({ message("1", 10, "a"), message("2", 10, "a") });
+        QCOMPARE(model.rowForMessageId("1"), 0);
+        QCOMPARE(model.rowForMessageId("6"), 5);
+
+        model.deleteMessage("3");
+        QCOMPARE(model.rowForMessageId("6"), 4);
+        model.addMessage(message("8", 10, "a"));
+        QCOMPARE(model.rowForMessageId("8"), 5);
+        QCOMPARE(model.rowForMessageId("4"), 2);
+    }
+
+    void stickersAndCardsAreReadOnceAndStillRight() {
+        Message sticker = message("1", 10, "a");
+        sticker.setContent(QStringLiteral("<sticker:42:wave>"));
+        Message text = message("2", 10, "a");
+        text.setContent(QStringLiteral("not <sticker:42:wave> alone"));
+
+        UiMessageModel model;
+        model.setMessages({ sticker, text });
+        QCOMPARE(model.data(model.index(0), UiMessageModel::StickerRole).toULongLong(), 42ull);
+        QCOMPARE(model.data(model.index(1), UiMessageModel::StickerRole).toULongLong(), 0ull);
+
+        model.editMessage("1", QStringLiteral("words now"));
+        QCOMPARE(model.data(model.index(0), UiMessageModel::StickerRole).toULongLong(), 0ull);
+    }
+
+    void namesAndRolesChangeTheGenerationOnlyWhenTheyChange() {
+        UiMessageModel model;
+        model.setMessages({ message("1", 10, "a") });
+        model.setUserNames({ {10, "alice"} });
+        const quint64 names = model.textGeneration();
+        model.setUserNames({ {10, "alice"} });
+        QCOMPARE(model.textGeneration(), names);
+        model.setUserNames({ {10, "alicia"} });
+        QVERIFY(model.textGeneration() != names);
+
+        synapsys::model::RoleDef role;
+        role.id = 5000;
+        role.name = QStringLiteral("Crew");
+        role.color = 0x336699;
+        model.setRoles({ role });
+        const quint64 text = model.textGeneration(), account = model.accountGeneration();
+
+        // The same list again, as a following list is handed on every change: nothing is redone or said.
+        QSignalSpy context(&model, &UiMessageModel::contextChanged);
+        QSignalSpy changed(&model, &UiMessageModel::dataChanged);
+        model.setRoles({ role });
+        QCOMPARE(context.count(), 0);
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(model.textGeneration(), text);
+        QCOMPARE(model.accountGeneration(), account);
+
+        role.color = 0x993366;
+        model.setRoles({ role });
+        QCOMPARE(context.count(), 1);
+        QVERIFY(model.textGeneration() != text);
+        QVERIFY(model.accountGeneration() != account);
+
+        // An author's colour follows the roles they hold.
+        model.setUserRoles({ {10, {5000}} });
+        QCOMPARE(model.authorColor(10), QColor::fromRgb(0x993366));
+        model.setUserRoles({ {10, {}} });
+        QVERIFY(!model.authorColor(10).isValid());
+    }
+
+    void aReflexCardIsHeldToTheServersOwnLimits() {
+        QJsonArray fields, buttons, roles;
+        for (int i = 0; i < 200; ++i) roles.append(QString::number(1000 + i));
+        for (int i = 0; i < 200; ++i) {
+            fields.append(QJsonObject{ {"name", QString(300, QLatin1Char('n'))}, {"value", QString(9000, QLatin1Char('v'))} });
+            buttons.append(QJsonObject{ {"label", QString(90, QLatin1Char('b'))}, {"style", "primary"}, {"roles", roles} });
+        }
+        const QJsonObject card{ {"style", "card"}, {"title", QString(9000, QLatin1Char('t'))}, {"fields", fields}, {"buttons", buttons},
+                                {"footer", QString(9000, QLatin1Char('f'))},
+                                {"menu", QJsonObject{ {"roles", roles}, {"who", roles}, {"placeholder", QString(500, QLatin1Char('p'))} }},
+                                {"decided", QJsonObject{ {"by", "10"}, {"note", QString(900, QLatin1Char('d'))} }} };
+
+        Message m = message("1", Message::kReflexAuthorId, "bot");
+        m.setReflex(QStringLiteral("77"), QStringLiteral("Bot"), QString());
+        m.setKind(QStringLiteral("rcard"), QString());
+        m.setCard(card);
+
+        UiMessageModel model;
+        model.setMessages({ m });
+        const QJsonObject shown = model.data(model.index(0), UiMessageModel::ReflexCardRole).toJsonObject();
+
+        QCOMPARE(shown["fields"].toArray().size(), 10);
+        QCOMPARE(shown["fields"].toArray().first().toObject()["name"].toString().size(), 64);
+        QCOMPARE(shown["fields"].toArray().first().toObject()["value"].toString().size(), 4000);
+        QCOMPARE(shown["title"].toString().size(), 4000);
+        QCOMPARE(shown["footer"].toString().size(), 4000);
+        QCOMPARE(shown["buttons"].toArray().size(), 5);
+        QCOMPARE(shown["buttons"].toArray().first().toObject()["label"].toString().size(), 40);
+        QCOMPARE(shown["buttons"].toArray().first().toObject()["roles"].toArray().size(), 25);
+        QCOMPARE(shown["menu"].toObject()["roles"].toArray().size(), 25);
+        QCOMPARE(shown["menu"].toObject()["who"].toArray().size(), 25);
+        QCOMPARE(shown["menu"].toObject()["placeholder"].toString().size(), 100);
+        QCOMPARE(shown["decided"].toObject()["note"].toString().size(), 200);
+        QCOMPARE(shown["decided"].toObject()["by"].toString(), QStringLiteral("10"));
+
+        // And so is a decision that comes later.
+        QVERIFY(model.setReflexDecided("1", QJsonObject{ {"by", "11"}, {"note", QString(900, QLatin1Char('e'))} }));
+        QCOMPARE(model.data(model.index(0), UiMessageModel::ReflexCardRole).toJsonObject()["decided"].toObject()["note"].toString().size(), 200);
+
+        // Taken back, the post is undecided again and says so: its buttons are live.
+        const quint64 before = model.data(model.index(0), UiMessageModel::RevisionRole).toULongLong();
+        QVERIFY(model.setReflexDecided("1", QJsonObject()));
+        QVERIFY(!model.data(model.index(0), UiMessageModel::ReflexCardRole).toJsonObject().contains("decided"));
+        QVERIFY(model.data(model.index(0), UiMessageModel::RevisionRole).toULongLong() != before);
+        QCOMPARE(model.data(model.index(0), UiMessageModel::ReflexCardRole).toJsonObject()["buttons"].toArray().size(), 5);
     }
 
 private:

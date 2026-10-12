@@ -7,7 +7,9 @@
 #include "src/ui/components/elements/MemberCard/RolePicker.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/models/FilterProxyModel.h"
+#include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/server/TimeoutDialog.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
@@ -16,6 +18,7 @@
 #include <algorithm>
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -130,20 +133,42 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
     root->addWidget(buildListPane(), 5);
     root->addWidget(buildDetailPane(), 6);
 
-    // A roster update resets the model; the member being looked at stays selected.
+    // A new role list resets the model; the member being looked at stays selected.
     connect(proxy_, &QAbstractItemModel::modelAboutToBeReset, this, [this] { restoringSelection_ = true; });
     connect(proxy_, &QAbstractItemModel::modelReset, this, [this] {
         restoreSelection();
         updateChipCounts();
     });
-    connect(proxy_, &QAbstractItemModel::layoutChanged, this, &MembersSection::restoreSelection);
 
-    // Avatars decode off the paint thread and arrive later.
-    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) {
-        list_->viewport()->update();
-        refreshDetail();
+    // A roster change touches only the members it names: a re-sort keeps the
+    // selection where it is, and one leaving the list must not select another.
+    connect(proxy_, &QAbstractItemModel::layoutChanged, this, [this] {
+        const QModelIndex current = list_->currentIndex();
+        if (!current.isValid() || current.data(AdminUserModel::UserIdRole).toLongLong() != selectedUserId_) restoreSelection();
     });
-    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, list_->viewport(), qOverload<>(&QWidget::update));
+    connect(proxy_, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this] { restoringSelection_ = true; });
+    connect(proxy_, &QAbstractItemModel::rowsRemoved, this, &MembersSection::restoreSelection);
+    connect(model_, &QAbstractItemModel::rowsInserted, this, &MembersSection::updateChipCounts);
+    connect(model_, &QAbstractItemModel::rowsRemoved, this, &MembersSection::updateChipCounts);
+    connect(model_, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex& from, const QModelIndex& to, const QList<int>& roles) {
+        if (roles.size() == 1 && roles.first() == AdminUserModel::AvatarRole) {
+            const QModelIndex at = model_->indexOf(selectedUserId_);
+            if (at.isValid() && at.row() >= from.row() && at.row() <= to.row()) refreshAvatar();
+            return;
+        }
+
+        updateChipCounts();
+        const QModelIndex at = model_->indexOf(selectedUserId_);
+        if (at.isValid() && at.row() >= from.row() && at.row() <= to.row()) refreshDetail();
+    });
+
+    // Avatars decode off the paint thread and arrive later: the rows and the
+    // picture showing one are drawn again, not the whole page.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString& key) {
+        updateRowsShowing({ key });
+        if (const AdminUserEntry* e = selectedEntry(); e && e->username == key) refreshAvatar();
+    });
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvancedFor, this, &MembersSection::updateRowsShowing);
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, &MembersSection::refreshDetail);
 
     // A role taken away, or a role changed under us, changes what is offered.
@@ -306,10 +331,14 @@ QWidget* MembersSection::buildDetailPane() {
     modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), modSection_));
 
     auto* modButtons = new QHBoxLayout;
+    btnTimeout_ = actionButton(tr("dialog.manageUsers.timeout.button"), modSection_);
+    btnEndTimeout_ = actionButton(tr("dialog.manageUsers.endTimeout.button"), modSection_);
     btnKick_  = actionButton(tr("dialog.manageUsers.kick.button"), modSection_);
     btnBan_   = actionButton(tr("dialog.manageUsers.ban.button"), modSection_);
     btnUnban_ = actionButton(tr("dialog.manageUsers.unban.button"), modSection_);
 
+    modButtons->addWidget(btnTimeout_);
+    modButtons->addWidget(btnEndTimeout_);
     modButtons->addWidget(btnKick_);
     modButtons->addWidget(btnBan_);
     modButtons->addWidget(btnUnban_);
@@ -334,6 +363,19 @@ QWidget* MembersSection::buildDetailPane() {
 
     detailPages_->addWidget(page);
 
+    connect(btnTimeout_, &QPushButton::clicked, this, [this] {
+        const AdminUserEntry* e = selectedEntry();
+        if (!e) return;
+
+        // Held by id: the roster can change while the dialog is up.
+        const qint64 target = e->userId;
+        auto* dialog = new TimeoutDialog(e->displayName.isEmpty() ? e->username : e->displayName);
+        connect(dialog, &QDialog::accepted, this, [this, dialog, target] {
+            if (selectedUserId_ == target) emit requestTimeout(QString::number(target), dialog->seconds(), dialog->reason());
+        });
+        synapsys::ui::Overlay::open(dialog, this);
+    });
+    connect(btnEndTimeout_, &QPushButton::clicked, this, [this] { act(QStringLiteral("end_timeout")); });
     connect(btnKick_,    &QPushButton::clicked, this, [this] { act(QStringLiteral("kick")); });
     connect(btnBan_,     &QPushButton::clicked, this, [this] { act(QStringLiteral("ban")); });
     connect(btnUnban_,   &QPushButton::clicked, this, [this] { act(QStringLiteral("unban")); });
@@ -388,22 +430,26 @@ QWidget* MembersSection::idBlock(const QString& heading, const QString& copyTip,
 }
 
 void MembersSection::updateChipCounts() {
+    // One pass over the entries, by the rules MemberFilterProxy::passes() applies.
+    int counts[4] = { 0, 0, 0, 0 };
+    for (int row = 0; row < model_->rowCount(); ++row) {
+        const AdminUserEntry* e = model_->entryAt(row);
+        ++counts[int(MemberFilterProxy::Filter::All)];
+        if (e->online && !e->banned) ++counts[int(MemberFilterProxy::Filter::Online)];
+        if (e->rank > kEveryonePosition) ++counts[int(MemberFilterProxy::Filter::Staff)];
+        if (e->banned) ++counts[int(MemberFilterProxy::Filter::Banned)];
+    }
+
     const QStringList labels = { tr("label.filterAll"), tr("label.filterOnline"), tr("label.filterStaff"), tr("label.filterBanned") };
     for (int id = 0; id < labels.size(); ++id) {
-        int count = 0;
-        for (int row = 0; row < model_->rowCount(); ++row)
-            if (MemberFilterProxy::passes(model_->index(row), static_cast<MemberFilterProxy::Filter>(id))) ++count;
-        chips_->button(id)->setText(QStringLiteral("%1 · %2").arg(labels[id]).arg(count));
+        const QString text = QStringLiteral("%1 · %2").arg(labels[id]).arg(counts[id]);
+        if (chips_->button(id)->text() != text) chips_->button(id)->setText(text);
     }
 }
 
 void MembersSection::restoreSelection() {
     restoringSelection_ = true;
-    QModelIndex found;
-    for (int row = 0; row < proxy_->rowCount(); ++row) {
-        const QModelIndex i = proxy_->index(row, 0);
-        if (i.data(AdminUserModel::UserIdRole).toLongLong() == selectedUserId_) { found = i; break; }
-    }
+    const QModelIndex found = proxy_->mapFromSource(model_->indexOf(selectedUserId_));
 
     if (found.isValid()) list_->setCurrentIndex(found);
     else                 list_->clearSelection();
@@ -411,11 +457,27 @@ void MembersSection::restoreSelection() {
     refreshDetail();
 }
 
+void MembersSection::updateRowsShowing(const QSet<QString>& keys) {
+    if (keys.isEmpty() || !list_->isVisible()) return;
+
+    // The rows in view only, top to bottom.
+    const QRect area = list_->viewport()->rect();
+    for (QModelIndex row = list_->indexAt(area.topLeft()); row.isValid(); row = row.siblingAtRow(row.row() + 1)) {
+        const QRect at = list_->visualRect(row);
+        if (at.top() > area.bottom()) break;
+        if (keys.contains(row.data(AdminUserModel::UsernameRole).toString())) list_->viewport()->update(at);
+    }
+}
+
 const AdminUserEntry* MembersSection::selectedEntry() const {
-    if (selectedUserId_ == 0) return nullptr;
-    for (int row = 0; row < model_->rowCount(); ++row)
-        if (const AdminUserEntry* e = model_->entryAt(row); e && e->userId == selectedUserId_) return e;
-    return nullptr;
+    return selectedUserId_ == 0 ? nullptr : model_->entryFor(selectedUserId_);
+}
+
+QString MembersSection::leftText(qint64 ms) {
+    const qint64 minutes = std::max<qint64>(1, (ms + 59999) / 60000);
+    if (minutes < 60) return tr("label.leftMinutes").arg(minutes);
+    if (minutes < 48 * 60) return tr("label.leftHours").arg((minutes + 59) / 60);
+    return tr("label.leftDays").arg((minutes + 1439) / 1440);
 }
 
 void MembersSection::offer(QPushButton* button, bool allowed, const QString& reason) {
@@ -429,6 +491,20 @@ void MembersSection::act(const QString& action, const QString& roleId) {
 }
 
 void MembersSection::refreshRoles(const AdminUserEntry& e) {
+    // As the server decides it: Manage Roles, and a rank above the member's
+    // unless they are oneself; then each role by its own place and permissions.
+    const bool mayManage = session_->mayChangeRolesOf(static_cast<quint64>(e.userId), e.roles);
+
+    // Everything the chips are made of; built again only when some of it changed.
+    QString shown = QString::number(e.userId) + QLatin1Char('|') + QString::number(mayManage) + QString::number(session_->can(ManageRoles));
+    for (const quint64 id : e.roles) shown += QLatin1Char(',') + QString::number(id);
+    for (const RoleDef& r : session_->roles())
+        shown += QStringLiteral("|%1:%2:%3:%4:%5:%6%7").arg(QString::number(r.id), QString::number(r.position), QString::number(r.color),
+                                                         QString::number(r.divider), QString::number(session_->mayGive(r)),
+                                                         QString::number(session_->mayTake(r)), r.name);
+    if (shown == rolesShown_) return;
+    rolesShown_ = shown;
+
     // Taken out at once and deleted later: this can run from a click on one of them.
     QLayout* groups = roleChips_->layout();
     while (QLayoutItem* item = groups->takeAt(0)) {
@@ -439,9 +515,6 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
         delete item;
     }
 
-    // As the server decides it: Manage Roles, and a rank above the member's
-    // unless they are oneself; then each role by its own place and permissions.
-    const bool mayManage = session_->mayChangeRolesOf(static_cast<quint64>(e.userId), e.roles);
     const QString whyNot = !session_->can(ManageRoles) ? tr("reason.noPermission") : tr("reason.outranked");
 
     QVector<RoleDef> roles = session_->roles();
@@ -548,14 +621,21 @@ void MembersSection::openPicker(QWidget* anchor) {
     picker_->popUp(session_->roles(), offered, QRect(anchor->mapToGlobal(QPoint(0, 0)), anchor->size()));
 }
 
+void MembersSection::refreshAvatar() {
+    const AdminUserEntry* e = selectedEntry();
+    if (!e) return;
+
+    const QColor presence = e->banned ? QColor(0xe2, 0x4b, 0x4a) : e->online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
+    avatar_->setPixmap(MemberItemDelegate::avatarFor(e->username, model_->pictureOf(*e), 64, presence, palette().window().color()));
+}
+
 void MembersSection::refreshDetail() {
     const AdminUserEntry* e = selectedEntry();
     detailPages_->setCurrentIndex(e ? 1 : 0);
     if (!e) return;
 
     const QPalette pal = palette();
-    const QColor presence = e->banned ? QColor(0xe2, 0x4b, 0x4a) : e->online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
-    avatar_->setPixmap(MemberItemDelegate::avatarFor(e->username, e->avatar, 64, presence, pal.window().color()));
+    refreshAvatar();
 
     const QString shown = e->displayName.isEmpty() ? e->username : e->displayName;
     name_->setText(shown + (e->userId == currentUserId_ ? QStringLiteral("  ") + tr("label.you") : QString()));
@@ -565,16 +645,26 @@ void MembersSection::refreshDetail() {
     const RoleDef top = model_->topRoleOf(e->roles);
     const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(model_->colorFor(e->roles), pal);
     rolePill_->setText(MemberItemDelegate::roleName(top));
-    rolePill_->setStyleSheet(QStringLiteral("QLabel { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
-                                            " padding: 2px 10px; font-weight: bold; }")
+    // Set only when it differs: each one re-polishes the label.
+    const QString pillStyle = QStringLiteral("QLabel { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
+                                             " padding: 2px 10px; font-weight: bold; }")
         .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
-        .arg(pill.text.name()));
+        .arg(pill.text.name());
+    if (pillStyle != rolePillStyle_) {
+        rolePillStyle_ = pillStyle;
+        rolePill_->setStyleSheet(pillStyle);
+    }
 
     joined_->setText(e->createdAt.isValid()
         ? tr("label.joinedOn").arg(DateTimeFormat::instance().formatDate(e->createdAt.toLocalTime().date()))
         : QString());
     joined_->setVisible(e->createdAt.isValid());
     status_->setText(e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline"));
+
+    // A time-out in force, and how long it has left.
+    const qint64 timeoutLeft = e->timedOutUntil - QDateTime::currentMSecsSinceEpoch();
+    const bool timedOut = !e->banned && timeoutLeft > 0;
+    if (timedOut) status_->setText(status_->text() + QStringLiteral(" · ") + tr("label.statusTimedOut").arg(leftText(timeoutLeft)));
 
     userId_->setText(QString::number(e->userId));
     accountRow_->setVisible(session_->can(ViewAccountIds) && !e->accountId.isEmpty());
@@ -590,8 +680,16 @@ void MembersSection::refreshDetail() {
     roleSection_->setVisible(session_->can(ManageRoles));
     refreshRoles(*e);
 
-    const bool mayKick = session_->can(KickMembers), mayBan = session_->can(BanMembers);
-    modSection_->setVisible(mayKick || mayBan);
+    const bool mayKick = session_->can(KickMembers), mayBan = session_->can(BanMembers), mayTimeout = session_->can(TimeoutMembers);
+    modSection_->setVisible(mayKick || mayBan || mayTimeout);
+
+    // Nobody times out the owner or an administrator: the server refuses it too.
+    const bool admin = e->roles.contains(kOwnerRoleId)
+                    || hasPermission(serverPermissions(session_->roles(), e->roles, false), Administrator);
+    btnTimeout_->setVisible(mayTimeout && !timedOut && !e->banned);
+    btnEndTimeout_->setVisible(mayTimeout && timedOut);
+    offer(btnTimeout_, inReach && !admin, admin && inReach ? tr("reason.adminNoTimeout") : why);
+    offer(btnEndTimeout_, inReach, why);
     btnKick_->setVisible(mayKick);
     btnBan_->setVisible(mayBan && !e->banned);
     btnUnban_->setVisible(mayBan && e->banned);

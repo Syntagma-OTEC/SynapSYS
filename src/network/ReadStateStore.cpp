@@ -4,8 +4,17 @@
 #include <QDebug>
 #include <QFile>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 namespace synapsys::network {
+
+namespace {
+    /** @brief A channel or message id as the server makes them: decimal digits. */
+    bool isId(const QString& id) {
+        static const QRegularExpression shape(QStringLiteral("\\A[0-9]{1,20}\\z"));
+        return shape.match(id).hasMatch();
+    }
+}
 
 QString ReadStateStore::pathFor(const QString& accountId) {
     return LocalVault::accountFile(QStringLiteral("read_state_"), accountId);
@@ -17,9 +26,9 @@ ReadStateStore::ReadStateStore(const QString& accountId)
     if (!QFile::exists(path_)) return;
 
     const QJsonObject channels = LocalVault::readJson(path_).value("channels").toObject();
-    for (auto it = channels.constBegin(); it != channels.constEnd(); ++it) {
+    for (auto it = channels.constBegin(); it != channels.constEnd() && positions_.size() < kMaxChannels; ++it) {
         const QString id = it.value().toString();
-        if (!id.isEmpty()) positions_.insert(it.key(), id);
+        if (isId(it.key()) && isId(id)) positions_.insert(it.key(), id);
     }
 }
 
@@ -30,7 +39,10 @@ QString ReadStateStore::lastRead(const QString& channelId) const {
 bool ReadStateStore::setLastRead(const QString& channelId, const QString& messageId) {
     bool ok = false;
     const quint64 next = messageId.toULongLong(&ok);
-    if (channelId.isEmpty() || !ok || next == 0) return false;
+    if (!isId(channelId) || !isId(messageId) || !ok || next == 0) return false;
+
+    // Bounded: a new channel past the limit is not remembered, an old one moves on.
+    if (!positions_.contains(channelId) && positions_.size() >= kMaxChannels) return false;
 
     // Snowflakes grow with time, so the larger id is the later message.
     const QString current = positions_.value(channelId);

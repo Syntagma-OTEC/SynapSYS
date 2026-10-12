@@ -232,6 +232,21 @@ private slots:
         QCOMPARE(ImagePrep::prepare(png).error, ImagePrep::Error::TooManyPixels);
     }
 
+    void aJpegOfTooManyScansIsNotDecoded() {
+        // A real picture, then thousands of empty scans before its end: each
+        // would be decoded over the whole image.
+        const QByteArray plain = encoded(picture(16, 16), "jpeg", 90);
+        QVERIFY(!ImagePrep::decode(plain, QStringLiteral("jpeg")).isNull());
+
+        QByteArray bomb = plain.left(plain.size() - 2);
+        const QByteArray scan = segment(0xDA, QByteArray("\x01\x01\x00\x00\x3F\x00", 6)) + QByteArray(1, '\0');
+        for (int i = 0; i < 2000; ++i) bomb += scan;
+        bomb += QByteArray("\xFF\xD9", 2);
+
+        QVERIFY(ImagePrep::decode(bomb, QStringLiteral("jpeg")).isNull());
+        QCOMPARE(ImagePrep::prepare(bomb).error, ImagePrep::Error::TooManyPixels);
+    }
+
     void anAnimationIsHeldToMuchSmallerLimits() {
         // A GIF whose frames are 3000 x 3000, 9 MP: within the limit for a
         // picture, over the one for an animation, which is decoded again for

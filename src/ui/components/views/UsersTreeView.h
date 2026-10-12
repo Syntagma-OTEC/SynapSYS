@@ -48,6 +48,10 @@ signals:
      */
     void memberClicked(const QModelIndex& index, const QRect& rowRect);
 
+protected:
+    /** @brief A new language names the groups again. */
+    void changeEvent(QEvent* event) override;
+
 private slots:
     /** @brief Hides the categories that have no users in them. */
     void refreshCategoryVisibility();
@@ -58,6 +62,12 @@ private slots:
      */
 
 private:
+    /**
+     * @brief Draws again the rows in view whose picture is one of these.
+     * @param keys Avatar keys, the hashes the rows name their pictures by.
+     */
+    void updateRowsShowing(const QSet<QString>& keys);
+
     /** @brief The roster being shown, null until setUsersModel(). */
     UsersTreeModel* model_ = nullptr;
 

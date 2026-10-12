@@ -27,10 +27,10 @@ private slots:
     }
 
     void invisibleCharactersGo() {
-        const QString hidden = QStringLiteral("N") + QChar(0x202E) + QStringLiteral("E") + QChar(0x2066)
-                             + QStringLiteral("R") + QChar(0x061C) + QStringLiteral("V") + QChar(0x200B)
+        const QString hidden = QStringLiteral("S") + QChar(0x202E) + QStringLiteral("Y") + QChar(0x2066)
+                             + QStringLiteral("N") + QChar(0x061C) + QStringLiteral("T") + QChar(0x200B)
                              + QChar(0x200D) + QChar(0x2060) + QChar(0xFEFF) + QChar(0x00AD) + QStringLiteral(" HQ");
-        QCOMPARE(text::withoutControls(hidden), QStringLiteral("NERV HQ"));
+        QCOMPARE(text::withoutControls(hidden), QStringLiteral("SYNT HQ"));
 
         // Outside the basic plane too: the language tags are format characters.
         QCOMPARE(text::withoutControls(QStringLiteral("x") + QString::fromUcs4(U"\U000E0041") + QStringLiteral("y")),
