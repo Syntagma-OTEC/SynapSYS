@@ -4087,7 +4087,7 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
 
             if (deleteButtonRect(option.rect, index).contains(me->pos())) {
-                emit deleteRequested(index);
+                emit deleteRequested(index, !me->modifiers().testFlag(Qt::ShiftModifier));
                 return true;
             }
 

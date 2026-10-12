@@ -157,10 +157,11 @@ public slots:
     void toggleTask(const QModelIndex& index, int taskIndex);
 
     /**
-     * @brief Confirms with the user, then deletes a message.
+     * @brief Deletes a message, asking the user first unless told not to.
      * @param index The message to delete.
+     * @param confirm Whether to ask first.
      */
-    void confirmAndDeleteMessage(const QModelIndex& index);
+    void deleteMessage(const QModelIndex& index, bool confirm);
 
 private:
     /** @brief See Target. */

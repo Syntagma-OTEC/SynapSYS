@@ -332,8 +332,9 @@ public:
     /**
      * @brief The delete button was clicked.
      * @param index The message to delete.
+     * @param confirm False when Shift was held: delete without asking.
      */
-    void deleteRequested(const QModelIndex& index);
+    void deleteRequested(const QModelIndex& index, bool confirm);
 
     /**
      * @brief The reply button was clicked.

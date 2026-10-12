@@ -320,7 +320,7 @@ void ComposerController::connectSignals() {
     connect(delegate, &UiMessageDelegate::editRequested,
             this, &ComposerController::beginMessageEdit);
     connect(delegate, &UiMessageDelegate::deleteRequested,
-            this, &ComposerController::confirmAndDeleteMessage);
+            this, &ComposerController::deleteMessage);
     connect(delegate, &UiMessageDelegate::replyRequested,
             this, &ComposerController::beginReply);
     connect(delegate, &UiMessageDelegate::taskToggleRequested,
@@ -331,7 +331,8 @@ void ComposerController::connectSignals() {
     connect(uiController_, &UiController::editMessageRequested,
             this, &ComposerController::beginMessageEdit);
     connect(uiController_, &UiController::deleteMessageRequested,
-            this, &ComposerController::confirmAndDeleteMessage);
+    this, [this](const QModelIndex& index) { deleteMessage(index, true); }
+    );
 
     if (main_) {
         // Changing channel abandons an in-progress edit, the message being
@@ -726,12 +727,12 @@ void ComposerController::sendQueuedGifs() {
     gifReplyPing_ = 0;
 }
 
-void ComposerController::confirmAndDeleteMessage(const QModelIndex& index) {
+void ComposerController::deleteMessage(const QModelIndex& index, bool confirm) {
     // Each list's own composer answers for it.
     if (index.model() != model_) return;
 
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-    if (!prompts_->confirm(
+    if (confirm && !prompts_->confirm(
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.body"))) {
         return;
