@@ -17,7 +17,7 @@ namespace synapsys::model {
         QString id;         ///< Stable identifier, also the key into the trust store.
         QString name;       ///< Display name, as the server announced it.
         QString host;       ///< Hostname or address to connect to.
-        quint16 port = 0;   ///< Port to connect to.
+        quint16 port = 0;   ///< Port to connect to; 0 looks it up in DNS, or takes the default, each time.
         QString iconBase64; ///< Server icon as base64, empty if it has none.
     };
 }

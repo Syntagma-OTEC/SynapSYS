@@ -35,7 +35,7 @@ namespace synapsys::network {
          * @brief Adds an entry under a freshly generated id.
          * @param name Display name for the entry.
          * @param host Hostname or address.
-         * @param port Port to connect to.
+         * @param port Port to connect to, 0 for automatic.
          * @return The entry as stored, including its new id.
          */
         model::SavedServer add(const QString& name, const QString& host, quint16 port);
@@ -48,7 +48,7 @@ namespace synapsys::network {
          * @param id The identifier to store under.
          * @param name Display name for the entry.
          * @param host Hostname or address.
-         * @param port Port to connect to.
+         * @param port Port to connect to, 0 for automatic.
          * @return The entry as stored.
          */
         model::SavedServer addWithId(const QString& id, const QString& name, const QString& host, quint16 port);

@@ -66,8 +66,11 @@ Release compiles out every `Q_ASSERT`.
 
 ## Connecting for the first time
 
-1. **Add a server** with its host and port. The client connects, verifies the
-   server's signature, and shows you its fingerprint.
+1. **Add a server** by its address: `chat.example.org`, or with a port,
+   `chat.example.org:1676`. Without a port the client looks for the server's
+   DNS service record each time it connects, and uses port 1644 when there is
+   none. The client connects, verifies the server's signature, and shows you
+   its fingerprint.
 2. **Check that fingerprint** against what the operator published, ideally over
    a different channel. Confirming pins it.
 3. **Register** with an invite code from the operator. You will be shown an

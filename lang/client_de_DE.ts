@@ -8,12 +8,20 @@
             <translation>Server hinzufügen</translation>
         </message>
         <message>
-            <source>label.host</source>
-            <translation>Host: </translation>
+            <source>label.address</source>
+            <translation>Adresse: </translation>
         </message>
         <message>
-            <source>label.port</source>
-            <translation>Port: </translation>
+            <source>placeholder.address</source>
+            <translation>chat.example.org</translation>
+        </message>
+        <message>
+            <source>hint.address</source>
+            <translation>Ein Name oder eine IP-Adresse, wahlweise mit :Port. Ohne Port wird der DNS-Eintrag des Servers verwendet, sonst Port 1644.</translation>
+        </message>
+        <message>
+            <source>error.invalidAddress</source>
+            <translation>Das ist keine gültige Adresse. Gib einen Namen wie chat.example.org oder eine IP-Adresse ein, wahlweise gefolgt von :Port.</translation>
         </message>
     </context>
     <context>
@@ -104,7 +112,7 @@ Fortfahren?</translation>
         </message>
         <message>
             <source>messageBox.serverAlreadyAdded.body</source>
-            <translation>„%1" (%2:%3) befindet sich bereits in deiner Serverliste.</translation>
+            <translation>„%1&quot; (%2) befindet sich bereits in deiner Serverliste.</translation>
         </message>
         <message>
             <source>messageBox.serverAlreadyAdded.title</source>
@@ -13094,6 +13102,14 @@ Die besten 5:
         <message>
             <source>button.cancel</source>
             <translation>Abbrechen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerListModel</name>
+        <message>
+            <source>tooltip.reachedAt</source>
+            <translation>%1
+Erreicht unter %2</translation>
         </message>
     </context>
 </TS>

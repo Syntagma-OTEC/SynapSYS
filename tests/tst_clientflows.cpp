@@ -13,10 +13,12 @@
 #include <QtTest>
 #include <QListView>
 #include <QSettings>
+#include <QTcpServer>
 
 #include "src/controllers/MessageController.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
+#include "src/network/EndpointResolver.h"
 #include "src/network/SocketManager.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/utils/LoginCredential.h"
@@ -26,6 +28,29 @@ using synapsys::controller::MessageController;
 using synapsys::network::SocketManager;
 using synapsys::network::PostHandshakeAction;
 using synapsys::test::ServerFixture;
+
+namespace {
+    /** @brief Answers service lookups from a table instead of DNS. */
+    class TableResolver : public synapsys::network::EndpointResolver {
+    public:
+        QHash<QString, QList<synapsys::network::ServiceRecord>> table;
+
+    protected:
+        void lookUpService(const QString& name, quint64 ticket) override {
+            const auto records = table.value(name);
+            QTimer::singleShot(0, this, [this, ticket, records] { serviceAnswered(ticket, records); });
+        }
+    };
+
+    /** @brief A port nothing listens on, so connecting to it is refused at once. */
+    quint16 closedPort() {
+        QTcpServer probe;
+        probe.listen(QHostAddress::LocalHost, 0);
+        const quint16 port = probe.serverPort();
+        probe.close();
+        return port;
+    }
+}
 
 class TestClientFlows : public QObject {
     Q_OBJECT
@@ -403,6 +428,47 @@ private slots:
         KnownAccounts::forgetServer(tag);
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
         QCOMPARE(KnownAccounts::check(tag, userId_, name_, accountId_), KnownAccounts::Verdict::Same);
+    }
+
+    void anAutomaticPortFollowsTheServiceRecordPastADeadEndpoint() {
+        REQUIRE_SERVER();
+
+        // The first record, preferred, leads nowhere; the second to the server.
+        auto* resolver = new TableResolver;
+        resolver->table.insert(QStringLiteral("_synapsys._tcp.chat.test"), {
+            { QStringLiteral("127.0.0.1"), closedPort(), 10, 0 },
+            { QStringLiteral("127.0.0.1"), server_.port(), 20, 0 },
+        });
+        socket_->setEndpointResolver(resolver);
+
+        QSignalSpy reached(socket_, &SocketManager::endpointReached);
+        QSignalSpy ok(messages_, &MessageController::loginSuccessful);
+        QSignalSpy unreachable(socket_, &SocketManager::serverUnreachable);
+        socket_->connectAndAuthenticate(QString::fromLatin1(kServerId), QStringLiteral("chat.test"), 0,
+                                        PostHandshakeAction::Login, name_, password_);
+        QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty(), 15000);
+
+        QVERIFY(unreachable.isEmpty());
+        QCOMPARE(reached.size(), 1);
+        QCOMPARE(reached.first().at(1).toString(), QStringLiteral("127.0.0.1"));
+        QCOMPARE(reached.first().at(2).value<quint16>(), server_.port());
+    }
+
+    void aDomainSayingItHasNoServiceIsUnreachable() {
+        REQUIRE_SERVER();
+
+        auto* resolver = new TableResolver;
+        resolver->table.insert(QStringLiteral("_synapsys._tcp.none.test"), { { QStringLiteral("."), 0, 0, 0 } });
+        socket_->setEndpointResolver(resolver);
+
+        QSignalSpy unreachable(socket_, &SocketManager::serverUnreachable);
+        QSignalSpy reached(socket_, &SocketManager::endpointReached);
+        socket_->connectAndAuthenticate(QString::fromLatin1(kServerId), QStringLiteral("none.test"), 0,
+                                        PostHandshakeAction::Login, name_, password_);
+        QTRY_VERIFY_WITH_TIMEOUT(!unreachable.isEmpty(), 5000);
+
+        QVERIFY(reached.isEmpty());
+        QVERIFY(!socket_->isConnected());
     }
 };
 

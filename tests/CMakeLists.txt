@@ -53,6 +53,9 @@ synapsys_add_test(tst_passwordpolicy  ${CMAKE_SOURCE_DIR}/src/utils/PasswordPoli
 synapsys_add_test(tst_templateimport  ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
 synapsys_add_test(tst_templatefetch   ${CMAKE_SOURCE_DIR}/src/network/TemplateFetcher.cpp)
 target_link_libraries(tst_templatefetch PRIVATE Qt6::Network)
+synapsys_add_test(tst_serveraddress   ${CMAKE_SOURCE_DIR}/src/network/ServerAddress.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/network/EndpointResolver.cpp)
+target_link_libraries(tst_serveraddress PRIVATE Qt6::Network)
 synapsys_add_test(tst_docstext        ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
                                        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 synapsys_add_test(tst_datetimeformat   ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)

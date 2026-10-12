@@ -140,6 +140,26 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
             }
         }
     );
+
+    resolver_ = new EndpointResolver(this);
+
+    endpointTimer_ = new QTimer(this);
+    endpointTimer_->setSingleShot(true);
+    // An endpoint that has not answered in time is left for the next one.
+    connect(endpointTimer_, &QTimer::timeout, this, [this] {
+        if (!socket || reachedServer_) return;
+        if (!tryNextEndpoint()) return;
+
+        socket->abort();
+    });
+}
+
+void SocketManager::setEndpointResolver(EndpointResolver* resolver) {
+    teardownSocket();
+
+    delete resolver_;
+    resolver_ = resolver;
+    resolver_->setParent(this);
 }
 
 void SocketManager::connectAndAuthenticate(
@@ -223,6 +243,13 @@ void SocketManager::beginConnection(
 
     connect(socket, &QTcpSocket::connected, this, [this]() {
         qDebug() << "Socket connected";
+
+        // Found: whatever happens from here on is this server's, and no
+        // other endpoint is tried for it.
+        reachedServer_ = true;
+        endpointTimer_->stop();
+        const Endpoint& reached = endpoints_.at(endpointIndex_);
+        emit endpointReached(currentServerId, reached.host, reached.port);
 
         // Room for the attachment chunks in flight, so writing one hands it to
         // the kernel and returns instead of holding the UI until it has gone.
@@ -473,22 +500,10 @@ void SocketManager::beginConnection(
     });
 
     connect(socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        abandonIdentityQuestion();
+        // Nobody answered at this endpoint; the next one may.
+        if (!reachedServer_ && tryNextEndpoint()) return;
 
-        if (reconnectArmed_) {
-            qDebug() << "Reconnect attempt failed:" << socket->errorString();
-            scheduleReconnect();
-            return;
-        }
-
-        // The server ending the session closes it too; that was said already, and is no unreachable server.
-        if (endedByServer_) return;
-
-        emit serverUnreachable("Failed to connect. Server is unreachable.");
-        messageController->processMessage(
-            ("Failed to connect. Server unreachable: " + socket->errorString()).toUtf8(),
-            MAGIC_ERROR_UNREACHABLE
-        );
+        connectionFailed(socket->errorString());
     });
 
     connect(socket, &QTcpSocket::disconnected, this, [this]() {
@@ -516,7 +531,66 @@ void SocketManager::beginConnection(
     });
 
     qDebug() << "Connecting to server...";
-    socket->connectToHost(host, port);
+    endpoints_.clear();
+    endpointIndex_ = 0;
+    reachedServer_ = false;
+
+    // Looked up again every time, so a server that moved is followed.
+    const quint64 generation = connectionGeneration_;
+    resolver_->resolve(host, port, [this, generation](const QList<Endpoint>& endpoints) {
+        if (generation != connectionGeneration_ || !socket) return;
+
+        if (endpoints.isEmpty()) {
+            connectionFailed(QStringLiteral("The domain has no SynapSYS service."));
+            return;
+        }
+
+        endpoints_ = endpoints;
+        endpointIndex_ = 0;
+        connectToEndpoint();
+    });
+}
+
+void SocketManager::connectToEndpoint() {
+    const Endpoint& endpoint = endpoints_.at(endpointIndex_);
+
+    if (endpointIndex_ + 1 < endpoints_.size()) endpointTimer_->start(kEndpointConnectTimeoutMs);
+    socket->connectToHost(endpoint.host, endpoint.port);
+}
+
+bool SocketManager::tryNextEndpoint() {
+    if (endpointIndex_ + 1 >= endpoints_.size()) return false;
+
+    ++endpointIndex_;
+    endpointTimer_->stop();
+
+    // Not from inside the socket's own report of the failure, which is not
+    // done with the socket yet.
+    const quint64 generation = connectionGeneration_;
+    QTimer::singleShot(0, this, [this, generation] {
+        if (generation != connectionGeneration_ || !socket || reachedServer_) return;
+        connectToEndpoint();
+    });
+    return true;
+}
+
+void SocketManager::connectionFailed(const QString& detail) {
+    abandonIdentityQuestion();
+
+    if (reconnectArmed_) {
+        qDebug() << "Reconnect attempt failed:" << detail;
+        scheduleReconnect();
+        return;
+    }
+
+    // The server ending the session closes it too; that was said already, and is no unreachable server.
+    if (endedByServer_) return;
+
+    emit serverUnreachable("Failed to connect. Server is unreachable.");
+    messageController->processMessage(
+        ("Failed to connect. Server unreachable: " + detail).toUtf8(),
+        MAGIC_ERROR_UNREACHABLE
+    );
 }
 
 void SocketManager::onServerInfo(const QByteArray& plain) {
@@ -1218,6 +1292,14 @@ void SocketManager::disconnectFromServer() {
 
 void SocketManager::teardownSocket() {
     loggedIn_ = false;
+
+    // A lookup or a move to the next endpoint still under way is for a
+    // connection that is over.
+    if (resolver_) resolver_->cancel();
+    if (endpointTimer_) endpointTimer_->stop();
+    endpoints_.clear();
+    endpointIndex_ = 0;
+    reachedServer_ = false;
 
     // Whatever was waiting on this connection will not be answered on it.
     wipePendingSecrets();

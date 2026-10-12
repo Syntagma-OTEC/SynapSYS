@@ -2681,6 +2681,12 @@ QLabel#fieldError {
     color: @danger@;
 }
 
+/* What the field above it takes. */
+QLabel#fieldHint {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
 QFrame#navSeparator {
     background-color: @border@;
     border: none;

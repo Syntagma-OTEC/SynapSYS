@@ -23,6 +23,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/network/SecureLayer.h"
 #include "src/network/SecureProtocol.h"
+#include "src/network/EndpointResolver.h"
 #include "src/network/ServerTrustStore.h"
 #include "src/utils/DmRatchet.h"
 
@@ -545,6 +546,12 @@ namespace synapsys::network {
 
         /** @return The saved-server entry of the current or last connection. */
         const QString& connectedServerId() const { return currentServerId; }
+
+        /**
+         * @brief Replaces how hosts are turned into endpoints; for tests.
+         * @param resolver The resolver, taken over by this object.
+         */
+        void setEndpointResolver(EndpointResolver* resolver);
     signals:
         /**
          * @brief A registration completed and the account exists.
@@ -581,6 +588,17 @@ namespace synapsys::network {
 
         /** @brief The connection is gone, closed by either side, whatever it was doing. */
         void connectionEnded();
+
+        /**
+         * @brief A connection reached a server, before its handshake.
+         *
+         * Where a saved server with an automatic port was found this time.
+         *
+         * @param serverId The saved-server entry's identifier.
+         * @param host The host connected to.
+         * @param port The port connected to.
+         */
+        void endpointReached(const QString& serverId, const QString& host, quint16 port);
 
         /**
          * @brief First-ever connection to this saved server.
@@ -719,6 +737,21 @@ namespace synapsys::network {
         /** @brief Closes and forgets the socket, leaving the retry state alone. */
         void teardownSocket();
 
+        /** @brief Connects the socket to the endpoint at endpointIndex_. */
+        void connectToEndpoint();
+
+        /**
+         * @brief Moves on to the next endpoint, if there is one.
+         * @return Whether one was left to try.
+         */
+        bool tryNextEndpoint();
+
+        /**
+         * @brief No endpoint could be reached: retries, or tells the user.
+         * @param detail What went wrong, for the log and the message.
+         */
+        void connectionFailed(const QString& detail);
+
         /** @brief Called when a login succeeds; starts, or completes, a retry cycle. */
         void onLoginSucceeded();
 
@@ -784,6 +817,13 @@ namespace synapsys::network {
 
         /** @brief Ceiling on the backoff, in milliseconds. */
         static constexpr int kMaxReconnectMs       = 30000;
+
+        /**
+         * @brief How long one endpoint may take to accept, when another waits behind it.
+         *
+         * Alone, an endpoint has the system's own time, as it always had.
+         */
+        static constexpr int kEndpointConnectTimeoutMs = 8000;
 
         /** @brief Account being recovered, held until the handshake completes. */
         QString pendingBackupAccountId;
@@ -948,6 +988,21 @@ namespace synapsys::network {
 
         /** @brief Port of the current or most recent connection. */
         quint16 currentPort = 0;
+
+        /** @brief Works out the endpoints of currentHost and currentPort. */
+        EndpointResolver* resolver_ = nullptr;
+
+        /** @brief Where this connection may be had, in the order they are tried. */
+        QList<Endpoint> endpoints_;
+
+        /** @brief The endpoint being tried. */
+        int endpointIndex_ = 0;
+
+        /** @brief This connection reached a server; from then on no other endpoint is tried. */
+        bool reachedServer_ = false;
+
+        /** @brief Gives up on an endpoint that does not answer, when another waits. */
+        QTimer* endpointTimer_ = nullptr;
 
         /** @brief Session crypto for this connection, null when there is none. */
         SecureLayer* secureLayer = nullptr;
